@@ -1,0 +1,269 @@
+{
+  "app": {
+    "name": "LingoLive",
+    "tagline": "Luyện nói ngoại ngữ thời gian thực cùng Gemini Live",
+    "versionLabel": "Phiên bản {{version}}"
+  },
+  "nav": {
+    "home": "Trang chủ",
+    "warmup": "Khởi động",
+    "stage": "Phòng nói",
+    "debrief": "Đánh giá",
+    "library": "Thư viện",
+    "settings": "Cài đặt",
+    "diagnostics": "Chẩn đoán"
+  },
+  "screens": {
+    "home": {
+      "title": "Chọn cấu hình luyện nói",
+      "subtitle": "Thiết lập ngôn ngữ, mục tiêu, tình huống và bắt đầu hội thoại trực tiếp.",
+      "startCta": "Bắt đầu phiên luyện",
+      "recentSessions": "Phiên gần đây",
+      "noRecentSessions": "Chưa có buổi luyện nào. Hãy bắt đầu buổi đầu tiên!"
+    },
+    "warmup": {
+      "title": "Khởi động nhanh",
+      "subtitle": "Nghe lướt 5–8 cụm từ cốt lõi trước khi vào hội thoại trực tiếp.",
+      "skipCta": "Bỏ qua & Vào nói ngay",
+      "readyCta": "Sẵn sàng nói"
+    },
+    "stage": {
+      "title": "Hội thoại trực tiếp",
+      "subtitle": "Nói tự nhiên hoặc giữ nút Micro để điều khiển lượt nói.",
+      "endSession": "Kết thúc phiên",
+      "activeSpeakingTime": "Thời gian nói chủ động: {{seconds}}s"
+    },
+    "debrief": {
+      "title": "Tổng kết & Chấm điểm",
+      "subtitle": "Xem điểm ước lượng, nghe lại lượt nói và lưu lỗi cần khắc phục.",
+      "backHome": "Về trang chủ",
+      "practiceAgain": "Luyện lại kịch bản này"
+    },
+    "library": {
+      "title": "Thư viện học tập",
+      "subtitle": "Quản lý Kho lỗi hay mắc, Sổ tay cụm từ và lịch sử phiên học.",
+      "tabs": {
+        "mistakes": "Kho lỗi",
+        "phrasebook": "Cụm từ đã lưu",
+        "history": "Lịch sử"
+      }
+    }
+  },
+  "components": {
+    "quickSetupBar": {
+      "title": "Cấu hình nhanh",
+      "addKeyPrompt": "Chưa có Gemini API key đang hoạt động. Thêm key để bắt đầu.",
+      "openKeyVault": "Quản lý API Key",
+      "languageLabel": "Ngôn ngữ",
+      "trackLabel": "Chủ đề",
+      "modeLabel": "Chế độ",
+      "bandLabel": "Trình độ mục tiêu",
+      "examVariantLabel": "Đề thi chuẩn",
+      "modelLabel": "Model Live",
+      "loadingModels": "Đang tải danh sách model...",
+      "startSession": "Bắt đầu ngay",
+      "lockedDuringSession": "Đang trong phiên — khóa đổi cấu hình",
+      "insecureContextBanner": "Trình duyệt đang chạy HTTP không an toàn. Cần HTTPS hoặc localhost để bật Micro.",
+      "invalidComboNotice": "Tổ hợp trình độ và mục tiêu này không khả dụng."
+    },
+    "warmupCard": {
+      "title": "Cụm từ khởi động",
+      "loading": "Đang nạp cụm từ khởi động...",
+      "listenSample": "Nghe mẫu",
+      "togglePhonetics": "Hiện/ẩn phiên âm",
+      "fallbackNotice": "Đang dùng bộ cụm từ cơ bản dự phòng."
+    },
+    "waveformStage": {
+      "idle": "Sẵn sàng kết nối",
+      "connecting": "Đang kết nối Gemini Live...",
+      "listening": "Đang lắng nghe bạn...",
+      "aiSpeaking": "AI đang nói...",
+      "readingPrompt": "Đang đọc đề thi — vui lòng nghe hết đề",
+      "prep": "Thời gian chuẩn bị — Micro đang khóa",
+      "reconnecting": "Đang nối lại phiên hội thoại...",
+      "disconnected": "Mất kết nối WebSocket",
+      "reconnectBtn": "Nối lại"
+    },
+    "micPttControl": {
+      "holdToTalk": "Giữ SPACE / Chạm giữ để nói",
+      "tapToToggle": "Chạm để bật / tắt Micro",
+      "handsFreeActive": "Micro rảnh tay đang bật",
+      "handsFreePaused": "Micro rảnh tay đang tạm dừng",
+      "pauseMic": "Tạm dừng Micro",
+      "resumeMic": "Tiếp tục thu âm",
+      "waitingSetup": "Đang chờ máy chủ sẵn sàng...",
+      "lockedExamPhase": "Micro tạm khóa trong pha đọc đề / chuẩn bị",
+      "micPermissionDenied": "Chưa có quyền truy cập Micro. Vui lòng cấp quyền trong cài đặt trình duyệt.",
+      "micNotFound": "Không tìm thấy thiết bị thu âm trên máy.",
+      "grantMicBtn": "Cấp quyền Micro"
+    },
+    "transcriptPane": {
+      "title": "Hội thoại",
+      "empty": "Bắt đầu nói để hiện hội thoại...",
+      "typing": "Đang nhận diện giọng nói...",
+      "levelHidden": "Ẩn hoàn toàn",
+      "levelOriginal": "Chữ gốc",
+      "levelPhonetics": "Kèm phiên âm",
+      "levelWordLookup": "Chạm từng từ",
+      "replayAiTurn": "Nghe lại câu AI vừa nói",
+      "replayUserTurn": "Nghe lại lượt của bạn",
+      "offlinePreserved": "Mất kết nối — nội dung đã thu vẫn được giữ nguyên."
+    },
+    "examControlHeader": {
+      "summary": "{{questions}} câu · {{minutes}} phút",
+      "readingPrompt": "Đang đọc đề...",
+      "prepPhase": "Chuẩn bị",
+      "speakPhase": "Đang trả lời",
+      "pause": "Tạm dừng",
+      "resume": "Tiếp tục",
+      "submitEarly": "Nộp sớm",
+      "vadLocked": "Chế độ thi tự động khóa VAD"
+    },
+    "scratchpad": {
+      "title": "Giấy nháp chuẩn bị",
+      "placeholder": "Ghi nhanh 3–4 từ khóa...",
+      "readOnlyNotice": "Đã sang pha nói — nháp ở chế độ chỉ đọc."
+    },
+    "tpmGuardMeter": {
+      "title": "Lưu lượng phiên (TPM)",
+      "usageLabel": "{{used}} / {{limit}}",
+      "healthy": "Lưu lượng ổn định",
+      "warning": "Đã đạt 75% giới hạn TPM — nên kết thúc phiên sớm để bảo toàn điểm.",
+      "exceeded": "Vượt trần TPM — vui lòng kết thúc phiên hoặc đổi API key."
+    },
+    "silenceNudgeBanner": {
+      "prompt": "AI đang chờ phản hồi hoặc chưa bắt nhịp lượt nói.",
+      "nudgeAi": "Nhắc AI trả lời"
+    },
+    "hintRescueSheet": {
+      "title": "Gợi ý cứu nguy",
+      "collapsedLabel": "Mở gợi ý (H)",
+      "staticHintsTab": "Gợi ý có sẵn",
+      "templatesTab": "Mẫu câu A0",
+      "contextualAction": "Gợi ý theo câu vừa nghe",
+      "loadingContextual": "Đang tạo gợi ý theo ngữ cảnh...",
+      "rateLimitFallback": "Đang quá tải API (429) — hiển thị gợi ý tĩnh có sẵn."
+    },
+    "wordLookupModal": {
+      "title": "Tra nhanh từ / cụm từ",
+      "loading": "Đang tra nghĩa...",
+      "meaningLabel": "Nghĩa tiếng Việt",
+      "exampleLabel": "Ví dụ",
+      "pinPhrasebook": "Ghim Phrasebook",
+      "pinned": "Đã ghim vào Phrasebook",
+      "offlineError": "Đang ngoại tuyến — chưa thể tra từ ngoài bộ khởi động."
+    },
+    "confirmEndExamModal": {
+      "title": "Xác nhận nộp bài thi sớm?",
+      "incompleteWarning": "Bạn mới hoàn thành {{completed}}/{{total}} phần thi. Nếu nộp ngay, hệ thống chỉ chấm phần đã ghi âm.",
+      "cancel": "Tiếp tục làm bài",
+      "confirm": "Xác nhận chấm phần đã làm"
+    },
+    "debriefScoreCard": {
+      "empty": "Chưa có buổi luyện nào để đánh giá.",
+      "analyzing": "Đang phân tích phát âm và ngữ pháp...",
+      "overallBand": "Điểm tổng ước lượng",
+      "cefrLabel": "Quy đổi CEFR: {{level}}",
+      "speedLabel": "Tốc độ nói: {{value}} {{unit}}",
+      "fillerLabel": "Từ đệm: {{count}}",
+      "audioNotesTitle": "Nhận xét phát âm từ audio",
+      "upgradeLadderTitle": "Nấc thang nâng cấp câu",
+      "textFallbackBanner": "Đang chấm qua Transcript (dự phòng 429/503) — file ghi âm WAV vẫn được giữ lại.",
+      "retryEval": "Chấm lại bằng audio",
+      "retryDisabledNoWav": "Không còn WAV để chấm lại"
+    },
+    "mistakeBankPanel": {
+      "title": "Kho lỗi hay mắc",
+      "empty": "Chưa có lỗi nào được ghi nhận. Hoàn thành buổi luyện đầu tiên để theo dõi.",
+      "filterAll": "Tất cả",
+      "filterOpen": "Đang mở",
+      "filterResolved": "Đã khắc phục",
+      "occurrencesCount": "Lặp lại: {{count}} lần",
+      "resolvedProgress": "Tiến độ khắc phục: {{count}}/3",
+      "deleteConfirm": "Xóa vĩnh viễn lỗi này khỏi Kho lỗi?"
+    },
+    "phrasebookPanel": {
+      "title": "Sổ tay cụm từ",
+      "empty": "Chưa có cụm từ nào được ghim.",
+      "searchPlaceholder": "Tìm cụm từ hoặc nghĩa Việt...",
+      "deleteConfirm": "Xóa cụm từ này khỏi Sổ tay?"
+    },
+    "pwaUpdateBanner": {
+      "message": "Đã có bản cập nhật mới — Bấm để tải lại",
+      "reloadAction": "Cập nhật ngay",
+      "deferredNotice": "Bản cập nhật sẽ sẵn sàng sau khi kết thúc phiên nói."
+    },
+    "keyVaultModal": {
+      "title": "Kho Gemini API Key (Local Vault)",
+      "addPlaceholder": "Dán Gemini API Key (AIza...)",
+      "labelPlaceholder": "Tên gợi nhớ (vd: Key cá nhân 1)",
+      "saveAndVerify": "Lưu & Kiểm tra Model",
+      "setActive": "Chọn dùng",
+      "activeBadge": "Đang dùng",
+      "deleteKey": "Xóa",
+      "keyInvalidError": "Key không hợp lệ hoặc hết quyền (401/403).",
+      "keyRateLimitError": "Key đang chạm giới hạn tần suất (429)."
+    },
+    "cloudSyncSettingsPanel": {
+      "title": "Đồng bộ đám mây (Cloudflare D1)",
+      "localFirstDesc": "Mặc định tắt (Local-First). Dữ liệu học tập chỉ lưu trên thiết bị trừ khi bạn bật đồng bộ.",
+      "enableToggle": "Bật đồng bộ Cloud Sync",
+      "tokenLabel": "Mã SYNC_TOKEN",
+      "tokenPlaceholder": "Nhập SYNC_TOKEN của Cloudflare Pages",
+      "syncNow": "Đồng bộ ngay",
+      "syncing": "Đang đồng bộ...",
+      "lastSyncedAt": "Lần đồng bộ gần nhất: {{time}}",
+      "neverSynced": "Chưa đồng bộ lần nào",
+      "syncedCount": "Đã đồng bộ {{count}} mục",
+      "unauthorizedError": "Mã SYNC_TOKEN không hợp lệ (401). Vui lòng nhập lại.",
+      "offlineOrDisabledError": "Không thể kết nối Cloud Sync (503/Offline). Bạn vẫn học bình thường trên thiết bị."
+    }
+  },
+  "shortcuts": {
+    "barTitle": "Phím tắt",
+    "space": "Space: Giữ để nói / Bật-tắt Micro",
+    "hint": "H: Mở gợi ý",
+    "replay": "R: Nghe lại câu AI",
+    "transcript": "T: Đổi mức hiển thị chữ",
+    "escape": "Esc: Đóng hộp thoại"
+  },
+  "exam": {
+    "milestones": {
+      "thirtySeconds": "Còn 30 giây",
+      "tenSeconds": "Còn 10 giây",
+      "timeUp": "Hết giờ!",
+      "readingPrompt": "Đang đọc đề thi",
+      "prepPhase": "Bắt đầu chuẩn bị",
+      "speakPhase": "Bắt đầu nói sau tiếng bíp",
+      "beepCue": "Bíp!",
+      "partProgress": "Câu {{current}} / {{total}}"
+    }
+  },
+  "errors": {
+    "generic": "Đã xảy ra sự cố. Vui lòng thử lại.",
+    "offline": "Thiết bị đang ngoại tuyến.",
+    "httpsRequired": "Cần kết nối HTTPS an toàn để sử dụng Micro.",
+    "micDenied": "Quyền Micro bị từ chối.",
+    "micNotFound": "Không tìm thấy thiết bị Micro.",
+    "rateLimit429": "Đã chạm giới hạn tần suất (429). Vui lòng chờ hoặc đổi API key.",
+    "serviceUnavailable503": "Dịch vụ tạm thời quá tải (503). Đang chuyển sang chế độ dự phòng.",
+    "syncUnauthorized": "Xác thực Cloud Sync thất bại (401).",
+    "syncOffline": "Đồng bộ đám mây tạm gián đoạn.",
+    "retry": "Thử lại",
+    "switchKey": "Đổi API Key",
+    "selectModel": "Chọn lại Model",
+    "reloadApp": "Tải lại ứng dụng",
+    "exportBackup": "Xuất bản sao lưu"
+  },
+  "status": {
+    "idle": "Sẵn sàng",
+    "connecting": "Đang kết nối",
+    "listening": "Đang nghe",
+    "aiSpeaking": "AI đang nói",
+    "reconnecting": "Đang nối lại",
+    "evaluating": "Đang chấm điểm",
+    "debrief": "Hoàn tất đánh giá",
+    "syncing": "Đang đồng bộ",
+    "saved": "Đã lưu"
+  }
+}

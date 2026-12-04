@@ -640,4 +640,57 @@ describe('IndexedDbAdapter', () => {
 
     adapter.close();
   });
+
+  it('updates updatedAt on modified records in setActiveApiKeyRecord and returns false for unknown id', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    const initialTs = 1_700_000_000_000;
+    await adapter.putApiKeyRecord({
+      id: 'k1',
+      label: 'Key 1',
+      apiKey: 'cipher-1',
+      isActive: true,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: initialTs,
+    });
+    await adapter.putApiKeyRecord({
+      id: 'k2',
+      label: 'Key 2',
+      apiKey: 'cipher-2',
+      isActive: false,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: initialTs,
+    });
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_123_456);
+    try {
+      expect(await adapter.setActiveApiKeyRecord('non-existent')).toBe(false);
+
+      const switched = await adapter.setActiveApiKeyRecord('k2');
+      expect(switched).toBe(true);
+
+      const records = await adapter.listRawApiKeyRecords();
+      const rec1 = records.find((r) => r.id === 'k1');
+      const rec2 = records.find((r) => r.id === 'k2');
+
+      expect(rec1?.isActive).toBe(false);
+      expect(rec1?.updatedAt).toBe(1_700_000_123_456);
+      expect(rec2?.isActive).toBe(true);
+      expect(rec2?.updatedAt).toBe(1_700_000_123_456);
+
+      // Re-activating an already active key keeps records untouched or does not regress updatedAt
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_200_000);
+      await adapter.setActiveApiKeyRecord('k2');
+      const recordsAfterNoop = await adapter.listRawApiKeyRecords();
+      expect(recordsAfterNoop.find((r) => r.id === 'k2')?.updatedAt).toBeGreaterThanOrEqual(
+        1_700_000_123_456,
+      );
+    } finally {
+      vi.restoreAllMocks();
+      adapter.close();
+    }
+  });
 });

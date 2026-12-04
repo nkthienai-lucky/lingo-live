@@ -202,5 +202,35 @@ describe('WordLookup', () => {
         }),
       ).rejects.toMatchObject({ code: 'LL-AUTH-101' });
     });
+
+    it('immediately throws LL-EVAL-502 for punctuation-only or whitespace-only phrases without local cache or REST calls', async () => {
+      const evaluateJson = vi.fn();
+      const emptyWarmup: WarmupPhrase[] = [
+        {
+          phrase: '...',
+          meaningVi: 'dấu ba chấm',
+          example: '...',
+        },
+      ];
+
+      for (const badPhrase of ['   ', '...', '！？、']) {
+        await expect(
+          lookupWordPhrase({
+            language: 'en',
+            phrase: badPhrase,
+            warmupPhrases: emptyWarmup,
+            phrasebook,
+            apiKey: 'test-key',
+            modelId: 'gemini-3.8-flash',
+            restClient: { evaluateJson },
+          }),
+        ).rejects.toMatchObject({
+          code: 'LL-EVAL-502',
+          safeContext: { reason: 'empty_lookup_phrase' },
+        });
+      }
+
+      expect(evaluateJson).not.toHaveBeenCalled();
+    });
   });
 });

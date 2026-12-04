@@ -207,6 +207,17 @@ describe('MistakeBankManager', () => {
       expect(after3[0].resolvedCount).toBe(3);
       expect(after3[0].status).toBe('resolved');
       expect(after3[0].updatedAt).toBe(4_000);
+
+      // Evaluation 4: re-resolving an already-resolved mistake caps resolvedCount at 3
+      const after4 = mergeEvaluationMistakes(
+        after3,
+        makeEvalResult({ resolvedMistakeIds: ['m-target'] }),
+        'en',
+        5_000,
+      );
+      expect(after4[0].resolvedCount).toBe(3);
+      expect(after4[0].status).toBe('resolved');
+      expect(after4[0].updatedAt).toBe(5_000);
     });
 
     it('reopens a resolved mistake if the same pattern recurs in extractedMistakes', () => {

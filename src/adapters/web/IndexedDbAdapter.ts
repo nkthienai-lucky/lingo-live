@@ -922,7 +922,20 @@ export class IndexedDbAdapter implements LocalDbAdapter {
         return false;
       }
 
-      await Promise.all(all.map((item) => tx.store.put({ ...item, isActive: item.id === id })));
+      const now = Date.now();
+      await Promise.all(
+        all.map((item) => {
+          const nextIsActive = item.id === id;
+          if (item.isActive === nextIsActive) {
+            return Promise.resolve();
+          }
+          return tx.store.put({
+            ...item,
+            isActive: nextIsActive,
+            updatedAt: now,
+          });
+        }),
+      );
       await tx.done;
       return true;
     } catch (err) {
