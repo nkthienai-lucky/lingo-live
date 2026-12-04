@@ -18,4 +18,9 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
     - `SPEC-OPS-01`: Quản lý vòng đời sản phẩm (PLM 7 giai đoạn), Git/SemVer/Migration (`VersionError` guard), 5 GitHub Actions CI/CD blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Redacted Diagnostics.
   - **Kiểm toán 3 góc độ (`AUDIT-01`)**: Rà soát và vá toàn bộ lỗi `CRITICAL` và `HIGH` về toán học payload `<= 5.5MB` Base64, giao thức `sessionResumption` / `setupComplete` / `turnComplete` drain, `AudioWorklet` anti-aliasing + CSP `'self'`, `IndexedDB VersionError` rollback, `ReadingPrompt` Exam Sim, công thức `CPM` tiếng Nhật, và WCAG AA tokens.
   - **Quyết định Kiến trúc (`ADR-001` → `ADR-004`)**: Stack đa nền tảng (`Vite + React + TS + Capacitor + Cloudflare Pages`), bỏ `MediaRecorder` song song sang Turn WAV 16kHz, Hybrid Multimodal Evaluator, và chiến lược CJK siêu nhẹ.
+  - **Trạng thái, Quy trình & Quy tắc Repo**:
+    - `STATE-01` (`docs/PROJECT_STATE.md`): Single Source of Truth theo dõi tiến độ `M0..M3`, `FR-01..18` & quyết định mở.
+    - `SPEC-ERR-01`: Hệ thống mã lỗi chuẩn `LL-<DOMAIN>-<NNN>`, `AppError` contract & quy chuẩn `scrubSecrets()`.
+    - `SPEC-FLOW-01`: Quy trình toàn trình 8 giai đoạn (`Research → Spec → Plan → Dev → Review → QA → Deploy → Ops`).
+    - `AGENTS.md` & `.agents/rules/01..03`: Bộ quy tắc bắt buộc cho AI agent & lập trình viên trong repo.
   - **Quản trị Repository**: `CONTRIBUTING.md`, `CHANGELOG.md`, PR Template & Issue Templates.

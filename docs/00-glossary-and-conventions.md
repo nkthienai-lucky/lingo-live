@@ -6,7 +6,7 @@
 | **Phiên bản** | `v1.0` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [README.md](../README.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
+| **Tài liệu liên quan** | [README.md](../README.md) · [PROJECT_STATE.md](PROJECT_STATE.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
 
 ---
 
@@ -16,8 +16,8 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 
 | Tầng | Mã / Thư mục | Mục đích | Tài liệu thuộc tầng |
 | :--- | :--- | :--- | :--- |
-| **Tầng 1: Định hướng & Tổng quan** | `DOC-00` → `DOC-07` (`docs/`) | Khung sản phẩm, sư phạm, UX tổng quan, kiến trúc, dữ liệu, tech stack & lộ trình. | `00-glossary-and-conventions.md` → `07-roadmap-and-risk-register.md` |
-| **Tầng 2: Đặc tả Chính thức (Formal Specs)** | `SPEC-*` (`docs/specs/`) | Đặc tả chi tiết Use Case (`UC`), Business Rules (`BR`), công thức chấm điểm, design tokens, hợp đồng API/WS, Test Cases (`TC`) và PLM/CI/CD (`SPEC-OPS-01`). | `functional-spec.md`, `scoring-and-rubric-spec.md`, `ui-ux-spec.md`, `interface-and-protocol-spec.md`, `qa-and-test-spec.md`, `sdlc-and-cicd-spec.md` |
+| **Tầng 1: Định hướng & Tổng quan** | `STATE-01`, `DOC-00` → `DOC-07` (`docs/`) | Trạng thái dự án thực tế (`PROJECT_STATE.md`), khung sản phẩm, sư phạm, UX, kiến trúc, dữ liệu, tech stack & lộ trình. | `PROJECT_STATE.md`, `00-glossary-and-conventions.md` → `07-roadmap-and-risk-register.md` |
+| **Tầng 2: Đặc tả Chính thức (Formal Specs)** | `SPEC-*` (`docs/specs/`) | Đặc tả Use Case (`UC`), Business Rules (`BR`), công thức chấm điểm, design tokens, hợp đồng API/WS, mã lỗi `LL-*`, Test Cases (`TC`), PLM/CI/CD và quy trình toàn trình. | `functional-spec.md`, `scoring-and-rubric-spec.md`, `ui-ux-spec.md`, `interface-and-protocol-spec.md`, `error-codes-and-logging-spec.md`, `qa-and-test-spec.md`, `sdlc-and-cicd-spec.md`, `end-to-end-playbook.md` |
 | **Tầng 3: Quyết định Kiến trúc (ADRs)** | `ADR-001` → `ADR-004` (`docs/adr/`) | Lý do chọn/loại bỏ các giải pháp kỹ thuật cốt lõi theo chuẩn MADR. | `ADR-001` → `ADR-004` |
 | **Tầng 4: Lịch sử Khởi tạo** | `docs/superpowers/specs/` | Biên bản Brainstorming & Báo cáo Phản biện ban đầu. | `2026-12-04-lingo-live-design.md`, `2026-12-04-lingo-live-review.md` |
 
@@ -40,7 +40,9 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `NFR-xx` | Yêu cầu Phi chức năng | `NFR-01` (Bundle < 180KB), `NFR-02` (Time-to-Speak < 5s) |
 | `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-08` |
 | `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-34` |
-| `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-QA-01`, `SPEC-OPS-01` |
+| `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-ERR-01`, `SPEC-QA-01`, `SPEC-OPS-01`, `SPEC-FLOW-01` |
+| `STATE-01` | Tài liệu Trạng thái & Tiến độ Dự án | `docs/PROJECT_STATE.md` |
+| `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-004` |
 | `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-40` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |

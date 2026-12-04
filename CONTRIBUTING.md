@@ -6,7 +6,8 @@ Cảm ơn bạn đã đóng góp vào **LingoLive**. Vì đây là hệ thống 
 
 ## 1. Quy trình làm việc (Workflow)
 
-1. **Không code trái với Spec/ADR**: Trước khi sửa logic lớn, kiểm tra `docs/specs/` và `docs/adr/`. Nếu thay đổi yêu cầu hoặc giao thức, cập nhật đặc tả trước (hoặc trong cùng Pull Request).
+1. **Đọc `PROJECT_STATE.md` & `AGENTS.md` trước khi làm**: Kiểm tra [PROJECT_STATE.md](docs/PROJECT_STATE.md) để nắm cột mốc hiện tại, và tuân thủ [AGENTS.md](AGENTS.md) cùng [end-to-end-playbook.md](docs/specs/end-to-end-playbook.md).
+2. **Không code trái với Spec/ADR**: Nếu thay đổi yêu cầu, giao thức hoặc mã lỗi `LL-*`, cập nhật `docs/specs/*` và `docs/PROJECT_STATE.md` trong cùng Pull Request.
 2. **Nhánh ngắn hạn từ `main`**:
    - `feat/<tên-ngắn>` — Tính năng mới (theo đúng `M0` → `M3`)
    - `fix/<tên-ngắn>` — Sửa lỗi
@@ -26,6 +27,7 @@ Cảm ơn bạn đã đóng góp vào **LingoLive**. Vì đây là hệ thống 
 - [ ] Mọi đường dẫn Markdown trong `docs/` hợp lệ và không làm gãy bảng truy vết trong [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md).
 - [ ] Nếu là PR `feat:` / `fix:` / `perf:`, đã bổ sung mô tả vào `CHANGELOG.md` (mục `[Unreleased]`).
 - [ ] Nếu thay đổi logic `AudioWorklet`, WebSocket hoặc Exam Timer: đã test trên **PR Preview HTTPS** bằng ít nhất 1 thiết bị thật (Chrome Desktop hoặc iOS Safari).
+- [ ] Đã cập nhật [PROJECT_STATE.md](docs/PROJECT_STATE.md) (nếu thay đổi trạng thái `FR`, Milestone hoặc `Open Decision`) và dùng chuẩn mã lỗi `LL-*` theo [error-codes-and-logging-spec.md](docs/specs/error-codes-and-logging-spec.md).
 - [ ] **Tuyệt đối không** commit API key thật, file `.env` cá nhân, hoặc log `apiKey` ra `console`.
 
 ---

@@ -11,6 +11,7 @@
 - [ ] Unit tests (`Vitest`) & E2E Mock-WS (`Playwright`) pass 100%.
 - [ ] Initial Web JS bundle (`dist/index.html` script + modulepreload) vẫn **< 180KB gzipped**.
 - [ ] Không chứa API key thật, `.env` hay log nhạy cảm ra console.
+- [ ] Đã cập nhật `docs/PROJECT_STATE.md` (nếu đổi trạng thái `FR` / Milestone) và dùng mã lỗi chuẩn `LL-<DOMAIN>-<NNN>`.
 - [ ] Đã cập nhật `CHANGELOG.md` (nếu là PR `feat:` / `fix:` / `perf:`).
 
 ## Kiểm thử Thiết bị Thật (Bắt buộc nếu đụng tới Audio / WS / Exam Timer / PWA)

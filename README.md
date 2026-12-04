@@ -6,10 +6,11 @@
 
 ## Hệ thống Tài liệu Chuẩn hóa (Documentation Suite)
 
-### 1. Tài liệu Định hướng & Tổng quan (`DOC-00` → `DOC-07`)
+### 1. Trạng thái Dự án & Tài liệu Tổng quan (`STATE-01`, `DOC-00` → `DOC-07`)
 
 | Mã | Tài liệu | Nội dung chính |
 | :--- | :--- | :--- |
+| `STATE-01` | [PROJECT_STATE.md](docs/PROJECT_STATE.md) | **Single Source of Truth**: Trạng thái hiện tại, trạng thái phê duyệt tài liệu, tiến độ `FR-01..18` & các quyết định mở. |
 | `DOC-00` | [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md) | Quy ước phân tầng tài liệu, từ điển thuật ngữ song ngữ, quy ước ID & **Ma trận truy vết `FR ↔ UC ↔ BR ↔ ADR ↔ TC`**. |
 | `DOC-01` | [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 18 yêu cầu chức năng (`FR-01` → `FR-18`) & NFR. |
 | `DOC-02` | [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO, Track Mất gốc A0→A1, chuẩn **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **JLPT/BJT**. |
@@ -27,11 +28,14 @@
 | `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md) | Công thức chấm điểm chuẩn **IELTS**, **TOEIC 0–200 (Lv 1–8)**, **HSKK**, **TOPIK/BJT**, công thức `Active Speaking`, `WPM/SPM/CPM` & chuẩn nội dung JSON. |
 | `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA `>= 4.5:1`), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 17 components & Accessibility. |
 | `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta` (`x-goog-api-key`), ma trận xử lý lỗi mạng & hợp đồng `LingoAudioPlugin` (Capacitor Swift/Kotlin). |
+| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](docs/specs/error-codes-and-logging-spec.md) | **Mã lỗi & Logging**: Danh mục mã lỗi `LL-<DOMAIN>-<NNN>`, hợp đồng `AppError`, phân cấp Severity & hàm `scrubSecrets()`. |
 | `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 40 Test Cases chính thức (`TC-01` → `TC-40`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
 | `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](docs/specs/sdlc-and-cicd-spec.md) | **PLM & CI/CD**: Vòng đời 7 giai đoạn, Git/SemVer/Migration (`VersionError` guard), 5 GitHub Actions blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Redacted Diagnostics. |
+| `SPEC-FLOW-01` | [end-to-end-playbook.md](docs/specs/end-to-end-playbook.md) | **Quy trình Toàn trình**: Chuẩn hóa 8 giai đoạn từ `Research → Spec → Plan → Dev → Review → QA → Deploy → Ops`. |
 
-### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`) & Quản trị Repository
+### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`) & Quy tắc Repo
 
+- **Quy tắc cho Agent & Dev**: [AGENTS.md](AGENTS.md) · [01-architecture-and-coding.md](.agents/rules/01-architecture-and-coding.md) · [02-audio-and-gemini-protocol.md](.agents/rules/02-audio-and-gemini-protocol.md) · [03-process-state-and-release.md](.agents/rules/03-process-state-and-release.md)
 - **Quản trị phát triển**: [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)
 
 | Mã | Tài liệu | Quyết định cốt lõi |
