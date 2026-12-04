@@ -83,11 +83,6 @@ jobs:
           echo "has_cf_secrets=${HAS_CF_SECRETS}" >> "${GITHUB_OUTPUT}"
           echo "has_d1=${HAS_D1}" >> "${GITHUB_OUTPUT}"
           echo "pages_branch=${PAGES_BRANCH}" >> "${GITHUB_OUTPUT}"
-          if [ "${HAS_D1}" = "true" ]; then
-            echo "config_flag=--config /tmp/wrangler.d1.toml" >> "${GITHUB_OUTPUT}"
-          else
-            echo "config_flag=" >> "${GITHUB_OUTPUT}"
-          fi
 
       - name: Apply Cloudflare D1 Migrations (Optional Cloud Sync)
         if: steps.cf-config.outputs.has_d1 == 'true'
@@ -98,17 +93,15 @@ jobs:
           D1_DB_NAME: ${{ vars.D1_DATABASE_NAME || 'lingo-live-sync' }}
         run: |
           set -euo pipefail
-          cp wrangler.toml /tmp/wrangler.d1.toml
-          sed -i "s|pages_build_output_dir = \"dist\"|pages_build_output_dir = \"${GITHUB_WORKSPACE}/dist\"|" /tmp/wrangler.d1.toml
-          cat >> /tmp/wrangler.d1.toml <<EOF
+          cat >> wrangler.toml <<EOF
 
           [[d1_databases]]
           binding = "DB"
           database_name = "${D1_DB_NAME}"
           database_id = "${D1_DATABASE_ID}"
-          migrations_dir = "${GITHUB_WORKSPACE}/migrations"
+          migrations_dir = "migrations"
           EOF
-          npx --yes wrangler d1 migrations apply "${D1_DB_NAME}" --remote --config /tmp/wrangler.d1.toml
+          npx --yes wrangler d1 migrations apply "${D1_DB_NAME}" --remote
 
       - name: Deploy to Cloudflare Pages
         id: deploy
@@ -117,7 +110,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'lingo-live' }} --branch=${{ steps.cf-config.outputs.pages_branch }} ${{ steps.cf-config.outputs.config_flag }}
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'lingo-live' }} --branch=${{ steps.cf-config.outputs.pages_branch }}
 
       - name: Skip Notice (Secrets Not Configured)
         if: steps.cf-config.outputs.has_cf_secrets != 'true'
@@ -184,6 +177,10 @@ jobs:
           DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
           set -euo pipefail
+          CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v chromium || node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath());' || true)}"
+          if [ -n "${CHROME_PATH}" ]; then
+            export CHROME_PATH
+          fi
           npx --yes lighthouse@12 "${DEPLOY_URL}" \
             --only-categories=performance,accessibility \
             --output=json \

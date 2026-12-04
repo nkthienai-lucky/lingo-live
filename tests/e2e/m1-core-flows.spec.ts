@@ -105,7 +105,7 @@ async function installWebKitAudioMockIfNeeded(page: Page, browserName: string): 
               onChunk({
                 pcm16kBase64: pcmBase64,
                 pcm16k: pcmSamples.slice(),
-                rmsEnergy: 0.08,
+                rmsEnergy: 0.001,
               });
             }
           }, 100);
