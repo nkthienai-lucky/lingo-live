@@ -149,23 +149,27 @@ function buildLookupPrompt(params: WordLookupParams, cleanPhrase: string): strin
  * before falling back to `GeminiRestClient.evaluateJson()` validated by `WordLookupResultSchema` (`BR-34`, `TC-31`).
  */
 export async function lookupWordPhrase(params: WordLookupParams): Promise<WordLookupResponse> {
-  const cleanPhrase = stripOuterPunctuation(params.phrase).trim() || params.phrase.trim();
   const normalizedKey = normalizeLookupKey(params.phrase);
+  if (normalizedKey.length === 0) {
+    throw createAppError('LL-EVAL-502', {
+      safeContext: { reason: 'empty_lookup_phrase' },
+    });
+  }
 
-  if (normalizedKey.length > 0) {
-    const warmupMatch = findLocalWarmupMatch(normalizedKey, params.warmupPhrases ?? []);
-    if (warmupMatch) {
-      return warmupMatch;
-    }
+  const cleanPhrase = stripOuterPunctuation(params.phrase).trim() || params.phrase.trim();
 
-    const phrasebookMatch = findLocalPhrasebookMatch(
-      normalizedKey,
-      params.language,
-      params.phrasebook ?? [],
-    );
-    if (phrasebookMatch) {
-      return phrasebookMatch;
-    }
+  const warmupMatch = findLocalWarmupMatch(normalizedKey, params.warmupPhrases ?? []);
+  if (warmupMatch) {
+    return warmupMatch;
+  }
+
+  const phrasebookMatch = findLocalPhrasebookMatch(
+    normalizedKey,
+    params.language,
+    params.phrasebook ?? [],
+  );
+  if (phrasebookMatch) {
+    return phrasebookMatch;
   }
 
   if (!params.apiKey?.trim()) {

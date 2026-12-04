@@ -1,0 +1,209 @@
+import { createAppError, type LingoAppError } from '../core/errors/AppError';
+import { buildEvaluatorRequest } from '../core/gemini/PromptBuilder';
+import {
+  type GeminiRestClient,
+  selectAndTrimEvaluatorClips,
+  type TurnAudioInput,
+} from '../core/gemini/RestClient';
+import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import { mergeEvaluationMistakes } from '../core/scoring/MistakeBankManager';
+import type { PlatformAdapters } from '../core/storage/ports';
+import { EvaluationResultSchema, parseWithSchema } from '../core/storage/schemas';
+import type {
+  EvaluationResult,
+  MistakeEntry,
+  SessionRecord,
+  TurnAudioBlob,
+} from '../core/storage/types';
+import { useAppStore } from './appStore';
+import { applyExamScoring, buildTextFallbackEvaluation, toSessionAppError } from './sessionHelpers';
+import { recordDiagnostic, transitionSessionState } from './sessionStateOps';
+import type { StoreGet, StoreSet } from './sessionTypes';
+
+export interface RunEvaluatorParams {
+  set: StoreSet;
+  get: StoreGet;
+  seqAtStart: number;
+  getActiveSeq: () => number;
+  adapters: PlatformAdapters;
+  restClient: GeminiRestClient;
+  examScorerRegistry: ExamScorerRegistry;
+  baseSession: SessionRecord;
+  pendingClips: TurnAudioInput[];
+  wavBlobsToPersist: TurnAudioBlob[];
+  injectedMistakes: MistakeEntry[];
+  nowFn: () => number;
+  isPartialExam: boolean;
+}
+
+/**
+ * Evaluates user speech (Multimodal Audio -> Text-only fallback on 429/503/offline),
+ * persists session + WAV blobs + mistakes, and transitions to `Debrief`.
+ * Guards every async continuation against `seqAtStart !== getActiveSeq()`.
+ */
+export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promise<void> {
+  const {
+    set,
+    get,
+    seqAtStart,
+    getActiveSeq,
+    adapters,
+    restClient,
+    examScorerRegistry,
+    baseSession,
+    pendingClips,
+    wavBlobsToPersist,
+    injectedMistakes,
+    nowFn,
+    isPartialExam,
+  } = params;
+
+  const isStale = (): boolean => seqAtStart !== getActiveSeq();
+
+  const { clips, warningCode } = selectAndTrimEvaluatorClips(pendingClips);
+  if (warningCode) {
+    recordDiagnostic(set, nowFn, {
+      fromState: 'Evaluating',
+      toState: 'Evaluating',
+      errorCode: warningCode,
+    });
+  }
+
+  const appState = useAppStore.getState();
+  const activeKeyData = await adapters.keyStorage.getActiveKey();
+  if (isStale()) {
+    return;
+  }
+
+  const evaluatorModelId =
+    appState.settings.evaluatorModelId.trim() ||
+    activeKeyData?.profile.discoveredEvalModels[0] ||
+    'gemini-2.5-flash';
+
+  let evaluation: EvaluationResult;
+  let evaluationMode: SessionRecord['evaluationMode'];
+  let maxRawScore: number | undefined;
+  let evalError: LingoAppError | null = null;
+
+  try {
+    if (!activeKeyData?.rawApiKey.trim()) {
+      throw createAppError('LL-AUTH-101');
+    }
+
+    const req = buildEvaluatorRequest({
+      language: baseSession.language,
+      track: baseSession.track,
+      targetBand: baseSession.targetBand,
+      mode: baseSession.mode,
+      examType: baseSession.examType,
+      turns: baseSession.turns,
+      clips,
+      injectedMistakes,
+      topicTitle: baseSession.topicTitle,
+      textOnlyFallback: clips.length === 0,
+    });
+
+    const rawEval = await restClient.evaluateJson<unknown>({
+      apiKey: activeKeyData.rawApiKey,
+      modelId: evaluatorModelId,
+      promptText: req.promptText,
+      responseSchema: req.responseSchema,
+      clips: req.clips,
+    });
+    if (isStale()) {
+      return;
+    }
+
+    const validated = parseWithSchema(EvaluationResultSchema, rawEval, 'LL-EVAL-502');
+    const scored = applyExamScoring(
+      validated,
+      baseSession.examType,
+      examScorerRegistry,
+      isPartialExam,
+    );
+    evaluation = scored.evaluation;
+    maxRawScore = scored.maxRawScore;
+    evaluationMode = clips.length > 0 ? 'multimodal_audio' : 'text_fallback';
+  } catch (err) {
+    if (isStale()) {
+      return;
+    }
+    evalError = toSessionAppError(err, 'LL-EVAL-506');
+    evaluationMode = 'text_fallback';
+    evaluation = buildTextFallbackEvaluation({
+      language: baseSession.language,
+      track: baseSession.track,
+      targetBand: baseSession.targetBand,
+      examType: baseSession.examType,
+      turns: baseSession.turns,
+      activeSpeakingSec: baseSession.activeSpeakingSec,
+      totalWordCount: baseSession.totalWordCount,
+      examScorerRegistry,
+      isPartialPart: isPartialExam,
+    });
+  }
+
+  if (isStale()) {
+    return;
+  }
+
+  const updatedAt = nowFn();
+  const finalSession: SessionRecord = {
+    ...baseSession,
+    updatedAt,
+    ...(maxRawScore !== undefined ? { maxRawScore } : {}),
+    fillerCount: evaluation.contextualFillerCount ?? 0,
+    evaluation,
+    evaluationMode,
+  };
+
+  const mergedMistakes =
+    evalError === null
+      ? mergeEvaluationMistakes(
+          useAppStore.getState().mistakes,
+          evaluation,
+          baseSession.language,
+          updatedAt,
+        )
+      : useAppStore.getState().mistakes;
+
+  try {
+    await adapters.localDb.saveSessionWithAudio(finalSession, wavBlobsToPersist);
+    if (isStale()) {
+      return;
+    }
+    if (evalError === null && mergedMistakes.length > 0) {
+      await adapters.localDb.upsertMistakes(mergedMistakes);
+      if (isStale()) {
+        return;
+      }
+    }
+    useAppStore.getState().recordCompletedSession(finalSession, mergedMistakes);
+  } catch (err) {
+    if (isStale()) {
+      return;
+    }
+    evalError = evalError ?? toSessionAppError(err, 'LL-EVAL-506');
+  }
+
+  if (isStale()) {
+    return;
+  }
+
+  transitionSessionState(
+    set,
+    get,
+    nowFn,
+    'Debrief',
+    {
+      activeSessionRecord: finalSession,
+      error: evalError,
+    },
+    evalError
+      ? {
+          errorCode: evalError.code,
+          ...(evalError.httpStatus !== undefined ? { httpStatus: evalError.httpStatus } : {}),
+        }
+      : undefined,
+  );
+}

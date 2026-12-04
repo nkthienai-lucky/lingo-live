@@ -1,0 +1,9 @@
+/**
+ * Formats a non-negative duration in seconds as `MM:SS` for `.tabular-nums` displays.
+ */
+export function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}

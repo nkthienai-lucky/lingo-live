@@ -93,6 +93,27 @@ function detectProductionEnv(): boolean {
   return Boolean(meta?.env?.PROD);
 }
 
+const MAX_DIAGNOSTIC_EVENTS = 50;
+
+/**
+ * Builds a scrubbed, self-verified JSON diagnostics bundle (`TC-40`) from up to 50 events.
+ */
+export function buildRedactedDiagnostics(
+  events: DiagnosticEvent[],
+  meta: DiagnosticBundleMeta,
+): string {
+  const bundle = {
+    exportedAt: new Date().toISOString(),
+    meta: scrubObject(meta),
+    events: events.slice(-MAX_DIAGNOSTIC_EVENTS).map((event) => scrubObject(event)),
+  };
+  const serialized = scrubSecrets(JSON.stringify(bundle, null, 2));
+  if (UNSCRUBBED_SECRET_RE.test(serialized)) {
+    throw new Error('Diagnostic bundle failed secret redaction self-check.');
+  }
+  return serialized;
+}
+
 /**
  * In-memory circular buffer (max 50 events by default) that strips secrets on every push
  * and self-verifies redacted JSON output on export.
@@ -102,7 +123,7 @@ export class RingLogger {
   private readonly isProduction: boolean;
   private readonly events: DiagnosticEvent[] = [];
 
-  constructor(maxEvents = 50, options: RingLoggerOptions = {}) {
+  constructor(maxEvents = MAX_DIAGNOSTIC_EVENTS, options: RingLoggerOptions = {}) {
     this.maxEvents = Math.max(0, maxEvents);
     this.isProduction = options.isProduction ?? detectProductionEnv();
   }
@@ -132,15 +153,6 @@ export class RingLogger {
   }
 
   exportDiagnosticBundle(meta: DiagnosticBundleMeta): string {
-    const bundle = {
-      exportedAt: new Date().toISOString(),
-      meta: scrubObject(meta),
-      events: this.getEvents(),
-    };
-    const serialized = scrubSecrets(JSON.stringify(bundle, null, 2));
-    if (UNSCRUBBED_SECRET_RE.test(serialized)) {
-      throw new Error('Diagnostic bundle failed secret redaction self-check.');
-    }
-    return serialized;
+    return buildRedactedDiagnostics(this.events, meta);
   }
 }

@@ -81,7 +81,7 @@ export function mergeEvaluationMistakes(
     if (!target || target.deletedAt) {
       continue;
     }
-    target.resolvedCount += 1;
+    target.resolvedCount = Math.min(RESOLVE_CONFIRMATION_THRESHOLD, target.resolvedCount + 1);
     target.updatedAt = now;
     if (target.resolvedCount >= RESOLVE_CONFIRMATION_THRESHOLD) {
       target.status = 'resolved';

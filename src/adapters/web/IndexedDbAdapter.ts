@@ -20,6 +20,7 @@ import {
 import type {
   ApiKeyProfile,
   AppSettings,
+  BackupExportPayload,
   CustomScenarioRecord,
   LanguageCode,
   MistakeEntry,
@@ -694,6 +695,59 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     }
   }
 
+  async importBackupSnapshot(
+    payload: Pick<
+      BackupExportPayload,
+      'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios'
+    >,
+  ): Promise<void> {
+    const settings = parseWithSchema(AppSettingsSchema, payload.settings, 'LL-DB-605');
+    const sessions = payload.sessions.map((session) =>
+      parseWithSchema(SessionRecordSchema, session, 'LL-DB-605'),
+    );
+    const mistakes = payload.mistakes.map((mistake) =>
+      parseWithSchema(MistakeEntrySchema, mistake, 'LL-DB-605'),
+    );
+    const phrasebook = payload.phrasebook.map((phrase) =>
+      parseWithSchema(PhrasebookEntrySchema, phrase, 'LL-DB-605'),
+    );
+    const customScenarios = payload.customScenarios.map((scenario) =>
+      parseWithSchema(CustomScenarioRecordSchema, scenario, 'LL-DB-605'),
+    );
+
+    const db = await this.ensureDb();
+    const tx = db.transaction(
+      ['settings', 'sessions', 'mistakes', 'phrasebook', 'customScenarios'],
+      'readwrite',
+    );
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
+
+    try {
+      const settingsStore = tx.objectStore('settings');
+      const sessionsStore = tx.objectStore('sessions');
+      const mistakesStore = tx.objectStore('mistakes');
+      const phrasebookStore = tx.objectStore('phrasebook');
+      const customScenariosStore = tx.objectStore('customScenarios');
+
+      await Promise.all([
+        settingsStore.put({ ...settings, id: 'default' }),
+        ...sessions.map((session) => sessionsStore.put(session)),
+        ...mistakes.map((mistake) => mistakesStore.put(mistake)),
+        ...phrasebook.map((phrase) => phrasebookStore.put(phrase)),
+        ...customScenarios.map((scenario) => customScenariosStore.put(scenario)),
+      ]);
+      await txDone;
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
+      mapWriteError(err);
+    }
+  }
+
   async getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]> {
     const db = await this.ensureDb();
     const tx = db.transaction(
@@ -873,11 +927,12 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     try {
       const tx = db.transaction('apiKeys', 'readwrite');
       if (record.isActive) {
+        const now = Date.now();
         const existing = await tx.store.getAll();
         await Promise.all(
           existing
             .filter((item) => item.id !== record.id && item.isActive)
-            .map((item) => tx.store.put({ ...item, isActive: false })),
+            .map((item) => tx.store.put({ ...item, isActive: false, updatedAt: now })),
         );
       }
       await tx.store.put(record);
@@ -897,11 +952,12 @@ export class IndexedDbAdapter implements LocalDbAdapter {
       const hasIncomingActive = records.some((item) => item.isActive);
       const incomingIds = new Set(records.map((item) => item.id));
       if (hasIncomingActive) {
+        const now = Date.now();
         const existing = await tx.store.getAll();
         await Promise.all(
           existing
             .filter((item) => !incomingIds.has(item.id) && item.isActive)
-            .map((item) => tx.store.put({ ...item, isActive: false })),
+            .map((item) => tx.store.put({ ...item, isActive: false, updatedAt: now })),
         );
       }
       await Promise.all(records.map((record) => tx.store.put(record)));
@@ -922,7 +978,20 @@ export class IndexedDbAdapter implements LocalDbAdapter {
         return false;
       }
 
-      await Promise.all(all.map((item) => tx.store.put({ ...item, isActive: item.id === id })));
+      const now = Date.now();
+      await Promise.all(
+        all.map((item) => {
+          const nextIsActive = item.id === id;
+          if (item.isActive === nextIsActive) {
+            return Promise.resolve();
+          }
+          return tx.store.put({
+            ...item,
+            isActive: nextIsActive,
+            updatedAt: now,
+          });
+        }),
+      );
       await tx.done;
       return true;
     } catch (err) {

@@ -640,4 +640,147 @@ describe('IndexedDbAdapter', () => {
 
     adapter.close();
   });
+
+  it('updates updatedAt on modified records in setActiveApiKeyRecord and returns false for unknown id', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    const initialTs = 1_700_000_000_000;
+    await adapter.putApiKeyRecord({
+      id: 'k1',
+      label: 'Key 1',
+      apiKey: 'cipher-1',
+      isActive: true,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: initialTs,
+    });
+    await adapter.putApiKeyRecord({
+      id: 'k2',
+      label: 'Key 2',
+      apiKey: 'cipher-2',
+      isActive: false,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: initialTs,
+    });
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_123_456);
+    try {
+      expect(await adapter.setActiveApiKeyRecord('non-existent')).toBe(false);
+
+      const switched = await adapter.setActiveApiKeyRecord('k2');
+      expect(switched).toBe(true);
+
+      const records = await adapter.listRawApiKeyRecords();
+      const rec1 = records.find((r) => r.id === 'k1');
+      const rec2 = records.find((r) => r.id === 'k2');
+
+      expect(rec1?.isActive).toBe(false);
+      expect(rec1?.updatedAt).toBe(1_700_000_123_456);
+      expect(rec2?.isActive).toBe(true);
+      expect(rec2?.updatedAt).toBe(1_700_000_123_456);
+
+      // Re-activating an already active key keeps records untouched or does not regress updatedAt
+      vi.spyOn(Date, 'now').mockReturnValue(1_700_000_200_000);
+      await adapter.setActiveApiKeyRecord('k2');
+      const recordsAfterNoop = await adapter.listRawApiKeyRecords();
+      expect(recordsAfterNoop.find((r) => r.id === 'k2')?.updatedAt).toBeGreaterThanOrEqual(
+        1_700_000_123_456,
+      );
+    } finally {
+      vi.restoreAllMocks();
+      adapter.close();
+    }
+  });
+
+  it('imports backup snapshot atomically across all 5 stores and rolls back entire transaction on failure', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    // Seed initial state
+    await adapter.saveSettings(makeSettings({ preferredBand: 'A2', updatedAt: 100 }));
+    await adapter.saveSessionWithAudio(makeSession('s-initial', 100), []);
+    await adapter.upsertMistakes([makeMistake('m-initial', 100)]);
+
+    // Valid atomic import
+    await adapter.importBackupSnapshot({
+      settings: makeSettings({ preferredBand: 'C1', updatedAt: 200 }),
+      sessions: [makeSession('s-imported', 200)],
+      mistakes: [makeMistake('m-imported', 200)],
+      phrasebook: [makePhrase('p-imported', 200)],
+      customScenarios: [makeCustomScenario('cs-imported', 200)],
+    });
+
+    expect((await adapter.getSettings()).preferredBand).toBe('C1');
+    expect((await adapter.listSessions()).map((s) => s.id)).toEqual(['s-imported', 's-initial']);
+    expect((await adapter.listMistakes()).map((m) => m.id)).toEqual(['m-imported', 'm-initial']);
+    expect((await adapter.listPhrasebook()).map((p) => p.id)).toEqual(['p-imported']);
+    expect((await adapter.listCustomScenarios()).map((c) => c.id)).toEqual(['cs-imported']);
+
+    // Invalid schema inside snapshot -> rejects LL-DB-605 without modifying DB
+    await expect(
+      adapter.importBackupSnapshot({
+        settings: makeSettings({ preferredBand: 'B2', updatedAt: 300 }),
+        sessions: [makeSession('s-bad', 300)],
+        mistakes: [],
+        phrasebook: [{ id: '' } as PhrasebookEntry],
+        customScenarios: [],
+      }),
+    ).rejects.toMatchObject({ code: 'LL-DB-605' });
+    expect((await adapter.getSettings()).preferredBand).toBe('C1');
+    expect((await adapter.listSessions()).map((s) => s.id)).toEqual(['s-imported', 's-initial']);
+
+    // Simulate QuotaExceededError mid-transaction on customScenarios after settings/sessions/mistakes/phrasebook puts
+    const internalDb = (
+      adapter as unknown as {
+        db: { transaction: (...args: unknown[]) => unknown };
+      }
+    ).db;
+    const origTx = internalDb.transaction.bind(internalDb);
+    vi.spyOn(internalDb, 'transaction').mockImplementationOnce((...args: unknown[]) => {
+      const tx = origTx(...args) as IDBTransaction & {
+        done: Promise<void>;
+        objectStore: (name: string) => { put: (...pArgs: unknown[]) => Promise<unknown> };
+      };
+      const origObjectStore = tx.objectStore.bind(tx);
+      return {
+        get done() {
+          return tx.done;
+        },
+        abort: () => tx.abort(),
+        objectStore: (name: string) => {
+          const store = origObjectStore(name);
+          if (name === 'customScenarios') {
+            return {
+              ...store,
+              put: vi.fn(() =>
+                Promise.reject(new DOMException('Quota exceeded', 'QuotaExceededError')),
+              ),
+            };
+          }
+          return store;
+        },
+      };
+    });
+
+    await expect(
+      adapter.importBackupSnapshot({
+        settings: makeSettings({ preferredBand: 'B2', updatedAt: 400 }),
+        sessions: [makeSession('s-rolled-back', 400)],
+        mistakes: [makeMistake('m-rolled-back', 400)],
+        phrasebook: [makePhrase('p-rolled-back', 400)],
+        customScenarios: [makeCustomScenario('cs-rolled-back', 400)],
+      }),
+    ).rejects.toMatchObject({ code: 'LL-DB-603' });
+
+    // Entire multi-store transaction must be rolled back
+    expect((await adapter.getSettings()).preferredBand).toBe('C1');
+    expect((await adapter.listSessions()).map((s) => s.id)).toEqual(['s-imported', 's-initial']);
+    expect((await adapter.listMistakes()).map((m) => m.id)).toEqual(['m-imported', 'm-initial']);
+    expect((await adapter.listPhrasebook()).map((p) => p.id)).toEqual(['p-imported']);
+    expect((await adapter.listCustomScenarios()).map((c) => c.id)).toEqual(['cs-imported']);
+
+    adapter.close();
+  });
 });

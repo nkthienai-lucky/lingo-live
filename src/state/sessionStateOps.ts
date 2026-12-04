@@ -1,0 +1,328 @@
+import type { LanguageCode, TurnRecord } from '../core/storage/types';
+import { useAppStore } from './appStore';
+import { appendDiagnosticEvent, appendTranscriptChunk } from './sessionHelpers';
+import type {
+  ActiveUserTurnDraft,
+  DiagnosticEvent,
+  ReadySubState,
+  SessionRuntime,
+  SessionRuntimeDeps,
+  SessionState,
+  SessionStoreState,
+  StoreGet,
+  StoreSet,
+} from './sessionTypes';
+
+const SILENCE_NUDGE_MS = 4_500;
+
+/** Clears a timeout handle if active and returns `null`. */
+export function clearTimer(id: ReturnType<typeof setTimeout> | null): null {
+  if (id !== null) {
+    clearTimeout(id);
+  }
+  return null;
+}
+
+/** Clears all session-scoped timers (nudge, VAD silence, playback drain, exam countdown). */
+export function clearAllTimers(rt: SessionRuntime): void {
+  rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+  rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+  rt.drainTimer = clearTimer(rt.drainTimer);
+  if (rt.examTimer !== null) {
+    clearInterval(rt.examTimer);
+    rt.examTimer = null;
+  }
+}
+
+/** Tears down an active `SessionRuntime`, unsubscribing listeners and optionally stopping audio. */
+export function teardownRuntime(rt: SessionRuntime | null, stopAudio = true): void {
+  if (!rt) {
+    return;
+  }
+  clearAllTimers(rt);
+  for (const unsub of rt.unsubscribers) {
+    try {
+      unsub();
+    } catch {
+      // Ignore cleanup unsubscribe errors
+    }
+  }
+  rt.unsubscribers = [];
+  rt.intentionalDisconnect = true;
+  rt.turnRecorder.discardTurn();
+  rt.aiCache.clear();
+  rt.wsClient.disconnect();
+  if (stopAudio) {
+    rt.adapters.audio.setMicGate(false);
+    rt.adapters.audio.flushPlayback();
+    if (rt.captureActive) {
+      rt.captureActive = false;
+      void rt.adapters.audio.stopCapture().catch(() => undefined);
+    }
+  }
+}
+
+/** Appends a scrubbed diagnostic entry to `diagnosticEvents`. */
+export function recordDiagnostic(
+  set: StoreSet,
+  nowFn: () => number,
+  entry: Omit<DiagnosticEvent, 'timestamp'>,
+): void {
+  set((state) => ({
+    diagnosticEvents: appendDiagnosticEvent(state.diagnosticEvents, {
+      ...entry,
+      timestamp: nowFn(),
+    }),
+  }));
+}
+
+/** Transitions top-level `sessionState` and records the scrubbed state transition event. */
+export function transitionSessionState(
+  set: StoreSet,
+  get: StoreGet,
+  nowFn: () => number,
+  toState: SessionState,
+  patch: Partial<SessionStoreState> = {},
+  meta?: Omit<DiagnosticEvent, 'timestamp' | 'fromState' | 'toState'>,
+): void {
+  const fromState = get().sessionState;
+  set((state) => ({
+    ...patch,
+    sessionState: toState,
+    diagnosticEvents: appendDiagnosticEvent(state.diagnosticEvents, {
+      timestamp: nowFn(),
+      fromState,
+      toState,
+      ...meta,
+    }),
+  }));
+}
+
+/** Transitions `readySubState` and logs diagnostic events whenever the substate changes. */
+export function transitionReadySubState(
+  set: StoreSet,
+  get: StoreGet,
+  nowFn: () => number,
+  toSubState: ReadySubState,
+  patch: Partial<SessionStoreState> = {},
+): void {
+  const fromSubState = get().readySubState;
+  set((state) => ({
+    ...patch,
+    readySubState: toSubState,
+    ...(fromSubState !== toSubState
+      ? {
+          diagnosticEvents: appendDiagnosticEvent(state.diagnosticEvents, {
+            timestamp: nowFn(),
+            fromState: `Ready:${fromSubState}`,
+            toState: `Ready:${toSubState}`,
+          }),
+        }
+      : {}),
+  }));
+}
+
+/** Computes whether the capture mic gate should currently be open based on mode and playback locks. */
+export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime): boolean {
+  if (state.sessionState !== 'Ready') {
+    return false;
+  }
+  if (rt.aiAudioLock || rt.replayingAi || rt.adapters.audio.isPlaying()) {
+    return false;
+  }
+  if (state.activeMode === 'exam_sim') {
+    return state.examState?.phase === 'speak';
+  }
+  if (state.micMode === 'push_to_talk') {
+    return state.isPttPressed;
+  }
+  return !state.isMicPaused;
+}
+
+/** Synchronizes the audio adapter mic gate with the current session and playback state. */
+export function syncMicGate(get: StoreGet, rt: SessionRuntime): void {
+  rt.adapters.audio.setMicGate(shouldMicGateBeOpen(get(), rt));
+}
+
+/** Opens a new active user turn draft and starts `TurnWavRecorder` if none is active. */
+export function ensureActiveUserTurn(get: StoreGet, rt: SessionRuntime): ActiveUserTurnDraft {
+  if (rt.activeUserTurn) {
+    return rt.activeUserTurn;
+  }
+  const state = get();
+  rt.turnSeq += 1;
+  const currentQ = state.examState && state.examState.questions[state.examState.questionIndex];
+  const draft: ActiveUserTurnDraft = {
+    id: `turn-user-${rt.turnSeq}`,
+    text: '',
+    startedAtMs: rt.nowFn(),
+    ...(currentQ ? { examQuestionNum: currentQ.qNum, targetPromptText: currentQ.promptText } : {}),
+  };
+  rt.activeUserTurn = draft;
+  rt.turnRecorder.startTurn(draft.id);
+  return draft;
+}
+
+/** Lazily computes and attaches Mandarin Pinyin phonetics for `zh` turns while runtime is active. */
+export function scheduleZhPhoneticsPatch(
+  deps: Pick<SessionRuntimeDeps, 'set' | 'getActiveSeq'>,
+  rt: SessionRuntime,
+  turnId: string,
+  text: string,
+  language: LanguageCode,
+): void {
+  if (language !== 'zh' || !text.trim()) {
+    return;
+  }
+  void useAppStore
+    .getState()
+    .languageRegistry.getPhonetics('zh', text)
+    .then((phonetics) => {
+      if (!phonetics || rt.seq !== deps.getActiveSeq()) {
+        return;
+      }
+      deps.set((state) => ({
+        turns: state.turns.map((turn) => (turn.id === turnId ? { ...turn, phonetics } : turn)),
+      }));
+    })
+    .catch(() => undefined);
+}
+
+/** Finalizes the active user turn and persists its WAV clip/blob in session store state. */
+export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  const draft = rt.activeUserTurn;
+  const completedWav = rt.turnRecorder.finishTurn();
+  rt.activeUserTurn = null;
+
+  if (!draft && !completedWav) {
+    deps.set(() => ({ interimUserText: '' }));
+    return;
+  }
+
+  const state = deps.get();
+  const turnId = completedWav?.turnId ?? draft!.id;
+  const trimmedText = draft?.text.trim() ?? '';
+  const hasAudioClip = Boolean(completedWav && completedWav.pcm.length > 0);
+
+  if (!hasAudioClip && trimmedText.length === 0) {
+    deps.set(() => ({ interimUserText: '' }));
+    return;
+  }
+
+  const now = rt.nowFn();
+  const durationSec = completedWav
+    ? Number(completedWav.durationSec.toFixed(2))
+    : Math.max(0, Number(((now - (draft?.startedAtMs ?? now)) / 1000).toFixed(2)));
+
+  const currentQ = state.examState && state.examState.questions[state.examState.questionIndex];
+  const record: TurnRecord = {
+    id: turnId,
+    speaker: 'user',
+    text: trimmedText,
+    durationSec,
+    hasAudioClip,
+    ...(draft?.examQuestionNum !== undefined ? { examQuestionNum: draft.examQuestionNum } : {}),
+    ...(draft?.targetPromptText ? { targetPromptText: draft.targetPromptText } : {}),
+    timestampMs: now,
+  };
+
+  const newClip =
+    completedWav && completedWav.pcm.length > 0
+      ? {
+          turnId,
+          pcm16k: completedWav.pcm,
+          ...(currentQ?.partId ? { partId: currentQ.partId } : {}),
+        }
+      : null;
+
+  const newBlob =
+    completedWav && completedWav.pcm.length > 0
+      ? {
+          id: `${rt.sessionId}:${turnId}`,
+          sessionId: rt.sessionId,
+          turnId,
+          mimeType: 'audio/wav' as const,
+          sampleRate: 16000 as const,
+          sizeBytes: completedWav.wavBytes.byteLength,
+          durationSec: completedWav.durationSec,
+          blob: completedWav.blob,
+          createdAt: now,
+        }
+      : null;
+
+  deps.set((prev) => ({
+    turns: [...prev.turns, record],
+    interimUserText: '',
+    ...(newClip ? { pendingTurnClips: [...prev.pendingTurnClips, newClip] } : {}),
+    ...(newBlob
+      ? {
+          savedTurnAudioBlobs: [...prev.savedTurnAudioBlobs, newBlob],
+          turnAudioBlobsById: { ...prev.turnAudioBlobsById, [turnId]: newBlob },
+        }
+      : {}),
+  }));
+
+  if (trimmedText) {
+    scheduleZhPhoneticsPatch(deps, rt, turnId, trimmedText, state.activeLanguage);
+  }
+}
+
+/** Commits accumulated `aiDraftText` into `turns` when an AI turn completes or is interrupted. */
+export function commitAiDraftTurn(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  const state = deps.get();
+  const text = state.aiDraftText.trim();
+  if (!text) {
+    deps.set(() => ({ aiDraftText: '' }));
+    return;
+  }
+
+  rt.turnSeq += 1;
+  const now = rt.nowFn();
+  const turnId = `turn-ai-${rt.turnSeq}`;
+  const durationSec =
+    rt.activeAiStartedAtMs !== null
+      ? Math.max(0, Number(((now - rt.activeAiStartedAtMs) / 1000).toFixed(2)))
+      : 0;
+  rt.activeAiStartedAtMs = null;
+
+  const record: TurnRecord = {
+    id: turnId,
+    speaker: 'ai',
+    text,
+    durationSec,
+    hasAudioClip: false,
+    timestampMs: now,
+  };
+
+  deps.set((prev) => ({
+    turns: [...prev.turns, record],
+    aiDraftText: '',
+  }));
+
+  scheduleZhPhoneticsPatch(deps, rt, turnId, text, state.activeLanguage);
+}
+
+/** Arms the 4.5s SilenceNudge timer while waiting for AI response in non-exam modes. */
+export function armSilenceNudgeTimer(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+  rt.silenceNudgeTimer = setTimeout(() => {
+    if (rt.seq !== deps.getActiveSeq()) {
+      return;
+    }
+    const state = deps.get();
+    if (
+      state.sessionState === 'Ready' &&
+      state.readySubState === 'WaitingAI' &&
+      state.activeMode !== 'exam_sim'
+    ) {
+      transitionReadySubState(deps.set, deps.get, rt.nowFn, 'SilenceNudge');
+    }
+  }, SILENCE_NUDGE_MS);
+}
+
+/** Helper to append chunked text to `aiDraftText` safely. */
+export function appendAiDraftChunk(set: StoreSet, text: string): void {
+  set((prev) => ({
+    aiDraftText: appendTranscriptChunk(prev.aiDraftText, text, prev.activeLanguage),
+  }));
+}

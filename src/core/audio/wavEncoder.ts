@@ -66,6 +66,52 @@ export function encodePcm16kToWav(pcm: Int16Array, sampleRate = DEFAULT_SAMPLE_R
   return out;
 }
 
+/** Decodes a 16-bit PCM RIFF/WAVE byte array back into an Int16Array of PCM samples. */
+export function decodeWavPcm16(wavBytes: Uint8Array): Int16Array {
+  if (wavBytes.byteLength < WAV_HEADER_SIZE) {
+    return new Int16Array(0);
+  }
+
+  const riff = String.fromCharCode(wavBytes[0], wavBytes[1], wavBytes[2], wavBytes[3]);
+  const wave = String.fromCharCode(wavBytes[8], wavBytes[9], wavBytes[10], wavBytes[11]);
+  if (riff !== 'RIFF' || wave !== 'WAVE') {
+    return new Int16Array(0);
+  }
+
+  const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+  let offset = 12;
+  let dataOffset = -1;
+  let dataByteLength = 0;
+
+  while (offset + 8 <= wavBytes.byteLength) {
+    const chunkId = String.fromCharCode(
+      wavBytes[offset],
+      wavBytes[offset + 1],
+      wavBytes[offset + 2],
+      wavBytes[offset + 3],
+    );
+    const chunkSize = view.getUint32(offset + 4, true);
+    const payloadStart = offset + 8;
+    if (chunkId === 'data') {
+      dataOffset = payloadStart;
+      dataByteLength = Math.min(chunkSize, wavBytes.byteLength - payloadStart);
+      break;
+    }
+    offset = payloadStart + chunkSize + (chunkSize % 2);
+  }
+
+  if (dataOffset < 0 || dataByteLength < 2) {
+    return new Int16Array(0);
+  }
+
+  const sampleCount = Math.floor(dataByteLength / 2);
+  const pcm = new Int16Array(sampleCount);
+  for (let i = 0; i < sampleCount; i += 1) {
+    pcm[i] = view.getInt16(dataOffset + i * 2, true);
+  }
+  return pcm;
+}
+
 /** Encodes mono 16-bit signed PCM samples directly into an audio/wav Blob. */
 export function pcm16ToWavBlob(pcm: Int16Array, sampleRate = DEFAULT_SAMPLE_RATE): Blob {
   return wavBytesToBlob(encodePcm16kToWav(pcm, sampleRate));

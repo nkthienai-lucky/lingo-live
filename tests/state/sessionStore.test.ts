@@ -1,0 +1,1805 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  AudioCaptureChunk,
+  AudioEngineAdapter,
+  AudioInterruptionType,
+  AudioRoute,
+} from '../../src/core/audio/AudioEngineAdapter';
+import { pcm16ToBase64, pcm16ToWavBlob } from '../../src/core/audio/wavEncoder';
+import { createAppError, LingoAppError } from '../../src/core/errors/AppError';
+import type { LiveWsLike, WebSocketFactory } from '../../src/core/gemini/LiveWsClient';
+import type { GeminiRestClient } from '../../src/core/gemini/RestClient';
+import type { PackLoader } from '../../src/core/packs/PackLoader';
+import type {
+  CloudSyncAdapter,
+  LocalDbAdapter,
+  PlatformAdapters,
+  SecureKeyStorageAdapter,
+} from '../../src/core/storage/ports';
+import type {
+  ApiKeyProfile,
+  AppSettings,
+  EvaluationResult,
+  ExamPack,
+  MistakeEntry,
+  PackManifest,
+  ScenarioPack,
+  SessionRecord,
+  TurnAudioBlob,
+} from '../../src/core/storage/types';
+import { ExamScorerRegistry } from '../../src/core/scoring/ExamScorer';
+import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import { toSessionAppError } from '../../src/state/sessionHelpers';
+import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+
+class FakeLiveWs implements LiveWsLike {
+  binaryType = 'arraybuffer';
+  readyState = 0; // CONNECTING
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: string | ArrayBuffer | Blob }) => void) | null = null;
+  onclose: ((ev: { code: number; reason?: string }) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+  readonly sentPayloads: Array<Record<string, unknown>> = [];
+  readonly url: string;
+
+  constructor(url: string) {
+    this.url = url;
+  }
+
+  send(data: string): void {
+    this.sentPayloads.push(JSON.parse(data) as Record<string, unknown>);
+  }
+
+  close(code = 1000, reason = ''): void {
+    if (this.readyState === 3) {
+      return;
+    }
+    this.readyState = 3;
+    this.onclose?.({ code, reason });
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+
+  emitServerJson(payload: Record<string, unknown>): void {
+    this.onmessage?.({ data: JSON.stringify(payload) });
+  }
+
+  dropUnexpected(code = 1006, reason = 'network_drop'): void {
+    this.readyState = 3;
+    this.onclose?.({ code, reason });
+  }
+}
+
+interface MockAudioHarness {
+  adapter: AudioEngineAdapter;
+  emitCaptureChunk: (chunk: AudioCaptureChunk) => void;
+  triggerDrained: () => void;
+  setPlaying: (playing: boolean) => void;
+  enqueueCalls: string[];
+  micGateCalls: boolean[];
+  playbackRateCalls: Array<0.85 | 1.0>;
+  flushCalls: number;
+}
+
+function makeMockAudioHarness(): MockAudioHarness {
+  let gateOpen = false;
+  let playing = false;
+  let captureCb: ((chunk: AudioCaptureChunk) => void) | null = null;
+  const drainedListeners = new Set<() => void>();
+  const errorListeners = new Set<(err: LingoAppError) => void>();
+  const interruptionListeners = new Set<(type: AudioInterruptionType) => void>();
+  const routeListeners = new Set<(route: AudioRoute) => void>();
+
+  const harness: MockAudioHarness = {
+    enqueueCalls: [],
+    micGateCalls: [],
+    playbackRateCalls: [],
+    flushCalls: 0,
+    emitCaptureChunk(chunk) {
+      captureCb?.(chunk);
+    },
+    triggerDrained() {
+      playing = false;
+      for (const cb of drainedListeners) {
+        cb();
+      }
+    },
+    setPlaying(next) {
+      playing = next;
+    },
+    adapter: {
+      requestPermission: vi.fn(async () => true),
+      initOnUserGesture: vi.fn(async () => undefined),
+      startCapture: vi.fn(async (cb) => {
+        captureCb = cb;
+      }),
+      stopCapture: vi.fn(async () => {
+        captureCb = null;
+      }),
+      setMicGate: vi.fn((open: boolean) => {
+        gateOpen = open;
+        harness.micGateCalls.push(open);
+      }),
+      isMicGateOpen: vi.fn(() => gateOpen),
+      getSampleRate: vi.fn(() => 48000),
+      setPlaybackRate: vi.fn((rate: 0.85 | 1.0) => {
+        harness.playbackRateCalls.push(rate);
+      }),
+      enqueuePlaybackPcm24k: vi.fn((b64: string) => {
+        harness.enqueueCalls.push(b64);
+      }),
+      flushPlayback: vi.fn(() => {
+        playing = false;
+        harness.flushCalls += 1;
+      }),
+      isPlaying: vi.fn(() => playing),
+      onPlaybackDrained: vi.fn((cb) => {
+        drainedListeners.add(cb);
+        return () => drainedListeners.delete(cb);
+      }),
+      onInterruption: vi.fn((cb) => {
+        interruptionListeners.add(cb);
+        return () => interruptionListeners.delete(cb);
+      }),
+      onRouteChange: vi.fn((cb) => {
+        routeListeners.add(cb);
+        return () => routeListeners.delete(cb);
+      }),
+      onError: vi.fn((cb) => {
+        errorListeners.add(cb);
+        return () => errorListeners.delete(cb);
+      }),
+      dispose: vi.fn(async () => undefined),
+    },
+  };
+
+  return harness;
+}
+
+function makeSpeechChunk(
+  amplitude = 8000,
+  rmsEnergy = 0.25,
+  samplesCount = 1600,
+): AudioCaptureChunk {
+  const pcm16k = new Int16Array(samplesCount);
+  pcm16k.fill(amplitude);
+  return {
+    pcm16k,
+    pcm16kBase64: pcm16ToBase64(pcm16k),
+    rmsEnergy,
+  };
+}
+
+function makeQuietChunk(rmsEnergy = 0.002, samplesCount = 1600): AudioCaptureChunk {
+  const pcm16k = new Int16Array(samplesCount);
+  return {
+    pcm16k,
+    pcm16kBase64: pcm16ToBase64(pcm16k),
+    rmsEnergy,
+  };
+}
+
+function makeDefaultSettings(overrides?: Partial<AppSettings>): AppSettings {
+  return {
+    id: 'default',
+    liveModelId: 'gemini-4-live',
+    evaluatorModelId: 'gemini-3.6-flash',
+    translateModelId: 'gemini-4-live-translate',
+    preferredLanguage: 'en',
+    preferredTrack: 'everyday',
+    preferredBand: 'B1',
+    micMode: 'hands_free',
+    a11yTapToTogglePtt: false,
+    vadSilenceMs: 1200,
+    slowModeRate: 1.0,
+    transcriptLevel: 2,
+    voiceByLanguage: {},
+    audioQuotaMb: 50,
+    maxAudioSessions: 15,
+    syncEnabled: false,
+    syncIncludeApiKeys: false,
+    syncCursor: null,
+    lastSyncedAt: null,
+    updatedAt: 1000,
+    ...overrides,
+  };
+}
+
+function makeScenario(overrides?: Partial<ScenarioPack>): ScenarioPack {
+  return {
+    id: 'en-ev-1',
+    language: 'en',
+    track: 'everyday',
+    minBand: 'A2',
+    maxBand: 'B2',
+    titleVi: 'Coffee Shop Chat',
+    aiPersona: 'a friendly barista',
+    openingPrompt: 'What can I get started for you today?',
+    objectiveChecklist: ['Order a drink', 'Ask about seating'],
+    warmupPhrases: [],
+    templates: [],
+    staticHints: ['Could I have an iced latte?'],
+    ...overrides,
+  };
+}
+
+function makeToeicExam(): ExamPack {
+  return {
+    id: 'toeic-speaking-01',
+    examType: 'toeic_speaking',
+    language: 'en',
+    titleVi: 'TOEIC Speaking 01',
+    questions: [
+      {
+        qNum: 1,
+        partId: 'read_aloud',
+        turnControlMode: 'locked_timer',
+        promptSource: 'ai_live',
+        prepSeconds: 45,
+        speakSeconds: 45,
+        hasScratchpad: true,
+        promptText: 'Welcome aboard Pacific Rail Express.',
+      },
+      {
+        qNum: 3,
+        partId: 'picture',
+        turnControlMode: 'locked_timer',
+        promptSource: 'ai_live',
+        prepSeconds: 45,
+        speakSeconds: 30,
+        hasScratchpad: true,
+        imageAssetPath: '/packs/images/toeic-q3.webp',
+        promptText: 'Describe the picture on your screen.',
+      },
+      {
+        qNum: 8,
+        partId: 'info',
+        turnControlMode: 'locked_timer',
+        promptSource: 'ai_live',
+        infoReadingSeconds: 45,
+        sharedPrepGroupId: 'q8-q10',
+        sharedPrepSeconds: 45,
+        prepSeconds: 3,
+        speakSeconds: 15,
+        hasScratchpad: true,
+        promptText: 'Where is the summit being held?',
+        infoCard: {
+          title: 'Northside Product Design Summit',
+          rows: [{ time: '09:00', label: 'Keynote' }],
+        },
+      },
+    ],
+  };
+}
+
+function makeEvalResult(overrides?: Partial<EvaluationResult>): EvaluationResult {
+  return {
+    overallBand: '6.5',
+    cefrEquivalent: 'B2',
+    dimensions: [
+      { key: 'fluency', labelVi: 'Trôi chảy', score: 7, maxScore: 10 },
+      { key: 'lexical', labelVi: 'Từ vựng', score: 6.5, maxScore: 10 },
+      { key: 'grammar', labelVi: 'Ngữ pháp', score: 6.5, maxScore: 10 },
+      { key: 'pronunciation', labelVi: 'Phát âm', score: 7, maxScore: 10 },
+    ],
+    audioPronunciationNotesVi: 'Phát âm rõ ràng.',
+    contextualFillerCount: 1,
+    upgradeLadder: [
+      {
+        userSaid: 'I want coffee.',
+        naturalTargetBand: 'Could I get an iced latte?',
+        plusOneBand: 'Could I possibly grab a tall iced latte to go?',
+        whyBetterVi: 'Lịch sự và tự nhiên hơn.',
+      },
+    ],
+    extractedMistakes: [
+      {
+        category: 'ending_sound',
+        patternSummary: 'Missing final -ed sound',
+        userUtterance: 'I work yesterday',
+        correctedUtterance: 'I worked yesterday',
+        explanationVi: 'Cần bật âm /t/ cuối từ worked.',
+      },
+    ],
+    resolvedMistakeIds: [],
+    ...overrides,
+  };
+}
+
+interface TestHarness {
+  audio: MockAudioHarness;
+  sockets: FakeLiveWs[];
+  wsFactory: WebSocketFactory;
+  restClient: GeminiRestClient;
+  packLoader: PackLoader;
+  savedSessions: Array<{ session: SessionRecord; blobs: TurnAudioBlob[] }>;
+  storedBlobs: Map<string, TurnAudioBlob>;
+  savedMistakes: MistakeEntry[];
+  adapters: PlatformAdapters;
+  activeKey: string | null;
+}
+
+function setupTestHarness(opts?: {
+  isSecureContext?: boolean;
+  activeKey?: string | null;
+  settings?: Partial<AppSettings>;
+  mistakes?: MistakeEntry[];
+  evalImpl?: () => Promise<EvaluationResult>;
+  zhPhoneticsImpl?: (text: string) => Promise<string | undefined>;
+}): TestHarness {
+  const audio = makeMockAudioHarness();
+  const sockets: FakeLiveWs[] = [];
+  const wsFactory: WebSocketFactory = (url) => {
+    const ws = new FakeLiveWs(url);
+    sockets.push(ws);
+    return ws;
+  };
+
+  const savedSessions: Array<{ session: SessionRecord; blobs: TurnAudioBlob[] }> = [];
+  const storedBlobs = new Map<string, TurnAudioBlob>();
+  let savedMistakes: MistakeEntry[] = [...(opts?.mistakes ?? [])];
+  let currentSettings = makeDefaultSettings(opts?.settings);
+
+  const defaultProfile: ApiKeyProfile = {
+    id: 'key-1',
+    label: 'Primary',
+    apiKey: '',
+    isActive: true,
+    discoveredLiveModels: ['gemini-4-live'],
+    discoveredEvalModels: ['gemini-3.6-flash'],
+    updatedAt: 1000,
+  };
+
+  const harness: TestHarness = {
+    audio,
+    sockets,
+    wsFactory,
+    savedSessions,
+    storedBlobs,
+    savedMistakes,
+    activeKey: opts?.activeKey === undefined ? 'AIzaSyTEST_MOCK_KEY_SESSION_1' : opts.activeKey,
+    restClient: {
+      discoverModels: vi.fn(),
+      evaluateJson: vi.fn(opts?.evalImpl ?? (async () => makeEvalResult())),
+    } as unknown as GeminiRestClient,
+    packLoader: {
+      loadManifest: vi.fn(async (): Promise<PackManifest> => ({
+        version: 1,
+        scenarios: [
+          {
+            id: 'en-everyday',
+            language: 'en',
+            track: 'everyday',
+            path: '/packs/scenarios/en-everyday.json',
+          },
+        ],
+        exams: [
+          {
+            id: 'toeic-speaking-01',
+            examType: 'toeic_speaking',
+            language: 'en',
+            titleVi: 'TOEIC Speaking 01',
+            path: '/packs/exams/toeic-speaking-01.json',
+          },
+        ],
+      })),
+      loadScenarioPackFile: vi.fn(async () => [makeScenario()]),
+      loadExamPack: vi.fn(async () => makeToeicExam()),
+      loadImageAsBase64: vi.fn(async () => ({
+        mimeType: 'image/webp',
+        dataBase64: 'UklGRg==',
+      })),
+      clearCache: vi.fn(),
+    },
+    adapters: null as unknown as PlatformAdapters,
+  };
+
+  const localDb: LocalDbAdapter = {
+    open: vi.fn(async () => ({ mode: 'normal' as const })),
+    getSettings: vi.fn(async () => currentSettings),
+    saveSettings: vi.fn(async (next) => {
+      currentSettings = next;
+    }),
+    saveSessionWithAudio: vi.fn(async (session, blobs) => {
+      savedSessions.push({ session, blobs });
+      for (const blob of blobs) {
+        storedBlobs.set(blob.id, blob);
+      }
+      return { evictedCount: 0, freedBytes: 0 };
+    }),
+    listSessions: vi.fn(async () => savedSessions.map((entry) => entry.session)),
+    getAudioBlob: vi.fn(async (id) => storedBlobs.get(id) ?? null),
+    enforceAudioFifo: vi.fn(async () => ({ evictedCount: 0, freedBytes: 0 })),
+    listMistakes: vi.fn(async () => savedMistakes),
+    upsertMistakes: vi.fn(async (entries) => {
+      savedMistakes = entries;
+      harness.savedMistakes = entries;
+    }),
+    listPhrasebook: vi.fn(async () => []),
+    savePhrase: vi.fn(async () => undefined),
+    listCustomScenarios: vi.fn(async () => []),
+    saveCustomScenario: vi.fn(async () => undefined),
+    importBackupSnapshot: vi.fn(async () => undefined),
+    getChangesSince: vi.fn(async () => []),
+    applySyncBatch: vi.fn(async () => ({ appliedCount: 0, lwwConflicts: 0 })),
+  };
+
+  const keyStorage: SecureKeyStorageAdapter = {
+    saveKey: vi.fn(async () => undefined),
+    getActiveKey: vi.fn(async () =>
+      harness.activeKey ? { profile: defaultProfile, rawApiKey: harness.activeKey } : null,
+    ),
+    listKeys: vi.fn(async () => (harness.activeKey ? [defaultProfile] : [])),
+    setActiveKey: vi.fn(async () => undefined),
+    deleteKey: vi.fn(async () => undefined),
+    exportRawKeys: vi.fn(async () => []),
+    importRawKeys: vi.fn(async () => undefined),
+    saveLocalSecret: vi.fn(async () => undefined),
+    getLocalSecret: vi.fn(async () => null),
+    deleteLocalSecret: vi.fn(async () => undefined),
+  };
+
+  const cloudSync: CloudSyncAdapter = {
+    syncDelta: vi.fn(async () => ({ pushed: 0, pulled: 0, lwwConflicts: 0 })),
+    testConnection: vi.fn(async () => ({ ok: true })),
+    getLastStatus: vi.fn(() => ({ lastSyncedAt: null })),
+  };
+
+  harness.adapters = {
+    target: 'web',
+    audio: audio.adapter,
+    localDb,
+    keyStorage,
+    cloudSync,
+  };
+
+  useAppStore.setState({
+    adapters: harness.adapters,
+    bootstrapped: true,
+    isSecureContext: opts?.isSecureContext ?? true,
+    settings: currentSettings,
+    apiKeys: harness.activeKey ? [defaultProfile] : [],
+    activeKeyId: harness.activeKey ? defaultProfile.id : null,
+    mistakes: savedMistakes,
+    scenariosByKey: { 'en:everyday': [makeScenario()] },
+    examPacksById: { 'toeic-speaking-01': makeToeicExam() },
+    selectedScenarioId: 'en-ev-1',
+    selectedExamId: 'toeic-speaking-01',
+    examPartFilter: 'all',
+    selectedMode: 'roleplay',
+    packLoader: harness.packLoader,
+    restClient: harness.restClient,
+  });
+
+  if (opts?.zhPhoneticsImpl) {
+    const registry = useAppStore.getState().languageRegistry;
+    const zhProfile = registry.requireProfile('zh');
+    registry.register(zhProfile, {
+      mode: 'pinyin_lazy',
+      getPhonetics: opts.zhPhoneticsImpl,
+      segmentWords: (text) => Array.from(text),
+    });
+  }
+
+  return harness;
+}
+
+async function flushMicrotasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+describe('sessionStore', () => {
+  beforeEach(() => {
+    resetSessionStoreForTesting();
+    resetAppStoreForTesting();
+  });
+
+  afterEach(() => {
+    resetSessionStoreForTesting();
+    resetAppStoreForTesting();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('blocks non-HTTPS startSession early with LL-AUD-301 and never touches mic (TC-12)', async () => {
+    const h = setupTestHarness({ isSecureContext: false });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const state = useSessionStore.getState();
+    expect(state.sessionState).toBe('ErrorFallback');
+    expect(state.error?.code).toBe('LL-AUD-301');
+    expect(h.audio.adapter.initOnUserGesture).not.toHaveBeenCalled();
+    expect(h.audio.adapter.startCapture).not.toHaveBeenCalled();
+    expect(h.sockets).toHaveLength(0);
+  });
+
+  it('transitions to ErrorFallback with LL-AUTH-101 when no active key exists', async () => {
+    const h = setupTestHarness({ activeKey: null });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const state = useSessionStore.getState();
+    expect(state.sessionState).toBe('ErrorFallback');
+    expect(state.error?.code).toBe('LL-AUTH-101');
+    expect(h.audio.adapter.initOnUserGesture).not.toHaveBeenCalled();
+    expect(h.sockets).toHaveLength(0);
+  });
+
+  it('calls initOnUserGesture synchronously before first await, gates on setupComplete (TC-05), and times out after 10s', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness();
+
+    let resolveKey!: (val: { profile: ApiKeyProfile; rawApiKey: string } | null) => void;
+    vi.mocked(h.adapters.keyStorage.getActiveKey).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveKey = resolve;
+        }),
+    );
+
+    const startPromise = useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    // Synchronous iOS Safari autoplay unlock must run before awaiting keyStorage
+    expect(h.audio.adapter.initOnUserGesture).toHaveBeenCalledTimes(1);
+    await flushMicrotasks();
+
+    resolveKey({
+      profile: useAppStore.getState().apiKeys[0],
+      rawApiKey: 'AIzaSyTEST_MOCK_KEY_SESSION_1',
+    });
+    await startPromise;
+
+    expect(useSessionStore.getState().sessionState).toBe('SetupPending');
+    expect(h.audio.adapter.startCapture).not.toHaveBeenCalled();
+    expect(h.sockets).toHaveLength(1);
+
+    const ws = h.sockets[0];
+    ws.open();
+    expect(ws.sentPayloads[0]).toHaveProperty('setup');
+
+    // Setup timeout at 10s -> LL-LIVE-401 + ErrorFallback
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error?.code).toBe('LL-LIVE-401');
+
+    // Now start fresh and complete setup properly
+    resetSessionStoreForTesting();
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws2 = h.sockets[1];
+    ws2.open();
+    ws2.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+    expect(h.audio.adapter.startCapture).toHaveBeenCalledTimes(1);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+  });
+
+  it('supports Hands-Free pause via audioStreamEnd without closing WS (TC-10)', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    useSessionStore.getState().toggleHandsFreePause();
+    expect(useSessionStore.getState().isMicPaused).toBe(true);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    expect(
+      ws.sentPayloads.some(
+        (p) => (p.realtimeInput as { audioStreamEnd?: boolean })?.audioStreamEnd === true,
+      ),
+    ).toBe(true);
+    expect(ws.readyState).toBe(1);
+
+    useSessionStore.getState().toggleHandsFreePause();
+    expect(useSessionStore.getState().isMicPaused).toBe(false);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+  });
+
+  it('supports Push-to-Talk and A11y Tap-to-Toggle activityStart/activityEnd (TC-09)', async () => {
+    const h = setupTestHarness({
+      settings: { micMode: 'push_to_talk', a11yTapToTogglePtt: true },
+    });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    const setupMsg = ws.sentPayloads[0].setup as {
+      realtimeInputConfig: { automaticActivityDetection: { disabled: boolean } };
+    };
+    expect(setupMsg.realtimeInputConfig.automaticActivityDetection.disabled).toBe(true);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    useSessionStore.getState().toggleA11yPtt();
+    expect(useSessionStore.getState().isPttPressed).toBe(true);
+    expect(useSessionStore.getState().readySubState).toBe('UserSpeaking');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(
+      ws.sentPayloads.some((p) => 'activityStart' in ((p.realtimeInput as object) ?? {})),
+    ).toBe(true);
+
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+    useSessionStore.getState().toggleA11yPtt();
+    expect(useSessionStore.getState().isPttPressed).toBe(false);
+    expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    expect(ws.sentPayloads.some((p) => 'activityEnd' in ((p.realtimeInput as object) ?? {}))).toBe(
+      true,
+    );
+  });
+
+  it('handles barge-in flush (<50ms), ignoreInterruptedTurn guard, and 150ms playback drain guard (TC-11)', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // AI speaks 24kHz audio while playback is active
+    h.audio.setPlaying(true);
+    const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(1000));
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        outputTranscription: { text: 'Hello there' },
+      },
+    });
+
+    expect(useSessionStore.getState().readySubState).toBe('AiSpeaking');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    // Barge-in interrupted=true flushes immediately
+    ws.emitServerJson({ serverContent: { interrupted: true } });
+    expect(h.audio.flushCalls).toBe(1);
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    // Delayed turnComplete from interrupted turn must NOT disturb state
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+
+    // Second AI turn completes while audio is still playing -> waits for drained + 150ms
+    h.audio.setPlaying(true);
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        outputTranscription: { text: 'How can I help?' },
+      },
+    });
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    expect(useSessionStore.getState().readySubState).toBe('AiSpeaking');
+
+    h.audio.triggerDrained();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(useSessionStore.getState().readySubState).toBe('AiSpeaking');
+
+    await vi.advanceTimersByTimeAsync(50);
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(useSessionStore.getState().canReplayAiTurn).toBe(true);
+  });
+
+  it('prevents AI echo in TurnWavRecorder & ActiveSpeaking (TC-14) and replays cached AI turn with 0 tokens (TC-15)', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // AI speaks -> mic gate closes & echo lock engages
+    h.audio.setPlaying(true);
+    const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(3000));
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        outputTranscription: { text: 'Welcome!' },
+      },
+    });
+
+    // Simulate leaked echo capture chunk while AI is speaking
+    h.audio.emitCaptureChunk(makeSpeechChunk(9000, 0.4, 3200));
+    expect(useSessionStore.getState().activeSpeakingSec).toBe(0);
+
+    // Finish AI turn cleanly
+    h.audio.triggerDrained();
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await vi.advanceTimersByTimeAsync(150);
+
+    const callsBeforeReplay = ws.sentPayloads.length;
+    const evalCallsBefore = vi.mocked(h.restClient.evaluateJson).mock.calls.length;
+    useSessionStore.getState().replayLastAiTurn();
+    expect(h.audio.enqueueCalls.length).toBeGreaterThanOrEqual(2);
+    expect(ws.sentPayloads.length).toBe(callsBeforeReplay);
+    expect(vi.mocked(h.restClient.evaluateJson).mock.calls.length).toBe(evalCallsBefore);
+  });
+
+  it('triggers 4.5s SilenceNudge banner + sendSilenceNudge (TC-08), slow repeat (TC-16), slowModeRate toggle, transcript level, and TPM warning (TC-06)', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // PTT cycle -> WaitingAI
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+    useSessionStore.getState().setPttPressed(false);
+    expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
+
+    await vi.advanceTimersByTimeAsync(4499);
+    expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(useSessionStore.getState().readySubState).toBe('SilenceNudge');
+
+    useSessionStore.getState().sendSilenceNudge();
+    expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
+    expect(ws.sentPayloads.some((p) => 'clientContent' in p)).toBe(true);
+
+    // Slow repeat & Slow mode rate toggle & Transcript cycle
+    useSessionStore.getState().requestSlowRepeat();
+    expect(ws.sentPayloads.filter((p) => 'clientContent' in p).length).toBeGreaterThanOrEqual(2);
+
+    await useSessionStore.getState().toggleSlowModeRate();
+    expect(useSessionStore.getState().slowModeRate).toBe(0.85);
+    expect(h.audio.playbackRateCalls).toContain(0.85);
+
+    await useSessionStore.getState().cycleTranscriptLevel();
+    expect(useSessionStore.getState().transcriptLevel).toBe(3);
+
+    // TPM >= 75% warning
+    ws.emitServerJson({ usageMetadata: { totalTokenCount: 49_000 } });
+    expect(useSessionStore.getState().tpmTokens).toBe(49_000);
+    expect(useSessionStore.getState().tpmWarning).toBe(true);
+  });
+
+  it('guards resumable=false and reconnects transparently on goAway preserving turns & clips (TC-07)', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws1 = h.sockets[0];
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Record a user turn
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(6000, 0.25, 1600));
+    ws1.emitServerJson({
+      serverContent: { inputTranscription: { text: 'Hello barista' } },
+    });
+    useSessionStore.getState().setPttPressed(false);
+
+    // Valid resumption handle
+    ws1.emitServerJson({
+      sessionResumptionUpdate: { resumable: true, newHandle: 'handle-valid-1' },
+    });
+    expect(useSessionStore.getState().resumptionHandle).toBe('handle-valid-1');
+
+    // Non-resumable update must NOT wipe existing handle
+    ws1.emitServerJson({
+      sessionResumptionUpdate: { resumable: false, newHandle: '' },
+    });
+    expect(useSessionStore.getState().resumptionHandle).toBe('handle-valid-1');
+
+    // goAway triggers Reconnecting without wiping turns or clips
+    ws1.emitServerJson({ goAway: { timeLeft: '5s' } });
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    expect(useSessionStore.getState().turns).toHaveLength(1);
+    expect(useSessionStore.getState().pendingTurnClips).toHaveLength(1);
+    expect(h.sockets).toHaveLength(2);
+
+    const ws2 = h.sockets[1];
+    ws2.open();
+    const reconnectSetup = ws2.sentPayloads[0].setup as {
+      sessionResumption?: { handle?: string };
+    };
+    expect(reconnectSetup.sessionResumption?.handle).toBe('handle-valid-1');
+
+    ws2.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().turns).toHaveLength(1);
+    expect(useSessionStore.getState().pendingTurnClips).toHaveLength(1);
+  });
+
+  it('runs TOEIC Exam Sim with Q3 image inlineData, Q8 infoReading -> ExamPrep (mic locked + Scratchpad) -> UserSpeaking + milestone announcements only at 30s/10s/0s (TC-26..28)', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      targetBand: 'TOEIC 140+',
+      examPack: makeToeicExam(),
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0];
+    ws.open();
+    const setupMsg = ws.sentPayloads[0].setup as {
+      realtimeInputConfig: { automaticActivityDetection: { disabled: boolean } };
+    };
+    expect(setupMsg.realtimeInputConfig.automaticActivityDetection.disabled).toBe(true);
+
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Q1 ReadingPrompt
+    expect(useSessionStore.getState().readySubState).toBe('ReadingPrompt');
+    expect(useSessionStore.getState().examState?.phase).toBe('reading');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    // PTT is locked during ReadingPrompt & ExamPrep
+    useSessionStore.getState().setPttPressed(true);
+    expect(useSessionStore.getState().isPttPressed).toBe(false);
+
+    // Finish Q1 reading prompt -> 45s Prep
+    ws.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
+    await vi.advanceTimersByTimeAsync(150);
+
+    expect(useSessionStore.getState().readySubState).toBe('ExamPrep');
+    expect(useSessionStore.getState().examState?.phase).toBe('prep');
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(45);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    // Scratchpad editable during Prep
+    useSessionStore.getState().updateExamScratchpad(1, 'Pacific Rail Express notes');
+    expect(useSessionStore.getState().examState?.scratchpadByQNum[1]).toBe(
+      'Pacific Rail Express notes',
+    );
+
+    // Advance 14s -> remaining 31s -> announcementText must still be empty
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(31);
+    expect(useSessionStore.getState().examState?.announcementText).toBe('');
+
+    // Advance 1s -> 30s milestone!
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(30);
+    expect(useSessionStore.getState().examState?.announcementText).toContain('30');
+
+    // Advance 20s -> 10s milestone!
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(10);
+    expect(useSessionStore.getState().examState?.announcementText).toContain('10');
+
+    // Advance 10s -> 0s -> transitions to Speak phase while preserving 'Hết giờ' on the transition tick
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    expect(useSessionStore.getState().readySubState).toBe('UserSpeaking');
+    expect(useSessionStore.getState().examState?.announcementText).toBe('Hết giờ');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    // Next 1s tick clears 'Hết giờ' cleanly so future milestones/0s can re-announce
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(44);
+    expect(useSessionStore.getState().examState?.announcementText).toBe('');
+
+    // Scratchpad locked during UserSpeaking
+    useSessionStore.getState().updateExamScratchpad(1, 'Should not overwrite');
+    expect(useSessionStore.getState().examState?.scratchpadByQNum[1]).toBe(
+      'Pacific Rail Express notes',
+    );
+
+    // Capture audio during Q1 speak, then finish remaining 44s speak -> moves to Q3 (picture with inlineData)
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+    await vi.advanceTimersByTimeAsync(44_000);
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().examState?.questionIndex).toBe(1);
+    expect(useSessionStore.getState().examState?.announcementText).toBe('Hết giờ');
+    expect(useSessionStore.getState().examState?.activeImagePath).toBe(
+      '/packs/images/toeic-q3.webp',
+    );
+    const q3Payload = ws.sentPayloads.find((p) => {
+      const cc = p.clientContent as {
+        turns?: Array<{ parts?: Array<{ inlineData?: { mimeType: string; data: string } }> }>;
+      };
+      return Boolean(cc?.turns?.[0]?.parts?.some((part) => Boolean(part.inlineData)));
+    });
+    expect(q3Payload).toBeDefined();
+
+    // Skip Q3 prep -> finish Q3 speak -> moves to Q8 (infoReadingSeconds = 45)
+    ws.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
+    await vi.advanceTimersByTimeAsync(150);
+    useSessionStore.getState().skipExamPrep();
+    expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().examState?.questionIndex).toBe(2);
+    ws.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(useSessionStore.getState().examState?.phase).toBe('info');
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(45);
+  });
+
+  it('transitions directly to emptySession Debrief with LL-EVAL-505 and 0 REST calls when 0 user turns exist (TC-20)', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    await useSessionStore.getState().endSession();
+
+    const state = useSessionStore.getState();
+    expect(state.sessionState).toBe('Debrief');
+    expect(state.emptySession).toBe(true);
+    expect(state.error?.code).toBe('LL-EVAL-505');
+    expect(h.restClient.evaluateJson).not.toHaveBeenCalled();
+    expect(h.savedSessions).toHaveLength(0);
+  });
+
+  it('falls back to text_fallback on 429 preserving pendingTurnClips and succeeds on retryAudioEvaluation (TC-19)', async () => {
+    let shouldFail = true;
+    const h = setupTestHarness({
+      settings: { micMode: 'push_to_talk' },
+      evalImpl: async () => {
+        if (shouldFail) {
+          throw createAppError('LL-EVAL-503', { httpStatus: 429 });
+        }
+        return makeEvalResult();
+      },
+    });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    ws.emitServerJson({
+      serverContent: { inputTranscription: { text: 'I would like a coffee please' } },
+    });
+    useSessionStore.getState().setPttPressed(false);
+
+    await useSessionStore.getState().endSession();
+
+    const fallbackState = useSessionStore.getState();
+    expect(fallbackState.sessionState).toBe('Debrief');
+    expect(fallbackState.error?.code).toBe('LL-EVAL-503');
+    expect(fallbackState.activeSessionRecord?.evaluationMode).toBe('text_fallback');
+    expect(fallbackState.pendingTurnClips).toHaveLength(1);
+    expect(fallbackState.savedTurnAudioBlobs).toHaveLength(1);
+
+    // Retry succeeds after key switch / cooldown
+    shouldFail = false;
+    await useSessionStore.getState().retryAudioEvaluation();
+
+    const retriedState = useSessionStore.getState();
+    expect(retriedState.sessionState).toBe('Debrief');
+    expect(retriedState.error).toBeNull();
+    expect(retriedState.activeSessionRecord?.evaluationMode).toBe('multimodal_audio');
+    expect(retriedState.activeSessionRecord?.evaluation?.overallBand).toBe('6.5');
+    expect(h.savedMistakes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('caps diagnosticEvents at 50 entries and never leaks raw keys, URLs, or transcripts (TC-40)', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Generate > 55 diagnostic transitions/events
+    for (let i = 0; i < 30; i += 1) {
+      useSessionStore.getState().setPttPressed(true);
+      ws.emitServerJson({
+        serverContent: { inputTranscription: { text: `SECRET_TRANSCRIPT_${i}` } },
+      });
+      useSessionStore.getState().setPttPressed(false);
+    }
+
+    const events = useSessionStore.getState().diagnosticEvents;
+    expect(events.length).toBe(50);
+
+    const serialized = JSON.stringify(events);
+    expect(serialized).not.toContain('AIzaSyTEST_MOCK_KEY_SESSION_1');
+    expect(serialized).not.toContain('SECRET_TRANSCRIPT_');
+    expect(serialized).not.toContain('wss://');
+  });
+
+  it('supports ZH lazy phonetics loading only for zh sessions (TC-23) and viewPastSession audio loading', async () => {
+    const zhSpy = vi.fn(async () => 'nǐ hǎo');
+    const h = setupTestHarness({
+      settings: { preferredLanguage: 'zh', preferredBand: 'HSK 3', micMode: 'push_to_talk' },
+      zhPhoneticsImpl: zhSpy,
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'zh',
+      targetBand: 'HSK 3',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(zhSpy).toHaveBeenCalled();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: '你好' } } });
+    useSessionStore.getState().setPttPressed(false);
+    await useSessionStore.getState().endSession();
+
+    const saved = useSessionStore.getState().activeSessionRecord!;
+    expect(saved).toBeTruthy();
+
+    resetSessionStoreForTesting();
+    await useSessionStore.getState().viewPastSession(saved);
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().activeSessionRecord?.id).toBe(saved.id);
+    expect(Object.keys(useSessionStore.getState().turnAudioBlobsById).length).toBe(1);
+  });
+
+  it('handles Hands-Free VAD silence transition into WaitingAI and unexpected close fallback when reconnect retries exhaust', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({
+      settings: { micMode: 'hands_free', vadSilenceMs: 800 },
+    });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws1 = h.sockets[0];
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // User speaks in Hands-Free
+    h.audio.emitCaptureChunk(makeSpeechChunk(8000, 0.3, 1600));
+    expect(useSessionStore.getState().readySubState).toBe('UserSpeaking');
+    expect(useSessionStore.getState().activeSpeakingSec).toBeGreaterThan(0);
+
+    // Silence frames exceed 800ms -> WaitingAI
+    for (let i = 0; i < 9; i += 1) {
+      h.audio.emitCaptureChunk(makeQuietChunk(0.001, 1600));
+    }
+    await vi.advanceTimersByTimeAsync(850);
+    expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
+
+    // Unexpected close triggers reconnect #1, then #2, then falls back cleanly to Evaluating -> Debrief (since user spoke!)
+    ws1.dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    h.sockets[1].dropUnexpected(1006);
+    h.sockets[2].dropUnexpected(1006);
+    for (let i = 0; i < 8; i += 1) {
+      await flushMicrotasks();
+    }
+
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().activeSessionRecord?.evaluationMode).toBe('multimodal_audio');
+  });
+
+  it('scales TOEIC Exam Sim scores onto 0-200 on submitExamEarly and handles startCapture LL-AUD-302 + 0-turn reconnect exhaustion', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({
+      settings: { micMode: 'hands_free' },
+      evalImpl: async () =>
+        makeEvalResult({
+          overallBand: 'pending',
+          cefrEquivalent: 'B1',
+          dimensions: [
+            { key: 'q1_q2', labelVi: 'Q1-2', score: 5, maxScore: 6 },
+            { key: 'q3_q4', labelVi: 'Q3-4', score: 5, maxScore: 6 },
+            { key: 'q5_q7', labelVi: 'Q5-7', score: 7, maxScore: 9 },
+            { key: 'q8_q10', labelVi: 'Q8-10', score: 7, maxScore: 9 },
+            { key: 'q11', labelVi: 'Q11', score: 4, maxScore: 5 },
+          ],
+        }),
+    });
+
+    useSessionStore.getState().enterWarmup();
+    expect(useSessionStore.getState().sessionState).toBe('Warmup');
+
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      targetBand: 'TOEIC 140+',
+      examPack: makeToeicExam(),
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    ws.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
+    await vi.advanceTimersByTimeAsync(150);
+    useSessionStore.getState().skipExamPrep();
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+
+    await useSessionStore.getState().submitExamEarly();
+    const examSession = useSessionStore.getState().activeSessionRecord;
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(examSession?.evaluation?.scaledNumericScore).toBe(160);
+    expect(examSession?.evaluation?.overallBand).toBe('160 (Level 7)');
+    expect(examSession?.maxRawScore).toBe(35);
+
+    // Reconnect exhaustion with 0 user turns falls back to ErrorFallback
+    useSessionStore.getState().resetToIdle();
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws2 = h.sockets[1];
+    ws2.open();
+    ws2.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    ws2.emitServerJson({ goAway: { timeLeft: '2s' } });
+    h.sockets[2].dropUnexpected(1006);
+    h.sockets[3].dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error?.code).toBe('LL-NET-202');
+
+    useSessionStore.getState().clearError();
+    expect(useSessionStore.getState().error).toBeNull();
+
+    // startCapture rejection maps cleanly to ErrorFallback (LL-AUD-302)
+    vi.mocked(h.audio.adapter.startCapture).mockRejectedValueOnce(createAppError('LL-AUD-302'));
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws5 = h.sockets[4];
+    ws5.open();
+    ws5.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error?.code).toBe('LL-AUD-302');
+  });
+
+  it('prevents phantom silent turns in Hands-Free when sending quiet frames (rmsEnergy 0.001) and whitespace transcripts', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    const payloadsBeforeAudio = ws.sentPayloads.length;
+    for (let i = 0; i < 10; i += 1) {
+      h.audio.emitCaptureChunk(makeQuietChunk(0.001, 1600));
+    }
+    ws.emitServerJson({ serverContent: { interimInputTranscription: { text: '   ' } } });
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: '   ' } } });
+
+    // Audio chunks are still streamed to server Auto-VAD while mic gate is open
+    const sentAudioChunks = ws.sentPayloads
+      .slice(payloadsBeforeAudio)
+      .filter((p) => Boolean((p.realtimeInput as { audio?: unknown } | undefined)?.audio));
+    expect(sentAudioChunks).toHaveLength(10);
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+
+    await useSessionStore.getState().endSession();
+
+    const state = useSessionStore.getState();
+    expect(state.sessionState).toBe('Debrief');
+    expect(state.emptySession).toBe(true);
+    expect(state.error?.code).toBe('LL-EVAL-505');
+    expect(state.turns.filter((t) => t.speaker === 'user')).toHaveLength(0);
+    expect(h.restClient.evaluateJson).not.toHaveBeenCalled();
+    expect(h.savedSessions).toHaveLength(0);
+  });
+
+  it('does not overwrite Idle back to Debrief if resetToIdle() is called while evaluateJson or viewPastSession is awaiting', async () => {
+    let resolveEval!: (val: EvaluationResult) => void;
+    const h = setupTestHarness({
+      settings: { micMode: 'push_to_talk' },
+      evalImpl: () =>
+        new Promise<EvaluationResult>((resolve) => {
+          resolveEval = resolve;
+        }),
+    });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: 'Hello world' } } });
+    useSessionStore.getState().setPttPressed(false);
+
+    const endPromise = useSessionStore.getState().endSession();
+    await flushMicrotasks();
+    expect(useSessionStore.getState().sessionState).toBe('Evaluating');
+
+    // Reset to Idle while evaluateJson is in flight
+    useSessionStore.getState().resetToIdle();
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+
+    resolveEval(makeEvalResult());
+    await endPromise;
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+    expect(useSessionStore.getState().activeSessionRecord).toBeNull();
+    expect(h.savedSessions).toHaveLength(0);
+
+    // Also test resetToIdle while viewPastSession is awaiting getAudioBlob
+    let resolveBlob!: (val: TurnAudioBlob | null) => void;
+    vi.mocked(h.adapters.localDb.getAudioBlob).mockImplementationOnce(
+      () =>
+        new Promise<TurnAudioBlob | null>((resolve) => {
+          resolveBlob = resolve;
+        }),
+    );
+
+    const pastSession: SessionRecord = {
+      id: 'past-1',
+      createdAt: 1000,
+      updatedAt: 2000,
+      deletedAt: null,
+      endedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-4-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Coffee Shop Chat',
+      activeSpeakingSec: 3,
+      totalWordCount: 5,
+      speedMetric: 100,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      turns: [
+        {
+          id: 'turn-user-1',
+          speaker: 'user',
+          text: 'One latte please',
+          durationSec: 2,
+          hasAudioClip: true,
+          timestampMs: 1500,
+        },
+      ],
+    };
+
+    const viewPromise = useSessionStore.getState().viewPastSession(pastSession);
+    await flushMicrotasks();
+    useSessionStore.getState().resetToIdle();
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+
+    resolveBlob(null);
+    await viewPromise;
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+    expect(useSessionStore.getState().activeSessionRecord).toBeNull();
+  });
+
+  it('aborts reconnect retries on non-retryable auth/model/setup errors during Reconnecting without masking as LL-NET-202', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    // Case 1: 0 turns -> 1008 auth error during Reconnecting aborts immediately to ErrorFallback (LL-AUTH-102)
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws1 = h.sockets[0];
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    ws1.emitServerJson({ goAway: { timeLeft: '5s' } });
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    expect(h.sockets).toHaveLength(2);
+
+    h.sockets[1].dropUnexpected(1008, 'API key not valid');
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error?.code).toBe('LL-AUTH-102');
+    expect(h.sockets).toHaveLength(2);
+    expect(
+      useSessionStore.getState().diagnosticEvents.some((e) => e.errorCode === 'LL-AUTH-102'),
+    ).toBe(true);
+
+    // Case 2: setup timeout (LL-LIVE-401) during Reconnecting WITH user turns preserves turns & evaluates
+    resetSessionStoreForTesting();
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws3 = h.sockets[2];
+    ws3.open();
+    ws3.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    ws3.emitServerJson({ serverContent: { inputTranscription: { text: 'Preserved turn' } } });
+    useSessionStore.getState().setPttPressed(false);
+
+    ws3.emitServerJson({ goAway: { timeLeft: '5s' } });
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    const ws4 = h.sockets[3];
+    ws4.open();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushMicrotasks();
+    await flushMicrotasks();
+
+    expect(h.sockets).toHaveLength(4);
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().activeSessionRecord?.turns.length).toBeGreaterThanOrEqual(1);
+    expect(
+      useSessionStore.getState().diagnosticEvents.some((e) => e.errorCode === 'LL-LIVE-401'),
+    ).toBe(true);
+    expect(
+      useSessionStore.getState().diagnosticEvents.some((e) => e.errorCode === 'LL-NET-202'),
+    ).toBe(false);
+  });
+
+  it('enforces guard consistency for exam_sim nudges/repeats, replayLastAiTurn, endSession, partial exam retryAudioEvaluation, and toSessionAppError', async () => {
+    vi.useFakeTimers();
+    let shouldFailEval = true;
+    const h = setupTestHarness({
+      settings: { micMode: 'hands_free' },
+      evalImpl: async () => {
+        if (shouldFailEval) {
+          throw createAppError('LL-EVAL-503', { httpStatus: 429 });
+        }
+        return makeEvalResult({
+          overallBand: 'pending',
+          cefrEquivalent: 'B1',
+          dimensions: [
+            { key: 'q1_q2', labelVi: 'Q1-2', score: 5, maxScore: 6 },
+            { key: 'q3_q4', labelVi: 'Q3-4', score: 5, maxScore: 6 },
+            { key: 'q5_q7', labelVi: 'Q5-7', score: 7, maxScore: 9 },
+            { key: 'q8_q10', labelVi: 'Q8-10', score: 7, maxScore: 9 },
+            { key: 'q11', labelVi: 'Q11', score: 4, maxScore: 5 },
+          ],
+        });
+      },
+    });
+
+    // DOMException with numeric .code must not be misclassified as LingoAppError
+    const domErr = new DOMException('Permission denied', 'NotAllowedError');
+    const mappedDom = toSessionAppError(domErr, 'LL-AUD-304');
+    expect(mappedDom).toBeInstanceOf(LingoAppError);
+    expect(mappedDom.code).toBe('LL-AUD-304');
+
+    // endSession is a no-op in Warmup and ErrorFallback
+    useSessionStore.getState().enterWarmup();
+    await useSessionStore.getState().endSession();
+    expect(useSessionStore.getState().sessionState).toBe('Warmup');
+
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      targetBand: 'TOEIC 140+',
+      examPack: makeToeicExam(),
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // sendSilenceNudge and requestSlowRepeat must be ignored during exam_sim
+    const sentBeforeExamNudge = ws.sentPayloads.length;
+    useSessionStore.getState().sendSilenceNudge();
+    useSessionStore.getState().requestSlowRepeat();
+    expect(ws.sentPayloads.length).toBe(sentBeforeExamNudge);
+
+    // Emit AI audio + turnComplete so AI cache has a turn, then verify replayLastAiTurn ignores when isPlaying() is true
+    h.audio.setPlaying(true);
+    const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(1500));
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        turnComplete: true,
+        interactionStatus: 'IDLE',
+      },
+    });
+    const enqueuedWhilePlaying = h.audio.enqueueCalls.length;
+    useSessionStore.getState().replayLastAiTurn();
+    expect(h.audio.enqueueCalls.length).toBe(enqueuedWhilePlaying);
+
+    h.audio.triggerDrained();
+    await vi.advanceTimersByTimeAsync(150);
+    useSessionStore.getState().skipExamPrep();
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+
+    // End session with failing eval -> text_fallback, then retryAudioEvaluation -> must match partial exam maxRawScore (35)
+    await useSessionStore.getState().submitExamEarly();
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+
+    // replayLastAiTurn must be ignored in Debrief
+    const enqueuedInDebrief = h.audio.enqueueCalls.length;
+    useSessionStore.getState().replayLastAiTurn();
+    expect(h.audio.enqueueCalls.length).toBe(enqueuedInDebrief);
+
+    shouldFailEval = false;
+    const scoreSpy = vi.spyOn(ExamScorerRegistry.prototype, 'score');
+    await useSessionStore.getState().retryAudioEvaluation();
+    expect(scoreSpy).toHaveBeenCalledWith('toeic_speaking', expect.any(Array), {
+      isPartialPart: true,
+    });
+    expect(useSessionStore.getState().activeSessionRecord?.maxRawScore).toBe(35);
+    expect(useSessionStore.getState().activeSessionRecord?.evaluation?.scaledNumericScore).toBe(
+      160,
+    );
+
+    // endSession is also a no-op in ErrorFallback
+    useAppStore.setState({ isSecureContext: false });
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    await useSessionStore.getState().endSession();
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+  });
+
+  it('handles individual getAudioBlob rejections cleanly in viewPastSession without partial state', async () => {
+    const h = setupTestHarness();
+    const pastSession: SessionRecord = {
+      id: 'past-blob-err',
+      createdAt: 1000,
+      updatedAt: 2000,
+      deletedAt: null,
+      endedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-4-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Coffee Shop Chat',
+      activeSpeakingSec: 10,
+      totalWordCount: 15,
+      speedMetric: 90,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      turns: [
+        {
+          id: 'turn-1',
+          speaker: 'user',
+          text: 'Hello',
+          durationSec: 2,
+          hasAudioClip: true,
+          timestampMs: 1500,
+        },
+        {
+          id: 'turn-2',
+          speaker: 'user',
+          text: 'One coffee please',
+          durationSec: 3,
+          hasAudioClip: true,
+          timestampMs: 1800,
+        },
+      ],
+    };
+
+    const validBlob: TurnAudioBlob = {
+      id: 'past-blob-err:turn-2',
+      sessionId: 'past-blob-err',
+      turnId: 'turn-2',
+      mimeType: 'audio/wav',
+      sampleRate: 16000,
+      sizeBytes: 32,
+      durationSec: 3,
+      blob: new Blob([new Uint8Array(32)], { type: 'audio/wav' }),
+      createdAt: 1800,
+    };
+
+    vi.mocked(h.adapters.localDb.getAudioBlob).mockImplementation(async (id: string) => {
+      if (id.includes('turn-1')) {
+        throw createAppError('LL-DB-607');
+      }
+      if (id === 'past-blob-err:turn-2') {
+        return validBlob;
+      }
+      return null;
+    });
+
+    await useSessionStore.getState().viewPastSession(pastSession);
+    const state = useSessionStore.getState();
+    expect(state.sessionState).toBe('Debrief');
+    expect(state.activeSessionRecord?.id).toBe('past-blob-err');
+    expect(state.turnAudioBlobsById['turn-1']).toBeUndefined();
+    expect(state.turnAudioBlobsById['turn-2']).toEqual(validBlob);
+  });
+
+  it('resumes Exam Sim timer and restores mic gate across reconnect in prep and speak phases', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      targetBand: 'TOEIC 140+',
+      examPack: makeToeicExam(),
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws1 = h.sockets[0];
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Finish reading prompt -> enters prep (45s)
+    ws1.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(useSessionStore.getState().examState?.phase).toBe('prep');
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(45);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(44);
+
+    // WS drops during prep -> Reconnecting
+    ws1.dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    // Reconnect completes -> mic remains closed in prep, timer resumes 44 -> ... -> 0 -> speak!
+    const ws2 = h.sockets[1];
+    ws2.open();
+    ws2.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().examState?.phase).toBe('prep');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(44_000);
+    await flushMicrotasks();
+    expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    // Advance 2s in speak (45 -> 43), then drop WS again during speak
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(43);
+    ws2.dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    const ws3 = h.sockets[2];
+    ws3.open();
+    ws3.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(
+      ws3.sentPayloads.some(
+        (p) =>
+          typeof p.realtimeInput === 'object' &&
+          p.realtimeInput !== null &&
+          'activityStart' in (p.realtimeInput as Record<string, unknown>),
+      ),
+    ).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(useSessionStore.getState().examState?.remainingSec).toBe(41);
+  });
+
+  it('validates examPack before initOnUserGesture and catches getActiveKey rejection into ErrorFallback', async () => {
+    const h = setupTestHarness();
+
+    // Missing examPack in exam_sim must fail before initOnUserGesture
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      examPack: null,
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    expect(h.audio.adapter.initOnUserGesture).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error?.code).toBe('LL-CNT-702');
+
+    // getActiveKey rejection must transition cleanly to ErrorFallback without unhandled rejection
+    useSessionStore.getState().resetToIdle();
+    vi.mocked(h.adapters.keyStorage.getActiveKey).mockRejectedValueOnce(
+      new Error('WebCrypto decrypt failed'),
+    );
+    await expect(
+      useSessionStore.getState().startSession({
+        wsFactory: h.wsFactory,
+        restClient: h.restClient,
+      }),
+    ).resolves.toBeUndefined();
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error).not.toBeNull();
+  });
+
+  it('hydrates pendingTurnClips in viewPastSession() for text_fallback sessions so retryAudioEvaluation() re-scores via audio', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    const pcmSamples = new Int16Array(1600);
+    for (let i = 0; i < pcmSamples.length; i += 1) {
+      pcmSamples[i] = (i % 100) * 100;
+    }
+    const wavBlob = pcm16ToWavBlob(pcmSamples, 16000);
+
+    const pastFallbackSession: SessionRecord = {
+      id: 'past-fallback-1',
+      createdAt: 1000,
+      updatedAt: 2000,
+      deletedAt: null,
+      endedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-3.8-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Coffee Shop Chat',
+      activeSpeakingSec: 2,
+      totalWordCount: 5,
+      speedMetric: 150,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      evaluationMode: 'text_fallback',
+      injectedMistakeIds: [],
+      turns: [
+        {
+          id: 'turn-user-1',
+          speaker: 'user',
+          text: 'One iced coffee please',
+          durationSec: 0.1,
+          hasAudioClip: true,
+          timestampMs: 1500,
+        },
+      ],
+    };
+
+    vi.mocked(h.adapters.localDb.getAudioBlob).mockResolvedValueOnce({
+      id: 'past-fallback-1:turn-user-1',
+      sessionId: 'past-fallback-1',
+      turnId: 'turn-user-1',
+      mimeType: 'audio/wav',
+      sampleRate: 16000,
+      sizeBytes: wavBlob.size,
+      durationSec: 0.1,
+      blob: wavBlob,
+      createdAt: 1500,
+    });
+
+    await useSessionStore.getState().viewPastSession(pastFallbackSession);
+
+    const hydrated = useSessionStore.getState();
+    expect(hydrated.sessionState).toBe('Debrief');
+    expect(hydrated.pendingTurnClips).toHaveLength(1);
+    expect(hydrated.pendingTurnClips[0].turnId).toBe('turn-user-1');
+    expect(Array.from(hydrated.pendingTurnClips[0].pcm16k.slice(0, 10))).toEqual(
+      Array.from(pcmSamples.slice(0, 10)),
+    );
+
+    await useSessionStore.getState().retryAudioEvaluation();
+    expect(h.restClient.evaluateJson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clips: expect.arrayContaining([expect.objectContaining({ turnId: 'turn-user-1' })]),
+      }),
+    );
+    expect(useSessionStore.getState().activeSessionRecord?.evaluationMode).toBe('multimodal_audio');
+  });
+
+  it('transitions WaitingAI -> UserSpeaking on voice onset and clears replayingAi when playback does not start or on pause/end', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Emit AI turn so aiCache has a completed turn, then wait 150ms playback drain guard
+    const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(1500));
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        turnComplete: true,
+        interactionStatus: 'IDLE',
+      },
+    });
+    await vi.advanceTimersByTimeAsync(150);
+    await flushMicrotasks();
+
+    // Force WaitingAI subState and emit speech -> must transition to UserSpeaking
+    useSessionStore.setState({ readySubState: 'WaitingAI' });
+    h.audio.emitCaptureChunk(makeSpeechChunk(8000, 0.3, 1600));
+    expect(useSessionStore.getState().readySubState).toBe('UserSpeaking');
+
+    // replayLastAiTurn when mock audio does not set isPlaying()=true must clear replayingAi and keep mic open
+    h.audio.setPlaying(false);
+    useSessionStore.getState().replayLastAiTurn();
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+  });
+});

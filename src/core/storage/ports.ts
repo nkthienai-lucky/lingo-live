@@ -2,6 +2,7 @@ import type { AudioEngineAdapter } from '../audio/AudioEngineAdapter';
 import type {
   ApiKeyProfile,
   AppSettings,
+  BackupExportPayload,
   CustomScenarioRecord,
   LanguageCode,
   MistakeEntry,
@@ -49,6 +50,12 @@ export interface LocalDbAdapter {
   savePhrase(entry: PhrasebookEntry): Promise<void>;
   listCustomScenarios(): Promise<CustomScenarioRecord[]>;
   saveCustomScenario(record: CustomScenarioRecord): Promise<void>;
+  importBackupSnapshot(
+    payload: Pick<
+      BackupExportPayload,
+      'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios'
+    >,
+  ): Promise<void>;
   getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]>;
   applySyncBatch(
     envelopes: SyncEntityEnvelope[],

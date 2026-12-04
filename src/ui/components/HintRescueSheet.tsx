@@ -1,0 +1,166 @@
+import { ChevronDown, ChevronUp, Gauge, Lightbulb, RotateCcw } from 'lucide-react';
+import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
+import { t } from '../../locales';
+import { useAppStore } from '../../state/appStore';
+import { useSessionStore } from '../../state/sessionStore';
+
+export interface HintRescueSheetProps {
+  isOpen: boolean;
+  onToggle: () => void;
+}
+
+/**
+ * Instant (`< 50ms`, zero REST wait) rescue hints, A0 guided templates, top Mistake Bank reminders,
+ * Slow Mode (`0.85x / 1.0x`) toggle, and Slow Repeat (`R`) trigger (`SPEC-UX-01` §4, `TC-15..16`).
+ */
+export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
+  const sessionState = useSessionStore((s) => s.sessionState);
+  const activeMode = useSessionStore((s) => s.activeMode);
+  const activeLanguage = useSessionStore((s) => s.activeLanguage);
+  const activeScenario = useSessionStore((s) => s.activeScenario);
+  const slowModeRate = useSessionStore((s) => s.slowModeRate);
+  const toggleSlowModeRate = useSessionStore((s) => s.toggleSlowModeRate);
+  const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
+
+  const mistakes = useAppStore((s) => s.mistakes);
+  const injectedMistakes = selectTopInjectedMistakes(mistakes, activeLanguage, 2);
+
+  const staticHints = activeScenario?.staticHints ?? [];
+  const templates = activeScenario?.templates ?? [];
+  const isSlowRepeatDisabled = sessionState !== 'Ready' || activeMode === 'exam_sim';
+
+  return (
+    <section
+      aria-label={t('components.hintRescueSheet.title')}
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={onToggle}
+          className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+        >
+          <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+          <span>
+            {isOpen
+              ? t('components.hintRescueSheet.closeLabel')
+              : t('components.hintRescueSheet.collapsedLabel')}
+          </span>
+          {isOpen ? (
+            <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+          )}
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void toggleSlowModeRate();
+            }}
+            aria-pressed={slowModeRate === 0.85}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+              slowModeRate === 0.85
+                ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+            }`}
+          >
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {t('components.hintRescueSheet.slowModeLabel')} (0.85x / 1.0x):{' '}
+              <strong>{slowModeRate === 0.85 ? '0.85x' : '1.0x'}</strong>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSlowRepeatDisabled}
+            onClick={() => requestSlowRepeat()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('components.hintRescueSheet.slowRepeatBtn')}</span>
+          </button>
+        </div>
+      </div>
+
+      {isOpen && (
+        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3">
+          {staticHints.length === 0 && templates.length === 0 && injectedMistakes.length === 0 && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              {t('components.hintRescueSheet.emptyHints')}
+            </p>
+          )}
+
+          {staticHints.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                {t('components.hintRescueSheet.staticHintsTab')}
+              </h3>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--text-primary)]">
+                {staticHints.map((hint, idx) => (
+                  <li key={`hint-${idx}`}>{hint}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {templates.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                {t('components.hintRescueSheet.templatesTab')}
+              </h3>
+              <ul className="flex flex-col gap-2">
+                {templates.map((tpl, idx) => (
+                  <li
+                    key={`tpl-${idx}`}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5"
+                  >
+                    <p
+                      lang={activeLanguage === 'zh' ? 'zh' : undefined}
+                      className="text-sm font-medium text-[var(--text-primary)]"
+                    >
+                      {tpl.pattern}
+                    </p>
+                    {tpl.phonetics && (
+                      <p
+                        lang={activeLanguage === 'zh' ? 'zh' : undefined}
+                        className="text-xs text-[var(--text-secondary)]"
+                      >
+                        {tpl.phonetics}
+                      </p>
+                    )}
+                    <p className="text-xs text-[var(--state-ai-speaking)]">{tpl.hintVi}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {injectedMistakes.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-waiting)]">
+                {t('components.hintRescueSheet.mistakesTitle')}
+              </h3>
+              <ul className="flex flex-col gap-1.5">
+                {injectedMistakes.map((mistake) => (
+                  <li
+                    key={mistake.id}
+                    className="rounded-xl border border-[var(--state-waiting)]/50 bg-[var(--bg-elevated)] p-2.5 text-xs"
+                  >
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      {mistake.patternSummary}
+                    </p>
+                    <p className="text-[var(--state-success)]">{mistake.correctedUtterance}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,224 @@
+import { AlertCircle, BookOpen, Home, KeyRound, Sparkles, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPlatformAdapters } from './adapters';
+import type { PlatformAdapters } from './core/storage/ports';
+import { t } from './locales';
+import { useAppStore } from './state/appStore';
+import { useSessionStore, type SessionState } from './state/sessionStore';
+import { KeyVaultModal } from './ui/components/KeyVaultModal';
+import { PwaUpdateBanner } from './ui/components/PwaUpdateBanner';
+import { HomeScreen } from './ui/screens/HomeScreen';
+import { StageScreen } from './ui/screens/StageScreen';
+import { WarmupScreen } from './ui/screens/WarmupScreen';
+import { formatUiError } from './ui/utils/formatUiError';
+
+declare global {
+  var __LINGO_TEST_ADAPTERS__: Partial<PlatformAdapters> | undefined;
+}
+
+const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
+const LibraryScreen = lazy(() => import('./ui/screens/LibraryScreen'));
+
+function isStageSessionState(state: SessionState): boolean {
+  return (
+    state === 'Connecting' ||
+    state === 'SetupPending' ||
+    state === 'Ready' ||
+    state === 'Reconnecting' ||
+    state === 'Evaluating' ||
+    state === 'ErrorFallback'
+  );
+}
+
+/**
+ * Root LingoLive application shell (`SPEC-P1-M1`, `DOC-03` §1).
+ * Owns adapter composition (`createPlatformAdapters()` or `__LINGO_TEST_ADAPTERS__`),
+ * theme syncing, global Key Vault trigger, `BR-31` PWA banner, and lazy-loaded secondary screens.
+ */
+export function App() {
+  const bootstrapped = useAppStore((s) => s.bootstrapped);
+  const activeScreen = useAppStore((s) => s.activeScreen);
+  const theme = useAppStore((s) => s.theme);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
+  const lastAppError = useAppStore((s) => s.lastAppError);
+  const bootstrap = useAppStore((s) => s.bootstrap);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const clearLastError = useAppStore((s) => s.clearLastError);
+
+  const sessionState = useSessionStore((s) => s.sessionState);
+
+  const [isKeyVaultOpen, setIsKeyVaultOpen] = useState(false);
+  const bootStartedRef = useRef(false);
+  const prevSessionStateRef = useRef<SessionState>(sessionState);
+
+  useEffect(() => {
+    if (bootstrapped || bootStartedRef.current) {
+      return;
+    }
+    bootStartedRef.current = true;
+    const overrides = globalThis.__LINGO_TEST_ADAPTERS__;
+    const hasAllOverrides = Boolean(
+      overrides?.target &&
+      overrides?.audio &&
+      overrides?.localDb &&
+      overrides?.keyStorage &&
+      overrides?.cloudSync,
+    );
+    const adapters: PlatformAdapters = hasAllOverrides
+      ? (overrides as PlatformAdapters)
+      : overrides
+        ? { ...createPlatformAdapters(), ...overrides }
+        : createPlatformAdapters();
+    void bootstrap(adapters).catch(() => undefined);
+  }, [bootstrap, bootstrapped]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    const prev = prevSessionStateRef.current;
+    prevSessionStateRef.current = sessionState;
+    if (isStageSessionState(sessionState) && !isStageSessionState(prev)) {
+      setActiveScreen('stage');
+    } else if (sessionState === 'Debrief' && prev !== 'Debrief') {
+      setActiveScreen('debrief');
+    }
+  }, [sessionState, setActiveScreen]);
+
+  const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
+  const isBusyLiveSession =
+    sessionState === 'Connecting' ||
+    sessionState === 'SetupPending' ||
+    sessionState === 'Ready' ||
+    sessionState === 'Reconnecting' ||
+    sessionState === 'Evaluating';
+
+  const navigateTopNav = (screen: 'home' | 'library') => {
+    const current = useSessionStore.getState().sessionState;
+    if (current === 'Warmup' || current === 'ErrorFallback' || current === 'Debrief') {
+      useSessionStore.getState().resetToIdle();
+    }
+    setActiveScreen(screen);
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={isBusyLiveSession}
+              onClick={() => navigateTopNav('home')}
+              className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Sparkles className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+              <span>{t('app.name')}</span>
+            </button>
+          </div>
+
+          <nav aria-label={t('app.name')} className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isBusyLiveSession}
+              aria-current={activeScreen === 'home' ? 'page' : undefined}
+              onClick={() => navigateTopNav('home')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
+                activeScreen === 'home'
+                  ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+              }`}
+            >
+              <Home className="h-4 w-4" aria-hidden="true" />
+              <span>{t('nav.home')}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isBusyLiveSession}
+              aria-current={activeScreen === 'library' ? 'page' : undefined}
+              onClick={() => navigateTopNav('library')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
+                activeScreen === 'library'
+                  ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+              }`}
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <span>{t('nav.libraryAndSettings')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsKeyVaultOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            >
+              <KeyRound
+                className={`h-4 w-4 ${
+                  activeKey ? 'text-[var(--state-success)]' : 'text-[var(--state-waiting)]'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{t('nav.keyVault')}</span>
+              {activeKey && (
+                <span className="hidden rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs text-[var(--state-success)] sm:inline">
+                  {activeKey.label}
+                </span>
+              )}
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-3">
+        <PwaUpdateBanner />
+
+        {lastAppError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm text-[var(--state-recording)]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{formatUiError(lastAppError)}</span>
+            </div>
+            <button
+              type="button"
+              aria-label={t('nav.closeError')}
+              onClick={() => clearLastError()}
+              className="rounded-lg p-1 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-auto max-w-5xl px-4 py-8 text-center text-sm text-[var(--text-secondary)]"
+          >
+            {t('status.idle')}...
+          </div>
+        }
+      >
+        {activeScreen === 'home' && <HomeScreen />}
+        {activeScreen === 'warmup' && <WarmupScreen />}
+        {activeScreen === 'stage' && <StageScreen isKeyVaultOpen={isKeyVaultOpen} />}
+        {activeScreen === 'debrief' && <DebriefScreen />}
+        {activeScreen === 'library' && (
+          <LibraryScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+        )}
+      </Suspense>
+
+      <KeyVaultModal isOpen={isKeyVaultOpen} onClose={() => setIsKeyVaultOpen(false)} />
+    </div>
+  );
+}
+
+export default App;

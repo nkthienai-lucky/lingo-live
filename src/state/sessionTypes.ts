@@ -1,0 +1,231 @@
+import type { AiTurnAudioCache } from '../core/audio/AiTurnAudioCache';
+import type { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
+import type { LingoAppError, LingoErrorCode } from '../core/errors/AppError';
+import type { LiveSetupOptions, LiveWsClient, WebSocketFactory } from '../core/gemini/LiveWsClient';
+import type { ModeStrategy } from '../core/gemini/ModeStrategy';
+import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient';
+import type { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
+import type { ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import type { PlatformAdapters } from '../core/storage/ports';
+import type {
+  ExamPack,
+  ExamQuestionItem,
+  LanguageCode,
+  MistakeEntry,
+  ScenarioPack,
+  SessionRecord,
+  TrackId,
+  TrainingMode,
+  TurnAudioBlob,
+  TurnRecord,
+} from '../core/storage/types';
+
+export type SessionState =
+  | 'Idle'
+  | 'Warmup'
+  | 'Connecting'
+  | 'SetupPending'
+  | 'Ready'
+  | 'Reconnecting'
+  | 'Evaluating'
+  | 'Debrief'
+  | 'ErrorFallback';
+
+export type ReadySubState =
+  | 'Listening'
+  | 'ReadingPrompt'
+  | 'ExamPrep'
+  | 'UserSpeaking'
+  | 'WaitingAI'
+  | 'AiSpeaking'
+  | 'SilenceNudge';
+
+export interface DiagnosticEvent {
+  timestamp: number;
+  fromState: string;
+  toState: string;
+  httpStatus?: number;
+  wsCloseCode?: number;
+  errorCode?: LingoErrorCode;
+  estimatedTpm?: number;
+}
+
+export interface ExamRuntimeState {
+  examId: string;
+  titleVi: string;
+  questions: ExamQuestionItem[];
+  questionIndex: number;
+  phase: 'reading' | 'info' | 'prep' | 'speak';
+  remainingSec: number;
+  scratchpadByQNum: Record<number, string>;
+  announcementText: string;
+  activeImagePath?: string;
+}
+
+export interface StartSessionParams {
+  language?: LanguageCode;
+  track?: TrackId;
+  targetBand?: string;
+  mode?: TrainingMode;
+  scenario?: ScenarioPack | null;
+  examPack?: ExamPack | null;
+  examPartFilter?: string;
+  customPersona?: string;
+  wsFactory?: WebSocketFactory;
+  restClient?: GeminiRestClient;
+  nowFn?: () => number;
+}
+
+export interface SessionStoreState {
+  sessionState: SessionState;
+  readySubState: ReadySubState;
+  turns: TurnRecord[];
+  interimUserText: string;
+  aiDraftText: string;
+  rmsEnergy: number;
+  activeSpeakingSec: number;
+  tpmTokens: number;
+  tpmLimit: number;
+  tpmWarning: boolean;
+  isMicPaused: boolean;
+  isPttPressed: boolean;
+  micMode: 'hands_free' | 'push_to_talk';
+  a11yTapToTogglePtt: boolean;
+  slowModeRate: 0.85 | 1.0;
+  transcriptLevel: 0 | 1 | 2 | 3;
+  resumptionHandle: string | null;
+  diagnosticEvents: DiagnosticEvent[];
+  activeSessionRecord: SessionRecord | null;
+  pendingTurnClips: TurnAudioInput[];
+  savedTurnAudioBlobs: TurnAudioBlob[];
+  turnAudioBlobsById: Record<string, TurnAudioBlob>;
+  emptySession: boolean;
+  examState: ExamRuntimeState | null;
+  activeScenario: ScenarioPack | null;
+  activeLanguage: LanguageCode;
+  activeTrack: TrackId;
+  activeMode: TrainingMode;
+  activeTargetBand: string;
+  error: LingoAppError | null;
+  canReplayAiTurn: boolean;
+
+  enterWarmup: () => void;
+  startSession: (params?: StartSessionParams) => Promise<void>;
+  endSession: () => Promise<void>;
+  retryAudioEvaluation: () => Promise<void>;
+  reconnectSession: () => Promise<void>;
+  setPttPressed: (pressed: boolean) => void;
+  toggleA11yPtt: () => void;
+  toggleHandsFreePause: () => void;
+  sendSilenceNudge: () => void;
+  replayLastAiTurn: () => void;
+  requestSlowRepeat: () => void;
+  toggleSlowModeRate: () => Promise<void>;
+  cycleTranscriptLevel: () => Promise<void>;
+  setTranscriptLevel: (level: 0 | 1 | 2 | 3) => Promise<void>;
+  updateExamScratchpad: (qNum: number, text: string) => void;
+  skipExamPrep: () => void;
+  submitExamEarly: () => Promise<void>;
+  viewPastSession: (session: SessionRecord) => Promise<void>;
+  clearError: () => void;
+  resetToIdle: () => void;
+}
+
+export interface ActiveUserTurnDraft {
+  id: string;
+  text: string;
+  startedAtMs: number;
+  examQuestionNum?: number;
+  targetPromptText?: string;
+}
+
+export interface SessionRuntime {
+  seq: number;
+  sessionId: string;
+  startedAtMs: number;
+  nowFn: () => number;
+  adapters: PlatformAdapters;
+  wsFactory: WebSocketFactory;
+  restClient: GeminiRestClient;
+  wsClient: LiveWsClient;
+  strategy: ModeStrategy;
+  setupOpts: LiveSetupOptions;
+  liveModelId: string;
+  examPack: ExamPack | null;
+  examPartFilter: string;
+  injectedMistakes: MistakeEntry[];
+  turnRecorder: TurnWavRecorder;
+  activeSpeakingCalc: ActiveSpeakingCalculator;
+  aiCache: AiTurnAudioCache;
+  examScorerRegistry: ExamScorerRegistry;
+
+  turnSeq: number;
+  activeUserTurn: ActiveUserTurnDraft | null;
+  activeAiStartedAtMs: number | null;
+  aiTurnActive: boolean;
+  aiAudioLock: boolean;
+  ignoreInterruptedTurn: boolean;
+  pendingTurnComplete: boolean;
+  replayingAi: boolean;
+  captureActive: boolean;
+  intentionalDisconnect: boolean;
+  intentionalReconnectClose: boolean;
+  reconnectAttempts: number;
+  isEnding: boolean;
+  lastStartParams?: StartSessionParams;
+
+  silenceNudgeTimer: ReturnType<typeof setTimeout> | null;
+  vadSilenceTimer: ReturnType<typeof setTimeout> | null;
+  drainTimer: ReturnType<typeof setTimeout> | null;
+  examTimer: ReturnType<typeof setInterval> | null;
+  unsubscribers: Array<() => void>;
+}
+
+export type StoreSet = (fn: (s: SessionStoreState) => Partial<SessionStoreState>) => void;
+export type StoreGet = () => SessionStoreState;
+
+export interface SessionRuntimeDeps {
+  set: StoreSet;
+  get: StoreGet;
+  getActiveSeq: () => number;
+  endSession: () => Promise<void>;
+}
+
+export const DEFAULT_TPM_LIMIT = 65_000;
+
+/** Returns a clean initial slice of `SessionStoreState` for `Idle` or reset transitions. */
+export function buildInitialSessionState() {
+  return {
+    sessionState: 'Idle' as SessionState,
+    readySubState: 'Listening' as ReadySubState,
+    turns: [] as TurnRecord[],
+    interimUserText: '',
+    aiDraftText: '',
+    rmsEnergy: 0,
+    activeSpeakingSec: 0,
+    tpmTokens: 0,
+    tpmLimit: DEFAULT_TPM_LIMIT,
+    tpmWarning: false,
+    isMicPaused: false,
+    isPttPressed: false,
+    micMode: 'hands_free' as 'hands_free' | 'push_to_talk',
+    a11yTapToTogglePtt: false,
+    slowModeRate: 1.0 as 0.85 | 1.0,
+    transcriptLevel: 2 as 0 | 1 | 2 | 3,
+    resumptionHandle: null as string | null,
+    diagnosticEvents: [] as DiagnosticEvent[],
+    activeSessionRecord: null as SessionRecord | null,
+    pendingTurnClips: [] as TurnAudioInput[],
+    savedTurnAudioBlobs: [] as TurnAudioBlob[],
+    turnAudioBlobsById: {} as Record<string, TurnAudioBlob>,
+    emptySession: false,
+    examState: null as ExamRuntimeState | null,
+    activeScenario: null as ScenarioPack | null,
+    activeLanguage: 'en' as LanguageCode,
+    activeTrack: 'everyday' as TrackId,
+    activeMode: 'roleplay' as TrainingMode,
+    activeTargetBand: 'B1',
+    error: null as LingoAppError | null,
+    canReplayAiTurn: false,
+  };
+}

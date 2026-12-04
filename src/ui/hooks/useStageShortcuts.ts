@@ -1,0 +1,203 @@
+import { useEffect, useRef } from 'react';
+import { useSessionStore } from '../../state/sessionStore';
+
+export interface UseStageShortcutsOptions {
+  enabled?: boolean;
+  hasBlockingDialog: boolean;
+  isHintOpen: boolean;
+  onToggleHint: () => void;
+  onCloseActiveModal: () => void;
+  onRequestEndSession: () => void;
+}
+
+function isEditableElement(el: Element | null): boolean {
+  if (!el) {
+    return false;
+  }
+  const tag = el.tagName.toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return true;
+  }
+  if (el instanceof HTMLElement && el.isContentEditable) {
+    return true;
+  }
+  return Boolean(el.closest('[contenteditable="true"], [contenteditable=""]'));
+}
+
+function isExamAutoMicMode(): boolean {
+  const state = useSessionStore.getState();
+  return (
+    state.activeMode === 'exam_sim' ||
+    state.examState !== null ||
+    state.readySubState === 'ReadingPrompt' ||
+    state.readySubState === 'ExamPrep'
+  );
+}
+
+/**
+ * Binds Stage keyboard shortcuts (`Space`, `H`, `R`, `T`, `Esc`) following `SPEC-UX-01` §5:
+ * single-key shortcuts are strictly suppressed while a blocking dialog is open or focus is
+ * inside `INPUT`, `TEXTAREA`, `SELECT`, or `[contenteditable]`. `Esc` closes blocking dialogs
+ * first, then the inline hint sheet, before requesting session end.
+ */
+export function useStageShortcuts({
+  enabled = true,
+  hasBlockingDialog,
+  isHintOpen,
+  onToggleHint,
+  onCloseActiveModal,
+  onRequestEndSession,
+}: UseStageShortcutsOptions): void {
+  const latestRef = useRef({
+    hasBlockingDialog,
+    isHintOpen,
+    onToggleHint,
+    onCloseActiveModal,
+    onRequestEndSession,
+  });
+
+  latestRef.current = {
+    hasBlockingDialog,
+    isHintOpen,
+    onToggleHint,
+    onCloseActiveModal,
+    onRequestEndSession,
+  };
+
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
+    const releasePttIfNeeded = () => {
+      const state = useSessionStore.getState();
+      if (state.micMode === 'push_to_talk') {
+        state.setPttPressed(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const {
+        hasBlockingDialog: blockingDialogOpen,
+        isHintOpen: hintOpen,
+        onToggleHint: toggleHint,
+        onCloseActiveModal: closeModal,
+        onRequestEndSession: requestEnd,
+      } = latestRef.current;
+
+      const editableFocused = isEditableElement(document.activeElement);
+
+      if (event.key === 'Escape') {
+        if (blockingDialogOpen || hintOpen) {
+          event.preventDefault();
+          closeModal();
+          return;
+        }
+        if (editableFocused) {
+          return;
+        }
+        event.preventDefault();
+        requestEnd();
+        return;
+      }
+
+      if (blockingDialogOpen || editableFocused || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+
+      if (event.code === 'Space' || event.key === ' ') {
+        event.preventDefault();
+        if (event.repeat) {
+          return;
+        }
+        const state = useSessionStore.getState();
+        if (state.sessionState !== 'Ready' || isExamAutoMicMode()) {
+          return;
+        }
+        if (state.micMode === 'push_to_talk') {
+          if (state.a11yTapToTogglePtt) {
+            state.toggleA11yPtt();
+          } else {
+            state.setPttPressed(true);
+          }
+        } else {
+          state.toggleHandsFreePause();
+        }
+        return;
+      }
+
+      if (event.repeat) {
+        return;
+      }
+
+      const lowerKey = event.key.toLowerCase();
+      if (lowerKey === 'h') {
+        event.preventDefault();
+        toggleHint();
+        return;
+      }
+
+      if (lowerKey === 'r') {
+        const state = useSessionStore.getState();
+        if (state.activeMode !== 'exam_sim') {
+          event.preventDefault();
+          state.requestSlowRepeat();
+        }
+        return;
+      }
+
+      if (lowerKey === 't') {
+        event.preventDefault();
+        void useSessionStore.getState().cycleTranscriptLevel();
+      }
+    };
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' && event.key !== ' ') {
+        return;
+      }
+      const state = useSessionStore.getState();
+      if (state.micMode !== 'push_to_talk' || state.a11yTapToTogglePtt) {
+        return;
+      }
+
+      const { hasBlockingDialog: blockingDialogOpen } = latestRef.current;
+      const editableFocused = isEditableElement(document.activeElement);
+
+      if (state.isPttPressed) {
+        if (!blockingDialogOpen && !editableFocused) {
+          event.preventDefault();
+        }
+        state.setPttPressed(false);
+        return;
+      }
+
+      if (
+        !blockingDialogOpen &&
+        !editableFocused &&
+        state.sessionState === 'Ready' &&
+        !isExamAutoMicMode()
+      ) {
+        event.preventDefault();
+        state.setPttPressed(false);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        releasePttIfNeeded();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', releasePttIfNeeded);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', releasePttIfNeeded);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [enabled]);
+}

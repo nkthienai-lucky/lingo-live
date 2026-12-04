@@ -1,0 +1,10 @@
+title = "LingoLive Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist synthetic test fixture API keys only (never real keys)"
+regexes = [
+  '''AIzaSyTEST_MOCK_KEY_[A-Za-z0-9_-]*''',
+]
