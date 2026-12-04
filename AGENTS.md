@@ -4,16 +4,16 @@ This repository builds **LingoLive**, an ultra-lightweight, local-first, BYOK mu
 
 ## 1. Mandatory Orientation (Read First)
 Before planning, coding, reviewing, or modifying anything in this repo:
-1. Read `docs/PROJECT_STATE.md` (`STATE-01`) to know the active Milestone (`M0`–`M3`), open decisions, and current feature statuses (`FR-01..18`).
+1. Read `docs/PROJECT_STATE.md` (`STATE-01`) to know the active Milestone (`M0`–`M3`), open decisions, and current feature statuses (`FR-01..19`).
 2. Follow the 8-stage workflow in `docs/specs/end-to-end-playbook.md` (`SPEC-FLOW-01`).
 3. Look up exact requirements, formulas, error codes, and contracts in the authoritative docs below — **never guess from memory**:
    - **Glossary & Traceability**: `docs/00-glossary-and-conventions.md` (`DOC-00`)
-   - **Functional Rules (`BR-01..34`, `UC-01..08`)**: `docs/specs/functional-spec.md` (`SPEC-FUNC-01`)
+   - **Functional Rules (`BR-01..35`, `UC-01..11`)**: `docs/specs/functional-spec.md` (`SPEC-FUNC-01`)
    - **Scoring & Content**: `docs/specs/scoring-and-rubric-spec.md` (`SPEC-SCORE-01`)
    - **UI/UX Tokens & States**: `docs/specs/ui-ux-spec.md` (`SPEC-UX-01`)
    - **WebSocket/REST & Native Interfaces**: `docs/specs/interface-and-protocol-spec.md` (`SPEC-API-01`)
    - **Error Codes (`LL-<DOMAIN>-<NNN>`)**: `docs/specs/error-codes-and-logging-spec.md` (`SPEC-ERR-01`)
-   - **QA Matrix (`TC-01..40`)**: `docs/specs/qa-and-test-spec.md` (`SPEC-QA-01`)
+   - **QA Matrix (`TC-01..50`)**: `docs/specs/qa-and-test-spec.md` (`SPEC-QA-01`)
    - **PLM, CI/CD & Rollback**: `docs/specs/sdlc-and-cicd-spec.md` (`SPEC-OPS-01`)
    - **Architecture Decisions**: `docs/adr/ADR-001` through `ADR-005`
 
@@ -29,7 +29,7 @@ Before planning, coding, reviewing, or modifying anything in this repo:
 5. **Ultra-Lightweight Budget (`ADR-001`, `ADR-004`, `BR-10`)**: Keep initial Web JS `< 180KB` gzipped. Lazy-load `pinyin-pro` only for `zh`, fetch `public/packs/*.json` on demand, NEVER bundle `kuromoji` (17MB) or CJK webfonts, and render `{kanji|kana}` via React `<ruby>` (NEVER `dangerouslySetInnerHTML`).
 6. **Security, Error Handling & Storage (`SPEC-ERR-01`, `SPEC-OPS-01`)**:
    - Use `x-goog-api-key` header for all REST calls. Never log `apiKey`, `SYNC_TOKEN`, raw WS URLs (`?key=`), transcripts, or API response bodies.
-   - Throw/emit standardized `AppError` (`LL-<DOMAIN>-<NNN>`), wrap `IndexedDB` open with `VersionError` fallback (`LL-DB-601`), strip raw keys on default JSON backup export (`BR-22`), keep Cloud Sync (`functions/api/sync.ts` + D1, `ADR-005`) optional/local-first without routing audio or storing WAVs, and never force-reload PWA while `SessionState !== 'Idle'` (`BR-31`).
+   - Throw/emit standardized `AppError` (`LL-<DOMAIN>-<NNN>`), wrap `IndexedDB` open with `VersionError` fallback (`LL-DB-601`), strip raw keys on default JSON backup export (`BR-22`), keep Cloud Sync (`functions/api/sync.ts` + D1 + `wrangler.toml`/`migrations/`, `FR-19`, `BR-35`, `ADR-005`) optional/local-first without routing audio or storing WAVs, and never force-reload PWA while `SessionState !== 'Idle' && SessionState !== 'Debrief'` (`BR-31`).
 
 ## 3. Definition of Done (Every Task / PR)
 - All relevant tests (`Vitest`, `Playwright`, link/schema checks) and `< 180KB` gzipped bundle gate pass.

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-01` |
-| **Phiên bản** | `v1.1` *(Đã vá WCAG AA, A11y & State Matrix đầy đủ sau `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Bổ sung `CloudSyncSettingsPanel` & chuẩn hóa 18 components)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [03-ux-and-wireframes.md](../03-ux-and-wireframes.md) · [functional-spec.md](functional-spec.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
@@ -51,7 +51,7 @@ Không nhúng file font CJK (5–15MB); dùng system font stack:
 
 ---
 
-## 4. Ma trận Trạng thái Thành phần (Component State Matrix — 17 Components)
+## 4. Ma trận Trạng thái Thành phần (Component State Matrix — 18 Components)
 
 | Component | Empty / Idle | Loading / Connecting | Active / Speaking | Disabled / Locked | Error / Fallback |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -71,7 +71,8 @@ Không nhúng file font CJK (5–15MB); dùng system font stack:
 | `DebriefScoreCard` | *"Chưa có buổi luyện"* | Skeleton *"Đang phân tích phát âm..."* | Band tổng, 4 tiêu chí (hoặc **5 Tasks TOEIC**), Playback từng lượt, Upgrade Ladder | Vô hiệu nút *Chấm lại* nếu không có WAV | Banner vàng *"Chấm qua Transcript (`429` Fallback)"* + nút thử lại |
 | `MistakeBankPanel` & `PhrasebookPanel` | Trạng thái trống + CTA luyện buổi đầu | Đọc từ `IndexedDB` | Lọc theo ngôn ngữ, trạng thái `open/resolved`, đếm số lần gài bẫy | — | Xác nhận trước khi xóa vĩnh viễn |
 | `ByoContentModal` | Ô nhập 1 dòng hoặc dán text (`<= 4,000` ký tự) | Spinner sinh `ScenarioPack` qua REST | Đếm ký tự realtime + chọn thái độ AI | Khóa nút Tạo nếu `> 4,000` ký tự | Nếu `429`, cho phép **Vào nói thẳng** bằng prompt gốc |
-| `PwaUpdateBanner` & `KeyVaultModal` | Ẩn banner khi chưa có bản mới | Kiểm tra `GET /v1beta/models` | Banner cập nhật **chỉ hiện ở `Idle`/`Debrief` (`BR-31`)**; KeyVault đổi active key 1 chạm | Khóa reload khi `SessionState !== 'Idle'` | Báo lỗi `401/403/429` từng key |
+| `PwaUpdateBanner` & `KeyVaultModal` | Ẩn banner khi chưa có bản mới | Kiểm tra `GET /v1beta/models` | Banner cập nhật **chỉ hiện ở `Idle`/`Debrief` (`BR-31`)**; KeyVault đổi active key 1 chạm | Khóa reload khi `SessionState !== 'Idle' && SessionState !== 'Debrief'` | Báo lỗi `401/403/429` từng key |
+| `CloudSyncSettingsPanel` | Tắt (`Local-First`) kèm nút bật & nhập `SYNC_TOKEN` | Đang `POST /api/sync` | Hiện mốc `lastSyncedAt` & số mục đồng bộ | Khóa nút xóa dữ liệu Cloud khi đang Sync | `401` → `LL-SYNC-801` (nhập lại token); Offline/`503` → `LL-SYNC-802` (vẫn học bình thường) |
 
 ---
 

@@ -10,7 +10,7 @@
 
 | Mã | Tài liệu | Nội dung chính |
 | :--- | :--- | :--- |
-| `STATE-01` | [PROJECT_STATE.md](docs/PROJECT_STATE.md) | **Single Source of Truth**: Trạng thái hiện tại, trạng thái phê duyệt tài liệu, tiến độ `FR-01..18` & các quyết định mở. |
+| `STATE-01` | [PROJECT_STATE.md](docs/PROJECT_STATE.md) | **Single Source of Truth**: Trạng thái hiện tại, trạng thái phê duyệt tài liệu, tiến độ `FR-01..19` & các quyết định mở. |
 | `DOC-00` | [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md) | Quy ước phân tầng tài liệu, từ điển thuật ngữ song ngữ, quy ước ID & **Ma trận truy vết `FR ↔ UC ↔ BR ↔ ADR ↔ TC`**. |
 | `DOC-01` | [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 19 yêu cầu chức năng (`FR-01` → `FR-19`) & NFR. |
 | `DOC-02` | [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO, Track Mất gốc A0→A1, chuẩn **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **BJT** (và JLPT N5–N1 Topic Speaking). |
@@ -24,12 +24,12 @@
 
 | Mã | Tài liệu | Nội dung chính |
 | :--- | :--- | :--- |
-| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 35 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-35`) và đặc tả 9 Ca sử dụng (`UC-01` → `UC-09`). |
+| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 35 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-35`) và đặc tả 11 Ca sử dụng (`UC-01` → `UC-11`). |
 | `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md) | Công thức chấm điểm chuẩn **IELTS**, **TOEIC 0–200 (Lv 1–8)**, **HSKK**, **TOPIK/BJT**, công thức `Active Speaking`, `WPM/SPM/CPM` & chuẩn nội dung JSON. |
-| `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA `>= 4.5:1`), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 17 components & Accessibility. |
+| `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA `>= 4.5:1`), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 18 components & Accessibility. |
 | `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta` (`x-goog-api-key`), `/api/sync`, ma trận lỗi & `LingoAudioPlugin`. |
-| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](docs/specs/error-codes-and-logging-spec.md) | **Mã lỗi & Logging**: Danh mục mã lỗi `LL-<DOMAIN>-<NNN>` (gồm `LL-SYNC-*`), hợp đồng `AppError`, phân cấp Severity & `scrubSecrets()`. |
-| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 42 Test Cases chính thức (`TC-01` → `TC-42`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
+| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](docs/specs/error-codes-and-logging-spec.md) | **Mã lỗi & Logging**: Danh mục 50 mã lỗi `LL-<DOMAIN>-<NNN>` (gồm `LL-SYNC-*`), hợp đồng `AppError`, phân cấp Severity & `scrubSecrets()`. |
+| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 50 Test Cases chính thức (`TC-01` → `TC-50`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
 | `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](docs/specs/sdlc-and-cicd-spec.md) | **PLM & CI/CD**: Vòng đời 7 giai đoạn, Git/SemVer/Migration (`VersionError` guard), 5 GitHub Actions blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Redacted Diagnostics. |
 | `SPEC-FLOW-01` | [end-to-end-playbook.md](docs/specs/end-to-end-playbook.md) | **Quy trình Toàn trình**: Chuẩn hóa 8 giai đoạn từ `Research → Spec → Plan → Dev → Review → QA → Deploy → Ops`. |
 
@@ -48,7 +48,7 @@
 
 ### 4. Superpowers Phase Specs (`docs/superpowers/specs/`) & Lịch sử Kiểm toán
 
-- [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) (`SPEC-MASTER` `v2.0`) — Chỉ mục tổng hợp chia tách theo 4 Phase sẵn sàng cho `writing-plans`:
+- [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) (`SPEC-MASTER` `v2.1`) — Chỉ mục tổng hợp chia tách theo 4 Phase sẵn sàng cho `writing-plans`:
   - `Phase 0 / M0`: [2026-12-04-phase-0-m0-technical-spike-design.md](docs/superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) (`SPEC-P0-M0`)
   - `Phase 1 / M1`: [2026-12-04-phase-1-m1-core-web-pwa-design.md](docs/superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) (`SPEC-P1-M1`)
   - `Phase 2 / M2`: [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](docs/superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) (`SPEC-P2-M2`)

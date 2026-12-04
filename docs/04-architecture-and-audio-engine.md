@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-04` |
-| **Phiên bản** | `v1.1` *(Đã đồng bộ sau `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Bổ sung `setPlaybackRate`, `getSampleRate`, `AiTurnAudioCache` & tách Capacitor/Tauri)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [ADR-002](adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) · [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md) |
@@ -44,22 +44,32 @@ flowchart TB
         SyncFn["Cloudflare Pages Function (/api/sync) -> D1 SQLite"]
     end
 
-    subgraph NativeImpl["Capacitor Mobile / Tauri Desktop"]
+    subgraph NativeMobile["Capacitor Mobile (Android / iOS — M3)"]
         NA["LingoAudioPlugin (AVAudioSession / AudioRecord + Hardware AEC)"]
         NKey["iOS Keychain / Android Keystore"]
-        NDb["SQLite Native (@capacitor-community/sqlite)"]
+        NDb["SQLite Native (@capacitor-community/sqlite) + Filesystem WAV"]
+    end
+
+    subgraph DesktopTauri["Tauri v2 Desktop (Tùy chọn M3)"]
+        TA["WebAudioEngine + GlobalHotkeyAdapter (Tap-to-Toggle PTT)"]
+        TKey["tauri-plugin-keyring"]
+        TDb["IndexedDB (idb)"]
     end
 
     UI --> Core
     Core --> Adapters
     AudioIf --> WA
     AudioIf --> NA
+    AudioIf --> TA
     KeyIf --> WKey
     KeyIf --> NKey
+    KeyIf --> TKey
     DbIf --> WDb
     DbIf --> NDb
+    DbIf --> TDb
     WDb -. "Delta JSON Sync" .-> SyncFn
     NDb -. "Delta JSON Sync" .-> SyncFn
+    TDb -. "Delta JSON Sync" .-> SyncFn
 ```
 *(Ghi chú: Luồng Live Audio WebSocket và REST Evaluator luôn nối **trực tiếp từ thiết bị → Google Gemini API**, không đi qua Cloudflare Functions để giữ độ trễ thấp nhất — xem [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md).)*
 
@@ -70,8 +80,11 @@ flowchart TB
 Để tránh code UI hoặc logic Gemini phụ thuộc trực tiếp vào quirk của iOS Safari hay Android Bluetooth, mọi nền tảng triển khai chung một interface chuẩn:
 
 ```typescript
+import type { AppError } from '../errors/AppError';
+
 export interface AudioCaptureChunk {
   pcm16kBase64: string;   // Raw PCM 16kHz, 16-bit LE, mono (~100ms = 3,200 bytes)
+  pcm16k?: Int16Array;    // Optional Int16Array trực tiếp trên Web để TurnWavRecorder tránh decode Base64 thừa
   rmsEnergy: number;      // Dùng vẽ sóng âm UI + đo Active Speaking Time
 }
 
@@ -87,8 +100,10 @@ export interface AudioEngineAdapter {
   /** Đóng/mở cổng thu mic phía client (Hybrid VAD & khóa echo khi AI đang nói) */
   setMicGate(open: boolean): void;
   isMicGateOpen(): boolean;
+  getSampleRate(): number;
 
-  /** Phát luồng PCM 24kHz nhận từ Gemini Live và xóa queue tức thì khi barge-in */
+  /** Phát luồng PCM 24kHz nhận từ Gemini Live, Slow Mode 0.85x/1.0x & xóa queue khi barge-in */
+  setPlaybackRate(rate: 0.85 | 1.0): void;
   enqueuePlaybackPcm24k(base64Pcm: string): void;
   flushPlayback(): void;
   isPlaying(): boolean;
@@ -97,12 +112,12 @@ export interface AudioEngineAdapter {
   onPlaybackDrained(cb: () => void): () => void;
   onInterruption(cb: (type: 'began' | 'ended') => void): () => void;
   onRouteChange(cb: (route: 'speaker' | 'earpiece' | 'bluetooth' | 'wired') => void): () => void;
-  onError(cb: (err: Error) => void): () => void;
+  onError(cb: (err: AppError) => void): () => void;
 
   dispose(): Promise<void>;
 }
 ```
-*(Ghi chú kiến trúc: Việc đóng gói clip WAV theo lượt `TurnWavRecorder` nằm tại **Shared Core**, tiêu thụ `AudioCaptureChunk` từ `AudioEngineAdapter` kết hợp trạng thái `isMicGateOpen() && !isPlaying()`, bảo đảm hành vi giống hệt nhau trên Web và Native Capacitor.)*
+*(Ghi chú kiến trúc: `TurnWavRecorder` và `AiTurnAudioCache` — giữ tối đa 120s âm thanh 24kHz của lượt AI gần nhất trong RAM để phát lại `TC-15` hoặc Shadowing A/B `TC-35` — đều nằm tại **Shared Core**, bảo đảm hành vi giống hệt nhau trên Web, Native Capacitor và Tauri.)*
 
 ### 2.1. Triển khai Web / PWA (`WebAudioEngine`)
 1. **Khởi tạo AudioContext đồng bộ & Phục hồi vòng đời iOS**:

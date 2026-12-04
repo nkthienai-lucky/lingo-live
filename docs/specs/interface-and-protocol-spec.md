@@ -3,10 +3,10 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-API-01` |
-| **Phiên bản** | `v1.1` *(Đã vá sau Kiểm toán Kiến trúc & Giao thức `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Bổ sung WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [ADR-002](../adr/ADR-002-audio-engine-and-turn-wav.md) |
+| **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [error-codes-and-logging-spec.md](error-codes-and-logging-spec.md) · [ADR-002](../adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-005](../adr/ADR-005-optional-cloud-sync-d1.md) |
 
 ---
 
@@ -94,13 +94,13 @@ Client phải chờ server trả về `setupComplete` (trạng thái `SetupPendi
 ```
 
 ### 1.3. Tin nhắn Server → Client (Inbound Wire Contracts)
-Client duyệt tất cả các phần trong mỗi sự kiện JSON:
+Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`string | ArrayBuffer | Blob` qua `TextDecoder` / `Blob.text()` theo thứ tự nhận tuần tự) rồi duyệt tất cả các phần trong mỗi sự kiện JSON:
 - `setupComplete`: Mở cổng chuyển `SetupPending → Ready`.
 - `serverContent.modelTurn.parts[]`: Với mỗi part có `inlineData.mimeType` bắt đầu bằng `audio/pcm` → giải mã Base64 và đẩy vào `enqueuePlaybackPcm24k()`.
 - `serverContent.interimInputTranscription.text` & `serverContent.inputTranscription.text`: Cập nhật lời thoại người dùng (tạm thời → chính thức).
 - `serverContent.outputTranscription.text`: Cập nhật lời thoại AI.
-- `serverContent.interrupted === true`: Gọi tức thì `flushPlayback()` (`< 50ms` Web / `< 100ms` Native).
-- `serverContent.turnComplete === true` & `serverContent.interactionStatus` (`'IN_PROGRESS' | 'IDLE'`): Gắn cờ `serverTurnComplete = true`. **Chỉ** chuyển UI sang `Listening` (và mở lại cổng ghi Turn WAV nếu Hands-Free) khi `serverTurnComplete && !audioEngine.isPlaying()` (qua `onPlaybackDrained` + guard `150ms` chống vang loa).
+- `serverContent.interrupted === true`: Gọi tức thì `flushPlayback()` (`< 50ms` Web / `< 100ms` Native) và bật cờ `ignoreNextTurnCompleteAfterInterrupt = true` (vì server Gemini Live thường gửi tiếp `turnComplete: true` sau `interrupted`).
+- `serverContent.turnComplete === true` & `serverContent.interactionStatus` (`'IN_PROGRESS' | 'IDLE'`): Nếu `ignoreNextTurnCompleteAfterInterrupt` đang bật thì tiêu thụ/reset cờ mà không ép đổi state từ `UserSpeaking`; ngược lại gắn `serverTurnComplete = true` và **chỉ** chuyển `AiSpeaking → Listening` (cũng như mở lại cổng ghi Turn WAV nếu Hands-Free) khi `serverTurnComplete && !audioEngine.isPlaying()` (qua `onPlaybackDrained` + guard `150ms` chống vang loa).
 - `sessionResumptionUpdate`: **Chỉ cập nhật** khi `update.resumable === true && update.newHandle` (không ghi đè bằng chuỗi rỗng khi `resumable === false`).
 - `goAway`: Parse `timeLeft` từ chuỗi Protobuf Duration (vd `"60s"` → `60_000ms` bằng `parseProtoDurationMs()`) và chủ động mở kết nối mới với `sessionResumption.handle` trước khi hết hạn.
 - `usageMetadata.totalTokenCount`: Đồng bộ lại bộ đếm `TPM Guard` theo số liệu thực từ server thay vì chỉ ước lượng.
@@ -121,16 +121,17 @@ Client duyệt tất cả các phần trong mỗi sự kiện JSON:
 - **URL**: `https://generativelanguage.googleapis.com/v1beta/models/{evaluatorModelId}:generateContent`, **Timeout**: `30,000ms`.
 - **Ngân sách Payload Toán học Chính xác**:
   - WAV 16kHz 16-bit mono = `32,000 bytes/s` → Base64 (+33.33%) = **`~42,667 bytes/s` (~2.56 MB/phút)**.
-  - Thuật toán chọn clip: `1 <= clips.length <= 5` với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5.5 MB` (vd bài nói kéo dài > 130s), tự động cắt giữ cửa sổ đầu/giữa/cuối trong ngân sách `5.5 MB` thay vì fail toàn batch.
+  - Thuật toán `selectAndTrimEvaluatorClips()`: `1 <= clips.length <= 5` với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5_500_000` Base64 bytes (~`4_125_000` bytes WAV thô = `4_124_956` bytes PCM 16kHz), tự động chia làm **3 cửa sổ bằng nhau (đầu / giữa / cuối)** tổng `4_124_956` bytes (căn chẵn 2 bytes theo mẫu Int16) + 44-byte RIFF header (`LL-EVAL-501`) thay vì fail toàn batch. Ở các kỳ thi nhiều phần (`IELTS`, `HSKK`), phân tầng chọn tối thiểu 1 clip mỗi phần.
   - `generationConfig.responseMimeType`: `"application/json"` + `responseSchema` chuẩn theo `DOC-05`.
 
-### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — Cloudflare Pages Function + D1)
-- **URL**: `POST /api/sync` (same-origin, khớp sẵn `connect-src 'self'` CSP), **Timeout**: `10,000ms`.
+### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — `functions/api/sync.ts` + `wrangler.toml` + `migrations/`)
+- **URL**: `POST /api/sync` (cùng origin `/api/sync` trên Web khớp `connect-src 'self'` CSP; hoặc `AppSettings.syncEndpointUrl` trên Capacitor/Tauri với `CORS` allowlist `capacitor://localhost`, `https://localhost`, `tauri://localhost` + `OPTIONS` preflight khi bật `ALLOWED_NATIVE_ORIGINS`), **Timeout**: `10,000ms`. Hàm xử lý thuần `handleSyncRequest(request, env)` được export để Vitest kiểm thử trực tiếp với mock D1.
 - **Headers**: `Authorization: Bearer <SYNC_TOKEN>`, `Content-Type: application/json`.
-- **Request Body (`SyncDeltaRequest`)**: `{ sinceUpdatedAt: number, upserts: SyncEntityEnvelope[] }` (xem chi tiết schema tại `DOC-05`).
-- **Response (`200 OK`, `SyncDeltaResponse`)**: `{ serverTime: number, changes: SyncEntityEnvelope[], appliedCount: number }`.
-- **Xử lý lỗi**: `401 Unauthorized` → `LL-SYNC-801` (dừng auto-sync, yêu cầu nhập lại token); `500/Network/Timeout` → `LL-SYNC-802` (`DEGRADED`, tiếp tục Local-First không mất dữ liệu).
-- **Bảo mật**: Server xác thực `Authorization` bằng `crypto.subtle.timingSafeEqual` (so sánh hằng thời gian trên HMAC/digest) và từ chối mọi payload chứa trường nhị phân audio.
+- **Giới hạn Payload & Chống Lạm dụng**: Max HTTP body **`1_048_576` bytes (`413`)**, tối đa **`100` `upserts`/request**, mỗi `payloadJson <= 262_144` bytes (`400`), pull `limit <= 200` bản ghi/lần qua composite cursor `(serverUpdatedAt, entityType, entityId)`.
+- **Request Body (`SyncDeltaRequest`)**: `{ cursor: string | null, limit?: number, upserts: SyncEntityEnvelope[] }` (xem schema `DOC-05`).
+- **Response (`200 OK`, `SyncDeltaResponse`)**: `{ serverTime: number, changes: SyncEntityEnvelope[], conflicts: [...], appliedCount: number, nextCursor: string | null, hasMore: boolean }`.
+- **Xử lý lỗi (`LL-SYNC-801..805`)**: `401` → `LL-SYNC-801`; `503 SYNC_NOT_CONFIGURED` / `500` / Timeout `10s` / Network → `LL-SYNC-802` (`DEGRADED`, giữ 100% Local-First); LWW merge conflicts → `LL-SYNC-803` (`INFO`); sai Sync Passphrase giải mã `encryptedKeyVault` → `LL-SYNC-804`; payload sai định dạng / `400` / `413` → `LL-SYNC-805`.
+- **Bảo mật Fail-Closed**: Nếu `!env.SYNC_TOKEN?.trim()` trả `503 SYNC_NOT_CONFIGURED`; xác thực token bằng cách băm `SHA-256` cả hai chuỗi thành `32 bytes` rồi gọi `crypto.subtle.timingSafeEqual`; từ chối `400` mọi `entityType` ngoài allowlist, mọi payload chứa `data:audio/` / nhị phân WAV, chuỗi API key thô `AIza[0-9A-Za-z\-_]{20,}`, hoặc `encryptedKeyVault` sai schema `PBKDF2-AES-GCM`.
 
 ---
 
@@ -149,19 +150,58 @@ Client duyệt tất cả các phần trong mỗi sự kiện JSON:
 
 ## 4. Hợp đồng Platform Adapters & Native Capacitor Plugin (`LingoAudioPlugin`)
 
-### 4.1. `SecureKeyStorageAdapter` & `LocalDbAdapter` (Tóm tắt Interface Core)
-- `SecureKeyStorageAdapter`: `saveKey(profile)`, `getActiveKey()`, `listKeys()`, `setActiveKey(id)`, `deleteKey(id)` — trên Web dùng `WebCrypto` AES-GCM (key bọc trong IndexedDB + tùy chọn passphrase/PIN); trên Mobile Native dùng **iOS Keychain / Android Keystore** (không bao giờ lưu raw `apiKey` vào `IndexedDB`).
-- `LocalDbAdapter`: CRUD bất đồng bộ cho `settings`, `sessions`, `audioBlobs` (kèm giao dịch FIFO `50MB / 15 phiên`), `mistakes`, `phrasebook`, `customScenarios` — Web dùng `IndexedDB` (`idb`), Native Mobile `M3` dùng `@capacitor-community/sqlite`.
+### 4.1. `SecureKeyStorageAdapter`, `LocalDbAdapter` & `CloudSyncAdapter` (Hợp đồng Core)
+```typescript
+export interface SecureKeyStorageAdapter {
+  saveKey(profile: ApiKeyProfile): Promise<void>; // Web bọc WebCrypto AES-GCM; Native chỉ lưu metadata vào SQLite & raw key vào Keychain/Keystore
+  getActiveKey(): Promise<{ profile: ApiKeyProfile; rawApiKey: string } | null>;
+  listKeys(): Promise<ApiKeyProfile[]>;
+  setActiveKey(id: string): Promise<void>;
+  deleteKey(id: string): Promise<void>;
+  exportRawKeys(): Promise<Array<ApiKeyProfile & { rawApiKey: string }>>; // Dùng khi Backup/Sync có Passphrase E2EE
+  importRawKeys(items: Array<ApiKeyProfile & { rawApiKey: string }>): Promise<void>;
+  saveLocalSecret(slot: 'sync_token', plaintext: string): Promise<void>; // Lưu vào `vaultMeta` (Web) / Keychain-Keystore (M3)
+  getLocalSecret(slot: 'sync_token'): Promise<string | null>;
+  deleteLocalSecret(slot: 'sync_token'): Promise<void>;
+}
+
+export interface LocalDbAdapter {
+  open(): Promise<{ mode: 'normal' | 'versionless_fallback' }>; // Xử lý pre-upgrade snapshot & VersionError (`LL-DB-601/607`)
+  getSettings(): Promise<AppSettings>;
+  saveSettings(next: AppSettings): Promise<void>;
+  saveSessionWithAudio(session: SessionRecord, wavBlobs: TurnAudioBlob[]): Promise<{ evictedCount: number; freedBytes: number }>;
+  listSessions(limit?: number): Promise<SessionRecord[]>;
+  getAudioBlob(blobId: string): Promise<TurnAudioBlob | null>;
+  enforceAudioFifo(): Promise<{ evictedCount: number; freedBytes: number }>;
+  listMistakes(language?: LanguageCode): Promise<MistakeEntry[]>;
+  upsertMistakes(entries: MistakeEntry[]): Promise<void>;
+  listPhrasebook(language?: LanguageCode): Promise<PhrasebookEntry[]>;
+  savePhrase(entry: PhrasebookEntry): Promise<void>;
+  listCustomScenarios(): Promise<CustomScenarioRecord[]>;
+  saveCustomScenario(record: CustomScenarioRecord): Promise<void>;
+  getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]>;
+  applySyncBatch(envelopes: SyncEntityEnvelope[]): Promise<{ appliedCount: number; lwwConflicts: number }>;
+}
+
+export interface CloudSyncAdapter {
+  syncDelta(options?: { passphrase?: string }): Promise<{ pushed: number; pulled: number; lwwConflicts: number }>;
+  testConnection(): Promise<{ ok: boolean; serverTime?: number }>;
+  getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
+}
+```
+*(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` và chỉ giữ metadata + `filePath` trong `@capacitor-community/sqlite`.)*
 
 ### 4.2. `LingoAudioPlugin` (Capacitor Swift / Kotlin — Đồng bộ 100% với `AudioEngineAdapter`)
 ```typescript
 export interface LingoAudioPlugin {
-  requestMicPermission(): Promise<{ granted: boolean }>;
+  requestAudioPermissions(): Promise<{ micGranted: boolean; bluetoothGranted: boolean }>; // Android 12+ xin thêm BLUETOOTH_CONNECT
   configureSession(options: { mode: 'voice_chat' }): Promise<void>;
+  getSampleRate(): Promise<{ sampleRate: number }>;
+  setPlaybackRate(options: { rate: 0.85 | 1.0 }): Promise<void>;
   startCapture(options: { sampleRate: 16000; chunkMs: 100; enableAec: boolean }): Promise<void>;
   stopCapture(): Promise<void>;
   setMicGate(options: { open: boolean }): Promise<void>;
-  enqueuePlaybackPcm24k(options: { base64Pcm: string }): Promise<void>;
+  enqueuePlaybackPcm24k(options: { base64Pcm: string }): Promise<void>; // Kèm >= 40ms jitter pre-roll
   flushPlayback(): Promise<void>;
   dispose(): Promise<void>;
 

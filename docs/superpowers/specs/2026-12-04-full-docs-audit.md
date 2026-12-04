@@ -3,6 +3,8 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `AUDIT-01` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Approved — Đã chốt` |
 | **Ngày kiểm toán** | `2026-12-04` |
 | **Phạm vi** | Toàn bộ kho tài liệu (`DOC-00..07`, `SPEC-*`, `ADR-001..004`, Governance) |
 | **Trạng thái xử lý** | **Đã vá toàn bộ lỗi `CRITICAL`, `HIGH` và phần lớn `MEDIUM` vào các tài liệu chuẩn (`v1.1`)** |

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-02` |
-| **Phiên bản** | `v1.1` |
+| **Phiên bản** | `v1.2` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) · [ADR-004](adr/ADR-004-lightweight-cjk-phonetics.md) |
@@ -139,6 +139,6 @@ Các mô hình Native Audio khi bị ép nói xen kẽ 70% tiếng Việt + 30% 
   - *Sơ cấp*: Nghe nhắc lại 15 câu ngắn (`10s/câu`), Nghe trả lời nhanh 10 câu (`10s/câu`), Trả lời 2 câu mở (`90s/câu`, có 7 phút chuẩn bị tổng hoặc 30s/câu trong app).
   - *Trung cấp*: Nghe nhắc lại 10 câu (`10s/câu`), Mô tả 2 tranh (`60s/tranh`), Trả lời 2 câu (`120s/câu`).
   - *Cao cấp*: Nghe nhắc lại 3 đoạn văn ngắn (`25–45s/đoạn`), Đọc thành tiếng 1 đoạn văn (`60s`), Trả lời 2 câu chuyên sâu (`120–150s/câu`).
-  - *Nguồn audio Nghe-nhắc-lại*: Phát clip Ogg/Opus tĩnh lazy-load (tách khỏi bundle chính, `<= 40KB/clip`) hoặc câu mẫu chuẩn từ JSON, **không** dùng AI tự bịa câu để đảm bảo đúng chuẩn độ dài.
+  - *Nguồn audio Nghe-nhắc-lại*: Phát clip `.m4a` (AAC-LC, 16–24kHz mono, `<= 40KB/clip`, tương thích 100% Safari iOS & WKWebView) tĩnh lazy-load (tách khỏi bundle chính) hoặc câu mẫu chuẩn từ JSON, **không** dùng AI tự bịa câu để đảm bảo đúng chuẩn độ dài. Khóa `setMicGate(false)` trong suốt lúc phát clip mẫu tĩnh.
 - **TOPIK Speaking (6 câu — Thang 0–200 → Cấp 1–6)**: Trả lời câu hỏi (Q1), Mô tả tranh/hội thoại (Q2), Giải thích biểu đồ/tình huống (Q3–4), Nêu & bảo vệ quan điểm (Q5–6), chấm theo rubric kính ngữ & tiểu từ.
 - **BJT (`J5–J1+`, 0–800) & JLPT Topic Speaking (`N5–N1`)**: *(Lưu ý: kỳ thi JLPT chính thức không có môn Speaking)* — dùng **BJT** cho thi thử tiếng Nhật thương mại chuẩn và xếp **JLPT N5–N1** vào luyện nói theo chủ đề & cấp độ ngữ pháp/Keigo.

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-OPS-01` |
-| **Phiên bản** | `v1.1` *(Đã vá sau Kiểm toán SRE/PLM `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Đồng bộ `ADR-005`, `Gate M1/M2/M3`, `wrangler.toml`/`migrations/`, `.m4a` & redaction `SYNC_TOKEN`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [07-roadmap-and-risk-register.md](../07-roadmap-and-risk-register.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
@@ -16,10 +16,10 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 
 | Giai đoạn | Cột mốc | Hoạt động chính | Tiêu chí chuyển pha (Exit Gate) |
 | :--- | :--- | :--- | :--- |
-| **1. Discovery & Spec Freeze** | `Pre-M0` | Chuẩn hóa `DOC-00..07`, `SPEC-*`, `ADR-001..004`, rà soát truy vết & phản biện 3 góc độ. | `AUDIT-01` hoàn tất; user duyệt bộ Specs. |
-| **2. Technical Spike** | `M0` | Xác minh `GET /v1beta/models`, WebSocket `BidiGenerateContent`, `AudioWorklet` + Turn WAV trên PC & iOS Safari, đo latency REST Evaluator. | Pass Gate `M0` (`SPEC-QA-01`). |
-| **3. Core Build** | `M1` → `M2` | Xây dựng Shared Core + Web/PWA (M1: 2 ngôn ngữ lõi + Roleplay/Coach/1 Exam; M2: 4 ngôn ngữ + A0 + Full Exams + BYO + Shadowing). | `M1`: Pass `Gate M1` (`TC-01..23, 26..28, 31, 33, 34, 36`); `M2`: Pass toàn bộ `TC-01..40`, Bundle `< 180KB` gzipped. |
-| **4. Native Beta** | `M3` | Tích hợp Capacitor Android/iOS (`LingoAudioPlugin` hardware AEC, Keychain/Keystore, `@capacitor-community/sqlite`), Tauri v2 Desktop (tùy chọn), tính năng nâng cao. | Pass Real-Device Bluetooth/Call Interruption Matrix, Store Privacy Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules), APK `< 12MB`. |
+| **1. Discovery & Spec Freeze** | `Pre-M0` | Chuẩn hóa `DOC-00..07`, `SPEC-*`, `ADR-001..005`, rà soát truy vết & phản biện 3 góc độ. | `AUDIT-01` hoàn tất; user duyệt bộ Specs. |
+| **2. Technical Spike** | `M0` | Dựng bộ khung Vite/TS/Vitest + Core Audio/WS/REST + `SpikeApp`, xác minh `GET /v1beta/models`, `BidiGenerateContent`, `AudioWorklet` + Turn WAV trên PC & iOS Safari, đo latency Evaluator. | Pass `Gate M0-Auto` & `Gate M0-Live` (`SPEC-QA-01`). |
+| **3. Core Build** | `M1` → `M2` | Xây dựng Shared Core + Web/PWA + Optional D1 Sync (`M1`: `EN+ZH`, Roleplay/Coach, TOEIC, D1 Sync `FR-19`; `M2`: 4 ngôn ngữ, A0, Full Exams, BYO, Shadowing). | `M1`: Pass `Gate M1` (`TC-01..23, 26..28, 31, 33, 34, 36, 38, 40..42`); `M2`: Pass `TC-01..42`, Bundle `< 180KB` gzipped. |
+| **4. Native Beta** | `M3` | Tích hợp Capacitor Android/iOS (`LingoAudioPlugin`, Keychain/Keystore, SQLite + Filesystem + Mobile D1 Sync), Tauri v2 Desktop (tùy chọn), tính năng nâng cao. | Pass `TC-43..50`, Real-Device BT/Interruption Matrix, Store Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules), APK `< 12MB`. |
 | **5. General Availability (GA)** | `v1.0.0+` | Phát hành ổn định đa kênh (Web/PWA + Signed APK/AAB + TestFlight/IPA), chạy CI/CD tự động theo tag. | Zero `P0/P1` bugs; CHANGELOG & Release Notes đầy đủ. |
 | **6. Continuous Ops & Model Migration** | Hằng tuần | Giám sát cảnh báo model Google Gemini Live mới/deprecated (`maintenance.yml`), cập nhật preset model ID & JSON Scenario Packs. | Tương thích không gián đoạn khi Google đổi tên hoặc đóng model cũ. |
 | **7. Sunset / Data Portability** | Khi ngừng/chuyển | Đảm bảo 100% dữ liệu học tập người dùng xuất được sang `JSON` (`BackupExportPayload`) hoặc `Anki CSV` không khóa cứng nền tảng. | Export/Import kiểm chứng toàn vẹn 100%. |
@@ -60,14 +60,14 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
   3. **Unit & Contract Tests (`Vitest`)**: Coverage **>= 80%** cho các module lõi trong `src/core/{audio,gemini,scoring,storage}` và `src/adapters/`.
   4. **Build & Bundle Size Gate**:
      - `vite build` (kịch bản & đề thi đặt trong `public/packs/*.json` để `fetch()` theo nhu cầu, không import tĩnh vào bundle).
-     - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **phải `< 180KB`**; kiểm tra từng ảnh trong `public/packs/images/*.webp` **`<= 50KB/file`** (bộ ảnh starter ban đầu `<= 300KB`).
+     - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **phải `< 180KB`**; kiểm tra từng ảnh trong `public/packs/images/*.webp` **`<= 50KB/file`** (bộ ảnh starter `<= 300KB`) và từng clip HSKK `public/packs/audio/*.m4a` **`<= 40KB/file`**.
   5. **E2E Mock-WS (`Playwright`)**:
      - Chromium dùng `--use-fake-ui-for-media-stream` & `--use-fake-device-for-media-stream`.
      - WebKit Linux dùng `page.addInitScript()` tiêm mock `AudioEngineAdapter` (vì WebKit headless thiếu fake audio flags); `TC-12` mock `window.isSecureContext = false`.
   6. **Security & Secret Scan**: `npm audit --omit=dev --audit-level=high` (runtime deps) và `gitleaks` (`fetch-depth: 0`, kèm `.gitleaks.toml` chỉ allowlist mock key `AIzaSyTEST_MOCK_KEY_*`).
 
 ### Workflow 2: `deploy-web.yml` — Triển khai Web / PWA lên Cloudflare Pages
-- **Trigger**: Gọi dạng reusable `workflow_call` (`needs: [ci]`) trong cùng workflow để tránh lỗi `workflow_run` checkout nhầm nhánh; **chặn chạy với PR từ fork** (`github.event.pull_request.head.repo.full_name == github.repository`). Nếu cấu hình `D1_DATABASE_ID` ở Secrets/Vars (tùy chọn Cloud Sync `ADR-005`), chạy thêm `npx wrangler d1 migrations apply --remote` trước bước deploy Production.
+- **Trigger**: Gọi dạng reusable `workflow_call` (`needs: [ci]`) trong cùng workflow để tránh lỗi `workflow_run` checkout nhầm nhánh; **chặn chạy với PR từ fork** (`github.event.pull_request.head.repo.full_name == github.repository`). Nếu cấu hình `D1_DATABASE_ID` ở Secrets/Vars (tùy chọn Cloud Sync `ADR-005`), khai báo binding tại `wrangler.toml` và SQL trong `migrations/`, chạy thêm `npx wrangler d1 migrations apply <D1_DATABASE_NAME> --remote` trước bước deploy Production.
 - **Cấu hình Security & Cache Headers (`public/_headers`) bắt buộc**:
   - Xuất `AudioWorklet` thành file tĩnh trên origin (vd `public/worklets/pcm-processor.js`, không inline `data:`/`blob:`) và dùng `injectRegister: 'script'` cho `vite-plugin-pwa`; không dùng `SharedArrayBuffer` (nên không bật `COEP: require-corp`).
   - **CSP Header**: `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
@@ -113,5 +113,5 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 Mục `Settings → Diagnostics` cung cấp nút **Xuất Gói Chẩn đoán (`lingo-live-diag-YYYY-MM-DD.json`)**:
 - **Những gì ĐƯỢC ghi**: `appVersion` (`X.Y.Z (<sha>)`), nền tảng (`Web`/`Capacitor Android`/`Capacitor iOS`), User-Agent, `AudioContext.sampleRate`, `isSecureContext`, 50 sự kiện state machine gần nhất chỉ gồm `{ timestamp, fromState, toState, httpStatus, wsCloseCode, errorCode, estimatedTpm }` (với `errorCode` là mã `AppError.code` dạng `LL-*`).
 - **Chính sách Cắt lọc Bảo mật (Strict Redaction & Self-Check)**:
-  - **Cấm tuyệt đối** ghi raw URL (có thể chứa `?key=` từ WebSocket), stack trace chưa scrub, response body của API (có thể echo `systemInstruction` chứa BYO/Mistake Bank), `apiKey`, `transcript`, và `audioBlobs`.
+  - **Cấm tuyệt đối** ghi raw URL (có thể chứa `?key=` từ WebSocket), stack trace chưa scrub, response body của API (có thể echo `systemInstruction` chứa BYO/Mistake Bank), `apiKey`, `SYNC_TOKEN`, `Sync Passphrase`, `transcript`, và `audioBlobs`.
   - Trước khi tạo Blob tải xuống, chạy hàm `scrubSecrets()` thay thế mọi chuỗi khớp `([?&](?:key|access_token)=)[^&\s"']+`, `(Bearer\s+)[A-Za-z0-9\-._~+/]+=*` và `AIza[0-9A-Za-z\-_]{20,}` bằng `[REDACTED]` kèm assertion xác nhận kết quả sạch 100%.

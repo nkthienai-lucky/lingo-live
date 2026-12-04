@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.1` *(Đã vá toán học & chuẩn kỳ thi sau `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Cập nhật EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
@@ -64,12 +64,15 @@
 - **TOPIK Speaking (6 câu, thang `0–200`)**: 4 tiêu chí đồng trọng số `25%` (Kính ngữ & Sắc thái `높임말`, Ngữ pháp & Tiểu từ `은/는/이/가`, Phát âm/Batchim, Lưu loát & Hoàn thành đề). Quy đổi tổng điểm `0–200` sang cấp chính thức: `1–40` (Cấp 1), `41–70` (Cấp 2), `71–110` (Cấp 3), `111–140` (Cấp 4), `141–170` (Cấp 5), `171–200` (Cấp 6). *(Trừ tối thiểu 15% điểm tiêu chí Kính ngữ nếu dùng sai `반말` trong tình huống trang trọng/công sở.)*
 - **BJT Business Japanese (`0–800`)**: Quy đổi sang cấp `J5 (0–199)`, `J4 (200–319)`, `J3 (320–419)`, `J2 (420–529)`, `J1 (530–599)`, `J1+ (600–800)`. *(Kỳ thi JLPT chính thức không có môn Speaking; N5–N1 dùng cho lộ trình Topic Speaking tự do.)*
 
+### 1.5. `Live Interpret` (`M3` — `FR-17`)
+- Không gán Band thi hay `Overall Score`; Debrief của `Live Interpret` xuất **tóm tắt song ngữ các lượt dịch**, tổng thời lượng phiên, số token tiêu thụ (`TPM` trên `20K` trần) và tùy chọn xuất cụm từ hay sang `Phrasebook`.
+
 ---
 
 ## 2. Công thức Chỉ số Phân tích Lời nói (Speech Analytics Formulas)
 
 ### 2.1. `Active Speaking Minutes` (Đo trên `AudioWorklet`)
-- **Hiệu chỉnh tiếng ồn nền (Adaptive Noise Floor)**: Trong `200ms` đầu khi mở mic mà user chưa nói (hoặc dựa trên phân vị thấp nhất của `rmsEnergy`), tính `noiseFloor`; đặt ngưỡng nói động `speechThreshold = Math.max(0.010, noiseFloor * 2.5)`.
+- **Hiệu chỉnh tiếng ồn nền (Adaptive Noise Floor)**: Khởi tạo `noiseFloor = 0.004`, chỉ cập nhật theo đường trung bình trượt chậm (EMA, `alpha = 0.05`) trên các khung năng lượng thấp (`rmsEnergy < 0.05`) và kẹp trong khoảng `[0.002, 0.04]` (tránh bị nói đè ngay mili-giây đầu ở PTT làm phình `noiseFloor`); đặt ngưỡng nói động `speechThreshold = Math.max(0.010, noiseFloor * 2.5)`.
 - Mỗi frame `100ms` được cộng vào `activeFrames` khi **`isMicGateOpen() === true && !isPlaying()`** và thỏa `rmsEnergy > speechThreshold` (hoặc đang trong `300ms` hangover debounce sau một frame vượt ngưỡng).
 - **Quy tắc Reset bắt buộc**: Ngay khi `isMicGateOpen() === false` hoặc `isPlaying() === true`, bộ đếm `hangoverMs` **bắt buộc reset về `0`** để không cộng lẹm sang lúc AI phát tiếng.
 - $\text{ActiveSpeakingMinutes} = \frac{\text{activeFrames} \times 0.1}{60}$.
@@ -94,5 +97,5 @@
    - Chữ Nhật có Kanji phải bọc theo regex `\{[^|{}]+\|[^|{}]+\}` và render bằng React `<ruby>` parser (cấm `dangerouslySetInnerHTML`).
 3. **Tài nguyên Ảnh & Audio Đề thi**:
    - Ảnh (`TOEIC Q3–Q4`, `HSKK`): `.webp`, rộng tối đa `720px`, **`<= 50KB / file`** (bộ starter ban đầu `<= 300KB`).
-   - Clip audio mẫu tĩnh (`HSKK Nghe-nhắc-lại`): `.ogg` / `.opus` (`16kHz` mono, **`<= 40KB / clip`**), chỉ tải lazy-load khi vào đề HSKK đó.
+   - Clip audio mẫu tĩnh (`HSKK Nghe-nhắc-lại`): **`.m4a` (AAC-LC, `16–24kHz` mono, `<= 40KB / clip`)** để tương thích 100% Chrome, Safari iOS & iOS `WKWebView`, chỉ tải lazy-load khi vào đề HSKK đó.
 4. **Nhất quán Dữ liệu (`TOEIC Q8–Q10`)**: Mọi đáp án của Q8–Q10 phải đối chiếu được 100% từ bảng `infoCard.rows[]`.

@@ -6,14 +6,14 @@ Governs WebSocket, REST, Web Audio (`AudioWorklet`), and Capacitor native audio 
 - **Auth Endpoints**: Use `BidiGenerateContent?key=...` for personal BYOK and `BidiGenerateContentConstrained?access_token=...` for future Ephemeral Token mode.
 - **Setup & Gate**: Send `setup` immediately on `ws.onopen`, wait for `setupComplete` (`SetupPending → Ready`) before sending any `realtimeInput` or `clientContent`.
 - **Required Setup Fields**: Always enable `contextWindowCompression: { slidingWindow: {} }` and `sessionResumption` (`{}` for fresh sessions; `{ handle }` only when resuming). Never send `proactivity: { proactiveAudio: false }`.
-- **Resumption Guard**: Update the stored handle ONLY when `sessionResumptionUpdate.resumable === true && newHandle` is non-empty. Parse `goAway.timeLeft` as a Protobuf Duration string (`"60s"` → ms).
-- **Turn Drain Guard**: Do not transition `AiSpeaking → Listening` on `turnComplete` alone. Wait until `serverTurnComplete && !audioEngine.isPlaying()` (`onPlaybackDrained` + `150ms` echo guard).
+- **Resumption & Binary Frame Guard**: Set `ws.binaryType = 'arraybuffer'` and decode `string | ArrayBuffer | Blob`. Update `sessionResumption` ONLY when `resumable === true && newHandle` is non-empty. Parse `goAway.timeLeft` via `parseProtoDurationMs()`.
+- **Turn Drain & Barge-In Guard**: On `interrupted === true`, call `flushPlayback()` (`< 50ms`) and set `ignoreNextTurnCompleteAfterInterrupt` so a delayed `turnComplete` does not kick `UserSpeaking` back to `Listening`. Otherwise transition `AiSpeaking → Listening` only when `serverTurnComplete && !audioEngine.isPlaying()` (`+150ms`).
 - **Static Images & Exam Locks**: Send TOEIC/HSKK images once via `clientContent` only when `interactionStatus === 'IDLE'` (after `setupComplete` or `turnComplete && !isPlaying()`) — NEVER via `realtimeInput.video`. Timed monologue Exam Sim modes lock `automaticActivityDetection.disabled = true` and wait for `ReadingPrompt` (`turnComplete && !isPlaying()`) before starting Prep/Speak timers.
 
 ## 2. REST API & Hybrid Multimodal Evaluator
 - Send ALL REST `fetch` requests (`GET /v1beta/models?pageSize=1000`, `POST :generateContent`) with HTTP header `x-goog-api-key` — NEVER `?key=` in the URL query string.
 - Evaluator audio selection MUST enforce `1 <= clips.length <= 5` and `MAX_AUDIO_BASE64_BYTES = 5_500_000` (`~125s` WAV 16kHz), trimming a single oversized clip rather than failing the batch.
-- On `429` / `503` / offline / schema failure, degrade gracefully to Text-only Fallback (`LL-EVAL-502` / `LL-EVAL-503`) and preserve WAV blobs for later audio re-evaluation.
+- On `429` / `503` / `Timeout 30s` / offline / schema failure, degrade gracefully to Text-only Fallback (`LL-EVAL-502` / `LL-EVAL-503` / `LL-EVAL-506`) and preserve WAV blobs for later audio re-evaluation.
 
 ## 3. Web Audio (`AudioWorklet`) & Safari iOS Rules
 - Initialize and call `AudioContext.resume()` **synchronously inside the Start button click handler** before awaiting WebSocket open. Listen to `ctx.onstatechange`, `document.visibilitychange`, and `track.onended`.

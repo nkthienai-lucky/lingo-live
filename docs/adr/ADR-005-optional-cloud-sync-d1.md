@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `ADR-005` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` *(Bổ sung chống clock-skew `server_updated_at`, Single-Tenant fail-closed `503` & PBKDF2 `600_000` E2EE)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [interface-and-protocol-spec.md](../specs/interface-and-protocol-spec.md) |
@@ -26,11 +26,13 @@ Chọn **Phương án 1: Cloudflare Pages Functions + D1 làm lớp Đồng bộ
 
 1. **Nguyên tắc Local-First tuyệt đối**: Nếu người dùng không bật Sync (hoặc đang mất mạng), app vẫn hoạt động 100% cục bộ bằng `IndexedDB` / `SQLite`; lỗi mạng khi sync chỉ tạo cảnh báo nhẹ `LL-SYNC-802` (`DEGRADED`), **không bao giờ chặn buổi luyện nói**.
 2. **Audio Bypass Invariant (Không đi vòng qua Cloud)**: Luồng `BidiGenerateContent` WebSocket và `generateContent` Evaluator vẫn kết nối **trực tiếp từ thiết bị → Google Gemini API** (`generativelanguage.googleapis.com`). Cloudflare chỉ nhận metadata text gọn nhẹ (`sessions`, `mistakes`, `phrasebook`, `settings`, `customScenarios`) — **tuyệt đối không upload `audioBlobs` WAV** lên D1.
-3. **Chiến lược Merge Delta (`LWW` + Tombstone)**:
-   - Mỗi bản ghi đồng bộ có `updatedAt` (epoch ms) và `deletedAt?: number` (soft-delete tombstone). Đồng bộ delta theo `sinceUpdatedAt` và hợp nhất bằng **Last-Write-Wins (LWW)**.
-4. **Xác thực & Bảo mật Key Đầu-Cuối (E2EE)**:
-   - Endpoint `POST /api/sync` cùng origin (`/api/sync` — khớp sẵn `connect-src 'self'` CSP, không cần nới CSP) xác thực bằng `Authorization: Bearer <SYNC_TOKEN>` đối chiếu với Cloudflare Secret `SYNC_TOKEN` qua phép so sánh hằng thời gian (`crypto.subtle.timingSafeEqual`).
-   - Mặc định **không đồng bộ `apiKeys`**. Nếu người dùng bật đồng bộ API key giữa các thiết bị, client **bắt buộc** mã hóa đầu-cuối (`PBKDF2 + AES-GCM`) bằng chính Sync Passphrase trước khi gửi lên D1 (Cloudflare D1 không bao giờ thấy raw API key).
+3. **Chiến lược Merge Delta (`LWW` + Tombstone + Chống Clock-Skew)**:
+   - Mỗi bản ghi đồng bộ giữ `client_updated_at` (epoch ms dùng cho giải quyết xung đột `LWW` bằng câu lệnh `ON CONFLICT DO UPDATE ... WHERE` nguyên tử trên D1, clamp lệch tương lai tối đa `+5 phút`) tách biệt với `server_updated_at` (mốc cursor tăng đơn điệu phía server để phân trang tối đa 200 bản ghi/lần pull, loại bỏ triệt để rủi ro mất dữ liệu do đồng hồ hai máy lệch nhau) và `deletedAt?: number | null` (soft-delete tombstone).
+4. **Xác thực, Single-Tenant & Bảo mật Key Đầu-Cuối (E2EE)**:
+   - Mô hình triển khai cá nhân **Single-Tenant** (`1 Cloudflare Pages + D1 = 1 người dùng` bảo vệ bởi `SYNC_TOKEN`), kết nối cùng origin `/api/sync` trên Web (và `CORS` allowlist cho `capacitor://localhost`, `https://localhost`, `tauri://localhost` khi dùng Mobile/Desktop ở `M3`).
+   - Server xác thực fail-closed: nếu chưa cấu hình `SYNC_TOKEN` trả `503 SYNC_NOT_CONFIGURED`; khi đối chiếu token bắt buộc băm `SHA-256` hai chuỗi thành 32 bytes trước khi gọi `crypto.subtle.timingSafeEqual` (tránh crash sai độ dài) và chặn mọi payload audio nhị phân hoặc chuỗi raw `AIza...`.
+   - `SYNC_TOKEN` chỉ lưu cục bộ trong Store #8 `vaultMeta` (Web) hoặc Keychain/Keystore (Mobile) — không nằm trong `AppSettings`, Backup JSON hay Diagnostic JSON.
+   - Mặc định **không đồng bộ `apiKeys`**. Nếu người dùng bật đồng bộ API key giữa các thiết bị, client giải mã local key và mã hóa lại thành gói `encryptedKeyVault` bằng `PBKDF2-HMAC-SHA-256` (`600,000` vòng, `salt` 16B, `iv` 12B, `AES-256-GCM`) từ Sync Passphrase (chỉ giữ trên RAM) trước khi đẩy lên D1.
 
 ### Hệ quả (Consequences)
 - **Tích cực**: Chạy hoàn toàn trên Cloud 24/7 (không cần bật PC, không VPS, \$0), thoát hoàn toàn rủi ro mất dữ liệu iOS Safari 7 ngày (`R-06`), đồng bộ đa thiết bị chỉ trong vài trăm ms.

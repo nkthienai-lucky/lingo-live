@@ -3,8 +3,8 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `STATE-01` |
-| **Phiên bản** | `v1.0` |
-| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Phiên bản** | `v1.1` |
+| **Trạng thái** | `Approved — Đã chốt` *(Đang thực thi `M0`)* |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) · [end-to-end-playbook.md](specs/end-to-end-playbook.md) |
 
@@ -14,12 +14,12 @@
 
 | Trường | Giá trị thực tế |
 | :--- | :--- |
-| **Giai đoạn PLM hiện tại** | `Phase 1: Discovery & Spec Freeze` *(Chuẩn bị chuyển `M0`)* |
-| **Cột mốc đang mở** | `M0 — Technical Verification Spike` (`NOT_STARTED`) |
-| **Phiên bản Release / Tag** | `v0.1.0-docs` *(Docs-Only, chưa scaffold `package.json` hay `src/`)* |
+| **Giai đoạn PLM hiện tại** | `Phase 2: Technical Spike (M0 Foundational Scaffold & Core)` |
+| **Cột mốc đang mở** | `M0 — Foundational Scaffold & Production Core Spike` (`IN_PROGRESS`) |
+| **Phiên bản Release / Tag** | `v0.1.0-docs` *(Đang triển khai `M0` trên nhánh `feat/m0-foundational-core`)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
-| **Kênh Deploy dự kiến** | Web/PWA: `Cloudflare Pages` · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
+| **Kênh Deploy dự kiến** | Web/PWA + D1 Sync: `Cloudflare Pages` · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
 
 ---
 
@@ -37,69 +37,69 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 
 | Doc ID | Tài liệu | Phiên bản | Trạng thái | Ghi chú |
 | :--- | :--- | :--- | :--- | :--- |
-| `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.0` | `DRAFT` | Nguồn chân lý duy nhất về tiến độ |
-| `DOC-00` | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) | `v1.1` | `DRAFT` | Từ điển & Ma trận truy vết |
-| `DOC-01` | [01-product-prd.md](01-product-prd.md) | `v1.1` | `DRAFT` | PRD 18 tính năng (`FR-01..18`) |
-| `DOC-02` | [02-pedagogy-and-curriculum.md](02-pedagogy-and-curriculum.md) | `v1.1` | `DRAFT` | Sư phạm & Chuẩn thi đã vá `AUDIT-01` |
-| `DOC-03` | [03-ux-and-wireframes.md](03-ux-and-wireframes.md) | `v1.1` | `DRAFT` | Đã bổ sung pha `ReadingPrompt` |
-| `DOC-04` | [04-architecture-and-audio-engine.md](04-architecture-and-audio-engine.md) | `v1.1` | `DRAFT` | Shared Core + `AudioEngineAdapter` |
-| `DOC-05` | [05-data-models-and-prompts.md](05-data-models-and-prompts.md) | `v1.1` | `DRAFT` | IndexedDB schemas + Prompt blueprints |
-| `DOC-06` | [06-tech-stack-and-deployment.md](06-tech-stack-and-deployment.md) | `v1.1` | `DRAFT` | Tech Stack & Deployment Playbook |
+| `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.1` | `APPROVED` | Nguồn chân lý duy nhất về tiến độ |
+| `DOC-00` | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) | `v1.2` | `DRAFT` | Từ điển & Ma trận truy vết (`FR-01..19`, `TC-01..50`) |
+| `DOC-01` | [01-product-prd.md](01-product-prd.md) | `v1.1` | `DRAFT` | PRD 19 tính năng (`FR-01..19`) |
+| `DOC-02` | [02-pedagogy-and-curriculum.md](02-pedagogy-and-curriculum.md) | `v1.2` | `DRAFT` | Sư phạm & Chuẩn thi (HSKK `.m4a` iOS-safe) |
+| `DOC-03` | [03-ux-and-wireframes.md](03-ux-and-wireframes.md) | `v1.2` | `DRAFT` | State Machine + `SetupPending` timeout & guard |
+| `DOC-04` | [04-architecture-and-audio-engine.md](04-architecture-and-audio-engine.md) | `v1.2` | `DRAFT` | Shared Core + `AudioEngineAdapter` + Tauri split |
+| `DOC-05` | [05-data-models-and-prompts.md](05-data-models-and-prompts.md) | `v1.2` | `DRAFT` | 8 IndexedDB stores + `vaultMeta` + D1 v1.2 |
+| `DOC-06` | [06-tech-stack-and-deployment.md](06-tech-stack-and-deployment.md) | `v1.2` | `DRAFT` | Tech Stack, D1 `wrangler.toml`/`migrations/` & Deploy |
 | `DOC-07` | [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) | `v1.1` | `DRAFT` | Roadmap `M0..M3` & Risk Register |
-| `SPEC-FUNC-01` | [functional-spec.md](specs/functional-spec.md) | `v1.1` | `DRAFT` | SRS: `BR-01..34` & `UC-01..08` |
-| `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) | `v1.1` | `DRAFT` | Công thức chấm điểm & Content spec |
-| `SPEC-UX-01` | [ui-ux-spec.md](specs/ui-ux-spec.md) | `v1.1` | `DRAFT` | WCAG AA tokens & 17 components |
-| `SPEC-API-01` | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) | `v1.1` | `DRAFT` | WS `BidiGenerateContent` & REST `v1beta` |
-| `SPEC-QA-01` | [qa-and-test-spec.md](specs/qa-and-test-spec.md) | `v1.1` | `DRAFT` | Test matrix `TC-01..40` & Gates |
-| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) | `v1.1` | `DRAFT` | PLM 7 giai đoạn & 5 CI/CD workflows |
-| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](specs/error-codes-and-logging-spec.md) | `v1.1` | `DRAFT` | Mã lỗi `LL-*` & Logging redaction |
+| `SPEC-FUNC-01` | [functional-spec.md](specs/functional-spec.md) | `v1.2` | `DRAFT` | SRS: `BR-01..35` & `UC-01..11` |
+| `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) | `v1.2` | `DRAFT` | Công thức chấm điểm, EMA noise floor & `.m4a` |
+| `SPEC-UX-01` | [ui-ux-spec.md](specs/ui-ux-spec.md) | `v1.2` | `DRAFT` | WCAG AA tokens & 18 components (gồm Cloud Sync) |
+| `SPEC-API-01` | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) | `v1.2` | `DRAFT` | WS `BidiGenerateContent`, REST `v1beta` & `POST /api/sync` |
+| `SPEC-QA-01` | [qa-and-test-spec.md](specs/qa-and-test-spec.md) | `v1.2` | `DRAFT` | Test matrix `TC-01..50` & `Gate M0-Auto/Live..M3` |
+| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) | `v1.2` | `DRAFT` | PLM 7 giai đoạn & 5 CI/CD workflows |
+| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](specs/error-codes-and-logging-spec.md) | `v1.2` | `DRAFT` | 50 mã lỗi `LL-*` (`LL-SYNC-805`) & Logging redaction |
 | `SPEC-FLOW-01` | [end-to-end-playbook.md](specs/end-to-end-playbook.md) | `v1.0` | `DRAFT` | Quy trình toàn trình 8 giai đoạn |
 | `ADR-001` | [ADR-001-cross-platform-stack.md](adr/ADR-001-cross-platform-stack.md) | `v1.0` | `DRAFT` | Stack đa nền tảng |
 | `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](adr/ADR-002-audio-engine-and-turn-wav.md) | `v1.1` | `DRAFT` | `TurnWavRecorder` + `AudioEngineAdapter` |
 | `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](adr/ADR-003-hybrid-multimodal-evaluation.md) | `v1.1` | `DRAFT` | Hybrid Multimodal Evaluator (`<= 5.5MB`) |
 | `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](adr/ADR-004-lightweight-cjk-phonetics.md) | `v1.0` | `DRAFT` | Chiến lược CJK siêu nhẹ |
-| `ADR-005` | [ADR-005-optional-cloud-sync-d1.md](adr/ADR-005-optional-cloud-sync-d1.md) | `v1.0` | `DRAFT` | Optional Cloud Sync (Cloudflare D1) |
-| `SPEC-MASTER` | [2026-12-04-lingo-live-design.md](superpowers/specs/2026-12-04-lingo-live-design.md) | `v2.0` | `DRAFT` | Master Superpowers Spec Index theo 4 Phase |
-| `SPEC-P0-M0` | [2026-12-04-phase-0-m0-technical-spike-design.md](superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) | `v1.0` | `DRAFT` | Phase 0 Spike kiểm chứng WS, Audio & Eval |
-| `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.0` | `DRAFT` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, Core) |
-| `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.0` | `DRAFT` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
-| `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.0` | `DRAFT` | Phase 3 Capacitor Mobile, Desktop & Advanced |
+| `ADR-005` | [ADR-005-optional-cloud-sync-d1.md](adr/ADR-005-optional-cloud-sync-d1.md) | `v1.1` | `DRAFT` | Optional Cloud Sync (Cloudflare D1, E2EE `600_000`) |
+| `SPEC-MASTER` | [2026-12-04-lingo-live-design.md](superpowers/specs/2026-12-04-lingo-live-design.md) | `v2.1` | `APPROVED` | Master Superpowers Spec Index theo 4 Phase |
+| `SPEC-P0-M0` | [2026-12-04-phase-0-m0-technical-spike-design.md](superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) | `v1.1` | `APPROVED` | Phase 0 Foundational Scaffold + Core Spike |
+| `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.1` | `APPROVED` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, D1 Sync, Extension Points) |
+| `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.1` | `DRAFT` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
+| `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.1` | `DRAFT` | Phase 3 Capacitor Mobile, Desktop, D1 Parity & Advanced |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL, 17 HIGH & Governance Pass |
 
 ---
 
-## 4. Theo dõi Tiến độ Cột mốc & Tính năng (`FR-01` → `FR-18`)
+## 4. Theo dõi Tiến độ Cột mốc & Tính năng (`FR-01` → `FR-19`)
 
 ### Tiến độ Cột mốc (`Milestones`)
 | Milestone | Mô tả | Trạng thái | Điều kiện hoàn thành |
 | :--- | :--- | :--- | :--- |
-| `M0` | Technical Verification Spike | `NOT_STARTED` | Xác minh WS Live key thật + `AudioWorklet` iOS/PC + Evaluator JSON |
-| `M1` | Phase 1A Core Vertical Slice (Web/PWA) | `NOT_STARTED` | Pass `Gate M1` + Bundle `< 180KB` + Deploy Cloudflare Pages |
-| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `NOT_STARTED` | Pass toàn bộ `TC-01..42` + JSON Pack validator |
-| `M3` | Native Mobile (Capacitor) & Advanced Modes | `NOT_STARTED` | APK `< 12MB` + Hardware AEC Bluetooth + Store Compliance |
+| `M0` | Foundational Scaffold & Production Core Spike | `IN_PROGRESS` | Pass `Gate M0-Auto` (CI headless) + `Gate M0-Live` (WS key thật & iOS/PC) |
+| `M1` | Phase 1A Core Vertical Slice (Web/PWA + D1 Sync) | `NOT_STARTED` | Pass `Gate M1` + Bundle `< 180KB` + Deploy Cloudflare Pages |
+| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `NOT_STARTED` | Pass toàn bộ `TC-01..42` + JSON/Audio/Image Pack validator |
+| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | Pass `TC-43..50` + APK `< 12MB` + Hardware AEC BT + Store Compliance |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
 | :--- | :--- | :--- | :--- | :--- |
-| `FR-01` | Multi-Key Vault & Model Discovery | `M1` | `SPEC_READY` | `TC-01..04` |
-| `FR-02` | Session Lifecycle, TPM Guard & PWA Safe Update | `M1` | `SPEC_READY` | `TC-05..08, TC-36` |
-| `FR-03` | Dual Mic Modes (`Hands-Free`/`PTT`) & Barge-in | `M1` | `SPEC_READY` | `TC-09..12` |
-| `FR-04` | Turn-Segmented Self-Playback (`TurnWavRecorder`) | `M1` | `SPEC_READY` | `TC-13, TC-14` |
+| `FR-01` | Multi-Key Vault & Model Discovery | `M1` | `IN_SPIKE` | `TC-01..04` |
+| `FR-02` | Session Lifecycle, TPM Guard & PWA Safe Update | `M1` | `IN_SPIKE` | `TC-05..08, TC-36` |
+| `FR-03` | Dual Mic Modes (`Hands-Free`/`PTT`) & Barge-in | `M1` | `IN_SPIKE` | `TC-09..12` |
+| `FR-04` | Turn-Segmented Self-Playback (`TurnWavRecorder`) | `M1` | `IN_SPIKE` | `TC-13, TC-14` |
 | `FR-05` | Roleplay & Coach Modes | `M1` | `SPEC_READY` | `TC-15, TC-16, TC-38` |
-| `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `SPEC_READY` | `TC-17..20` |
+| `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `IN_SPIKE` | `TC-17..20` |
 | `FR-07` | Mistake Bank & Spaced Mistake Injection | `M1` | `SPEC_READY` | `TC-21, TC-22` |
 | `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `SPEC_READY` | `TC-23..25` |
-| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (1 Exam) / `M2` (Full) | `SPEC_READY` | `TC-26..28` |
+| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `SPEC_READY` | `TC-26..28` |
 | `FR-10` | Exam Sim (`HSKK` / `TOPIK` / `BJT`) | `M2` | `SPEC_READY` | `TC-29` |
 | `FR-11` | Beginner `A0→A1` Suite | `M2` | `SPEC_READY` | `TC-30, TC-37` |
 | `FR-12` | Scaffolding, Hint & Instant Phrasebook | `M1` | `SPEC_READY` | `TC-31` |
 | `FR-13` | Bring Your Own Content (`BYO`) | `M2` | `SPEC_READY` | `TC-32, TC-39` |
 | `FR-14` | Local Storage, `VersionError` Guard & Safe Backup | `M1` | `SPEC_READY` | `TC-33, TC-34, TC-40` |
 | `FR-15` | Shadowing Drill (A/B Replay) | `M2` | `SPEC_READY` | `TC-35` |
-| `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`) | `M3` | `PLANNED` | `TBD (M3)` |
-| `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `PLANNED` | `TBD (M3)` |
-| `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TBD (M3)` |
-| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` | `SPEC_READY` | `TC-41, TC-42` |
+| `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`, `Path`, `Anki`) | `M3` | `PLANNED` | `TC-47..49` |
+| `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `PLANNED` | `TC-48` |
+| `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TC-43..46` |
+| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `SPEC_READY` | `TC-41, TC-42, TC-44` |
 
 ---
 
@@ -107,8 +107,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 
 | ID | Nội dung cần chốt | Ảnh hưởng | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| `OD-01` | Chốt 2 ngôn ngữ lõi cho `M1` (đề xuất `EN + ZH` hoặc `EN + JA`) và kỳ thi ưu tiên đầu tiên (`TOEIC` hay `IELTS`). | Phạm vi JSON Packs & UI cho `M1` | `OPEN — Chờ user chốt` |
-| `OD-02` | Xác nhận chạy `M0 Technical Spike` trước hay đi thẳng lập kế hoạch chi tiết `M1`. | Lịch trình triển khai đầu tiên | `OPEN — Chờ user chốt` |
+| `OD-01` | Chốt 2 ngôn ngữ lõi cho `M1` (`EN + ZH`) và kỳ thi ưu tiên đầu tiên (`TOEIC Speaking Q1–Q11`). | Phạm vi JSON Packs & UI cho `M1` | `RESOLVED (2026-12-04): EN + ZH, TOEIC Speaking Q1–Q11` |
+| `OD-02` | Xác nhận chạy `M0 Foundational Scaffold + Core Spike` trước, giữ lại module lõi cho `M1`. | Lịch trình triển khai đầu tiên | `RESOLVED (2026-12-04): Chạy M0 Foundational Core trước rồi nối thẳng M1` |
 | `OD-03` | Tài khoản Apple Developer trả phí (cho TestFlight/App Store ở `M3`). | Kênh phân phối iOS (TestFlight vs Xcode cục bộ) | `DEFERRED (M3)` |
 
 ---

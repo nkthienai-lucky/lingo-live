@@ -3,10 +3,10 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-06` |
-| **Phiên bản** | `v1.1` |
+| **Phiên bản** | `v1.2` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [ADR-001](adr/ADR-001-cross-platform-stack.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) |
+| **Tài liệu liên quan** | [ADR-001](adr/ADR-001-cross-platform-stack.md) · [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) |
 
 Tài liệu này chốt **lựa chọn công nghệ (ADR-001)** tối ưu nhất cho tiêu chí **"deploy cả App & Web nhẹ, nhanh, chính xác"**, kèm ngân sách dung lượng (Bundle Budget), quy trình deploy trên từng nền tảng và cổng CI/CD.
 
@@ -56,7 +56,7 @@ Chọn **Phương án 1**:
 - **Nền tảng**: **Cloudflare Pages** (Free tier: băng thông không giới hạn, HTTPS tự động bắt buộc cho `getUserMedia` / `AudioWorklet`, CDN toàn cầu cực nhanh tại Việt Nam). Nối trực tiếp repo GitHub → tự động build & deploy mỗi khi push, chạy 24/7 không cần bật máy tính.
 - **PWA Offline Shell**: `vite-plugin-pwa` (Workbox) cache toàn bộ JS/CSS, bộ ảnh WebP đề thi (< 300KB) và Static JSON Banks (`ScenarioPack`, `ExamPack`) để mở app ngay cả khi mạng yếu.
 - **Optional Cloud Sync (`Cloudflare Pages Functions + D1`, [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md))**:
-  - Thêm `functions/api/sync.ts` (~100 dòng) + binding `DB` tới **Cloudflare D1** (`5GB`, `5M reads/ngày` miễn phí, không bao giờ tự pause) và secret `SYNC_TOKEN`.
+  - Thêm `functions/api/sync.ts` (~100–150 dòng) + `wrangler.toml` + `migrations/0001_create_sync_items.sql` + binding `DB` tới **Cloudflare D1** (`5GB`, `5M reads/ngày` miễn phí, không bao giờ tự pause) và secret `SYNC_TOKEN`.
   - Đồng bộ ngầm metadata text (`sessions`, `mistakes`, `phrasebook`, `settings`, `customScenarios`) giữa PC và điện thoại; không route Live Audio qua Cloudflare và không đẩy WAV lên D1.
 - **Cảnh báo ITP của iOS Safari**: Trên trình duyệt Safari iOS thuần, Apple có thể dọn `IndexedDB` nếu không mở trang web trong 7 ngày. Khắc phục bằng 4 lớp: (1) bật **Cloud Sync (D1)** để không bao giờ mất lịch sử, (2) gọi `navigator.storage.persist()` & nhắc **Add to Home Screen (PWA)**, (3) nút **Export JSON** 1 chạm, và (4) ở bản **Capacitor Native (M3)** sử dụng `@capacitor-community/sqlite`.
 
@@ -68,7 +68,7 @@ Chọn **Phương án 1**:
 ### 3.3. iOS App (Capacitor)
 - Khởi tạo `npx cap add ios`.
 - Khai báo `NSMicrophoneUsageDescription` trong `Info.plist`.
-- Triển khai `NativeAudioPlugin` cấu hình `AVAudioSession.voiceChat` (bắt buộc để dùng hardware AEC và tai nghe AirPods/Bluetooth mượt mà) + lưu API key vào **iOS Keychain**.
+- Triển khai `LingoAudioPlugin` cấu hình `AVAudioSession.voiceChat` (bắt buộc để dùng hardware AEC và tai nghe AirPods/Bluetooth mượt mà) + lưu API key vào **iOS Keychain**.
 - **Phát hành**: Build qua Xcode chạy trực tiếp trên iPhone cá nhân hoặc phát hành qua **TestFlight / App Store**.
 
 ### 3.4. Desktop App (Tauri v2 — Tùy chọn Giai đoạn M3)
@@ -94,4 +94,4 @@ Hiện tại là app cá nhân BYOK (key nằm trên máy người dùng). Nếu
 3. **Bundle Size Gate**:
    - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **không vượt quá 180KB** (gói kịch bản JSON & ảnh `.webp` đặt trong `public/packs/`, fetch theo nhu cầu).
 4. **Auto Deploy**:
-   - Push lên nhánh `main` → GitHub Actions chạy `typecheck + test + bundle-check` → deploy bản Web/PWA mới lên Cloudflare Pages kèm `_headers` CSP/Cache.
+   - Push lên nhánh `main` → GitHub Actions chạy `typecheck + test + bundle-check` → chạy tùy chọn `npx wrangler d1 migrations apply <D1_DATABASE_NAME> --remote` nếu có `D1_DATABASE_ID` → deploy bản Web/PWA mới lên Cloudflare Pages kèm `_headers` CSP/Cache.

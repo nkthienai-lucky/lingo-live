@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-QA-01` |
-| **Phiên bản** | `v1.1` *(Đã đồng bộ `TC-01..40`, Gate M1/M2 & WebKit mock sau `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Bổ sung `FR-19` Cloud Sync `TC-41..42`, M3 `TC-43..50`, và tách `Gate M0-Auto`/`Live`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [functional-spec.md](functional-spec.md) · [interface-and-protocol-spec.md](interface-and-protocol-spec.md) · [sdlc-and-cicd-spec.md](sdlc-and-cicd-spec.md) |
@@ -21,7 +21,7 @@
 
 ---
 
-## 2. Ma trận Ca Kiểm thử Chính thức (`TC-01` → `TC-40`, Xếp tăng dần)
+## 2. Ma trận Ca Kiểm thử Chính thức (`TC-01` → `TC-50`, Xếp tăng dần)
 
 ### Nhóm A: Key Vault, Model Discovery & Bảo mật (`TC-01` → `TC-04`)
 | Mã | Tên Test Case | Điều kiện & Bước thực hiện | Kết quả mong đợi | Liên kết |
@@ -78,8 +78,24 @@
 | **TC-38** | Chế độ `Coach` sửa câu từng lượt | Nói 1 câu sai ngữ pháp ở `Coach` | `systemInstruction` ép sửa tối đa 1–2 lỗi và mời nói lại câu vừa sửa. | `FR-05`, `BR-32` |
 | **TC-39** | BYO Happy-path & Fallback `429` *(M2)* | Tạo kịch bản 1 dòng khi REST bình thường và khi `429` | Sinh `ScenarioPack` khi OK; fallback vào nói trực tiếp bằng prompt gốc khi `429`. | `FR-13` |
 | **TC-40** | Diagnostic Redaction & `VersionError` Fallback | Xuất file chẩn đoán sau lỗi WS có `?key=AIza...`; mở DB cũ hơn version đĩa | File chẩn đoán `[REDACTED]` 100% key/token/transcript/body; DB mở version-less không crash khi rollback. | `SPEC-OPS-01` |
-| **TC-41** | Cloud Sync Delta Push/Pull & LWW (`D1`) | Device A hoàn thành 1 buổi nói + sửa 1 phrase → `POST /api/sync` → Device B pull | D1 nhận delta text (không có WAV blob), Device B nhận bản mới theo `updatedAt`; E2EE key giải mã đúng với passphrase. | `FR-19`, `BR-35` |
-| **TC-42** | Cloud Sync Offline/401 Graceful Degrade | Mock `/api/sync` trả `500`/offline và `401` | `500`/offline phát `LL-SYNC-802` nhưng vẫn học & lưu local bình thường; `401` phát `LL-SYNC-801` dừng auto-sync; `SYNC_TOKEN` không rò vào Backup/Diagnostics. | `FR-19`, `SPEC-ERR-01` |
+
+### Nhóm E: Optional Cloud Sync — Cloudflare D1 (`TC-41` → `TC-42`)
+| Mã | Tên Test Case | Điều kiện & Bước thực hiện | Kết quả mong đợi | Liên kết |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-41** | Cloud Sync Delta Push/Pull & LWW (`D1`) | Device A hoàn thành 1 buổi nói + sửa 1 phrase → `POST /api/sync` → Device B pull | D1 nhận delta text (không có WAV blob), Device B nhận bản mới theo `client_updated_at` qua `server_updated_at` cursor; E2EE key giải mã đúng với passphrase. | `FR-19`, `BR-35` |
+| **TC-42** | Cloud Sync Offline/401/503 Graceful Degrade | Mock `/api/sync` trả `500`/offline/`503` và `401` | `500`/offline/`503` phát `LL-SYNC-802` nhưng vẫn học & lưu local bình thường; `401` phát `LL-SYNC-801` dừng auto-sync; `SYNC_TOKEN` không rò vào Backup/Diagnostics. | `FR-19`, `SPEC-ERR-01` |
+
+### Nhóm F: Native Mobile, Desktop & Advanced Modes — M3 (`TC-43` → `TC-50`)
+| Mã | Tên Test Case | Điều kiện & Bước thực hiện | Kết quả mong đợi | Liên kết |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-43** | `LingoAudioPlugin` BT HFP & `onAudioInterruption` | Nhận cuộc gọi đến / đổi tai nghe Bluetooth trên Capacitor Android/iOS | `requestAudioPermissions()` xử lý `BLUETOOTH_CONNECT`; `began` chốt Turn WAV, `ended` khôi phục `AVAudioSession.setActive(true)`; hardware drain chuẩn. | `FR-18`, `LL-AUD-306` |
+| **TC-44** | Mobile SQLite + Filesystem & D1 Sync Parity | Lưu phiên có WAV trên Capacitor rồi chạy `CloudSyncAdapter` | `.wav` nằm trong `Directory.Data/audio/`, Key/Token nằm ở Keychain/Keystore, đồng bộ LWW 2 chiều với Web qua `CORS` allowlist. | `FR-18`, `FR-19`, `UC-09` |
+| **TC-45** | Native Slow Mode `0.85x` & Store Compliance Build | Bật `0.85x` trên `LingoAudioPlugin` và chạy `release-mobile.yml` | Âm thanh phát tốc độ `0.85x` đúng mạch drain; APK `< 12MB`, `sync-version.mjs` (`v1.0.0 → 1000099`), đủ `PrivacyInfo.xcprivacy` & ProGuard rules. | `FR-18`, `SPEC-OPS-01` |
+| **TC-46** | Tauri v2 Desktop & Global Hotkey PTT | Build `VITE_TARGET=tauri` trên Linux/macOS/Windows | Service Worker bị tắt hoàn toàn; `tauri-plugin-keyring` lưu key; Global Hotkey Tap-to-Toggle PTT kích hoạt mượt. | `FR-18`, `BR-33` |
+| **TC-47** | `4-3-2 Fluency Drill` & `Daily Voice Diary` | Chạy `4-3-2` (`180s → 120s → 90s`) và `Diary` `120s` | `4-3-2` skip text tip khi `429`, đo delta tốc độ 3 vòng; `Diary` khóa VAD & tắt giọng AI trong 120s. | `FR-16`, `BR-29` |
+| **TC-48** | `Debate Mode` & `Live Interpret` (`20K TPM`) | Chạy `Live Interpret` với `translationConfig` & đổi chiều `VI ↔ Target` | Đổi chiều reconnect WS sạch; khóa cứng `sendClientContent` (ẩn Nudge/Hint/`R`); cảnh báo `15K / 20K TPM` (`LL-LIVE-403`). | `FR-16`, `FR-17`, `BR-30` |
+| **TC-49** | `Study Path`, `Weakness Radar` & Anki CSV Safety | Xuất Anki CSV có chuỗi bắt đầu bằng `=cmd\|...`, `+SUM(...)` | `Study Path` sync qua `settings`; Radar SVG chỉ render khi `>= 3` phiên; Anki CSV kèm UTF-8 BOM và prefix `'` vô hiệu hóa formula injection. | `UC-11`, `FR-16` |
+| **TC-50** | Weekly Canary `maintenance.yml` Idempotency | Mock `GET /v1beta/models` lệch preset khi đã có 1 Issue mở | Không mở trùng Issue thứ 2 nếu đã có Canary Issue đang mở (`R-01`). | `SPEC-OPS-01` |
 
 ---
 
@@ -95,7 +111,9 @@
 
 ## 4. Tiêu chí Nghiệm thu Cột mốc (Go / No-Go Release Gates)
 
-- **Gate M0 (Spike)**: Kết nối được Live model thực tế của user + nghe nói 2 chiều trên Desktop & iOS Safari + đo latency REST Evaluator.
+- **Gate M0 (Foundational Core & Spike)**:
+  - `Gate M0-Auto`: `typecheck + lint + vitest (>= 80% trên src/core/*)` + `vite build` giữ `dist/worklets/pcm-processor.js` tĩnh & `< 180KB`.
+  - `Gate M0-Live`: Kết nối được Live model thực tế của user + nghe nói 2 chiều trên Desktop & iOS Safari + đo latency REST Evaluator.
 - **Gate M1 (Phase 1A Web/PWA)**: Pass 100% Unit/E2E cho phạm vi M1 (**`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40..42`**), Bundle `< 180KB gzipped`, pass Real-Device Audio Matrix trên Desktop + iOS Safari.
-- **Gate M2 (Full 4-Lang & Exam)**: Pass toàn bộ **`TC-01..TC-42`** và validator JSON `ScenarioPack`/`ExamPack`.
-- **Gate M3 (Native Mobile & Advanced)**: APK `< 12MB`, pass Bluetooth HFP + Call Interruption + Store Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules).
+- **Gate M2 (Full 4-Lang & Exam)**: Pass toàn bộ **`TC-01..TC-42`** và validator `Zod` cho `ScenarioPack`/`ExamPack`/`LanguageProfile` (ảnh `.webp <= 50KB`, audio `.m4a <= 40KB`).
+- **Gate M3 (Native Mobile & Advanced)**: Pass **`TC-43..TC-50`**, APK `< 12MB`, Bluetooth HFP + Call Interruption + Slow Mode Mobile + Store Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules).

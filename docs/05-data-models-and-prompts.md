@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-05` |
-| **Phiên bản** | `v1.1` *(Đã vá sau Kiểm toán Kiến trúc `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Bổ sung Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & E2EE `PBKDF2 600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
@@ -14,17 +14,18 @@ Tài liệu này định nghĩa chính xác các cấu trúc dữ liệu TypeScr
 
 ## 1. Cấu trúc Dữ liệu Lõi (TypeScript Interfaces & IndexedDB Stores)
 
-Sử dụng `IndexedDB` (qua `idb`) với `navigator.storage.persist()` khi khởi tạo. Bảng tóm tắt `keyPath` & `indexes` cho 7 Object Stores:
+Sử dụng `IndexedDB` (qua `idb`) với `navigator.storage.persist()` khi khởi tạo. Bảng tóm tắt `keyPath` & `indexes` cho **8 Object Stores**:
 
 | Store | `keyPath` | Indexes bắt buộc | Ghi chú vận hành |
 | :--- | :--- | :--- | :--- |
-| `apiKeys` | `id` | `isActive` | Trên Native Mobile `M3` **không** lưu `apiKey` ở store này (dùng Keychain/Keystore). |
-| `settings` | `id` | — | Singleton `id: 'default'`. |
-| `sessions` | `id` | `createdAt`, `[language+createdAt]` | Lưu vĩnh viễn ngay cả khi blob audio cũ bị dọn FIFO. |
-| `audioBlobs` | `id` | `sessionId`, `createdAt` | Query theo `createdAt` để xóa FIFO `> 50MB / 15 phiên` trong 1 transaction. |
-| `mistakes` | `id` | `[language+status]`, `lastSeenAt` | Lấy nhanh top-2 lỗi `open` cho ngôn ngữ đang luyện. |
-| `phrasebook` | `id` | `language`, `createdAt` | Sổ tay cụm câu hay đã ghim. |
-| `customScenarios` | `id` | `createdAt` | Kịch bản BYO / 1 dòng tự tạo. |
+| `apiKeys` | `id` | `isActive`, `updatedAt` | Trên Web lưu envelope WebCrypto `{ v: 1, alg: 'AES-GCM', ivBase64, ctBase64 }`; trên Native Mobile `M3` chỉ lưu metadata (key nằm ở Keychain/Keystore). |
+| `settings` | `id` | — | Singleton `id: 'default'`. Không bao giờ chứa `SYNC_TOKEN` hay `Sync Passphrase`. |
+| `sessions` | `id` | `createdAt`, `[language+createdAt]`, `updatedAt` | Lưu vĩnh viễn ngay cả khi blob audio cũ bị dọn FIFO (lọc `deletedAt == null` trên UI). |
+| `audioBlobs` | `id` | `sessionId`, `createdAt` | Query theo `createdAt` để xóa FIFO `> 50MB / 15 phiên` trong 1 transaction. Không sync lên D1. |
+| `mistakes` | `id` | `[language+status]`, `lastSeenAt`, `updatedAt` | Lấy nhanh top-2 lỗi `open` cho ngôn ngữ đang luyện (`deletedAt == null`). |
+| `phrasebook` | `id` | `language`, `createdAt`, `updatedAt` | Sổ tay cụm câu hay đã ghim (`deletedAt == null`). |
+| `customScenarios` | `id` | `createdAt`, `updatedAt` | Kịch bản BYO / 1 dòng tự tạo (`deletedAt == null`). |
+| `vaultMeta` | `id` | — | **Store #8 cục bộ tuyệt đối**: lưu `wrappingKey` (WebCrypto non-extractable `CryptoKey`) và `syncToken` (đã bọc WebCrypto). **Cấm đưa vào Backup JSON hay Cloud Sync.** |
 
 ```typescript
 export type LanguageCode = 'en' | 'zh' | 'ja' | 'ko' | string;
@@ -79,12 +80,21 @@ export interface AppSettings {
   voiceByLanguage: Record<LanguageCode, string>;
   audioQuotaMb: number;         // Mặc định 50MB
   maxAudioSessions: number;     // Mặc định 15 phiên
+  syncEnabled: boolean;         // FR-19: Bật/tắt Cloud Sync (tuyệt đối không lưu SYNC_TOKEN/Passphrase ở đây)
+  syncIncludeApiKeys: boolean;  // Chỉ upload encryptedKeyVault khi user chủ động nhập Passphrase
+  syncEndpointUrl?: string;     // M3 Capacitor/Tauri trỏ về https://<app>.pages.dev/api/sync
+  syncCursor?: string | null;   // Composite cursor đồng bộ delta gần nhất
+  lastSyncedAt?: number | null;
+  studyPathProgress?: Record<string, { completedLessonIds: string[]; updatedAt: number }>; // M3
+  updatedAt: number;
 }
 
 // Store 3: `sessions`
 export interface SessionRecord {
   id: string;
   createdAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;    // Soft-delete tombstone cho D1 Sync
   endedAt?: number;
   language: LanguageCode;
   track: TrackId;
@@ -93,6 +103,9 @@ export interface SessionRecord {
   modelUsed: string;
   scenarioId: string;
   topicTitle: string;
+  examType?: ExamPack['examType'];
+  examPartFilter?: string;
+  maxRawScore?: number;
   activeSpeakingSec: number;    // Chỉ tính thời gian user thực sự nói
   totalWordCount: number;
   speedMetric: number | null;   // null nếu activeSpeakingSec < 6s
@@ -111,6 +124,9 @@ export interface TurnRecord {
   phonetics?: string;           // Pinyin / Romanization / {kanji|kana}
   durationSec: number;
   hasAudioClip: boolean;        // Trỏ sang `audioBlobs` qua `${sessionId}_${id}`
+  examQuestionNum?: number;     // TOEIC Q1–Q11, IELTS/TOPIK/HSKK question index
+  targetPromptText?: string;    // Câu mẫu mục tiêu cho Shadowing (`FR-15`)
+  roundIndex?: number;          // Vòng 1..3 cho 4-3-2 Fluency Drill (`M3`)
   timestampMs: number;
 }
 
@@ -127,6 +143,7 @@ export interface EvaluationResult {
   scaledNumericScore?: number;  // vd: TOEIC 0–200, HSKK 0–100
   dimensions: EvaluationDimensionScore[];
   audioPronunciationNotesVi: string;
+  contextualFillerCount?: number; // Đếm bởi Evaluator theo ngữ cảnh (`SPEC-SCORE-01` §2.3)
   upgradeLadder: Array<{
     userSaid: string;
     naturalTargetBand: string;
@@ -169,6 +186,8 @@ export interface MistakeEntry {
   resolvedCount: number;        // Đạt 3 -> status = 'resolved'
   status: 'open' | 'resolved';
   lastSeenAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
 }
 
 // Store 6: `phrasebook`
@@ -181,18 +200,37 @@ export interface PhrasebookEntry {
   targetBand: string;
   contextNote?: string;
   createdAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
 }
 
 // Store 7: `customScenarios`
 export interface CustomScenarioRecord {
   id: string;
   createdAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
   pack: ScenarioPack;
 }
+
+// Store 8: `vaultMeta` (Cục bộ tuyệt đối — không xuất Backup / Sync)
+export type VaultMetaRecord =
+  | { id: 'wrappingKey'; key: CryptoKey; updatedAt: number }
+  | { id: 'syncToken'; envelopeJson: string; updatedAt: number };
 ```
 
-### Chính sách Sao lưu An toàn (`BackupExportPayload`)
+### Chính sách Sao lưu & E2EE (`BackupExportPayload` / `EncryptedVaultEnvelope`)
 ```typescript
+export interface EncryptedVaultEnvelope {
+  version: 1;
+  algorithm: 'PBKDF2-AES-GCM';
+  kdf: 'SHA-256';
+  iterations: 600000;
+  saltBase64: string;           // 16 bytes CSPRNG random mỗi lần ghi
+  ivBase64: string;             // 12 bytes CSPRNG random mỗi lần ghi
+  ciphertextBase64: string;     // AES-256-GCM ciphertext của ApiKeyProfile[] raw
+}
+
 export interface BackupExportPayload {
   schemaVersion: 1;             // Kiểm tra & migrate nếu import từ phiên bản khác
   exportedAt: number;
@@ -202,12 +240,7 @@ export interface BackupExportPayload {
   mistakes: MistakeEntry[];
   phrasebook: PhrasebookEntry[];
   customScenarios: CustomScenarioRecord[];
-  encryptedApiKeys?: {          // Chỉ xuất nếu user tick chọn & nhập mật khẩu bảo vệ
-    algorithm: 'PBKDF2-AES-GCM';
-    saltBase64: string;
-    ivBase64: string;
-    ciphertextBase64: string;
-  };
+  encryptedApiKeys?: EncryptedVaultEnvelope; // Chỉ xuất nếu user tick chọn & nhập mật khẩu bảo vệ
 }
 ```
 
@@ -215,43 +248,69 @@ export interface BackupExportPayload {
 ```sql
 -- Bảng duy nhất trong Cloudflare D1 SQLite (KHÔNG lưu audioBlobs WAV)
 CREATE TABLE IF NOT EXISTS sync_items (
-  entity_type TEXT NOT NULL,   -- 'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios' | 'encryptedKeyVault'
-  entity_id   TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  updated_at  INTEGER NOT NULL,
-  deleted_at  INTEGER,         -- Soft-delete tombstone để đồng bộ xóa giữa nhiều máy
+  entity_type       TEXT NOT NULL,   -- 'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios' | 'encryptedKeyVault'
+  entity_id         TEXT NOT NULL,
+  payload_json      TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL,
+  server_updated_at INTEGER NOT NULL, -- Mốc đơn điệu server dùng để phân trang cursor chống clock-skew
+  deleted_at        INTEGER,          -- Soft-delete tombstone để đồng bộ xóa giữa nhiều máy
   PRIMARY KEY (entity_type, entity_id)
 );
-CREATE INDEX IF NOT EXISTS idx_sync_updated_at ON sync_items(updated_at);
+CREATE INDEX IF NOT EXISTS idx_sync_cursor
+  ON sync_items(server_updated_at, entity_type, entity_id);
 ```
 ```typescript
+export type SyncEntityType =
+  | 'settings'
+  | 'sessions'
+  | 'mistakes'
+  | 'phrasebook'
+  | 'customScenarios'
+  | 'encryptedKeyVault';
+
 export interface SyncEntityEnvelope {
-  entityType: 'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios' | 'encryptedKeyVault';
+  entityType: SyncEntityType;
   entityId: string;
-  payloadJson: string;          // JSON string (E2EE PBKDF2-AES-GCM nếu là 'encryptedKeyVault')
-  updatedAt: number;
+  payloadJson: string;          // EncryptedVaultEnvelope JSON nếu là 'encryptedKeyVault'
+  updatedAt: number;            // Client timestamp (clamped <= serverNow + 300_000)
+  serverUpdatedAt?: number;     // Server gán khi ghi D1
   deletedAt?: number | null;
 }
 
 export interface SyncDeltaRequest {
-  sinceUpdatedAt: number;       // Mốc đồng bộ cuối cùng trên thiết bị này (0 cho lần đầu)
-  upserts: SyncEntityEnvelope[];
+  cursor: string | null;        // Composite cursor "<serverUpdatedAt>:<entityType>:<entityId>" (null cho lần đầu)
+  limit?: number;               // Mặc định & tối đa 200 bản ghi/lần pull
+  upserts: SyncEntityEnvelope[]; // Tối đa 100 items/request
 }
 
 export interface SyncDeltaResponse {
   serverTime: number;
-  changes: SyncEntityEnvelope[]; // Các bản ghi mới hơn `sinceUpdatedAt` từ thiết bị khác
+  changes: SyncEntityEnvelope[];
+  conflicts: Array<{ entityType: SyncEntityType; entityId: string; serverRecord: SyncEntityEnvelope }>;
   appliedCount: number;
+  nextCursor: string | null;
+  hasMore: boolean;
 }
 ```
 
 ---
 
-## 2. Schema Gói Kịch bản & Đề thi (`ScenarioPack` & `ExamPack`)
+## 2. Schema Ngôn ngữ, Gói Kịch bản & Đề thi (`LanguageProfile`, `ScenarioPack` & `ExamPack`)
 
 Dữ liệu đóng gói dạng JSON tĩnh đặt trong `public/packs/` (tải theo nhu cầu qua `fetch()` để không làm phình initial JS bundle):
 
 ```typescript
+export interface LanguageProfile {
+  code: LanguageCode;           // 'en' | 'zh' | 'ja' | 'ko' | custom
+  nameVi: string;
+  bcp47: string;                // vd: 'en-US', 'cmn-CN', 'ja-JP', 'ko-KR'
+  speedUnit: 'wpm' | 'spm' | 'cpm';
+  phoneticsMode: 'none' | 'pinyin_lazy' | 'ruby_ast' | 'hangul_rr';
+  defaultVoiceName: string;
+  bandOptions: string[];
+  availableTracks: TrackId[];
+}
+
 export interface WarmupPhrase {
   phrase: string;
   phonetics?: string;           // Pinyin / {kanji|kana} / Romanization / IPA
@@ -283,12 +342,18 @@ export interface ScenarioPack {
 export interface ExamQuestionItem {
   qNum: number;
   partId: string;               // vd: "read_aloud" | "picture" | "questions" | "info" | "opinion" | "ielts_p2"
+  turnControlMode?: 'locked_timer' | 'flexible_ptt'; // IELTS P1/P3 dùng 'flexible_ptt'
+  promptSource?: 'ai_live' | 'static_audio' | 'text_only'; // HSKK Nghe-nhắc-lại dùng 'static_audio'
+  infoReadingSeconds?: number;  // TOEIC Q8 đọc bảng 45s trước `prepSeconds: 3`
+  sharedPrepGroupId?: string;   // Nhóm Q8–Q10 hoặc HSKK Sơ cấp chia sẻ Prep/Bảng
+  sharedPrepSeconds?: number;
   prepSeconds: number;
   speakSeconds: number;
   hasScratchpad: boolean;
+  cueCardBullets?: string[];    // IELTS Part 2 Cue Card
   promptText: string;
   imageAssetPath?: string;      // Đường dẫn file .webp <= 50KB
-  audioAssetPath?: string;      // Dành cho câu Nghe-nhắc-lại HSKK (lazy-load)
+  audioAssetPath?: string;      // Đường dẫn file .m4a <= 40KB cho HSKK Nghe-nhắc-lại (lazy-load)
   infoCard?: {
     title: string;
     subtitle?: string;

@@ -1,6 +1,6 @@
 # Architecture & Coding Rules
 
-Governs all source code under `src/` and `public/packs/`. Full reference: `DOC-04`, `DOC-05`, `SPEC-ERR-01`, `ADR-001`–`004`.
+Governs all source code under `src/`, `public/packs/`, and `functions/`. Full reference: `DOC-04`, `DOC-05`, `SPEC-ERR-01`, `ADR-001`–`005`.
 
 ## 1. Strict Dependency Direction
 Maintain one-way layering:

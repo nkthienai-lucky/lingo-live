@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-00` |
-| **Phiên bản** | `v1.1` |
+| **Phiên bản** | `v1.2` *(Đồng bộ `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [PROJECT_STATE.md](PROJECT_STATE.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
@@ -18,14 +18,15 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | :--- | :--- | :--- | :--- |
 | **Tầng 1: Định hướng & Tổng quan** | `STATE-01`, `DOC-00` → `DOC-07` (`docs/`) | Trạng thái dự án thực tế (`PROJECT_STATE.md`), khung sản phẩm, sư phạm, UX, kiến trúc, dữ liệu, tech stack & lộ trình. | `PROJECT_STATE.md`, `00-glossary-and-conventions.md` → `07-roadmap-and-risk-register.md` |
 | **Tầng 2: Đặc tả Chính thức (Formal Specs)** | `SPEC-*` (`docs/specs/`) | Đặc tả Use Case (`UC`), Business Rules (`BR`), công thức chấm điểm, design tokens, hợp đồng API/WS, mã lỗi `LL-*`, Test Cases (`TC`), PLM/CI/CD và quy trình toàn trình. | `functional-spec.md`, `scoring-and-rubric-spec.md`, `ui-ux-spec.md`, `interface-and-protocol-spec.md`, `error-codes-and-logging-spec.md`, `qa-and-test-spec.md`, `sdlc-and-cicd-spec.md`, `end-to-end-playbook.md` |
-| **Tầng 3: Quyết định Kiến trúc (ADRs)** | `ADR-001` → `ADR-004` (`docs/adr/`) | Lý do chọn/loại bỏ các giải pháp kỹ thuật cốt lõi theo chuẩn MADR. | `ADR-001` → `ADR-004` |
-| **Tầng 4: Lịch sử Khởi tạo** | `docs/superpowers/specs/` | Biên bản Brainstorming & Báo cáo Phản biện ban đầu. | `2026-12-04-lingo-live-design.md`, `2026-12-04-lingo-live-review.md` |
+| **Tầng 3: Quyết định Kiến trúc (ADRs)** | `ADR-001` → `ADR-005` (`docs/adr/`) | Lý do chọn/loại bỏ các giải pháp kỹ thuật cốt lõi theo chuẩn MADR. | `ADR-001` → `ADR-005` |
+| **Tầng 4: Đặc tả Phase & Kiểm toán** | `docs/superpowers/specs/` | Master Index (`SPEC-MASTER`), 4 Phase Specs (`SPEC-P0-M0` → `SPEC-P3-M3`), Báo cáo Phản biện & `AUDIT-01`. | `2026-12-04-lingo-live-design.md`, `2026-12-04-phase-*-design.md`, `2026-12-04-lingo-live-review.md`, `2026-12-04-full-docs-audit.md` |
 
 ---
 
 ## 2. Quy ước Vòng đời & Quản lý Thay đổi Tài liệu
 
-1. **Vòng đời trạng thái**: `Draft — Chờ duyệt` → `Review — Đang rà soát` → `Approved — Đã chốt` → `Deprecated — Thay thế`.
+1. **Vòng đời trạng thái** (`DocStatus` chuẩn ↔ Nhãn hiển thị trong bảng đầu tài liệu):
+   - `DRAFT` (`Draft — Chờ duyệt`) → `IN_REVIEW` (`Review — Đang rà soát`) → `APPROVED` (`Approved — Đã chốt`) → `DEPRECATED` (`Deprecated — Thay thế`).
 2. **Quy tắc sửa đổi**:
    - Mọi thay đổi ảnh hưởng đến `Business Rule (BR-xx)`, `Protocol Contract`, hoặc `Scoring Formula` bắt buộc phải cập nhật đồng thời bảng truy vết tại `DOC-00` và đánh số lại phiên bản (`v1.0` → `v1.1`).
    - Không được viết code triển khai trái với một `ADR-*` đang ở trạng thái `Approved` nếu chưa tạo `ADR` thay thế mới.
@@ -38,13 +39,13 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | :--- | :--- | :--- |
 | `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) | `FR-01` → `FR-19` |
 | `NFR-xx` | Yêu cầu Phi chức năng | `NFR-01` (Bundle < 180KB), `NFR-02` (Time-to-Speak < 5s) |
-| `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-09` |
+| `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-11` |
 | `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-35` |
 | `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-ERR-01`, `SPEC-QA-01`, `SPEC-OPS-01`, `SPEC-FLOW-01` |
 | `STATE-01` | Tài liệu Trạng thái & Tiến độ Dự án | `docs/PROJECT_STATE.md` |
 | `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503`, `LL-SYNC-802` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-005` |
-| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-42` |
+| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-50` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |
 | `LanguageCode` | Mã ngôn ngữ chuẩn ISO 639-1 (lowercase) | `'en' \| 'zh' \| 'ja' \| 'ko' \| string` |
 | `TrackId` | Mã Lộ trình học (snake/lowercase) | `'beginner' \| 'everyday' \| 'workplace' \| 'exam' \| 'byo'` |
@@ -94,8 +95,8 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `FR-13` Bring Your Own Content | `UC-03` | `BR-27` | `ADR-003` | `TC-32`, `TC-39` | `M2` |
 | `FR-14` Local Storage, Rollback & Diagnostics | `UC-08` | `BR-22`, `BR-23`, `BR-25` | `ADR-001`, `ADR-002` | `TC-33`, `TC-34`, `TC-40` | `M1` |
 | `FR-15` Shadowing Drill | `UC-04` | `BR-28` | `ADR-002`, `ADR-003` | `TC-35` | `M2` |
-| `FR-16` Advanced Drills (Diary/4-3-2/Debate) | `UC-04` | `BR-29` | `ADR-001` | — *(M3)* | `M3` |
-| `FR-17` Live Interpret (`Translate`) | `UC-04` | `BR-30` | `ADR-001` | — *(M3)* | `M3` |
-| `FR-18` Native Mobile & Desktop Apps | `UC-01`, `UC-04`, `UC-08` | `BR-07`, `BR-24` | `ADR-001`, `ADR-002` | — *(M3)* | `M3` |
-| `FR-19` Optional Cloud Sync (Cloudflare D1) | `UC-09` | `BR-35` | `ADR-005` | `TC-41`, `TC-42` | `M1` |
-| `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40` | `M1`–`M3` |
+| `FR-16` Advanced Drills (Diary/4-3-2/Debate/Path) | `UC-10`, `UC-11` | `BR-29` | `ADR-001` | `TC-47`, `TC-48`, `TC-49` | `M3` |
+| `FR-17` Live Interpret (`Translate`) | `UC-10` | `BR-13`, `BR-30` | `ADR-001` | `TC-48` | `M3` |
+| `FR-18` Native Mobile & Desktop Apps | `UC-01`, `UC-08`, `UC-11` | `BR-07`, `BR-24`, `BR-33` | `ADR-001`, `ADR-002` | `TC-43` → `TC-46` | `M3` |
+| `FR-19` Optional Cloud Sync (Cloudflare D1) | `UC-09` | `BR-35` | `ADR-005` | `TC-41`, `TC-42`, `TC-44` | `M1`/`M3` |
+| `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40`, `TC-50` | `M1`–`M3` |

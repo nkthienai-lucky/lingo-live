@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-ERR-01` |
-| **Phiên bản** | `v1.1` *(Đã vá phân tách `EVAL-506`, `DB-607`, `CNT-706` & `WS 1007/1008` sau Governance Review)* |
+| **Phiên bản** | `v1.2` *(Bổ sung `CONFIGURE_SYNC`, `LL-SYNC-805`, `503 SYNC_NOT_CONFIGURED` & cập nhật `.m4a`, tổng 50 mã lỗi)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](interface-and-protocol-spec.md) · [functional-spec.md](functional-spec.md) · [sdlc-and-cicd-spec.md](sdlc-and-cicd-spec.md) · [ui-ux-spec.md](ui-ux-spec.md) |
@@ -34,6 +34,7 @@ export type RecoveryAction =
   | 'SWITCH_KEY'
   | 'SELECT_MODEL'
   | 'RETRY'
+  | 'CONFIGURE_SYNC'
   | 'OPEN_HTTPS'
   | 'REQUEST_MIC'
   | 'RELOAD_PWA'
@@ -134,7 +135,7 @@ export interface AppError {
 | :--- | :--- | :--- | :--- | :--- |
 | `LL-CNT-701` | `RECOVERABLE` | `true` | Lỗi `fetch()` tải `ScenarioPack`/`ExamPack` từ `public/packs/` | `RETRY` |
 | `LL-CNT-702` | `FATAL` | `false` | JSON pack hỏng cấu trúc `Zod` | `NONE` |
-| `LL-CNT-703` | `DEGRADED` | `true` | Thiếu tệp ảnh `.webp` hoặc clip mẫu `.ogg/.opus` đề thi | `RETRY` |
+| `LL-CNT-703` | `DEGRADED` | `true` | Thiếu tệp ảnh `.webp` hoặc clip mẫu `.m4a` đề thi | `RETRY` |
 | `LL-CNT-704` | `RECOVERABLE` | `false` | Nội dung `BYO Content` vượt giới hạn `4,000` ký tự | `NONE` |
 | `LL-CNT-705` | `DEGRADED` | `false` | Chuỗi tiếng Nhật sai cú pháp `{kanji|kana}` (fallback hiển thị chữ thô an toàn) | `NONE` |
 | `LL-CNT-706` | `DEGRADED` | `true` | Lỗi đăng ký hoặc cập nhật PWA Service Worker | `RELOAD_PWA` |
@@ -144,10 +145,11 @@ export interface AppError {
 ### 3.8. `SYNC` — Đồng bộ Đám mây Tùy chọn (`LL-SYNC-8xx`)
 | Mã | Severity | Retry | Nguyên nhân gốc | `recoveryAction` |
 | :--- | :--- | :--- | :--- | :--- |
-| `LL-SYNC-801` | `RECOVERABLE` | `false` | `SYNC_TOKEN` sai hoặc bị thu hồi (`POST /api/sync` trả `401`) | `RETRY` |
-| `LL-SYNC-802` | `DEGRADED` | `true` | Mất mạng / timeout `10s` / lỗi D1 `500` → giữ hoạt động 100% Local-First | `RETRY` |
+| `LL-SYNC-801` | `RECOVERABLE` | `false` | `SYNC_TOKEN` sai hoặc bị thu hồi (`POST /api/sync` trả `401`) | `CONFIGURE_SYNC` |
+| `LL-SYNC-802` | `DEGRADED` | `true` | Mất mạng / timeout `10s` / `503 SYNC_NOT_CONFIGURED` / lỗi D1 `500` → giữ hoạt động 100% Local-First | `RETRY` |
 | `LL-SYNC-803` | `INFO` | `false` | Phát hiện xung đột timestamp giữa 2 thiết bị, đã tự hợp nhất theo `LWW` | `NONE` |
-| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 | `RETRY` |
+| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 | `CONFIGURE_SYNC` |
+| `LL-SYNC-805` | `RECOVERABLE` | `false` | Payload sync sai schema, chứa audio/key thô hoặc vượt giới hạn (`400` / `413`) | `NONE` |
 
 ---
 

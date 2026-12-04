@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-FUNC-01` |
-| **Phiên bản** | `v1.1` *(Đã vá 34 BRs, ReadingPrompt & Traceability sau `AUDIT-01`)* |
+| **Phiên bản** | `v1.2` *(Bổ sung 35 BRs, 11 UCs incl. `UC-09` D1 Sync & `UC-10..11` M3 + `BR-31` Idle/Debrief)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [01-product-prd.md](../01-product-prd.md) · [scoring-and-rubric-spec.md](scoring-and-rubric-spec.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
@@ -44,7 +44,7 @@
 | **BR-28** | Chế độ `Shadowing` tắt auto-VAD, ép AI đọc nguyên văn câu mẫu qua `clientContent`, lưu clip mẫu tạm trong RAM để đối chiếu A/B với clip WAV user nhại lại. | Không trôi kịch bản và so sánh âm chuẩn. |
 | **BR-29** | `4-3-2 Fluency Drill` (M3) rút ngắn qua 3 vòng `180s → 120s → 90s` cùng 1 chủ đề với tối đa 2 gạch đầu dòng góp ý giữa các vòng. | Chuẩn phương pháp Nation 4-3-2. |
 | **BR-30** | `Live Interpret` (M3) dùng `translateModelId` với `translationConfig` (`generationConfig`), không gọi `sendClientContent`, và cảnh báo riêng ở `15K / 20K TPM`. | Khớp giới hạn `Gemini 4 Live Translate`. |
-| **BR-31** | Service Worker PWA không được ép `skipWaiting()` / reload trang khi `SessionState !== 'Idle'`; chỉ hiện banner cập nhật ở `Idle` hoặc `Debrief` (tắt SW trên Capacitor). | Không làm đứt buổi nói hoặc bài thi. |
+| **BR-31** | Service Worker PWA không được ép `skipWaiting()` / reload trang khi chưa về `Idle` hoặc `Debrief`; chỉ hiện banner cập nhật ở `Idle` hoặc `Debrief` (tắt SW trên Capacitor & Tauri). | Không làm đứt buổi nói hoặc bài thi. |
 | **BR-32** | Ở chế độ `Coach`, sau mỗi lượt user nói AI chỉ góp ý tối đa 1–2 lỗi cốt lõi, đọc mẫu câu sửa và mời user nói lại câu đó trước khi chuyển ý. | Chống "ảo giác trôi chảy" mà không làm ngợp người học. |
 | **BR-33** | Chế độ `Push-to-Talk` luôn đặt `automaticActivityDetection.disabled = true`, phát `activityStart` khi nhấn giữ (hoặc chạm bật ở A11y Toggle) và `activityEnd` khi thả/tắt; chế độ `Slow Mode` chỉnh `playbackRate` (`0.85x / 1.0x`) ổn định ở Audio Playback. | Kiểm soát chính xác lượt nói và tốc độ nghe A0. |
 | **BR-34** | Người dùng có thể chạm bất kỳ từ/cụm nào trên Transcript để tra nghĩa (ưu tiên từ vựng bài trước, thiếu mới gọi REST) và lưu vào `Phrasebook` (`IndexedDB`). | Gắn kết trực tiếp thực hành nói với tích lũy từ vựng. |
@@ -52,7 +52,7 @@
 
 ---
 
-## 2. Đặc tả Ca sử dụng Chi tiết (Use Cases `UC-01` → `UC-09`)
+## 2. Đặc tả Ca sử dụng Chi tiết (Use Cases `UC-01` → `UC-11`)
 
 ### `UC-01`: Onboarding, Quản lý Multi-Key & Khám phá Model
 - **Tác nhân**: Người dùng.
@@ -113,3 +113,15 @@
   - `E1 (401 SYNC_TOKEN sai)`: Báo `LL-SYNC-801`, tạm dừng auto-sync nhưng vẫn cho dùng app offline/local bình thường.
   - `E2 (Offline / 500)`: Báo nhẹ `LL-SYNC-802` (`DEGRADED`), xếp hàng thay đổi local để sync ở lần kế tiếp.
 - **Quy tắc liên kết**: `BR-35`.
+
+### `UC-10`: Luyện Chế độ Nâng cao (`Diary`, `4-3-2`, `Debate`, `Live Interpret` — `M3`)
+- **Luồng chính**:
+  - `Diary`: khóa auto-VAD & tắt giọng AI trong 120s nói nhật ký, chấm Debrief bản tự nhiên + bản nâng band.
+  - `4-3-2`: chạy 3 vòng `180s → 120s → 90s` (`TurnRecord.roundIndex`), nhận xét ngắn text-only giữa vòng (tự skip nếu `429`), đo tốc độ tăng qua 3 vòng.
+  - `Debate`: AI phản biện liên tục theo lập luận user.
+  - `Live Interpret`: dùng `translateModelId` với `translationConfig`, đổi chiều `VI ↔ Target` bằng reconnect sạch, chặn `sendClientContent`, giám sát `15K / 20K TPM`.
+- **Quy tắc liên kết**: `BR-13`, `BR-29`, `BR-30`.
+
+### `UC-11`: Lộ trình Học (`Study Path`), `Weakness Radar` & Xuất `Anki CSV` (`M3`)
+- **Luồng chính**: Theo dõi hoàn thành 15–30 bài trong `AppSettings.studyPathProgress`; hiển thị biểu đồ `Weakness Radar` bằng SVG thuần khi có `>= 3` phiên; xuất `Mistake Bank` & `Phrasebook` sang CSV kèm UTF-8 BOM và trung hòa formula injection (`=`, `+`, `-`, `@`).
+- **Quy tắc liên kết**: `FR-16`, `FR-18`, `FR-19`.

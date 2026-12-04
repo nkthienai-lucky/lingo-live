@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-03` |
-| **Phiên bản** | `v1.1` |
+| **Phiên bản** | `v1.2` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [ui-ux-spec.md](specs/ui-ux-spec.md) · [functional-spec.md](specs/functional-spec.md) |
@@ -113,18 +113,22 @@ stateDiagram-v2
 
     Connecting --> SetupPending: ws.onopen (gửi setup)
     SetupPending --> Ready: Nhận setupComplete
+    SetupPending --> ErrorFallback: Timeout 10s (LL-LIVE-401)
     Connecting --> ErrorFallback: Key lỗi / Mạng lỗi
+    ErrorFallback --> Idle: Đóng / Về Home
+    ErrorFallback --> Connecting: Đổi Key / Thử lại
 
     state Ready {
         [*] --> Listening
         Listening --> ReadingPrompt: Bắt đầu câu Exam Sim
         ReadingPrompt --> ExamPrep: turnComplete && !isPlaying() (khóa mic)
         ExamPrep --> UserSpeaking: Hết Prep Timer -> activityStart
+        UserSpeaking --> ReadingPrompt: Hết câu i (còn câu i+1, gửi clientContent)
         Listening --> UserSpeaking: VAD SpeechStart / PTT Down
         UserSpeaking --> WaitingAI: VAD End / PTT Up / ExamClock End
         WaitingAI --> AiSpeaking: Nhận Audio 24kHz
-        AiSpeaking --> UserSpeaking: Barge-in (interrupted=true, flush queue)
-        AiSpeaking --> Listening: turnComplete && !isPlaying() (+150ms guard)
+        AiSpeaking --> UserSpeaking: Barge-in (interrupted=true, flush queue, đặt guard turnComplete)
+        AiSpeaking --> Listening: turnComplete && !isPlaying() && !ignoreInterruptedTurn (+150ms guard)
         WaitingAI --> SilenceNudge: > 4.5s không có audio (proactive_audio)
         SilenceNudge --> WaitingAI: User bấm Gửi nhắc AI
     }
@@ -134,6 +138,7 @@ stateDiagram-v2
     Reconnecting --> Evaluating: Hết retry -> giữ transcript & WAV đã thu
 
     Ready --> Evaluating: User bấm Kết thúc / Hết Exam
+    Ready --> Debrief: 0 lượt nói hợp lệ (LL-EVAL-505, thẻ phiên trống)
     Evaluating --> Debrief: Multimodal JSON OK (hoặc Fallback Text-only nếu 429)
     Debrief --> Idle: Xong / Luyện lại
 ```
