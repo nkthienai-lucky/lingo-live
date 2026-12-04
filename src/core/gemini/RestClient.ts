@@ -185,6 +185,39 @@ function normalizeModelId(rawName: string): string {
   return rawName.trim().replace(/^models\//, '');
 }
 
+const NON_EVAL_MODEL_RE =
+  /(?:-tts\b|-image\b|\blyria\b|\brobotics\b|computer-use|deep-research|nano-banana|antigravity|customtools|transcribe|^gemma-)/i;
+const EXCLUDED_LIVE_MODEL_RE = /(?:\brobotics\b|\btranscribe\b)/i;
+
+function scoreLiveModel(modelId: string): number {
+  const lower = modelId.toLowerCase();
+  if (lower === 'gemini-4-live') {
+    return 0;
+  }
+  if (lower === 'gemini-3.8-live') {
+    return 1;
+  }
+  if (/translate/i.test(lower)) {
+    return 50;
+  }
+  if (/^gemini-4.*live/.test(lower) && !lower.includes('thinking')) {
+    return 2;
+  }
+  if (/^gemini-3\.8.*live/.test(lower) && !lower.includes('thinking')) {
+    return 3;
+  }
+  if (lower.includes('thinking')) {
+    return 10;
+  }
+  if (lower.includes('flash-live')) {
+    return 15;
+  }
+  if (lower.includes('native-audio')) {
+    return 20;
+  }
+  return 30;
+}
+
 function pickRecommendedLiveModel(liveModels: string[], customLiveModelId?: string): string | null {
   const custom = customLiveModelId ? normalizeModelId(customLiveModelId) : '';
   if (custom) {
@@ -193,10 +226,8 @@ function pickRecommendedLiveModel(liveModels: string[], customLiveModelId?: stri
   if (liveModels.length === 0) {
     return null;
   }
-  const preferred = liveModels.find(
-    (id) => id.includes('gemini-4') || id.includes('3.8') || id.includes('flash-live'),
-  );
-  return preferred ?? liveModels[0];
+  const ranked = [...liveModels].sort((a, b) => scoreLiveModel(a) - scoreLiveModel(b));
+  return ranked[0];
 }
 
 function scoreEvalModel(modelId: string): number {
@@ -204,17 +235,32 @@ function scoreEvalModel(modelId: string): number {
   if (!lower.startsWith('gemini-')) {
     return 50;
   }
-  if (lower.includes('tts') || lower.includes('image') || lower.includes('robotics')) {
-    return 40;
+  if (NON_EVAL_MODEL_RE.test(lower)) {
+    return 45;
   }
-  if (lower.includes('flash') && !lower.includes('lite')) {
+  if (lower === 'gemini-3.6-flash') {
     return 0;
   }
+  if (lower === 'gemini-3.5-flash') {
+    return 1;
+  }
+  if (lower === 'gemini-3-flash-preview') {
+    return 2;
+  }
+  if (lower === 'gemini-3.5-flash-lite') {
+    return 3;
+  }
+  if (lower.includes('-latest')) {
+    return lower.includes('flash') ? 10 : 25;
+  }
+  if (lower.includes('flash') && !lower.includes('lite')) {
+    return lower === 'gemini-2.5-flash' ? 6 : 4;
+  }
   if (lower.includes('flash')) {
-    return 10;
+    return 5;
   }
   if (lower.includes('pro')) {
-    return 20;
+    return 15;
   }
   return 30;
 }
@@ -256,7 +302,7 @@ export class GeminiRestClient {
   private readonly baseUrl: string;
 
   constructor(
-    fetchFn: typeof fetch = globalThis.fetch.bind(globalThis),
+    fetchFn: typeof fetch = (...args) => globalThis.fetch(...args),
     options: GeminiRestClientOptions = {},
   ) {
     this.fetchFn = fetchFn;
@@ -329,6 +375,7 @@ export class GeminiRestClient {
     }
 
     const liveSet = new Set<string>();
+    const translateSet = new Set<string>();
     const evalSet = new Set<string>();
     const seenTokens = new Set<string>();
     let pageToken: string | undefined;
@@ -387,10 +434,14 @@ export class GeminiRestClient {
           ? entry.supportedGenerationMethods
           : [];
 
-        if (methods.includes('bidiGenerateContent')) {
-          liveSet.add(modelId);
+        if (methods.includes('bidiGenerateContent') && !EXCLUDED_LIVE_MODEL_RE.test(modelId)) {
+          if (/translate/i.test(modelId)) {
+            translateSet.add(modelId);
+          } else {
+            liveSet.add(modelId);
+          }
         }
-        if (methods.includes('generateContent')) {
+        if (methods.includes('generateContent') && !NON_EVAL_MODEL_RE.test(modelId)) {
           evalSet.add(modelId);
         }
       }
@@ -409,9 +460,11 @@ export class GeminiRestClient {
       liveSet.add(customLive);
     }
 
-    const liveModels = Array.from(liveSet);
-    const evalModels = Array.from(evalSet);
-    const translateModels = [...liveModels];
+    const liveModels = Array.from(liveSet).sort((a, b) => scoreLiveModel(a) - scoreLiveModel(b));
+    const evalModels = Array.from(evalSet).sort((a, b) => scoreEvalModel(a) - scoreEvalModel(b));
+    const translateModels = Array.from(translateSet).sort((a, b) =>
+      a.includes('gemini-4') ? -1 : b.includes('gemini-4') ? 1 : a.localeCompare(b),
+    );
 
     return {
       liveModels,

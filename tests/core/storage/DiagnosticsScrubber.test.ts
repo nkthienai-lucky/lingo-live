@@ -6,14 +6,27 @@ import {
 } from '../../../src/core/storage/DiagnosticsScrubber';
 
 describe('DiagnosticsScrubber', () => {
-  it('redacts ?key=, access_token=, Bearer tokens, and AIza keys', () => {
+  it('redacts ?key=, access_token=, Bearer tokens, AIza... and AQ.... keys', () => {
     const raw =
-      'wss://host/ws?key=AIzaSyTEST12345678901234567890&foo=1 access_token=tok_abc Bearer abc.def.ghi AIzaSySECONDKEY12345678901234';
+      'wss://host/ws?key=AIzaSyTEST12345678901234567890&foo=1 access_token=tok_abc Bearer abc.def.ghi AIzaSySECONDKEY12345678901234 AQ.TEST_MOCK_KEY_1234567890abcdef.xyz';
     const scrubbed = scrubSecrets(raw);
     expect(scrubbed).not.toContain('AIzaSy');
+    expect(scrubbed).not.toContain('AQ.TEST_MOCK_KEY');
     expect(scrubbed).not.toContain('tok_abc');
     expect(scrubbed).not.toContain('abc.def.ghi');
     expect(scrubbed).toContain('[REDACTED]');
+    expect(scrubbed).toContain('[REDACTED_API_KEY]');
+  });
+
+  it('scrubs Error non-enumerable name/message/stack without leaking keys', () => {
+    const err = new Error('Request failed for AQ.TEST_MOCK_KEY_1234567890abcdefg');
+    const scrubbed = scrubObject({ err }) as {
+      err: { name: string; message: string; stack?: string };
+    };
+    expect(scrubbed.err.name).toBe('Error');
+    expect(scrubbed.err.message).toContain('[REDACTED_API_KEY]');
+    expect(scrubbed.err.message).not.toContain('AQ.TEST_MOCK_KEY');
+    expect(scrubbed.err.stack).not.toContain('AQ.TEST_MOCK_KEY');
   });
 
   it('strips sensitive fields and nested secrets inside scrubObject and RingLogger', () => {

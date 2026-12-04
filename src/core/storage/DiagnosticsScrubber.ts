@@ -27,14 +27,14 @@ export interface RingLoggerOptions {
 
 const QUERY_PARAM_SECRET_RE = /(^|[?&\s"'(:,])((?:key|access_token)=)[^&\s"']+/g;
 const BEARER_TOKEN_RE = /(Bearer\s+)[A-Za-z0-9\-._~+/]+=*/g;
-const GOOGLE_API_KEY_RE = /AIza[0-9A-Za-z\-_]{20,}/g;
+const GOOGLE_API_KEY_RE = /(?:AIza[0-9A-Za-z\-_]{20,}|AQ\.[0-9A-Za-z\-_.]{20,})/g;
 const SENSITIVE_FIELD_RE =
   /^(?:api_?key|sync_?token|passphrase|sync_?passphrase|transcript|audio_?blobs|authorization|response_?body|mistakes|phrasebook)$/i;
 const UNSCRUBBED_SECRET_RE =
-  /(?:AIza[0-9A-Za-z\-_]{20,}|(?:^|[?&\s"'(:,])(?:key|access_token)=(?!\[REDACTED\])[^&\s"']+|Bearer\s+(?!\[REDACTED_TOKEN\])[A-Za-z0-9\-._~+/]+=*)/;
+  /(?:AIza[0-9A-Za-z\-_]{20,}|AQ\.[0-9A-Za-z\-_.]{20,}|(?:^|[?&\s"'(:,])(?:key|access_token)=(?!\[REDACTED\])[^&\s"']+|Bearer\s+(?!\[REDACTED_TOKEN\])[A-Za-z0-9\-._~+/]+=*)/;
 
 /**
- * Redacts query secrets (`key=`, `access_token=`), `Bearer` tokens, and Google `AIza...` keys.
+ * Redacts query secrets (`key=`, `access_token=`), `Bearer` tokens, and Google (`AIza...`, `AQ....`) keys.
  */
 export function scrubSecrets(input: string): string {
   return input
@@ -63,6 +63,13 @@ function scrubValue<T>(value: T, seen: WeakSet<object>): T {
   }
 
   const output: Record<string, unknown> = {};
+  if (value instanceof Error) {
+    output.name = scrubSecrets(value.name);
+    output.message = scrubSecrets(value.message);
+    if (typeof value.stack === 'string') {
+      output.stack = scrubSecrets(value.stack);
+    }
+  }
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     if (SENSITIVE_FIELD_RE.test(key)) {
       output[key] = '[REDACTED]';

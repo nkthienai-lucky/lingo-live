@@ -3,7 +3,8 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-- **Phase 0 / `M0` Foundational Scaffold & Production Core (`Gate M0-Auto = PASSED`, `M0 = GATE_REVIEW`)**:
+  - Bổ sung kiểm chứng thật `Gate M0-Live`: `discoverModels()` hỗ trợ key định dạng `AQ.` (`scrubSecrets` + `UNSCRUBBED_SECRET_RE`), xếp hạng chuẩn `gemini-4-live` (`1,063ms`) / `gemini-3.8-live` (`890ms`) / `gemini-4-live-translate`, và Evaluator `gemini-3.6-flash` (`3,221ms`) / `gemini-3.5-flash` (`3,349ms`) / `gemini-3.5-flash-lite` (`1,230ms`).
+- **Phase 0 / `M0` Foundational Scaffold & Production Core (`Gate M0-Auto = PASSED`, `Gate M0-Live = PASSED`)**:
   - Khởi tạo dự án `Vite 6 + React 19 + TypeScript (strict) + Vitest + ESLint + Prettier` cùng `public/_headers` (CSP `script-src 'self'` & `no-cache` cho `index.html`/`sw.js`).
   - Triển khai tầng lõi phi-DOM (`src/core/`): `AppError` (50 mã `LL-*`), `DiagnosticsScrubber` + `RingLogger`, `AudioEngineAdapter`, `wavEncoder` (`bytesToBase64`, 44-byte RIFF), `TurnWavRecorder` (180s cap `LL-AUD-308`, chống echo AI), `AiTurnAudioCache`, `LowPassResampler` (~7.5kHz LPF + `fractionalPhase`), `parseProtoDurationMs`, `selectAndTrimEvaluatorClips` (5.5MB / 3 cửa sổ), `GeminiRestClient` (`x-goog-api-key`, `503` retry), và `LiveWsClient` (`arraybuffer`/`Blob` FIFO queue, `setupComplete` gate, `resumable` handle, `interrupted -> turnComplete` guard, WS `1007 -> LL-NET-207`).
   - Triển khai `WebAudioEngine` (`src/adapters/web/WebAudioEngine.ts`) + static `public/worklets/pcm-processor.js` và màn hình kiểm chứng tạm `SpikeApp.tsx` (72/72 unit/contract tests pass, 93.12% coverage trên `src/core/*`, bundle ~84.1 KB `gzip -9`).

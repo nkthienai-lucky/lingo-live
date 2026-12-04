@@ -207,12 +207,64 @@ describe('GeminiRestClient', () => {
     expect(new Headers(secondInit?.headers).get('x-goog-api-key')).toBe('AIzaSecretKey123');
 
     expect(result.liveModels).toEqual(['gemini-3.8-live']);
-    expect(result.translateModels).toEqual(['gemini-3.8-live']);
+    expect(result.translateModels).toEqual([]);
     expect(result.evalModels).toContain('gemini-2.5-flash');
     expect(result.evalModels).toContain('gemini-2.5-pro');
     expect(result.evalModels).not.toContain('text-embedding-004');
     expect(result.recommendedLiveModel).toBe('gemini-3.8-live');
     expect(result.recommendedEvalModel).toBe('gemini-2.5-flash');
+  });
+
+  it('prefers gemini-4-live / gemini-3.8-live and proven Flash evaluators over preview/latest/TTS/image models', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: 'models/gemini-3.5-transcribe-live',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            {
+              name: 'models/gemini-3.1-flash-live-preview',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            { name: 'models/gemini-3.8-live', supportedGenerationMethods: ['bidiGenerateContent'] },
+            { name: 'models/gemini-4-live', supportedGenerationMethods: ['bidiGenerateContent'] },
+            {
+              name: 'models/gemini-3.5-live-translate-preview',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            {
+              name: 'models/gemini-4-live-translate',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            {
+              name: 'models/gemini-2.5-flash-preview-tts',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-3-pro-image', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-3.6-flash', supportedGenerationMethods: ['generateContent'] },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const client = new GeminiRestClient(fetchMock, { retryDelayMs: 0 });
+    const result = await client.discoverModels('AQ.TEST_MOCK_KEY_1234567890');
+
+    expect(result.recommendedLiveModel).toBe('gemini-4-live');
+    expect(result.recommendedEvalModel).toBe('gemini-3.6-flash');
+    expect(result.translateModels).toEqual([
+      'gemini-4-live-translate',
+      'gemini-3.5-live-translate-preview',
+    ]);
+    expect(result.liveModels).not.toContain('gemini-4-live-translate');
+    expect(result.liveModels).not.toContain('gemini-3.5-transcribe-live');
+    expect(result.evalModels).not.toContain('gemini-2.5-flash-preview-tts');
+    expect(result.evalModels).not.toContain('gemini-3-pro-image');
   });
 
   it('supports customLiveModelId override in discoverModels', async () => {

@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Doc ID** | `STATE-01` |
 | **Phiên bản** | `v1.1` |
-| **Trạng thái** | `Approved — Đã chốt` *(M0 đang `GATE_REVIEW`: `Gate M0-Auto = PASSED`, chờ `Gate M0-Live`)* |
+| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`: `Gate M0-Auto` & `Gate M0-Live` API đã pass; đang chuyển `M1`)* |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) · [end-to-end-playbook.md](specs/end-to-end-playbook.md) |
 
@@ -14,9 +14,9 @@
 
 | Trường | Giá trị thực tế |
 | :--- | :--- |
-| **Giai đoạn PLM hiện tại** | `Phase 2: Technical Spike (M0 Foundational Scaffold & Core)` |
-| **Cột mốc đang mở** | `M0 — Foundational Scaffold & Production Core Spike` (`GATE_REVIEW`) |
-| **Phiên bản Release / Tag** | `v0.1.0-docs` *(Đang triển khai `M0` trên nhánh `feat/m0-foundational-core`)* |
+| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M1 — Web/PWA Vertical Slice + D1 Sync)` |
+| **Cột mốc đang mở** | `M1 — Phase 1A Core Vertical Slice (Web/PWA + D1 Sync)` (`IN_PROGRESS`) |
+| **Phiên bản Release / Tag** | `v0.1.0-m0` *(Đã hoàn thành `M0`, bắt đầu triển khai `M1-A`)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
 | **Kênh Deploy dự kiến** | Web/PWA + D1 Sync: `Cloudflare Pages` · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
@@ -73,8 +73,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 ### Tiến độ Cột mốc (`Milestones`)
 | Milestone | Mô tả | Trạng thái | Điều kiện hoàn thành |
 | :--- | :--- | :--- | :--- |
-| `M0` | Foundational Scaffold & Production Core Spike | `GATE_REVIEW` | Pass `Gate M0-Auto` (PASSED); chờ user chạy `Gate M0-Live` với API key AI Studio thật & Safari iOS |
-| `M1` | Phase 1A Core Vertical Slice (Web/PWA + D1 Sync) | `NOT_STARTED` | Pass `Gate M1` + Bundle `< 180KB` + Deploy Cloudflare Pages |
+| `M0` | Foundational Scaffold & Production Core Spike | `COMPLETED` | Pass `Gate M0-Auto` (72 tests, 93.1% core) & `Gate M0-Live` API (`gemini-4-live` 1,063ms, `gemini-3.8-live` 890ms, `gemini-3.6-flash` 3,221ms, `gemini-3.5-flash` 3,349ms, `gemini-3.5-flash-lite` 1,230ms; Safari iOS device check chuyển sang Preview `M1`) |
+| `M1` | Phase 1A Core Vertical Slice (Web/PWA + D1 Sync) | `IN_PROGRESS` | Pass `Gate M1` + Bundle `< 180KB` + Deploy Cloudflare Pages |
 | `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `NOT_STARTED` | Pass toàn bộ `TC-01..42` + JSON/Audio/Image Pack validator |
 | `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | Pass `TC-43..50` + APK `< 12MB` + Hardware AEC BT + Store Compliance |
 

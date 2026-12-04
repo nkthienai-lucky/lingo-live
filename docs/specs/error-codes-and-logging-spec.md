@@ -161,5 +161,5 @@ export interface AppError {
 2. **Hàm Cắt lọc Bắt buộc (`scrubSecrets`)**:
    - Thay thế `([?&](?:key|access_token)=)[^&\s"']+` → `$1[REDACTED]`.
    - Thay thế `(Bearer\s+)[A-Za-z0-9\-._~+/]+=*` → `$1[REDACTED_TOKEN]`.
-   - Thay thế `AIza[0-9A-Za-z\-_]{20,}` → `[REDACTED_API_KEY]`.
+   - Thay thế `AIza[0-9A-Za-z\-_]{20,}` và `AQ\.[0-9A-Za-z\-_.]{20,}` → `[REDACTED_API_KEY]`.
    - **Cấm tuyệt đối** ghi vào `safeContext` hoặc Diagnostic JSON: `apiKey`, `SYNC_TOKEN`, `Sync Passphrase`, raw URL, `stack` chưa scrub, API response body, nội dung `transcript`, `mistakes`, `phrasebook`, hay `audioBlobs`.
