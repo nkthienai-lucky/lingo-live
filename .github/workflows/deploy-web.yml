@@ -56,8 +56,41 @@ jobs:
       - name: Bundle Size & CSP Gate
         run: npm run check:bundle
 
+      - name: Prepare Cloudflare Pages Deploy Arguments
+        id: cf-config
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DB_ID: ${{ vars.D1_DATABASE_ID }}
+          DEPLOY_ENV: ${{ inputs.deploy-environment || 'production' }}
+        run: |
+          set -euo pipefail
+          HAS_CF_SECRETS="false"
+          if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
+            HAS_CF_SECRETS="true"
+          fi
+          HAS_D1="false"
+          if [ "${HAS_CF_SECRETS}" = "true" ] && [ -n "${D1_DB_ID}" ]; then
+            HAS_D1="true"
+          fi
+          PAGES_BRANCH="main"
+          if [ "${DEPLOY_ENV}" = "preview" ]; then
+            PAGES_BRANCH="${GITHUB_HEAD_REF:-preview}"
+            if [ "${PAGES_BRANCH}" = "main" ]; then
+              PAGES_BRANCH="preview"
+            fi
+          fi
+          echo "has_cf_secrets=${HAS_CF_SECRETS}" >> "${GITHUB_OUTPUT}"
+          echo "has_d1=${HAS_D1}" >> "${GITHUB_OUTPUT}"
+          echo "pages_branch=${PAGES_BRANCH}" >> "${GITHUB_OUTPUT}"
+          if [ "${HAS_D1}" = "true" ]; then
+            echo "config_flag=--config /tmp/wrangler.d1.toml" >> "${GITHUB_OUTPUT}"
+          else
+            echo "config_flag=" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Apply Cloudflare D1 Migrations (Optional Cloud Sync)
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && vars.D1_DATABASE_ID != '' }}
+        if: steps.cf-config.outputs.has_d1 == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -77,31 +110,9 @@ jobs:
           EOF
           npx --yes wrangler d1 migrations apply "${D1_DB_NAME}" --remote --config /tmp/wrangler.d1.toml
 
-      - name: Prepare Cloudflare Pages Deploy Arguments
-        id: cf-config
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
-        env:
-          DEPLOY_ENV: ${{ inputs.deploy-environment || 'production' }}
-          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
-        run: |
-          set -euo pipefail
-          PAGES_BRANCH="main"
-          if [ "${DEPLOY_ENV}" = "preview" ]; then
-            PAGES_BRANCH="${GITHUB_HEAD_REF:-preview}"
-            if [ "${PAGES_BRANCH}" = "main" ]; then
-              PAGES_BRANCH="preview"
-            fi
-          fi
-          echo "pages_branch=${PAGES_BRANCH}" >> "${GITHUB_OUTPUT}"
-          if [ -n "${D1_DATABASE_ID}" ]; then
-            echo "config_flag=--config /tmp/wrangler.d1.toml" >> "${GITHUB_OUTPUT}"
-          else
-            echo "config_flag=" >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Deploy to Cloudflare Pages
         id: deploy
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        if: steps.cf-config.outputs.has_cf_secrets == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -109,7 +120,7 @@ jobs:
           command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'lingo-live' }} --branch=${{ steps.cf-config.outputs.pages_branch }} ${{ steps.cf-config.outputs.config_flag }}
 
       - name: Skip Notice (Secrets Not Configured)
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN == '' || secrets.CLOUDFLARE_ACCOUNT_ID == '' }}
+        if: steps.cf-config.outputs.has_cf_secrets != 'true'
         run: echo "CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not configured; skipping Cloudflare Pages deployment."
 
       - name: Post-Deploy PWA Asset Checks
@@ -134,7 +145,7 @@ jobs:
         run: |
           set -euo pipefail
           node --input-type=module -e '
-            import { chromium } from "playwright";
+            import { chromium } from "@playwright/test";
             const deployUrl = process.env.DEPLOY_URL;
             const browser = await chromium.launch({ headless: true });
             try {
