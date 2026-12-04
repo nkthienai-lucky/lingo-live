@@ -873,11 +873,12 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     try {
       const tx = db.transaction('apiKeys', 'readwrite');
       if (record.isActive) {
+        const now = Date.now();
         const existing = await tx.store.getAll();
         await Promise.all(
           existing
             .filter((item) => item.id !== record.id && item.isActive)
-            .map((item) => tx.store.put({ ...item, isActive: false })),
+            .map((item) => tx.store.put({ ...item, isActive: false, updatedAt: now })),
         );
       }
       await tx.store.put(record);
@@ -897,11 +898,12 @@ export class IndexedDbAdapter implements LocalDbAdapter {
       const hasIncomingActive = records.some((item) => item.isActive);
       const incomingIds = new Set(records.map((item) => item.id));
       if (hasIncomingActive) {
+        const now = Date.now();
         const existing = await tx.store.getAll();
         await Promise.all(
           existing
             .filter((item) => !incomingIds.has(item.id) && item.isActive)
-            .map((item) => tx.store.put({ ...item, isActive: false })),
+            .map((item) => tx.store.put({ ...item, isActive: false, updatedAt: now })),
         );
       }
       await Promise.all(records.map((record) => tx.store.put(record)));

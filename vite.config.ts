@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         injectRegister: 'script',
         manifest: {
+          lang: 'vi',
           name: 'LingoLive',
           short_name: 'LingoLive',
           description: 'Luyện nói ngoại ngữ thời gian thực cùng Gemini Live',
