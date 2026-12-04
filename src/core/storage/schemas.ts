@@ -341,14 +341,14 @@ export const BackupExportPayloadSchema: z.ZodType<BackupExportPayload> = z
   .superRefine((payload, ctx) => {
     if (!payload.includeApiKeys && payload.encryptedApiKeys !== undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['encryptedApiKeys'],
         message: 'encryptedApiKeys must be omitted when includeApiKeys is false',
       });
     }
     if (payload.includeApiKeys && payload.encryptedApiKeys === undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['encryptedApiKeys'],
         message: 'encryptedApiKeys is required when includeApiKeys is true',
       });
