@@ -3,6 +3,7 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+- Chia tách đặc tả Superpowers tổng hợp (`2026-12-04-lingo-live-design.md` `v2.0`) thành **4 Phase Specs độc lập** (`SPEC-P0-M0` → `SPEC-P3-M3`) sẵn sàng cho `superpowers:writing-plans`.
 - Chuẩn bị cột mốc `M0 — Technical Verification Spike` (kiểm chứng model ID thực tế trên AI Studio, WebSocket `BidiGenerateContent`, và `AudioWorklet` trên Desktop + iOS Safari).
 
 ## [0.1.0-docs] - 2026-12-04

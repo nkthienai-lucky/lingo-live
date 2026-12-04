@@ -45,9 +45,13 @@
 | `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](docs/adr/ADR-003-hybrid-multimodal-evaluation.md) | Live WS + Multimodal REST Evaluator (3–5 clip WAV + fallback `429`) + Static JSON Banks. |
 | `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](docs/adr/ADR-004-lightweight-cjk-phonetics.md) | `pinyin-pro` lazy-load (`zh`), 2KB Hangul JS (`ko`), `{kanji|kana}` nhẹ không nhúng `kuromoji` 17MB (`ja`). |
 
-### 4. Lịch sử Brainstorming & Phản biện
+### 4. Superpowers Phase Specs (`docs/superpowers/specs/`) & Lịch sử Kiểm toán
 
-- [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) — Bản thiết kế tổng hợp `v1.1`.
+- [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) (`SPEC-MASTER` `v2.0`) — Chỉ mục tổng hợp chia tách theo 4 Phase sẵn sàng cho `writing-plans`:
+  - `Phase 0 / M0`: [2026-12-04-phase-0-m0-technical-spike-design.md](docs/superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) (`SPEC-P0-M0`)
+  - `Phase 1 / M1`: [2026-12-04-phase-1-m1-core-web-pwa-design.md](docs/superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) (`SPEC-P1-M1`)
+  - `Phase 2 / M2`: [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](docs/superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) (`SPEC-P2-M2`)
+  - `Phase 3 / M3`: [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](docs/superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) (`SPEC-P3-M3`)
 - [2026-12-04-lingo-live-review.md](docs/superpowers/specs/2026-12-04-lingo-live-review.md) — Báo cáo Builder Check & SLA Pedagogy Review.
 - [2026-12-04-full-docs-audit.md](docs/superpowers/specs/2026-12-04-full-docs-audit.md) — **Báo cáo Kiểm toán 3 Góc độ (`AUDIT-01`)**: Kiến trúc/Audio, Sản phẩm/Sư phạm/QA và DevOps/SRE/PLM.
 

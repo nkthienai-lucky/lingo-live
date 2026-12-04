@@ -58,6 +58,11 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](adr/ADR-002-audio-engine-and-turn-wav.md) | `v1.1` | `DRAFT` | `TurnWavRecorder` + `AudioEngineAdapter` |
 | `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](adr/ADR-003-hybrid-multimodal-evaluation.md) | `v1.1` | `DRAFT` | Hybrid Multimodal Evaluator (`<= 5.5MB`) |
 | `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](adr/ADR-004-lightweight-cjk-phonetics.md) | `v1.0` | `DRAFT` | Chiến lược CJK siêu nhẹ |
+| `SPEC-MASTER` | [2026-12-04-lingo-live-design.md](superpowers/specs/2026-12-04-lingo-live-design.md) | `v2.0` | `DRAFT` | Master Superpowers Spec Index theo 4 Phase |
+| `SPEC-P0-M0` | [2026-12-04-phase-0-m0-technical-spike-design.md](superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) | `v1.0` | `DRAFT` | Phase 0 Spike kiểm chứng WS, Audio & Eval |
+| `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.0` | `DRAFT` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, Core) |
+| `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.0` | `DRAFT` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
+| `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.0` | `DRAFT` | Phase 3 Capacitor Mobile, Desktop & Advanced |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL, 17 HIGH & Governance Pass |
 
 ---
