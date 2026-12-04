@@ -1,0 +1,662 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { IndexedDbAdapter } from '../../src/adapters/web/IndexedDbAdapter';
+import { WebCryptoKeyVault } from '../../src/adapters/web/WebCryptoKeyVault';
+import type { AudioEngineAdapter } from '../../src/core/audio/AudioEngineAdapter';
+import { createAppError, LingoAppError } from '../../src/core/errors/AppError';
+import type { DiscoveredModels, GeminiRestClient } from '../../src/core/gemini/RestClient';
+import type { PackLoader } from '../../src/core/packs/PackLoader';
+import type { CloudSyncAdapter, PlatformAdapters } from '../../src/core/storage/ports';
+import type {
+  ExamPack,
+  MistakeEntry,
+  PackManifest,
+  ScenarioPack,
+  SessionRecord,
+} from '../../src/core/storage/types';
+import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+
+function makeManifest(): PackManifest {
+  return {
+    version: 1,
+    scenarios: [
+      {
+        id: 'en-everyday',
+        language: 'en',
+        track: 'everyday',
+        path: '/packs/scenarios/en-everyday.json',
+        count: 2,
+      },
+      {
+        id: 'zh-workplace',
+        language: 'zh',
+        track: 'workplace',
+        path: '/packs/scenarios/zh-workplace.json',
+        count: 1,
+      },
+    ],
+    exams: [
+      {
+        id: 'toeic-speaking-01',
+        examType: 'toeic_speaking',
+        language: 'en',
+        titleVi: 'TOEIC Speaking 01',
+        path: '/packs/exams/toeic-speaking-01.json',
+      },
+    ],
+  };
+}
+
+function makeScenario(id: string, language: string, track: ScenarioPack['track']): ScenarioPack {
+  return {
+    id,
+    language,
+    track,
+    minBand: language === 'zh' ? 'HSK 3' : 'A2',
+    maxBand: language === 'zh' ? 'HSK 5' : 'B2',
+    titleVi: `Scenario ${id}`,
+    aiPersona: 'Friendly tutor',
+    openingPrompt: 'Hello!',
+    objectiveChecklist: ['Objective 1', 'Objective 2'],
+    warmupPhrases: [
+      {
+        phrase: 'warm phrase',
+        phonetics: '/wɔːrm/',
+        meaningVi: 'cụm mở đầu',
+        example: 'This is a warm phrase.',
+      },
+    ],
+    templates: [{ pattern: 'I think...', hintVi: 'Nêu ý kiến' }],
+    staticHints: ['Speak slowly'],
+  };
+}
+
+function makeExam(): ExamPack {
+  return {
+    id: 'toeic-speaking-01',
+    examType: 'toeic_speaking',
+    language: 'en',
+    titleVi: 'TOEIC Speaking 01',
+    questions: [
+      {
+        qNum: 1,
+        partId: 'read_aloud',
+        prepSeconds: 45,
+        speakSeconds: 45,
+        hasScratchpad: true,
+        promptText: 'Welcome aboard.',
+      },
+    ],
+  };
+}
+
+function makeMockAudio(sampleRate = 48000): AudioEngineAdapter {
+  return {
+    requestPermission: vi.fn(async () => true),
+    initOnUserGesture: vi.fn(async () => undefined),
+    startCapture: vi.fn(async () => undefined),
+    stopCapture: vi.fn(async () => undefined),
+    setMicGate: vi.fn(),
+    isMicGateOpen: vi.fn(() => false),
+    getSampleRate: vi.fn(() => sampleRate),
+    setPlaybackRate: vi.fn(),
+    enqueuePlaybackPcm24k: vi.fn(),
+    flushPlayback: vi.fn(),
+    isPlaying: vi.fn(() => false),
+    onPlaybackDrained: vi.fn(() => () => undefined),
+    onInterruption: vi.fn(() => () => undefined),
+    onRouteChange: vi.fn(() => () => undefined),
+    onError: vi.fn(() => () => undefined),
+    dispose: vi.fn(async () => undefined),
+  };
+}
+
+function makeMockPackLoader(overrides?: Partial<PackLoader>): PackLoader {
+  const manifest = makeManifest();
+  const enScenarios = [
+    makeScenario('en-ev-1', 'en', 'everyday'),
+    makeScenario('en-ev-2', 'en', 'everyday'),
+  ];
+  const zhScenarios = [makeScenario('zh-wp-1', 'zh', 'workplace')];
+  const exam = makeExam();
+
+  return {
+    loadManifest: vi.fn(async () => manifest),
+    loadScenarioPackFile: vi.fn(async (path: string) => {
+      if (path.includes('zh-workplace')) {
+        return zhScenarios;
+      }
+      return enScenarios;
+    }),
+    loadExamPack: vi.fn(async () => exam),
+    loadImageAsBase64: vi.fn(async () => ({ mimeType: 'image/webp', dataBase64: 'UklGRg==' })),
+    clearCache: vi.fn(),
+    ...overrides,
+  };
+}
+
+function makeDiscoveredModels(overrides?: Partial<DiscoveredModels>): DiscoveredModels {
+  return {
+    liveModels: ['gemini-3.8-live', 'gemini-3.5-live'],
+    evalModels: ['gemini-3.6-flash', 'gemini-2.5-flash'],
+    translateModels: ['gemini-3.5-live-translate-preview'],
+    recommendedLiveModel: 'gemini-3.8-live',
+    recommendedEvalModel: 'gemini-3.6-flash',
+    ...overrides,
+  };
+}
+
+function makeMockRestClient(discoverFn?: GeminiRestClient['discoverModels']): GeminiRestClient {
+  return {
+    discoverModels: vi.fn(discoverFn ?? (async () => makeDiscoveredModels())),
+    evaluateJson: vi.fn(),
+  } as unknown as GeminiRestClient;
+}
+
+async function createTestHarness(opts?: {
+  cloudSync?: Partial<CloudSyncAdapter>;
+  packLoader?: PackLoader;
+  restClient?: GeminiRestClient;
+  isSecureContext?: boolean;
+}) {
+  const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+  const keyStorage = new WebCryptoKeyVault(db);
+  const cloudSync: CloudSyncAdapter = {
+    syncDelta: vi.fn(async () => ({ pushed: 1, pulled: 0, lwwConflicts: 0 })),
+    testConnection: vi.fn(async () => ({ ok: true, serverTime: 1_700_000_000_000 })),
+    getLastStatus: vi.fn(() => ({ lastSyncedAt: null })),
+    ...opts?.cloudSync,
+  };
+  const adapters: PlatformAdapters = {
+    target: 'web',
+    audio: makeMockAudio(),
+    localDb: db,
+    keyStorage,
+    cloudSync,
+  };
+  const packLoader = opts?.packLoader ?? makeMockPackLoader();
+  const restClient = opts?.restClient ?? makeMockRestClient();
+
+  return { db, keyStorage, cloudSync, adapters, packLoader, restClient };
+}
+
+describe('appStore', () => {
+  const openDbs: IndexedDbAdapter[] = [];
+
+  afterEach(() => {
+    for (const db of openDbs.splice(0)) {
+      db.close();
+    }
+    resetAppStoreForTesting();
+    vi.restoreAllMocks();
+  });
+
+  it('bootstraps adapters, opens DB, loads state & manifest, and preloads active track scenarios', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness({
+      isSecureContext: false,
+    });
+    openDbs.push(db);
+
+    await db.open();
+    await db.savePhrase({
+      id: 'p-init',
+      language: 'en',
+      phrase: 'break the ice',
+      meaningVi: 'phá băng không khí',
+      targetBand: 'B1',
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    await useAppStore.getState().bootstrap(adapters, {
+      packLoader,
+      restClient,
+      isSecureContext: false,
+      appVersion: '0.1.0-test',
+    });
+
+    const state = useAppStore.getState();
+    expect(state.bootstrapped).toBe(true);
+    expect(state.dbMode).toBe('normal');
+    expect(state.isSecureContext).toBe(false);
+    expect(state.syncTokenConfigured).toBe(false);
+    expect(state.phrasebook).toHaveLength(1);
+    expect(state.manifest?.version).toBe(1);
+    expect(state.scenariosByKey['en:everyday']).toHaveLength(2);
+    expect(state.selectedScenarioId).toBe('en-ev-1');
+    expect(state.selectedMode).toBe('roleplay');
+  });
+
+  it('clamps invalid track/band combinations in selectSetupAxis and switches mode + lazy-loads packs', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    // Switch to ZH + invalid track ('beginner') + invalid band ('IELTS 7.5') -> clamps track to 'everyday' and band to 'HSK 3'
+    await useAppStore.getState().selectSetupAxis({
+      language: 'zh',
+      track: 'beginner',
+      band: 'IELTS 7.5',
+    });
+
+    let state = useAppStore.getState();
+    expect(state.settings.preferredLanguage).toBe('zh');
+    expect(state.settings.preferredTrack).toBe('everyday');
+    expect(state.settings.preferredBand).toBe('HSK 3');
+
+    // Switch to workplace -> lazy loads zh-workplace and picks first scenario
+    await useAppStore.getState().selectSetupAxis({
+      track: 'workplace',
+      mode: 'coach',
+    });
+    state = useAppStore.getState();
+    expect(state.selectedMode).toBe('coach');
+    expect(state.scenariosByKey['zh:workplace']).toHaveLength(1);
+    expect(state.selectedScenarioId).toBe('zh-wp-1');
+
+    // Switch to EN + exam track -> forces mode = 'exam_sim' and lazy-loads exam pack
+    await useAppStore.getState().selectSetupAxis({
+      language: 'en',
+      track: 'exam',
+    });
+    state = useAppStore.getState();
+    expect(state.selectedMode).toBe('exam_sim');
+    expect(state.examPacksById['toeic-speaking-01']).toBeDefined();
+    expect(packLoader.loadExamPack).toHaveBeenCalledWith('/packs/exams/toeic-speaking-01.json');
+
+    // Switch off exam track back to everyday -> switches mode off 'exam_sim' back to 'roleplay'
+    await useAppStore.getState().selectSetupAxis({
+      track: 'everyday',
+    });
+    state = useAppStore.getState();
+    expect(state.selectedMode).toBe('roleplay');
+    expect(state.selectedScenarioId).toBe('en-ev-1');
+  });
+
+  it('validates & saves API keys via discoverModels, preserves active key on 401, supports customLiveModelId and switching (TC-01..04)', async () => {
+    const discoverMock = vi
+      .fn<GeminiRestClient['discoverModels']>()
+      .mockResolvedValueOnce(makeDiscoveredModels())
+      .mockRejectedValueOnce(createAppError('LL-AUTH-102', { httpStatus: 401 }))
+      .mockResolvedValueOnce(
+        makeDiscoveredModels({
+          liveModels: ['gemini-3.8-live', 'gemini-custom-live'],
+          recommendedLiveModel: 'gemini-custom-live',
+        }),
+      );
+
+    const restClient = makeMockRestClient(discoverMock);
+    const { db, adapters, packLoader } = await createTestHarness({ restClient });
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    // Empty key -> LL-AUTH-101
+    await expect(useAppStore.getState().addAndTestApiKey('Empty', '   ')).rejects.toMatchObject({
+      code: 'LL-AUTH-101',
+    });
+
+    // Valid first key
+    const res1 = await useAppStore
+      .getState()
+      .addAndTestApiKey('Primary', 'AIzaSyTEST_MOCK_KEY_PRIMARY_123456');
+    expect(res1.profile.isActive).toBe(true);
+    expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
+    expect(useAppStore.getState().settings.liveModelId).toBe('gemini-3.8-live');
+    expect(useAppStore.getState().settings.evaluatorModelId).toBe('gemini-3.6-flash');
+
+    // Invalid second key (401) -> throws LL-AUTH-102 and NEVER overwrites active key
+    await expect(
+      useAppStore.getState().addAndTestApiKey('Bad', 'AIzaSyTEST_MOCK_KEY_BAD_000000'),
+    ).rejects.toMatchObject({ code: 'LL-AUTH-102' });
+    expect(useAppStore.getState().apiKeys).toHaveLength(1);
+    expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-AUTH-102');
+
+    // Valid second key with customLiveModelId override
+    const res2 = await useAppStore
+      .getState()
+      .addAndTestApiKey('Backup', 'AIzaSyTEST_MOCK_KEY_BACKUP_654321', 'gemini-custom-live');
+    expect(useAppStore.getState().apiKeys).toHaveLength(2);
+    expect(useAppStore.getState().activeKeyId).toBe(res2.profile.id);
+    expect(useAppStore.getState().settings.liveModelId).toBe('gemini-custom-live');
+
+    // Switch back to first key (TC-04)
+    await useAppStore.getState().switchActiveKey(res1.profile.id);
+    expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
+
+    // Delete second key
+    await useAppStore.getState().deleteApiKey(res2.profile.id);
+    expect(useAppStore.getState().apiKeys).toHaveLength(1);
+    expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
+  });
+
+  it('pins phrases without duplicating normalized entries and tombstones deleted phrases & mistakes (TC-31)', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    const first = await useAppStore.getState().pinPhrase({
+      language: 'en',
+      phrase: '  Follow Up  ',
+      phonetics: '/ˈfɑːloʊ ʌp/',
+      meaningVi: 'theo dõi lại',
+      contextNote: 'workplace email',
+    });
+    const duplicate = await useAppStore.getState().pinPhrase({
+      language: 'en',
+      phrase: 'follow up',
+      meaningVi: 'theo dõi lại',
+    });
+
+    expect(duplicate.id).toBe(first.id);
+    expect(useAppStore.getState().phrasebook).toHaveLength(1);
+
+    await useAppStore.getState().deletePhrase(first.id);
+    expect(useAppStore.getState().phrasebook).toHaveLength(0);
+    // Stored as tombstone in DB (still returned via getChangesSince)
+    const changes = await db.getChangesSince(0);
+    const phraseTombstone = changes.find(
+      (c) => c.entityType === 'phrasebook' && c.entityId === first.id,
+    );
+    expect(phraseTombstone?.deletedAt).toBeTypeOf('number');
+
+    const mistake: MistakeEntry = {
+      id: 'm-1',
+      language: 'en',
+      category: 'grammar_tense',
+      patternSummary: 'Past tense',
+      userUtterance: 'I go yesterday',
+      correctedUtterance: 'I went yesterday',
+      explanationVi: 'Dùng quá khứ',
+      occurrences: 2,
+      resolvedCount: 0,
+      status: 'open',
+      lastSeenAt: 1000,
+      updatedAt: 1000,
+    };
+    const session: SessionRecord = {
+      id: 's-1',
+      createdAt: 2000,
+      updatedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-3.8-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Coffee',
+      activeSpeakingSec: 12,
+      totalWordCount: 24,
+      speedMetric: 120,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      turns: [],
+    };
+    await db.saveSessionWithAudio(session, []);
+    await db.upsertMistakes([mistake]);
+    useAppStore.getState().recordCompletedSession(session, [mistake]);
+
+    expect(useAppStore.getState().sessions).toHaveLength(1);
+    expect(useAppStore.getState().mistakes).toHaveLength(1);
+
+    await useAppStore.getState().deleteMistake('m-1');
+    expect(useAppStore.getState().mistakes).toHaveLength(0);
+    const mistakeChanges = await db.getChangesSince(0);
+    const mistakeTombstone = mistakeChanges.find(
+      (c) => c.entityType === 'mistakes' && c.entityId === 'm-1',
+    );
+    expect(mistakeTombstone?.deletedAt).toBeTypeOf('number');
+  });
+
+  it('exports & imports backups cleanly, omitting raw keys by default and encrypting when requested (TC-34)', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    await useAppStore.getState().addAndTestApiKey('Main', 'AIzaSyTEST_MOCK_KEY_BACKUP_FLOW_12345');
+    await useAppStore.getState().pinPhrase({
+      language: 'en',
+      phrase: 'touch base',
+      meaningVi: 'liên hệ nhanh',
+    });
+
+    // Default export omits keys
+    const noKeyExport = await useAppStore.getState().exportBackup({ includeApiKeys: false });
+    expect(noKeyExport.filename).toMatch(/^lingo-live-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(noKeyExport.json).not.toContain('AIzaSyTEST_MOCK_KEY');
+    expect(noKeyExport.payload.includeApiKeys).toBe(false);
+    expect(noKeyExport.payload.encryptedApiKeys).toBeUndefined();
+
+    // Encrypted export requires passphrase
+    await expect(
+      useAppStore.getState().exportBackup({ includeApiKeys: true }),
+    ).rejects.toMatchObject({ code: 'LL-AUTH-105' });
+
+    const encryptedExport = await useAppStore
+      .getState()
+      .exportBackup({ includeApiKeys: true, passphrase: 'strong-backup-passphrase' });
+    expect(encryptedExport.payload.includeApiKeys).toBe(true);
+    expect(encryptedExport.json).not.toContain('AIzaSyTEST_MOCK_KEY');
+
+    // Import into a fresh DB / store
+    const fresh = await createTestHarness();
+    openDbs.push(fresh.db);
+    await fresh.adapters.localDb.open();
+    await useAppStore
+      .getState()
+      .bootstrap(fresh.adapters, { packLoader: fresh.packLoader, restClient: fresh.restClient });
+
+    // Wrong passphrase -> LL-AUTH-105
+    await expect(
+      useAppStore.getState().importBackup(encryptedExport.json, 'wrong-passphrase'),
+    ).rejects.toMatchObject({ code: 'LL-AUTH-105' });
+
+    // Invalid JSON -> LL-DB-605
+    await expect(useAppStore.getState().importBackup('{bad')).rejects.toMatchObject({
+      code: 'LL-DB-605',
+    });
+
+    // Valid passphrase restores keys + phrasebook
+    await useAppStore.getState().importBackup(encryptedExport.json, 'strong-backup-passphrase');
+    expect(useAppStore.getState().phrasebook).toHaveLength(1);
+    expect(useAppStore.getState().apiKeys).toHaveLength(1);
+    const active = await fresh.adapters.keyStorage.getActiveKey();
+    expect(active?.rawApiKey).toBe('AIzaSyTEST_MOCK_KEY_BACKUP_FLOW_12345');
+  }, 15_000);
+
+  it('exports redacted diagnostics JSON containing metadata and zero leaked secrets (TC-40)', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness({
+      isSecureContext: true,
+    });
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, {
+      packLoader,
+      restClient,
+      isSecureContext: true,
+      appVersion: '0.1.0-rc1',
+    });
+
+    const { json, filename } = useAppStore.getState().exportDiagnostics([
+      {
+        timestamp: 1_700_000_000_000,
+        fromState: 'Connecting',
+        toState: 'ErrorFallback',
+        errorCode: 'LL-AUTH-102',
+        detail:
+          'Failed wss://generativelanguage.googleapis.com/ws?key=AIzaSyTEST_MOCK_KEY_SECRET_999 Bearer jwt.token.value',
+      },
+    ]);
+
+    expect(filename).toMatch(/^lingo-live-diag-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(json).not.toContain('AIzaSyTEST_MOCK_KEY');
+    expect(json).not.toContain('jwt.token.value');
+
+    const parsed = JSON.parse(json) as {
+      meta: { appVersion: string; sampleRate: number | null; isSecureContext: boolean };
+      events: Array<{ timestamp: number; detail?: string }>;
+    };
+    expect(parsed.meta.appVersion).toBe('0.1.0-test' in parsed.meta ? '0.1.0-test' : '0.1.0-rc1');
+    expect(parsed.meta.appVersion).toBe('0.1.0-rc1');
+    expect(parsed.meta.sampleRate).toBe(48000);
+    expect(parsed.meta.isSecureContext).toBe(true);
+    expect(parsed.events[0].timestamp).toBe(1_700_000_000_000);
+  });
+
+  it('manages Cloud Sync token, tests connection, runs syncDelta and reloads pulled records (TC-41..42)', async () => {
+    const syncDelta = vi.fn(async () => {
+      // Simulate cloudSync pulling a new phrase into localDb
+      await db.savePhrase({
+        id: 'pulled-phrase',
+        language: 'en',
+        phrase: 'circle back',
+        meaningVi: 'quay lại trao đổi sau',
+        targetBand: 'B2',
+        createdAt: 5000,
+        updatedAt: 5000,
+      });
+      return { pushed: 0, pulled: 1, lwwConflicts: 0 };
+    });
+
+    const { db, adapters, packLoader, restClient } = await createTestHarness({
+      cloudSync: { syncDelta },
+    });
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    await expect(useAppStore.getState().saveSyncToken('   ')).rejects.toMatchObject({
+      code: 'LL-SYNC-801',
+    });
+
+    await useAppStore.getState().saveSyncToken('sync-secret-token-123');
+    expect(useAppStore.getState().syncTokenConfigured).toBe(true);
+
+    const conn = await useAppStore.getState().testCloudSync();
+    expect(conn.ok).toBe(true);
+
+    const result = await useAppStore.getState().runCloudSync('optional-passphrase');
+    expect(result).toEqual({ pushed: 0, pulled: 1, lwwConflicts: 0 });
+    expect(useAppStore.getState().syncBusy).toBe(false);
+    expect(useAppStore.getState().syncLastResult).toEqual(result);
+    expect(useAppStore.getState().phrasebook.some((p) => p.id === 'pulled-phrase')).toBe(true);
+
+    await useAppStore.getState().clearSyncToken();
+    expect(useAppStore.getState().syncTokenConfigured).toBe(false);
+  });
+
+  it('tracks PWA update readiness (BR-31), UI shell setters, and updateSettings write-through', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    const applySpy = vi.fn(async () => undefined);
+    useAppStore.getState().setPwaUpdateReady(applySpy);
+    expect(useAppStore.getState().pwaUpdateAvailable).toBe(true);
+
+    await useAppStore.getState().triggerPwaUpdate();
+    expect(applySpy).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().pwaUpdateAvailable).toBe(false);
+
+    useAppStore.getState().setActiveScreen('library');
+    useAppStore.getState().setTheme('light');
+    expect(useAppStore.getState().activeScreen).toBe('library');
+    expect(useAppStore.getState().theme).toBe('light');
+
+    await useAppStore.getState().updateSettings({ micMode: 'push_to_talk', slowModeRate: 0.85 });
+    const persisted = await db.getSettings();
+    expect(persisted.micMode).toBe('push_to_talk');
+    expect(persisted.slowModeRate).toBe(0.85);
+
+    useAppStore.setState({ lastAppError: new LingoAppError('LL-NET-201') });
+    useAppStore.getState().clearLastError();
+    expect(useAppStore.getState().lastAppError).toBeNull();
+  });
+
+  it('handles offline manifest bootstrap gracefully, BYO custom scenarios, and sync/PWA error paths', async () => {
+    const failingManifestLoader = makeMockPackLoader({
+      loadManifest: vi.fn(async () => {
+        throw createAppError('LL-CNT-701');
+      }),
+    });
+    const failingCloudSync: Partial<CloudSyncAdapter> = {
+      testConnection: vi.fn(async () => {
+        throw createAppError('LL-SYNC-801');
+      }),
+      syncDelta: vi.fn(async () => {
+        throw createAppError('LL-SYNC-802');
+      }),
+    };
+
+    const { db, adapters, restClient } = await createTestHarness({
+      packLoader: failingManifestLoader,
+      cloudSync: failingCloudSync,
+    });
+    openDbs.push(db);
+
+    await db.open();
+    await db.saveSettings({
+      ...useAppStore.getState().settings,
+      preferredLanguage: 'en',
+      preferredTrack: 'exam',
+      preferredBand: 'TOEIC 140+',
+      updatedAt: 1000,
+    });
+    await db.saveCustomScenario({
+      id: 'byo-1',
+      createdAt: 1000,
+      updatedAt: 1000,
+      pack: makeScenario('byo-1', 'en', 'byo'),
+    });
+
+    await useAppStore.getState().bootstrap(adapters, {
+      packLoader: failingManifestLoader,
+      restClient,
+    });
+    expect(useAppStore.getState().bootstrapped).toBe(true);
+    expect(useAppStore.getState().selectedMode).toBe('exam_sim');
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-CNT-701');
+
+    // Switch to BYO track once manifest succeeds
+    const workingLoader = makeMockPackLoader();
+    useAppStore.setState({ packLoader: workingLoader });
+    await useAppStore.getState().selectSetupAxis({ track: 'byo' });
+    expect(useAppStore.getState().selectedMode).toBe('roleplay');
+    expect(useAppStore.getState().selectedScenarioId).toBe('byo-1');
+
+    // Explicit null scenarioId clears selection
+    await useAppStore.getState().selectSetupAxis({ scenarioId: null });
+    expect(useAppStore.getState().selectedScenarioId).toBeNull();
+
+    // Non-existent deletePhrase / deleteMistake are no-ops
+    await useAppStore.getState().deletePhrase('missing');
+    await useAppStore.getState().deleteMistake('missing');
+
+    // Sync failures surface canonical LL-SYNC-* errors and clear syncBusy
+    await expect(useAppStore.getState().testCloudSync()).rejects.toMatchObject({
+      code: 'LL-SYNC-801',
+    });
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-SYNC-801');
+
+    await expect(useAppStore.getState().runCloudSync()).rejects.toMatchObject({
+      code: 'LL-SYNC-802',
+    });
+    expect(useAppStore.getState().syncBusy).toBe(false);
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-SYNC-802');
+
+    // triggerPwaUpdate no-op when null, maps failure to LL-CNT-706
+    await useAppStore.getState().triggerPwaUpdate();
+    useAppStore.getState().setPwaUpdateReady(async () => {
+      throw new Error('sw fail');
+    });
+    await expect(useAppStore.getState().triggerPwaUpdate()).rejects.toMatchObject({
+      code: 'LL-CNT-706',
+    });
+  });
+});

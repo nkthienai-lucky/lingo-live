@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { bytesToBase64 } from '../audio/wavEncoder';
 import { createAppError } from '../errors/AppError';
-import { ApiKeyProfileSchema, EncryptedVaultEnvelopeSchema } from './schemas';
+import {
+  ApiKeyProfileSchema,
+  BackupExportPayloadSchema,
+  EncryptedVaultEnvelopeSchema,
+  parseWithSchema,
+} from './schemas';
 import type {
   ApiKeyProfile,
   AppSettings,
@@ -316,4 +321,19 @@ export async function buildBackupPayload(
   }
 
   return basePayload;
+}
+
+/**
+ * Parses raw JSON backup text and validates it against `BackupExportPayloadSchema`,
+ * throwing `LL-DB-605` on malformed JSON or schema violations.
+ */
+export function parseAndValidateBackup(rawJson: string): BackupExportPayload {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw createAppError('LL-DB-605');
+  }
+
+  return parseWithSchema(BackupExportPayloadSchema, parsed, 'LL-DB-605');
 }

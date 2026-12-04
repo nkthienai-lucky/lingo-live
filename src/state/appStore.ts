@@ -1,0 +1,949 @@
+import { create } from 'zustand';
+import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
+import { GeminiRestClient, type DiscoveredModels } from '../core/gemini/RestClient';
+import { LanguageRegistry } from '../core/languages/LanguageRegistry';
+import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
+import {
+  buildBackupPayload,
+  decryptVaultPayload,
+  parseAndValidateBackup,
+} from '../core/storage/BackupCrypto';
+import {
+  buildRedactedDiagnostics,
+  type DiagnosticEvent,
+} from '../core/storage/DiagnosticsScrubber';
+import type { PlatformAdapters } from '../core/storage/ports';
+import type {
+  ApiKeyProfile,
+  AppSettings,
+  BackupExportPayload,
+  CustomScenarioRecord,
+  ExamPack,
+  LanguageCode,
+  MistakeEntry,
+  PackManifest,
+  PhrasebookEntry,
+  ScenarioPack,
+  SessionRecord,
+  TrackId,
+} from '../core/storage/types';
+
+export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
+export type AppTheme = 'dark' | 'light';
+export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim';
+
+export interface BootstrapOptions {
+  packLoader?: PackLoader;
+  restClient?: GeminiRestClient;
+  languageRegistry?: LanguageRegistry;
+  isSecureContext?: boolean;
+  appVersion?: string;
+}
+
+export interface SetupAxisPatch {
+  language?: LanguageCode;
+  track?: TrackId;
+  band?: string;
+  mode?: M1PracticeMode;
+  scenarioId?: string | null;
+  examId?: string;
+  examPartFilter?: string;
+}
+
+export interface PinPhraseInput {
+  language: LanguageCode;
+  phrase: string;
+  phonetics?: string;
+  meaningVi: string;
+  contextNote?: string;
+}
+
+export interface BackupExportResult {
+  json: string;
+  filename: string;
+  payload: BackupExportPayload;
+}
+
+export interface DiagnosticsExportResult {
+  json: string;
+  filename: string;
+}
+
+export interface CloudSyncResult {
+  pushed: number;
+  pulled: number;
+  lwwConflicts: number;
+}
+
+export interface AppStoreState {
+  adapters: PlatformAdapters | null;
+  bootstrapped: boolean;
+  dbMode: 'normal' | 'versionless_fallback';
+  isSecureContext: boolean;
+  activeScreen: AppScreen;
+  theme: AppTheme;
+  appVersion: string;
+
+  settings: AppSettings;
+  apiKeys: ApiKeyProfile[];
+  activeKeyId: string | null;
+  mistakes: MistakeEntry[];
+  phrasebook: PhrasebookEntry[];
+  sessions: SessionRecord[];
+  customScenarios: CustomScenarioRecord[];
+
+  manifest: PackManifest | null;
+  scenariosByKey: Record<string, ScenarioPack[]>;
+  examPacksById: Record<string, ExamPack>;
+  selectedScenarioId: string | null;
+  selectedExamId: string;
+  examPartFilter: string;
+  selectedMode: M1PracticeMode;
+
+  pwaUpdateAvailable: boolean;
+  pwaApplyUpdate: (() => Promise<void>) | null;
+
+  syncTokenConfigured: boolean;
+  syncBusy: boolean;
+  syncLastResult: CloudSyncResult | null;
+  lastAppError: LingoAppError | null;
+
+  packLoader: PackLoader;
+  restClient: GeminiRestClient;
+  languageRegistry: LanguageRegistry;
+
+  bootstrap: (adapters: PlatformAdapters, options?: BootstrapOptions) => Promise<void>;
+  setActiveScreen: (screen: AppScreen) => void;
+  setTheme: (theme: AppTheme) => void;
+  clearLastError: () => void;
+  setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
+  triggerPwaUpdate: () => Promise<void>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  selectSetupAxis: (patch: SetupAxisPatch) => Promise<void>;
+  addAndTestApiKey: (
+    label: string,
+    rawKey: string,
+    customLiveModelId?: string,
+  ) => Promise<{ profile: ApiKeyProfile; discovered: DiscoveredModels }>;
+  switchActiveKey: (id: string) => Promise<void>;
+  deleteApiKey: (id: string) => Promise<void>;
+  pinPhrase: (input: PinPhraseInput) => Promise<PhrasebookEntry>;
+  deletePhrase: (id: string) => Promise<void>;
+  deleteMistake: (id: string) => Promise<void>;
+  recordCompletedSession: (session: SessionRecord, updatedMistakes: MistakeEntry[]) => void;
+  exportBackup: (opts: {
+    includeApiKeys: boolean;
+    passphrase?: string;
+  }) => Promise<BackupExportResult>;
+  importBackup: (rawJson: string, passphrase?: string) => Promise<void>;
+  exportDiagnostics: (events: DiagnosticEvent[]) => DiagnosticsExportResult;
+  saveSyncToken: (token: string) => Promise<void>;
+  clearSyncToken: () => Promise<void>;
+  testCloudSync: () => Promise<{ ok: boolean; serverTime?: number }>;
+  runCloudSync: (passphrase?: string) => Promise<CloudSyncResult>;
+}
+
+const DEFAULT_EXAM_ID = 'toeic-speaking-01';
+
+function createDefaultSettings(): AppSettings {
+  return {
+    id: 'default',
+    liveModelId: '',
+    evaluatorModelId: '',
+    translateModelId: '',
+    preferredLanguage: 'en',
+    preferredTrack: 'everyday',
+    preferredBand: 'B1',
+    micMode: 'hands_free',
+    a11yTapToTogglePtt: false,
+    vadSilenceMs: 1200,
+    slowModeRate: 1.0,
+    transcriptLevel: 2,
+    voiceByLanguage: {},
+    audioQuotaMb: 50,
+    maxAudioSessions: 15,
+    syncEnabled: false,
+    syncIncludeApiKeys: false,
+    syncCursor: null,
+    lastSyncedAt: null,
+    updatedAt: 0,
+  };
+}
+
+function detectIsSecureContext(): boolean {
+  return typeof globalThis.isSecureContext === 'boolean' ? globalThis.isSecureContext : true;
+}
+
+function detectDefaultAppVersion(): string {
+  const sha = import.meta.env?.VITE_APP_COMMIT_SHA;
+  return typeof sha === 'string' && sha.trim().length > 0 ? sha.trim() : '0.1.0';
+}
+
+function generateId(prefix: string): string {
+  const randomUuid = globalThis.crypto?.randomUUID?.();
+  if (randomUuid) {
+    return `${prefix}-${randomUuid}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function formatExportFilename(prefix: string): string {
+  return `${prefix}-${new Date().toISOString().slice(0, 10)}.json`;
+}
+
+function toAppError(err: unknown, fallbackCode: LingoErrorCode): LingoAppError {
+  return err instanceof LingoAppError ? err : createAppError(fallbackCode);
+}
+
+function requireAdapters(state: Pick<AppStoreState, 'adapters'>): PlatformAdapters {
+  if (!state.adapters) {
+    throw createAppError('LL-DB-607');
+  }
+  return state.adapters;
+}
+
+function scenarioAxisKey(language: LanguageCode, track: TrackId): string {
+  return `${language}:${track}`;
+}
+
+function clampLanguageAxis(
+  registry: LanguageRegistry,
+  candidateLanguage: LanguageCode,
+  candidateTrack: TrackId,
+  candidateBand: string,
+): { language: LanguageCode; track: TrackId; band: string } {
+  const profile = registry.getProfile(candidateLanguage) ?? registry.requireProfile('en');
+  const language = profile.code;
+
+  const trackAllowed = candidateTrack === 'byo' || profile.availableTracks.includes(candidateTrack);
+  const track = trackAllowed ? candidateTrack : profile.availableTracks[0];
+
+  let band = candidateBand;
+  if (!profile.bandOptions.includes(band)) {
+    if (profile.bandOptions.includes('B1')) {
+      band = 'B1';
+    } else if (profile.bandOptions.includes('HSK 3')) {
+      band = 'HSK 3';
+    } else {
+      band = profile.bandOptions[0];
+    }
+  }
+
+  return { language, track, band };
+}
+
+function resolvePracticeMode(track: TrackId, requestedMode: M1PracticeMode): M1PracticeMode {
+  if (track === 'exam') {
+    return 'exam_sim';
+  }
+  return requestedMode === 'exam_sim' ? 'roleplay' : requestedMode;
+}
+
+function sortSessionsNewestFirst(sessions: SessionRecord[]): SessionRecord[] {
+  return [...sessions].filter((s) => s.deletedAt == null).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function sortMistakesActive(mistakes: MistakeEntry[]): MistakeEntry[] {
+  return [...mistakes]
+    .filter((m) => m.deletedAt == null)
+    .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+}
+
+async function loadDomainSnapshot(adapters: PlatformAdapters) {
+  const [settings, apiKeys, syncToken, mistakes, phrasebook, sessions, customScenarios] =
+    await Promise.all([
+      adapters.localDb.getSettings(),
+      adapters.keyStorage.listKeys(),
+      adapters.keyStorage.getLocalSecret('sync_token'),
+      adapters.localDb.listMistakes(),
+      adapters.localDb.listPhrasebook(),
+      adapters.localDb.listSessions(),
+      adapters.localDb.listCustomScenarios(),
+    ]);
+
+  return {
+    settings,
+    apiKeys,
+    activeKeyId: apiKeys.find((k) => k.isActive)?.id ?? null,
+    syncTokenConfigured: Boolean(syncToken),
+    mistakes: sortMistakesActive(mistakes),
+    phrasebook: [...phrasebook]
+      .filter((p) => p.deletedAt == null)
+      .sort((a, b) => b.createdAt - a.createdAt),
+    sessions: sortSessionsNewestFirst(sessions),
+    customScenarios: [...customScenarios].filter((c) => c.deletedAt == null),
+  };
+}
+
+async function loadPacksForAxis(params: {
+  manifest: PackManifest;
+  packLoader: PackLoader;
+  scenariosByKey: Record<string, ScenarioPack[]>;
+  examPacksById: Record<string, ExamPack>;
+  customScenarios: CustomScenarioRecord[];
+  language: LanguageCode;
+  track: TrackId;
+  requestedScenarioId?: string | null;
+  explicitNullScenario?: boolean;
+  requestedExamId: string;
+}): Promise<{
+  scenariosByKey: Record<string, ScenarioPack[]>;
+  examPacksById: Record<string, ExamPack>;
+  selectedScenarioId: string | null;
+  selectedExamId: string;
+}> {
+  const {
+    manifest,
+    packLoader,
+    scenariosByKey,
+    examPacksById,
+    customScenarios,
+    language,
+    track,
+    requestedScenarioId,
+    explicitNullScenario = false,
+    requestedExamId,
+  } = params;
+
+  if (track === 'exam') {
+    const examEntry =
+      manifest.exams.find((e) => e.id === requestedExamId && e.language === language) ??
+      manifest.exams.find((e) => e.language === language) ??
+      manifest.exams.find((e) => e.id === requestedExamId);
+
+    if (!examEntry) {
+      return {
+        scenariosByKey,
+        examPacksById,
+        selectedScenarioId: requestedScenarioId ?? null,
+        selectedExamId: requestedExamId,
+      };
+    }
+
+    let nextExamPacks = examPacksById;
+    if (!examPacksById[examEntry.id]) {
+      const loadedExam = await packLoader.loadExamPack(examEntry.path);
+      nextExamPacks = { ...examPacksById, [examEntry.id]: loadedExam };
+    }
+
+    return {
+      scenariosByKey,
+      examPacksById: nextExamPacks,
+      selectedScenarioId: requestedScenarioId ?? null,
+      selectedExamId: examEntry.id,
+    };
+  }
+
+  if (track === 'byo') {
+    const byoPacks = customScenarios
+      .filter((c) => !c.deletedAt && c.pack.language === language)
+      .map((c) => c.pack);
+    const matchingRequested =
+      requestedScenarioId && byoPacks.some((s) => s.id === requestedScenarioId)
+        ? requestedScenarioId
+        : (byoPacks[0]?.id ?? null);
+
+    return {
+      scenariosByKey,
+      examPacksById,
+      selectedScenarioId: explicitNullScenario ? null : matchingRequested,
+      selectedExamId: requestedExamId,
+    };
+  }
+
+  const key = scenarioAxisKey(language, track);
+  let nextScenariosByKey = scenariosByKey;
+  let trackScenarios = scenariosByKey[key];
+
+  if (!trackScenarios) {
+    const entries = manifest.scenarios.filter(
+      (entry) => entry.language === language && entry.track === track,
+    );
+    const loadedGroups = await Promise.all(
+      entries.map((entry) => packLoader.loadScenarioPackFile(entry.path)),
+    );
+    trackScenarios = loadedGroups.flat();
+    nextScenariosByKey = { ...scenariosByKey, [key]: trackScenarios };
+  }
+
+  let nextScenarioId: string | null;
+  if (explicitNullScenario) {
+    nextScenarioId = null;
+  } else if (requestedScenarioId && trackScenarios.some((s) => s.id === requestedScenarioId)) {
+    nextScenarioId = requestedScenarioId;
+  } else {
+    nextScenarioId = trackScenarios[0]?.id ?? null;
+  }
+
+  return {
+    scenariosByKey: nextScenariosByKey,
+    examPacksById,
+    selectedScenarioId: nextScenarioId,
+    selectedExamId: requestedExamId,
+  };
+}
+
+function buildInitialDataState() {
+  return {
+    adapters: null as PlatformAdapters | null,
+    bootstrapped: false,
+    dbMode: 'normal' as const,
+    isSecureContext: detectIsSecureContext(),
+    activeScreen: 'home' as AppScreen,
+    theme: 'dark' as AppTheme,
+    appVersion: detectDefaultAppVersion(),
+
+    settings: createDefaultSettings(),
+    apiKeys: [] as ApiKeyProfile[],
+    activeKeyId: null as string | null,
+    mistakes: [] as MistakeEntry[],
+    phrasebook: [] as PhrasebookEntry[],
+    sessions: [] as SessionRecord[],
+    customScenarios: [] as CustomScenarioRecord[],
+
+    manifest: null as PackManifest | null,
+    scenariosByKey: {} as Record<string, ScenarioPack[]>,
+    examPacksById: {} as Record<string, ExamPack>,
+    selectedScenarioId: null as string | null,
+    selectedExamId: DEFAULT_EXAM_ID,
+    examPartFilter: 'all',
+    selectedMode: 'roleplay' as M1PracticeMode,
+
+    pwaUpdateAvailable: false,
+    pwaApplyUpdate: null as (() => Promise<void>) | null,
+
+    syncTokenConfigured: false,
+    syncBusy: false,
+    syncLastResult: null as CloudSyncResult | null,
+    lastAppError: null as LingoAppError | null,
+
+    packLoader: createPackLoader(),
+    restClient: new GeminiRestClient(),
+    languageRegistry: new LanguageRegistry(),
+  };
+}
+
+/**
+ * Root application, Key Vault, Library, Pack, PWA, and Cloud Sync Zustand store (`SPEC-P1-M1`).
+ * Receives platform adapters via `bootstrap()` and depends strictly on `src/core/`.
+ */
+export const useAppStore = create<AppStoreState>()((set, get) => ({
+  ...buildInitialDataState(),
+
+  async bootstrap(adapters, options = {}) {
+    const packLoader = options.packLoader ?? get().packLoader;
+    const restClient = options.restClient ?? get().restClient;
+    const languageRegistry = options.languageRegistry ?? get().languageRegistry;
+    const isSecureContext = options.isSecureContext ?? detectIsSecureContext();
+    const appVersion = options.appVersion ?? get().appVersion;
+
+    const { mode } = await adapters.localDb.open();
+    try {
+      await globalThis.navigator?.storage?.persist?.();
+    } catch {
+      // Optional persistent storage hint; safe to ignore when unavailable.
+    }
+
+    const snapshot = await loadDomainSnapshot(adapters);
+    const clamped = clampLanguageAxis(
+      languageRegistry,
+      snapshot.settings.preferredLanguage,
+      snapshot.settings.preferredTrack,
+      snapshot.settings.preferredBand,
+    );
+
+    const normalizedSettings: AppSettings = {
+      ...snapshot.settings,
+      preferredLanguage: clamped.language,
+      preferredTrack: clamped.track,
+      preferredBand: clamped.band,
+    };
+
+    const nextMode = resolvePracticeMode(clamped.track, get().selectedMode);
+
+    let manifest = get().manifest;
+    let scenariosByKey = get().scenariosByKey;
+    let examPacksById = get().examPacksById;
+    let selectedScenarioId = get().selectedScenarioId;
+    let selectedExamId = get().selectedExamId;
+    let lastAppError: LingoAppError | null = null;
+
+    try {
+      manifest = await packLoader.loadManifest();
+      const loaded = await loadPacksForAxis({
+        manifest,
+        packLoader,
+        scenariosByKey,
+        examPacksById,
+        customScenarios: snapshot.customScenarios,
+        language: clamped.language,
+        track: clamped.track,
+        requestedScenarioId: selectedScenarioId,
+        requestedExamId: selectedExamId,
+      });
+      scenariosByKey = loaded.scenariosByKey;
+      examPacksById = loaded.examPacksById;
+      selectedScenarioId = loaded.selectedScenarioId;
+      selectedExamId = loaded.selectedExamId;
+    } catch (err) {
+      lastAppError = toAppError(err, 'LL-CNT-701');
+    }
+
+    set({
+      adapters,
+      bootstrapped: true,
+      dbMode: mode,
+      isSecureContext,
+      appVersion,
+      packLoader,
+      restClient,
+      languageRegistry,
+      ...snapshot,
+      settings: normalizedSettings,
+      selectedMode: nextMode,
+      manifest,
+      scenariosByKey,
+      examPacksById,
+      selectedScenarioId,
+      selectedExamId,
+      lastAppError,
+    });
+  },
+
+  setActiveScreen(screen) {
+    set({ activeScreen: screen });
+  },
+
+  setTheme(theme) {
+    set({ theme });
+  },
+
+  clearLastError() {
+    set({ lastAppError: null });
+  },
+
+  setPwaUpdateReady(applyFn) {
+    set({ pwaUpdateAvailable: true, pwaApplyUpdate: applyFn });
+  },
+
+  async triggerPwaUpdate() {
+    const applyFn = get().pwaApplyUpdate;
+    if (!applyFn) {
+      return;
+    }
+    try {
+      await applyFn();
+      set({ pwaUpdateAvailable: false, pwaApplyUpdate: null });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-706');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async updateSettings(patch) {
+    const current = get().settings;
+    const next: AppSettings = {
+      ...current,
+      ...patch,
+      id: 'default',
+      updatedAt: Date.now(),
+    };
+    const adapters = get().adapters;
+    if (adapters) {
+      try {
+        await adapters.localDb.saveSettings(next);
+      } catch (err) {
+        const appErr = toAppError(err, 'LL-DB-603');
+        set({ lastAppError: appErr });
+        throw appErr;
+      }
+    }
+    set({ settings: next });
+  },
+
+  async selectSetupAxis(patch) {
+    const state = get();
+    const clamped = clampLanguageAxis(
+      state.languageRegistry,
+      patch.language ?? state.settings.preferredLanguage,
+      patch.track ?? state.settings.preferredTrack,
+      patch.band ?? state.settings.preferredBand,
+    );
+
+    const nextMode = resolvePracticeMode(clamped.track, patch.mode ?? state.selectedMode);
+    const nextExamPartFilter = patch.examPartFilter ?? state.examPartFilter;
+
+    let manifest = state.manifest;
+    try {
+      if (!manifest) {
+        manifest = await state.packLoader.loadManifest();
+      }
+      const loaded = await loadPacksForAxis({
+        manifest,
+        packLoader: state.packLoader,
+        scenariosByKey: state.scenariosByKey,
+        examPacksById: state.examPacksById,
+        customScenarios: state.customScenarios,
+        language: clamped.language,
+        track: clamped.track,
+        requestedScenarioId:
+          patch.scenarioId !== undefined ? patch.scenarioId : state.selectedScenarioId,
+        explicitNullScenario: patch.scenarioId === null,
+        requestedExamId: patch.examId ?? state.selectedExamId,
+      });
+
+      const axisChanged =
+        clamped.language !== state.settings.preferredLanguage ||
+        clamped.track !== state.settings.preferredTrack ||
+        clamped.band !== state.settings.preferredBand;
+
+      const nextSettings: AppSettings = axisChanged
+        ? {
+            ...state.settings,
+            preferredLanguage: clamped.language,
+            preferredTrack: clamped.track,
+            preferredBand: clamped.band,
+            updatedAt: Date.now(),
+          }
+        : state.settings;
+
+      if (axisChanged && state.adapters) {
+        await state.adapters.localDb.saveSettings(nextSettings);
+      }
+
+      set({
+        manifest,
+        settings: nextSettings,
+        selectedMode: nextMode,
+        scenariosByKey: loaded.scenariosByKey,
+        examPacksById: loaded.examPacksById,
+        selectedScenarioId: loaded.selectedScenarioId,
+        selectedExamId: loaded.selectedExamId,
+        examPartFilter: nextExamPartFilter,
+        lastAppError: null,
+      });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-701');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async addAndTestApiKey(label, rawKey, customLiveModelId) {
+    const adapters = requireAdapters(get());
+    const trimmedKey = rawKey.trim();
+    if (!trimmedKey) {
+      const err = createAppError('LL-AUTH-101');
+      set({ lastAppError: err });
+      throw err;
+    }
+
+    const customModel = customLiveModelId?.trim();
+    let discovered: DiscoveredModels;
+    try {
+      discovered = await get().restClient.discoverModels(
+        trimmedKey,
+        customModel ? { customLiveModelId: customModel } : undefined,
+      );
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-AUTH-102');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+
+    const profile: ApiKeyProfile = {
+      id: generateId('key'),
+      label: label.trim() || 'Gemini Key',
+      apiKey: trimmedKey,
+      isActive: true,
+      discoveredLiveModels: discovered.liveModels,
+      discoveredEvalModels: discovered.evalModels,
+      updatedAt: Date.now(),
+    };
+
+    try {
+      await adapters.keyStorage.saveKey(profile);
+      const keys = await adapters.keyStorage.listKeys();
+      const currentSettings = get().settings;
+      const nextSettings: AppSettings = {
+        ...currentSettings,
+        liveModelId: customModel || discovered.recommendedLiveModel || currentSettings.liveModelId,
+        evaluatorModelId: discovered.recommendedEvalModel || currentSettings.evaluatorModelId,
+        translateModelId: discovered.translateModels[0] || currentSettings.translateModelId,
+        updatedAt: Date.now(),
+      };
+      await adapters.localDb.saveSettings(nextSettings);
+
+      set({
+        apiKeys: keys,
+        activeKeyId: profile.id,
+        settings: nextSettings,
+        lastAppError: null,
+      });
+      return { profile, discovered };
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-AUTH-103');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async switchActiveKey(id) {
+    const adapters = requireAdapters(get());
+    try {
+      await adapters.keyStorage.setActiveKey(id);
+      const keys = await adapters.keyStorage.listKeys();
+      const activeId = keys.find((k) => k.isActive)?.id ?? id;
+      set({ apiKeys: keys, activeKeyId: activeId, lastAppError: null });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-AUTH-101');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async deleteApiKey(id) {
+    const adapters = requireAdapters(get());
+    try {
+      await adapters.keyStorage.deleteKey(id);
+      const keys = await adapters.keyStorage.listKeys();
+      const activeId = keys.find((k) => k.isActive)?.id ?? null;
+      set({ apiKeys: keys, activeKeyId: activeId, lastAppError: null });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-AUTH-103');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async pinPhrase(input) {
+    const adapters = requireAdapters(get());
+    const trimmedPhrase = input.phrase.trim();
+    const normalizedLower = trimmedPhrase.toLowerCase();
+
+    const existing = get().phrasebook.find(
+      (entry) =>
+        entry.language === input.language &&
+        !entry.deletedAt &&
+        entry.phrase.trim().toLowerCase() === normalizedLower,
+    );
+    if (existing) {
+      return existing;
+    }
+
+    const now = Date.now();
+    const entry: PhrasebookEntry = {
+      id: generateId('phrase'),
+      language: input.language,
+      phrase: trimmedPhrase,
+      ...(input.phonetics ? { phonetics: input.phonetics } : {}),
+      meaningVi: input.meaningVi.trim() || trimmedPhrase,
+      targetBand: get().settings.preferredBand,
+      ...(input.contextNote ? { contextNote: input.contextNote } : {}),
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+
+    await adapters.localDb.savePhrase(entry);
+    set((state) => ({
+      phrasebook: [entry, ...state.phrasebook],
+      lastAppError: null,
+    }));
+    return entry;
+  },
+
+  async deletePhrase(id) {
+    const adapters = requireAdapters(get());
+    const target = get().phrasebook.find((entry) => entry.id === id);
+    if (!target) {
+      return;
+    }
+
+    const now = Date.now();
+    const tombstone: PhrasebookEntry = {
+      ...target,
+      deletedAt: now,
+      updatedAt: now,
+    };
+    await adapters.localDb.savePhrase(tombstone);
+    set((state) => ({
+      phrasebook: state.phrasebook.filter((entry) => entry.id !== id),
+    }));
+  },
+
+  async deleteMistake(id) {
+    const adapters = requireAdapters(get());
+    const target = get().mistakes.find((entry) => entry.id === id);
+    if (!target) {
+      return;
+    }
+
+    const now = Date.now();
+    const tombstone: MistakeEntry = {
+      ...target,
+      deletedAt: now,
+      updatedAt: now,
+    };
+    await adapters.localDb.upsertMistakes([tombstone]);
+    set((state) => ({
+      mistakes: state.mistakes.filter((entry) => entry.id !== id),
+    }));
+  },
+
+  recordCompletedSession(session, updatedMistakes) {
+    set((state) => {
+      const remaining = state.sessions.filter((item) => item.id !== session.id);
+      return {
+        sessions: sortSessionsNewestFirst([session, ...remaining]),
+        mistakes: sortMistakesActive(updatedMistakes),
+      };
+    });
+  },
+
+  async exportBackup(opts) {
+    const adapters = requireAdapters(get());
+    if (opts.includeApiKeys && !opts.passphrase) {
+      const err = createAppError('LL-AUTH-105');
+      set({ lastAppError: err });
+      throw err;
+    }
+
+    const rawKeys = opts.includeApiKeys ? await adapters.keyStorage.exportRawKeys() : undefined;
+    const state = get();
+    const payload = await buildBackupPayload(
+      {
+        settings: state.settings,
+        sessions: state.sessions,
+        mistakes: state.mistakes,
+        phrasebook: state.phrasebook,
+        customScenarios: state.customScenarios,
+        includeApiKeys: opts.includeApiKeys,
+        apiKeys: rawKeys,
+      },
+      opts.includeApiKeys ? opts.passphrase : undefined,
+    );
+
+    return {
+      json: JSON.stringify(payload, null, 2),
+      filename: formatExportFilename('lingo-live-backup'),
+      payload,
+    };
+  },
+
+  async importBackup(rawJson, passphrase) {
+    const adapters = requireAdapters(get());
+    try {
+      const payload = parseAndValidateBackup(rawJson);
+      const decryptedKeys =
+        payload.includeApiKeys && payload.encryptedApiKeys
+          ? await decryptVaultPayload(payload.encryptedApiKeys, passphrase ?? '', 'LL-AUTH-105')
+          : [];
+
+      await adapters.localDb.saveSettings({ ...payload.settings, id: 'default' });
+      for (const session of payload.sessions) {
+        await adapters.localDb.saveSessionWithAudio(session, []);
+      }
+      await adapters.localDb.upsertMistakes(payload.mistakes);
+      for (const phrase of payload.phrasebook) {
+        await adapters.localDb.savePhrase(phrase);
+      }
+      for (const scenario of payload.customScenarios) {
+        await adapters.localDb.saveCustomScenario(scenario);
+      }
+      if (decryptedKeys.length > 0) {
+        await adapters.keyStorage.importRawKeys(
+          decryptedKeys.map((key) => ({ ...key, rawApiKey: key.apiKey })),
+        );
+      }
+
+      const snapshot = await loadDomainSnapshot(adapters);
+      set({ ...snapshot, lastAppError: null });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-DB-605');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  exportDiagnostics(events) {
+    const state = get();
+    const userAgent =
+      typeof globalThis.navigator?.userAgent === 'string'
+        ? globalThis.navigator.userAgent
+        : 'unknown';
+
+    const json = buildRedactedDiagnostics(events, {
+      appVersion: state.appVersion,
+      platform: state.adapters?.target ?? 'web',
+      userAgent,
+      sampleRate: state.adapters?.audio.getSampleRate() ?? null,
+      isSecureContext: state.isSecureContext,
+    });
+
+    return {
+      json,
+      filename: formatExportFilename('lingo-live-diag'),
+    };
+  },
+
+  async saveSyncToken(token) {
+    const adapters = requireAdapters(get());
+    const trimmed = token.trim();
+    if (!trimmed) {
+      const err = createAppError('LL-SYNC-801');
+      set({ lastAppError: err });
+      throw err;
+    }
+    await adapters.keyStorage.saveLocalSecret('sync_token', trimmed);
+    set({ syncTokenConfigured: true, lastAppError: null });
+  },
+
+  async clearSyncToken() {
+    const adapters = requireAdapters(get());
+    await adapters.keyStorage.deleteLocalSecret('sync_token');
+    set({ syncTokenConfigured: false });
+  },
+
+  async testCloudSync() {
+    const adapters = requireAdapters(get());
+    try {
+      const result = await adapters.cloudSync.testConnection();
+      set({ lastAppError: null });
+      return result;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-SYNC-802');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async runCloudSync(passphrase) {
+    const adapters = requireAdapters(get());
+    set({ syncBusy: true, lastAppError: null });
+    try {
+      const result = await adapters.cloudSync.syncDelta(
+        passphrase !== undefined ? { passphrase } : undefined,
+      );
+      const snapshot = await loadDomainSnapshot(adapters);
+      set({
+        ...snapshot,
+        syncLastResult: result,
+        lastAppError: null,
+      });
+      return result;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-SYNC-802');
+      set({ lastAppError: appErr });
+      throw appErr;
+    } finally {
+      set({ syncBusy: false });
+    }
+  },
+}));
+
+/** Resets `useAppStore` back to clean initial defaults between test runs. */
+export function resetAppStoreForTesting(): void {
+  useAppStore.setState(buildInitialDataState());
+}
