@@ -306,10 +306,8 @@ async function loadPacksForAxis(params: {
   } = params;
 
   if (track === 'exam') {
-    const examEntry =
-      manifest.exams.find((e) => e.id === requestedExamId && e.language === language) ??
-      manifest.exams.find((e) => e.language === language) ??
-      manifest.exams.find((e) => e.id === requestedExamId);
+    const matchingExams = manifest.exams.filter((e) => e.language === language);
+    const examEntry = matchingExams.find((e) => e.id === requestedExamId) ?? matchingExams[0];
 
     if (!examEntry) {
       return {
@@ -675,13 +673,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       };
       await adapters.localDb.saveSettings(nextSettings);
 
+      const savedRecord = keys.find((k) => k.id === profile.id) ?? { ...profile, apiKey: '' };
       set({
         apiKeys: keys,
-        activeKeyId: profile.id,
+        activeKeyId: savedRecord.id,
         settings: nextSettings,
         lastAppError: null,
       });
-      return { profile, discovered };
+      return { profile: savedRecord, discovered };
     } catch (err) {
       const appErr = toAppError(err, 'LL-AUTH-103');
       set({ lastAppError: appErr });
@@ -720,6 +719,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   async pinPhrase(input) {
     const adapters = requireAdapters(get());
     const trimmedPhrase = input.phrase.trim();
+    if (!trimmedPhrase) {
+      const err = createAppError('LL-EVAL-502', {
+        safeContext: { reason: 'empty_pin_phrase' },
+      });
+      set({ lastAppError: err });
+      throw err;
+    }
     const normalizedLower = trimmedPhrase.toLowerCase();
 
     const existing = get().phrasebook.find(
@@ -795,64 +801,72 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   recordCompletedSession(session, updatedMistakes) {
     set((state) => {
       const remaining = state.sessions.filter((item) => item.id !== session.id);
+      const mergedMistakesById = new Map(state.mistakes.map((item) => [item.id, item]));
+      for (const updated of updatedMistakes) {
+        mergedMistakesById.set(updated.id, updated);
+      }
       return {
         sessions: sortSessionsNewestFirst([session, ...remaining]),
-        mistakes: sortMistakesActive(updatedMistakes),
+        mistakes: sortMistakesActive(Array.from(mergedMistakesById.values())),
       };
     });
   },
 
   async exportBackup(opts) {
     const adapters = requireAdapters(get());
-    if (opts.includeApiKeys && !opts.passphrase) {
-      const err = createAppError('LL-AUTH-105');
-      set({ lastAppError: err });
-      throw err;
+    try {
+      if (opts.includeApiKeys && !opts.passphrase) {
+        throw createAppError('LL-AUTH-105');
+      }
+
+      const rawKeys = opts.includeApiKeys ? await adapters.keyStorage.exportRawKeys() : undefined;
+      const state = get();
+      const payload = await buildBackupPayload(
+        {
+          settings: state.settings,
+          sessions: state.sessions,
+          mistakes: state.mistakes,
+          phrasebook: state.phrasebook,
+          customScenarios: state.customScenarios,
+          includeApiKeys: opts.includeApiKeys,
+          apiKeys: rawKeys,
+        },
+        opts.includeApiKeys ? opts.passphrase : undefined,
+      );
+
+      set({ lastAppError: null });
+      return {
+        json: JSON.stringify(payload, null, 2),
+        filename: formatExportFilename('lingo-live-backup'),
+        payload,
+      };
+    } catch (err) {
+      const appErr = toAppError(err, opts.includeApiKeys ? 'LL-AUTH-103' : 'LL-DB-605');
+      set({ lastAppError: appErr });
+      throw appErr;
     }
-
-    const rawKeys = opts.includeApiKeys ? await adapters.keyStorage.exportRawKeys() : undefined;
-    const state = get();
-    const payload = await buildBackupPayload(
-      {
-        settings: state.settings,
-        sessions: state.sessions,
-        mistakes: state.mistakes,
-        phrasebook: state.phrasebook,
-        customScenarios: state.customScenarios,
-        includeApiKeys: opts.includeApiKeys,
-        apiKeys: rawKeys,
-      },
-      opts.includeApiKeys ? opts.passphrase : undefined,
-    );
-
-    return {
-      json: JSON.stringify(payload, null, 2),
-      filename: formatExportFilename('lingo-live-backup'),
-      payload,
-    };
   },
 
   async importBackup(rawJson, passphrase) {
     const adapters = requireAdapters(get());
+    let writesAttempted = false;
     try {
       const payload = parseAndValidateBackup(rawJson);
       const decryptedKeys =
         payload.includeApiKeys && payload.encryptedApiKeys
           ? await decryptVaultPayload(payload.encryptedApiKeys, passphrase ?? '', 'LL-AUTH-105')
-          : [];
+          : null;
 
-      await adapters.localDb.saveSettings({ ...payload.settings, id: 'default' });
-      for (const session of payload.sessions) {
-        await adapters.localDb.saveSessionWithAudio(session, []);
-      }
-      await adapters.localDb.upsertMistakes(payload.mistakes);
-      for (const phrase of payload.phrasebook) {
-        await adapters.localDb.savePhrase(phrase);
-      }
-      for (const scenario of payload.customScenarios) {
-        await adapters.localDb.saveCustomScenario(scenario);
-      }
-      if (decryptedKeys.length > 0) {
+      writesAttempted = true;
+      await adapters.localDb.importBackupSnapshot({
+        settings: payload.settings,
+        sessions: payload.sessions,
+        mistakes: payload.mistakes,
+        phrasebook: payload.phrasebook,
+        customScenarios: payload.customScenarios,
+      });
+
+      if (decryptedKeys && decryptedKeys.length > 0) {
         await adapters.keyStorage.importRawKeys(
           decryptedKeys.map((key) => ({ ...key, rawApiKey: key.apiKey })),
         );
@@ -862,7 +876,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       set({ ...snapshot, lastAppError: null });
     } catch (err) {
       const appErr = toAppError(err, 'LL-DB-605');
-      set({ lastAppError: appErr });
+      if (writesAttempted) {
+        try {
+          const snapshot = await loadDomainSnapshot(adapters);
+          set({ ...snapshot, lastAppError: appErr });
+        } catch {
+          set({ lastAppError: appErr });
+        }
+      } else {
+        set({ lastAppError: appErr });
+      }
       throw appErr;
     }
   },

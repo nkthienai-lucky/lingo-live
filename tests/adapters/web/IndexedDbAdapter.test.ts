@@ -693,4 +693,94 @@ describe('IndexedDbAdapter', () => {
       adapter.close();
     }
   });
+
+  it('imports backup snapshot atomically across all 5 stores and rolls back entire transaction on failure', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    // Seed initial state
+    await adapter.saveSettings(makeSettings({ preferredBand: 'A2', updatedAt: 100 }));
+    await adapter.saveSessionWithAudio(makeSession('s-initial', 100), []);
+    await adapter.upsertMistakes([makeMistake('m-initial', 100)]);
+
+    // Valid atomic import
+    await adapter.importBackupSnapshot({
+      settings: makeSettings({ preferredBand: 'C1', updatedAt: 200 }),
+      sessions: [makeSession('s-imported', 200)],
+      mistakes: [makeMistake('m-imported', 200)],
+      phrasebook: [makePhrase('p-imported', 200)],
+      customScenarios: [makeCustomScenario('cs-imported', 200)],
+    });
+
+    expect((await adapter.getSettings()).preferredBand).toBe('C1');
+    expect((await adapter.listSessions()).map((s) => s.id)).toEqual(['s-imported', 's-initial']);
+    expect((await adapter.listMistakes()).map((m) => m.id)).toEqual(['m-imported', 'm-initial']);
+    expect((await adapter.listPhrasebook()).map((p) => p.id)).toEqual(['p-imported']);
+    expect((await adapter.listCustomScenarios()).map((c) => c.id)).toEqual(['cs-imported']);
+
+    // Invalid schema inside snapshot -> rejects LL-DB-605 without modifying DB
+    await expect(
+      adapter.importBackupSnapshot({
+        settings: makeSettings({ preferredBand: 'B2', updatedAt: 300 }),
+        sessions: [makeSession('s-bad', 300)],
+        mistakes: [],
+        phrasebook: [{ id: '' } as PhrasebookEntry],
+        customScenarios: [],
+      }),
+    ).rejects.toMatchObject({ code: 'LL-DB-605' });
+    expect((await adapter.getSettings()).preferredBand).toBe('C1');
+    expect((await adapter.listSessions()).map((s) => s.id)).toEqual(['s-imported', 's-initial']);
+
+    // Simulate QuotaExceededError mid-transaction on customScenarios after settings/sessions/mistakes/phrasebook puts
+    const internalDb = (
+      adapter as unknown as {
+        db: { transaction: (...args: unknown[]) => unknown };
+      }
+    ).db;
+    const origTx = internalDb.transaction.bind(internalDb);
+    vi.spyOn(internalDb, 'transaction').mockImplementationOnce((...args: unknown[]) => {
+      const tx = origTx(...args) as IDBTransaction & {
+        done: Promise<void>;
+        objectStore: (name: string) => { put: (...pArgs: unknown[]) => Promise<unknown> };
+      };
+      const origObjectStore = tx.objectStore.bind(tx);
+      return {
+        get done() {
+          return tx.done;
+        },
+        abort: () => tx.abort(),
+        objectStore: (name: string) => {
+          const store = origObjectStore(name);
+          if (name === 'customScenarios') {
+            return {
+              ...store,
+              put: vi.fn(() =>
+                Promise.reject(new DOMException('Quota exceeded', 'QuotaExceededError')),
+              ),
+            };
+          }
+          return store;
+        },
+      };
+    });
+
+    await expect(
+      adapter.importBackupSnapshot({
+        settings: makeSettings({ preferredBand: 'B2', updatedAt: 400 }),
+        sessions: [makeSession('s-rolled-back', 400)],
+        mistakes: [makeMistake('m-rolled-back', 400)],
+        phrasebook: [makePhrase('p-rolled-back', 400)],
+        customScenarios: [makeCustomScenario('cs-rolled-back', 400)],
+      }),
+    ).rejects.toMatchObject({ code: 'LL-DB-603' });
+
+    // Entire multi-store transaction must be rolled back
+    expect((await adapter.getSettings()).preferredBand).toBe('C1');
+    expect((await adapter.listSessions()).map((s) => s.id)).toEqual(['s-imported', 's-initial']);
+    expect((await adapter.listMistakes()).map((m) => m.id)).toEqual(['m-imported', 'm-initial']);
+    expect((await adapter.listPhrasebook()).map((p) => p.id)).toEqual(['p-imported']);
+    expect((await adapter.listCustomScenarios()).map((c) => c.id)).toEqual(['cs-imported']);
+
+    adapter.close();
+  });
 });

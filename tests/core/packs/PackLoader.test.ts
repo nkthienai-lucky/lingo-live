@@ -212,6 +212,41 @@ describe('PackLoader', () => {
     expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
+  it('does not poison cache or evict newer in-flight entry when clearCache() is called mid-fetch', async () => {
+    const staleManifest: PackManifest = { ...makeValidManifest(), version: 1 };
+    const freshManifest: PackManifest = { ...makeValidManifest(), version: 2 };
+
+    let resolveStale!: (res: Response) => void;
+    let resolveFresh!: (res: Response) => void;
+    const stalePromise = new Promise<Response>((resolve) => {
+      resolveStale = resolve;
+    });
+    const freshPromise = new Promise<Response>((resolve) => {
+      resolveFresh = resolve;
+    });
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(stalePromise)
+      .mockReturnValueOnce(freshPromise);
+
+    const loader = createPackLoader(fetchMock);
+
+    const firstLoad = loader.loadManifest();
+    loader.clearCache();
+
+    // Resolve stale response AFTER clearCache() — must NOT populate cache
+    resolveStale(jsonResponse(staleManifest));
+    await expect(firstLoad).resolves.toEqual(staleManifest);
+
+    // Subsequent loadManifest() must fetch freshManifest instead of returning staleManifest
+    const secondLoad = loader.loadManifest();
+    resolveFresh(jsonResponse(freshManifest));
+    await expect(secondLoad).resolves.toEqual(freshManifest);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('throws LL-CNT-702 on malformed Zod schemas or invalid JSON', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

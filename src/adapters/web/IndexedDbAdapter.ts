@@ -20,6 +20,7 @@ import {
 import type {
   ApiKeyProfile,
   AppSettings,
+  BackupExportPayload,
   CustomScenarioRecord,
   LanguageCode,
   MistakeEntry,
@@ -690,6 +691,59 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     try {
       await db.put('customScenarios', record);
     } catch (err) {
+      mapWriteError(err);
+    }
+  }
+
+  async importBackupSnapshot(
+    payload: Pick<
+      BackupExportPayload,
+      'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios'
+    >,
+  ): Promise<void> {
+    const settings = parseWithSchema(AppSettingsSchema, payload.settings, 'LL-DB-605');
+    const sessions = payload.sessions.map((session) =>
+      parseWithSchema(SessionRecordSchema, session, 'LL-DB-605'),
+    );
+    const mistakes = payload.mistakes.map((mistake) =>
+      parseWithSchema(MistakeEntrySchema, mistake, 'LL-DB-605'),
+    );
+    const phrasebook = payload.phrasebook.map((phrase) =>
+      parseWithSchema(PhrasebookEntrySchema, phrase, 'LL-DB-605'),
+    );
+    const customScenarios = payload.customScenarios.map((scenario) =>
+      parseWithSchema(CustomScenarioRecordSchema, scenario, 'LL-DB-605'),
+    );
+
+    const db = await this.ensureDb();
+    const tx = db.transaction(
+      ['settings', 'sessions', 'mistakes', 'phrasebook', 'customScenarios'],
+      'readwrite',
+    );
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
+
+    try {
+      const settingsStore = tx.objectStore('settings');
+      const sessionsStore = tx.objectStore('sessions');
+      const mistakesStore = tx.objectStore('mistakes');
+      const phrasebookStore = tx.objectStore('phrasebook');
+      const customScenariosStore = tx.objectStore('customScenarios');
+
+      await Promise.all([
+        settingsStore.put({ ...settings, id: 'default' }),
+        ...sessions.map((session) => sessionsStore.put(session)),
+        ...mistakes.map((mistake) => mistakesStore.put(mistake)),
+        ...phrasebook.map((phrase) => phrasebookStore.put(phrase)),
+        ...customScenarios.map((scenario) => customScenariosStore.put(scenario)),
+      ]);
+      await txDone;
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
       mapWriteError(err);
     }
   }

@@ -150,11 +150,15 @@ function loadWithCache<T>(
 
   const promise = fetcher()
     .then((value) => {
-      cache.set(key, value);
+      if (inFlight.get(key) === promise) {
+        cache.set(key, value);
+      }
       return value;
     })
     .finally(() => {
-      inFlight.delete(key);
+      if (inFlight.get(key) === promise) {
+        inFlight.delete(key);
+      }
     });
 
   inFlight.set(key, promise);

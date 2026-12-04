@@ -303,6 +303,7 @@ describe('appStore', () => {
       .getState()
       .addAndTestApiKey('Primary', 'AIzaSyTEST_MOCK_KEY_PRIMARY_123456');
     expect(res1.profile.isActive).toBe(true);
+    expect(res1.profile.apiKey).not.toBe('AIzaSyTEST_MOCK_KEY_PRIMARY_123456');
     expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
     expect(useAppStore.getState().settings.liveModelId).toBe('gemini-3.8-live');
     expect(useAppStore.getState().settings.evaluatorModelId).toBe('gemini-3.6-flash');
@@ -501,7 +502,6 @@ describe('appStore', () => {
       meta: { appVersion: string; sampleRate: number | null; isSecureContext: boolean };
       events: Array<{ timestamp: number; detail?: string }>;
     };
-    expect(parsed.meta.appVersion).toBe('0.1.0-test' in parsed.meta ? '0.1.0-test' : '0.1.0-rc1');
     expect(parsed.meta.appVersion).toBe('0.1.0-rc1');
     expect(parsed.meta.sampleRate).toBe(48000);
     expect(parsed.meta.isSecureContext).toBe(true);
@@ -658,5 +658,165 @@ describe('appStore', () => {
     await expect(useAppStore.getState().triggerPwaUpdate()).rejects.toMatchObject({
       code: 'LL-CNT-706',
     });
+  });
+
+  it('preserves mistakes from other languages when merging updatedMistakes by id in recordCompletedSession', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    const zhMistake: MistakeEntry = {
+      id: 'm-zh-1',
+      language: 'zh',
+      category: 'tone',
+      patternSummary: 'Third tone sandhi',
+      userUtterance: 'ni3 hao3',
+      correctedUtterance: 'ni2 hao3',
+      explanationVi: 'Biến điệu thanh 3',
+      occurrences: 2,
+      resolvedCount: 0,
+      status: 'open',
+      lastSeenAt: 3000,
+      updatedAt: 3000,
+    };
+    const enOldMistake: MistakeEntry = {
+      id: 'm-en-1',
+      language: 'en',
+      category: 'grammar_tense',
+      patternSummary: 'Past tense',
+      userUtterance: 'I go',
+      correctedUtterance: 'I went',
+      explanationVi: 'Quá khứ đơn',
+      occurrences: 1,
+      resolvedCount: 0,
+      status: 'open',
+      lastSeenAt: 1000,
+      updatedAt: 1000,
+    };
+
+    await db.open();
+    await db.upsertMistakes([zhMistake, enOldMistake]);
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    const enUpdatedMistake: MistakeEntry = {
+      ...enOldMistake,
+      occurrences: 2,
+      lastSeenAt: 4000,
+      updatedAt: 4000,
+    };
+    const enNewMistake: MistakeEntry = {
+      id: 'm-en-2',
+      language: 'en',
+      category: 'ending_sound',
+      patternSummary: 'Final /s/',
+      userUtterance: 'She like',
+      correctedUtterance: 'She likes',
+      explanationVi: 'Thêm s ngôi 3 số ít',
+      occurrences: 1,
+      resolvedCount: 0,
+      status: 'open',
+      lastSeenAt: 2000,
+      updatedAt: 2000,
+    };
+    const enSession: SessionRecord = {
+      id: 's-en-merge',
+      createdAt: 4000,
+      updatedAt: 4000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-3.8-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Merge Test',
+      activeSpeakingSec: 10,
+      totalWordCount: 20,
+      speedMetric: 120,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      turns: [],
+    };
+
+    useAppStore.getState().recordCompletedSession(enSession, [enUpdatedMistake, enNewMistake]);
+
+    const mistakes = useAppStore.getState().mistakes;
+    expect(mistakes.map((m) => m.id)).toEqual(['m-en-1', 'm-zh-1', 'm-en-2']);
+    expect(mistakes.find((m) => m.id === 'm-en-1')?.occurrences).toBe(2);
+    expect(mistakes.find((m) => m.id === 'm-zh-1')?.language).toBe('zh');
+  });
+
+  it('reconciles store with persisted DB snapshot when importRawKeys fails during importBackup', async () => {
+    const source = await createTestHarness();
+    openDbs.push(source.db);
+    await useAppStore.getState().bootstrap(source.adapters, {
+      packLoader: source.packLoader,
+      restClient: source.restClient,
+    });
+    await useAppStore.getState().addAndTestApiKey('Main', 'AIzaSyTEST_MOCK_KEY_RECONCILE_12345');
+    await useAppStore.getState().pinPhrase({
+      language: 'en',
+      phrase: 'silver lining',
+      meaningVi: 'trong cái rủi có cái may',
+    });
+    const exported = await useAppStore.getState().exportBackup({
+      includeApiKeys: true,
+      passphrase: 'reconcile-passphrase',
+    });
+
+    resetAppStoreForTesting();
+    const target = await createTestHarness();
+    openDbs.push(target.db);
+    await useAppStore.getState().bootstrap(target.adapters, {
+      packLoader: target.packLoader,
+      restClient: target.restClient,
+    });
+
+    vi.spyOn(target.adapters.keyStorage, 'importRawKeys').mockRejectedValueOnce(
+      createAppError('LL-AUTH-103'),
+    );
+
+    await expect(
+      useAppStore.getState().importBackup(exported.json, 'reconcile-passphrase'),
+    ).rejects.toMatchObject({ code: 'LL-AUTH-103' });
+
+    const state = useAppStore.getState();
+    expect(state.lastAppError?.code).toBe('LL-AUTH-103');
+    // Phrasebook written atomically by importBackupSnapshot must be reconciled into store
+    expect(state.phrasebook.some((p) => p.phrase === 'silver lining')).toBe(true);
+    // Keys did not import
+    expect(state.apiKeys).toHaveLength(0);
+  }, 15_000);
+
+  it('rejects empty pinPhrase with LL-EVAL-502, normalizes exportBackup errors, and scopes exam loading to language', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    // Empty / whitespace pinPhrase -> LL-EVAL-502
+    await expect(
+      useAppStore.getState().pinPhrase({
+        language: 'en',
+        phrase: '   \t  ',
+        meaningVi: 'rỗng',
+      }),
+    ).rejects.toMatchObject({
+      code: 'LL-EVAL-502',
+      safeContext: { reason: 'empty_pin_phrase' },
+    });
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-EVAL-502');
+
+    // exportBackup wraps failures via toAppError and sets lastAppError
+    vi.spyOn(adapters.keyStorage, 'exportRawKeys').mockRejectedValueOnce(new Error('vault broken'));
+    await expect(
+      useAppStore.getState().exportBackup({ includeApiKeys: true, passphrase: 'secret' }),
+    ).rejects.toMatchObject({ code: 'LL-AUTH-103' });
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-AUTH-103');
+
+    // loadPacksForAxis must NOT fall back to an English exam when switching to zh + exam
+    vi.mocked(packLoader.loadExamPack).mockClear();
+    await useAppStore.getState().selectSetupAxis({ language: 'zh', track: 'exam' });
+    expect(packLoader.loadExamPack).not.toHaveBeenCalled();
+    expect(useAppStore.getState().examPacksById['toeic-speaking-01']).toBeUndefined();
   });
 });
