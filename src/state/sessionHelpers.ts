@@ -1,5 +1,6 @@
-import { createAppError } from '../core/errors/AppError';
+import { createAppError, LingoAppError } from '../core/errors/AppError';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
 import { scrubObject } from '../core/storage/DiagnosticsScrubber';
 import type {
   EvaluationDimensionScore,
@@ -7,12 +8,17 @@ import type {
   ExamPack,
   ExamQuestionItem,
   LanguageCode,
+  ScenarioPack,
+  SessionRecord,
   TrackId,
+  TrainingMode,
   TurnRecord,
 } from '../core/storage/types';
-import type { DiagnosticEvent } from './sessionStore';
+import type { useAppStore } from './appStore';
+import type { DiagnosticEvent, SessionRuntime, SessionStoreState } from './sessionTypes';
 
 export const DIAGNOSTIC_RING_LIMIT = 50;
+const TOEIC_FULL_QUESTION_COUNT = 11;
 
 const CJK_NO_SPACE_RE = /^(?:zh|ja)$/i;
 const LEADING_PUNCT_RE = /^[.,!?;:、。！？；：]/;
@@ -212,6 +218,103 @@ export function applyExamScoring(
   }
 }
 
+/**
+ * Resolves whether a TOEIC Exam Sim session is partial-part (filtered part or fewer than 11 questions).
+ * Shared across `endSession` and `retryAudioEvaluation` so score scaling never diverges.
+ */
+export function resolveIsPartialExam(params: {
+  examType?: ExamPack['examType'];
+  examPartFilter?: string;
+  examPack?: ExamPack | null;
+}): boolean {
+  if (params.examType !== 'toeic_speaking') {
+    return false;
+  }
+  if (params.examPartFilter && params.examPartFilter !== 'all') {
+    return true;
+  }
+  return (
+    (params.examPack?.questions.length ?? TOEIC_FULL_QUESTION_COUNT) < TOEIC_FULL_QUESTION_COUNT
+  );
+}
+
+/** Resolves the active ScenarioPack from override or appStore selection. */
+export function resolveScenarioFromApp(
+  appState: ReturnType<typeof useAppStore.getState>,
+  language: LanguageCode,
+  track: TrackId,
+  override?: ScenarioPack | null,
+): ScenarioPack | null {
+  if (override !== undefined) {
+    return override;
+  }
+  const selectedId = appState.selectedScenarioId;
+  if (track === 'byo') {
+    const byo = appState.customScenarios.find(
+      (c) =>
+        !c.deletedAt && c.pack.language === language && (!selectedId || c.pack.id === selectedId),
+    );
+    return byo?.pack ?? null;
+  }
+  const list = appState.scenariosByKey[`${language}:${track}`] ?? [];
+  return list.find((s) => s.id === selectedId) ?? list[0] ?? null;
+}
+
+/** Resolves the active ExamPack from override or appStore selection when `mode === 'exam_sim'`. */
+export function resolveExamFromApp(
+  appState: ReturnType<typeof useAppStore.getState>,
+  mode: TrainingMode,
+  override?: ExamPack | null,
+): ExamPack | null {
+  if (override !== undefined) {
+    return override;
+  }
+  if (mode !== 'exam_sim') {
+    return null;
+  }
+  return appState.examPacksById[appState.selectedExamId] ?? null;
+}
+
+/** Builds the pre-evaluation `SessionRecord` snapshot from finalized turns and active speaking stats. */
+export function buildBaseSessionRecord(
+  rt: SessionRuntime,
+  latest: SessionStoreState,
+): SessionRecord {
+  const now = rt.nowFn();
+  const activeSpeakingSec = Number(rt.activeSpeakingCalc.activeSpeakingSec.toFixed(2));
+  const userTranscript = latest.turns
+    .filter((t) => t.speaker === 'user')
+    .map((t) => t.text)
+    .filter(Boolean)
+    .join(' ');
+  const speed = calculateSpeedMetric(latest.activeLanguage, userTranscript, activeSpeakingSec);
+
+  return {
+    id: rt.sessionId,
+    createdAt: rt.startedAtMs,
+    updatedAt: now,
+    deletedAt: null,
+    endedAt: now,
+    language: latest.activeLanguage,
+    track: latest.activeTrack,
+    mode: latest.activeMode,
+    targetBand: latest.activeTargetBand,
+    modelUsed: rt.liveModelId,
+    scenarioId: latest.activeScenario?.id ?? rt.examPack?.id ?? 'custom',
+    topicTitle: latest.activeScenario?.titleVi ?? rt.examPack?.titleVi ?? 'Luyện nói tự do',
+    ...(rt.examPack?.examType ? { examType: rt.examPack.examType } : {}),
+    ...(latest.activeMode === 'exam_sim' ? { examPartFilter: rt.examPartFilter } : {}),
+    activeSpeakingSec,
+    totalWordCount: speed.tokenCount,
+    speedMetric: speed.speedMetric,
+    speedUnit: speed.speedUnit,
+    fillerCount: 0,
+    injectedMistakeIds: rt.injectedMistakes.map((m) => m.id),
+    turns: latest.turns,
+  };
+}
+
+/** Generates a deterministic-prefix unique session identifier. */
 export function generateSessionId(now: number): string {
   const randomUuid = globalThis.crypto?.randomUUID?.();
   if (randomUuid) {
@@ -220,11 +323,10 @@ export function generateSessionId(now: number): string {
   return `session-${now}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** Normalizes unknown caught values to `LingoAppError`, avoiding DOMException `.code` misclassification. */
 export function toSessionAppError(
   err: unknown,
   fallbackCode: 'LL-NET-202' | 'LL-EVAL-506' | 'LL-AUD-304',
-): ReturnType<typeof createAppError> {
-  return err instanceof Error && 'code' in err
-    ? (err as ReturnType<typeof createAppError>)
-    : createAppError(fallbackCode);
+): LingoAppError {
+  return err instanceof LingoAppError ? err : createAppError(fallbackCode);
 }
