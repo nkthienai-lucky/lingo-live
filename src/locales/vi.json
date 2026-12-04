@@ -319,6 +319,7 @@
     "mistakeBankPanel": {
       "title": "Sổ lỗi sai (Mistake Bank)",
       "empty": "Chưa có lỗi nào được ghi nhận. Hoàn thành buổi luyện đầu tiên để theo dõi.",
+      "emptyCta": "Về trang chủ để luyện",
       "languageFilterLabel": "Ngôn ngữ",
       "languageAll": "Tất cả ngôn ngữ",
       "filterAll": "Tất cả",
@@ -345,6 +346,7 @@
     "phrasebookPanel": {
       "title": "Sổ tay cụm câu (Phrasebook)",
       "empty": "Chưa có cụm từ nào được ghim.",
+      "emptyCta": "Về trang chủ để luyện",
       "languageFilterLabel": "Ngôn ngữ",
       "languageAll": "Tất cả ngôn ngữ",
       "searchPlaceholder": "Tìm cụm từ hoặc nghĩa Việt...",

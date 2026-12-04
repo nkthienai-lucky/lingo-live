@@ -10,6 +10,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useMemo, useState, type ChangeEvent } from 'react';
+import type { AppSettings } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore, type AppTheme } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -79,6 +80,8 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const [importPassphrase, setImportPassphrase] = useState('');
   const [pendingImportJson, setPendingImportJson] = useState<string | null>(null);
   const [diagMessage, setDiagMessage] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [preferenceError, setPreferenceError] = useState<string | null>(null);
 
   const visibleSessions = useMemo(
     () =>
@@ -100,8 +103,22 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   };
 
   const handleViewPastDebrief = async (session: (typeof visibleSessions)[number]) => {
-    await useSessionStore.getState().viewPastSession(session);
-    setActiveScreen('debrief');
+    setHistoryError(null);
+    try {
+      await useSessionStore.getState().viewPastSession(session);
+      setActiveScreen('debrief');
+    } catch (err) {
+      setHistoryError(formatUiError(err));
+    }
+  };
+
+  const applyPreferenceUpdate = async (patch: Partial<AppSettings>) => {
+    setPreferenceError(null);
+    try {
+      await updateSettings(patch);
+    } catch (err) {
+      setPreferenceError(formatUiError(err));
+    }
   };
 
   const handleExportBackup = async () => {
@@ -156,11 +173,13 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     if (!file) {
       return;
     }
+    setPendingImportJson(null);
+    setImportPassphrase('');
     setBackupFeedback(null);
     try {
       const rawJson = await readFileAsText(file);
       const needsPassphrase = hasEncryptedKeysField(rawJson);
-      if (needsPassphrase && !importPassphrase.trim()) {
+      if (needsPassphrase) {
         setPendingImportJson(rawJson);
         setBackupFeedback({
           kind: 'error',
@@ -168,7 +187,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
         });
         return;
       }
-      await executeImportBackup(rawJson, importPassphrase.trim() || undefined);
+      await executeImportBackup(rawJson);
     } catch (err) {
       setBackupFeedback({ kind: 'error', message: formatUiError(err) });
     }
@@ -252,6 +271,12 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
             {t('screens.library.tabs.history')}
           </h2>
 
+          {historyError && (
+            <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+              {historyError}
+            </p>
+          )}
+
           {visibleSessions.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
               {t('screens.library.historyPanel.empty')}
@@ -334,6 +359,12 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
               {t('screens.library.settingsPanel.preferencesTitle')}
             </h2>
 
+            {preferenceError && (
+              <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+                {preferenceError}
+              </p>
+            )}
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-sm">
                 <span className="font-medium text-[var(--text-secondary)]">
@@ -343,7 +374,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                   aria-label={t('screens.library.settingsPanel.micModeLabel')}
                   value={settings.micMode}
                   onChange={(e) => {
-                    void updateSettings({
+                    void applyPreferenceUpdate({
                       micMode: e.target.value as 'hands_free' | 'push_to_talk',
                     });
                   }}
@@ -366,7 +397,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                   aria-label={t('screens.library.settingsPanel.vadSilenceLabel')}
                   value={settings.vadSilenceMs}
                   onChange={(e) => {
-                    void updateSettings({
+                    void applyPreferenceUpdate({
                       vadSilenceMs: Number(e.target.value) as 800 | 1200 | 2500,
                     });
                   }}
@@ -392,7 +423,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                   aria-label={t('screens.library.settingsPanel.slowModeLabel')}
                   value={settings.slowModeRate}
                   onChange={(e) => {
-                    void updateSettings({
+                    void applyPreferenceUpdate({
                       slowModeRate: Number(e.target.value) as 0.85 | 1.0,
                     });
                   }}
@@ -411,7 +442,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                   aria-label={t('screens.library.settingsPanel.transcriptLevelLabel')}
                   value={settings.transcriptLevel}
                   onChange={(e) => {
-                    void updateSettings({
+                    void applyPreferenceUpdate({
                       transcriptLevel: Number(e.target.value) as 0 | 1 | 2 | 3,
                     });
                   }}
@@ -444,7 +475,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                   type="checkbox"
                   checked={settings.a11yTapToTogglePtt}
                   onChange={(e) => {
-                    void updateSettings({ a11yTapToTogglePtt: e.target.checked });
+                    void applyPreferenceUpdate({ a11yTapToTogglePtt: e.target.checked });
                   }}
                   className="h-4 w-4 rounded border-[var(--border-subtle)]"
                 />

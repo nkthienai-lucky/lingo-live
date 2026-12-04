@@ -490,6 +490,70 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(screen.getByRole('button', { name: /Chấm lại bằng Audio/i })).toBeDisabled();
     });
 
+    it('isolates lazyBlob across sessions sharing identical turn.id and handles getAudioBlob rejection cleanly', async () => {
+      const createSpy = vi.fn().mockReturnValue('blob:mock-session-a');
+      const revokeSpy = vi.fn();
+      URL.createObjectURL = createSpy;
+      URL.revokeObjectURL = revokeSpy;
+
+      const sessionA = makeIeltsSession({ id: 'sess-a' });
+      const sessionB = makeIeltsSession({
+        id: 'sess-b',
+        turns: [
+          {
+            id: 'turn-user-1',
+            speaker: 'user',
+            text: 'Session B turn without wav',
+            durationSec: 5,
+            hasAudioClip: true,
+            timestampMs: 1_700_000_020_000,
+          },
+        ],
+      });
+      const wavA = makeWavBlobRecord('turn-user-1', 'sess-a');
+      const getAudioBlobMock = vi.fn().mockImplementation(async (id: string) => {
+        if (id === 'sess-a:turn-user-1') {
+          return wavA;
+        }
+        throw createAppError('LL-DB-607');
+      });
+
+      const adapters = createMockAdapters();
+      adapters.localDb.getAudioBlob = getAudioBlobMock;
+      useAppStore.setState({ adapters });
+      useSessionStore.setState({
+        sessionState: 'Debrief',
+        emptySession: false,
+        activeSessionRecord: sessionA,
+        turns: sessionA.turns,
+        turnAudioBlobsById: {},
+      });
+
+      const { rerender } = render(<DebriefScoreCard />);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Nghe lại lượt nói #1/i)).toHaveAttribute(
+          'src',
+          'blob:mock-session-a',
+        );
+      });
+
+      act(() => {
+        useSessionStore.setState({
+          activeSessionRecord: sessionB,
+          turns: sessionB.turns,
+          turnAudioBlobsById: {},
+        });
+      });
+      rerender(<DebriefScoreCard />);
+
+      await waitFor(() => {
+        expect(revokeSpy).toHaveBeenCalledWith('blob:mock-session-a');
+        expect(screen.queryByLabelText(/Nghe lại lượt nói #1/i)).not.toBeInTheDocument();
+        expect(screen.getByText(/Chưa có file WAV khả dụng cho lượt này/i)).toBeInTheDocument();
+      });
+    });
+
     it('displays inline retry error when retryAudioEvaluation fails (TC-19)', async () => {
       const retryFailSpy = vi
         .fn()
@@ -620,6 +684,84 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       await waitFor(() => {
         expect(deletePhraseSpy).toHaveBeenCalledWith('p2');
       });
+    });
+
+    it('handles failed MistakeBankPanel delete with disabled pending state and role="alert", and renders empty-state CTA', async () => {
+      let rejectDelete!: (reason?: unknown) => void;
+      const deleteMistakeSpy = vi.fn(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectDelete = reject;
+          }),
+      );
+      const setScreenSpy = vi.fn();
+      useAppStore.setState({
+        mistakes: [makeMistake({ id: 'm-err' })],
+        deleteMistake: deleteMistakeSpy,
+        setActiveScreen: setScreenSpy,
+      });
+
+      const { rerender } = render(<MistakeBankPanel />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+      const confirmBtn = screen.getByRole('button', { name: 'Xác nhận xóa' });
+      fireEvent.click(confirmBtn);
+
+      expect(confirmBtn).toBeDisabled();
+
+      await act(async () => {
+        rejectDelete(createAppError('LL-DB-603'));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
+      });
+      expect(screen.getByRole('button', { name: 'Xác nhận xóa' })).toBeEnabled();
+
+      // Empty state CTA navigates back to home
+      useAppStore.setState({ mistakes: [] });
+      rerender(<MistakeBankPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Về trang chủ để luyện/i }));
+      expect(setScreenSpy).toHaveBeenCalledWith('home');
+    });
+
+    it('handles failed PhrasebookPanel delete with disabled pending state and role="alert", and renders empty-state CTA', async () => {
+      let rejectDelete!: (reason?: unknown) => void;
+      const deletePhraseSpy = vi.fn(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectDelete = reject;
+          }),
+      );
+      const setScreenSpy = vi.fn();
+      useAppStore.setState({
+        phrasebook: [makePhrase({ id: 'p-err' })],
+        deletePhrase: deletePhraseSpy,
+        setActiveScreen: setScreenSpy,
+      });
+
+      const { rerender } = render(<PhrasebookPanel />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+      const confirmBtn = screen.getByRole('button', { name: 'Xác nhận xóa' });
+      fireEvent.click(confirmBtn);
+
+      expect(confirmBtn).toBeDisabled();
+
+      await act(async () => {
+        rejectDelete(createAppError('LL-DB-603'));
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
+      });
+      expect(screen.getByRole('button', { name: 'Xác nhận xóa' })).toBeEnabled();
+
+      // Empty state CTA navigates back to home
+      useAppStore.setState({ phrasebook: [] });
+      rerender(<PhrasebookPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Về trang chủ để luyện/i }));
+      expect(setScreenSpy).toHaveBeenCalledWith('home');
     });
   });
 
@@ -783,6 +925,71 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       ]);
       expect(screen.getByText(/v0\.1\.0 \(/)).toBeInTheDocument();
     });
+
+    it('surfaces role="alert" when viewPastSession or updateSettings fails and clears stale pendingImportJson on new file selection', async () => {
+      const session = makeIeltsSession();
+      const viewPastSpy = vi.fn().mockRejectedValue(createAppError('LL-DB-607'));
+      const updateSettingsSpy = vi.fn().mockRejectedValue(createAppError('LL-DB-603'));
+      const importBackupSpy = vi.fn().mockRejectedValue(createAppError('LL-DB-605'));
+      const setScreenSpy = vi.fn();
+
+      useAppStore.setState({
+        sessions: [session],
+        settings: makeDefaultSettings(),
+        setActiveScreen: setScreenSpy,
+        updateSettings: updateSettingsSpy,
+        importBackup: importBackupSpy,
+      });
+      useSessionStore.setState({ viewPastSession: viewPastSpy });
+
+      render(<LibraryScreen />);
+
+      // History viewPastSession failure shows alert without navigating
+      fireEvent.click(screen.getByRole('tab', { name: /Lịch sử buổi học/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Xem lại Debrief/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-607/);
+      });
+      expect(setScreenSpy).not.toHaveBeenCalledWith('debrief');
+
+      // Settings preference failure shows alert cleanly
+      fireEvent.click(screen.getByRole('tab', { name: /Cài đặt & Dữ liệu/i }));
+      fireEvent.change(screen.getByLabelText(/Chế độ Micro/i), {
+        target: { value: 'push_to_talk' },
+      });
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
+      });
+
+      // Stale pendingImportJson & importPassphrase cleared when selecting a new file
+      const fileInput = screen.getByLabelText(/Khôi phục từ file Backup JSON/i);
+      const encryptedJson = JSON.stringify({
+        schemaVersion: 1,
+        includeApiKeys: true,
+        encryptedApiKeys: { version: 1, ciphertextBase64: 'abc' },
+      });
+      const encFile = new File([encryptedJson], 'enc.json', { type: 'application/json' });
+      Object.defineProperty(encFile, 'text', { value: async () => encryptedJson });
+      fireEvent.change(fileInput, { target: { files: [encFile] } });
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Xác nhận khôi phục/i })).toBeInTheDocument();
+      });
+
+      const passInput = screen.getByLabelText(/Mật khẩu giải mã API Keys/i) as HTMLInputElement;
+      fireEvent.change(passInput, { target: { value: 'stale-pass' } });
+      expect(passInput.value).toBe('stale-pass');
+
+      const badFile = new File(['bad'], 'bad.json', { type: 'application/json' });
+      Object.defineProperty(badFile, 'text', { value: async () => 'bad' });
+      fireEvent.change(fileInput, { target: { files: [badFile] } });
+
+      await waitFor(() => {
+        expect(importBackupSpy).toHaveBeenCalledWith('bad', undefined);
+      });
+      expect(screen.queryByRole('button', { name: /Xác nhận khôi phục/i })).not.toBeInTheDocument();
+      expect(passInput.value).toBe('');
+    });
   });
 
   describe('App.tsx Root Shell', () => {
@@ -870,6 +1077,78 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         expect(useAppStore.getState().activeScreen).toBe('stage');
       });
       expect(screen.queryByText(/Đã có bản cập nhật mới/i)).not.toBeInTheDocument();
+    });
+
+    it('resets ErrorFallback sessionState to Idle via top-nav Home/Library so PwaUpdateBanner returns and next session transitions to stage', async () => {
+      const adapters = createMockAdapters();
+      globalThis.__LINGO_TEST_ADAPTERS__ = adapters;
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation(async (input: string | URL) => {
+          const url = String(input);
+          if (url.includes('manifest.json')) {
+            return { ok: true, json: async () => makeManifest() };
+          }
+          return { ok: true, json: async () => [] };
+        }),
+      );
+
+      render(<App />);
+      await waitFor(() => {
+        expect(adapters.localDb.open).toHaveBeenCalledTimes(1);
+      });
+
+      act(() => {
+        useAppStore.getState().setPwaUpdateReady(async () => undefined);
+        useSessionStore.setState({
+          sessionState: 'ErrorFallback',
+          error: createAppError('LL-NET-202'),
+        });
+      });
+
+      await waitFor(() => {
+        expect(useAppStore.getState().activeScreen).toBe('stage');
+      });
+      expect(screen.queryByText(/Đã có bản cập nhật mới/i)).not.toBeInTheDocument();
+
+      // Retry directly from ErrorFallback keeps activeScreen on stage
+      act(() => {
+        useSessionStore.setState({ sessionState: 'Connecting' });
+      });
+      await waitFor(() => {
+        expect(useAppStore.getState().activeScreen).toBe('stage');
+      });
+
+      // Back to ErrorFallback, then click top-nav Home -> resets to Idle and shows PwaUpdateBanner
+      act(() => {
+        useSessionStore.setState({ sessionState: 'ErrorFallback' });
+      });
+      const nav = screen.getByRole('navigation');
+      fireEvent.click(within(nav).getByRole('button', { name: /Trang chủ/i }));
+
+      expect(useSessionStore.getState().sessionState).toBe('Idle');
+      expect(useAppStore.getState().activeScreen).toBe('home');
+      expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
+
+      // Next session start (Idle -> Connecting) transitions to stage cleanly
+      act(() => {
+        useSessionStore.setState({ sessionState: 'Connecting' });
+      });
+      await waitFor(() => {
+        expect(useAppStore.getState().activeScreen).toBe('stage');
+      });
+
+      // From ErrorFallback, top-nav Library also resets to Idle
+      act(() => {
+        useSessionStore.setState({ sessionState: 'ErrorFallback' });
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Thư viện & Cài đặt/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('tablist')).toBeInTheDocument();
+      });
+      expect(useSessionStore.getState().sessionState).toBe('Idle');
+      expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
     });
   });
 });

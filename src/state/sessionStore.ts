@@ -770,17 +770,24 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         if (!turn.hasAudioClip) {
           continue;
         }
-        const primary = await adapters.localDb.getAudioBlob(`${session.id}:${turn.id}`);
-        if (seqAtStart !== activeRuntimeSeq) {
-          return;
-        }
-        const blob = primary ?? (await adapters.localDb.getAudioBlob(turn.id));
-        if (seqAtStart !== activeRuntimeSeq) {
-          return;
-        }
-        if (blob) {
-          blobsByTurnId[turn.id] = blob;
-          savedBlobs.push(blob);
+        try {
+          const primary = await adapters.localDb.getAudioBlob(`${session.id}:${turn.id}`);
+          if (seqAtStart !== activeRuntimeSeq) {
+            return;
+          }
+          const blob = primary ?? (await adapters.localDb.getAudioBlob(turn.id));
+          if (seqAtStart !== activeRuntimeSeq) {
+            return;
+          }
+          if (blob) {
+            blobsByTurnId[turn.id] = blob;
+            savedBlobs.push(blob);
+          }
+        } catch {
+          if (seqAtStart !== activeRuntimeSeq) {
+            return;
+          }
+          // Missing/unreadable audio clip degrades gracefully to text-only turn playback.
         }
       }
     }

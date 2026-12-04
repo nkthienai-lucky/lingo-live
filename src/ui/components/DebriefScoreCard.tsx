@@ -39,8 +39,8 @@ function DebriefTurnPlaybackItem({
 
   useEffect(() => {
     let cancelled = false;
+    setLazyBlob(null);
     if (storeBlob || !turn.hasAudioClip || !adapters) {
-      setLazyBlob(null);
       return;
     }
 
@@ -379,7 +379,7 @@ export function DebriefScoreCard() {
           <ul className="flex flex-col gap-3">
             {userTurns.map((turn, idx) => (
               <DebriefTurnPlaybackItem
-                key={turn.id}
+                key={`${session.id}:${turn.id}`}
                 sessionId={session.id}
                 turn={turn}
                 turnNumber={idx + 1}

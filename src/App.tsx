@@ -83,6 +83,14 @@ export function App() {
     sessionState === 'Reconnecting' ||
     sessionState === 'Evaluating';
 
+  const navigateTopNav = (screen: 'home' | 'library') => {
+    const current = useSessionStore.getState().sessionState;
+    if (current === 'ErrorFallback' || current === 'Debrief') {
+      useSessionStore.getState().resetToIdle();
+    }
+    setActiveScreen(screen);
+  };
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
@@ -91,7 +99,7 @@ export function App() {
             <button
               type="button"
               disabled={isBusyLiveSession}
-              onClick={() => setActiveScreen('home')}
+              onClick={() => navigateTopNav('home')}
               className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Sparkles className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
@@ -104,7 +112,7 @@ export function App() {
               type="button"
               disabled={isBusyLiveSession}
               aria-current={activeScreen === 'home' ? 'page' : undefined}
-              onClick={() => setActiveScreen('home')}
+              onClick={() => navigateTopNav('home')}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
                 activeScreen === 'home'
                   ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
@@ -119,7 +127,7 @@ export function App() {
               type="button"
               disabled={isBusyLiveSession}
               aria-current={activeScreen === 'library' ? 'page' : undefined}
-              onClick={() => setActiveScreen('library')}
+              onClick={() => navigateTopNav('library')}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
                 activeScreen === 'library'
                   ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'

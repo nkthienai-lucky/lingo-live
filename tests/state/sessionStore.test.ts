@@ -1520,4 +1520,75 @@ describe('sessionStore', () => {
     await useSessionStore.getState().endSession();
     expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
   });
+
+  it('handles individual getAudioBlob rejections cleanly in viewPastSession without partial state', async () => {
+    const h = setupTestHarness();
+    const pastSession: SessionRecord = {
+      id: 'past-blob-err',
+      createdAt: 1000,
+      updatedAt: 2000,
+      deletedAt: null,
+      endedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-4-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Coffee Shop Chat',
+      activeSpeakingSec: 10,
+      totalWordCount: 15,
+      speedMetric: 90,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      turns: [
+        {
+          id: 'turn-1',
+          speaker: 'user',
+          text: 'Hello',
+          durationSec: 2,
+          hasAudioClip: true,
+          timestampMs: 1500,
+        },
+        {
+          id: 'turn-2',
+          speaker: 'user',
+          text: 'One coffee please',
+          durationSec: 3,
+          hasAudioClip: true,
+          timestampMs: 1800,
+        },
+      ],
+    };
+
+    const validBlob: TurnAudioBlob = {
+      id: 'past-blob-err:turn-2',
+      sessionId: 'past-blob-err',
+      turnId: 'turn-2',
+      mimeType: 'audio/wav',
+      sampleRate: 16000,
+      sizeBytes: 32,
+      durationSec: 3,
+      blob: new Blob([new Uint8Array(32)], { type: 'audio/wav' }),
+      createdAt: 1800,
+    };
+
+    vi.mocked(h.adapters.localDb.getAudioBlob).mockImplementation(async (id: string) => {
+      if (id.includes('turn-1')) {
+        throw createAppError('LL-DB-607');
+      }
+      if (id === 'past-blob-err:turn-2') {
+        return validBlob;
+      }
+      return null;
+    });
+
+    await useSessionStore.getState().viewPastSession(pastSession);
+    const state = useSessionStore.getState();
+    expect(state.sessionState).toBe('Debrief');
+    expect(state.activeSessionRecord?.id).toBe('past-blob-err');
+    expect(state.turnAudioBlobsById['turn-1']).toBeUndefined();
+    expect(state.turnAudioBlobsById['turn-2']).toEqual(validBlob);
+  });
 });
