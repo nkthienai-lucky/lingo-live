@@ -1,0 +1,526 @@
+import {
+  AlertTriangle,
+  ArrowRight,
+  Award,
+  BookOpen,
+  Clock,
+  Flame,
+  Gauge,
+  MessageSquare,
+  RefreshCw,
+  Volume2,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { LanguageCode, TurnRecord } from '../../core/storage/types';
+import { t } from '../../locales';
+import { useAppStore } from '../../state/appStore';
+import { useSessionStore } from '../../state/sessionStore';
+import { formatClock } from '../utils/formatClock';
+import { formatUiError } from '../utils/formatUiError';
+
+interface DebriefTurnPlaybackItemProps {
+  sessionId: string;
+  turn: TurnRecord;
+  turnNumber: number;
+  language: LanguageCode;
+  storeBlob: Blob | null;
+}
+
+function DebriefTurnPlaybackItem({
+  sessionId,
+  turn,
+  turnNumber,
+  language,
+  storeBlob,
+}: DebriefTurnPlaybackItemProps) {
+  const adapters = useAppStore((s) => s.adapters);
+  const [lazyBlob, setLazyBlob] = useState<Blob | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (storeBlob || !turn.hasAudioClip || !adapters) {
+      setLazyBlob(null);
+      return;
+    }
+
+    const loadBlob = async () => {
+      try {
+        const primary = await adapters.localDb.getAudioBlob(`${sessionId}:${turn.id}`);
+        if (cancelled) {
+          return;
+        }
+        const record = primary ?? (await adapters.localDb.getAudioBlob(turn.id));
+        if (!cancelled) {
+          setLazyBlob(record?.blob ?? null);
+        }
+      } catch {
+        if (!cancelled) {
+          setLazyBlob(null);
+        }
+      }
+    };
+
+    void loadBlob();
+    return () => {
+      cancelled = true;
+    };
+  }, [adapters, sessionId, storeBlob, turn.hasAudioClip, turn.id]);
+
+  const effectiveBlob = storeBlob ?? lazyBlob;
+
+  useEffect(() => {
+    if (!effectiveBlob || typeof URL.createObjectURL !== 'function') {
+      setAudioUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(effectiveBlob);
+    setAudioUrl(objectUrl);
+
+    return () => {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [effectiveBlob]);
+
+  return (
+    <li className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
+          {t('components.debriefScoreCard.turnLabel', { index: turnNumber })}
+        </span>
+        <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+          {formatClock(turn.durationSec)}
+        </span>
+      </div>
+
+      <p lang={language === 'zh' ? 'zh' : undefined} className="text-sm text-[var(--text-primary)]">
+        {turn.text || '—'}
+      </p>
+
+      {turn.phonetics && <p className="text-xs text-[var(--text-secondary)]">{turn.phonetics}</p>}
+
+      {audioUrl ? (
+        <audio
+          controls
+          src={audioUrl}
+          aria-label={t('components.debriefScoreCard.turnAudioLabel', { index: turnNumber })}
+          className="h-9 w-full"
+        />
+      ) : turn.hasAudioClip ? (
+        <p className="text-xs text-[var(--text-secondary)]">
+          {t('components.debriefScoreCard.wavMissing')}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * Post-session Multimodal Debrief & Self-Playback Card (`DOC-03` §2.3, `SPEC-UX-01` §4).
+ * Handles empty-session (`TC-20`), `429` text-fallback + audio retry (`TC-19`),
+ * `< 6s` null speed (`TC-18`), TOEIC 0-200 / 5 tasks, and WAV ObjectURL lifecycle cleanup.
+ */
+export function DebriefScoreCard() {
+  const sessionState = useSessionStore((s) => s.sessionState);
+  const emptySession = useSessionStore((s) => s.emptySession);
+  const activeSessionRecord = useSessionStore((s) => s.activeSessionRecord);
+  const turns = useSessionStore((s) => s.turns);
+  const turnAudioBlobsById = useSessionStore((s) => s.turnAudioBlobsById);
+  const pendingTurnClips = useSessionStore((s) => s.pendingTurnClips);
+  const error = useSessionStore((s) => s.error);
+  const retryAudioEvaluation = useSessionStore((s) => s.retryAudioEvaluation);
+
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+
+  if (sessionState === 'Evaluating' && !isRetrying) {
+    return (
+      <section
+        role="status"
+        aria-live="polite"
+        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--text-secondary)]"
+      >
+        {t('components.debriefScoreCard.analyzing')}
+      </section>
+    );
+  }
+
+  if (emptySession) {
+    return (
+      <section
+        aria-label={t('components.debriefScoreCard.emptySessionTitle')}
+        className="flex flex-col items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center"
+      >
+        <MessageSquare className="h-8 w-8 text-[var(--text-secondary)]" aria-hidden="true" />
+        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+          {t('components.debriefScoreCard.emptySessionTitle')}
+        </h2>
+        <p className="max-w-md text-sm text-[var(--text-secondary)]">
+          {t('components.debriefScoreCard.emptySessionDesc')}
+        </p>
+      </section>
+    );
+  }
+
+  if (!activeSessionRecord) {
+    return (
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--text-secondary)]">
+        {t('components.debriefScoreCard.empty')}
+      </section>
+    );
+  }
+
+  const session = activeSessionRecord;
+  const evaluation = session.evaluation;
+  const userTurns = (session.turns.length > 0 ? session.turns : turns).filter(
+    (turn) => turn.speaker === 'user',
+  );
+  const canRetryAudio = pendingTurnClips.length > 0;
+  const activeRetryError = retryError ?? (error ? formatUiError(error) : null);
+
+  const handleRetryAudio = async () => {
+    if (!canRetryAudio || isRetrying) {
+      return;
+    }
+    setRetryError(null);
+    setIsRetrying(true);
+    try {
+      await retryAudioEvaluation();
+    } catch (err) {
+      setRetryError(formatUiError(err));
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
+  const speedDisplay =
+    session.speedMetric === null ? '—' : `${session.speedMetric} ${session.speedUnit}`;
+
+  return (
+    <div className="flex flex-col gap-5">
+      {session.evaluationMode === 'text_fallback' && (
+        <aside
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-4 text-sm"
+        >
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 font-semibold text-[var(--state-waiting)]">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('components.debriefScoreCard.textFallbackBanner')}</span>
+            </div>
+            {activeRetryError && (
+              <p role="alert" className="text-xs text-[var(--state-recording)]">
+                {activeRetryError}
+              </p>
+            )}
+            {!canRetryAudio && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.retryDisabledNoWav')}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={!canRetryAudio || isRetrying || sessionState === 'Evaluating'}
+            onClick={() => {
+              void handleRetryAudio();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>
+              {isRetrying
+                ? t('components.debriefScoreCard.retryingEval')
+                : t('components.debriefScoreCard.retryEval')}
+            </span>
+          </button>
+        </aside>
+      )}
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
+              {session.language.toUpperCase()} · {session.track} · {session.mode}
+            </span>
+            <h2 className="text-xl font-bold text-[var(--text-primary)]">{session.topicTitle}</h2>
+          </div>
+
+          <div className="flex flex-col items-end gap-1 text-right">
+            <span className="text-xs text-[var(--text-secondary)]">
+              {t('components.debriefScoreCard.overallBand')}
+            </span>
+            <div className="flex items-baseline gap-2">
+              <Award className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
+              <span className="tabular-nums text-2xl font-bold text-[var(--state-success)]">
+                {evaluation?.overallBand ?? session.targetBand}
+              </span>
+            </div>
+            {typeof evaluation?.scaledNumericScore === 'number' && (
+              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                {t('components.debriefScoreCard.toeicScoreLabel', {
+                  score: evaluation.scaledNumericScore,
+                })}
+              </span>
+            )}
+            {evaluation?.cefrEquivalent && (
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.cefrLabel', { level: evaluation.cefrEquivalent })}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+            <Clock className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
+            <div className="flex flex-col">
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.activeSpeakingLabel')}
+              </span>
+              <span
+                data-testid="debrief-active-speaking"
+                className="tabular-nums text-base font-bold text-[var(--text-primary)]"
+              >
+                {formatClock(session.activeSpeakingSec)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+            <Gauge className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <div className="flex flex-col">
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.speedLabel')}
+              </span>
+              <span
+                data-testid="debrief-speed-metric"
+                className="tabular-nums text-base font-bold text-[var(--text-primary)]"
+              >
+                {speedDisplay}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+            <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+            <div className="flex flex-col">
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.fillerLabel')}
+              </span>
+              <span
+                data-testid="debrief-filler-count"
+                className="tabular-nums text-base font-bold text-[var(--text-primary)]"
+              >
+                {session.fillerCount}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {evaluation && evaluation.dimensions.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('components.debriefScoreCard.criteriaTitle')}
+            </h3>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {evaluation.dimensions.map((dim) => {
+                const ratioPct =
+                  dim.maxScore > 0
+                    ? Math.min(100, Math.round((dim.score / dim.maxScore) * 100))
+                    : 0;
+                return (
+                  <div
+                    key={dim.key}
+                    className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[var(--text-secondary)]">
+                        {dim.labelVi}
+                      </span>
+                      <span className="tabular-nums font-bold text-[var(--text-primary)]">
+                        {dim.score}/{dim.maxScore}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--state-ai-speaking)]"
+                        style={{ width: `${ratioPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <div className="flex items-center gap-2">
+          <Volume2 className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">
+            {t('components.debriefScoreCard.selfPlaybackTitle')}
+          </h3>
+        </div>
+        {userTurns.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('components.debriefScoreCard.noUserTurns')}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {userTurns.map((turn, idx) => (
+              <DebriefTurnPlaybackItem
+                key={turn.id}
+                sessionId={session.id}
+                turn={turn}
+                turnNumber={idx + 1}
+                language={session.language}
+                storeBlob={turnAudioBlobsById[turn.id]?.blob ?? null}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <h3 className="text-base font-semibold text-[var(--text-primary)]">
+          {t('components.debriefScoreCard.audioNotesTitle')}
+        </h3>
+        <p className="text-sm text-[var(--text-secondary)]">
+          {evaluation?.audioPronunciationNotesVi || t('components.debriefScoreCard.noAudioNotes')}
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <h3 className="text-base font-semibold text-[var(--text-primary)]">
+          {t('components.debriefScoreCard.upgradeLadderTitle')}
+        </h3>
+        {!evaluation || evaluation.upgradeLadder.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('components.debriefScoreCard.noUpgradeLadder')}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {evaluation.upgradeLadder.map((item, idx) => (
+              <li
+                key={`${idx}-${item.userSaid.slice(0, 24)}`}
+                className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
+              >
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    {t('components.debriefScoreCard.userSaidLabel')}
+                  </span>
+                  <p
+                    lang={session.language === 'zh' ? 'zh' : undefined}
+                    className="text-[var(--text-primary)]"
+                  >
+                    {item.userSaid}
+                  </p>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <ArrowRight
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-ai-speaking)]"
+                    aria-hidden="true"
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
+                      {t('components.debriefScoreCard.naturalTargetLabel', {
+                        band: session.targetBand,
+                      })}
+                    </span>
+                    <p
+                      lang={session.language === 'zh' ? 'zh' : undefined}
+                      className="text-[var(--text-primary)]"
+                    >
+                      {item.naturalTargetBand}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2">
+                  <ArrowRight
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-success)]"
+                    aria-hidden="true"
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-xs font-medium text-[var(--state-success)]">
+                      {t('components.debriefScoreCard.plusOneBandLabel')}
+                    </span>
+                    <p
+                      lang={session.language === 'zh' ? 'zh' : undefined}
+                      className="font-medium text-[var(--text-primary)]"
+                    >
+                      {item.plusOneBand}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[var(--text-secondary)]">
+                  <strong className="font-semibold text-[var(--text-primary)]">
+                    {t('components.debriefScoreCard.whyBetterLabel')}:{' '}
+                  </strong>
+                  {item.whyBetterVi}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <div className="flex items-center gap-2">
+          <BookOpen className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">
+            {t('components.debriefScoreCard.extractedMistakesTitle')}
+          </h3>
+        </div>
+        {!evaluation || evaluation.extractedMistakes.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('components.debriefScoreCard.noExtractedMistakes')}
+          </p>
+        ) : (
+          <>
+            <p className="text-xs text-[var(--state-success)]">
+              {t('components.debriefScoreCard.extractedMistakesNote')}
+            </p>
+            <ul className="flex flex-col gap-2.5">
+              {evaluation.extractedMistakes.map((mistake, idx) => (
+                <li
+                  key={`${mistake.category}-${idx}`}
+                  className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-[var(--bg-canvas)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
+                      {mistake.category}
+                    </span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {mistake.patternSummary}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    <span className="text-[var(--state-recording)]">{mistake.userUtterance}</span>
+                    {' → '}
+                    <span className="text-[var(--state-success)]">
+                      {mistake.correctedUtterance}
+                    </span>
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">{mistake.explanationVi}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
