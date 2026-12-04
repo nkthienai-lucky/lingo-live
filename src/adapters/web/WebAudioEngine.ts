@@ -1,0 +1,522 @@
+import type {
+  AudioCaptureChunk,
+  AudioEngineAdapter,
+  AudioInterruptionType,
+  AudioRoute,
+} from '../../core/audio/AudioEngineAdapter';
+import { base64ToPcm16, pcm16ToBase64 } from '../../core/audio/wavEncoder';
+import { createAppError, LingoAppError } from '../../core/errors/AppError';
+
+const WORKLET_PROCESSOR_NAME = 'pcm-processor';
+const WORKLET_MODULE_PATH = '/worklets/pcm-processor.js';
+const PLAYBACK_SAMPLE_RATE = 24000;
+const PLAYBACK_PREROLL_SEC = 0.02;
+
+const CAPTURE_MEDIA_CONSTRAINTS: MediaStreamConstraints = {
+  audio: {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+    channelCount: 1,
+  },
+};
+
+interface WorkletPcmMessage {
+  type?: string;
+  pcmBuffer?: ArrayBuffer;
+  rmsEnergy?: number;
+}
+
+type AudioContextConstructor = typeof AudioContext;
+
+function getAudioContextConstructor(): AudioContextConstructor | undefined {
+  const win = window as Window & {
+    AudioContext?: AudioContextConstructor;
+    webkitAudioContext?: AudioContextConstructor;
+  };
+  return win.AudioContext ?? win.webkitAudioContext;
+}
+
+function mapMediaErrorToAppError(err: unknown): LingoAppError {
+  if (err instanceof LingoAppError) {
+    return err;
+  }
+
+  const name = err instanceof Error ? err.name : '';
+  if (
+    name === 'NotFoundError' ||
+    name === 'DevicesNotFoundError' ||
+    name === 'OverconstrainedError'
+  ) {
+    return createAppError('LL-AUD-303');
+  }
+  return createAppError('LL-AUD-302');
+}
+
+/**
+ * Web / PWA AudioEngineAdapter backed by AudioContext, a static 'self'
+ * AudioWorklet (/worklets/pcm-processor.js), and a Set-tracked 24kHz playback queue.
+ */
+export class WebAudioEngine implements AudioEngineAdapter {
+  private audioContext: AudioContext | null = null;
+  private readonly loadedWorkletContexts = new WeakSet<AudioContext>();
+  private mediaStream: MediaStream | null = null;
+  private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private workletNode: AudioWorkletNode | null = null;
+  private silentGainNode: GainNode | null = null;
+
+  private micGateOpen = true;
+  private capturing = false;
+  private interrupted = false;
+  private playbackRate: 0.85 | 1.0 = 1.0;
+  private nextPlayTime = 0;
+
+  private readonly activeSources = new Set<AudioBufferSourceNode>();
+  private readonly playbackDrainedListeners = new Set<() => void>();
+  private readonly interruptionListeners = new Set<(type: AudioInterruptionType) => void>();
+  private readonly routeChangeListeners = new Set<(route: AudioRoute) => void>();
+  private readonly errorListeners = new Set<(err: LingoAppError) => void>();
+
+  private visibilityHandler: (() => void) | null = null;
+
+  async requestPermission(): Promise<boolean> {
+    if (!window.isSecureContext) {
+      this.emitError(createAppError('LL-AUD-301'));
+      return false;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.emitError(createAppError('LL-AUD-303'));
+      return false;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(CAPTURE_MEDIA_CONSTRAINTS);
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
+      return true;
+    } catch (err) {
+      this.emitError(mapMediaErrorToAppError(err));
+      return false;
+    }
+  }
+
+  /**
+   * Must be invoked synchronously inside the Start button click handler so iOS
+   * Safari unlocks AudioContext before any network/async awaits.
+   */
+  async initOnUserGesture(): Promise<void> {
+    if (!window.isSecureContext) {
+      const err = createAppError('LL-AUD-301');
+      this.emitError(err);
+      throw err;
+    }
+
+    const ctx = this.ensureAudioContext();
+
+    // Call resume() synchronously before awaiting to satisfy iOS Safari Autoplay rule
+    let resumePromise: Promise<void>;
+    try {
+      resumePromise = ctx.resume();
+    } catch {
+      const err = createAppError('LL-AUD-304');
+      this.emitError(err);
+      throw err;
+    }
+
+    try {
+      await resumePromise;
+    } catch {
+      const err = createAppError('LL-AUD-304');
+      this.emitError(err);
+      throw err;
+    }
+  }
+
+  async startCapture(onChunk: (chunk: AudioCaptureChunk) => void): Promise<void> {
+    if (!window.isSecureContext) {
+      const err = createAppError('LL-AUD-301');
+      this.emitError(err);
+      throw err;
+    }
+
+    if (this.capturing) {
+      await this.stopCapture();
+    }
+
+    await this.initOnUserGesture();
+    const ctx = this.audioContext;
+    if (!ctx) {
+      const err = createAppError('LL-AUD-304');
+      this.emitError(err);
+      throw err;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      const err = createAppError('LL-AUD-303');
+      this.emitError(err);
+      throw err;
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(CAPTURE_MEDIA_CONSTRAINTS);
+    } catch (err) {
+      const appErr = mapMediaErrorToAppError(err);
+      this.emitError(appErr);
+      throw appErr;
+    }
+
+    try {
+      if (!ctx.audioWorklet || typeof ctx.audioWorklet.addModule !== 'function') {
+        throw new Error('AudioWorklet unsupported');
+      }
+      if (!this.loadedWorkletContexts.has(ctx)) {
+        await ctx.audioWorklet.addModule(WORKLET_MODULE_PATH);
+        this.loadedWorkletContexts.add(ctx);
+      }
+    } catch {
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
+      const err = createAppError('LL-AUD-305');
+      this.emitError(err);
+      throw err;
+    }
+
+    try {
+      const WorkletNodeCtor = window.AudioWorkletNode;
+      const sourceNode = ctx.createMediaStreamSource(stream);
+      const workletNode = new WorkletNodeCtor(ctx, WORKLET_PROCESSOR_NAME, {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        channelCount: 1,
+      });
+
+      this.mediaStream = stream;
+      this.sourceNode = sourceNode;
+      this.workletNode = workletNode;
+      this.capturing = true;
+
+      sourceNode.connect(workletNode);
+      if (typeof ctx.createGain === 'function') {
+        const silentGain = ctx.createGain();
+        silentGain.gain.value = 0;
+        workletNode.connect(silentGain);
+        silentGain.connect(ctx.destination);
+        this.silentGainNode = silentGain;
+      }
+
+      workletNode.port.postMessage({ type: 'SET_MIC_GATE', open: this.micGateOpen });
+      workletNode.port.onmessage = (event: MessageEvent<WorkletPcmMessage>) => {
+        if (!this.capturing || !this.micGateOpen) {
+          return;
+        }
+        const payload = event.data;
+        if (!payload?.pcmBuffer) {
+          return;
+        }
+        const pcm16k = new Int16Array(payload.pcmBuffer);
+        const pcm16kBase64 = pcm16ToBase64(pcm16k);
+        const rmsEnergy = typeof payload.rmsEnergy === 'number' ? payload.rmsEnergy : 0;
+        onChunk({ pcm16kBase64, pcm16k, rmsEnergy });
+      };
+
+      for (const track of stream.getAudioTracks()) {
+        track.onended = () => {
+          if (this.capturing) {
+            this.emitInterruption('began');
+            this.emitError(createAppError('LL-AUD-306'));
+          }
+        };
+      }
+    } catch {
+      await this.stopCapture();
+      const err = createAppError('LL-AUD-305');
+      this.emitError(err);
+      throw err;
+    }
+  }
+
+  async stopCapture(): Promise<void> {
+    this.capturing = false;
+
+    if (this.workletNode) {
+      this.workletNode.port.onmessage = null;
+      try {
+        this.workletNode.disconnect();
+      } catch {
+        // Ignore already disconnected node
+      }
+      this.workletNode = null;
+    }
+
+    if (this.sourceNode) {
+      try {
+        this.sourceNode.disconnect();
+      } catch {
+        // Ignore already disconnected node
+      }
+      this.sourceNode = null;
+    }
+
+    if (this.silentGainNode) {
+      try {
+        this.silentGainNode.disconnect();
+      } catch {
+        // Ignore already disconnected node
+      }
+      this.silentGainNode = null;
+    }
+
+    if (this.mediaStream) {
+      for (const track of this.mediaStream.getTracks()) {
+        track.onended = null;
+        try {
+          track.stop();
+        } catch {
+          // Ignore track stop errors
+        }
+      }
+      this.mediaStream = null;
+    }
+  }
+
+  setMicGate(open: boolean): void {
+    this.micGateOpen = open;
+    this.workletNode?.port.postMessage({ type: 'SET_MIC_GATE', open });
+  }
+
+  isMicGateOpen(): boolean {
+    return this.micGateOpen;
+  }
+
+  getSampleRate(): number {
+    return this.audioContext?.sampleRate ?? 0;
+  }
+
+  setPlaybackRate(rate: 0.85 | 1.0): void {
+    this.playbackRate = rate;
+  }
+
+  enqueuePlaybackPcm24k(base64Pcm: string): void {
+    const pcm = base64ToPcm16(base64Pcm);
+    if (pcm.length === 0) {
+      return;
+    }
+
+    const ctx = this.audioContext;
+    if (!ctx || ctx.state === 'closed') {
+      this.emitError(createAppError('LL-AUD-304'));
+      return;
+    }
+
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {
+        this.emitError(createAppError('LL-AUD-304'));
+      });
+    }
+
+    const buffer = ctx.createBuffer(1, pcm.length, PLAYBACK_SAMPLE_RATE);
+    const channelData = buffer.getChannelData(0);
+    for (let i = 0; i < pcm.length; i += 1) {
+      channelData[i] = pcm[i] / 32768;
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = this.playbackRate;
+    source.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    const startTime =
+      this.activeSources.size === 0 || this.nextPlayTime <= now
+        ? now + PLAYBACK_PREROLL_SEC
+        : this.nextPlayTime;
+    const rawDuration =
+      typeof buffer.duration === 'number' && buffer.duration > 0
+        ? buffer.duration
+        : pcm.length / PLAYBACK_SAMPLE_RATE;
+    this.nextPlayTime = startTime + rawDuration / this.playbackRate;
+
+    this.activeSources.add(source);
+    source.onended = () => {
+      if (!this.activeSources.delete(source)) {
+        return;
+      }
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect error on ended node
+      }
+      if (this.activeSources.size === 0) {
+        this.nextPlayTime = 0;
+        this.emitPlaybackDrained();
+      }
+    };
+
+    source.start(startTime);
+  }
+
+  flushPlayback(): void {
+    const sources = Array.from(this.activeSources);
+    this.activeSources.clear();
+    this.nextPlayTime = 0;
+
+    for (const source of sources) {
+      source.onended = null;
+      try {
+        source.stop();
+      } catch {
+        // Ignore Safari InvalidStateError on already-stopped nodes
+      }
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+    }
+  }
+
+  isPlaying(): boolean {
+    return this.activeSources.size > 0;
+  }
+
+  onPlaybackDrained(cb: () => void): () => void {
+    this.playbackDrainedListeners.add(cb);
+    return () => {
+      this.playbackDrainedListeners.delete(cb);
+    };
+  }
+
+  onInterruption(cb: (type: AudioInterruptionType) => void): () => void {
+    this.interruptionListeners.add(cb);
+    return () => {
+      this.interruptionListeners.delete(cb);
+    };
+  }
+
+  onRouteChange(cb: (route: AudioRoute) => void): () => void {
+    this.routeChangeListeners.add(cb);
+    return () => {
+      this.routeChangeListeners.delete(cb);
+    };
+  }
+
+  onError(cb: (err: LingoAppError) => void): () => void {
+    this.errorListeners.add(cb);
+    return () => {
+      this.errorListeners.delete(cb);
+    };
+  }
+
+  async dispose(): Promise<void> {
+    await this.stopCapture();
+    this.flushPlayback();
+    this.teardownVisibilityListener();
+
+    if (this.audioContext) {
+      const ctx = this.audioContext;
+      this.audioContext = null;
+      ctx.onstatechange = null;
+      if (ctx.state !== 'closed') {
+        try {
+          await ctx.close();
+        } catch {
+          // Ignore close errors during disposal
+        }
+      }
+    }
+
+    this.interrupted = false;
+    this.playbackDrainedListeners.clear();
+    this.interruptionListeners.clear();
+    this.routeChangeListeners.clear();
+    this.errorListeners.clear();
+  }
+
+  private ensureAudioContext(): AudioContext {
+    if (this.audioContext && this.audioContext.state !== 'closed') {
+      return this.audioContext;
+    }
+
+    const AudioCtx = getAudioContextConstructor();
+    if (!AudioCtx) {
+      const err = createAppError('LL-AUD-304');
+      this.emitError(err);
+      throw err;
+    }
+
+    const ctx = new AudioCtx();
+    this.audioContext = ctx;
+    this.wireContextLifecycle(ctx);
+    return ctx;
+  }
+
+  private wireContextLifecycle(ctx: AudioContext): void {
+    ctx.onstatechange = () => {
+      if (this.audioContext !== ctx) {
+        return;
+      }
+
+      const state = ctx.state as AudioContextState | 'interrupted';
+      if (
+        state === 'interrupted' ||
+        (state === 'suspended' && (this.capturing || this.isPlaying()))
+      ) {
+        if (!this.interrupted) {
+          this.interrupted = true;
+          this.emitInterruption('began');
+          this.emitError(createAppError('LL-AUD-304'));
+        }
+      } else if (state === 'running' && this.interrupted) {
+        this.interrupted = false;
+        this.emitInterruption('ended');
+      }
+    };
+
+    this.teardownVisibilityListener();
+    if (typeof document !== 'undefined') {
+      this.visibilityHandler = () => {
+        if (
+          document.visibilityState === 'visible' &&
+          this.audioContext === ctx &&
+          ctx.state !== 'running' &&
+          ctx.state !== 'closed' &&
+          (this.capturing || this.activeSources.size > 0)
+        ) {
+          void ctx.resume().catch(() => {
+            this.emitError(createAppError('LL-AUD-304'));
+          });
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+    }
+  }
+
+  private teardownVisibilityListener(): void {
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
+  }
+
+  private emitPlaybackDrained(): void {
+    for (const cb of [...this.playbackDrainedListeners]) {
+      cb();
+    }
+  }
+
+  private emitInterruption(type: AudioInterruptionType): void {
+    for (const cb of [...this.interruptionListeners]) {
+      cb(type);
+    }
+  }
+
+  private emitError(err: LingoAppError): void {
+    for (const cb of [...this.errorListeners]) {
+      cb(err);
+    }
+  }
+}
