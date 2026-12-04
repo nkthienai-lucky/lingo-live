@@ -105,11 +105,15 @@ export function WordLookupModal({
         if (cancelled) {
           return;
         }
-        const modelId =
-          settings.translateModelId ||
-          settings.evaluatorModelId ||
-          activeKey?.profile.discoveredEvalModels[0] ||
-          '';
+        const evalModels = activeKey?.profile.discoveredEvalModels ?? [];
+        const liveModels = activeKey?.profile.discoveredLiveModels ?? [];
+        const safeTranslateModel =
+          settings.translateModelId &&
+          !liveModels.includes(settings.translateModelId) &&
+          (evalModels.length === 0 || evalModels.includes(settings.translateModelId))
+            ? settings.translateModelId
+            : '';
+        const modelId = settings.evaluatorModelId || evalModels[0] || safeTranslateModel || '';
 
         const restHit = await lookupWordPhrase({
           language: activeLanguage,

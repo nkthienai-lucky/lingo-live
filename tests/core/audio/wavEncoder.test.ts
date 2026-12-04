@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   bytesToBase64,
+  decodeWavPcm16,
   encodePcm16kToWav,
   pcm16ToWavBlob,
   pcm16ToBase64,
@@ -136,5 +137,13 @@ describe('wavEncoder', () => {
     }
     const b64 = bytesToBase64(large);
     expect(getBase64DecodedByteLength(b64)).toBe(large.length);
+  });
+
+  it('decodes RIFF/WAVE PCM16 bytes via decodeWavPcm16 and rejects malformed/short buffers', () => {
+    const pcm = new Int16Array([-32768, -500, 0, 500, 32767]);
+    const wav = encodePcm16kToWav(pcm, 16000);
+    expect(decodeWavPcm16(wav)).toEqual(pcm);
+    expect(decodeWavPcm16(new Uint8Array(20))).toEqual(new Int16Array(0));
+    expect(decodeWavPcm16(new Uint8Array(64))).toEqual(new Int16Array(0));
   });
 });

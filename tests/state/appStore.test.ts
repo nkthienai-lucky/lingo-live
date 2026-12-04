@@ -819,4 +819,49 @@ describe('appStore', () => {
     expect(packLoader.loadExamPack).not.toHaveBeenCalled();
     expect(useAppStore.getState().examPacksById['toeic-speaking-01']).toBeUndefined();
   });
+
+  it('preserves lastErrorCode when cloudSync.testConnection returns { ok: false } and drops stale out-of-order selectSetupAxis results', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    vi.spyOn(adapters.cloudSync, 'testConnection').mockResolvedValueOnce({ ok: false });
+    vi.spyOn(adapters.cloudSync, 'getLastStatus').mockReturnValueOnce({
+      lastSyncedAt: null,
+      lastErrorCode: 'LL-SYNC-801',
+    });
+
+    const connRes = await useAppStore.getState().testCloudSync();
+    expect(connRes.ok).toBe(false);
+    expect(connRes.errorCode).toBe('LL-SYNC-801');
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-SYNC-801');
+
+    // Out-of-order selectSetupAxis: slow first request (zh:workplace) must not overwrite fast second request (en:everyday)
+    let resolveSlowZh!: (packs: ScenarioPack[]) => void;
+    const origLoadScenarioPackFile = packLoader.loadScenarioPackFile;
+    vi.mocked(packLoader.loadScenarioPackFile).mockImplementation(async (path) => {
+      if (path.includes('zh-workplace')) {
+        return new Promise<ScenarioPack[]>((resolve) => {
+          resolveSlowZh = resolve;
+        });
+      }
+      return origLoadScenarioPackFile(path);
+    });
+
+    const slowReq = useAppStore
+      .getState()
+      .selectSetupAxis({ language: 'zh', track: 'workplace', band: 'HSK 3' });
+    const fastReq = useAppStore
+      .getState()
+      .selectSetupAxis({ language: 'en', track: 'everyday', band: 'B2' });
+
+    await fastReq;
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('en');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('everyday');
+
+    resolveSlowZh([makeScenario('zh-wp-slow', 'zh', 'workplace')]);
+    await slowReq;
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('en');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('everyday');
+  });
 });

@@ -235,6 +235,26 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
     }
 
     if (url.includes(':generateContent')) {
+      const modelMatch = /\/models\/([^/:]+):generateContent/.exec(url);
+      const requestedModel = modelMatch?.[1] ?? '';
+      if (
+        requestedModel === 'gemini-4-live' ||
+        requestedModel === 'gemini-4-live-translate' ||
+        requestedModel === 'gemini-3.8-live'
+      ) {
+        await route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 404,
+              message: `models/${requestedModel} only supports bidiGenerateContent, not generateContent.`,
+            },
+          }),
+        });
+        return;
+      }
+
       const body = request.postDataJSON() as Record<string, unknown> | null;
       const genConfig = (body?.generationConfig ?? {}) as Record<string, unknown>;
       const schema = (genConfig.responseSchema ?? {}) as Record<string, unknown>;
@@ -635,7 +655,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
         }),
     );
     await expect(page.getByText('Gợi ý có sẵn')).toBeVisible();
-    expect(hintElapsedMs).toBeLessThan(100);
+    expect(hintElapsedMs).toBeLessThan(50);
     expect(rest.getLookupRequestCount()).toBe(lookupCountBeforeHint);
 
     // TC-16: Slow Mode 0.85x toggle & Slow Repeat (R) sends clientContent
@@ -886,6 +906,29 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(
       page.getByRole('cell', { name: 'Panel: Voice AI in Everyday Apps' }),
     ).toBeVisible();
+
+    // End Q8 -> verify Q11 Opinion (45s prep -> skip -> 60s speak)
+    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await page.getByRole('button', { name: 'Xác nhận chấm phần đã làm' }).click();
+    await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
+    await page.getByRole('button', { name: 'Về trang chủ' }).click();
+
+    await page.getByLabel('Chủ đề').selectOption('exam');
+    await page.getByLabel('Phần thi TOEIC').selectOption('opinion');
+    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+
+    const wsOpinion = await wsMock.waitForSession(2);
+    wsOpinion.sendJson({ setupComplete: {} });
+    await expect(page.getByText('Đang đọc đề...')).toBeVisible();
+    wsOpinion.sendJson({ serverContent: { turnComplete: true } });
+
+    await expect(page.getByText('Chuẩn bị', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('exam-countdown-timer')).toHaveText('00:45');
+    await expect(page.locator('#scratchpad-q-11')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Bỏ qua chuẩn bị' }).click();
+    await expect(page.getByText('Đang trả lời')).toBeVisible();
+    await expect(page.getByTestId('exam-countdown-timer')).toHaveText('01:00');
   });
 
   test('TC-19, 20, 34, 40: Empty debrief, 429 fallback + audio retry, safe Backup export, and scrubbed Diagnostics export', async ({

@@ -58,4 +58,4 @@
 
 ---
 
-> **Trạng thái hiện tại**: Toàn bộ tài liệu tổng quan, đặc tả chính thức và ADR đã được chuẩn hóa (`Docs-Only`). Chưa scaffold code sản phẩm cho đến khi bạn duyệt tài liệu và chốt bắt đầu `M0 Technical Spike` hoặc `M1`.
+> **Trạng thái hiện tại**: **Phase 1 (M1) — Web/PWA + D1 Sync Gate Review** (đã hoàn thành triển khai đầy đủ Web/PWA, Cloudflare Pages Functions + D1 Cloud Sync, kiểm thử tự động Vitest + Playwright E2E và cổng bundle `< 180 KiB` gzip-9).

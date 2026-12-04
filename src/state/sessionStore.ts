@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { AiTurnAudioCache } from '../core/audio/AiTurnAudioCache';
 import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
+import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
 import { LiveWsClient, type LiveSetupOptions, type LiveWsLike } from '../core/gemini/LiveWsClient';
 import { createModeStrategy } from '../core/gemini/ModeStrategy';
 import { compileLiveSystemInstruction } from '../core/gemini/PromptBuilder';
+import type { TurnAudioInput } from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
@@ -83,6 +85,76 @@ function createDeps(set: StoreSet, get: StoreGet): SessionRuntimeDeps {
   };
 }
 
+async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  if (typeof FileReader !== 'undefined') {
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to read Blob as ArrayBuffer'));
+        }
+      };
+      reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
+      reader.readAsArrayBuffer(blob);
+    });
+    return new Uint8Array(buffer);
+  }
+  return new Uint8Array(await new Response(blob).arrayBuffer());
+}
+
+async function hydratePendingTurnClipsFromBlobs(
+  session: SessionRecord,
+  blobsByTurnId: Record<string, TurnAudioBlob>,
+  examPack: ExamPack | null,
+  isStale: () => boolean,
+): Promise<TurnAudioInput[]> {
+  const partByQNum = new Map<number, string>();
+  if (examPack) {
+    for (const q of examPack.questions) {
+      partByQNum.set(q.qNum, q.partId);
+    }
+  }
+
+  const hydrated: TurnAudioInput[] = [];
+  for (const turn of session.turns) {
+    if (turn.speaker !== 'user') {
+      continue;
+    }
+    const blobRecord = blobsByTurnId[turn.id];
+    if (!blobRecord) {
+      continue;
+    }
+    try {
+      const wavBytes = await readBlobBytes(blobRecord.blob);
+      if (isStale()) {
+        return [];
+      }
+      const pcm16k = decodeWavPcm16(wavBytes);
+      if (pcm16k.length === 0) {
+        continue;
+      }
+      const partId =
+        turn.examQuestionNum !== undefined ? partByQNum.get(turn.examQuestionNum) : undefined;
+      hydrated.push({
+        turnId: turn.id,
+        pcm16k,
+        ...(partId ? { partId } : {}),
+      });
+    } catch {
+      if (isStale()) {
+        return [];
+      }
+      // Skip unreadable blob cleanly
+    }
+  }
+  return hydrated;
+}
+
 /**
  * Zustand store implementing the complete `DOC-03` §3 session state machine,
  * Gemini Live WebSocket orchestration, TOEIC Exam Sim runner, and Debrief persistence.
@@ -143,9 +215,6 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
 
-    // Must run synchronously in user-gesture turn before any await (iOS Safari autoplay rule)
-    const initAudioPromise = adapters.audio.initOnUserGesture();
-
     const language = params.language ?? appState.settings.preferredLanguage;
     const track = params.track ?? appState.settings.preferredTrack;
     const targetBand = params.targetBand ?? appState.settings.preferredBand;
@@ -175,226 +244,240 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
 
     try {
-      await initAudioPromise;
+      // Must run synchronously in user-gesture turn before any await (iOS Safari autoplay rule)
+      const initAudioPromise = adapters.audio.initOnUserGesture();
+
+      try {
+        await initAudioPromise;
+      } catch (err) {
+        throw toSessionAppError(err, 'LL-AUD-304');
+      }
+
+      if (seq !== activeRuntimeSeq) {
+        return;
+      }
+
+      let activeKeyResult: Awaited<ReturnType<typeof adapters.keyStorage.getActiveKey>>;
+      try {
+        activeKeyResult = await adapters.keyStorage.getActiveKey();
+      } catch (err) {
+        throw toSessionAppError(err, 'LL-AUTH-103');
+      }
+
+      if (seq !== activeRuntimeSeq) {
+        return;
+      }
+      if (!activeKeyResult || !activeKeyResult.rawApiKey.trim()) {
+        const err = createAppError('LL-AUTH-101');
+        transitionSessionState(
+          set,
+          get,
+          nowFn,
+          'ErrorFallback',
+          { error: err },
+          { errorCode: err.code },
+        );
+        return;
+      }
+
+      const strategy = createModeStrategy(mode);
+      const profile = appState.languageRegistry.getProfile(language);
+      const modePatch = strategy.buildSetupPatch({ targetBcp47: profile?.bcp47 });
+      const liveModelId =
+        (mode === 'interpret'
+          ? appState.settings.translateModelId || appState.settings.liveModelId
+          : appState.settings.liveModelId) ||
+        activeKeyResult.profile.discoveredLiveModels[0] ||
+        '';
+
+      if (!liveModelId.trim()) {
+        const err = createAppError('LL-NET-207');
+        transitionSessionState(
+          set,
+          get,
+          nowFn,
+          'ErrorFallback',
+          { error: err },
+          { errorCode: err.code },
+        );
+        return;
+      }
+
+      const injectedMistakes = selectTopInjectedMistakes(appState.mistakes, language, 2);
+      const systemInstruction = compileLiveSystemInstruction({
+        language,
+        track,
+        targetBand,
+        mode,
+        ...(activeScenario ? { scenario: activeScenario } : {}),
+        ...(examPack ? { examPack } : {}),
+        injectedMistakes,
+        ...(params.customPersona ? { customPersona: params.customPersona } : {}),
+      });
+
+      const micMode = appState.settings.micMode;
+      const disableAutoVad =
+        mode === 'exam_sim' || micMode === 'push_to_talk' || Boolean(modePatch.disableAutoVad);
+      const voiceName = appState.settings.voiceByLanguage[language] || profile?.defaultVoiceName;
+      const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
+
+      const setupOpts: LiveSetupOptions = {
+        apiKey: activeKeyResult.rawApiKey,
+        modelId: liveModelId,
+        systemInstruction,
+        ...(voiceName ? { voiceName } : {}),
+        ...(profile?.bcp47 ? { inputLanguageCodes: [profile.bcp47] } : {}),
+        disableAutoVad,
+        vadSilenceMs: appState.settings.vadSilenceMs,
+        tpmLimit,
+        allowClientContent: strategy.allowClientContent,
+      };
+
+      const wsFactory = params.wsFactory ?? defaultWebSocketFactory;
+      const restClient = params.restClient ?? appState.restClient;
+      const wsClient = new LiveWsClient(wsFactory);
+      const startedAtMs = nowFn();
+
+      const nextRuntime: SessionRuntime = {
+        seq,
+        sessionId: generateSessionId(startedAtMs),
+        startedAtMs,
+        nowFn,
+        adapters,
+        wsFactory,
+        restClient,
+        wsClient,
+        strategy,
+        setupOpts,
+        liveModelId,
+        examPack,
+        examPartFilter,
+        injectedMistakes,
+        turnRecorder: new TurnWavRecorder(),
+        activeSpeakingCalc: new ActiveSpeakingCalculator(),
+        aiCache: new AiTurnAudioCache(),
+        examScorerRegistry: new ExamScorerRegistry(),
+        turnSeq: 0,
+        activeUserTurn: null,
+        activeAiStartedAtMs: null,
+        aiTurnActive: false,
+        aiAudioLock: false,
+        ignoreInterruptedTurn: false,
+        pendingTurnComplete: false,
+        replayingAi: false,
+        captureActive: false,
+        intentionalDisconnect: false,
+        intentionalReconnectClose: false,
+        reconnectAttempts: 0,
+        isEnding: false,
+        lastStartParams: params,
+        silenceNudgeTimer: null,
+        vadSilenceTimer: null,
+        drainTimer: null,
+        examTimer: null,
+        unsubscribers: [],
+      };
+      runtime = nextRuntime;
+
+      adapters.audio.setPlaybackRate(appState.settings.slowModeRate);
+      adapters.audio.setMicGate(false);
+
+      if (language === 'zh') {
+        void appState.languageRegistry.getPhonetics('zh', '你好').catch(() => undefined);
+      }
+
+      transitionSessionState(set, get, nowFn, 'Connecting', {
+        readySubState: mode === 'exam_sim' ? 'ReadingPrompt' : 'Listening',
+        turns: [],
+        interimUserText: '',
+        aiDraftText: '',
+        rmsEnergy: 0,
+        activeSpeakingSec: 0,
+        tpmTokens: 0,
+        tpmLimit,
+        tpmWarning: false,
+        isMicPaused: false,
+        isPttPressed: false,
+        micMode,
+        a11yTapToTogglePtt: appState.settings.a11yTapToTogglePtt,
+        slowModeRate: appState.settings.slowModeRate,
+        transcriptLevel: appState.settings.transcriptLevel,
+        resumptionHandle: null,
+        activeSessionRecord: null,
+        pendingTurnClips: [],
+        savedTurnAudioBlobs: [],
+        turnAudioBlobsById: {},
+        emptySession: false,
+        examState,
+        activeScenario,
+        activeLanguage: language,
+        activeTrack: track,
+        activeMode: mode,
+        activeTargetBand: targetBand,
+        error: null,
+        canReplayAiTurn: false,
+      });
+
+      const deps = createDeps(set, get);
+      nextRuntime.unsubscribers.push(
+        wsClient.onEvent((ev) => handleLiveWsEvent(deps, nextRuntime, ev)),
+        adapters.audio.onPlaybackDrained(() => {
+          if (nextRuntime.seq !== activeRuntimeSeq) {
+            return;
+          }
+          if (nextRuntime.replayingAi) {
+            nextRuntime.replayingAi = false;
+            syncMicGate(get, nextRuntime);
+          }
+          if (!nextRuntime.pendingTurnComplete) {
+            return;
+          }
+          nextRuntime.pendingTurnComplete = false;
+          scheduleDrainTransition(deps, nextRuntime);
+        }),
+        adapters.audio.onInterruption(() => {
+          if (nextRuntime.seq !== activeRuntimeSeq) {
+            return;
+          }
+          nextRuntime.adapters.audio.flushPlayback();
+          nextRuntime.aiAudioLock = false;
+          recordDiagnostic(set, nowFn, {
+            fromState: get().sessionState,
+            toState: get().sessionState,
+            errorCode: 'LL-AUD-306',
+          });
+        }),
+        adapters.audio.onError((audioErr) => {
+          if (nextRuntime.seq !== activeRuntimeSeq) {
+            return;
+          }
+          recordDiagnostic(set, nowFn, {
+            fromState: get().sessionState,
+            toState: get().sessionState,
+            errorCode: audioErr.code,
+          });
+          set(() => ({ error: audioErr }));
+        }),
+      );
+
+      transitionSessionState(set, get, nowFn, 'SetupPending');
+      wsClient.connect(setupOpts);
     } catch (err) {
       if (seq !== activeRuntimeSeq) {
         return;
       }
-      const appErr = toSessionAppError(err, 'LL-AUD-304');
+      teardownRuntime(runtime);
+      runtime = null;
+      const appErr = toSessionAppError(err, 'LL-NET-202');
       transitionSessionState(
         set,
         get,
         nowFn,
         'ErrorFallback',
-        { error: appErr },
+        { error: appErr, isPttPressed: false },
         { errorCode: appErr.code },
       );
-      return;
     }
-
-    if (seq !== activeRuntimeSeq) {
-      return;
-    }
-
-    const activeKeyResult = await adapters.keyStorage.getActiveKey();
-    if (seq !== activeRuntimeSeq) {
-      return;
-    }
-    if (!activeKeyResult || !activeKeyResult.rawApiKey.trim()) {
-      const err = createAppError('LL-AUTH-101');
-      transitionSessionState(
-        set,
-        get,
-        nowFn,
-        'ErrorFallback',
-        { error: err },
-        { errorCode: err.code },
-      );
-      return;
-    }
-
-    const strategy = createModeStrategy(mode);
-    const profile = appState.languageRegistry.getProfile(language);
-    const modePatch = strategy.buildSetupPatch({ targetBcp47: profile?.bcp47 });
-    const liveModelId =
-      (mode === 'interpret'
-        ? appState.settings.translateModelId || appState.settings.liveModelId
-        : appState.settings.liveModelId) ||
-      activeKeyResult.profile.discoveredLiveModels[0] ||
-      '';
-
-    if (!liveModelId.trim()) {
-      const err = createAppError('LL-NET-207');
-      transitionSessionState(
-        set,
-        get,
-        nowFn,
-        'ErrorFallback',
-        { error: err },
-        { errorCode: err.code },
-      );
-      return;
-    }
-
-    const injectedMistakes = selectTopInjectedMistakes(appState.mistakes, language, 2);
-    const systemInstruction = compileLiveSystemInstruction({
-      language,
-      track,
-      targetBand,
-      mode,
-      ...(activeScenario ? { scenario: activeScenario } : {}),
-      ...(examPack ? { examPack } : {}),
-      injectedMistakes,
-      ...(params.customPersona ? { customPersona: params.customPersona } : {}),
-    });
-
-    const micMode = appState.settings.micMode;
-    const disableAutoVad =
-      mode === 'exam_sim' || micMode === 'push_to_talk' || Boolean(modePatch.disableAutoVad);
-    const voiceName = appState.settings.voiceByLanguage[language] || profile?.defaultVoiceName;
-    const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
-
-    const setupOpts: LiveSetupOptions = {
-      apiKey: activeKeyResult.rawApiKey,
-      modelId: liveModelId,
-      systemInstruction,
-      ...(voiceName ? { voiceName } : {}),
-      ...(profile?.bcp47 ? { inputLanguageCodes: [profile.bcp47] } : {}),
-      disableAutoVad,
-      vadSilenceMs: appState.settings.vadSilenceMs,
-      tpmLimit,
-      allowClientContent: strategy.allowClientContent,
-    };
-
-    const wsFactory = params.wsFactory ?? defaultWebSocketFactory;
-    const restClient = params.restClient ?? appState.restClient;
-    const wsClient = new LiveWsClient(wsFactory);
-    const startedAtMs = nowFn();
-
-    const nextRuntime: SessionRuntime = {
-      seq,
-      sessionId: generateSessionId(startedAtMs),
-      startedAtMs,
-      nowFn,
-      adapters,
-      wsFactory,
-      restClient,
-      wsClient,
-      strategy,
-      setupOpts,
-      liveModelId,
-      examPack,
-      examPartFilter,
-      injectedMistakes,
-      turnRecorder: new TurnWavRecorder(),
-      activeSpeakingCalc: new ActiveSpeakingCalculator(),
-      aiCache: new AiTurnAudioCache(),
-      examScorerRegistry: new ExamScorerRegistry(),
-      turnSeq: 0,
-      activeUserTurn: null,
-      activeAiStartedAtMs: null,
-      aiTurnActive: false,
-      aiAudioLock: false,
-      ignoreInterruptedTurn: false,
-      pendingTurnComplete: false,
-      replayingAi: false,
-      captureActive: false,
-      intentionalDisconnect: false,
-      intentionalReconnectClose: false,
-      reconnectAttempts: 0,
-      isEnding: false,
-      lastStartParams: params,
-      silenceNudgeTimer: null,
-      vadSilenceTimer: null,
-      drainTimer: null,
-      examTimer: null,
-      unsubscribers: [],
-    };
-    runtime = nextRuntime;
-
-    adapters.audio.setPlaybackRate(appState.settings.slowModeRate);
-    adapters.audio.setMicGate(false);
-
-    if (language === 'zh') {
-      void appState.languageRegistry.getPhonetics('zh', '你好').catch(() => undefined);
-    }
-
-    transitionSessionState(set, get, nowFn, 'Connecting', {
-      readySubState: mode === 'exam_sim' ? 'ReadingPrompt' : 'Listening',
-      turns: [],
-      interimUserText: '',
-      aiDraftText: '',
-      rmsEnergy: 0,
-      activeSpeakingSec: 0,
-      tpmTokens: 0,
-      tpmLimit,
-      tpmWarning: false,
-      isMicPaused: false,
-      isPttPressed: false,
-      micMode,
-      a11yTapToTogglePtt: appState.settings.a11yTapToTogglePtt,
-      slowModeRate: appState.settings.slowModeRate,
-      transcriptLevel: appState.settings.transcriptLevel,
-      resumptionHandle: null,
-      activeSessionRecord: null,
-      pendingTurnClips: [],
-      savedTurnAudioBlobs: [],
-      turnAudioBlobsById: {},
-      emptySession: false,
-      examState,
-      activeScenario,
-      activeLanguage: language,
-      activeTrack: track,
-      activeMode: mode,
-      activeTargetBand: targetBand,
-      error: null,
-      canReplayAiTurn: false,
-    });
-
-    const deps = createDeps(set, get);
-    nextRuntime.unsubscribers.push(
-      wsClient.onEvent((ev) => handleLiveWsEvent(deps, nextRuntime, ev)),
-      adapters.audio.onPlaybackDrained(() => {
-        if (nextRuntime.seq !== activeRuntimeSeq) {
-          return;
-        }
-        if (nextRuntime.replayingAi) {
-          nextRuntime.replayingAi = false;
-          syncMicGate(get, nextRuntime);
-        }
-        if (!nextRuntime.pendingTurnComplete) {
-          return;
-        }
-        nextRuntime.pendingTurnComplete = false;
-        scheduleDrainTransition(deps, nextRuntime);
-      }),
-      adapters.audio.onInterruption(() => {
-        if (nextRuntime.seq !== activeRuntimeSeq) {
-          return;
-        }
-        nextRuntime.adapters.audio.flushPlayback();
-        nextRuntime.aiAudioLock = false;
-        recordDiagnostic(set, nowFn, {
-          fromState: get().sessionState,
-          toState: get().sessionState,
-          errorCode: 'LL-AUD-306',
-        });
-      }),
-      adapters.audio.onError((audioErr) => {
-        if (nextRuntime.seq !== activeRuntimeSeq) {
-          return;
-        }
-        recordDiagnostic(set, nowFn, {
-          fromState: get().sessionState,
-          toState: get().sessionState,
-          errorCode: audioErr.code,
-        });
-        set(() => ({ error: audioErr }));
-      }),
-    );
-
-    transitionSessionState(set, get, nowFn, 'SetupPending');
-    wsClient.connect(setupOpts);
   },
 
   async endSession() {
@@ -432,6 +515,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
     rt.unsubscribers = [];
     rt.wsClient.disconnect();
+    rt.replayingAi = false;
     rt.adapters.audio.flushPlayback();
     if (rt.captureActive) {
       rt.captureActive = false;
@@ -496,23 +580,39 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const baseSession = state.activeSessionRecord;
     const appState = useAppStore.getState();
     const adapters = runtime?.adapters ?? appState.adapters;
-    if (
-      !baseSession ||
-      !adapters ||
-      state.pendingTurnClips.length === 0 ||
-      state.sessionState === 'Evaluating'
-    ) {
+    if (!baseSession || !adapters || state.sessionState === 'Evaluating') {
       return;
     }
 
     const seqAtStart = activeRuntimeSeq;
+    const examPack = runtime?.examPack ?? appState.examPacksById[baseSession.scenarioId] ?? null;
+
+    let pendingClips = state.pendingTurnClips;
+    if (pendingClips.length === 0 && baseSession.evaluationMode === 'text_fallback') {
+      pendingClips = await hydratePendingTurnClipsFromBlobs(
+        baseSession,
+        state.turnAudioBlobsById,
+        examPack,
+        () => seqAtStart !== activeRuntimeSeq,
+      );
+      if (seqAtStart !== activeRuntimeSeq) {
+        return;
+      }
+      if (pendingClips.length > 0) {
+        set(() => ({ pendingTurnClips: pendingClips }));
+      }
+    }
+
+    if (pendingClips.length === 0) {
+      return;
+    }
+
     const nowFn = runtime?.nowFn ?? (() => Date.now());
     const restClient = runtime?.restClient ?? appState.restClient;
     const examScorerRegistry = runtime?.examScorerRegistry ?? new ExamScorerRegistry();
     const injectedMistakes =
       runtime?.injectedMistakes ??
       appState.mistakes.filter((m) => baseSession.injectedMistakeIds.includes(m.id));
-    const examPack = runtime?.examPack ?? appState.examPacksById[baseSession.scenarioId] ?? null;
     const isPartialExam = resolveIsPartialExam({
       examType: baseSession.examType,
       examPartFilter: baseSession.examPartFilter ?? runtime?.examPartFilter,
@@ -530,7 +630,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       restClient,
       examScorerRegistry,
       baseSession,
-      pendingClips: state.pendingTurnClips,
+      pendingClips,
       wavBlobsToPersist: [],
       injectedMistakes,
       nowFn,
@@ -601,6 +701,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const nextPaused = !state.isMicPaused;
     if (nextPaused) {
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+      if (rt.replayingAi) {
+        rt.replayingAi = false;
+        rt.adapters.audio.flushPlayback();
+      }
       rt.adapters.audio.setMicGate(false);
       rt.wsClient.sendAudioStreamEnd();
       finalizeActiveUserTurn(createDeps(set, get), rt);
@@ -660,6 +764,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     rt.adapters.audio.setPlaybackRate(state.slowModeRate);
     for (const chunk of chunks) {
       rt.adapters.audio.enqueuePlaybackPcm24k(chunk);
+    }
+    if (!rt.adapters.audio.isPlaying()) {
+      rt.replayingAi = false;
+      syncMicGate(get, rt);
     }
   },
 
@@ -796,6 +904,22 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
 
+    const appState = useAppStore.getState();
+    const examPack = appState.examPacksById[session.scenarioId] ?? null;
+    const hydratedClips =
+      session.evaluationMode === 'text_fallback'
+        ? await hydratePendingTurnClipsFromBlobs(
+            session,
+            blobsByTurnId,
+            examPack,
+            () => seqAtStart !== activeRuntimeSeq,
+          )
+        : [];
+
+    if (seqAtStart !== activeRuntimeSeq) {
+      return;
+    }
+
     const hasUserTurns = session.turns.some(
       (t) => t.speaker === 'user' && (t.text.trim().length > 0 || t.hasAudioClip),
     );
@@ -805,6 +929,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       sessionState: 'Debrief',
       activeSessionRecord: session,
       turns: session.turns,
+      pendingTurnClips: hydratedClips,
       savedTurnAudioBlobs: savedBlobs,
       turnAudioBlobsById: blobsByTurnId,
       emptySession: !hasUserTurns,
@@ -836,5 +961,5 @@ export function resetSessionStoreForTesting(): void {
   teardownRuntime(runtime);
   runtime = null;
   activeRuntimeSeq += 1;
-  useSessionStore.setState(buildInitialSessionState());
+  useSessionStore.setState(useSessionStore.getInitialState());
 }

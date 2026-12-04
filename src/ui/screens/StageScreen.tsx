@@ -22,11 +22,15 @@ function formatClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+export interface StageScreenProps {
+  isKeyVaultOpen?: boolean;
+}
+
 /**
  * Screen 3: Live Speaking & TOEIC Exam Sim Stage (`SPEC-UX-01` §3, `DOC-03` §2.1–§2.2).
  * Responsive desktop 2-column split and mobile `.thumb-zone-safe` bottom control bar.
  */
-export function StageScreen() {
+export function StageScreen({ isKeyVaultOpen = false }: StageScreenProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const activeTrack = useSessionStore((s) => s.activeTrack);
@@ -76,6 +80,9 @@ export function StageScreen() {
   }, [isExamIncomplete, endSession]);
 
   const handleCloseActiveModal = useCallback(() => {
+    if (isKeyVaultOpen) {
+      return;
+    }
     if (lookupTarget) {
       setLookupTarget(null);
       return;
@@ -87,7 +94,7 @@ export function StageScreen() {
     if (isHintOpen) {
       setIsHintOpen(false);
     }
-  }, [lookupTarget, isConfirmEndOpen, isHintOpen]);
+  }, [isKeyVaultOpen, lookupTarget, isConfirmEndOpen, isHintOpen]);
 
   const handleToggleHint = useCallback(() => {
     setIsHintOpen((prev) => !prev);
@@ -95,7 +102,7 @@ export function StageScreen() {
 
   useStageShortcuts({
     enabled: true,
-    hasBlockingDialog: Boolean(lookupTarget) || isConfirmEndOpen,
+    hasBlockingDialog: Boolean(lookupTarget) || isConfirmEndOpen || isKeyVaultOpen,
     isHintOpen,
     onToggleHint: handleToggleHint,
     onCloseActiveModal: handleCloseActiveModal,

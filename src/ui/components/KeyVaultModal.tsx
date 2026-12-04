@@ -1,7 +1,8 @@
 import { AlertCircle, CheckCircle2, KeyRound, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatUiError } from '../utils/formatUiError';
 
 export interface KeyVaultModalProps {
@@ -40,6 +41,14 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useDialogFocus({
+    isOpen,
+    dialogRef,
+    initialFocusRef: closeButtonRef,
+  });
 
   useEffect(() => {
     if (!isOpen) {
@@ -154,10 +163,12 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="key-vault-modal-title"
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl focus:outline-none"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2.5">
@@ -170,6 +181,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
             </h2>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             aria-label={t('components.keyVaultModal.close')}
             onClick={onClose}

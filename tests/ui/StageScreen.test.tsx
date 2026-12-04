@@ -28,6 +28,7 @@ import { TranscriptPane } from '../../src/ui/components/TranscriptPane';
 import { WaveformStage } from '../../src/ui/components/WaveformStage';
 import { WordLookupModal } from '../../src/ui/components/WordLookupModal';
 import { StageScreen } from '../../src/ui/screens/StageScreen';
+import { App } from '../../src/App';
 
 function makeEnScenario(): ScenarioPack {
   return {
@@ -1643,6 +1644,142 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         </div>,
       );
       expect(document.activeElement).toBe(triggerConfirm);
+    });
+
+    it('never passes bidiGenerateContent-only translateModelId (e.g. gemini-4-live-translate) to REST WordLookupModal', async () => {
+      const evaluateJson = vi.fn(async () => ({
+        phrase: 'cappuccino',
+        phonetics: '/ˌkæpəˈtʃiːnoʊ/',
+        meaningVi: 'cà phê cappuccino',
+        example: 'One cappuccino, please.',
+      }));
+      const baseAdapters = makeStubAdapters();
+      vi.mocked(baseAdapters.keyStorage.getActiveKey).mockResolvedValue({
+        profile: {
+          id: 'key-1',
+          label: 'Live Key',
+          apiKey: '',
+          isActive: true,
+          discoveredLiveModels: ['gemini-3.8-live', 'gemini-4-live-translate'],
+          discoveredEvalModels: ['gemini-3.6-flash'],
+          updatedAt: 1,
+        },
+        rawApiKey: 'AIzaSyTEST_MOCK_KEY_STAGE',
+      });
+      useAppStore.setState({
+        adapters: baseAdapters,
+        settings: {
+          ...useAppStore.getState().settings,
+          translateModelId: 'gemini-4-live-translate',
+          evaluatorModelId: '',
+        },
+        restClient: { evaluateJson } as unknown as GeminiRestClient,
+      });
+
+      render(
+        <WordLookupModal
+          isOpen={true}
+          phrase="cappuccino"
+          contextSentence="Would you like a cappuccino?"
+          onClose={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('cà phê cappuccino')).toBeInTheDocument();
+      });
+      expect(evaluateJson).toHaveBeenCalledWith(
+        expect.objectContaining({
+          modelId: 'gemini-3.6-flash',
+        }),
+      );
+    });
+
+    it('blocks Stage shortcuts and traps focus inside KeyVaultModal when opened from Stage header without triggering ConfirmEndExamModal on Esc', async () => {
+      const setPttPressed = vi.fn();
+      const requestSlowRepeat = vi.fn();
+      const cycleTranscriptLevel = vi.fn(async () => undefined);
+      const endSession = vi.fn(async () => undefined);
+      const exam = makeToeicExamPack();
+
+      useAppStore.setState({
+        bootstrapped: true,
+        activeScreen: 'stage',
+      });
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        readySubState: 'ExamPrep',
+        activeMode: 'exam_sim',
+        micMode: 'push_to_talk',
+        examState: {
+          examId: exam.id,
+          titleVi: exam.titleVi,
+          questions: exam.questions,
+          questionIndex: 0,
+          phase: 'prep',
+          remainingSec: 20,
+          scratchpadByQNum: {},
+          announcementText: '',
+        },
+        setPttPressed,
+        requestSlowRepeat,
+        cycleTranscriptLevel,
+        endSession,
+      });
+
+      render(<App />);
+
+      const vaultTrigger = screen.getByRole('button', { name: /Key Vault/i });
+      vaultTrigger.focus();
+      fireEvent.click(vaultTrigger);
+
+      const vaultDialog = await screen.findByRole('dialog');
+      expect(vaultDialog).toBeInTheDocument();
+      expect(vaultDialog.contains(document.activeElement)).toBe(true);
+
+      // Focus trap inside KeyVaultModal
+      const focusableClose = within(vaultDialog).getByRole('button', { name: /Đóng/i });
+      focusableClose.focus();
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+      expect(vaultDialog.contains(document.activeElement)).toBe(true);
+
+      // Stage shortcuts must be suppressed while KeyVaultModal is open
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      fireEvent.keyDown(window, { key: 'h' });
+      fireEvent.keyDown(window, { key: 'r' });
+      fireEvent.keyDown(window, { key: 't' });
+      expect(setPttPressed).not.toHaveBeenCalled();
+      expect(requestSlowRepeat).not.toHaveBeenCalled();
+      expect(cycleTranscriptLevel).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Mention hot or iced/i)).not.toBeInTheDocument();
+
+      // Escape closes KeyVaultModal only, must NOT open ConfirmEndExamModal or endSession
+      fireEvent.keyDown(window, { key: 'Escape' });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(endSession).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(vaultTrigger);
+    });
+
+    it('resets Warmup sessionState back to Idle when navigating via top nav so PwaUpdateBanner is not suppressed (BR-31)', async () => {
+      useAppStore.setState({
+        bootstrapped: true,
+        activeScreen: 'warmup',
+        pwaUpdateAvailable: true,
+      });
+      useSessionStore.setState({
+        sessionState: 'Warmup',
+      });
+
+      render(<App />);
+      expect(screen.queryByText(/Đã có bản cập nhật mới/i)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trang chủ' }));
+      expect(useSessionStore.getState().sessionState).toBe('Idle');
+      await waitFor(() => {
+        expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
+      });
     });
   });
 });

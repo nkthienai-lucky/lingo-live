@@ -88,22 +88,28 @@ export function enterExamSpeakPhase(
   rt: SessionRuntime,
   question: ExamQuestionItem,
   preserveZeroAnnouncement = false,
+  resumeRemainingSec?: number,
 ): void {
   if (rt.seq !== deps.getActiveSeq()) {
     return;
   }
   clearExamTimer(rt);
 
+  const initialSec = resumeRemainingSec ?? question.speakSeconds;
   deps.set((prev) => ({
     examState: prev.examState
       ? {
           ...prev.examState,
           phase: 'speak',
-          remainingSec: question.speakSeconds,
-          announcementText: resolvePhaseTransitionAnnouncement(
-            prev.examState.announcementText,
-            preserveZeroAnnouncement,
-          ),
+          remainingSec: initialSec,
+          ...(resumeRemainingSec === undefined
+            ? {
+                announcementText: resolvePhaseTransitionAnnouncement(
+                  prev.examState.announcementText,
+                  preserveZeroAnnouncement,
+                ),
+              }
+            : {}),
         }
       : null,
   }));
@@ -162,6 +168,7 @@ export function startExamCountdownPhase(
   phase: 'info' | 'prep',
   seconds: number,
   preserveZeroAnnouncement = false,
+  isResume = false,
 ): void {
   if (rt.seq !== deps.getActiveSeq()) {
     return;
@@ -175,10 +182,14 @@ export function startExamCountdownPhase(
           ...prev.examState,
           phase,
           remainingSec: seconds,
-          announcementText: resolvePhaseTransitionAnnouncement(
-            prev.examState.announcementText,
-            preserveZeroAnnouncement,
-          ),
+          ...(isResume
+            ? {}
+            : {
+                announcementText: resolvePhaseTransitionAnnouncement(
+                  prev.examState.announcementText,
+                  preserveZeroAnnouncement,
+                ),
+              }),
         }
       : null,
   }));
@@ -217,6 +228,58 @@ export function startExamCountdownPhase(
       }
     }
   }, 1_000);
+}
+
+/** Resumes Exam Sim timers/prompt flow after a WebSocket reconnect (`setup_complete`). */
+export function resumeExamAfterReconnect(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  const state = deps.get();
+  if (state.sessionState !== 'Ready' || state.activeMode !== 'exam_sim' || !state.examState) {
+    return;
+  }
+  const { examState } = state;
+  const question = examState.questions[examState.questionIndex];
+  if (!question) {
+    void deps.endSession();
+    return;
+  }
+
+  if (examState.phase === 'reading') {
+    void startExamQuestion(deps, rt, examState.questionIndex);
+    return;
+  }
+
+  if (examState.phase === 'info' || examState.phase === 'prep') {
+    if (examState.remainingSec <= 0) {
+      if (examState.phase === 'info' && question.prepSeconds > 0) {
+        startExamCountdownPhase(deps, rt, question, 'prep', question.prepSeconds, true);
+      } else {
+        enterExamSpeakPhase(deps, rt, question, true);
+      }
+      return;
+    }
+    startExamCountdownPhase(
+      deps,
+      rt,
+      question,
+      examState.phase,
+      examState.remainingSec,
+      false,
+      true,
+    );
+    return;
+  }
+
+  if (examState.remainingSec <= 0) {
+    const nextIndex = examState.questionIndex + 1;
+    if (nextIndex < examState.questions.length) {
+      void startExamQuestion(deps, rt, nextIndex, true);
+    } else {
+      void deps.endSession();
+    }
+    return;
+  }
+
+  enterExamSpeakPhase(deps, rt, question, false, examState.remainingSec);
 }
 
 /** Advances from `ReadingPrompt` to `info`, `prep`, or `speak` once prompt playback drains. */

@@ -139,11 +139,12 @@ export interface AppStoreState {
   exportDiagnostics: (events: DiagnosticEvent[]) => DiagnosticsExportResult;
   saveSyncToken: (token: string) => Promise<void>;
   clearSyncToken: () => Promise<void>;
-  testCloudSync: () => Promise<{ ok: boolean; serverTime?: number }>;
+  testCloudSync: () => Promise<{ ok: boolean; serverTime?: number; errorCode?: LingoErrorCode }>;
   runCloudSync: (passphrase?: string) => Promise<CloudSyncResult>;
 }
 
 const DEFAULT_EXAM_ID = 'toeic-speaking-01';
+let axisSelectionSeq = 0;
 
 function createDefaultSettings(): AppSettings {
   return {
@@ -176,7 +177,9 @@ function detectIsSecureContext(): boolean {
 
 function detectDefaultAppVersion(): string {
   const sha = import.meta.env?.VITE_APP_COMMIT_SHA;
-  return typeof sha === 'string' && sha.trim().length > 0 ? sha.trim() : '0.1.0';
+  const shortSha =
+    typeof sha === 'string' && sha.trim().length > 0 ? sha.trim().slice(0, 7) : 'dev';
+  return `0.1.0 (${shortSha})`;
 }
 
 function generateId(prefix: string): string {
@@ -561,6 +564,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   async selectSetupAxis(patch) {
+    const requestSeq = ++axisSelectionSeq;
     const state = get();
     const clamped = clampLanguageAxis(
       state.languageRegistry,
@@ -576,38 +580,49 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     try {
       if (!manifest) {
         manifest = await state.packLoader.loadManifest();
+        if (requestSeq !== axisSelectionSeq) {
+          return;
+        }
       }
+      const latestBeforeLoad = get();
       const loaded = await loadPacksForAxis({
         manifest,
-        packLoader: state.packLoader,
-        scenariosByKey: state.scenariosByKey,
-        examPacksById: state.examPacksById,
-        customScenarios: state.customScenarios,
+        packLoader: latestBeforeLoad.packLoader,
+        scenariosByKey: latestBeforeLoad.scenariosByKey,
+        examPacksById: latestBeforeLoad.examPacksById,
+        customScenarios: latestBeforeLoad.customScenarios,
         language: clamped.language,
         track: clamped.track,
         requestedScenarioId:
-          patch.scenarioId !== undefined ? patch.scenarioId : state.selectedScenarioId,
+          patch.scenarioId !== undefined ? patch.scenarioId : latestBeforeLoad.selectedScenarioId,
         explicitNullScenario: patch.scenarioId === null,
-        requestedExamId: patch.examId ?? state.selectedExamId,
+        requestedExamId: patch.examId ?? latestBeforeLoad.selectedExamId,
       });
+      if (requestSeq !== axisSelectionSeq) {
+        return;
+      }
 
+      const latest = get();
       const axisChanged =
-        clamped.language !== state.settings.preferredLanguage ||
-        clamped.track !== state.settings.preferredTrack ||
-        clamped.band !== state.settings.preferredBand;
+        clamped.language !== latest.settings.preferredLanguage ||
+        clamped.track !== latest.settings.preferredTrack ||
+        clamped.band !== latest.settings.preferredBand;
 
       const nextSettings: AppSettings = axisChanged
         ? {
-            ...state.settings,
+            ...latest.settings,
             preferredLanguage: clamped.language,
             preferredTrack: clamped.track,
             preferredBand: clamped.band,
             updatedAt: Date.now(),
           }
-        : state.settings;
+        : latest.settings;
 
-      if (axisChanged && state.adapters) {
-        await state.adapters.localDb.saveSettings(nextSettings);
+      if (axisChanged && latest.adapters) {
+        await latest.adapters.localDb.saveSettings(nextSettings);
+        if (requestSeq !== axisSelectionSeq) {
+          return;
+        }
       }
 
       set({
@@ -622,6 +637,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         lastAppError: null,
       });
     } catch (err) {
+      if (requestSeq !== axisSelectionSeq) {
+        return;
+      }
       const appErr = toAppError(err, 'LL-CNT-701');
       set({ lastAppError: appErr });
       throw appErr;
@@ -933,6 +951,18 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const adapters = requireAdapters(get());
     try {
       const result = await adapters.cloudSync.testConnection();
+      if (!result.ok) {
+        const lastCode = adapters.cloudSync.getLastStatus().lastErrorCode;
+        const errorCode: LingoErrorCode =
+          lastCode === 'LL-SYNC-801' ||
+          lastCode === 'LL-SYNC-803' ||
+          lastCode === 'LL-SYNC-804' ||
+          lastCode === 'LL-SYNC-805'
+            ? lastCode
+            : 'LL-SYNC-802';
+        set({ lastAppError: createAppError(errorCode) });
+        return { ok: false, errorCode };
+      }
       set({ lastAppError: null });
       return result;
     } catch (err) {

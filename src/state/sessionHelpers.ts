@@ -326,7 +326,7 @@ export function generateSessionId(now: number): string {
 /** Normalizes unknown caught values to `LingoAppError`, avoiding DOMException `.code` misclassification. */
 export function toSessionAppError(
   err: unknown,
-  fallbackCode: 'LL-NET-202' | 'LL-EVAL-506' | 'LL-AUD-304',
+  fallbackCode: 'LL-NET-202' | 'LL-EVAL-506' | 'LL-AUD-304' | 'LL-AUTH-101' | 'LL-AUTH-103',
 ): LingoAppError {
   return err instanceof LingoAppError ? err : createAppError(fallbackCode);
 }

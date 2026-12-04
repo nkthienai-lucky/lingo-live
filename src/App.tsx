@@ -97,7 +97,7 @@ export function App() {
 
   const navigateTopNav = (screen: 'home' | 'library') => {
     const current = useSessionStore.getState().sessionState;
-    if (current === 'ErrorFallback' || current === 'Debrief') {
+    if (current === 'Warmup' || current === 'ErrorFallback' || current === 'Debrief') {
       useSessionStore.getState().resetToIdle();
     }
     setActiveScreen(screen);
@@ -209,7 +209,7 @@ export function App() {
       >
         {activeScreen === 'home' && <HomeScreen />}
         {activeScreen === 'warmup' && <WarmupScreen />}
-        {activeScreen === 'stage' && <StageScreen />}
+        {activeScreen === 'stage' && <StageScreen isKeyVaultOpen={isKeyVaultOpen} />}
         {activeScreen === 'debrief' && <DebriefScreen />}
         {activeScreen === 'library' && (
           <LibraryScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />

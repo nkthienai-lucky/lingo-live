@@ -952,5 +952,44 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
       });
     });
+
+    it('clears connectionOk and displays error alert when testCloudSync resolves with { ok: false }', async () => {
+      const testCloudSyncMock = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, serverTime: 1_700_000_000_000 })
+        .mockImplementationOnce(async () => {
+          const err = createAppError('LL-SYNC-801', { httpStatus: 401 });
+          useAppStore.setState({ lastAppError: err });
+          return { ok: false, errorCode: 'LL-SYNC-801' as const };
+        })
+        .mockResolvedValueOnce({ ok: false });
+
+      useAppStore.setState({
+        testCloudSync: testCloudSyncMock,
+      });
+
+      render(<CloudSyncSettingsPanel />);
+
+      // First: success shows connectionOk
+      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Kết nối Cloud Sync thành công/i)).toBeInTheDocument();
+      });
+
+      // Second: { ok: false, errorCode: 'LL-SYNC-801' } clears connectionOk and shows LL-SYNC-801 alert
+      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
+      await waitFor(() => {
+        expect(screen.queryByText(/Kết nối Cloud Sync thành công/i)).not.toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-801/);
+      });
+
+      // Third: bare { ok: false } without lastAppError still shows fallback error alert and no connectionOk
+      useAppStore.setState({ lastAppError: null });
+      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
+      await waitFor(() => {
+        expect(screen.queryByText(/Kết nối Cloud Sync thành công/i)).not.toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
+      });
+    });
   });
 });

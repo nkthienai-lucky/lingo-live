@@ -3,7 +3,12 @@ import { createAppError, type LingoAppError, type LingoErrorCode } from '../core
 import type { LiveClientEvent } from '../core/gemini/LiveWsClient';
 import type { TurnRecord } from '../core/storage/types';
 import { useAppStore } from './appStore';
-import { advanceExamAfterReading, isExamMicLocked, startExamQuestion } from './examRunner';
+import {
+  advanceExamAfterReading,
+  isExamMicLocked,
+  resumeExamAfterReconnect,
+  startExamQuestion,
+} from './examRunner';
 import {
   appendDiagnosticEvent,
   appendTranscriptChunk,
@@ -177,7 +182,11 @@ export function handleCaptureChunk(
   if (state.micMode === 'hands_free' && state.activeMode !== 'exam_sim') {
     if (frameActive) {
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
-      if (state.readySubState === 'Listening' || state.readySubState === 'SilenceNudge') {
+      if (
+        state.readySubState === 'Listening' ||
+        state.readySubState === 'SilenceNudge' ||
+        state.readySubState === 'WaitingAI'
+      ) {
         rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
         ensureActiveUserTurn(deps.get, rt);
         transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking');
@@ -247,6 +256,9 @@ export function handleLiveWsEvent(
       if (wasReconnecting) {
         transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready');
         syncMicGate(deps.get, rt);
+        if (deps.get().activeMode === 'exam_sim' && deps.get().examState) {
+          resumeExamAfterReconnect(deps, rt);
+        }
         return;
       }
 
@@ -320,7 +332,11 @@ export function handleLiveWsEvent(
       if (state.sessionState !== 'Ready' || isExamMicLocked(state) || !ev.text.trim()) {
         return;
       }
-      if (state.readySubState === 'Listening' || state.readySubState === 'SilenceNudge') {
+      if (
+        state.readySubState === 'Listening' ||
+        state.readySubState === 'SilenceNudge' ||
+        state.readySubState === 'WaitingAI'
+      ) {
         rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
         ensureActiveUserTurn(deps.get, rt);
         transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking', {

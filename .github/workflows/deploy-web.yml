@@ -75,7 +75,7 @@ jobs:
           database_id = "${D1_DATABASE_ID}"
           migrations_dir = "${GITHUB_WORKSPACE}/migrations"
           EOF
-          npx wrangler d1 migrations apply "${D1_DB_NAME}" --remote --config /tmp/wrangler.d1.toml
+          npx --yes wrangler d1 migrations apply "${D1_DB_NAME}" --remote --config /tmp/wrangler.d1.toml
 
       - name: Prepare Cloudflare Pages Deploy Arguments
         id: cf-config

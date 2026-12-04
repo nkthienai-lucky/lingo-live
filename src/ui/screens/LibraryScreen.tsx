@@ -60,6 +60,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const settings = useAppStore((s) => s.settings);
   const theme = useAppStore((s) => s.theme);
   const sessions = useAppStore((s) => s.sessions);
+  const appVersion = useAppStore((s) => s.appVersion);
   const setTheme = useAppStore((s) => s.setTheme);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const updateSettings = useAppStore((s) => s.updateSettings);
@@ -91,8 +92,6 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
         .sort((a, b) => b.createdAt - a.createdAt),
     [sessions],
   );
-
-  const commitSha = import.meta.env.VITE_APP_COMMIT_SHA || 'dev';
 
   const handleOpenKeyVault = () => {
     if (onOpenKeyVault) {
@@ -654,7 +653,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
           </section>
 
           <footer className="pb-4 text-center text-xs text-[var(--text-secondary)]">
-            {`v0.1.0 (${commitSha})`}
+            {appVersion.startsWith('v') ? appVersion : `v${appVersion}`}
           </footer>
         </div>
       )}

@@ -90,7 +90,21 @@ export function CloudSyncSettingsPanel() {
     setConnOkMsg(null);
     setTestingConn(true);
     try {
-      await testCloudSync();
+      const result = await testCloudSync();
+      if (!result.ok) {
+        setConnOkMsg(null);
+        const storeErr = useAppStore.getState().lastAppError;
+        if (storeErr) {
+          setSyncError(storeErr);
+        } else {
+          setSyncError(
+            createAppError(result.errorCode ?? 'LL-SYNC-802', {
+              userMessageVi: t('components.cloudSyncSettingsPanel.connectionFailed'),
+            }),
+          );
+        }
+        return;
+      }
       setConnOkMsg(t('components.cloudSyncSettingsPanel.connectionOk'));
     } catch (err) {
       reportError(err, 'LL-SYNC-802');

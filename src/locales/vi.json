@@ -405,6 +405,7 @@
       "testConnection": "Kiểm tra kết nối",
       "testing": "Đang kiểm tra...",
       "connectionOk": "Kết nối Cloud Sync thành công.",
+      "connectionFailed": "Kiểm tra kết nối Cloud Sync thất bại.",
       "syncNow": "Đồng bộ ngay",
       "syncing": "Đang đồng bộ...",
       "lastSyncedAt": "Lần đồng bộ gần nhất: {{time}}",
