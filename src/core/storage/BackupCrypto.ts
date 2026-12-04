@@ -1,0 +1,276 @@
+import { bytesToBase64 } from '../audio/wavEncoder';
+import { createAppError } from '../errors/AppError';
+import { EncryptedVaultEnvelopeSchema } from './schemas';
+import type {
+  ApiKeyProfile,
+  AppSettings,
+  BackupExportPayload,
+  CustomScenarioRecord,
+  EncryptedVaultEnvelope,
+  MistakeEntry,
+  PhrasebookEntry,
+  SessionRecord,
+} from './types';
+
+/** OWASP-recommended PBKDF2-HMAC-SHA-256 iteration count for E2EE vault exports and cloud sync. */
+export const PBKDF2_ITERATIONS = 600_000;
+
+const SALT_BYTES = 16;
+const IV_BYTES = 12;
+
+export interface BackupCryptoOptions {
+  cryptoProvider?: Crypto;
+}
+
+export interface BuildBackupData {
+  settings: AppSettings;
+  sessions: SessionRecord[];
+  mistakes: MistakeEntry[];
+  phrasebook: PhrasebookEntry[];
+  customScenarios: CustomScenarioRecord[];
+  includeApiKeys?: boolean;
+  apiKeys?: ApiKeyProfile[];
+  exportedAt?: number;
+}
+
+function getCrypto(options?: BackupCryptoOptions): Crypto {
+  const cryptoApi = options?.cryptoProvider ?? globalThis.crypto;
+  if (!cryptoApi?.subtle || typeof cryptoApi.getRandomValues !== 'function') {
+    throw createAppError('LL-AUTH-103');
+  }
+  return cryptoApi;
+}
+
+function utf8ToBufferBytes(text: string): Uint8Array<ArrayBuffer> {
+  const encoded = new TextEncoder().encode(text);
+  const out = new Uint8Array(new ArrayBuffer(encoded.byteLength));
+  out.set(encoded);
+  return out;
+}
+
+function base64ToBufferBytes(base64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function deriveAesGcmKey(
+  cryptoApi: Crypto,
+  passphrase: string,
+  salt: Uint8Array<ArrayBuffer>,
+  usage: KeyUsage[],
+): Promise<CryptoKey> {
+  const keyMaterial = await cryptoApi.subtle.importKey(
+    'raw',
+    utf8ToBufferBytes(passphrase),
+    'PBKDF2',
+    false,
+    ['deriveKey'],
+  );
+
+  return cryptoApi.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    usage,
+  );
+}
+
+/**
+ * Strips any accidental secret properties (e.g. `syncToken`, `wrappingKey`, `apiKey`, `passphrase`)
+ * by reconstructing an explicit allowlisted `AppSettings` clone.
+ */
+function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
+  const sanitizedVoiceMap: Record<string, string> = {};
+  for (const [lang, voice] of Object.entries(settings.voiceByLanguage ?? {})) {
+    if (typeof voice === 'string') {
+      sanitizedVoiceMap[lang] = voice;
+    }
+  }
+
+  const sanitized: AppSettings = {
+    id: 'default',
+    liveModelId: settings.liveModelId,
+    evaluatorModelId: settings.evaluatorModelId,
+    translateModelId: settings.translateModelId,
+    preferredLanguage: settings.preferredLanguage,
+    preferredTrack: settings.preferredTrack,
+    preferredBand: settings.preferredBand,
+    micMode: settings.micMode,
+    a11yTapToTogglePtt: settings.a11yTapToTogglePtt,
+    vadSilenceMs: settings.vadSilenceMs,
+    slowModeRate: settings.slowModeRate,
+    transcriptLevel: settings.transcriptLevel,
+    voiceByLanguage: sanitizedVoiceMap,
+    audioQuotaMb: settings.audioQuotaMb,
+    maxAudioSessions: settings.maxAudioSessions,
+    syncEnabled: settings.syncEnabled,
+    syncIncludeApiKeys: settings.syncIncludeApiKeys,
+    updatedAt: settings.updatedAt,
+  };
+
+  if (settings.syncEndpointUrl !== undefined) {
+    sanitized.syncEndpointUrl = settings.syncEndpointUrl;
+  }
+  if (settings.syncCursor !== undefined) {
+    sanitized.syncCursor = settings.syncCursor;
+  }
+  if (settings.lastSyncedAt !== undefined) {
+    sanitized.lastSyncedAt = settings.lastSyncedAt;
+  }
+  if (settings.studyPathProgress !== undefined) {
+    const progressCopy: Record<string, { completedLessonIds: string[]; updatedAt: number }> = {};
+    for (const [trackKey, progress] of Object.entries(settings.studyPathProgress)) {
+      progressCopy[trackKey] = {
+        completedLessonIds: [...progress.completedLessonIds],
+        updatedAt: progress.updatedAt,
+      };
+    }
+    sanitized.studyPathProgress = progressCopy;
+  }
+
+  return sanitized;
+}
+
+/**
+ * Encrypts raw `ApiKeyProfile[]` using PBKDF2-HMAC-SHA-256 (`600_000` iterations) + AES-256-GCM
+ * with a fresh 16-byte CSPRNG salt and 12-byte IV per invocation.
+ */
+export async function encryptVaultPayload(
+  keys: ApiKeyProfile[],
+  passphrase: string,
+  options?: BackupCryptoOptions,
+): Promise<EncryptedVaultEnvelope> {
+  if (!passphrase) {
+    throw createAppError('LL-AUTH-105');
+  }
+
+  const cryptoApi = getCrypto(options);
+  const salt = new Uint8Array(new ArrayBuffer(SALT_BYTES));
+  const iv = new Uint8Array(new ArrayBuffer(IV_BYTES));
+  cryptoApi.getRandomValues(salt);
+  cryptoApi.getRandomValues(iv);
+
+  try {
+    const aesKey = await deriveAesGcmKey(cryptoApi, passphrase, salt, ['encrypt']);
+    const plaintextBytes = utf8ToBufferBytes(JSON.stringify(keys));
+    const ciphertextBuffer = await cryptoApi.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      aesKey,
+      plaintextBytes,
+    );
+
+    return {
+      version: 1,
+      algorithm: 'PBKDF2-AES-GCM',
+      kdf: 'SHA-256',
+      iterations: PBKDF2_ITERATIONS,
+      saltBase64: bytesToBase64(salt),
+      ivBase64: bytesToBase64(iv),
+      ciphertextBase64: bytesToBase64(new Uint8Array(ciphertextBuffer)),
+    };
+  } catch {
+    throw createAppError('LL-AUTH-103');
+  }
+}
+
+/**
+ * Decrypts a `PBKDF2-AES-GCM` vault envelope and returns the underlying `ApiKeyProfile[]`.
+ * Throws `LL-AUTH-105` (backup) or `LL-SYNC-804` (cloud sync) on wrong passphrase or tamper.
+ */
+export async function decryptVaultPayload(
+  envelope: EncryptedVaultEnvelope,
+  passphrase: string,
+  errorCode: 'LL-AUTH-105' | 'LL-SYNC-804' = 'LL-AUTH-105',
+  options?: BackupCryptoOptions,
+): Promise<ApiKeyProfile[]> {
+  if (!passphrase) {
+    throw createAppError(errorCode);
+  }
+
+  const parsedEnvelope = EncryptedVaultEnvelopeSchema.safeParse(envelope);
+  if (!parsedEnvelope.success) {
+    throw createAppError(errorCode);
+  }
+
+  const cryptoApi = getCrypto(options);
+
+  try {
+    const salt = base64ToBufferBytes(parsedEnvelope.data.saltBase64);
+    const iv = base64ToBufferBytes(parsedEnvelope.data.ivBase64);
+    const ciphertext = base64ToBufferBytes(parsedEnvelope.data.ciphertextBase64);
+
+    const aesKey = await deriveAesGcmKey(cryptoApi, passphrase, salt, ['decrypt']);
+    const plaintextBuffer = await cryptoApi.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      aesKey,
+      ciphertext,
+    );
+
+    const decoded = new TextDecoder().decode(plaintextBuffer);
+    const parsedKeys: unknown = JSON.parse(decoded);
+    if (!Array.isArray(parsedKeys)) {
+      throw createAppError(errorCode);
+    }
+    return parsedKeys as ApiKeyProfile[];
+  } catch {
+    throw createAppError(errorCode);
+  }
+}
+
+/**
+ * Constructs a sanitized `BackupExportPayload` (`BR-22`, `BR-23`).
+ * Always strips secret fields from `settings` and omits `encryptedApiKeys` (`undefined`)
+ * unless `includeApiKeys !== false` AND a non-empty `passphrase` is provided.
+ */
+export async function buildBackupPayload(
+  data: BuildBackupData,
+  passphrase?: string,
+  options?: BackupCryptoOptions,
+): Promise<BackupExportPayload> {
+  const shouldIncludeEncryptedKeys =
+    data.includeApiKeys !== false && typeof passphrase === 'string' && passphrase.length > 0;
+
+  const basePayload: BackupExportPayload = {
+    schemaVersion: 1,
+    exportedAt: data.exportedAt ?? Date.now(),
+    includeApiKeys: shouldIncludeEncryptedKeys,
+    settings: sanitizeSettingsForBackup(data.settings),
+    sessions: data.sessions.map((session) => ({
+      ...session,
+      injectedMistakeIds: [...session.injectedMistakeIds],
+      turns: session.turns.map((turn) => ({ ...turn })),
+    })),
+    mistakes: data.mistakes.map((mistake) => ({ ...mistake })),
+    phrasebook: data.phrasebook.map((phrase) => ({ ...phrase })),
+    customScenarios: data.customScenarios.map((scenario) => ({
+      ...scenario,
+      pack: {
+        ...scenario.pack,
+        objectiveChecklist: [...scenario.pack.objectiveChecklist],
+        warmupPhrases: scenario.pack.warmupPhrases.map((p) => ({ ...p })),
+        templates: scenario.pack.templates.map((t) => ({ ...t })),
+        staticHints: [...scenario.pack.staticHints],
+      },
+    })),
+  };
+
+  if (shouldIncludeEncryptedKeys && passphrase) {
+    basePayload.encryptedApiKeys = await encryptVaultPayload(
+      data.apiKeys ?? [],
+      passphrase,
+      options,
+    );
+  }
+
+  return basePayload;
+}
