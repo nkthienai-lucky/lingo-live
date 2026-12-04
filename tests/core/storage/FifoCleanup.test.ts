@@ -80,4 +80,24 @@ describe('FifoCleanup (TC-33)', () => {
     expect(plan.evictIds).toEqual(['s1_t1', 's2_t1']);
     expect(plan.freedBytes).toBe(40 * MB);
   });
+
+  it('guards non-finite maxMb, maxSessions, and sizeBytes without wiping valid audio blobs', () => {
+    const items: AudioBlobMeta[] = [
+      { id: 's1_t1', sessionId: 's1', sizeBytes: 10 * MB, createdAt: 1000 },
+      { id: 's2_t1', sessionId: 's2', sizeBytes: 10 * MB, createdAt: 2000 },
+    ];
+
+    expect(planAudioFifoEviction(items, Number.NaN, 15)).toEqual({ evictIds: [], freedBytes: 0 });
+    expect(planAudioFifoEviction(items, 50, Number.NaN)).toEqual({ evictIds: [], freedBytes: 0 });
+
+    const withCorruptSize: AudioBlobMeta[] = [
+      { id: 's1_t1', sessionId: 's1', sizeBytes: Number.NaN, createdAt: 1000 },
+      { id: 's2_t1', sessionId: 's2', sizeBytes: 30 * MB, createdAt: 2000 },
+      { id: 's3_t1', sessionId: 's3', sizeBytes: 30 * MB, createdAt: 3000 },
+    ];
+    const plan = planAudioFifoEviction(withCorruptSize, 50, 15);
+    expect(plan.evictIds).toEqual(['s1_t1', 's2_t1']);
+    expect(plan.freedBytes).toBe(30 * MB);
+    expect(Number.isFinite(plan.freedBytes)).toBe(true);
+  });
 });

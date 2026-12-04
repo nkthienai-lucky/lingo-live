@@ -105,9 +105,9 @@ export class WebCryptoKeyVault implements SecureKeyStorageAdapter {
 
   private async getOrCreateWrappingKey(): Promise<CryptoKey> {
     if (!this.wrappingKeyPromise) {
-      this.wrappingKeyPromise = (async () => {
-        const cryptoApi = this.getCrypto();
+      const pending = (async () => {
         try {
+          const cryptoApi = this.getCrypto();
           const existing = await this.db.getVaultMeta('wrappingKey');
           if (existing?.key) {
             return existing.key;
@@ -124,10 +124,18 @@ export class WebCryptoKeyVault implements SecureKeyStorageAdapter {
           });
           return key;
         } catch (err) {
-          this.wrappingKeyPromise = null;
           this.mapStorageError(err);
         }
       })();
+      this.wrappingKeyPromise = pending;
+      try {
+        return await pending;
+      } catch (err) {
+        if (this.wrappingKeyPromise === pending) {
+          this.wrappingKeyPromise = null;
+        }
+        throw err;
+      }
     }
 
     return this.wrappingKeyPromise;
@@ -279,7 +287,7 @@ export class WebCryptoKeyVault implements SecureKeyStorageAdapter {
     const recordsToStore: ApiKeyProfile[] = [];
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i];
-      const plaintextKey = item.rawApiKey || item.apiKey;
+      const plaintextKey = item.rawApiKey ?? item.apiKey;
       const encryptedEnvelopeJson = await this.encryptString(plaintextKey);
       const baseProfile = cloneApiKeyProfile(item);
       recordsToStore.push({

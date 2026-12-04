@@ -1,12 +1,14 @@
+import { z } from 'zod';
 import { bytesToBase64 } from '../audio/wavEncoder';
 import { createAppError } from '../errors/AppError';
-import { EncryptedVaultEnvelopeSchema } from './schemas';
+import { ApiKeyProfileSchema, EncryptedVaultEnvelopeSchema } from './schemas';
 import type {
   ApiKeyProfile,
   AppSettings,
   BackupExportPayload,
   CustomScenarioRecord,
   EncryptedVaultEnvelope,
+  EvaluationResult,
   MistakeEntry,
   PhrasebookEntry,
   SessionRecord,
@@ -17,6 +19,8 @@ export const PBKDF2_ITERATIONS = 600_000;
 
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
+
+export type VaultKeyInput = ApiKeyProfile & { rawApiKey?: string };
 
 export interface BackupCryptoOptions {
   cryptoProvider?: Crypto;
@@ -29,7 +33,7 @@ export interface BuildBackupData {
   phrasebook: PhrasebookEntry[];
   customScenarios: CustomScenarioRecord[];
   includeApiKeys?: boolean;
-  apiKeys?: ApiKeyProfile[];
+  apiKeys?: VaultKeyInput[];
   exportedAt?: number;
 }
 
@@ -141,12 +145,45 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   return sanitized;
 }
 
+function normalizeVaultKeys(keys: VaultKeyInput[]): ApiKeyProfile[] {
+  return keys.map((key) => {
+    const { rawApiKey, ...rest } = key;
+    const normalized: ApiKeyProfile = {
+      id: rest.id,
+      label: rest.label,
+      apiKey: rawApiKey ?? rest.apiKey,
+      isActive: rest.isActive,
+      discoveredLiveModels: Array.isArray(rest.discoveredLiveModels)
+        ? [...rest.discoveredLiveModels]
+        : [],
+      discoveredEvalModels: Array.isArray(rest.discoveredEvalModels)
+        ? [...rest.discoveredEvalModels]
+        : [],
+      updatedAt: rest.updatedAt,
+    };
+    if (rest.lastError !== undefined) {
+      normalized.lastError = rest.lastError;
+    }
+    return normalized;
+  });
+}
+
+function cloneEvaluationResult(evaluation: EvaluationResult): EvaluationResult {
+  return {
+    ...evaluation,
+    dimensions: evaluation.dimensions.map((d) => ({ ...d })),
+    upgradeLadder: evaluation.upgradeLadder.map((u) => ({ ...u })),
+    extractedMistakes: evaluation.extractedMistakes.map((m) => ({ ...m })),
+    resolvedMistakeIds: [...evaluation.resolvedMistakeIds],
+  };
+}
+
 /**
- * Encrypts raw `ApiKeyProfile[]` using PBKDF2-HMAC-SHA-256 (`600_000` iterations) + AES-256-GCM
- * with a fresh 16-byte CSPRNG salt and 12-byte IV per invocation.
+ * Encrypts raw `ApiKeyProfile[]` (or `keyVault.exportRawKeys()` entries) using
+ * PBKDF2-HMAC-SHA-256 (`600_000` iterations) + AES-256-GCM with a fresh 16-byte CSPRNG salt and 12-byte IV.
  */
 export async function encryptVaultPayload(
-  keys: ApiKeyProfile[],
+  keys: VaultKeyInput[],
   passphrase: string,
   options?: BackupCryptoOptions,
 ): Promise<EncryptedVaultEnvelope> {
@@ -160,9 +197,11 @@ export async function encryptVaultPayload(
   cryptoApi.getRandomValues(salt);
   cryptoApi.getRandomValues(iv);
 
+  const normalizedKeys = normalizeVaultKeys(keys);
+
   try {
     const aesKey = await deriveAesGcmKey(cryptoApi, passphrase, salt, ['encrypt']);
-    const plaintextBytes = utf8ToBufferBytes(JSON.stringify(keys));
+    const plaintextBytes = utf8ToBufferBytes(JSON.stringify(normalizedKeys));
     const ciphertextBuffer = await cryptoApi.subtle.encrypt(
       { name: 'AES-GCM', iv },
       aesKey,
@@ -218,10 +257,11 @@ export async function decryptVaultPayload(
 
     const decoded = new TextDecoder().decode(plaintextBuffer);
     const parsedKeys: unknown = JSON.parse(decoded);
-    if (!Array.isArray(parsedKeys)) {
+    const validatedKeys = z.array(ApiKeyProfileSchema).safeParse(parsedKeys);
+    if (!validatedKeys.success) {
       throw createAppError(errorCode);
     }
-    return parsedKeys as ApiKeyProfile[];
+    return validatedKeys.data;
   } catch {
     throw createAppError(errorCode);
   }
@@ -249,6 +289,9 @@ export async function buildBackupPayload(
       ...session,
       injectedMistakeIds: [...session.injectedMistakeIds],
       turns: session.turns.map((turn) => ({ ...turn })),
+      ...(session.evaluation !== undefined
+        ? { evaluation: cloneEvaluationResult(session.evaluation) }
+        : {}),
     })),
     mistakes: data.mistakes.map((mistake) => ({ ...mistake })),
     phrasebook: data.phrasebook.map((phrase) => ({ ...phrase })),

@@ -1,13 +1,17 @@
+import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { IndexedDbAdapter } from '../../../src/adapters/web/IndexedDbAdapter';
+import { WebCryptoKeyVault } from '../../../src/adapters/web/WebCryptoKeyVault';
 import {
   PBKDF2_ITERATIONS,
   encryptVaultPayload,
   decryptVaultPayload,
   buildBackupPayload,
 } from '../../../src/core/storage/BackupCrypto';
-import { BackupExportPayloadSchema } from '../../../src/core/storage/schemas';
+import { ApiKeyProfileSchema, BackupExportPayloadSchema } from '../../../src/core/storage/schemas';
 import { LingoAppError } from '../../../src/core/errors/AppError';
-import type { ApiKeyProfile, AppSettings } from '../../../src/core/storage/types';
+import type { ApiKeyProfile, AppSettings, SessionRecord } from '../../../src/core/storage/types';
 
 function makeMockKeys(): ApiKeyProfile[] {
   return [
@@ -279,4 +283,139 @@ describe('BackupCrypto (TC-34)', () => {
     expect(payload.customScenarios).toHaveLength(1);
     expect(BackupExportPayloadSchema.parse(payload).customScenarios).toHaveLength(1);
   });
+
+  it('deep-clones session.evaluation (dimensions, upgradeLadder, extractedMistakes, resolvedMistakeIds)', async () => {
+    const session: SessionRecord = {
+      id: 's-eval',
+      createdAt: 1000,
+      updatedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: '6.5',
+      modelUsed: 'gemini-3.8-live',
+      scenarioId: 'sc1',
+      topicTitle: 'Topic',
+      activeSpeakingSec: 15,
+      totalWordCount: 30,
+      speedMetric: 120,
+      speedUnit: 'wpm',
+      fillerCount: 1,
+      injectedMistakeIds: ['m1'],
+      turns: [],
+      evaluation: {
+        overallBand: '6.5',
+        cefrEquivalent: 'B2',
+        dimensions: [{ key: 'fluency', labelVi: 'Trôi chảy', score: 7, maxScore: 10 }],
+        audioPronunciationNotesVi: 'Tốt',
+        contextualFillerCount: 1,
+        upgradeLadder: [
+          {
+            userSaid: 'I go home',
+            naturalTargetBand: 'I went home',
+            plusOneBand: 'I headed home',
+            whyBetterVi: 'Quá khứ',
+          },
+        ],
+        extractedMistakes: [
+          {
+            category: 'grammar_tense',
+            patternSummary: 'Past tense',
+            userUtterance: 'I go home',
+            correctedUtterance: 'I went home',
+            explanationVi: 'Dùng quá khứ',
+          },
+        ],
+        resolvedMistakeIds: ['m1'],
+      },
+    };
+
+    const payload = await buildBackupPayload({
+      settings: makeBaseSettings(),
+      sessions: [session],
+      mistakes: [],
+      phrasebook: [],
+      customScenarios: [],
+    });
+
+    session.evaluation!.dimensions[0].score = 1;
+    session.evaluation!.dimensions.push({
+      key: 'lexical',
+      labelVi: 'Từ vựng',
+      score: 2,
+      maxScore: 10,
+    });
+    session.evaluation!.upgradeLadder[0].userSaid = 'MUTATED';
+    session.evaluation!.extractedMistakes[0].patternSummary = 'MUTATED';
+    session.evaluation!.resolvedMistakeIds.push('m-mutated');
+
+    const clonedEval = payload.sessions[0].evaluation!;
+    expect(clonedEval.dimensions).toHaveLength(1);
+    expect(clonedEval.dimensions[0].score).toBe(7);
+    expect(clonedEval.upgradeLadder[0].userSaid).toBe('I go home');
+    expect(clonedEval.extractedMistakes[0].patternSummary).toBe('Past tense');
+    expect(clonedEval.resolvedMistakeIds).toEqual(['m1']);
+  });
+
+  it('roundtrips WebCryptoKeyVault.exportRawKeys() -> buildBackupPayload() -> decryptVaultPayload() -> importRawKeys()', async () => {
+    const db1 = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db1.open();
+    const vault1 = new WebCryptoKeyVault(db1);
+    const rawKey = 'AIzaSyTEST_MOCK_KEY_ROUNDTRIP_123456';
+
+    await vault1.saveKey({
+      id: 'k-rt',
+      label: 'Roundtrip Key',
+      apiKey: rawKey,
+      isActive: true,
+      discoveredLiveModels: ['gemini-3.8-live'],
+      discoveredEvalModels: ['gemini-3.8-flash'],
+      updatedAt: 1_700_000_005_000,
+    });
+
+    const exported = await vault1.exportRawKeys();
+    const payload = await buildBackupPayload(
+      {
+        settings: makeBaseSettings(),
+        sessions: [],
+        mistakes: [],
+        phrasebook: [],
+        customScenarios: [],
+        includeApiKeys: true,
+        apiKeys: exported,
+      },
+      'roundtrip-passphrase',
+    );
+
+    const decrypted = await decryptVaultPayload(payload.encryptedApiKeys!, 'roundtrip-passphrase');
+    expect(decrypted).toHaveLength(1);
+    expect(decrypted[0].apiKey).toBe(rawKey);
+    expect(Object.hasOwn(decrypted[0], 'rawApiKey')).toBe(false);
+    expect(ApiKeyProfileSchema.parse(decrypted[0]).id).toBe('k-rt');
+
+    const db2 = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db2.open();
+    const vault2 = new WebCryptoKeyVault(db2);
+    await vault2.importRawKeys(decrypted.map((p) => ({ ...p, rawApiKey: p.apiKey })));
+
+    const active2 = await vault2.getActiveKey();
+    expect(active2?.profile.id).toBe('k-rt');
+    expect(active2?.rawApiKey).toBe(rawKey);
+
+    db1.close();
+    db2.close();
+  }, 15_000);
+
+  it('rejects decrypted vault payloads whose elements fail ApiKeyProfileSchema', async () => {
+    const malformedProfiles = [
+      { id: '', label: 'Bad', apiKey: '', isActive: 'yes' },
+    ] as unknown as ApiKeyProfile[];
+
+    const envelope = await encryptVaultPayload(malformedProfiles, 'schema-guard-passphrase');
+    await expect(
+      decryptVaultPayload(envelope, 'schema-guard-passphrase', 'LL-SYNC-804'),
+    ).rejects.toMatchObject({
+      code: 'LL-SYNC-804',
+    });
+  }, 15_000);
 });

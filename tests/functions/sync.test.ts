@@ -568,4 +568,61 @@ describe('functions/api/sync.ts', () => {
     expect(page4.hasMore).toBe(false);
     expect(page4.nextCursor).toBe(page3.nextCursor);
   });
+
+  it('allows encryptedKeyVault ciphertext containing AIzaSy/RIFF substrings (200 OK) while rejecting non-vault raw keys (400)', async () => {
+    const db = new MockD1Database();
+    const env: SyncEnv = { DB: db, SYNC_TOKEN: 'secret-sync-token-123' };
+
+    const vaultEnvelopeWithSubstring = {
+      version: 1,
+      algorithm: 'PBKDF2-AES-GCM',
+      kdf: 'SHA-256',
+      iterations: 600_000,
+      saltBase64: 'c2FsdDEyMzQ1Njc4',
+      ivBase64: 'aXYxMjM0NTY3ODkw',
+      ciphertextBase64: 'AAAAAIzaSyFakeRandomBase64Ciphertext1234567890RIFF1234WAVE==',
+    };
+
+    const okRes = await handleSyncRequest(
+      makeSyncRequest({
+        cursor: null,
+        upserts: [
+          {
+            entityType: 'encryptedKeyVault',
+            entityId: 'default',
+            payloadJson: JSON.stringify(vaultEnvelopeWithSubstring),
+            updatedAt: 2000,
+          },
+        ],
+      }),
+      env,
+    );
+    expect(okRes.status).toBe(200);
+
+    const badSettings = await handleSyncRequest(
+      makeSyncRequest({
+        cursor: null,
+        upserts: [
+          makeEnvelope('settings', 'default', 2001, {
+            apiKey: 'AIzaSyTEST_MOCK_KEY_NON_VAULT_1234567890',
+          }),
+        ],
+      }),
+      env,
+    );
+    expect(badSettings.status).toBe(400);
+
+    const badAqSession = await handleSyncRequest(
+      makeSyncRequest({
+        cursor: null,
+        upserts: [
+          makeEnvelope('sessions', 's-bad', 2002, {
+            token: 'AQ.AbCdEfGhIjKlMnOpQrStUvWxYz12345',
+          }),
+        ],
+      }),
+      env,
+    );
+    expect(badAqSession.status).toBe(400);
+  });
 });

@@ -399,10 +399,6 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
     return jsonResponse(request, env, 413, { code: 'PAYLOAD_TOO_LARGE' });
   }
 
-  if (containsRawForbiddenContent(rawBody)) {
-    return jsonResponse(request, env, 400, { code: 'FORBIDDEN_PAYLOAD_CONTENT' });
-  }
-
   let parsedBody: unknown;
   try {
     parsedBody = JSON.parse(rawBody);

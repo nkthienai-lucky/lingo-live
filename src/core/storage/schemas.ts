@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createAppError, type LingoErrorCode } from '../errors/AppError';
 import type {
+  ApiKeyProfile,
   AppSettings,
   BackupExportPayload,
   CustomScenarioRecord,
@@ -166,6 +167,18 @@ export const EncryptedVaultEnvelopeSchema: z.ZodType<EncryptedVaultEnvelope> = z
   saltBase64: z.string().min(1),
   ivBase64: z.string().min(1),
   ciphertextBase64: z.string().min(1),
+});
+
+/** Zod runtime schema validating `ApiKeyProfile` metadata and decrypted vault entries. */
+export const ApiKeyProfileSchema: z.ZodType<ApiKeyProfile> = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  apiKey: z.string().min(1),
+  isActive: z.boolean(),
+  discoveredLiveModels: z.array(z.string()),
+  discoveredEvalModels: z.array(z.string()),
+  lastError: z.string().optional(),
+  updatedAt: z.number().finite(),
 });
 
 export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({

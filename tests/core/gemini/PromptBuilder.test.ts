@@ -168,6 +168,7 @@ describe('PromptBuilder', () => {
       expect(props).toHaveProperty('dimensions');
       expect(props).toHaveProperty('audioPronunciationNotesVi');
       expect(props).toHaveProperty('contextualFillerCount');
+      expect((props.contextualFillerCount as { type: string }).type).toBe('INTEGER');
       expect(props).toHaveProperty('upgradeLadder');
       expect(props).toHaveProperty('extractedMistakes');
       expect(props).toHaveProperty('resolvedMistakeIds');
@@ -245,6 +246,27 @@ describe('PromptBuilder', () => {
       expect(req.promptText).toContain('Ordering Coffee');
       expect(req.promptText).not.toContain('{kanji|kana}');
       expect(req.promptText).toContain('resolvedMistakeIds as []');
+    });
+
+    it('merges partial injectedMistakes with remaining injectedMistakeIds without dropping IDs', () => {
+      const req = buildEvaluatorRequest({
+        language: 'en',
+        track: 'workplace',
+        targetBand: 'B2',
+        mode: 'roleplay',
+        turns: [],
+        injectedMistakeIds: ['m-1', 'm-2'],
+        injectedMistakes: [
+          {
+            id: 'm-1',
+            category: 'grammar_tense',
+            patternSummary: 'Use past simple for finished tasks',
+          },
+        ],
+      });
+
+      expect(req.promptText).toContain('- m-1 [grammar_tense]: Use past simple for finished tasks');
+      expect(req.promptText).toContain('- m-2');
     });
   });
 });

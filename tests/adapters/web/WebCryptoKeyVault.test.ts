@@ -221,4 +221,30 @@ describe('WebCryptoKeyVault', () => {
 
     db.close();
   });
+
+  it('resets wrappingKeyPromise cleanly when getCrypto() fails inside getOrCreateWrappingKey()', async () => {
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const originalCrypto = globalThis.crypto;
+
+    let getCount = 0;
+    const vault = new WebCryptoKeyVault(db, {
+      get cryptoProvider() {
+        getCount += 1;
+        // 1st access in encryptString() succeeds; 2nd access inside getOrCreateWrappingKey() fails; 3rd+ succeed
+        return getCount === 2 ? ({} as Crypto) : originalCrypto;
+      },
+    });
+
+    await expect(
+      vault.saveKey(makeProfile('k-retry', 'AIzaSyTEST_MOCK_KEY_RETRY', true)),
+    ).rejects.toMatchObject({ code: 'LL-AUTH-103' });
+
+    // Subsequent call on the SAME WebCryptoKeyVault instance must retry and succeed
+    await vault.saveKey(makeProfile('k-retry', 'AIzaSyTEST_MOCK_KEY_RETRY', true));
+    const active = await vault.getActiveKey();
+    expect(active?.rawApiKey).toBe('AIzaSyTEST_MOCK_KEY_RETRY');
+
+    db.close();
+  });
 });

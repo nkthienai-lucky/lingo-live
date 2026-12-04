@@ -56,6 +56,20 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
     expect(loaderSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('clears cached modulePromise when pinyin-pro loader rejects transiently so subsequent calls retry', async () => {
+    const loaderSpy = vi
+      .fn<PinyinProLoader>()
+      .mockRejectedValueOnce(new Error('Transient network failure'))
+      .mockResolvedValueOnce({
+        pinyin: (text: string) => `recovered:${text}`,
+      });
+
+    const provider = new LazyZhPinyinProvider(loaderSpy);
+    await expect(provider.getPhonetics('你好')).rejects.toThrow('Transient network failure');
+    await expect(provider.getPhonetics('你好')).resolves.toBe('recovered:你好');
+    expect(loaderSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('dynamically imports real pinyin-pro for zh and returns tone-marked Pinyin ("nǐ hǎo" for "你好")', async () => {
     const registry = new LanguageRegistry();
     expect(registry.getProfile('en')?.bcp47).toBe('en-US');

@@ -67,8 +67,13 @@ export class LazyZhPinyinProvider implements PhoneticsProvider {
       this.modulePromise = this.loader();
     }
 
-    const mod = await this.modulePromise;
-    return mod.pinyin(trimmed, { toneType: 'symbol' });
+    try {
+      const mod = await this.modulePromise;
+      return mod.pinyin(trimmed, { toneType: 'symbol' });
+    } catch (err) {
+      this.modulePromise = null;
+      throw err;
+    }
   }
 
   segmentWords(text: string): string[] {

@@ -620,4 +620,147 @@ describe('WebCloudSyncAdapter', () => {
 
     db.close();
   });
+
+  it('maintains separate watermarks per endpointUrl when settings.syncEndpointUrl switches dynamically without reload', async () => {
+    const d1A = new InMemoryD1Mock();
+    const d1B = new InMemoryD1Mock();
+    const envA: SyncEnv = { DB: d1A, SYNC_TOKEN: 'multi-endpoint-token' };
+    const envB: SyncEnv = { DB: d1B, SYNC_TOKEN: 'multi-endpoint-token' };
+
+    const fetchRouter: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const targetEnv = url.includes('sync-b.example') ? envB : envA;
+      return handleSyncRequest(new Request(url, init), targetEnv);
+    };
+
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const vault = new WebCryptoKeyVault(db);
+    await vault.saveLocalSecret('sync_token', 'multi-endpoint-token');
+    await db.saveSettings(
+      makeSettings({ syncEndpointUrl: 'https://sync-a.example/api/sync', updatedAt: 1000 }),
+    );
+    await db.saveSessionWithAudio(makeSession('s-1', 2000), []);
+
+    const adapter = new WebCloudSyncAdapter({
+      localDb: db,
+      keyVault: vault,
+      fetchImpl: fetchRouter,
+    });
+
+    const syncA = await adapter.syncDelta();
+    expect(syncA.pushed).toBe(2);
+    expect(d1A.rows.has('sessions:s-1')).toBe(true);
+    expect(d1B.rows.has('sessions:s-1')).toBe(false);
+
+    // Dynamically switch endpointUrl to endpoint B on the SAME adapter instance without reload
+    const currentSettings = await db.getSettings();
+    await db.saveSettings({
+      ...currentSettings,
+      syncEndpointUrl: 'https://sync-b.example/api/sync',
+      syncCursor: null,
+      updatedAt: 2500,
+    });
+
+    const syncB = await adapter.syncDelta();
+    // Endpoint B watermark starts at 0, so s-1 (updatedAt=2000) AND updated settings (2500) are pushed!
+    expect(syncB.pushed).toBe(2);
+    expect(d1B.rows.has('sessions:s-1')).toBe(true);
+    expect(d1B.rows.has('settings:default')).toBe(true);
+
+    db.close();
+  });
+
+  it('skips self-echo encryptedKeyVault re-decryption and does not count self-echo toward pulled', async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'self-echo-vault-token' };
+    const fetchViaHandler: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      return handleSyncRequest(
+        new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+        env,
+      );
+    };
+
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const vault = new WebCryptoKeyVault(db);
+    await vault.saveLocalSecret('sync_token', 'self-echo-vault-token');
+    await vault.saveKey({
+      id: 'k-echo',
+      label: 'Primary',
+      apiKey: 'AIzaSyTEST_MOCK_KEY_ECHO_1234567890',
+      isActive: true,
+      discoveredLiveModels: ['live-1'],
+      discoveredEvalModels: ['eval-1'],
+      updatedAt: 2000,
+    });
+    await db.saveSettings(makeSettings({ syncIncludeApiKeys: true, updatedAt: 2100 }));
+
+    const importSpy = vi.spyOn(vault, 'importRawKeys');
+    const adapter = new WebCloudSyncAdapter({
+      localDb: db,
+      keyVault: vault,
+      fetchImpl: fetchViaHandler,
+    });
+
+    const pushSummary = await adapter.syncDelta({ passphrase: 'echo-passphrase' });
+    expect(pushSummary.pushed).toBe(2); // settings + encryptedKeyVault
+    expect(pushSummary.pulled).toBe(0); // self-echo must NOT inflate pulled
+    expect(importSpy).not.toHaveBeenCalled();
+
+    db.close();
+  });
+
+  it('handles SecurityError on globalThis.localStorage access and resolves globalThis.fetch lazily', async () => {
+    const originalStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const originalFetch = globalThis.fetch;
+
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Blocked by sandbox', 'SecurityError');
+      },
+    });
+
+    try {
+      const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+      await db.open();
+      const vault = new WebCryptoKeyVault(db);
+      await vault.saveLocalSecret('sync_token', 'lazy-fetch-token');
+      await db.saveSettings(makeSettings({ updatedAt: 1000 }));
+
+      // Construct adapter BEFORE stubbing globalThis.fetch to prove lazy resolution
+      const adapter = new WebCloudSyncAdapter({
+        localDb: db,
+        keyVault: vault,
+      });
+
+      const lazyFetchSpy = vi.fn<typeof fetch>(async () => {
+        return new Response(
+          JSON.stringify({
+            serverTime: 12345,
+            changes: [],
+            conflicts: [],
+            appliedCount: 1,
+            nextCursor: '12345:settings:default',
+            hasMore: false,
+          } satisfies SyncDeltaResponse),
+          { status: 200 },
+        );
+      });
+      globalThis.fetch = lazyFetchSpy;
+
+      const result = await adapter.syncDelta();
+      expect(lazyFetchSpy).toHaveBeenCalledTimes(1);
+      expect(result.pushed).toBe(1);
+
+      db.close();
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalStorageDesc) {
+        Object.defineProperty(globalThis, 'localStorage', originalStorageDesc);
+      }
+    }
+  });
 });

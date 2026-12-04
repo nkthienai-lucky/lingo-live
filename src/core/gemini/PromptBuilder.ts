@@ -123,7 +123,7 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     audioPronunciationNotesVi: { type: 'STRING' },
-    contextualFillerCount: { type: 'NUMBER' },
+    contextualFillerCount: { type: 'INTEGER' },
     upgradeLadder: {
       type: 'ARRAY',
       items: {
@@ -323,11 +323,14 @@ export function buildEvaluatorRequest(
     ]),
   );
 
-  const injectedDetails = params.injectedMistakes?.length
-    ? params.injectedMistakes
-        .map((m) => `- ${m.id} [${m.category}]: ${m.patternSummary}`)
-        .join('\n')
-    : injectedIds.map((id) => `- ${id}`).join('\n');
+  const mistakeMap = new Map((params.injectedMistakes ?? []).map((m) => [m.id, m] as const));
+
+  const injectedDetails = injectedIds
+    .map((id) => {
+      const m = mistakeMap.get(id);
+      return m ? `- ${m.id} [${m.category}]: ${m.patternSummary}` : `- ${id}`;
+    })
+    .join('\n');
 
   const fillerGuide =
     CONTEXTUAL_FILLER_CANDIDATES[params.language] ??

@@ -21,6 +21,10 @@ function compareBlobOldestFirst(a: AudioBlobMeta, b: AudioBlobMeta): number {
   return a.id.localeCompare(b.id);
 }
 
+function safeSizeBytes(sizeBytes: number): number {
+  return Number.isFinite(sizeBytes) ? Math.max(0, sizeBytes) : 0;
+}
+
 /**
  * Computes which WAV `audioBlobs` to delete in FIFO order so remaining blobs respect both
  * `maxSessions` (evicting whole oldest sessions first) and `maxMb` (evicting oldest blobs
@@ -31,7 +35,7 @@ export function planAudioFifoEviction(
   maxMb: number,
   maxSessions: number,
 ): AudioFifoEvictionPlan {
-  if (items.length === 0) {
+  if (items.length === 0 || !Number.isFinite(maxMb) || !Number.isFinite(maxSessions)) {
     return { evictIds: [], freedBytes: 0 };
   }
 
@@ -64,7 +68,7 @@ export function planAudioFifoEviction(
     }
     evictedIdSet.add(item.id);
     evictIds.push(item.id);
-    freedBytes += Math.max(0, item.sizeBytes);
+    freedBytes += safeSizeBytes(item.sizeBytes);
   };
 
   // Phase 1: Evict oldest sessions completely while distinct session count exceeds maxSessions.
@@ -82,7 +86,7 @@ export function planAudioFifoEviction(
 
   // Phase 2: Evict oldest remaining blobs until total retained bytes <= maxBytes.
   let remainingBytes = sortedItems.reduce(
-    (sum, item) => (evictedIdSet.has(item.id) ? sum : sum + Math.max(0, item.sizeBytes)),
+    (sum, item) => (evictedIdSet.has(item.id) ? sum : sum + safeSizeBytes(item.sizeBytes)),
     0,
   );
 
@@ -94,7 +98,7 @@ export function planAudioFifoEviction(
       continue;
     }
     evictItem(item);
-    remainingBytes -= Math.max(0, item.sizeBytes);
+    remainingBytes -= safeSizeBytes(item.sizeBytes);
   }
 
   return { evictIds, freedBytes };

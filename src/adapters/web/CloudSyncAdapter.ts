@@ -62,6 +62,19 @@ function deduplicateEnvelopes(envelopes: SyncEntityEnvelope[]): SyncEntityEnvelo
   return Array.from(byKey.values());
 }
 
+function resolveDefaultStorage(
+  explicit?: Pick<Storage, 'getItem' | 'setItem'> | null,
+): Pick<Storage, 'getItem' | 'setItem'> | null {
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Web/PWA optional Cloudflare D1 delta-JSON sync adapter (`SPEC-API-01` §2.3 & §4.1, `ADR-005`).
  * Keeps all audio blobs strictly local and isolates `SYNC_TOKEN` and `passphrase` from `AppSettings`.
@@ -75,16 +88,15 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
 
   private lastSyncedAt: number | null = null;
   private lastErrorCode?: string;
-  private lastPushedClientAt: number | null = null;
-  private lastVaultPushedAt: number | null = null;
+  private readonly lastPushedByEndpoint = new Map<string, number>();
+  private readonly lastVaultPushedByEndpoint = new Map<string, number>();
 
   constructor(options: WebCloudSyncAdapterOptions) {
     this.localDb = options.localDb;
     this.keyVault = options.keyVault;
-    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    this.fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
     this.timeoutMs = options.timeoutMs ?? DEFAULT_SYNC_TIMEOUT_MS;
-    this.storage =
-      options.storage !== undefined ? options.storage : (globalThis.localStorage ?? null);
+    this.storage = resolveDefaultStorage(options.storage);
   }
 
   private readPersistedWatermark(endpointUrl: string): EndpointWatermark {
@@ -195,8 +207,13 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     vaultEnvelopes: SyncEntityEnvelope[],
     passphrase: string | undefined,
     syncIncludeApiKeys: boolean,
+    pushedVaultPayloadJson?: string,
   ): Promise<{ importedCount: number; importedUpdatedAt: number | null }> {
-    const activeVaultEnvelopes = vaultEnvelopes.filter((env) => env.deletedAt == null);
+    const activeVaultEnvelopes = vaultEnvelopes.filter(
+      (env) =>
+        env.deletedAt == null &&
+        (pushedVaultPayloadJson === undefined || env.payloadJson !== pushedVaultPayloadJson),
+    );
     if (activeVaultEnvelopes.length === 0) {
       return { importedCount: 0, importedUpdatedAt: null };
     }
@@ -258,21 +275,29 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
 
     const endpointUrl = this.resolveEndpoint(settings);
     const hasPriorSync = settings.syncCursor != null || settings.lastSyncedAt != null;
-    if (this.lastPushedClientAt === null || this.lastVaultPushedAt === null) {
+    if (
+      !this.lastPushedByEndpoint.has(endpointUrl) ||
+      !this.lastVaultPushedByEndpoint.has(endpointUrl)
+    ) {
       const persisted = hasPriorSync
         ? this.readPersistedWatermark(endpointUrl)
         : { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
-      this.lastPushedClientAt = this.lastPushedClientAt ?? persisted.lastPushedClientAt;
-      this.lastVaultPushedAt = this.lastVaultPushedAt ?? persisted.lastVaultPushedAt;
+      if (!this.lastPushedByEndpoint.has(endpointUrl)) {
+        this.lastPushedByEndpoint.set(endpointUrl, persisted.lastPushedClientAt);
+      }
+      if (!this.lastVaultPushedByEndpoint.has(endpointUrl)) {
+        this.lastVaultPushedByEndpoint.set(endpointUrl, persisted.lastVaultPushedAt);
+      }
     }
 
-    const sinceUpdatedAt = this.lastPushedClientAt;
-    const currentVaultWatermark = this.lastVaultPushedAt;
+    const sinceUpdatedAt = this.lastPushedByEndpoint.get(endpointUrl) ?? 0;
+    const currentVaultWatermark = this.lastVaultPushedByEndpoint.get(endpointUrl) ?? 0;
 
     const dbUpserts = await this.localDb.getChangesSince(sinceUpdatedAt);
     const outgoingUpserts: SyncEntityEnvelope[] = [...dbUpserts];
     const passphrase = options?.passphrase;
     let pushedVaultUpdatedAt: number | null = null;
+    let pushedVaultPayloadJson: string | undefined;
 
     if (settings.syncIncludeApiKeys && passphrase) {
       const rawKeys = await this.keyVault.exportRawKeys();
@@ -290,10 +315,11 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
             })),
             passphrase,
           );
+          pushedVaultPayloadJson = JSON.stringify(encryptedEnvelope);
           outgoingUpserts.push({
             entityType: 'encryptedKeyVault',
             entityId: 'default',
-            payloadJson: JSON.stringify(encryptedEnvelope),
+            payloadJson: pushedVaultPayloadJson,
             updatedAt: vaultUpdatedAt,
           });
           pushedVaultUpdatedAt = vaultUpdatedAt;
@@ -387,6 +413,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         vaultChanges,
         passphrase,
         settings.syncIncludeApiKeys || remoteSyncIncludeApiKeys,
+        pushedVaultPayloadJson,
       );
 
     const batchResult = await this.localDb.applySyncBatch(dbChanges);
@@ -401,27 +428,29 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       updatedAt: refreshedSettings.updatedAt,
     });
 
+    let nextPushedClientAt = sinceUpdatedAt;
     if (dbUpserts.length > 0) {
-      this.lastPushedClientAt = Math.max(
-        sinceUpdatedAt,
-        ...dbUpserts.map((item) => item.updatedAt),
-      );
+      nextPushedClientAt = Math.max(sinceUpdatedAt, ...dbUpserts.map((item) => item.updatedAt));
     }
+    this.lastPushedByEndpoint.set(endpointUrl, nextPushedClientAt);
+
+    let nextVaultPushedAt = currentVaultWatermark;
     if (pushedVaultUpdatedAt !== null || importedVaultUpdatedAt !== null) {
       const candidateVaultAt = Math.max(
         currentVaultWatermark,
         pushedVaultUpdatedAt ?? 0,
         importedVaultUpdatedAt ?? 0,
       );
-      this.lastVaultPushedAt =
+      nextVaultPushedAt =
         pushedVaultUpdatedAt !== null && candidateVaultAt === 0
           ? Math.max(1, settings.updatedAt)
           : candidateVaultAt;
     }
+    this.lastVaultPushedByEndpoint.set(endpointUrl, nextVaultPushedAt);
 
     this.writePersistedWatermark(endpointUrl, {
-      lastPushedClientAt: this.lastPushedClientAt,
-      lastVaultPushedAt: this.lastVaultPushedAt,
+      lastPushedClientAt: nextPushedClientAt,
+      lastVaultPushedAt: nextVaultPushedAt,
     });
 
     this.lastSyncedAt = syncedAt;
