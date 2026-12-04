@@ -5,13 +5,17 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
+  deployments: write
 
 jobs:
   ci:
     name: Validate, Test, Bundle & E2E
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
 
     steps:
@@ -28,6 +32,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate Docs & Markdown Links
+        run: npm run validate:docs
 
       - name: Validate Scenario & Exam Packs
         run: npm run validate:packs
@@ -79,3 +86,16 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy-web:
+    needs: [ci]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      deploy-environment: production
+    secrets: inherit

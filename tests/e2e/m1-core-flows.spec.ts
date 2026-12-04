@@ -614,13 +614,28 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('AI đang nói...')).toBeHidden();
     await expect(replayBtn).toBeEnabled();
 
-    // TC-15: Hint opens < 50ms locally without REST calls
+    // TC-15: Hint opens < 50ms locally without REST calls (measured in-browser without Playwright IPC)
     const lookupCountBeforeHint = rest.getLookupRequestCount();
-    const hintStart = await page.evaluate(() => performance.now());
-    await page.keyboard.press('h');
+    const hintElapsedMs = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const t0 = performance.now();
+          const observer = new MutationObserver(() => {
+            if (document.body.textContent?.includes('Gợi ý có sẵn')) {
+              observer.disconnect();
+              resolve(performance.now() - t0);
+            }
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true }));
+          if (document.body.textContent?.includes('Gợi ý có sẵn')) {
+            observer.disconnect();
+            resolve(performance.now() - t0);
+          }
+        }),
+    );
     await expect(page.getByText('Gợi ý có sẵn')).toBeVisible();
-    const hintElapsedMs = await page.evaluate((t0) => performance.now() - t0, hintStart);
-    expect(hintElapsedMs).toBeLessThan(200);
+    expect(hintElapsedMs).toBeLessThan(100);
     expect(rest.getLookupRequestCount()).toBe(lookupCountBeforeHint);
 
     // TC-16: Slow Mode 0.85x toggle & Slow Repeat (R) sends clientContent
@@ -765,7 +780,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     const wsEn = await wsMock.waitForSession(0);
     wsEn.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
-    await page.waitForTimeout(200);
+    await page.waitForLoadState('networkidle');
+    await expect.poll(() => jsResponses.length).toBeGreaterThan(0);
     expect(jsResponses.some((item) => item.hasPinyinCode)).toBe(false);
 
     await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
@@ -907,13 +923,17 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // Record real/mock PCM turn via PTT
     await page.keyboard.down('Space');
-    await wsActive.waitForSent(
-      (m) =>
-        typeof m.realtimeInput === 'object' &&
-        m.realtimeInput !== null &&
-        'audio' in (m.realtimeInput as Record<string, unknown>),
-    );
-    await page.waitForTimeout(250);
+    await expect
+      .poll(
+        () =>
+          wsActive.sent.filter(
+            (m) =>
+              typeof m.json.realtimeInput === 'object' &&
+              m.json.realtimeInput !== null &&
+              'audio' in (m.json.realtimeInput as Record<string, unknown>),
+          ).length,
+      )
+      .toBeGreaterThanOrEqual(3);
     await page.keyboard.up('Space');
     wsActive.sendJson({
       serverContent: {
@@ -984,7 +1004,13 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       window.dispatchEvent(new CustomEvent('lingo:pwa-need-refresh'));
     });
 
-    await page.waitForTimeout(250);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
     const guardStillAlive = await page.evaluate(
       () => (window as unknown as { __E2E_SESSION_GUARD__?: string }).__E2E_SESSION_GUARD__,
     );
@@ -1003,6 +1029,27 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await setupMockGeminiRest(page);
 
     let syncBehavior: '200' | '401' | '503' = '200';
+    let pulledPhraseDelivered = false;
+    const pulledPhraseUpdatedAt = 1_733_300_000_000;
+    const pulledPhraseEnvelope = {
+      entityType: 'phrasebook',
+      entityId: 'phrase-sync-e2e-1',
+      payloadJson: JSON.stringify({
+        id: 'phrase-sync-e2e-1',
+        language: 'en',
+        phrase: 'hit the ground running',
+        phonetics: '/hɪt ðə ɡraʊnd ˈrʌnɪŋ/',
+        meaningVi: 'bắt tay vào việc ngay lập tức và hiệu quả',
+        targetBand: '7.5',
+        createdAt: pulledPhraseUpdatedAt,
+        updatedAt: pulledPhraseUpdatedAt,
+        deletedAt: null,
+      }),
+      updatedAt: pulledPhraseUpdatedAt,
+      serverUpdatedAt: pulledPhraseUpdatedAt + 100,
+      deletedAt: null,
+    };
+
     await page.route('**/api/sync', async (route) => {
       if (syncBehavior === '401') {
         await route.fulfill({
@@ -1021,13 +1068,21 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
         return;
       }
 
-      const body = route.request().postDataJSON() as { upserts?: unknown[] } | null;
+      const body = route.request().postDataJSON() as {
+        cursor?: string | null;
+        limit?: number;
+        upserts?: unknown[];
+      } | null;
+      const shouldDeliverPull = !pulledPhraseDelivered && body?.limit !== 1;
+      if (shouldDeliverPull) {
+        pulledPhraseDelivered = true;
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
           serverTime: Date.now(),
-          changes: [],
+          changes: shouldDeliverPull ? [pulledPhraseEnvelope] : [],
           conflicts: [],
           appliedCount: Array.isArray(body?.upserts) ? body.upserts.length : 0,
           nextCursor: 'cursor-e2e-1',
@@ -1051,7 +1106,13 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('Kết nối Cloud Sync thành công.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Đồng bộ ngay' }).click();
-    await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: \d+/)).toBeVisible();
+    await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();
+
+    // TC-41: Verify 2-way delta pull persisted pulled phrasebook entry and renders in UI Phrasebook
+    await page.getByRole('tab', { name: 'Sổ tay cụm câu' }).click();
+    await expect(page.getByText('hit the ground running')).toBeVisible();
+    await expect(page.getByText('bắt tay vào việc ngay lập tức và hiệu quả')).toBeVisible();
+    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
 
     const syncPanel = page.getByRole('region', { name: /Đồng bộ đám mây/i });
 

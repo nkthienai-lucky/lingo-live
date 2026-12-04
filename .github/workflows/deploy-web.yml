@@ -2,9 +2,22 @@ name: Deploy Web (Cloudflare Pages)
 
 on:
   workflow_call:
-  push:
-    branches: [main]
+    inputs:
+      deploy-environment:
+        description: 'Target deployment environment (production or preview)'
+        required: false
+        type: string
+        default: 'production'
   workflow_dispatch:
+    inputs:
+      deploy-environment:
+        description: 'Target deployment environment (production or preview)'
+        required: false
+        type: choice
+        default: 'production'
+        options:
+          - production
+          - preview
 
 permissions:
   contents: read
@@ -29,7 +42,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate Packs
+      - name: Validate Docs & Markdown Links
+        run: npm run validate:docs
+
+      - name: Validate Scenario & Exam Packs
         run: npm run validate:packs
 
       - name: Build Production Web/PWA
@@ -42,30 +58,133 @@ jobs:
 
       - name: Apply Cloudflare D1 Migrations (Optional Cloud Sync)
         if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && vars.D1_DATABASE_ID != '' }}
-        run: npx wrangler d1 migrations apply "${{ vars.D1_DATABASE_NAME || 'lingo-live-sync' }}" --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          D1_DB_NAME: ${{ vars.D1_DATABASE_NAME || 'lingo-live-sync' }}
+        run: |
+          set -euo pipefail
+          cp wrangler.toml /tmp/wrangler.d1.toml
+          sed -i "s|pages_build_output_dir = \"dist\"|pages_build_output_dir = \"${GITHUB_WORKSPACE}/dist\"|" /tmp/wrangler.d1.toml
+          cat >> /tmp/wrangler.d1.toml <<EOF
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "${D1_DB_NAME}"
+          database_id = "${D1_DATABASE_ID}"
+          migrations_dir = "${GITHUB_WORKSPACE}/migrations"
+          EOF
+          npx wrangler d1 migrations apply "${D1_DB_NAME}" --remote --config /tmp/wrangler.d1.toml
+
+      - name: Prepare Cloudflare Pages Deploy Arguments
+        id: cf-config
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        env:
+          DEPLOY_ENV: ${{ inputs.deploy-environment || 'production' }}
+          D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          PAGES_BRANCH="main"
+          if [ "${DEPLOY_ENV}" = "preview" ]; then
+            PAGES_BRANCH="${GITHUB_HEAD_REF:-preview}"
+            if [ "${PAGES_BRANCH}" = "main" ]; then
+              PAGES_BRANCH="preview"
+            fi
+          fi
+          echo "pages_branch=${PAGES_BRANCH}" >> "${GITHUB_OUTPUT}"
+          if [ -n "${D1_DATABASE_ID}" ]; then
+            echo "config_flag=--config /tmp/wrangler.d1.toml" >> "${GITHUB_OUTPUT}"
+          else
+            echo "config_flag=" >> "${GITHUB_OUTPUT}"
+          fi
 
       - name: Deploy to Cloudflare Pages
-        id: cf-deploy
+        id: deploy
         if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'lingo-live' }}
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'lingo-live' }} --branch=${{ steps.cf-config.outputs.pages_branch }} ${{ steps.cf-config.outputs.config_flag }}
 
       - name: Skip Notice (Secrets Not Configured)
         if: ${{ secrets.CLOUDFLARE_API_TOKEN == '' || secrets.CLOUDFLARE_ACCOUNT_ID == '' }}
         run: echo "CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not configured; skipping Cloudflare Pages deployment."
 
       - name: Post-Deploy PWA Asset Checks
-        if: ${{ steps.cf-deploy.outputs.deployment-url != '' }}
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
         env:
-          DEPLOY_URL: ${{ steps.cf-deploy.outputs.deployment-url }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
+          set -euo pipefail
           curl -sfL "${DEPLOY_URL}/manifest.webmanifest" | grep -q '"LingoLive"'
           curl -sfI "${DEPLOY_URL}/icons/icon-192.png" | grep -qi "200"
           curl -sfI "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
-          curl -sfL "${DEPLOY_URL}/sw.js" | head -n 5
+          curl -sfL "${DEPLOY_URL}/sw.js" | grep -q "workbox"
+
+      - name: Install Playwright Chromium for Post-Deploy Smoke
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
+        run: npx playwright install --with-deps chromium
+
+      - name: Post-Deploy Playwright Live PWA Smoke Check
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { chromium } from "playwright";
+            const deployUrl = process.env.DEPLOY_URL;
+            const browser = await chromium.launch({ headless: true });
+            try {
+              const page = await browser.newPage();
+              await page.goto(deployUrl, { waitUntil: "networkidle" });
+              const swActive = await page.evaluate(async () => {
+                const reg = await navigator.serviceWorker.ready;
+                return Boolean(reg.active);
+              });
+              if (!swActive) throw new Error("ServiceWorker failed to reach active state");
+              await page.reload({ waitUntil: "networkidle" });
+              const hasController = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+              if (!hasController) throw new Error("navigator.serviceWorker.controller is null after reload");
+              const manifestRes = await page.request.get(`${deployUrl}/manifest.webmanifest`);
+              if (!manifestRes.ok()) throw new Error(`Manifest fetch failed: ${manifestRes.status()}`);
+              const manifest = await manifestRes.json();
+              const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+              for (const size of ["192x192", "512x512"]) {
+                const icon = icons.find((item) => typeof item.sizes === "string" && item.sizes.includes(size));
+                if (!icon || !icon.src) throw new Error(`Missing manifest icon for ${size}`);
+                const iconUrl = new URL(icon.src, deployUrl).toString();
+                const iconRes = await page.request.get(iconUrl);
+                if (!iconRes.ok()) throw new Error(`Icon ${size} HTTP ${iconRes.status()}`);
+                const body = await iconRes.body();
+                if (body.byteLength === 0) throw new Error(`Icon ${size} returned 0 bytes`);
+              }
+              console.log("Playwright live PWA smoke check passed:", deployUrl);
+            } finally {
+              await browser.close();
+            }
+          '
+
+      - name: Post-Deploy Lighthouse Check (Performance >= 90, Accessibility >= 90)
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          set -euo pipefail
+          npx --yes lighthouse@12 "${DEPLOY_URL}" \
+            --only-categories=performance,accessibility \
+            --output=json \
+            --output-path=/tmp/lighthouse-report.json \
+            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("/tmp/lighthouse-report.json", "utf8"));
+            const perf = report.categories?.performance?.score ?? 0;
+            const a11y = report.categories?.accessibility?.score ?? 0;
+            console.log(`Lighthouse scores: performance=${perf}, accessibility=${a11y}`);
+            if (perf < 0.90 || a11y < 0.90) {
+              process.exit(1);
+            }
+          '
