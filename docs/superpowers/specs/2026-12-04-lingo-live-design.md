@@ -1,8 +1,10 @@
 # LingoLive — Tài liệu Thiết kế Hệ thống (Design Specification)
 
 - **Ngày tạo**: 2026-12-04
-- **Phiên bản**: v1.0 (Pre-Implementation Design)
+- **Phiên bản**: v1.1 (Đã tinh chỉnh kỹ thuật sau Builder Check & Product/Pedagogy Review)
 - **Trạng thái**: Chờ duyệt thiết kế trước khi lập kế hoạch code
+
+> Xem chi tiết báo cáo phản biện và kiểm tra khả thi tại: [2026-12-04-lingo-live-review.md](2026-12-04-lingo-live-review.md)
 
 ---
 
@@ -77,8 +79,10 @@ Theo bảng rate limit thực tế trên Google AI Studio của người dùng v
 
 ### 3.4. Ràng buộc trình duyệt & Âm thanh trên Mobile/Desktop
 - `navigator.mediaDevices.getUserMedia` và `AudioWorklet` **bắt buộc chạy trên HTTPS** (ngoại trừ `localhost`). Do đó app khi dùng trên điện thoại phải truy cập qua HTTPS (deploy tĩnh lên GitHub Pages / Cloudflare Pages hoặc local HTTPS).
+- **Safari iOS Autoplay Policy**: `AudioContext` bắt buộc phải được khởi tạo và gọi `resume()` **đồng bộ ngay trong event handler click nút "Bắt đầu nói"** (không được trì hoãn sau khi `await` WebSocket kết nối xong, nếu không iOS Safari sẽ khóa tiếng loa).
 - Khi không đeo tai nghe, phải bật `{ echoCancellation: true, noiseSuppression: true, autoGainControl: true }` ở luồng micro để tránh loa ngoài dội ngược làm AI tự ngắt chính mình.
-- Ghi âm giọng người dùng để tự nghe lại (**Self-Playback**) dùng `MediaRecorder` nén **WebM/Opus** (hoặc fallback MP4/AAC trên Safari iOS) song song với luồng PCM 16kHz, giúp dung lượng file ghi âm cực nhỏ (~150–300KB/phút) và gửi thẳng được cho bước chấm điểm đa phương thức.
+- **Ghi âm tự nghe lại (Self-Playback) từ `AudioWorklet` PCM**: Không chạy `MediaRecorder` song song (vốn dễ lỗi glitch trên iOS Safari, dính tiếng AI từ loa ngoài, thu thừa khoảng lặng và bị lệch mốc thời gian). Thay vào đó, client đóng gói trực tiếp buffer PCM 16kHz **theo từng lượt nói (`turnId`)** ngay khi gate mic người dùng mở và loa AI đang im, tạo các clip WAV 16kHz rời (nhẹ, sạch tuyệt đối, tua chính xác từng câu).
+- **Xử lý `proactive_audio` & Kênh ảnh tĩnh**: Các model `gemini-3.8-live` bật mặc định `proactive_audio` (có thể chủ động im lặng nếu thu thấy tiếng rời rạc/tạp âm). Nếu quá 4–5 giây sau khi người dùng dừng nói mà AI chưa đáp, UI hiện nút nhắc 1 chạm (*"Gửi nhắc AI trả lời"* qua `sendClientContent`). Ảnh đề thi (TOEIC Q3–Q4) gửi 1 lần qua `sendClientContent` thay vì stream kênh `video` để không kích hoạt giới hạn 2 phút của phiên audio+video.
 
 ---
 
@@ -124,11 +128,12 @@ Mỗi ngôn ngữ là một cấu hình dữ liệu độc lập (`LanguageProfi
 Thiết kế riêng để người mới **không bị sốc và không đơ họng**:
 - **Kiểm tra trình độ nhanh 3 phút (Quick Placement)**: Nói thử 3–5 lượt từ siêu dễ → tăng dần độ khó → app ước lượng trình độ đầu vào (vd: *Mất gốc A0 / TOEIC ~60 / HSK 1 / N5*) và gợi ý lộ trình tương ứng.
 - **Song ngữ dẫn dắt theo nấc (Bilingual Scaffolding Slider)**:
-  - *Mức 0 (Mất gốc)*: ~70% hướng dẫn/động viên bằng tiếng Việt + 30% câu mẫu ngắn 3–5 từ bằng ngôn ngữ đích.
-  - *Mức 1 (Làm quen)*: ~30% tiếng Việt giải thích nhanh + 70% ngôn ngữ đích nói chậm.
-  - *Mức 2 (Độc lập)*: 100% ngôn ngữ đích, chỉ giải thích tiếng Việt khi bấm cầu cứu.
+  - *Nguyên tắc chống "Accent Bleed"*: Phần hướng dẫn, giải thích mẹo và khung câu tiếng Việt hiển thị thành **thẻ chữ trên màn hình**; còn **giọng nói AI tập trung đọc thuần ngôn ngữ đích** (câu ngắn 3–5 từ, phát âm chuẩn) để tránh 1 model đọc trộn hai thứ tiếng bị lơ lớ.
+  - *Mức 0 (Mất gốc)*: Thẻ chữ giải thích tiếng Việt đầy đủ + AI nói từng câu mẫu cực ngắn 3–5 từ.
+  - *Mức 1 (Làm quen)*: Thẻ chữ gợi ý ngắn + AI nói cụm câu tự nhiên hơn.
+  - *Mức 2 (Độc lập)*: Thuần ngôn ngữ đích, chỉ hiện tiếng Việt khi bấm cầu cứu.
   - **Cho phép nói chêm tiếng Việt**: Khi người học nói *"ý mình là muốn hỏi giá..."*, AI hiểu ngay, cung cấp 1 câu mẫu ngắn đúng trình độ rồi mời người học đọc lại bằng ngôn ngữ đích.
-- **Khung câu "phao cứu sinh" (Guided Sentence Templates)**: Hiển thị sẵn 2–3 khung câu điền chỗ trống ngay dưới sóng âm ở mỗi lượt (vd: `I usually [verb] on [day].` hoặc `我想点一份 [món ăn]`), kèm cách đọc.
+- **Khung câu "phao cứu sinh" (Guided Sentence Templates)**: Hiển thị sẵn 2–3 khung câu điền chỗ trống ngay dưới sóng âm ở mỗi lượt (lấy từ mảng `templates[]` soạn sẵn theo từng kịch bản JSON để không tạo độ trễ/đốt quota REST giữa buổi), kèm cách đọc.
 - **Luyện âm & Thanh điệu nền tảng (Sound / Tone Bootcamp)**: Bài tập 5 phút tách riêng các lỗi phát âm kinh điển của người Việt (ending sound tiếng Anh, 4 thanh điệu tiếng Trung, trường âm/âm ngắt tiếng Nhật, batchim tiếng Hàn).
 - **Chế độ chậm & tách cụm (Chunking & Slow Mode)**: Tốc độ nói 0.75x–0.85x, tách câu ngắn và tăng thời gian chờ im lặng (2.5–3 giây) trước khi AI phản hồi.
 
@@ -179,16 +184,17 @@ Mô phỏng sát cấu trúc đề và **đồng hồ đếm ngược chuẩn k�
 ---
 
 ### 5.5. Trải nghiệm trong buổi nói (In-Session UX)
-- **Khởi động 30 giây (Warm-up Cue Card — tùy chọn)**: Trước khi bấm Bắt đầu nói, hiện sẵn 5–8 từ/cụm câu ăn điểm đúng band & chủ đề (kèm Pinyin/Furigana/Romanization và nghĩa Việt) để người học chủ động áp dụng.
+- **Khởi động 30 giây (Warm-up Cue Card — tùy chọn)**: Đọc trực tiếp từ ngân hàng JSON tĩnh của kịch bản (mở ngay lập tức, 0ms độ trễ, không tốn RPM REST), hiện sẵn 5–8 từ/cụm câu ăn điểm đúng band & chủ đề (kèm Pinyin/Furigana/Romanization và nghĩa Việt) để người học chủ động áp dụng.
 - **2 Chế độ Micro (chuyển đổi rõ ràng)**:
-  - **Hands-Free (Tự do)**: Server VAD tự bắt lượt nói, có mức chọn thời gian chờ im lặng (`1.2s` cho phản xạ nhanh / `2.5s` cho người mới đang nghĩ từ).
-  - **Push-to-Talk (Nhấn giữ để nói)**: Tắt auto-VAD (`automaticActivityDetection.disabled = true`), gửi `activityStart` khi nhấn giữ phím `Space` (Desktop) hoặc giữ nút Mic (Mobile) và `activityEnd` khi thả ra. *Lưu ý kỹ thuật*: Khi đổi chế độ giữa Hands-free và Push-to-Talk, app thực hiện nối lại phiên nhanh qua `sessionResumption` (hoặc áp dụng ngay ở phiên mới) vì `automaticActivityDetection` nằm trong gói `setup`.
-- **Nút "Cứu nguy" (Hint / Rescue)**: Bấm khi bí từ → hiện 2–3 hướng trả lời ngắn đúng band mục tiêu (kèm phiên âm) mà **không làm rớt phiên Live**. (Ưu tiên đọc từ khung gợi ý đã sinh sẵn theo ngữ cảnh hoặc gọi nhanh helper text model).
+  - **Hands-Free (Tự do)**: Server VAD tự bắt lượt nói, có mức chọn thời gian chờ im lặng (`1.2s` cho phản xạ nhanh / `2.5s` cho người mới đang nghĩ từ). Có thêm **cổng mic phía client + `audioStreamEnd`** (Hybrid VAD) để tạm dừng/bật mic mượt mà không cần rớt kết nối.
+  - **Push-to-Talk (Nhấn giữ để nói)**: Tắt auto-VAD (`automaticActivityDetection.disabled = true`), gửi `activityStart` khi nhấn giữ phím `Space` (Desktop) hoặc giữ nút Mic (Mobile) và `activityEnd` khi thả ra.
+  - **Quy tắc riêng cho `Exam Sim`**: Bắt buộc khóa cứng `automaticActivityDetection.disabled = true` và Client tự phát `activityStart`/`activityEnd` theo đồng hồ thi để thí sinh dừng suy nghĩ 3 giây không bị AI cắt lời; kèm **ô nháp nhanh (Scratchpad)** trong đồng hồ chuẩn bị (45s/60s).
+- **Nút "Cứu nguy" (Hint / Rescue)**: Ưu tiên lấy gợi ý soạn sẵn theo ngữ cảnh kịch bản; chỉ gọi sidecar REST nhanh khi người học cần gợi ý thích ứng theo câu vừa nghe (có fallback offline nếu chạm rate limit).
 - **Điều khiển Transcript 4 mức**:
   1. `Ẩn hoàn toàn` (Luyện nghe chay như giao tiếp thật).
   2. `Chỉ chữ gốc` (EN / 汉字 / 日本語 / 한국어).
-  3. `Kèm phiên âm` (Pinyin thanh điệu / Furigana / Romanization).
-  4. `Chạm vào từ`: Xem nghĩa nhanh & bấm **Ghim vào Sổ tay cụm câu (Instant Phrasebook)**.
+  3. `Kèm phiên âm`: Real-time Pinyin (`pinyin-pro`) cho tiếng Trung và Romanization thuần JS cho tiếng Hàn. Với tiếng Nhật, transcript trực tiếp giữ nguyên văn Nhật (do giới hạn không trả `{kanji|kana}` realtime và Anti-Goal không nhúng `kuromoji` 17MB); Furigana `{kanji|kana}` hiển thị đầy đủ ở Warm-up, Guided Templates, Hint/Tra từ và Debrief cuối buổi.
+  4. `Chạm vào từ`: Tra nhanh trong danh sách từ vựng bài trước, nếu chưa có mới gọi REST sidecar giải thích & bấm **Ghim vào Sổ tay cụm câu (Instant Phrasebook)**.
 - **Điều khiển giọng & tốc độ**: Chọn prebuilt voice từ danh sách Live API hỗ trợ; có nút **"Nói lại chậm hơn"** để gửi lệnh yêu cầu AI lặp lại câu vừa rồi với tốc độ chậm và từ đơn giản hơn.
 - **Phím tắt Desktop**: `Space` (Push-to-Talk), `H` (Hiện gợi ý cứu nguy), `T` (Ẩn/hiện transcript), `R` (Nhờ AI nói lại chậm hơn), `Esc` (Kết thúc & chấm điểm).
 
@@ -198,8 +204,8 @@ Mô phỏng sát cấu trúc đề và **đồng hồ đếm ngược chuẩn k�
 
 #### Tại sao cần Kiến trúc Đánh giá Lai (Hybrid Multimodal Evaluation)?
 Trong khi nói trực tiếp, `Live API` ưu tiên độ trễ thấp và hội thoại mượt; đồng thời các mô hình đôi khi tự "đoán đúng" ý dù người học phát âm sai âm cuối hoặc sai thanh điệu. Do đó, khi kết thúc buổi học:
-1. **Chế độ chuẩn (Multimodal Audio + Transcript Review)**: App gửi **bản ghi âm giọng người học (WebM/Opus)** kèm **transcript toàn buổi + rubric chấm thi của Track/Ngôn ngữ tương ứng** tới một **Evaluator Model** đa phương thức (`generateContent` trả về JSON có cấu trúc). Nhờ nghe trực tiếp lại audio gốc của người học, hệ thống đánh giá được **phát âm thực, thanh điệu tiếng Trung, ending sounds tiếng Anh, ngập ngừng và ngữ điệu**.
-2. **Chế độ dự phòng (Live-only Text Fallback)**: Nếu Evaluator Model chưa được cấu hình hoặc bị chạm rate limit Free Tier, hệ thống tự động fallback sang chấm dựa trên transcript + nhật ký phát âm ghi nhận trong phiên (và ghi chú rõ là điểm đánh giá chỉ dựa trên transcript, chưa phân tích âm thanh sâu).
+1. **Chế độ chuẩn (Multimodal Audio + Transcript Review)**: App chọn **3–5 lượt nói dài/tiêu biểu nhất** trong buổi (các clip WAV 16kHz sạch, không dính khoảng lặng hay tiếng AI) gửi kèm **transcript toàn buổi + rubric chấm thi của Track/Ngôn ngữ tương ứng** tới một **Evaluator Model** đa phương thức (`generateContent` trả về JSON có cấu trúc). Cách lọc 3–5 clip này giúp tối ưu hạn mức RPM/TPM Free Tier của REST `generateContent` (~32 tokens/giây audio) mà vẫn nghe trực tiếp được **phát âm thực, thanh điệu tiếng Trung, ending sounds tiếng Anh, ngập ngừng và ngữ điệu**.
+2. **Chế độ dự phòng (Live-only Text Fallback)**: Nếu Evaluator Model chưa được cấu hình hoặc bị chạm rate limit Free Tier (`429`), hệ thống tự động fallback sang chấm dựa trên transcript + nhật ký phát âm ghi nhận trong phiên (và ghi chú rõ là điểm đánh giá chỉ dựa trên transcript, chưa phân tích âm thanh sâu).
 
 #### Đầu ra sau mỗi buổi học (Debrief Card)
 - **Band ước lượng tổng & 4 điểm thành phần** (theo đúng thang của Track đang chọn, vd IELTS 4 tiêu chí, TOEIC 0–200, HSKK, TOPIK, hoặc A0–C2).
@@ -225,7 +231,7 @@ Trong khi nói trực tiếp, `Live API` ưu tiên độ trễ thấp và hội 
 flowchart LR
     UI["UI Layer (React + Tailwind PWA)"] --> SC["Session Controller"]
     SC --> LiveWS["Gemini Live WS Client (BidiGenerateContent)"]
-    SC --> Audio["Audio Pipeline (AudioWorklet 16k/24k + Opus Recorder)"]
+    SC --> Audio["Audio Pipeline (AudioWorklet 16k/24k + Turn WAV Capture)"]
     Audio <--> LiveWS
     SC --> Eval["Sidecar REST Client (generateContent JSON)"]
     UI --> KeyMgr["Key & Model Discovery Manager"]
@@ -252,7 +258,7 @@ Mọi dữ liệu nằm hoàn toàn trên thiết bị qua `IndexedDB` (sử d�
 - `settings`: Ngôn ngữ/Track/Band mặc định, chế độ mic, tốc độ nói, dung lượng audio tối đa (mặc định giữ tối đa **50MB** hoặc **15 phiên gần nhất**, tự động dọn audio cũ nhất theo FIFO khi vượt ngưỡng nhưng vẫn giữ vĩnh viễn transcript + điểm số).
 - `apiKeys`: Danh sách API keys và cấu hình model đã chọn.
 - `sessions`: `{ id, createdAt, language, track, targetBand, mode, topic, activeSpeakingSec, wpm, fillerCount, turns[], evaluationJson }`.
-- `audioBlobs`: `{ sessionId, mimeType, sizeBytes, blob }` (lưu tách store để không làm chậm truy vấn danh sách lịch sử).
+- `audioBlobs`: `{ id, sessionId, turnId, mimeType, sizeBytes, blob }` (lưu các clip WAV 16kHz tách store để không làm chậm truy vấn danh sách lịch sử).
 - `mistakes`: `{ id, language, category, userUtterance, correctedUtterance, explanationVi, nextReviewAt, resolvedCount, status }`.
 - `phrasebook`: `{ id, language, phrase, phonetics, meaningVi, contextNote, createdAt }`.
 - `customScenarios`: Kịch bản 1 dòng hoặc bài đọc người dùng tự tạo.
@@ -280,7 +286,7 @@ lingo-live/
 
 ### Giai đoạn 1 (Core MVP — Dùng ngon & đầy đủ nền tảng)
 - **Quản lý Key & Model**: Multi-key vault, auto-discovery model, chỉnh sửa tên model thủ công, thanh ước lượng TPM + `contextWindowCompression` + `sessionResumption`.
-- **Lõi Live Audio**: WebSocket `BidiGenerateContent`, `AudioWorklet` 16kHz/24kHz, barge-in queue clearing, Push-to-Talk (`Space`/touch) + Hands-Free (chọn thời gian chờ), Self-Playback `MediaRecorder`.
+- **Lõi Live Audio**: WebSocket `BidiGenerateContent`, `AudioWorklet` 16kHz/24kHz, barge-in queue clearing, Push-to-Talk (`Space`/touch) + Hands-Free (chọn thời gian chờ + Hybrid VAD `audioStreamEnd`), đóng gói WAV theo lượt từ PCM cho Self-Playback.
 - **4 Ngôn ngữ & 5 Track**:
   - Anh (`IELTS`, `TOEIC Speaking 5 phần`, `CEFR`, Giao tiếp, Văn phòng), Trung (`HSK/HSKK` + `pinyin-pro`), Nhật (`JLPT/BJT` + Furigana nhẹ từ Gemini), Hàn (`TOPIK` + Romanization thuần JS).
   - Track `Beginner A0→A1` (Quick Placement, Song ngữ dẫn dắt, Guided Templates, Slow Mode) + Track `BYO Content` (tạo kịch bản 1 dòng / dán JD).
@@ -301,9 +307,16 @@ lingo-live/
 
 ### Quyết định kiến trúc đã tự chốt (có thể điều chỉnh nếu bạn muốn)
 1. **Chọn Phương án A (Pure Static Local-First PWA)** để dùng chung ngay trên cả máy tính và điện thoại mà không cần chạy backend.
-2. **Chiến lược Furigana nhẹ cho tiếng Nhật**: Dùng cặp `{kanji|kana}` do Gemini tạo thay vì nhúng từ điển 17MB, giữ bundle khởi đầu cực nhẹ.
-3. **Đánh giá lai (Multimodal Evaluator)**: Gửi audio WebM/Opus + transcript cho model REST `generateContent` ở cuối buổi để chấm phát âm/thanh điệu thật (thay vì chỉ chấm dựa trên transcript vốn hay bị làm tròn lỗi), kèm fallback nếu thiếu quota.
-4. **An toàn sao lưu**: Export JSON mặc định loại bỏ API key thô để tránh rò rỉ khi gửi file qua lại giữa máy tính và điện thoại.
+2. **Chiến lược dữ liệu tĩnh + AI mở rộng (Static JSON Banks + On-Demand AI)**: Các bài Warm-up, Guided Templates, đề thi mẫu TOEIC/IELTS/HSKK/TOPIK đóng gói dạng JSON tĩnh để mở nói < 5s và không tốn quota REST; chỉ gọi REST helper khi người dùng chủ động tạo chủ đề mới hoặc bấm Hint/Tra từ mở rộng.
+3. **Đóng gói Audio từng lượt từ `AudioWorklet` (bỏ `MediaRecorder` song song)**: Giữ âm thanh sạch tuyệt đối, tương thích iOS Safari, tua chuẩn từng câu và tiết kiệm token REST Evaluator (chỉ gửi 3–5 clip tiêu biểu).
+4. **Chiến lược Furigana nhẹ cho tiếng Nhật**: Dùng cặp `{kanji|kana}` cho Warm-up, Templates, Hint và Debrief; giữ transcript realtime là tiếng Nhật thuần để không phình bundle 17MB.
+5. **Tách hướng dẫn tiếng Việt cho A0 ra UI Text**: Luồng audio AI đọc thuần ngôn ngữ đích để giữ phát âm chuẩn, không bị lơ lớ.
+6. **Phạm vi lập kế hoạch code đợt đầu**: Kế hoạch triển khai tiếp theo chỉ lập cho **Phase 1** (các tính năng Phase 2 như `Live Interpret` với `TranslationConfig` chỉ giữ trường cấu hình chờ sẵn).
+7. **An toàn sao lưu**: Export JSON mặc định loại bỏ API key thô để tránh rò rỉ khi gửi file qua lại giữa máy tính và điện thoại.
+
+### Câu hỏi chốt phạm vi Phase 1 (chỉ cần bạn chọn trước khi lập kế hoạch code)
+1. **Độ gọn Phase 1**: Làm trước **2 ngôn ngữ + Roleplay + Coach + 1 Exam Sim hoàn chỉnh** (làm nhanh, test kỹ trên PC & iOS Safari rồi mở rộng tiếp) hay làm **đủ 4 ngôn ngữ** ngay từ đầu?
+2. **Phạm vi Exam Sim**: Phase 1 tập trung runner tự động cho **TOEIC Speaking (5 phần) + IELTS (Part 1–3)** trước hay cần cả HSKK/TOPIK/JLPT ngay; và bạn thích chế độ **thi 1 mạch từ đầu đến cuối**, **chọn từng Part**, hay **cả hai**?
 
 ### Phần để lại cho Builder (khi lập kế hoạch code)
 - Lựa chọn chi tiết thư viện UI/icon nhẹ (vd `lucide-react`), thư viện IndexedDB wrapper (`idb`), và cấu trúc chi tiết Web Audio `AudioWorkletNode` resampling từ `AudioContext.sampleRate` (thường 44.1/48kHz) xuống 16kHz PCM.
