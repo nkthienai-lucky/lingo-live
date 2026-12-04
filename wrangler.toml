@@ -1,0 +1,14 @@
+name = "lingo-live"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-06-01"
+
+# Optional Cloudflare D1 Cloud Sync (ADR-005, FR-19)
+# 1. Create database: `npx wrangler d1 create lingo-live-sync`
+# 2. Apply schema:    `npx wrangler d1 migrations apply lingo-live-sync --remote`
+# 3. Set secret:      `npx wrangler pages secret put SYNC_TOKEN`
+# 4. Uncomment and set database_id below before deploying with D1 enabled:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "lingo-live-sync"
+# database_id = "<YOUR_D1_DATABASE_ID>"
+# migrations_dir = "migrations"
