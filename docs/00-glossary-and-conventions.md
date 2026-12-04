@@ -6,7 +6,7 @@
 | **Phiên bản** | `v1.0` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [README.md](../README.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) |
+| **Tài liệu liên quan** | [README.md](../README.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
 
 ---
 
@@ -17,7 +17,7 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | Tầng | Mã / Thư mục | Mục đích | Tài liệu thuộc tầng |
 | :--- | :--- | :--- | :--- |
 | **Tầng 1: Định hướng & Tổng quan** | `DOC-00` → `DOC-07` (`docs/`) | Khung sản phẩm, sư phạm, UX tổng quan, kiến trúc, dữ liệu, tech stack & lộ trình. | `00-glossary-and-conventions.md` → `07-roadmap-and-risk-register.md` |
-| **Tầng 2: Đặc tả Chính thức (Formal Specs)** | `SPEC-*` (`docs/specs/`) | Đặc tả chi tiết Use Case (`UC`), Business Rules (`BR`), công thức chấm điểm, design tokens, hợp đồng API/WS và Test Cases (`TC`). | `functional-spec.md`, `scoring-and-rubric-spec.md`, `ui-ux-spec.md`, `interface-and-protocol-spec.md`, `qa-and-test-spec.md` |
+| **Tầng 2: Đặc tả Chính thức (Formal Specs)** | `SPEC-*` (`docs/specs/`) | Đặc tả chi tiết Use Case (`UC`), Business Rules (`BR`), công thức chấm điểm, design tokens, hợp đồng API/WS, Test Cases (`TC`) và PLM/CI/CD (`SPEC-OPS-01`). | `functional-spec.md`, `scoring-and-rubric-spec.md`, `ui-ux-spec.md`, `interface-and-protocol-spec.md`, `qa-and-test-spec.md`, `sdlc-and-cicd-spec.md` |
 | **Tầng 3: Quyết định Kiến trúc (ADRs)** | `ADR-001` → `ADR-004` (`docs/adr/`) | Lý do chọn/loại bỏ các giải pháp kỹ thuật cốt lõi theo chuẩn MADR. | `ADR-001` → `ADR-004` |
 | **Tầng 4: Lịch sử Khởi tạo** | `docs/superpowers/specs/` | Biên bản Brainstorming & Báo cáo Phản biện ban đầu. | `2026-12-04-lingo-live-design.md`, `2026-12-04-lingo-live-review.md` |
 
@@ -39,8 +39,8 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) | `FR-01` → `FR-18` |
 | `NFR-xx` | Yêu cầu Phi chức năng | `NFR-01` (Bundle < 180KB), `NFR-02` (Time-to-Speak < 5s) |
 | `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-08` |
-| `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`) | `BR-01` → `BR-30` |
-| `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-QA-01` |
+| `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-31` |
+| `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-QA-01`, `SPEC-OPS-01` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-004` |
 | `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-35` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |

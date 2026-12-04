@@ -1,0 +1,19 @@
+## Mô tả thay đổi (Summary)
+<!-- Tóm tắt ngắn gọn thay đổi và lý do -->
+
+## Liên kết Tài liệu & Yêu cầu (Traceability)
+- **Feature / Bug ID**: <!-- vd: FR-03, UC-04, R-03 -->
+- **Milestone**: <!-- M0 / M1 / M2 / M3 -->
+- **Tài liệu Spec/ADR đã cập nhật (nếu đổi hành vi)**: <!-- link file hoặc "Không đổi Spec" -->
+
+## Danh sách Kiểm tra Bắt buộc (PR Checklist)
+- [ ] `npm run lint` và `tsc --noEmit` không có lỗi.
+- [ ] Unit tests (`Vitest`) & E2E Mock-WS (`Playwright`) pass 100%.
+- [ ] Initial Web JS bundle sau `vite build` vẫn **< 180KB gzipped**.
+- [ ] Không chứa API key thật, `.env` hay log nhạy cảm ra console.
+- [ ] Đã cập nhật `CHANGELOG.md` (mục `[Unreleased]`).
+
+## Kiểm thử Thiết bị Thật (Bắt buộc nếu đụng tới Audio / WS / Exam Timer / PWA)
+- [ ] Chrome/Edge Desktop (Tai nghe / Loa ngoài)
+- [ ] Safari iOS qua HTTPS Preview URL (Kiểm tra `AudioContext.resume()` & Self-Playback WAV)
+- [ ] Android Chrome / Capacitor (Nếu liên quan Mobile)

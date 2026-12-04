@@ -28,8 +28,11 @@
 | `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 9 component & Accessibility. |
 | `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta`, ma trận xử lý lỗi mạng & hợp đồng `LingoAudioPlugin` (Capacitor Swift/Kotlin). |
 | `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 35 Test Cases chính thức (`TC-01` → `TC-35`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
+| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](docs/specs/sdlc-and-cicd-spec.md) | **PLM & CI/CD**: Vòng đời 7 giai đoạn, Git/SemVer/Migration, 5 GitHub Actions blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Local Diagnostics. |
 
-### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`)
+### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`) & Quản trị Repository
+
+- **Quản trị phát triển**: [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)
 
 | Mã | Tài liệu | Quyết định cốt lõi |
 | :--- | :--- | :--- |

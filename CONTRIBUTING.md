@@ -1,0 +1,37 @@
+# Quy chuẩn Đóng góp & Phát triển (Contributing Guide)
+
+Cảm ơn bạn đã đóng góp vào **LingoLive**. Vì đây là hệ thống đa nền tảng (Web/PWA + Mobile Capacitor + Desktop) tích hợp Real-Time Audio và Sư phạm đa ngôn ngữ, mọi đóng góp cần tuân thủ nghiêm ngặt các quy chuẩn dưới đây.
+
+---
+
+## 1. Quy trình làm việc (Workflow)
+
+1. **Không code trái với Spec/ADR**: Trước khi sửa logic lớn, kiểm tra `docs/specs/` và `docs/adr/`. Nếu thay đổi yêu cầu hoặc giao thức, cập nhật đặc tả trước (hoặc trong cùng Pull Request).
+2. **Nhánh ngắn hạn từ `main`**:
+   - `feat/<tên-ngắn>` — Tính năng mới (theo đúng `M0` → `M3`)
+   - `fix/<tên-ngắn>` — Sửa lỗi
+   - `docs/<tên-ngắn>` — Cập nhật tài liệu / JSON Scenario Packs
+   - `perf/<tên-ngắn>` / `refactor/<tên-ngắn>` / `ci/<tên-ngắn>`
+3. **Conventional Commits**:
+   - Ví dụ: `feat(audio): implement turn-segmented 16kHz WAV capture`
+   - Ví dụ: `fix(exam): disable auto-VAD during TOEIC prep and speak phases`
+   - Ví dụ: `docs(specs): add IELTS Part 2 scratchpad acceptance criteria`
+
+---
+
+## 2. Yêu cầu Bắt buộc trước khi mở Pull Request
+
+- [ ] Toàn bộ test đơn vị (`Vitest`) và E2E Mock-WS (`Playwright`) chạy xanh 100%.
+- [ ] Gói JS khởi đầu trên Web sau khi build **dưới `180KB gzipped`** (không nhúng từ điển 17MB hay webfont CJK nặng).
+- [ ] Mọi đường dẫn Markdown trong `docs/` hợp lệ và không làm gãy bảng truy vết trong [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md).
+- [ ] Nếu thay đổi logic `AudioWorklet`, WebSocket hoặc Exam Timer: đã test trên **PR Preview HTTPS** bằng ít nhất 1 thiết bị thật (Chrome Desktop hoặc iOS Safari).
+- [ ] **Tuyệt đối không** commit API key thật, file `.env` cá nhân, hoặc log `apiKey` ra `console`.
+
+---
+
+## 3. Tiêu chuẩn Biên soạn Gói Kịch bản & Đề thi JSON
+
+Khi thêm bài học mới (`ScenarioPack`) hoặc đề thi (`ExamPack`), phải tuân thủ đầy đủ quy tắc tại [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md):
+- Ảnh đề thi dùng `.webp`, chiều rộng tối đa `720px`, dung lượng `<= 50KB/ảnh`.
+- Chữ Nhật có Kanji trong dữ liệu tĩnh dùng cú pháp `{kanji|kana}` hợp lệ.
+- Dữ liệu bảng biểu TOEIC Q8–Q10 phải khớp 100% với câu hỏi và đáp án.

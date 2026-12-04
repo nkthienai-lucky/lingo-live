@@ -46,6 +46,7 @@ Mọi triển khai ở UI, Core Logic và Prompt phải tuân thủ tuyệt đ�
 | **BR-28** | Chế độ `Shadowing` phải tách rạch ròi pha `Phát câu mẫu` và pha `User nhại lại` bằng điều khiển `activityStart`/`activityEnd` (không mở auto-VAD liên tục). | Ngăn model hội thoại hiểu nhầm lời nhại là câu chat mới. |
 | **BR-29** | Ở `4-3-2 Fluency Drill`, đồng hồ bắt buộc rút ngắn qua 3 vòng `180s → 120s → 90s` trên cùng 1 chủ đề duy nhất và chỉ hiển thị tối đa 2 gạch đầu dòng chỉnh sửa giữa các vòng. | Tuân thủ đúng phương pháp Nation's 4-3-2 technique. |
 | **BR-30** | Chế độ `Live Interpret` (M3) sử dụng `translateModelId` với `translationConfig` và theo dõi riêng ngưỡng trần `20K TPM` (cảnh báo vàng ở `15K TPM`). | Khớp giới hạn `Gemini 4 Live Translate` trên AI Studio. |
+| **BR-31** | Service Worker PWA không bao giờ được ép reload trang khi `SessionState !== 'Idle'`; chỉ hiển thị banner cập nhật nhẹ ở `Idle` hoặc `Debrief` (chi tiết tại [sdlc-and-cicd-spec.md](sdlc-and-cicd-spec.md)). | Tránh mất dở buổi nói hoặc bài thi vì PWA tự làm mới. |
 
 ---
 
