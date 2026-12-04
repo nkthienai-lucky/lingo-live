@@ -1,0 +1,541 @@
+import { encodePcm16kToWav } from '../audio/wavEncoder';
+import { createAppError, LingoAppError, type LingoErrorCode } from '../errors/AppError';
+
+export const MAX_AUDIO_BASE64_BYTES = 5_500_000;
+export const MAX_SINGLE_CLIP_RAW_WAV_BYTES = 4_125_000;
+
+const WAV_HEADER_BYTES = 44;
+const MAX_SINGLE_CLIP_PCM_BYTES = MAX_SINGLE_CLIP_RAW_WAV_BYTES - WAV_HEADER_BYTES; // 4_124_956
+const MAX_SINGLE_CLIP_PCM_SAMPLES = Math.floor(MAX_SINGLE_CLIP_PCM_BYTES / 2); // 2_062_478
+const MAX_EVAL_CLIPS = 5;
+const BASE64_CHUNK_BYTES = 8192;
+
+const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
+const DISCOVER_TIMEOUT_MS = 8_000;
+const EVALUATE_TIMEOUT_MS = 30_000;
+const DEFAULT_RETRY_DELAY_MS = 1_500;
+
+export interface DiscoveredModels {
+  liveModels: string[];
+  evalModels: string[];
+  translateModels: string[];
+  recommendedLiveModel: string | null;
+  recommendedEvalModel: string | null;
+}
+
+export interface TurnAudioInput {
+  turnId: string;
+  pcm16k: Int16Array;
+  partId?: string;
+}
+
+export interface SelectedAudioClip {
+  turnId: string;
+  wavBase64: string;
+  wasTrimmed: boolean;
+}
+
+export interface GeminiRestClientOptions {
+  retryDelayMs?: number;
+  baseUrl?: string;
+}
+
+interface RawGeminiModelEntry {
+  name?: string;
+  supportedGenerationMethods?: string[];
+}
+
+interface RawListModelsResponse {
+  models?: RawGeminiModelEntry[];
+  nextPageToken?: string;
+}
+
+interface RawGenerateContentResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+  }>;
+}
+
+interface IndexedTurn {
+  index: number;
+  turn: TurnAudioInput;
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  if (bytes.length === 0) {
+    return '';
+  }
+
+  const segments: string[] = [];
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
+    const end = Math.min(i + BASE64_CHUNK_BYTES, bytes.length);
+    segments.push(String.fromCharCode(...bytes.subarray(i, end)));
+  }
+
+  return btoa(segments.join(''));
+}
+
+function trimPcmToThreeWindows(pcm: Int16Array): { pcm: Int16Array; wasTrimmed: boolean } {
+  if (pcm.length <= MAX_SINGLE_CLIP_PCM_SAMPLES) {
+    return { pcm, wasTrimmed: false };
+  }
+
+  const baseWindowSamples = Math.floor(MAX_SINGLE_CLIP_PCM_SAMPLES / 3);
+  const remainder = MAX_SINGLE_CLIP_PCM_SAMPLES % 3;
+  const startLen = baseWindowSamples + (remainder > 0 ? 1 : 0);
+  const midLen = baseWindowSamples + (remainder > 1 ? 1 : 0);
+  const endLen = baseWindowSamples;
+
+  const midOffset = Math.floor((pcm.length - midLen) / 2);
+
+  const trimmed = new Int16Array(MAX_SINGLE_CLIP_PCM_SAMPLES);
+  trimmed.set(pcm.subarray(0, startLen), 0);
+  trimmed.set(pcm.subarray(midOffset, midOffset + midLen), startLen);
+  trimmed.set(pcm.subarray(pcm.length - endLen), startLen + midLen);
+
+  return { pcm: trimmed, wasTrimmed: true };
+}
+
+/**
+ * Selects up to 5 representative user turn clips (stratified by exam partId when present)
+ * and trims oversized clips into 3 equal start/mid/end windows so total Base64 stays <= 5.5 MB.
+ */
+export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
+  clips: SelectedAudioClip[];
+  warningCode?: 'LL-EVAL-501';
+} {
+  const nonEmpty: IndexedTurn[] = [];
+  for (let i = 0; i < turns.length; i += 1) {
+    const turn = turns[i];
+    if (turn.pcm16k.length > 0) {
+      nonEmpty.push({ index: i, turn });
+    }
+  }
+
+  if (nonEmpty.length === 0) {
+    return { clips: [] };
+  }
+
+  // Stratify across exam parts (e.g. IELTS/HSKK) by guaranteeing the longest turn per partId first
+  const longestByPart = new Map<string, IndexedTurn>();
+  for (const item of nonEmpty) {
+    const partId = item.turn.partId;
+    if (!partId) {
+      continue;
+    }
+    const current = longestByPart.get(partId);
+    if (!current || item.turn.pcm16k.length > current.turn.pcm16k.length) {
+      longestByPart.set(partId, item);
+    }
+  }
+
+  const partLeaders = Array.from(longestByPart.values()).sort(
+    (a, b) => b.turn.pcm16k.length - a.turn.pcm16k.length,
+  );
+  const prioritized: IndexedTurn[] = [];
+  const chosenIndices = new Set<number>();
+
+  for (const leader of partLeaders) {
+    if (prioritized.length >= MAX_EVAL_CLIPS) {
+      break;
+    }
+    prioritized.push(leader);
+    chosenIndices.add(leader.index);
+  }
+
+  const remainingSorted = nonEmpty
+    .filter((item) => !chosenIndices.has(item.index))
+    .sort((a, b) => b.turn.pcm16k.length - a.turn.pcm16k.length);
+
+  for (const item of remainingSorted) {
+    if (prioritized.length >= MAX_EVAL_CLIPS) {
+      break;
+    }
+    prioritized.push(item);
+    chosenIndices.add(item.index);
+  }
+
+  let totalBase64Bytes = 0;
+  let budgetAdjusted = false;
+  const accepted: Array<{ index: number; clip: SelectedAudioClip }> = [];
+
+  for (const item of prioritized) {
+    const { pcm, wasTrimmed } = trimPcmToThreeWindows(item.turn.pcm16k);
+    if (wasTrimmed) {
+      budgetAdjusted = true;
+    }
+
+    const wavBytes = encodePcm16kToWav(pcm);
+    const wavBase64 = uint8ToBase64(wavBytes);
+
+    if (totalBase64Bytes + wavBase64.length > MAX_AUDIO_BASE64_BYTES) {
+      budgetAdjusted = true;
+      continue;
+    }
+
+    totalBase64Bytes += wavBase64.length;
+    accepted.push({
+      index: item.index,
+      clip: {
+        turnId: item.turn.turnId,
+        wavBase64,
+        wasTrimmed,
+      },
+    });
+  }
+
+  accepted.sort((a, b) => a.index - b.index);
+
+  return {
+    clips: accepted.map((entry) => entry.clip),
+    ...(budgetAdjusted ? { warningCode: 'LL-EVAL-501' as const } : {}),
+  };
+}
+
+function normalizeModelId(rawName: string): string {
+  return rawName.trim().replace(/^models\//, '');
+}
+
+function pickRecommendedLiveModel(liveModels: string[], customLiveModelId?: string): string | null {
+  const custom = customLiveModelId ? normalizeModelId(customLiveModelId) : '';
+  if (custom) {
+    return custom;
+  }
+  if (liveModels.length === 0) {
+    return null;
+  }
+  const preferred = liveModels.find(
+    (id) => id.includes('gemini-4') || id.includes('3.8') || id.includes('flash-live'),
+  );
+  return preferred ?? liveModels[0];
+}
+
+function scoreEvalModel(modelId: string): number {
+  const lower = modelId.toLowerCase();
+  if (!lower.startsWith('gemini-')) {
+    return 50;
+  }
+  if (lower.includes('tts') || lower.includes('image') || lower.includes('robotics')) {
+    return 40;
+  }
+  if (lower.includes('flash') && !lower.includes('lite')) {
+    return 0;
+  }
+  if (lower.includes('flash')) {
+    return 10;
+  }
+  if (lower.includes('pro')) {
+    return 20;
+  }
+  return 30;
+}
+
+function pickRecommendedEvalModel(evalModels: string[]): string | null {
+  if (evalModels.length === 0) {
+    return null;
+  }
+  const ranked = [...evalModels].sort((a, b) => scoreEvalModel(a) - scoreEvalModel(b));
+  return ranked[0];
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
+}
+
+function delay(ms: number): Promise<void> {
+  if (ms <= 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function stripJsonCodeFence(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+}
+
+/**
+ * Platform-agnostic Gemini REST v1beta client enforcing x-goog-api-key header auth,
+ * model discovery pagination, strict timeouts, 503 single-retry, and LL-* error mapping.
+ */
+export class GeminiRestClient {
+  private readonly fetchFn: typeof fetch;
+  private readonly retryDelayMs: number;
+  private readonly baseUrl: string;
+
+  constructor(
+    fetchFn: typeof fetch = globalThis.fetch.bind(globalThis),
+    options: GeminiRestClientOptions = {},
+  ) {
+    this.fetchFn = fetchFn;
+    this.retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit,
+    timeoutMs: number,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, timeoutMs);
+
+    try {
+      return await this.fetchFn(url, {
+        ...init,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private mapDiscoveryErrorStatus(status: number): LingoAppError {
+    if (status === 401 || status === 403) {
+      return createAppError('LL-AUTH-102', { httpStatus: status });
+    }
+    if (status === 429) {
+      return createAppError('LL-NET-205', { httpStatus: status });
+    }
+    if (status === 400 || status === 404) {
+      return createAppError('LL-NET-207', { httpStatus: status });
+    }
+    if (status === 503 || status >= 500) {
+      return createAppError('LL-NET-206', { httpStatus: status });
+    }
+    return createAppError('LL-NET-201', { httpStatus: status });
+  }
+
+  private mapEvaluateErrorStatus(status: number, hasClips: boolean): LingoAppError {
+    if (status === 401 || status === 403) {
+      return createAppError('LL-AUTH-102', { httpStatus: status });
+    }
+    if (status === 429) {
+      return createAppError('LL-EVAL-503', { httpStatus: status });
+    }
+    if (status === 400 && hasClips) {
+      return createAppError('LL-EVAL-504', { httpStatus: status });
+    }
+    if (status === 400 || status === 404) {
+      return createAppError('LL-NET-207', { httpStatus: status });
+    }
+    return createAppError('LL-EVAL-506', { httpStatus: status });
+  }
+
+  /**
+   * Queries GET /v1beta/models?pageSize=1000 via x-goog-api-key header, follows nextPageToken,
+   * and partitions models into Live, Translate, and Evaluator lists.
+   */
+  async discoverModels(
+    apiKey: string,
+    opts?: { customLiveModelId?: string },
+  ): Promise<DiscoveredModels> {
+    if (!apiKey.trim()) {
+      throw createAppError('LL-AUTH-101');
+    }
+
+    const liveSet = new Set<string>();
+    const evalSet = new Set<string>();
+    const seenTokens = new Set<string>();
+    let pageToken: string | undefined;
+
+    do {
+      const url = pageToken
+        ? `${this.baseUrl}/v1beta/models?pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`
+        : `${this.baseUrl}/v1beta/models?pageSize=1000`;
+
+      let response: Response;
+      try {
+        response = await this.fetchWithTimeout(
+          url,
+          {
+            method: 'GET',
+            headers: {
+              'x-goog-api-key': apiKey,
+            },
+          },
+          DISCOVER_TIMEOUT_MS,
+        );
+      } catch (err) {
+        if (isAbortError(err)) {
+          throw createAppError('LL-NET-204', {
+            safeContext: { operation: 'discoverModels', timeoutMs: DISCOVER_TIMEOUT_MS },
+          });
+        }
+        throw createAppError('LL-NET-201', {
+          safeContext: { operation: 'discoverModels' },
+        });
+      }
+
+      if (!response.ok) {
+        throw this.mapDiscoveryErrorStatus(response.status);
+      }
+
+      let payload: RawListModelsResponse;
+      try {
+        payload = (await response.json()) as RawListModelsResponse;
+      } catch {
+        throw createAppError('LL-NET-206', {
+          safeContext: { operation: 'discoverModels', reason: 'invalid_json' },
+        });
+      }
+
+      const entries = Array.isArray(payload.models) ? payload.models : [];
+      for (const entry of entries) {
+        if (!entry.name) {
+          continue;
+        }
+        const modelId = normalizeModelId(entry.name);
+        if (!modelId) {
+          continue;
+        }
+        const methods = Array.isArray(entry.supportedGenerationMethods)
+          ? entry.supportedGenerationMethods
+          : [];
+
+        if (methods.includes('bidiGenerateContent')) {
+          liveSet.add(modelId);
+        }
+        if (methods.includes('generateContent')) {
+          evalSet.add(modelId);
+        }
+      }
+
+      const nextToken = payload.nextPageToken?.trim();
+      if (nextToken && !seenTokens.has(nextToken)) {
+        seenTokens.add(nextToken);
+        pageToken = nextToken;
+      } else {
+        pageToken = undefined;
+      }
+    } while (pageToken);
+
+    const customLive = opts?.customLiveModelId ? normalizeModelId(opts.customLiveModelId) : '';
+    if (customLive) {
+      liveSet.add(customLive);
+    }
+
+    const liveModels = Array.from(liveSet);
+    const evalModels = Array.from(evalSet);
+    const translateModels = [...liveModels];
+
+    return {
+      liveModels,
+      evalModels,
+      translateModels,
+      recommendedLiveModel: pickRecommendedLiveModel(liveModels, customLive),
+      recommendedEvalModel: pickRecommendedEvalModel(evalModels),
+    };
+  }
+
+  /**
+   * Calls POST /v1beta/models/{modelId}:generateContent with JSON schema output and optional
+   * inline WAV clips, retrying HTTP 503 once before mapping failures to canonical LL-EVAL-* errors.
+   */
+  async evaluateJson<T>(params: {
+    apiKey: string;
+    modelId: string;
+    promptText: string;
+    responseSchema: Record<string, unknown>;
+    clips?: SelectedAudioClip[];
+    timeoutMs?: number;
+  }): Promise<T> {
+    if (!params.apiKey.trim()) {
+      throw createAppError('LL-AUTH-101');
+    }
+
+    const modelId = normalizeModelId(params.modelId);
+    if (!modelId) {
+      throw createAppError('LL-NET-207');
+    }
+
+    const timeoutMs = params.timeoutMs ?? EVALUATE_TIMEOUT_MS;
+    const url = `${this.baseUrl}/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+
+    const parts: Array<Record<string, unknown>> = [{ text: params.promptText }];
+    const clips = params.clips ?? [];
+    for (const clip of clips) {
+      parts.push({
+        inlineData: {
+          mimeType: 'audio/wav',
+          data: clip.wavBase64,
+        },
+      });
+    }
+
+    const requestBody = JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: params.responseSchema,
+      },
+    });
+
+    const sendAttempt = async (): Promise<Response> => {
+      try {
+        return await this.fetchWithTimeout(
+          url,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': params.apiKey,
+            },
+            body: requestBody,
+          },
+          timeoutMs,
+        );
+      } catch (err) {
+        const code: LingoErrorCode = 'LL-EVAL-506';
+        throw createAppError(code, {
+          safeContext: {
+            operation: 'evaluateJson',
+            reason: isAbortError(err) ? 'timeout' : 'network_error',
+            timeoutMs,
+          },
+        });
+      }
+    };
+
+    let response = await sendAttempt();
+    if (response.status === 503) {
+      await delay(this.retryDelayMs);
+      response = await sendAttempt();
+    }
+
+    if (!response.ok) {
+      throw this.mapEvaluateErrorStatus(response.status, clips.length > 0);
+    }
+
+    let rawEnvelope: RawGenerateContentResponse;
+    try {
+      rawEnvelope = (await response.json()) as RawGenerateContentResponse;
+    } catch {
+      throw createAppError('LL-EVAL-502');
+    }
+
+    const textParts = rawEnvelope.candidates?.[0]?.content?.parts
+      ?.map((part) => (typeof part.text === 'string' ? part.text : ''))
+      .filter((text) => text.length > 0);
+
+    const combinedText = textParts?.join('') ?? '';
+    if (!combinedText.trim()) {
+      throw createAppError('LL-EVAL-502');
+    }
+
+    try {
+      return JSON.parse(stripJsonCodeFence(combinedText)) as T;
+    } catch {
+      throw createAppError('LL-EVAL-502');
+    }
+  }
+}
