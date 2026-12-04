@@ -3,9 +3,12 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-- Bổ sung thiết kế **Optional Cloud Sync (Cloudflare Pages Functions + D1 SQLite Edge)** (`ADR-005`, `FR-19`, `UC-09`, `BR-35`, `LL-SYNC-801..804`, `TC-41..42`) để chạy hoàn toàn trên Cloud và đồng bộ PC ↔ Điện thoại không cần bật máy tính.
-- Chia tách đặc tả Superpowers tổng hợp (`2026-12-04-lingo-live-design.md` `v2.0`) thành **4 Phase Specs độc lập** (`SPEC-P0-M0` → `SPEC-P3-M3`) sẵn sàng cho `superpowers:writing-plans`.
-- Chuẩn bị cột mốc `M0 — Technical Verification Spike` (kiểm chứng model ID thực tế trên AI Studio, WebSocket `BidiGenerateContent`, và `AudioWorklet` trên Desktop + iOS Safari).
+- **Phase 0 / `M0` Foundational Scaffold & Production Core (`Gate M0-Auto = PASSED`, `M0 = GATE_REVIEW`)**:
+  - Khởi tạo dự án `Vite 6 + React 19 + TypeScript (strict) + Vitest + ESLint + Prettier` cùng `public/_headers` (CSP `script-src 'self'` & `no-cache` cho `index.html`/`sw.js`).
+  - Triển khai tầng lõi phi-DOM (`src/core/`): `AppError` (50 mã `LL-*`), `DiagnosticsScrubber` + `RingLogger`, `AudioEngineAdapter`, `wavEncoder` (`bytesToBase64`, 44-byte RIFF), `TurnWavRecorder` (180s cap `LL-AUD-308`, chống echo AI), `AiTurnAudioCache`, `LowPassResampler` (~7.5kHz LPF + `fractionalPhase`), `parseProtoDurationMs`, `selectAndTrimEvaluatorClips` (5.5MB / 3 cửa sổ), `GeminiRestClient` (`x-goog-api-key`, `503` retry), và `LiveWsClient` (`arraybuffer`/`Blob` FIFO queue, `setupComplete` gate, `resumable` handle, `interrupted -> turnComplete` guard, WS `1007 -> LL-NET-207`).
+  - Triển khai `WebAudioEngine` (`src/adapters/web/WebAudioEngine.ts`) + static `public/worklets/pcm-processor.js` và màn hình kiểm chứng tạm `SpikeApp.tsx` (72/72 unit/contract tests pass, 93.12% coverage trên `src/core/*`, bundle ~84.1 KB `gzip -9`).
+- Bổ sung thiết kế **Optional Cloud Sync (Cloudflare Pages Functions + D1 SQLite Edge)** (`ADR-005`, `FR-19`, `UC-09`, `BR-35`, `LL-SYNC-801..805`, `TC-41..42`) để chạy hoàn toàn trên Cloud và đồng bộ PC ↔ Điện thoại không cần bật máy tính.
+- Chia tách đặc tả Superpowers tổng hợp (`2026-12-04-lingo-live-design.md` `v2.1`) thành **4 Phase Specs độc lập** (`SPEC-P0-M0` → `SPEC-P3-M3`) sẵn sàng cho `superpowers:writing-plans` và vá toàn bộ phản biện 3 auditor (`1047222`).
 
 ## [0.1.0-docs] - 2026-12-04
 ### Added
