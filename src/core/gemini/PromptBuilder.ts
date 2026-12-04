@@ -1,0 +1,370 @@
+import { selectTopInjectedMistakes } from '../scoring/MistakeBankManager';
+import type {
+  ExamPack,
+  LanguageCode,
+  MistakeEntry,
+  ScenarioPack,
+  TrackId,
+  TrainingMode,
+  TurnRecord,
+} from '../storage/types';
+import type { SelectedAudioClip } from './RestClient';
+
+/** Input parameters for compiling the 5-block Gemini Live `systemInstruction` (`DOC-05` §3.1). */
+export interface CompileLiveSystemInstructionParams {
+  language: LanguageCode;
+  track: TrackId;
+  targetBand: string;
+  mode: TrainingMode;
+  scenario?: ScenarioPack;
+  examPack?: ExamPack;
+  injectedMistakes?: MistakeEntry[];
+  customPersona?: string;
+}
+
+/** Input parameters for building a Multimodal Evaluator `generateContent` request (`DOC-05` §3.2). */
+export interface BuildEvaluatorRequestParams {
+  language: LanguageCode;
+  track: TrackId;
+  targetBand: string;
+  mode: TrainingMode;
+  examType?: ExamPack['examType'];
+  turns: TurnRecord[];
+  clips?: SelectedAudioClip[];
+  injectedMistakeIds?: string[];
+  injectedMistakes?: Array<Pick<MistakeEntry, 'id' | 'category' | 'patternSummary'>>;
+  topicTitle?: string;
+  textOnlyFallback?: boolean;
+}
+
+/** Payload ready to be passed into `GeminiRestClient.evaluateJson()`. */
+export interface EvaluatorRequestPayload {
+  promptText: string;
+  responseSchema: Record<string, unknown>;
+  clips: SelectedAudioClip[];
+}
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  en: 'English',
+  zh: 'Mandarin Chinese',
+  ja: 'Japanese',
+  ko: 'Korean',
+};
+
+const WORKPLACE_REGISTER_NOTES: Record<string, string> = {
+  ja: 'Use polite business Japanese (Keigo / Desu-Masu) consistently.',
+  ko: 'Use polite formal Korean (Jondaetmal / 해요체 or 하십시오체) consistently.',
+  zh: 'Use professional, polite workplace Mandarin.',
+  en: 'Use natural, professional workplace English.',
+};
+
+const CONTEXTUAL_FILLER_CANDIDATES: Record<string, string> = {
+  en: 'um, uh, er, like (hesitation only), you know, actually (filler only), well (filler only)',
+  zh: '那个, 就是 (filler only), 然后 (filler only), 嗯, 呃',
+  ja: 'あの, えーと, その (filler only), まあ, うーん',
+  ko: '어, 음, 그 (filler only), 이제 (filler only), 저기',
+};
+
+const EXAM_RUBRIC_INSTRUCTIONS: Record<NonNullable<ExamPack['examType']>, string> = {
+  ielts_speaking:
+    'Rubric: IELTS Speaking 4 equal criteria (25% each): FC (Fluency & Coherence), LR (Lexical Resource), GRA (Grammatical Range & Accuracy), PR (Pronunciation from audio). Integer sub-scores 0..9; overallBand in 0.5 steps (e.g., "6.5").',
+  toeic_speaking:
+    'Rubric: TOEIC Speaking 5 ETS task groups: Q1-Q2 (maxScore 6), Q3-Q4 (maxScore 6), Q5-Q7 (maxScore 9), Q8-Q10 (maxScore 9), Q11 (maxScore 5). Provide scaledNumericScore on 0-200.',
+  hskk_basic:
+    'Rubric: HSKK Basic (0-100, pass >= 60): tone_pronunciation (35%), fluency (25%), grammar_vocab (25%), task_completion (15%). Each dimension maxScore 100.',
+  hskk_inter:
+    'Rubric: HSKK Intermediate (0-100, pass >= 60): tone_pronunciation (35%), fluency (25%), grammar_vocab (25%), task_completion (15%). Each dimension maxScore 100.',
+  hskk_adv:
+    'Rubric: HSKK Advanced (0-100, pass >= 60): tone_pronunciation (35%), fluency (25%), grammar_vocab (25%), task_completion (15%). Each dimension maxScore 100.',
+  topik_speaking:
+    'Rubric: TOPIK Speaking (0-200 -> Level 1-6): 4 equal criteria (25% each): honorifics_register (높임말), grammar_particles, pronunciation_batchim, fluency_task. Penalize inappropriate 반말 in formal contexts.',
+  bjt: 'Rubric: BJT Business Japanese (0-800 -> J5..J1+): evaluate Keigo accuracy, business appropriateness, fluency, and pronunciation.',
+};
+
+const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
+  roleplay:
+    'Mode Roleplay: Stay strictly in character, advance naturally through the objective checklist, and ask 1 concise follow-up question per turn.',
+  coach:
+    'Mode Coach: After each learner turn, identify at most 1–2 core errors (never overwhelm with a long list), clearly read the corrected sentence aloud as a model, and invite the learner to repeat/retry that corrected sentence before moving on.',
+  exam_sim:
+    'Mode Exam Sim: Act as a strict official examiner. Read each exam prompt verbatim as instructed. Give NO praise, NO hints, NO error corrections, and NO mid-test feedback.',
+  shadowing:
+    'Mode Shadowing: Read verbatim only the exact sample sentence provided via clientContent. Do NOT improvise or switch into free conversation.',
+  interpret:
+    'Mode Live Interpret: Translate utterances accurately and concisely between Vietnamese and the target language without adding commentary.',
+  placement:
+    'Mode Placement: Assess speaking proficiency progressively from warm-up to abstract questions without lecturing.',
+  diary:
+    'Mode Diary: Listen empathetically to the learner monologue and respond concisely with one supportive follow-up question.',
+  drill_432:
+    'Mode 4-3-2 Fluency Drill: Keep prompts minimal and encourage smoother, faster retelling across timed rounds.',
+  debate:
+    'Mode Debate: Adopt a respectful counter-stance on the topic and challenge the learner with concise rebuttal questions.',
+};
+
+/** Strict Gemini `responseSchema` for the post-session Multimodal Evaluator (`DOC-05` §3.2). */
+export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
+  type: 'OBJECT',
+  properties: {
+    overallBand: { type: 'STRING' },
+    cefrEquivalent: { type: 'STRING' },
+    scaledNumericScore: { type: 'NUMBER' },
+    dimensions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          key: { type: 'STRING' },
+          labelVi: { type: 'STRING' },
+          score: { type: 'NUMBER' },
+          maxScore: { type: 'NUMBER' },
+        },
+        required: ['key', 'labelVi', 'score', 'maxScore'],
+      },
+    },
+    audioPronunciationNotesVi: { type: 'STRING' },
+    contextualFillerCount: { type: 'INTEGER' },
+    upgradeLadder: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          userSaid: { type: 'STRING' },
+          naturalTargetBand: { type: 'STRING' },
+          plusOneBand: { type: 'STRING' },
+          whyBetterVi: { type: 'STRING' },
+        },
+        required: ['userSaid', 'naturalTargetBand', 'plusOneBand', 'whyBetterVi'],
+      },
+    },
+    extractedMistakes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          category: {
+            type: 'STRING',
+            enum: [
+              'ending_sound',
+              'tone',
+              'pitch_mora',
+              'particle',
+              'honorifics',
+              'grammar_tense',
+              'word_choice',
+              'fluency_filler',
+            ],
+          },
+          patternSummary: { type: 'STRING' },
+          userUtterance: { type: 'STRING' },
+          correctedUtterance: { type: 'STRING' },
+          explanationVi: { type: 'STRING' },
+        },
+        required: [
+          'category',
+          'patternSummary',
+          'userUtterance',
+          'correctedUtterance',
+          'explanationVi',
+        ],
+      },
+    },
+    resolvedMistakeIds: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: [
+    'overallBand',
+    'cefrEquivalent',
+    'dimensions',
+    'audioPronunciationNotesVi',
+    'upgradeLadder',
+    'extractedMistakes',
+    'resolvedMistakeIds',
+  ],
+};
+
+function getLanguageName(language: LanguageCode): string {
+  return LANGUAGE_LABELS[language] ?? language;
+}
+
+function describeBandCalibration(track: TrackId, targetBand: string): string {
+  const upper = targetBand.toUpperCase();
+  if (track === 'beginner' || upper === 'A0') {
+    return 'Speak slowly and clearly using short 3–5 word sentences, simple pauses between phrases, and high-frequency survival vocabulary only.';
+  }
+  if (
+    upper.includes('A1') ||
+    upper.includes('A2') ||
+    upper.includes('HSK 1') ||
+    upper.includes('HSK 2')
+  ) {
+    return 'Use short, simple sentences at a clear, measured pace with everyday vocabulary.';
+  }
+  if (
+    upper.includes('C1') ||
+    upper.includes('C2') ||
+    upper.includes('HSK 6') ||
+    upper.includes('7.5') ||
+    upper.includes('8.')
+  ) {
+    return 'Speak at a natural native-like pace incorporating idioms, collocations, nuanced register, and probing follow-up questions.';
+  }
+  if (
+    upper.includes('B2') ||
+    upper.includes('HSK 5') ||
+    upper.includes('6.5') ||
+    upper.includes('7.0')
+  ) {
+    return 'Speak at a natural conversational pace with varied sentence structures and topic-appropriate vocabulary.';
+  }
+  return 'Speak at a moderate, clear conversational pace with connected everyday sentences.';
+}
+
+/**
+ * Compiles the 5-block `systemInstruction` for Gemini Live WebSocket sessions (`DOC-05` §3.1):
+ * Role & Language Lock, Band Calibration, Mode Behavior, Beginner A0 Anti-Accent-Bleed,
+ * and Spaced Mistake Injection (capped at 2 open mistakes via `selectTopInjectedMistakes`).
+ */
+export function compileLiveSystemInstruction(params: CompileLiveSystemInstructionParams): string {
+  const langName = getLanguageName(params.language);
+  const persona =
+    params.customPersona?.trim() ||
+    params.scenario?.aiPersona ||
+    (params.mode === 'exam_sim'
+      ? `an official ${params.examPack?.titleVi ?? langName} speaking examiner`
+      : `a supportive ${langName} speaking partner`);
+
+  const registerNote =
+    params.track === 'workplace'
+      ? (WORKPLACE_REGISTER_NOTES[params.language] ?? 'Use polite, professional register.')
+      : 'Use natural, context-appropriate politeness.';
+
+  const languageLock =
+    params.mode === 'interpret'
+      ? `You are a bilingual interpreter between Vietnamese and ${langName}.`
+      : `You are ${persona}. Speak ONLY natural ${langName} (${params.language}). ${registerNote}`;
+
+  const objectiveLine = params.scenario?.objectiveChecklist?.length
+    ? `\nConversation Objectives: ${params.scenario.objectiveChecklist.map((o, i) => `(${i + 1}) ${o}`).join(' ')}`
+    : '';
+  const examLine = params.examPack
+    ? `\nExam Context: ${params.examPack.titleVi} (${params.examPack.examType}).`
+    : '';
+
+  const block1 = `[1. Role & Language Lock]\n${languageLock}${objectiveLine}${examLine}`;
+
+  const block2 = `[2. Band Calibration]\nTarget Band: ${params.targetBand} (Track: ${params.track}). ${describeBandCalibration(params.track, params.targetBand)}`;
+
+  const block3 = `[3. Mode Behavior]\n${MODE_BEHAVIOR_INSTRUCTIONS[params.mode]}`;
+
+  const isBeginnerA0 = params.track === 'beginner' || params.targetBand.toUpperCase() === 'A0';
+  const block4 =
+    params.mode === 'interpret'
+      ? '[4. Audio Stream Rule]\nKeep translations concise and natural in the target output language.'
+      : isBeginnerA0
+        ? `[4. Beginner A0 Anti-Accent-Bleed]\nCRITICAL AUDIO RULE: Output PURE ${langName} only on the AI audio stream. NEVER speak Vietnamese or mix Vietnamese words/explanations into audio (Vietnamese scaffolding is shown on UI text only).`
+        : `[4. Audio Language Lock]\nMaintain PURE ${langName} pronunciation on the AI audio stream without switching to Vietnamese.`;
+
+  const blocks = [block1, block2, block3, block4];
+
+  const allowsMistakeSteering =
+    params.mode !== 'exam_sim' && params.mode !== 'shadowing' && params.mode !== 'interpret';
+  if (allowsMistakeSteering && params.injectedMistakes?.length) {
+    const topMistakes = selectTopInjectedMistakes(params.injectedMistakes, params.language, 2);
+    if (topMistakes.length > 0) {
+      const formattedList = topMistakes
+        .map((m, idx) => `[${idx + 1}] ${m.patternSummary}`)
+        .join(', ');
+      blocks.push(
+        `[5. Spaced Mistake Injection]\nSubtly steer 1–2 turns in this conversation to give the learner opportunities to practice past weak points: ${formattedList}. Do NOT lecture them unless in Coach mode.`,
+      );
+    }
+  }
+
+  return blocks.join('\n\n');
+}
+
+function buildRubricInstruction(params: BuildEvaluatorRequestParams): string {
+  if (params.examType) {
+    return EXAM_RUBRIC_INSTRUCTIONS[params.examType];
+  }
+  return `Rubric (${params.track} track, target ${params.targetBand}): Score 4 dimensions (key: "fluency", "lexical", "grammar", "pronunciation", maxScore: 10) aligned with CEFR and target band ${params.targetBand}.`;
+}
+
+function formatTranscript(turns: TurnRecord[]): string {
+  if (turns.length === 0) {
+    return '(No transcript turns recorded)';
+  }
+  return turns
+    .map((turn, idx) => {
+      const speaker = turn.speaker === 'user' ? 'USER' : 'AI';
+      return `[${idx + 1}] ${speaker} (${turn.durationSec.toFixed(1)}s): ${turn.text}`;
+    })
+    .join('\n');
+}
+
+/**
+ * Builds the Multimodal Evaluator prompt and strict `EVALUATOR_RESPONSE_SCHEMA` payload
+ * ready for `GeminiRestClient.evaluateJson()` (`DOC-05` §3.2, `SPEC-SCORE-01`, `BR-11`).
+ */
+export function buildEvaluatorRequest(
+  params: BuildEvaluatorRequestParams,
+): EvaluatorRequestPayload {
+  const langName = getLanguageName(params.language);
+  const clips = params.clips ?? [];
+  const evalModeLabel =
+    params.textOnlyFallback || clips.length === 0
+      ? 'text_fallback (transcript-only evaluation)'
+      : `multimodal_audio (${clips.length} WAV audio clip(s) attached — evaluate pronunciation directly from audio)`;
+
+  const injectedIds = Array.from(
+    new Set([
+      ...(params.injectedMistakeIds ?? []),
+      ...(params.injectedMistakes?.map((m) => m.id) ?? []),
+    ]),
+  );
+
+  const mistakeMap = new Map((params.injectedMistakes ?? []).map((m) => [m.id, m] as const));
+
+  const injectedDetails = injectedIds
+    .map((id) => {
+      const m = mistakeMap.get(id);
+      return m ? `- ${m.id} [${m.category}]: ${m.patternSummary}` : `- ${id}`;
+    })
+    .join('\n');
+
+  const fillerGuide =
+    CONTEXTUAL_FILLER_CANDIDATES[params.language] ??
+    'hesitation sounds and discourse fillers used without lexical meaning';
+
+  const sections: string[] = [
+    `You are an expert ${langName} (${params.language}) speaking evaluator writing learner feedback in concise Vietnamese.`,
+    `Session Context: mode=${params.mode}, track=${params.track}, targetBand=${params.targetBand}${params.examType ? `, examType=${params.examType}` : ''}${params.topicTitle ? `, topic="${params.topicTitle}"` : ''}, evaluationMode=${evalModeLabel}.`,
+    buildRubricInstruction(params),
+    `Contextual Filler Counting (contextualFillerCount): Count ONLY genuine hesitation fillers (${fillerGuide}) and exclude meaningful lexical uses; output the integer total in contextualFillerCount.`,
+    'Vietnamese Output Rule: Write labelVi, audioPronunciationNotesVi, whyBetterVi, and explanationVi in natural, constructive Vietnamese.',
+  ];
+
+  if (params.language === 'ja') {
+    sections.push(
+      'Japanese Furigana Rule (MANDATORY): In every Japanese sentence inside upgradeLadder (userSaid, naturalTargetBand, plusOneBand) and extractedMistakes (userUtterance, correctedUtterance), wrap ALL Kanji words with {kanji|kana} syntax (e.g., {会議|かいぎ}).',
+    );
+  }
+
+  if (injectedIds.length > 0) {
+    sections.push(
+      `Injected Mistake Verification (resolvedMistakeIds): Check the learner's turns against these previously open mistakes:\n${injectedDetails}\nInclude an ID in resolvedMistakeIds ONLY if the learner actively used that structure accurately without repeating the error in this session.`,
+    );
+  } else {
+    sections.push(
+      'Injected Mistake Verification: No prior mistakes injected; return resolvedMistakeIds as [].',
+    );
+  }
+
+  sections.push(`Full Session Transcript:\n${formatTranscript(params.turns)}`);
+
+  return {
+    promptText: sections.join('\n\n'),
+    responseSchema: EVALUATOR_RESPONSE_SCHEMA,
+    clips,
+  };
+}

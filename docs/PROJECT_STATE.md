@@ -16,7 +16,7 @@
 | :--- | :--- |
 | **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M1 — Web/PWA Vertical Slice + D1 Sync)` |
 | **Cột mốc đang mở** | `M1 — Phase 1A Core Vertical Slice (Web/PWA + D1 Sync)` (`IN_PROGRESS`) |
-| **Phiên bản Release / Tag** | `v0.1.0-m0` *(Đã hoàn thành `M0`, bắt đầu triển khai `M1-A`)* |
+| **Phiên bản Release / Tag** | `v0.1.0-m0` *(M1-A Core Data, D1 Sync, Scoring & Packs hoàn tất; tiếp theo M1-B (State, UI, PWA, CI/CD))* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
 | **Kênh Deploy dự kiến** | Web/PWA + D1 Sync: `Cloudflare Pages` · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
@@ -81,25 +81,25 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
 | :--- | :--- | :--- | :--- | :--- |
-| `FR-01` | Multi-Key Vault & Model Discovery | `M1` | `IN_SPIKE` | `TC-01..04` |
+| `FR-01` | Multi-Key Vault & Model Discovery | `M1` | `IN_DEV` | `TC-01..04` |
 | `FR-02` | Session Lifecycle, TPM Guard & PWA Safe Update | `M1` | `IN_SPIKE` | `TC-05..08, TC-36` |
 | `FR-03` | Dual Mic Modes (`Hands-Free`/`PTT`) & Barge-in | `M1` | `IN_SPIKE` | `TC-09..12` |
 | `FR-04` | Turn-Segmented Self-Playback (`TurnWavRecorder`) | `M1` | `IN_SPIKE` | `TC-13, TC-14` |
 | `FR-05` | Roleplay & Coach Modes | `M1` | `SPEC_READY` | `TC-15, TC-16, TC-38` |
-| `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `IN_SPIKE` | `TC-17..20` |
-| `FR-07` | Mistake Bank & Spaced Mistake Injection | `M1` | `SPEC_READY` | `TC-21, TC-22` |
-| `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `SPEC_READY` | `TC-23..25` |
-| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `SPEC_READY` | `TC-26..28` |
+| `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `IN_DEV` | `TC-17..20` |
+| `FR-07` | Mistake Bank & Spaced Mistake Injection | `M1` | `IN_DEV` | `TC-21, TC-22` |
+| `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `IN_DEV` | `TC-23..25` |
+| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `IN_DEV` | `TC-26..28` |
 | `FR-10` | Exam Sim (`HSKK` / `TOPIK` / `BJT`) | `M2` | `SPEC_READY` | `TC-29` |
 | `FR-11` | Beginner `A0→A1` Suite | `M2` | `SPEC_READY` | `TC-30, TC-37` |
-| `FR-12` | Scaffolding, Hint & Instant Phrasebook | `M1` | `SPEC_READY` | `TC-31` |
+| `FR-12` | Scaffolding, Hint & Instant Phrasebook | `M1` | `IN_DEV` | `TC-31` |
 | `FR-13` | Bring Your Own Content (`BYO`) | `M2` | `SPEC_READY` | `TC-32, TC-39` |
-| `FR-14` | Local Storage, `VersionError` Guard & Safe Backup | `M1` | `SPEC_READY` | `TC-33, TC-34, TC-40` |
+| `FR-14` | Local Storage, `VersionError` Guard & Safe Backup | `M1` | `IN_DEV` | `TC-33, TC-34, TC-40` |
 | `FR-15` | Shadowing Drill (A/B Replay) | `M2` | `SPEC_READY` | `TC-35` |
 | `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`, `Path`, `Anki`) | `M3` | `PLANNED` | `TC-47..49` |
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `PLANNED` | `TC-48` |
 | `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TC-43..46` |
-| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `SPEC_READY` | `TC-41, TC-42, TC-44` |
+| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `IN_DEV` | `TC-41, TC-42, TC-44` |
 
 ---
 

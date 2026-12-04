@@ -1,0 +1,380 @@
+/** Supported target language codes (`en`, `zh`, `ja`, `ko`, or custom pack code). */
+export type LanguageCode = 'en' | 'zh' | 'ja' | 'ko' | string;
+
+/** Curriculum track identifiers across all training flows. */
+export type TrackId = 'beginner' | 'everyday' | 'workplace' | 'exam' | 'byo';
+
+/** Supported live and structured practice training modes (`M1`–`M3`). */
+export type TrainingMode =
+  | 'roleplay'
+  | 'coach'
+  | 'exam_sim'
+  | 'shadowing'
+  | 'placement'
+  | 'diary'
+  | 'drill_432'
+  | 'debate'
+  | 'interpret';
+
+/** Canonical mistake taxonomy categories used by Evaluator and Mistake Bank. */
+export type MistakeCategory =
+  | 'ending_sound'
+  | 'tone'
+  | 'pitch_mora'
+  | 'particle'
+  | 'honorifics'
+  | 'grammar_tense'
+  | 'word_choice'
+  | 'fluency_filler';
+
+/** Stored Gemini BYOK key profile metadata (and wrapped cipher on Web). */
+export interface ApiKeyProfile {
+  id: string;
+  label: string;
+  apiKey: string;
+  isActive: boolean;
+  discoveredLiveModels: string[];
+  discoveredEvalModels: string[];
+  lastError?: string;
+  updatedAt: number;
+}
+
+/** Local-first user configuration stored in `settings` (`id = 'default'`). */
+export interface AppSettings {
+  id: 'default';
+  liveModelId: string;
+  evaluatorModelId: string;
+  translateModelId: string;
+  preferredLanguage: LanguageCode;
+  preferredTrack: TrackId;
+  preferredBand: string;
+  micMode: 'hands_free' | 'push_to_talk';
+  a11yTapToTogglePtt: boolean;
+  vadSilenceMs: 800 | 1200 | 2500;
+  slowModeRate: 0.85 | 1.0;
+  transcriptLevel: 0 | 1 | 2 | 3;
+  voiceByLanguage: Record<LanguageCode, string>;
+  audioQuotaMb: number;
+  maxAudioSessions: number;
+  syncEnabled: boolean;
+  syncIncludeApiKeys: boolean;
+  syncEndpointUrl?: string;
+  syncCursor?: string | null;
+  lastSyncedAt?: number | null;
+  studyPathProgress?: Record<string, { completedLessonIds: string[]; updatedAt: number }>;
+  updatedAt: number;
+}
+
+/** Single user or AI conversational turn inside a speaking session. */
+export interface TurnRecord {
+  id: string;
+  speaker: 'user' | 'ai';
+  text: string;
+  phonetics?: string;
+  durationSec: number;
+  hasAudioClip: boolean;
+  examQuestionNum?: number;
+  targetPromptText?: string;
+  roundIndex?: number;
+  timestampMs: number;
+}
+
+/** Individual rubric criterion score returned by the Multimodal Evaluator. */
+export interface EvaluationDimensionScore {
+  key: string;
+  labelVi: string;
+  score: number;
+  maxScore: number;
+}
+
+/** Structured post-session evaluation payload produced by Gemini Flash/Pro Evaluator. */
+export interface EvaluationResult {
+  overallBand: string;
+  cefrEquivalent: string;
+  scaledNumericScore?: number;
+  dimensions: EvaluationDimensionScore[];
+  audioPronunciationNotesVi: string;
+  contextualFillerCount?: number;
+  upgradeLadder: Array<{
+    userSaid: string;
+    naturalTargetBand: string;
+    plusOneBand: string;
+    whyBetterVi: string;
+  }>;
+  extractedMistakes: Array<{
+    category: MistakeCategory;
+    patternSummary: string;
+    userUtterance: string;
+    correctedUtterance: string;
+    explanationVi: string;
+  }>;
+  resolvedMistakeIds: string[];
+}
+
+/** Complete speaking practice or exam simulation record persisted in `sessions`. */
+export interface SessionRecord {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
+  endedAt?: number;
+  language: LanguageCode;
+  track: TrackId;
+  mode: TrainingMode;
+  targetBand: string;
+  modelUsed: string;
+  scenarioId: string;
+  topicTitle: string;
+  examType?: ExamPack['examType'];
+  examPartFilter?: string;
+  maxRawScore?: number;
+  activeSpeakingSec: number;
+  totalWordCount: number;
+  speedMetric: number | null;
+  speedUnit: 'wpm' | 'spm' | 'cpm';
+  fillerCount: number;
+  injectedMistakeIds: string[];
+  turns: TurnRecord[];
+  evaluation?: EvaluationResult;
+  evaluationMode?: 'multimodal_audio' | 'text_fallback';
+}
+
+/** Local-only 16kHz mono WAV clip associated with a user turn (`audioBlobs` store). */
+export interface TurnAudioBlob {
+  id: string;
+  sessionId: string;
+  turnId: string;
+  mimeType: 'audio/wav';
+  sampleRate: 16000;
+  sizeBytes: number;
+  durationSec: number;
+  blob: Blob;
+  createdAt: number;
+}
+
+/** Spaced-repetition mistake record tracked in `mistakes`. */
+export interface MistakeEntry {
+  id: string;
+  language: LanguageCode;
+  category: MistakeCategory;
+  patternSummary: string;
+  userUtterance: string;
+  correctedUtterance: string;
+  explanationVi: string;
+  occurrences: number;
+  resolvedCount: number;
+  status: 'open' | 'resolved';
+  lastSeenAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
+}
+
+/** Saved vocabulary phrase pinned from Warm-up or Transcript WordLookup (`phrasebook`). */
+export interface PhrasebookEntry {
+  id: string;
+  language: LanguageCode;
+  phrase: string;
+  phonetics?: string;
+  meaningVi: string;
+  targetBand: string;
+  contextNote?: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
+}
+
+/** User-authored BYO scenario record persisted in `customScenarios`. */
+export interface CustomScenarioRecord {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt?: number | null;
+  pack: ScenarioPack;
+}
+
+/** Strictly local-only cryptographic metadata stored in Store #8 (`vaultMeta`). */
+export type VaultMetaRecord =
+  | { id: 'wrappingKey'; key: CryptoKey; updatedAt: number }
+  | { id: 'syncToken'; envelopeJson: string; updatedAt: number };
+
+/** WebCrypto AES-GCM cipher envelope used for local IndexedDB key/secret wrapping. */
+export interface LocalCipherEnvelope {
+  v: 1;
+  alg: 'AES-GCM';
+  ivBase64: string;
+  ctBase64: string;
+}
+
+/** Portable PBKDF2-HMAC-SHA-256 + AES-256-GCM envelope for Backup JSON and D1 Cloud Sync. */
+export interface EncryptedVaultEnvelope {
+  version: 1;
+  algorithm: 'PBKDF2-AES-GCM';
+  kdf: 'SHA-256';
+  iterations: 600000;
+  saltBase64: string;
+  ivBase64: string;
+  ciphertextBase64: string;
+}
+
+/** JSON Backup payload exported/imported locally (never embeds raw WAV blobs or unencrypted keys). */
+export interface BackupExportPayload {
+  schemaVersion: 1;
+  exportedAt: number;
+  includeApiKeys: boolean;
+  settings: AppSettings;
+  sessions: SessionRecord[];
+  mistakes: MistakeEntry[];
+  phrasebook: PhrasebookEntry[];
+  customScenarios: CustomScenarioRecord[];
+  encryptedApiKeys?: EncryptedVaultEnvelope;
+}
+
+/** Syncable entity types stored in Cloudflare D1 `sync_items`. */
+export type SyncEntityType =
+  'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios' | 'encryptedKeyVault';
+
+/** Single entity change envelope exchanged over `/api/sync`. */
+export interface SyncEntityEnvelope {
+  entityType: SyncEntityType;
+  entityId: string;
+  payloadJson: string;
+  updatedAt: number;
+  serverUpdatedAt?: number;
+  deletedAt?: number | null;
+}
+
+/** Request payload sent to `POST /api/sync`. */
+export interface SyncDeltaRequest {
+  cursor: string | null;
+  limit?: number;
+  upserts: SyncEntityEnvelope[];
+}
+
+/** Response payload returned by `POST /api/sync`. */
+export interface SyncDeltaResponse {
+  serverTime: number;
+  changes: SyncEntityEnvelope[];
+  conflicts: Array<{
+    entityType: SyncEntityType;
+    entityId: string;
+    serverRecord: SyncEntityEnvelope;
+  }>;
+  appliedCount: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+/** Language capability profile registered in `LanguageRegistry`. */
+export interface LanguageProfile {
+  code: LanguageCode;
+  nameVi: string;
+  bcp47: string;
+  speedUnit: 'wpm' | 'spm' | 'cpm';
+  phoneticsMode: 'none' | 'pinyin_lazy' | 'ruby_ast' | 'hangul_rr';
+  defaultVoiceName: string;
+  bandOptions: string[];
+  availableTracks: TrackId[];
+}
+
+/** Pre-session warm-up vocabulary card item. */
+export interface WarmupPhrase {
+  phrase: string;
+  phonetics?: string;
+  meaningVi: string;
+  example: string;
+}
+
+/** Guided sentence template for Beginner/Everyday scaffolding. */
+export interface GuidedTemplate {
+  pattern: string;
+  phonetics?: string;
+  hintVi: string;
+}
+
+/** Static or BYO speaking scenario definition loaded on demand. */
+export interface ScenarioPack {
+  id: string;
+  language: LanguageCode;
+  track: TrackId;
+  minBand: string;
+  maxBand: string;
+  titleVi: string;
+  aiPersona: string;
+  openingPrompt: string;
+  objectiveChecklist: string[];
+  warmupPhrases: WarmupPhrase[];
+  templates: GuidedTemplate[];
+  staticHints: string[];
+}
+
+/** Single question item inside an Exam Sim pack (`TOEIC`, `IELTS`, `HSKK`, `TOPIK`, `BJT`). */
+export interface ExamQuestionItem {
+  qNum: number;
+  partId: string;
+  turnControlMode?: 'locked_timer' | 'flexible_ptt';
+  promptSource?: 'ai_live' | 'static_audio' | 'text_only';
+  infoReadingSeconds?: number;
+  sharedPrepGroupId?: string;
+  sharedPrepSeconds?: number;
+  prepSeconds: number;
+  speakSeconds: number;
+  hasScratchpad: boolean;
+  cueCardBullets?: string[];
+  promptText: string;
+  imageAssetPath?: string;
+  audioAssetPath?: string;
+  infoCard?: {
+    title: string;
+    subtitle?: string;
+    rows: Array<{ time?: string; label: string; note?: string }>;
+  };
+}
+
+/** Complete exam simulation pack loaded from `public/packs/exams/*.json`. */
+export interface ExamPack {
+  id: string;
+  examType:
+    | 'toeic_speaking'
+    | 'ielts_speaking'
+    | 'hskk_basic'
+    | 'hskk_inter'
+    | 'hskk_adv'
+    | 'topik_speaking'
+    | 'bjt';
+  language: LanguageCode;
+  titleVi: string;
+  questions: ExamQuestionItem[];
+}
+
+/** Manifest index entry for a scenario pack file in `public/packs/manifest.json`. */
+export interface PackManifestScenarioEntry {
+  id: string;
+  language: LanguageCode;
+  track: TrackId;
+  path: string;
+  count?: number;
+}
+
+/** Manifest index entry for an exam pack file in `public/packs/manifest.json`. */
+export interface PackManifestExamEntry {
+  id: string;
+  examType: ExamPack['examType'];
+  language: LanguageCode;
+  titleVi: string;
+  path: string;
+}
+
+/** Root index structure of `public/packs/manifest.json`. */
+export interface PackManifest {
+  version: number;
+  scenarios: PackManifestScenarioEntry[];
+  exams: PackManifestExamEntry[];
+}
+
+/** Bilingual transcript word/phrase lookup result (`WordLookup` & `Phrasebook`). */
+export interface WordLookupResult {
+  phrase: string;
+  phonetics?: string;
+  meaningVi: string;
+  example?: string;
+}

@@ -1,0 +1,428 @@
+import { z } from 'zod';
+import { createAppError, type LingoErrorCode } from '../errors/AppError';
+import type {
+  ApiKeyProfile,
+  AppSettings,
+  BackupExportPayload,
+  CustomScenarioRecord,
+  EncryptedVaultEnvelope,
+  ExamPack,
+  ExamQuestionItem,
+  LanguageProfile,
+  MistakeEntry,
+  PackManifest,
+  PhrasebookEntry,
+  ScenarioPack,
+  SessionRecord,
+  SyncDeltaRequest,
+  SyncDeltaResponse,
+  SyncEntityEnvelope,
+  WordLookupResult,
+} from './types';
+
+export const TrackIdSchema = z.enum(['beginner', 'everyday', 'workplace', 'exam', 'byo']);
+
+export const TrainingModeSchema = z.enum([
+  'roleplay',
+  'coach',
+  'exam_sim',
+  'shadowing',
+  'placement',
+  'diary',
+  'drill_432',
+  'debate',
+  'interpret',
+]);
+
+export const MistakeCategorySchema = z.enum([
+  'ending_sound',
+  'tone',
+  'pitch_mora',
+  'particle',
+  'honorifics',
+  'grammar_tense',
+  'word_choice',
+  'fluency_filler',
+]);
+
+export const ExamTypeSchema = z.enum([
+  'toeic_speaking',
+  'ielts_speaking',
+  'hskk_basic',
+  'hskk_inter',
+  'hskk_adv',
+  'topik_speaking',
+  'bjt',
+]);
+
+export const WarmupPhraseSchema = z.object({
+  phrase: z.string().min(1),
+  phonetics: z.string().optional(),
+  meaningVi: z.string().min(1),
+  example: z.string().min(1),
+});
+
+export const GuidedTemplateSchema = z.object({
+  pattern: z.string().min(1),
+  phonetics: z.string().optional(),
+  hintVi: z.string().min(1),
+});
+
+/** Zod runtime schema validating `ScenarioPack` JSON definitions. */
+export const ScenarioPackSchema: z.ZodType<ScenarioPack> = z.object({
+  id: z.string().min(1),
+  language: z.string().min(1),
+  track: TrackIdSchema,
+  minBand: z.string().min(1),
+  maxBand: z.string().min(1),
+  titleVi: z.string().min(1),
+  aiPersona: z.string().min(1),
+  openingPrompt: z.string().min(1),
+  objectiveChecklist: z.array(z.string().min(1)).min(1),
+  warmupPhrases: z.array(WarmupPhraseSchema),
+  templates: z.array(GuidedTemplateSchema),
+  staticHints: z.array(z.string().min(1)),
+});
+
+export const ExamQuestionItemSchema: z.ZodType<ExamQuestionItem> = z.object({
+  qNum: z.number().int().positive(),
+  partId: z.string().min(1),
+  turnControlMode: z.enum(['locked_timer', 'flexible_ptt']).optional(),
+  promptSource: z.enum(['ai_live', 'static_audio', 'text_only']).optional(),
+  infoReadingSeconds: z.number().int().nonnegative().optional(),
+  sharedPrepGroupId: z.string().min(1).optional(),
+  sharedPrepSeconds: z.number().int().nonnegative().optional(),
+  prepSeconds: z.number().int().nonnegative(),
+  speakSeconds: z.number().int().positive(),
+  hasScratchpad: z.boolean(),
+  cueCardBullets: z.array(z.string().min(1)).optional(),
+  promptText: z.string().min(1),
+  imageAssetPath: z.string().min(1).optional(),
+  audioAssetPath: z.string().min(1).optional(),
+  infoCard: z
+    .object({
+      title: z.string().min(1),
+      subtitle: z.string().optional(),
+      rows: z.array(
+        z.object({
+          time: z.string().optional(),
+          label: z.string().min(1),
+          note: z.string().optional(),
+        }),
+      ),
+    })
+    .optional(),
+});
+
+/** Zod runtime schema validating `ExamPack` JSON definitions. */
+export const ExamPackSchema: z.ZodType<ExamPack> = z.object({
+  id: z.string().min(1),
+  examType: ExamTypeSchema,
+  language: z.string().min(1),
+  titleVi: z.string().min(1),
+  questions: z.array(ExamQuestionItemSchema).min(1),
+});
+
+/** Zod runtime schema validating `LanguageProfile` metadata. */
+export const LanguageProfileSchema: z.ZodType<LanguageProfile> = z.object({
+  code: z.string().min(1),
+  nameVi: z.string().min(1),
+  bcp47: z.string().min(1),
+  speedUnit: z.enum(['wpm', 'spm', 'cpm']),
+  phoneticsMode: z.enum(['none', 'pinyin_lazy', 'ruby_ast', 'hangul_rr']),
+  defaultVoiceName: z.string().min(1),
+  bandOptions: z.array(z.string().min(1)).min(1),
+  availableTracks: z.array(TrackIdSchema).min(1),
+});
+
+/** Zod runtime schema validating `public/packs/manifest.json`. */
+export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
+  version: z.number().int().positive(),
+  scenarios: z.array(
+    z.object({
+      id: z.string().min(1),
+      language: z.string().min(1),
+      track: TrackIdSchema,
+      path: z.string().min(1),
+      count: z.number().int().nonnegative().optional(),
+    }),
+  ),
+  exams: z.array(
+    z.object({
+      id: z.string().min(1),
+      examType: ExamTypeSchema,
+      language: z.string().min(1),
+      titleVi: z.string().min(1),
+      path: z.string().min(1),
+    }),
+  ),
+});
+
+/** Zod runtime schema enforcing PBKDF2-SHA-256 (600,000 iterations) + AES-GCM vault envelope. */
+export const EncryptedVaultEnvelopeSchema: z.ZodType<EncryptedVaultEnvelope> = z.object({
+  version: z.literal(1),
+  algorithm: z.literal('PBKDF2-AES-GCM'),
+  kdf: z.literal('SHA-256'),
+  iterations: z.literal(600_000),
+  saltBase64: z.string().min(1),
+  ivBase64: z.string().min(1),
+  ciphertextBase64: z.string().min(1),
+});
+
+/** Zod runtime schema validating `ApiKeyProfile` metadata and decrypted vault entries. */
+export const ApiKeyProfileSchema: z.ZodType<ApiKeyProfile> = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  apiKey: z.string().min(1),
+  isActive: z.boolean(),
+  discoveredLiveModels: z.array(z.string()),
+  discoveredEvalModels: z.array(z.string()),
+  lastError: z.string().optional(),
+  updatedAt: z.number().finite(),
+});
+
+export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
+  id: z.literal('default'),
+  liveModelId: z.string(),
+  evaluatorModelId: z.string(),
+  translateModelId: z.string(),
+  preferredLanguage: z.string().min(1),
+  preferredTrack: TrackIdSchema,
+  preferredBand: z.string().min(1),
+  micMode: z.enum(['hands_free', 'push_to_talk']),
+  a11yTapToTogglePtt: z.boolean(),
+  vadSilenceMs: z.union([z.literal(800), z.literal(1200), z.literal(2500)]),
+  slowModeRate: z.union([z.literal(0.85), z.literal(1.0)]),
+  transcriptLevel: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  voiceByLanguage: z.record(z.string(), z.string()),
+  audioQuotaMb: z.number().positive(),
+  maxAudioSessions: z.number().int().positive(),
+  syncEnabled: z.boolean(),
+  syncIncludeApiKeys: z.boolean(),
+  syncEndpointUrl: z.string().optional(),
+  syncCursor: z.string().nullable().optional(),
+  lastSyncedAt: z.number().nullable().optional(),
+  studyPathProgress: z
+    .record(
+      z.string(),
+      z.object({
+        completedLessonIds: z.array(z.string()),
+        updatedAt: z.number(),
+      }),
+    )
+    .optional(),
+  updatedAt: z.number(),
+});
+
+export const TurnRecordSchema = z.object({
+  id: z.string().min(1),
+  speaker: z.enum(['user', 'ai']),
+  text: z.string(),
+  phonetics: z.string().optional(),
+  durationSec: z.number().nonnegative(),
+  hasAudioClip: z.boolean(),
+  examQuestionNum: z.number().int().positive().optional(),
+  targetPromptText: z.string().optional(),
+  roundIndex: z.number().int().positive().optional(),
+  timestampMs: z.number(),
+});
+
+export const EvaluationDimensionScoreSchema = z.object({
+  key: z.string().min(1),
+  labelVi: z.string().min(1),
+  score: z.number(),
+  maxScore: z.number().positive(),
+});
+
+export const EvaluationResultSchema = z.object({
+  overallBand: z.string().min(1),
+  cefrEquivalent: z.string().min(1),
+  scaledNumericScore: z.number().optional(),
+  dimensions: z.array(EvaluationDimensionScoreSchema),
+  audioPronunciationNotesVi: z.string(),
+  contextualFillerCount: z.number().int().nonnegative().optional(),
+  upgradeLadder: z.array(
+    z.object({
+      userSaid: z.string(),
+      naturalTargetBand: z.string(),
+      plusOneBand: z.string(),
+      whyBetterVi: z.string(),
+    }),
+  ),
+  extractedMistakes: z.array(
+    z.object({
+      category: MistakeCategorySchema,
+      patternSummary: z.string(),
+      userUtterance: z.string(),
+      correctedUtterance: z.string(),
+      explanationVi: z.string(),
+    }),
+  ),
+  resolvedMistakeIds: z.array(z.string()),
+});
+
+export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
+  id: z.string().min(1),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  deletedAt: z.number().nullable().optional(),
+  endedAt: z.number().optional(),
+  language: z.string().min(1),
+  track: TrackIdSchema,
+  mode: TrainingModeSchema,
+  targetBand: z.string().min(1),
+  modelUsed: z.string(),
+  scenarioId: z.string(),
+  topicTitle: z.string(),
+  examType: ExamTypeSchema.optional(),
+  examPartFilter: z.string().optional(),
+  maxRawScore: z.number().optional(),
+  activeSpeakingSec: z.number().nonnegative(),
+  totalWordCount: z.number().int().nonnegative(),
+  speedMetric: z.number().nullable(),
+  speedUnit: z.enum(['wpm', 'spm', 'cpm']),
+  fillerCount: z.number().int().nonnegative(),
+  injectedMistakeIds: z.array(z.string()),
+  turns: z.array(TurnRecordSchema),
+  evaluation: EvaluationResultSchema.optional(),
+  evaluationMode: z.enum(['multimodal_audio', 'text_fallback']).optional(),
+});
+
+export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({
+  id: z.string().min(1),
+  language: z.string().min(1),
+  category: MistakeCategorySchema,
+  patternSummary: z.string().min(1),
+  userUtterance: z.string(),
+  correctedUtterance: z.string(),
+  explanationVi: z.string(),
+  occurrences: z.number().int().nonnegative(),
+  resolvedCount: z.number().int().nonnegative(),
+  status: z.enum(['open', 'resolved']),
+  lastSeenAt: z.number(),
+  updatedAt: z.number(),
+  deletedAt: z.number().nullable().optional(),
+});
+
+export const PhrasebookEntrySchema: z.ZodType<PhrasebookEntry> = z.object({
+  id: z.string().min(1),
+  language: z.string().min(1),
+  phrase: z.string().min(1),
+  phonetics: z.string().optional(),
+  meaningVi: z.string().min(1),
+  targetBand: z.string(),
+  contextNote: z.string().optional(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  deletedAt: z.number().nullable().optional(),
+});
+
+export const CustomScenarioRecordSchema: z.ZodType<CustomScenarioRecord> = z.object({
+  id: z.string().min(1),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  deletedAt: z.number().nullable().optional(),
+  pack: ScenarioPackSchema,
+});
+
+/** Zod runtime schema validating `BackupExportPayload` imports & exports (`BR-22`, `BR-23`). */
+export const BackupExportPayloadSchema: z.ZodType<BackupExportPayload> = z
+  .object({
+    schemaVersion: z.literal(1),
+    exportedAt: z.number(),
+    includeApiKeys: z.boolean(),
+    settings: AppSettingsSchema,
+    sessions: z.array(SessionRecordSchema),
+    mistakes: z.array(MistakeEntrySchema),
+    phrasebook: z.array(PhrasebookEntrySchema),
+    customScenarios: z.array(CustomScenarioRecordSchema),
+    encryptedApiKeys: EncryptedVaultEnvelopeSchema.optional(),
+  })
+  .superRefine((payload, ctx) => {
+    if (!payload.includeApiKeys && payload.encryptedApiKeys !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['encryptedApiKeys'],
+        message: 'encryptedApiKeys must be omitted when includeApiKeys is false',
+      });
+    }
+    if (payload.includeApiKeys && payload.encryptedApiKeys === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['encryptedApiKeys'],
+        message: 'encryptedApiKeys is required when includeApiKeys is true',
+      });
+    }
+  });
+
+export const SyncEntityTypeSchema = z.enum([
+  'settings',
+  'sessions',
+  'mistakes',
+  'phrasebook',
+  'customScenarios',
+  'encryptedKeyVault',
+]);
+
+export const SyncEntityEnvelopeSchema: z.ZodType<SyncEntityEnvelope> = z.object({
+  entityType: SyncEntityTypeSchema,
+  entityId: z.string().min(1),
+  payloadJson: z.string().min(1).max(262_144),
+  updatedAt: z.number().finite(),
+  serverUpdatedAt: z.number().finite().optional(),
+  deletedAt: z.number().finite().nullable().optional(),
+});
+
+/** Zod runtime schema validating `POST /api/sync` request payloads (`SPEC-API-01` §2.3). */
+export const SyncDeltaRequestSchema: z.ZodType<SyncDeltaRequest> = z.object({
+  cursor: z.string().nullable(),
+  limit: z.number().int().min(1).max(200).optional(),
+  upserts: z.array(SyncEntityEnvelopeSchema).max(100),
+});
+
+export const SyncDeltaResponseSchema: z.ZodType<SyncDeltaResponse> = z.object({
+  serverTime: z.number().finite(),
+  changes: z.array(SyncEntityEnvelopeSchema),
+  conflicts: z.array(
+    z.object({
+      entityType: SyncEntityTypeSchema,
+      entityId: z.string().min(1),
+      serverRecord: SyncEntityEnvelopeSchema,
+    }),
+  ),
+  appliedCount: z.number().int().nonnegative(),
+  nextCursor: z.string().nullable(),
+  hasMore: z.boolean(),
+});
+
+/** Zod runtime schema validating transcript `WordLookupResult` payloads. */
+export const WordLookupResultSchema: z.ZodType<WordLookupResult> = z.object({
+  phrase: z.string().min(1),
+  phonetics: z.string().optional(),
+  meaningVi: z.string().min(1),
+  example: z.string().optional(),
+});
+
+/**
+ * Validates unknown input against a Zod schema and throws a standardized `LingoAppError`
+ * containing only non-sensitive field path metadata in `safeContext`.
+ */
+export function parseWithSchema<T>(
+  schema: z.ZodType<T>,
+  data: unknown,
+  errorCode: LingoErrorCode = 'LL-DB-605',
+): T {
+  const result = schema.safeParse(data);
+  if (result.success) {
+    return result.data;
+  }
+
+  const firstIssue = result.error.issues[0];
+  const firstPath = firstIssue && firstIssue.path.length > 0 ? firstIssue.path.join('.') : 'root';
+  throw createAppError(errorCode, {
+    safeContext: {
+      issueCount: result.error.issues.length,
+      firstPath,
+    },
+  });
+}

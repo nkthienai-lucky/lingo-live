@@ -6,7 +6,7 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      include: ['src/core/**'],
+      include: ['src/core/**/*.ts', 'src/adapters/**/*.ts'],
       thresholds: {
         statements: 80,
         branches: 80,

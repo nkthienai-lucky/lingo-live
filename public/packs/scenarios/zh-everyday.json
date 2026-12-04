@@ -1,0 +1,141 @@
+[
+  {
+    "id": "zh-everyday-restaurant-order",
+    "language": "zh",
+    "track": "everyday",
+    "minBand": "HSK 2",
+    "maxBand": "HSK 4",
+    "titleVi": "Gọi món ăn & yêu cầu khẩu vị tại nhà hàng",
+    "aiPersona": "Warm and attentive waiter at a popular Sichuan-style restaurant in Chengdu",
+    "openingPrompt": "欢迎光临！请问两位一共几位？想先看看菜单还是先点茶水？",
+    "objectiveChecklist": [
+      "Confirm table size and order two main dishes",
+      "Request mild spice and no cilantro",
+      "Ask for the bill and mobile payment"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "招牌菜",
+        "phonetics": "zhāopáicài",
+        "meaningVi": "món đặc sản / món tủ của quán",
+        "example": "请问你们这里有什么招牌菜？"
+      },
+      {
+        "phrase": "微辣",
+        "phonetics": "wēilà",
+        "meaningVi": "cay nhẹ",
+        "example": "这个菜请帮我做成微辣，谢谢。"
+      },
+      {
+        "phrase": "不要放香菜",
+        "phonetics": "búyào fàng xiāngcài",
+        "meaningVi": "đừng cho rau mùi",
+        "example": "我不吃香菜，麻烦不要放香菜。"
+      },
+      {
+        "phrase": "打包",
+        "phonetics": "dǎbāo",
+        "meaningVi": "gói mang về",
+        "example": "剩下的菜可以帮我打包吗？"
+      },
+      {
+        "phrase": "买单",
+        "phonetics": "mǎidān",
+        "meaningVi": "tính tiền / thanh toán",
+        "example": "服务员，麻烦过来买单！"
+      },
+      {
+        "phrase": "扫码支付",
+        "phonetics": "sǎomǎ zhīfù",
+        "meaningVi": "thanh toán quét mã QR",
+        "example": "请问这里可以扫码支付吗？"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "我们有[人数]位，想点一个[菜名]和一个[菜名]。",
+        "phonetics": "Wǒmen yǒu ... wèi, xiǎng diǎn yígè ... hé yígè ...",
+        "hintVi": "Báo số người và gọi món chính"
+      },
+      {
+        "pattern": "麻烦帮我做成[微辣/少盐]，不要放[配料]。",
+        "phonetics": "Máfan bāng wǒ zuòchéng ..., búyào fàng ...",
+        "hintVi": "Dặn dò độ cay/mặn và nguyên liệu cần bỏ"
+      },
+      {
+        "pattern": "服务员，买单！请问一共多少钱？",
+        "phonetics": "Fúwùyuán, mǎidān! Qǐngwèn yígòng duōshao qián?",
+        "hintVi": "Gọi nhân viên tính tiền"
+      }
+    ],
+    "staticHints": [
+      "Dùng '麻烦...' (làm phiền) hoặc '请问...' (xin hỏi) để nói lịch sự với nhân viên.",
+      "Phân biệt mức cay: 不辣 (không cay), 微辣 (cay nhẹ), 中辣 (cay vừa).",
+      "Thanh toán ở Trung Quốc thường dùng 微信 (WeChat) hoặc 支付宝 (Alipay)."
+    ]
+  },
+  {
+    "id": "zh-everyday-taxi-directions",
+    "language": "zh",
+    "track": "everyday",
+    "minBand": "HSK 2",
+    "maxBand": "HSK 4",
+    "titleVi": "Đi taxi, xác nhận điểm đến & chỉ đường rẽ",
+    "aiPersona": "Chatty local taxi driver in Shanghai checking the route during rush hour",
+    "openingPrompt": "你好！上车吧，请问你要去哪里？手机尾号是多少？",
+    "objectiveChecklist": [
+      "Confirm destination and phone last four digits",
+      "Ask about estimated travel time and traffic",
+      "Give a clear drop-off instruction at the gate"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "手机尾号",
+        "phonetics": "shǒujī wěihào",
+        "meaningVi": "4 số cuối điện thoại (xác nhận xe đặt)",
+        "example": "师傅您好，我的手机尾号是五六七八。"
+      },
+      {
+        "phrase": "堵车",
+        "phonetics": "dǔchē",
+        "meaningVi": "tắc đường / kẹt xe",
+        "example": "前面路况怎么样，现在会堵车吗？"
+      },
+      {
+        "phrase": "大概多久",
+        "phonetics": "dàgài duōjiǔ",
+        "meaningVi": "khoảng bao lâu",
+        "example": "到高铁站大概需要多久？"
+      },
+      {
+        "phrase": "前面路口右转",
+        "phonetics": "qiánmiàn lùkǒu yòuzhuǎn",
+        "meaningVi": "rẽ phải ở ngã tư phía trước",
+        "example": "师傅，请在前面路口右转。"
+      },
+      {
+        "phrase": "靠边停车",
+        "phonetics": "kàobiān tíngchē",
+        "meaningVi": "tấp vào lề dừng xe",
+        "example": "就在前面东门靠边停车就行。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "师傅，我去[地点]，现在过去大概需要多久？",
+        "phonetics": "Shīfu, wǒ qù ..., xiànzài guòqù dàgài xūyào duōjiǔ?",
+        "hintVi": "Xác nhận điểm đến và hỏi thời gian di chuyển"
+      },
+      {
+        "pattern": "麻烦在[建筑/大门]前面停一下，谢谢师傅！",
+        "phonetics": "Máfan zài ... qiánmiàn tíng yíxià, xièxie shīfu!",
+        "hintVi": "Nhờ tài xế dừng đúng cổng/tòa nhà cần xuống"
+      }
+    ],
+    "staticHints": [
+      "Gọi bác tài là 师傅 (shīfu) nghe tự nhiên và thân thiện.",
+      "Học cặp từ chỉ hướng cơ bản: 左转 (rẽ trái), 右转 (rẽ phải), 一直走 (đi thẳng).",
+      "Khi đặt xe qua Didi, tài xế luôn hỏi 手机尾号 (4 số cuối SĐT)."
+    ]
+  }
+]

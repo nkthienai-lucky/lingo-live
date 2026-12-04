@@ -1,0 +1,218 @@
+{
+  "id": "toeic-speaking-01",
+  "examType": "toeic_speaking",
+  "language": "en",
+  "titleVi": "Đề thi thử TOEIC Speaking 01 (Q1–Q11 chuẩn ETS)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "read_aloud",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 45,
+      "hasScratchpad": true,
+      "promptText": "Welcome aboard Pacific Rail Express service to Portland. Please make sure all carry-on bags are stored securely in the overhead racks or beneath your seat. Complimentary Wi-Fi is available throughout the train, and our dining car in Car Four will open shortly after departure with fresh coffee, sandwiches, and light snacks. Have a pleasant journey."
+    },
+    {
+      "qNum": 2,
+      "partId": "read_aloud",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 45,
+      "hasScratchpad": true,
+      "promptText": "Attention all visitors to the Grandview Botanical Museum. Due to scheduled maintenance, the West Butterfly Conservatory will close thirty minutes early today at four thirty P.M. However, the Outdoor Rose Pavilion and the Main Exhibition Hall will remain open until seven P.M. Thank you for your cooperation, and enjoy the rest of your afternoon."
+    },
+    {
+      "qNum": 3,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 30,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/toeic-q3.webp",
+      "promptText": "Describe the picture on your screen in as much detail as you can."
+    },
+    {
+      "qNum": 4,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 30,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/toeic-q4.webp",
+      "promptText": "Describe the picture on your screen in as much detail as you can."
+    },
+    {
+      "qNum": 5,
+      "partId": "questions",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": false,
+      "promptText": "Imagine that a marketing firm is doing research in your city about daily commuting. How do you usually travel to work or school, and how long does it take?"
+    },
+    {
+      "qNum": 6,
+      "partId": "questions",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": false,
+      "promptText": "What is the biggest problem with public transportation in your neighborhood?"
+    },
+    {
+      "qNum": 7,
+      "partId": "questions",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 3,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "Would you prefer to live close to your workplace or commute from a quieter suburb? Give reasons to support your choice."
+    },
+    {
+      "qNum": 8,
+      "partId": "info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "infoReadingSeconds": 45,
+      "sharedPrepGroupId": "q8-q10",
+      "sharedPrepSeconds": 45,
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": true,
+      "promptText": "Hello, I am calling about the Northside Product Design Summit on October 14. Where is the summit being held, and what time does registration open?",
+      "infoCard": {
+        "title": "Northside Product Design Summit",
+        "subtitle": "October 14 • Harborview Convention Center, Hall B",
+        "rows": [
+          {
+            "time": "08:30 AM – 09:15 AM",
+            "label": "Badge Pickup & Morning Coffee",
+            "note": "Main Lobby Desk"
+          },
+          {
+            "time": "09:15 AM – 10:15 AM",
+            "label": "Opening Keynote: Designing for Speed",
+            "note": "Speaker: Elena Park (Hall B)"
+          },
+          {
+            "time": "10:30 AM – 12:00 PM",
+            "label": "Workshop: Accessible Mobile Flows",
+            "note": "Room 204 • Led by David Chen"
+          },
+          {
+            "time": "12:00 PM – 01:15 PM",
+            "label": "Networking Lunch",
+            "note": "Garden Terrace • Included with ticket"
+          },
+          {
+            "time": "01:15 PM – 02:45 PM",
+            "label": "Panel: Voice AI in Everyday Apps",
+            "note": "Hall B • Q&A session included"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 9,
+      "partId": "info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "sharedPrepGroupId": "q8-q10",
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": false,
+      "promptText": "I heard lunch is not included in the ticket price, so I was planning to eat outside. Is that right?",
+      "infoCard": {
+        "title": "Northside Product Design Summit",
+        "subtitle": "October 14 • Harborview Convention Center, Hall B",
+        "rows": [
+          {
+            "time": "08:30 AM – 09:15 AM",
+            "label": "Badge Pickup & Morning Coffee",
+            "note": "Main Lobby Desk"
+          },
+          {
+            "time": "09:15 AM – 10:15 AM",
+            "label": "Opening Keynote: Designing for Speed",
+            "note": "Speaker: Elena Park (Hall B)"
+          },
+          {
+            "time": "10:30 AM – 12:00 PM",
+            "label": "Workshop: Accessible Mobile Flows",
+            "note": "Room 204 • Led by David Chen"
+          },
+          {
+            "time": "12:00 PM – 01:15 PM",
+            "label": "Networking Lunch",
+            "note": "Garden Terrace • Included with ticket"
+          },
+          {
+            "time": "01:15 PM – 02:45 PM",
+            "label": "Panel: Voice AI in Everyday Apps",
+            "note": "Hall B • Q&A session included"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 10,
+      "partId": "info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "sharedPrepGroupId": "q8-q10",
+      "prepSeconds": 3,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "Could you tell me all the details about the sessions taking place in Hall B, including times and speakers or topics?",
+      "infoCard": {
+        "title": "Northside Product Design Summit",
+        "subtitle": "October 14 • Harborview Convention Center, Hall B",
+        "rows": [
+          {
+            "time": "08:30 AM – 09:15 AM",
+            "label": "Badge Pickup & Morning Coffee",
+            "note": "Main Lobby Desk"
+          },
+          {
+            "time": "09:15 AM – 10:15 AM",
+            "label": "Opening Keynote: Designing for Speed",
+            "note": "Speaker: Elena Park (Hall B)"
+          },
+          {
+            "time": "10:30 AM – 12:00 PM",
+            "label": "Workshop: Accessible Mobile Flows",
+            "note": "Room 204 • Led by David Chen"
+          },
+          {
+            "time": "12:00 PM – 01:15 PM",
+            "label": "Networking Lunch",
+            "note": "Garden Terrace • Included with ticket"
+          },
+          {
+            "time": "01:15 PM – 02:45 PM",
+            "label": "Panel: Voice AI in Everyday Apps",
+            "note": "Hall B • Q&A session included"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 11,
+      "partId": "opinion",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "Some employees prefer working independently on a project, while others enjoy collaborating closely in a team. Which approach do you think produces better results, and why? Give specific reasons and examples to support your opinion."
+    }
+  ]
+}
