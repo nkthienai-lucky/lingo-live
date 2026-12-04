@@ -1,5 +1,5 @@
 import { AlertCircle, Lock, Mic, MicOff, Pause, Play, RefreshCw } from 'lucide-react';
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 
@@ -30,13 +30,14 @@ export function MicPttControl() {
   const toggleHandsFreePause = useSessionStore((s) => s.toggleHandsFreePause);
   const reconnectSession = useSessionStore((s) => s.reconnectSession);
 
+  const isExamMode = activeMode === 'exam_sim' || examState !== null;
   const isExamLocked =
     readySubState === 'ReadingPrompt' ||
     readySubState === 'ExamPrep' ||
-    (activeMode === 'exam_sim' && examState !== null && examState.phase !== 'speak');
+    (isExamMode && examState !== null && examState.phase !== 'speak');
+  const isExamAutoSpeak = sessionState === 'Ready' && isExamMode && !isExamLocked;
 
-  const isHardDisabled =
-    sessionState !== 'Ready' || isExamLocked || (activeMode === 'exam_sim' && examState !== null);
+  const isHardDisabled = sessionState !== 'Ready' || isExamLocked || isExamMode;
 
   const isHoldPtt = micMode === 'push_to_talk' && !a11yTapToTogglePtt;
   const isTogglePtt = micMode === 'push_to_talk' && a11yTapToTogglePtt;
@@ -54,6 +55,9 @@ export function MicPttControl() {
     if (isExamLocked) {
       return t('components.micPttControl.lockedExamPhase');
     }
+    if (isExamAutoSpeak) {
+      return t('components.micPttControl.lockedExamAutoSpeak');
+    }
     if (isHoldPtt) {
       return isPttPressed
         ? t('components.micPttControl.pttActive')
@@ -70,7 +74,7 @@ export function MicPttControl() {
   };
 
   const getSubStatus = (): string | null => {
-    if (micMode === 'hands_free' && sessionState === 'Ready' && !isExamLocked) {
+    if (micMode === 'hands_free' && !isHardDisabled) {
       return isMicPaused
         ? t('components.micPttControl.handsFreePaused')
         : t('components.micPttControl.handsFreeActive');
@@ -79,24 +83,71 @@ export function MicPttControl() {
   };
 
   const pointerHeldRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
 
-  const handlePointerDown = () => {
+  const releaseHeldPointerPtt = useCallback(() => {
+    if (!isHoldPtt) {
+      pointerHeldRef.current = false;
+      activePointerIdRef.current = null;
+      return;
+    }
+    if (pointerHeldRef.current || useSessionStore.getState().isPttPressed) {
+      pointerHeldRef.current = false;
+      activePointerIdRef.current = null;
+      setPttPressed(false);
+    }
+  }, [isHoldPtt, setPttPressed]);
+
+  useEffect(() => {
+    const handleWindowBlur = () => {
+      releaseHeldPointerPtt();
+    };
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('blur', handleWindowBlur);
+      if (pointerHeldRef.current) {
+        pointerHeldRef.current = false;
+        activePointerIdRef.current = null;
+        setPttPressed(false);
+      }
+    };
+  }, [releaseHeldPointerPtt, setPttPressed]);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (isHardDisabled || !isHoldPtt) {
       return;
     }
     pointerHeldRef.current = true;
+    activePointerIdRef.current = typeof event.pointerId === 'number' ? event.pointerId : null;
+    if (typeof event.pointerId === 'number') {
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Ignore synthetic pointerId capture failures in test/unsupported environments.
+      }
+    }
     vibrateLightly();
     setPttPressed(true);
   };
 
-  const handlePointerUp = () => {
-    if (!isHoldPtt) {
+  const handlePointerRelease = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (
+      activePointerIdRef.current !== null &&
+      typeof event.pointerId === 'number' &&
+      event.pointerId !== activePointerIdRef.current
+    ) {
       return;
     }
-    if (pointerHeldRef.current || isPttPressed) {
-      pointerHeldRef.current = false;
-      setPttPressed(false);
+    if (typeof event.pointerId === 'number') {
+      try {
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+          event.currentTarget.releasePointerCapture?.(event.pointerId);
+        }
+      } catch {
+        // Ignore release errors when pointer capture was already dropped.
+      }
     }
+    releaseHeldPointerPtt();
   };
 
   const handleClick = () => {
@@ -146,12 +197,13 @@ export function MicPttControl() {
           }
           aria-label={getControlLabel()}
           onPointerDown={handlePointerDown}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerUp={handlePointerRelease}
+          onPointerCancel={handlePointerRelease}
+          onLostPointerCapture={releaseHeldPointerPtt}
           onClick={handleClick}
           className={`flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 transition-all focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed ${buttonColorClass}`}
         >
-          {isExamLocked || sessionState !== 'Ready' ? (
+          {isHardDisabled ? (
             <Lock className="h-7 w-7" aria-hidden="true" />
           ) : micMode === 'hands_free' && isMicPaused ? (
             <MicOff className="h-7 w-7" aria-hidden="true" />

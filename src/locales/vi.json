@@ -139,6 +139,7 @@
       "resumeMic": "Tiếp tục thu âm",
       "waitingSetup": "Đang chờ máy chủ sẵn sàng...",
       "lockedExamPhase": "Micro tạm khóa trong pha đọc đề / chuẩn bị",
+      "lockedExamAutoSpeak": "Đang thu bài thi tự động",
       "lockedErrorState": "Micro tạm khóa do lỗi kết nối",
       "micPermissionDenied": "Chưa có quyền truy cập Micro. Vui lòng cấp quyền trong cài đặt trình duyệt.",
       "micNotFound": "Không tìm thấy thiết bị thu âm trên máy.",

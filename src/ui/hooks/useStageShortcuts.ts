@@ -3,7 +3,8 @@ import { useSessionStore } from '../../state/sessionStore';
 
 export interface UseStageShortcutsOptions {
   enabled?: boolean;
-  hasOpenModal: boolean;
+  hasBlockingDialog: boolean;
+  isHintOpen: boolean;
   onToggleHint: () => void;
   onCloseActiveModal: () => void;
   onRequestEndSession: () => void;
@@ -23,34 +24,41 @@ function isEditableElement(el: Element | null): boolean {
   return Boolean(el.closest('[contenteditable="true"], [contenteditable=""]'));
 }
 
-function isExamLockedPhase(): boolean {
+function isExamAutoMicMode(): boolean {
   const state = useSessionStore.getState();
   return (
-    state.activeMode === 'exam_sim' && state.examState !== null && state.examState.phase !== 'speak'
+    state.activeMode === 'exam_sim' ||
+    state.examState !== null ||
+    state.readySubState === 'ReadingPrompt' ||
+    state.readySubState === 'ExamPrep'
   );
 }
 
 /**
  * Binds Stage keyboard shortcuts (`Space`, `H`, `R`, `T`, `Esc`) following `SPEC-UX-01` §5:
- * single-key shortcuts are strictly suppressed while focus is inside `INPUT`, `TEXTAREA`,
- * `SELECT`, or `[contenteditable]`, allowing only `Esc` to close an open modal.
+ * single-key shortcuts are strictly suppressed while a blocking dialog is open or focus is
+ * inside `INPUT`, `TEXTAREA`, `SELECT`, or `[contenteditable]`. `Esc` closes blocking dialogs
+ * first, then the inline hint sheet, before requesting session end.
  */
 export function useStageShortcuts({
   enabled = true,
-  hasOpenModal,
+  hasBlockingDialog,
+  isHintOpen,
   onToggleHint,
   onCloseActiveModal,
   onRequestEndSession,
 }: UseStageShortcutsOptions): void {
   const latestRef = useRef({
-    hasOpenModal,
+    hasBlockingDialog,
+    isHintOpen,
     onToggleHint,
     onCloseActiveModal,
     onRequestEndSession,
   });
 
   latestRef.current = {
-    hasOpenModal,
+    hasBlockingDialog,
+    isHintOpen,
     onToggleHint,
     onCloseActiveModal,
     onRequestEndSession,
@@ -61,9 +69,17 @@ export function useStageShortcuts({
       return;
     }
 
+    const releasePttIfNeeded = () => {
+      const state = useSessionStore.getState();
+      if (state.micMode === 'push_to_talk') {
+        state.setPttPressed(false);
+      }
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       const {
-        hasOpenModal: modalOpen,
+        hasBlockingDialog: blockingDialogOpen,
+        isHintOpen: hintOpen,
         onToggleHint: toggleHint,
         onCloseActiveModal: closeModal,
         onRequestEndSession: requestEnd,
@@ -72,7 +88,7 @@ export function useStageShortcuts({
       const editableFocused = isEditableElement(document.activeElement);
 
       if (event.key === 'Escape') {
-        if (modalOpen) {
+        if (blockingDialogOpen || hintOpen) {
           event.preventDefault();
           closeModal();
           return;
@@ -85,7 +101,7 @@ export function useStageShortcuts({
         return;
       }
 
-      if (editableFocused || event.ctrlKey || event.metaKey || event.altKey) {
+      if (blockingDialogOpen || editableFocused || event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
 
@@ -95,7 +111,7 @@ export function useStageShortcuts({
           return;
         }
         const state = useSessionStore.getState();
-        if (state.sessionState !== 'Ready' || isExamLockedPhase()) {
+        if (state.sessionState !== 'Ready' || isExamAutoMicMode()) {
           return;
         }
         if (state.micMode === 'push_to_talk') {
@@ -140,26 +156,48 @@ export function useStageShortcuts({
       if (event.code !== 'Space' && event.key !== ' ') {
         return;
       }
-      if (isEditableElement(document.activeElement)) {
+      const state = useSessionStore.getState();
+      if (state.micMode !== 'push_to_talk' || state.a11yTapToTogglePtt) {
         return;
       }
-      const state = useSessionStore.getState();
+
+      const { hasBlockingDialog: blockingDialogOpen } = latestRef.current;
+      const editableFocused = isEditableElement(document.activeElement);
+
+      if (state.isPttPressed) {
+        if (!blockingDialogOpen && !editableFocused) {
+          event.preventDefault();
+        }
+        state.setPttPressed(false);
+        return;
+      }
+
       if (
-        state.micMode === 'push_to_talk' &&
-        !state.a11yTapToTogglePtt &&
+        !blockingDialogOpen &&
+        !editableFocused &&
         state.sessionState === 'Ready' &&
-        !isExamLockedPhase()
+        !isExamAutoMicMode()
       ) {
         event.preventDefault();
         state.setPttPressed(false);
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        releasePttIfNeeded();
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', releasePttIfNeeded);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', releasePttIfNeeded);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [enabled]);
 }

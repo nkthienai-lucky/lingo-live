@@ -1,10 +1,11 @@
 import { AlertCircle, Bookmark, Check, Loader2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../core/errors/AppError';
 import { lookupWordPhrase, type WordLookupResponse } from '../../core/gemini/WordLookup';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatUiError } from '../utils/formatUiError';
 
 export interface WordLookupModalProps {
@@ -39,6 +40,33 @@ export function WordLookupModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pinning, setPinning] = useState(false);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const targetKey = isOpen && phrase ? `${activeLanguage}::${phrase}` : null;
+  const latestTargetKeyRef = useRef<string | null>(targetKey);
+  latestTargetKeyRef.current = targetKey;
+  const pinTargetSeqRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    pinTargetSeqRef.current += 1;
+    setPinning(false);
+  }, [targetKey]);
+
+  useDialogFocus({
+    isOpen: isOpen && Boolean(phrase),
+    dialogRef,
+    initialFocusRef: closeButtonRef,
+  });
+
   useEffect(() => {
     if (!isOpen || !phrase) {
       setResult(null);
@@ -53,6 +81,7 @@ export function WordLookupModal({
     setErrorMessage(null);
 
     const resolveLookup = async () => {
+      const currentPhrasebook = useAppStore.getState().phrasebook;
       try {
         try {
           const localHit = await lookupWordPhrase({
@@ -60,7 +89,7 @@ export function WordLookupModal({
             phrase,
             ...(contextSentence ? { contextSentence } : {}),
             warmupPhrases: activeScenario?.warmupPhrases,
-            phrasebook,
+            phrasebook: currentPhrasebook,
           });
           if (!cancelled) {
             setResult(localHit);
@@ -87,7 +116,7 @@ export function WordLookupModal({
           phrase,
           ...(contextSentence ? { contextSentence } : {}),
           warmupPhrases: activeScenario?.warmupPhrases,
-          phrasebook,
+          phrasebook: useAppStore.getState().phrasebook,
           apiKey: activeKey?.rawApiKey,
           modelId,
           restClient,
@@ -125,7 +154,6 @@ export function WordLookupModal({
     contextSentence,
     activeLanguage,
     activeScenario,
-    phrasebook,
     adapters,
     settings.translateModelId,
     settings.evaluatorModelId,
@@ -150,9 +178,11 @@ export function WordLookupModal({
   }
 
   const handlePin = async () => {
-    if (!result || isPinned || pinning) {
+    if (!result || isPinned || pinning || !targetKey) {
       return;
     }
+    const pinSeq = pinTargetSeqRef.current;
+    const capturedTargetKey = targetKey;
     setPinning(true);
     setErrorMessage(null);
     try {
@@ -164,19 +194,33 @@ export function WordLookupModal({
         ...(result.example ? { contextNote: result.example } : {}),
       });
     } catch (err) {
-      setErrorMessage(formatUiError(err));
+      if (
+        isMountedRef.current &&
+        pinTargetSeqRef.current === pinSeq &&
+        latestTargetKeyRef.current === capturedTargetKey
+      ) {
+        setErrorMessage(formatUiError(err));
+      }
     } finally {
-      setPinning(false);
+      if (
+        isMountedRef.current &&
+        pinTargetSeqRef.current === pinSeq &&
+        latestTargetKeyRef.current === capturedTargetKey
+      ) {
+        setPinning(false);
+      }
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="word-lookup-modal-title"
-        className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+        className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl focus:outline-none"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
           <h2
@@ -186,6 +230,7 @@ export function WordLookupModal({
             {t('components.wordLookupModal.title')}
           </h2>
           <button
+            ref={closeButtonRef}
             type="button"
             aria-label={t('components.wordLookupModal.close')}
             onClick={onClose}

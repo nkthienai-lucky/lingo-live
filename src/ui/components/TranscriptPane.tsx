@@ -31,6 +31,27 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
   const [zhPhoneticsByKey, setZhPhoneticsByKey] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (activeLanguage !== 'zh' || turns.length === 0) {
+      setZhPhoneticsByKey((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      return;
+    }
+    const activeKeys = new Set(turns.map((turn) => `${turn.id}:${turn.text}`));
+    setZhPhoneticsByKey((prev) => {
+      const keys = Object.keys(prev);
+      if (keys.every((k) => activeKeys.has(k))) {
+        return prev;
+      }
+      const next: Record<string, string> = {};
+      for (const k of keys) {
+        if (activeKeys.has(k)) {
+          next[k] = prev[k];
+        }
+      }
+      return next;
+    });
+  }, [activeLanguage, turns]);
+
+  useEffect(() => {
     if (activeLanguage !== 'zh' || transcriptLevel < 2) {
       return;
     }

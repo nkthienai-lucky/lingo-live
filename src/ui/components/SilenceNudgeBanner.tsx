@@ -1,5 +1,5 @@
 import { AlertCircle, Send } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
@@ -14,8 +14,15 @@ export function SilenceNudgeBanner() {
   const sendSilenceNudge = useSessionStore((s) => s.sendSilenceNudge);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const visible = sessionState === 'Ready' && readySubState === 'SilenceNudge';
 
-  if (sessionState !== 'Ready' || readySubState !== 'SilenceNudge') {
+  useEffect(() => {
+    if (!visible) {
+      setErrorMessage(null);
+    }
+  }, [visible]);
+
+  if (!visible) {
     return null;
   }
 

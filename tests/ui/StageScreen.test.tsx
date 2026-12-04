@@ -454,6 +454,227 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận chấm phần đã làm/i }));
       expect(endSession).toHaveBeenCalledTimes(1);
     });
+
+    it('suppresses Space/H/R/T without preventDefault on Space when WordLookupModal or ConfirmEndExamModal is open, and closes dialog on Esc', async () => {
+      const setPttPressed = vi.fn();
+      const requestSlowRepeat = vi.fn();
+      const cycleTranscriptLevel = vi.fn(async () => undefined);
+      const endSession = vi.fn(async () => undefined);
+
+      useSessionStore.setState({
+        micMode: 'push_to_talk',
+        transcriptLevel: 3,
+        setPttPressed,
+        requestSlowRepeat,
+        cycleTranscriptLevel,
+        endSession,
+      });
+
+      render(<StageScreen />);
+
+      // Open WordLookupModal by clicking a word token
+      const wordBtn = screen.getAllByRole('button', { name: 'oat' })[0];
+      wordBtn.focus();
+      fireEvent.click(wordBtn);
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+      });
+
+      const spaceDuringLookup = new KeyboardEvent('keydown', {
+        code: 'Space',
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(spaceDuringLookup);
+      expect(spaceDuringLookup.defaultPrevented).toBe(false);
+
+      fireEvent.keyDown(window, { key: 'h' });
+      fireEvent.keyDown(window, { key: 'r' });
+      fireEvent.keyDown(window, { key: 't' });
+
+      expect(setPttPressed).not.toHaveBeenCalled();
+      expect(requestSlowRepeat).not.toHaveBeenCalled();
+      expect(cycleTranscriptLevel).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Mention hot or iced/i)).not.toBeInTheDocument();
+
+      // Esc closes WordLookupModal first
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(endSession).not.toHaveBeenCalled();
+
+      // Switch to incomplete exam_sim and open ConfirmEndExamModal
+      const exam = makeToeicExamPack();
+      act(() => {
+        useSessionStore.setState({
+          activeMode: 'exam_sim',
+          readySubState: 'ExamPrep',
+          examState: {
+            examId: exam.id,
+            titleVi: exam.titleVi,
+            questions: exam.questions,
+            questionIndex: 0,
+            phase: 'prep',
+            remainingSec: 15,
+            scratchpadByQNum: {},
+            announcementText: '',
+          },
+        });
+      });
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByRole('dialog')).toHaveTextContent(/Xác nhận nộp bài thi sớm/i);
+
+      const spaceDuringConfirm = new KeyboardEvent('keydown', {
+        code: 'Space',
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(spaceDuringConfirm);
+      expect(spaceDuringConfirm.defaultPrevented).toBe(false);
+      fireEvent.keyDown(window, { key: 'h' });
+      fireEvent.keyDown(window, { key: 'r' });
+      fireEvent.keyDown(window, { key: 't' });
+
+      expect(setPttPressed).not.toHaveBeenCalled();
+      expect(requestSlowRepeat).not.toHaveBeenCalled();
+      expect(cycleTranscriptLevel).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(endSession).not.toHaveBeenCalled();
+    });
+
+    it('releases PTT on window blur, document visibilitychange hidden, and Space keyup even if focus shifted mid-hold', () => {
+      const setPttPressed = vi.fn((pressed: boolean) => {
+        useSessionStore.setState({ isPttPressed: pressed });
+      });
+      useSessionStore.setState({
+        micMode: 'push_to_talk',
+        a11yTapToTogglePtt: false,
+        isPttPressed: false,
+        setPttPressed,
+      });
+
+      render(
+        <div>
+          <input aria-label="mid-hold-input" />
+          <StageScreen />
+        </div>,
+      );
+
+      // Hold Space -> focus shifts into input -> Space keyup still releases PTT
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      expect(useSessionStore.getState().isPttPressed).toBe(true);
+      const midHoldInput = screen.getByLabelText('mid-hold-input');
+      midHoldInput.focus();
+      fireEvent.keyUp(window, { code: 'Space', key: ' ' });
+      expect(setPttPressed).toHaveBeenLastCalledWith(false);
+      expect(useSessionStore.getState().isPttPressed).toBe(false);
+      midHoldInput.blur();
+
+      // Window blur releases PTT
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      expect(useSessionStore.getState().isPttPressed).toBe(true);
+      fireEvent.blur(window);
+      expect(setPttPressed).toHaveBeenLastCalledWith(false);
+      expect(useSessionStore.getState().isPttPressed).toBe(false);
+
+      // Document visibilitychange to hidden releases PTT
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      expect(useSessionStore.getState().isPttPressed).toBe(true);
+      const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(setPttPressed).toHaveBeenLastCalledWith(false);
+      expect(useSessionStore.getState().isPttPressed).toBe(false);
+      if (originalVisibility) {
+        Object.defineProperty(document, 'visibilityState', originalVisibility);
+      } else {
+        delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      }
+    });
+
+    it('disables manual Space PTT/toggle during exam_sim speak phase', () => {
+      const setPttPressed = vi.fn();
+      const toggleA11yPtt = vi.fn();
+      const toggleHandsFreePause = vi.fn();
+      const exam = makeToeicExamPack();
+
+      useSessionStore.setState({
+        activeMode: 'exam_sim',
+        readySubState: 'UserSpeaking',
+        micMode: 'push_to_talk',
+        a11yTapToTogglePtt: false,
+        examState: {
+          examId: exam.id,
+          titleVi: exam.titleVi,
+          questions: exam.questions,
+          questionIndex: 0,
+          phase: 'speak',
+          remainingSec: 25,
+          scratchpadByQNum: {},
+          announcementText: '',
+        },
+        setPttPressed,
+        toggleA11yPtt,
+        toggleHandsFreePause,
+      });
+
+      render(<StageScreen />);
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      expect(setPttPressed).not.toHaveBeenCalled();
+
+      act(() => {
+        useSessionStore.setState({ a11yTapToTogglePtt: true });
+      });
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      expect(toggleA11yPtt).not.toHaveBeenCalled();
+
+      act(() => {
+        useSessionStore.setState({ micMode: 'hands_free', a11yTapToTogglePtt: false });
+      });
+      fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+      expect(toggleHandsFreePause).not.toHaveBeenCalled();
+    });
+
+    it('does not open ConfirmEndExamModal during Evaluating or ErrorFallback in exam_sim', () => {
+      const endSession = vi.fn(async () => undefined);
+      const exam = makeToeicExamPack();
+
+      useSessionStore.setState({
+        sessionState: 'Evaluating',
+        activeMode: 'exam_sim',
+        examState: {
+          examId: exam.id,
+          titleVi: exam.titleVi,
+          questions: exam.questions,
+          questionIndex: 0,
+          phase: 'prep',
+          remainingSec: 20,
+          scratchpadByQNum: {},
+          announcementText: '',
+        },
+        endSession,
+      });
+
+      const { rerender } = render(<StageScreen />);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(endSession).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        useSessionStore.setState({ sessionState: 'ErrorFallback' });
+      });
+      rerender(<StageScreen />);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(endSession).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('MicPttControl (TC-09, TC-10, TC-27)', () => {
@@ -546,6 +767,93 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(screen.getByTestId('mic-ptt-button')).toBeDisabled();
       expect(screen.getByRole('alert')).toHaveTextContent(/LL-AUD-303/);
       expect(screen.getByRole('alert')).toHaveTextContent(/Không tìm thấy/i);
+    });
+
+    it('captures pointer on Hold-PTT pointerDown and releases on lostpointercapture, pointercancel, and window blur', () => {
+      const setPttPressed = vi.fn();
+      useSessionStore.setState({
+        micMode: 'push_to_talk',
+        a11yTapToTogglePtt: false,
+        isPttPressed: false,
+        setPttPressed,
+      });
+
+      render(<MicPttControl />);
+      const btn = screen.getByTestId('mic-ptt-button');
+      const setPointerCapture = vi.fn();
+      Object.defineProperty(btn, 'setPointerCapture', {
+        configurable: true,
+        value: setPointerCapture,
+      });
+
+      // pointerDown captures pointerId -> lostpointercapture releases PTT
+      fireEvent(btn, Object.assign(new Event('pointerdown', { bubbles: true }), { pointerId: 7 }));
+      expect(setPointerCapture).toHaveBeenCalledWith(7);
+      expect(setPttPressed).toHaveBeenCalledWith(true);
+
+      fireEvent(
+        btn,
+        Object.assign(new Event('lostpointercapture', { bubbles: true }), { pointerId: 7 }),
+      );
+      expect(setPttPressed).toHaveBeenCalledWith(false);
+
+      // pointerDown -> window blur releases PTT
+      setPttPressed.mockClear();
+      fireEvent(btn, Object.assign(new Event('pointerdown', { bubbles: true }), { pointerId: 8 }));
+      expect(setPttPressed).toHaveBeenCalledWith(true);
+      fireEvent.blur(window);
+      expect(setPttPressed).toHaveBeenCalledWith(false);
+
+      // pointerDown -> pointerCancel releases PTT
+      setPttPressed.mockClear();
+      fireEvent(btn, Object.assign(new Event('pointerdown', { bubbles: true }), { pointerId: 9 }));
+      expect(setPttPressed).toHaveBeenCalledWith(true);
+      fireEvent(
+        btn,
+        Object.assign(new Event('pointercancel', { bubbles: true }), { pointerId: 9 }),
+      );
+      expect(setPttPressed).toHaveBeenCalledWith(false);
+    });
+
+    it('shows distinct auto-exam locked label during exam_sim speak phase instead of hold/pause labels', () => {
+      const exam = makeToeicExamPack();
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        readySubState: 'ReadingPrompt',
+        activeMode: 'exam_sim',
+        micMode: 'push_to_talk',
+        examState: {
+          examId: exam.id,
+          titleVi: exam.titleVi,
+          questions: exam.questions,
+          questionIndex: 0,
+          phase: 'reading',
+          remainingSec: 0,
+          scratchpadByQNum: {},
+          announcementText: '',
+        },
+      });
+
+      const { rerender } = render(<MicPttControl />);
+      expect(screen.getByTestId('mic-ptt-button')).toBeDisabled();
+      expect(screen.getByText(/Micro tạm khóa trong pha đọc đề/i)).toBeInTheDocument();
+
+      act(() => {
+        useSessionStore.setState({
+          readySubState: 'UserSpeaking',
+          examState: {
+            ...useSessionStore.getState().examState!,
+            phase: 'speak',
+            remainingSec: 25,
+          },
+        });
+      });
+      rerender(<MicPttControl />);
+      const btn = screen.getByTestId('mic-ptt-button');
+      expect(btn).toBeDisabled();
+      expect(btn).toHaveAttribute('aria-label', expect.stringMatching(/Đang thu bài thi tự động/i));
+      expect(screen.getByText(/Đang thu bài thi tự động/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Giữ SPACE/i)).not.toBeInTheDocument();
     });
   });
 
@@ -725,6 +1033,137 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       });
     });
 
+    it('does not re-trigger lookupWordPhrase when pinning a REST result and ignores stale async pin completion after close', async () => {
+      const evaluateJson = vi.fn(async () => ({
+        phrase: 'macchiato',
+        phonetics: '/ˌmɑːkiˈɑːtoʊ/',
+        meaningVi: 'cà phê macchiato',
+        example: 'One caramel macchiato.',
+      }));
+
+      let resolvePin!: () => void;
+      const pinPhrase = vi.fn(
+        () =>
+          new Promise<{
+            id: string;
+            language: 'en';
+            phrase: string;
+            meaningVi: string;
+            targetBand: string;
+            createdAt: number;
+            updatedAt: number;
+          }>((resolve) => {
+            resolvePin = () => {
+              const created = {
+                id: 'p-macchiato',
+                language: 'en' as const,
+                phrase: 'macchiato',
+                meaningVi: 'cà phê macchiato',
+                targetBand: 'B1',
+                createdAt: 1,
+                updatedAt: 1,
+              };
+              useAppStore.setState((prev) => ({
+                phrasebook: [...prev.phrasebook, created],
+              }));
+              resolve(created);
+            };
+          }),
+      );
+
+      useAppStore.setState({
+        settings: {
+          ...useAppStore.getState().settings,
+          translateModelId: 'gemini-2.5-flash',
+        },
+        restClient: { evaluateJson } as unknown as GeminiRestClient,
+        pinPhrase,
+      });
+
+      const { rerender } = render(
+        <WordLookupModal
+          isOpen={true}
+          phrase="macchiato"
+          contextSentence="One caramel macchiato."
+          onClose={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(/cà phê macchiato/i)).toBeInTheDocument();
+      });
+      expect(evaluateJson).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /Ghim Phrasebook/i }));
+      await act(async () => {
+        resolvePin();
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Đã ghim vào Phrasebook/i })).toBeDisabled();
+      });
+      // Pinning must NOT re-trigger REST lookup or wipe the result
+      expect(evaluateJson).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/cà phê macchiato/i)).toBeInTheDocument();
+
+      // Now test stale async pin rejection after modal closes
+      let rejectPendingPin!: (err: unknown) => void;
+      const slowRejectPin = vi.fn(
+        () =>
+          new Promise<never>((_resolve, reject) => {
+            rejectPendingPin = reject;
+          }),
+      );
+      useAppStore.setState({ pinPhrase: slowRejectPin });
+      evaluateJson.mockResolvedValueOnce({
+        phrase: 'cappuccino',
+        phonetics: '/ˌkæpʊˈtʃiːnoʊ/',
+        meaningVi: 'cà phê cappuccino',
+        example: 'A hot cappuccino.',
+      });
+
+      rerender(
+        <WordLookupModal
+          isOpen={true}
+          phrase="cappuccino"
+          contextSentence="A hot cappuccino."
+          onClose={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText(/cà phê cappuccino/i)).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Ghim Phrasebook/i }));
+      rerender(
+        <WordLookupModal
+          isOpen={false}
+          phrase={null}
+          contextSentence={undefined}
+          onClose={vi.fn()}
+        />,
+      );
+
+      await act(async () => {
+        rejectPendingPin(createAppError('LL-DB-601'));
+      });
+
+      // Re-opening for a fresh phrase must not show stale error from the closed modal's pin
+      rerender(
+        <WordLookupModal
+          isOpen={true}
+          phrase="oat milk"
+          contextSentence="Would you like oat milk today?"
+          onClose={vi.fn()}
+        />,
+      );
+      await waitFor(() => {
+        expect(screen.getByText(/sữa yến mạch/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('lazy-loads ZH Pinyin via LanguageRegistry only when activeLanguage === zh and transcriptLevel >= 2 (TC-23)', async () => {
       const getPhonetics = vi.fn(async (_code: string, text: string) => `pinyin:${text}`);
       const customRegistry = new LanguageRegistry({
@@ -765,6 +1204,46 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         expect(screen.getByText('pinyin:你好')).toBeInTheDocument();
       });
       expect(screen.getByText('你好')).toHaveAttribute('lang', 'zh');
+
+      // Switching away from zh (or clearing turns) resets cached zhPhoneticsByKey
+      act(() => {
+        useSessionStore.setState({
+          activeLanguage: 'en',
+          turns: [
+            {
+              id: 'turn-en-1',
+              speaker: 'ai',
+              text: 'Hello',
+              durationSec: 1,
+              hasAudioClip: false,
+              timestampMs: 2000,
+            },
+          ],
+        });
+      });
+      rerender(<TranscriptPane onWordClick={vi.fn()} />);
+
+      getPhonetics.mockClear();
+      act(() => {
+        useSessionStore.setState({
+          activeLanguage: 'zh',
+          turns: [
+            {
+              id: 'turn-zh-1',
+              speaker: 'ai',
+              text: '你好',
+              durationSec: 1,
+              hasAudioClip: false,
+              timestampMs: 3000,
+            },
+          ],
+        });
+      });
+      rerender(<TranscriptPane onWordClick={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(getPhonetics).toHaveBeenCalledWith('zh', '你好');
+      });
     });
   });
 
@@ -897,6 +1376,27 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50000');
     });
 
+    it('uses exact tpmTokens / safeLimit >= 0.75 boundary for TpmGuardMeter warning (48425 not warning, 48750 warning)', () => {
+      useSessionStore.setState({
+        tpmTokens: 48425,
+        tpmLimit: 65000,
+        tpmWarning: false,
+      });
+
+      const { rerender } = render(<TpmGuardMeter />);
+      expect(screen.queryByText(/75%/)).not.toBeInTheDocument();
+
+      act(() => {
+        useSessionStore.setState({
+          tpmTokens: 48750,
+          tpmLimit: 65000,
+          tpmWarning: false,
+        });
+      });
+      rerender(<TpmGuardMeter />);
+      expect(screen.getByText(/75%/)).toBeInTheDocument();
+    });
+
     it('renders SilenceNudgeBanner ONLY in Ready:SilenceNudge and triggers sendSilenceNudge (TC-08)', () => {
       const sendSilenceNudge = vi.fn();
       useSessionStore.setState({
@@ -914,6 +1414,33 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       rerender(<SilenceNudgeBanner />);
       fireEvent.click(screen.getByRole('button', { name: /Nhắc AI trả lời/i }));
       expect(sendSilenceNudge).toHaveBeenCalledTimes(1);
+    });
+
+    it('resets SilenceNudgeBanner errorMessage when leaving SilenceNudge', () => {
+      const sendSilenceNudge = vi.fn(() => {
+        throw createAppError('LL-NET-202');
+      });
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        readySubState: 'SilenceNudge',
+        sendSilenceNudge,
+      });
+
+      const { rerender } = render(<SilenceNudgeBanner />);
+      fireEvent.click(screen.getByRole('button', { name: /Nhắc AI trả lời/i }));
+      expect(screen.getByText(/LL-NET-202/)).toBeInTheDocument();
+
+      act(() => {
+        useSessionStore.setState({ readySubState: 'Listening' });
+      });
+      rerender(<SilenceNudgeBanner />);
+      expect(screen.queryByText(/LL-NET-202/)).not.toBeInTheDocument();
+
+      act(() => {
+        useSessionStore.setState({ readySubState: 'SilenceNudge' });
+      });
+      rerender(<SilenceNudgeBanner />);
+      expect(screen.queryByText(/LL-NET-202/)).not.toBeInTheDocument();
     });
 
     it('renders instant HintRescueSheet hints, templates, top mistakes, Slow Mode 0.85x, and Slow Repeat (TC-15..16)', () => {
@@ -972,6 +1499,150 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(onCancel).toHaveBeenCalledTimes(1);
       fireEvent.click(within(dialog).getByRole('button', { name: /Xác nhận chấm phần đã làm/i }));
       expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('manages initial focus, Tab/Shift+Tab trapping, and focus restoration in WordLookupModal and ConfirmEndExamModal', async () => {
+      const onCloseLookup = vi.fn();
+      const onCancelConfirm = vi.fn();
+
+      const { rerender } = render(
+        <div>
+          <button type="button">Trigger Lookup</button>
+          <WordLookupModal
+            isOpen={false}
+            phrase={null}
+            contextSentence="Would you like oat milk today?"
+            onClose={onCloseLookup}
+          />
+          <button type="button">Trigger Confirm</button>
+          <ConfirmEndExamModal
+            isOpen={false}
+            completedCount={2}
+            totalCount={11}
+            onCancel={onCancelConfirm}
+            onConfirm={vi.fn()}
+          />
+        </div>,
+      );
+
+      // WordLookupModal focus move, trap, restore
+      const triggerLookup = screen.getByRole('button', { name: 'Trigger Lookup' });
+      triggerLookup.focus();
+      expect(document.activeElement).toBe(triggerLookup);
+
+      rerender(
+        <div>
+          <button type="button">Trigger Lookup</button>
+          <WordLookupModal
+            isOpen={true}
+            phrase="oat milk"
+            contextSentence="Would you like oat milk today?"
+            onClose={onCloseLookup}
+          />
+          <button type="button">Trigger Confirm</button>
+          <ConfirmEndExamModal
+            isOpen={false}
+            completedCount={2}
+            totalCount={11}
+            onCancel={onCancelConfirm}
+            onConfirm={vi.fn()}
+          />
+        </div>,
+      );
+
+      const lookupDialog = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(screen.getByText(/sữa yến mạch/i)).toBeInTheDocument();
+      });
+      expect(lookupDialog.contains(document.activeElement)).toBe(true);
+
+      const closeBtn = within(lookupDialog).getByRole('button', { name: /Đóng/i });
+      const pinBtn = within(lookupDialog).getByRole('button', { name: /Ghim Phrasebook/i });
+      pinBtn.focus();
+      fireEvent.keyDown(document, { key: 'Tab' });
+      expect(document.activeElement).toBe(closeBtn);
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(pinBtn);
+
+      rerender(
+        <div>
+          <button type="button">Trigger Lookup</button>
+          <WordLookupModal
+            isOpen={false}
+            phrase={null}
+            contextSentence="Would you like oat milk today?"
+            onClose={onCloseLookup}
+          />
+          <button type="button">Trigger Confirm</button>
+          <ConfirmEndExamModal
+            isOpen={false}
+            completedCount={2}
+            totalCount={11}
+            onCancel={onCancelConfirm}
+            onConfirm={vi.fn()}
+          />
+        </div>,
+      );
+      expect(document.activeElement).toBe(triggerLookup);
+
+      // ConfirmEndExamModal focus move, trap, restore
+      const triggerConfirm = screen.getByRole('button', { name: 'Trigger Confirm' });
+      triggerConfirm.focus();
+      expect(document.activeElement).toBe(triggerConfirm);
+
+      rerender(
+        <div>
+          <button type="button">Trigger Lookup</button>
+          <WordLookupModal
+            isOpen={false}
+            phrase={null}
+            contextSentence="Would you like oat milk today?"
+            onClose={onCloseLookup}
+          />
+          <button type="button">Trigger Confirm</button>
+          <ConfirmEndExamModal
+            isOpen={true}
+            completedCount={2}
+            totalCount={11}
+            onCancel={onCancelConfirm}
+            onConfirm={vi.fn()}
+          />
+        </div>,
+      );
+
+      const confirmDialog = screen.getByRole('dialog');
+      expect(confirmDialog.contains(document.activeElement)).toBe(true);
+
+      const cancelBtn = within(confirmDialog).getByRole('button', { name: /Tiếp tục làm bài/i });
+      const confirmBtn = within(confirmDialog).getByRole('button', {
+        name: /Xác nhận chấm phần đã làm/i,
+      });
+      confirmBtn.focus();
+      fireEvent.keyDown(document, { key: 'Tab' });
+      expect(document.activeElement).toBe(cancelBtn);
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(confirmBtn);
+
+      rerender(
+        <div>
+          <button type="button">Trigger Lookup</button>
+          <WordLookupModal
+            isOpen={false}
+            phrase={null}
+            contextSentence="Would you like oat milk today?"
+            onClose={onCloseLookup}
+          />
+          <button type="button">Trigger Confirm</button>
+          <ConfirmEndExamModal
+            isOpen={false}
+            completedCount={2}
+            totalCount={11}
+            onCancel={onCancelConfirm}
+            onConfirm={vi.fn()}
+          />
+        </div>,
+      );
+      expect(document.activeElement).toBe(triggerConfirm);
     });
   });
 });

@@ -1,5 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
+import { useRef } from 'react';
 import { t } from '../../locales';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export interface ConfirmEndExamModalProps {
   isOpen: boolean;
@@ -19,6 +21,15 @@ export function ConfirmEndExamModal({
   onCancel,
   onConfirm,
 }: ConfirmEndExamModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useDialogFocus({
+    isOpen,
+    dialogRef,
+    initialFocusRef: cancelButtonRef,
+  });
+
   if (!isOpen) {
     return null;
   }
@@ -26,10 +37,12 @@ export function ConfirmEndExamModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-end-exam-title"
-        className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+        className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl focus:outline-none"
       >
         <div className="flex items-start gap-3">
           <AlertTriangle
@@ -54,6 +67,7 @@ export function ConfirmEndExamModal({
 
         <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
           <button
+            ref={cancelButtonRef}
             type="button"
             onClick={onCancel}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"

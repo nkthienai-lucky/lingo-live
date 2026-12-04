@@ -53,7 +53,14 @@ export function StageScreen() {
     }
   }, [sessionState, setActiveScreen]);
 
+  const isActiveLiveSession =
+    sessionState === 'Connecting' ||
+    sessionState === 'SetupPending' ||
+    sessionState === 'Ready' ||
+    sessionState === 'Reconnecting';
+
   const isExamIncomplete =
+    isActiveLiveSession &&
     activeMode === 'exam_sim' &&
     examState !== null &&
     (examState.questionIndex < examState.questions.length - 1 ||
@@ -88,7 +95,8 @@ export function StageScreen() {
 
   useStageShortcuts({
     enabled: true,
-    hasOpenModal: Boolean(lookupTarget) || isConfirmEndOpen || isHintOpen,
+    hasBlockingDialog: Boolean(lookupTarget) || isConfirmEndOpen,
+    isHintOpen,
     onToggleHint: handleToggleHint,
     onCloseActiveModal: handleCloseActiveModal,
     onRequestEndSession: handleRequestEndSession,

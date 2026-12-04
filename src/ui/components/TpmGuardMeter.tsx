@@ -12,9 +12,10 @@ export function TpmGuardMeter() {
   const tpmWarning = useSessionStore((s) => s.tpmWarning);
 
   const safeLimit = Math.max(1, tpmLimit);
-  const pct = Math.min(100, Math.round((tpmTokens / safeLimit) * 100));
+  const ratio = tpmTokens / safeLimit;
+  const pct = Math.min(100, Math.round(ratio * 100));
   const isExceeded = tpmTokens >= safeLimit;
-  const isWarning = tpmWarning || pct >= 75;
+  const isWarning = tpmWarning || ratio >= 0.75;
 
   const barColorClass = isExceeded
     ? 'bg-[var(--state-recording)]'
