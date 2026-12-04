@@ -1,0 +1,212 @@
+import { Bookmark, Check, Mic, SkipForward, Volume2 } from 'lucide-react';
+import { useMemo } from 'react';
+import type { LanguageCode, ScenarioPack, WarmupPhrase } from '../../core/storage/types';
+import { t } from '../../locales';
+import { useAppStore } from '../../state/appStore';
+import { useSessionStore } from '../../state/sessionStore';
+
+export interface WarmupCardProps {
+  scenario?: ScenarioPack | null;
+  language?: LanguageCode;
+  onStartLive?: () => void;
+  onSkip?: () => void;
+}
+
+function speakSamplePhrase(text: string, bcp47: string): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
+    return;
+  }
+  const UtteranceCtor = window.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
+  if (typeof UtteranceCtor !== 'function') {
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new UtteranceCtor(text);
+    utterance.lang = bcp47;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Gracefully ignore speechSynthesis failures on unsupported environments.
+  }
+}
+
+/**
+ * Pre-session 5–8 phrase Warm-up card (`SPEC-UX-01` §4) with safe `speechSynthesis`,
+ * `[lang="zh"]` phonetics styling, and 1-tap Phrasebook pinning (`BR-34`, `TC-31`).
+ */
+export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCardProps) {
+  const settings = useAppStore((s) => s.settings);
+  const scenariosByKey = useAppStore((s) => s.scenariosByKey);
+  const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
+  const phrasebook = useAppStore((s) => s.phrasebook);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const pinPhrase = useAppStore((s) => s.pinPhrase);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+
+  const startSession = useSessionStore((s) => s.startSession);
+  const resetToIdle = useSessionStore((s) => s.resetToIdle);
+
+  const resolvedLanguage = language ?? settings.preferredLanguage;
+  const resolvedScenario = useMemo(() => {
+    if (scenario !== undefined) {
+      return scenario;
+    }
+    const list = scenariosByKey[`${resolvedLanguage}:${settings.preferredTrack}`] ?? [];
+    return list.find((item) => item.id === selectedScenarioId) ?? list[0] ?? null;
+  }, [scenario, scenariosByKey, resolvedLanguage, settings.preferredTrack, selectedScenarioId]);
+
+  const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
+  const phrases: WarmupPhrase[] = (resolvedScenario?.warmupPhrases ?? []).slice(0, 8);
+
+  const pinnedPhraseSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const entry of phrasebook) {
+      if (!entry.deletedAt && entry.language === resolvedLanguage) {
+        set.add(entry.phrase.trim().toLowerCase());
+      }
+    }
+    return set;
+  }, [phrasebook, resolvedLanguage]);
+
+  const handleStartLive = () => {
+    if (onStartLive) {
+      onStartLive();
+      return;
+    }
+    void startSession();
+    setActiveScreen('stage');
+  };
+
+  const handleSkip = () => {
+    if (onSkip) {
+      onSkip();
+      return;
+    }
+    resetToIdle();
+    setActiveScreen('home');
+  };
+
+  return (
+    <section
+      aria-label={t('components.warmupCard.title')}
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+          {t('components.warmupCard.title')}
+        </h2>
+        {resolvedScenario && (
+          <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+            {resolvedScenario.titleVi}
+          </span>
+        )}
+      </div>
+
+      {phrases.length === 0 ? (
+        <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm text-[var(--text-secondary)]">
+          {t('components.warmupCard.emptyNotice')}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {phrases.map((item) => {
+            const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
+            return (
+              <li
+                key={item.phrase}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+              >
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span
+                      lang={resolvedLanguage}
+                      className="text-base font-semibold text-[var(--text-primary)]"
+                    >
+                      {item.phrase}
+                    </span>
+                    {item.phonetics && (
+                      <span
+                        lang={resolvedLanguage === 'zh' ? 'zh' : undefined}
+                        className="text-xs text-[var(--text-secondary)]"
+                      >
+                        {item.phonetics}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm font-medium text-[var(--state-ai-speaking)]">
+                    {item.meaningVi}
+                  </p>
+                  {item.example && (
+                    <p
+                      lang={resolvedLanguage}
+                      className="text-xs italic text-[var(--text-secondary)]"
+                    >
+                      {item.example}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={`${t('components.warmupCard.listenSample')}: ${item.phrase}`}
+                    onClick={() => speakSamplePhrase(item.phrase, bcp47)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t('components.warmupCard.listenSample')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isPinned}
+                    onClick={() => {
+                      void pinPhrase({
+                        language: resolvedLanguage,
+                        phrase: item.phrase,
+                        ...(item.phonetics ? { phonetics: item.phonetics } : {}),
+                        meaningVi: item.meaningVi,
+                        ...(item.example ? { contextNote: item.example } : {}),
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)]"
+                  >
+                    {isPinned ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isPinned
+                        ? t('components.warmupCard.pinned')
+                        : t('components.warmupCard.pinPhrase')}
+                    </span>
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+        <button
+          type="button"
+          onClick={handleSkip}
+          className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+        >
+          <SkipForward className="h-4 w-4" aria-hidden="true" />
+          <span>{t('components.warmupCard.skipCta')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleStartLive}
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+        >
+          <Mic className="h-4 w-4" aria-hidden="true" />
+          <span>{t('components.warmupCard.startLiveCta')}</span>
+        </button>
+      </div>
+    </section>
+  );
+}

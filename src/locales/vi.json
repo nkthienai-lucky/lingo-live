@@ -19,7 +19,11 @@
       "subtitle": "Thiết lập ngôn ngữ, mục tiêu, tình huống và bắt đầu hội thoại trực tiếp.",
       "startCta": "Bắt đầu phiên luyện",
       "recentSessions": "Phiên gần đây",
-      "noRecentSessions": "Chưa có buổi luyện nào. Hãy bắt đầu buổi đầu tiên!"
+      "noRecentSessions": "Chưa có buổi luyện nào. Hãy bắt đầu buổi đầu tiên!",
+      "totalSessions": "Buổi luyện",
+      "openMistakes": "Lỗi đang mở",
+      "pinnedPhrases": "Cụm đã ghim",
+      "manageKeysCta": "Quản lý API Key"
     },
     "warmup": {
       "title": "Khởi động nhanh",
@@ -59,19 +63,50 @@
       "modeLabel": "Chế độ",
       "bandLabel": "Trình độ mục tiêu",
       "examVariantLabel": "Đề thi chuẩn",
+      "examPartLabel": "Phần thi TOEIC",
+      "scenarioLabel": "Tình huống",
+      "noScenarioOption": "Chưa có tình huống phù hợp",
       "modelLabel": "Model Live",
       "loadingModels": "Đang tải danh sách model...",
       "startSession": "Bắt đầu ngay",
+      "warmupCta": "Warm-up 30s",
       "lockedDuringSession": "Đang trong phiên — khóa đổi cấu hình",
-      "insecureContextBanner": "Trình duyệt đang chạy HTTP không an toàn. Cần HTTPS hoặc localhost để bật Micro.",
-      "invalidComboNotice": "Tổ hợp trình độ và mục tiêu này không khả dụng."
+      "insecureContextBanner": "Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Cần HTTPS hoặc localhost để bật Micro.",
+      "invalidComboNotice": "Tổ hợp trình độ và mục tiêu này không khả dụng.",
+      "headphoneTip": "Nên dùng tai nghe để chấm phát âm chuẩn nhất.",
+      "mistakeBankTitle": "AI sẽ tự động ôn lại {{count}} lỗi hay mắc",
+      "mistakeOccurrences": "{{count}} lần",
+      "examLockedModeNotice": "Chế độ thi tự động khóa ở Exam Sim.",
+      "tracks": {
+        "everyday": "Giao tiếp",
+        "workplace": "Công sở",
+        "exam": "Luyện thi"
+      },
+      "modes": {
+        "roleplay": "Roleplay",
+        "coach": "Coach",
+        "exam_sim": "Exam Sim"
+      },
+      "examParts": {
+        "all": "Toàn bài (Q1–Q11)",
+        "read_aloud": "Q1–Q2 Đọc thành tiếng",
+        "picture": "Q3–Q4 Miêu tả tranh",
+        "questions": "Q5–Q7 Trả lời câu hỏi",
+        "info": "Q8–Q10 Theo thông tin",
+        "opinion": "Q11 Trình bày quan điểm"
+      }
     },
     "warmupCard": {
       "title": "Cụm từ khởi động",
       "loading": "Đang nạp cụm từ khởi động...",
       "listenSample": "Nghe mẫu",
       "togglePhonetics": "Hiện/ẩn phiên âm",
-      "fallbackNotice": "Đang dùng bộ cụm từ cơ bản dự phòng."
+      "fallbackNotice": "Đang dùng bộ cụm từ cơ bản dự phòng.",
+      "pinPhrase": "Ghim vào Phrasebook",
+      "pinned": "Đã ghim",
+      "startLiveCta": "Vào nói luôn",
+      "skipCta": "Bỏ qua",
+      "emptyNotice": "Chưa có cụm từ khởi động cho tình huống này. Bạn có thể vào nói trực tiếp ngay."
     },
     "waveformStage": {
       "idle": "Sẵn sàng kết nối",
@@ -189,18 +224,32 @@
       "deleteConfirm": "Xóa cụm từ này khỏi Sổ tay?"
     },
     "pwaUpdateBanner": {
-      "message": "Đã có bản cập nhật mới — Bấm để tải lại",
-      "reloadAction": "Cập nhật ngay",
+      "message": "Đã có bản cập nhật mới",
+      "reloadAction": "Tải lại ngay",
       "deferredNotice": "Bản cập nhật sẽ sẵn sàng sau khi kết thúc phiên nói."
     },
     "keyVaultModal": {
       "title": "Kho Gemini API Key (Local Vault)",
+      "close": "Đóng",
+      "emptyList": "Chưa có API key nào được lưu.",
+      "labelField": "Tên gợi nhớ",
+      "keyField": "Gemini API Key",
       "addPlaceholder": "Dán Gemini API Key (AIza...)",
       "labelPlaceholder": "Tên gợi nhớ (vd: Key cá nhân 1)",
-      "saveAndVerify": "Lưu & Kiểm tra Model",
+      "customModelLabel": "Custom Model ID (tùy chọn)",
+      "customModelPlaceholder": "vd: gemini-2.5-flash-native-audio-preview-09-2025",
+      "saveAndVerify": "Kiểm tra & Lưu Key",
+      "checking": "Đang kiểm tra & lưu...",
       "setActive": "Chọn dùng",
       "activeBadge": "Đang dùng",
       "deleteKey": "Xóa",
+      "confirmDeletePrompt": "Xác nhận xóa",
+      "cancelDelete": "Hủy",
+      "liveModelLabel": "Live Model",
+      "evalModelLabel": "Evaluator Model",
+      "customLiveOverrideLabel": "Ghi đè Live Model thủ công",
+      "applyOverride": "Áp dụng",
+      "updatedAtLabel": "Cập nhật: {{time}}",
       "keyInvalidError": "Key không hợp lệ hoặc hết quyền (401/403).",
       "keyRateLimitError": "Key đang chạm giới hạn tần suất (429)."
     },
@@ -210,11 +259,24 @@
       "enableToggle": "Bật đồng bộ Cloud Sync",
       "tokenLabel": "Mã SYNC_TOKEN",
       "tokenPlaceholder": "Nhập SYNC_TOKEN của Cloudflare Pages",
+      "saveToken": "Lưu Token",
+      "clearToken": "Xóa Token",
+      "tokenConfigured": "Đã cấu hình SYNC_TOKEN",
+      "tokenMissing": "Chưa cấu hình SYNC_TOKEN",
+      "endpointLabel": "Sync Endpoint URL",
+      "endpointPlaceholder": "/api/sync",
+      "includeApiKeysLabel": "Đồng bộ kèm API Key (mã hóa E2EE bằng mật khẩu)",
+      "passphraseLabel": "Mật khẩu mã hóa E2EE (chỉ dùng tạm thời)",
+      "passphrasePlaceholder": "Nhập mật khẩu E2EE để đồng bộ Key Vault...",
+      "testConnection": "Kiểm tra kết nối",
+      "testing": "Đang kiểm tra...",
+      "connectionOk": "Kết nối Cloud Sync thành công.",
       "syncNow": "Đồng bộ ngay",
       "syncing": "Đang đồng bộ...",
       "lastSyncedAt": "Lần đồng bộ gần nhất: {{time}}",
       "neverSynced": "Chưa đồng bộ lần nào",
       "syncedCount": "Đã đồng bộ {{count}} mục",
+      "syncStats": "Đẩy lên: {{pushed}} · Kéo về: {{pulled}} · Xung đột LWW: {{conflicts}}",
       "unauthorizedError": "Mã SYNC_TOKEN không hợp lệ (401). Vui lòng nhập lại.",
       "offlineOrDisabledError": "Không thể kết nối Cloud Sync (503/Offline). Bạn vẫn học bình thường trên thiết bị."
     }

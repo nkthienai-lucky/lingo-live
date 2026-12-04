@@ -1,0 +1,376 @@
+import { AlertTriangle, Headphones, KeyRound, Play, Sparkles } from 'lucide-react';
+import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
+import type { LanguageCode, TrackId } from '../../core/storage/types';
+import { t } from '../../locales';
+import { useAppStore, type M1PracticeMode } from '../../state/appStore';
+import { useSessionStore } from '../../state/sessionStore';
+
+const M1_TRACKS: ReadonlyArray<'everyday' | 'workplace' | 'exam'> = [
+  'everyday',
+  'workplace',
+  'exam',
+];
+
+const TOEIC_PARTS: ReadonlyArray<
+  'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion'
+> = ['all', 'read_aloud', 'picture', 'questions', 'info', 'opinion'];
+
+export interface QuickSetupBarProps {
+  onOpenKeyVault?: () => void;
+}
+
+/**
+ * 4-axis Home setup bar (`SPEC-UX-01` §4) with HTTPS security check (`TC-12`),
+ * empty Key Vault CTA, headphone tip (`BR-07`), top-2 Mistake Bank preview (`BR-18`),
+ * and synchronous user-gesture session launch.
+ */
+export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
+  const isSecureContext = useAppStore((s) => s.isSecureContext);
+  const settings = useAppStore((s) => s.settings);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const mistakes = useAppStore((s) => s.mistakes);
+  const manifest = useAppStore((s) => s.manifest);
+  const scenariosByKey = useAppStore((s) => s.scenariosByKey);
+  const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
+  const selectedExamId = useAppStore((s) => s.selectedExamId);
+  const examPartFilter = useAppStore((s) => s.examPartFilter);
+  const selectedMode = useAppStore((s) => s.selectedMode);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+
+  const sessionState = useSessionStore((s) => s.sessionState);
+  const startSession = useSessionStore((s) => s.startSession);
+  const enterWarmup = useSessionStore((s) => s.enterWarmup);
+
+  const isSessionLocked =
+    sessionState !== 'Idle' &&
+    sessionState !== 'Warmup' &&
+    sessionState !== 'Debrief' &&
+    sessionState !== 'ErrorFallback';
+
+  const profiles = languageRegistry
+    .listProfiles()
+    .filter((p) => p.code === 'en' || p.code === 'zh');
+  const activeProfile =
+    profiles.find((p) => p.code === settings.preferredLanguage) ??
+    languageRegistry.requireProfile('en');
+
+  const availableTracks = M1_TRACKS.filter((tr) => activeProfile.availableTracks.includes(tr));
+  const isExamTrack = settings.preferredTrack === 'exam';
+  const scenarioList =
+    scenariosByKey[`${settings.preferredLanguage}:${settings.preferredTrack}`] ?? [];
+  const activeScenario =
+    scenarioList.find((item) => item.id === selectedScenarioId) ?? scenarioList[0] ?? null;
+
+  const examsForLanguage = (manifest?.exams ?? []).filter(
+    (exam) => exam.language === settings.preferredLanguage,
+  );
+  const topMistakes = selectTopInjectedMistakes(mistakes, settings.preferredLanguage, 2);
+
+  const handleStartNow = () => {
+    if (!isSecureContext || isSessionLocked) {
+      return;
+    }
+    // Must invoke startSession synchronously inside click handler to preserve iOS Safari audio gesture.
+    void startSession();
+    setActiveScreen('stage');
+  };
+
+  const handleWarmup = () => {
+    if (isSessionLocked) {
+      return;
+    }
+    enterWarmup();
+    setActiveScreen('warmup');
+  };
+
+  const trackLabel = (track: 'everyday' | 'workplace' | 'exam'): string => {
+    switch (track) {
+      case 'everyday':
+        return t('components.quickSetupBar.tracks.everyday');
+      case 'workplace':
+        return t('components.quickSetupBar.tracks.workplace');
+      case 'exam':
+        return t('components.quickSetupBar.tracks.exam');
+    }
+  };
+
+  const examPartLabel = (
+    part: 'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion',
+  ): string => {
+    switch (part) {
+      case 'all':
+        return t('components.quickSetupBar.examParts.all');
+      case 'read_aloud':
+        return t('components.quickSetupBar.examParts.read_aloud');
+      case 'picture':
+        return t('components.quickSetupBar.examParts.picture');
+      case 'questions':
+        return t('components.quickSetupBar.examParts.questions');
+      case 'info':
+        return t('components.quickSetupBar.examParts.info');
+      case 'opinion':
+        return t('components.quickSetupBar.examParts.opinion');
+    }
+  };
+
+  return (
+    <section
+      aria-label={t('components.quickSetupBar.title')}
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+    >
+      {!isSecureContext && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] p-3.5 text-sm text-[var(--state-recording)]"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <p className="font-medium">{t('components.quickSetupBar.insecureContextBanner')}</p>
+        </div>
+      )}
+
+      {apiKeys.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3.5">
+          <div className="flex items-center gap-2.5 text-sm text-[var(--state-waiting)]">
+            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('components.quickSetupBar.addKeyPrompt')}</span>
+          </div>
+          <button
+            type="button"
+            data-testid="empty-key-vault-cta"
+            onClick={onOpenKeyVault}
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          >
+            {t('components.quickSetupBar.openKeyVault')}
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.languageLabel')}
+          </span>
+          <select
+            aria-label={t('components.quickSetupBar.languageLabel')}
+            value={settings.preferredLanguage}
+            disabled={isSessionLocked}
+            onChange={(e) => {
+              void selectSetupAxis({ language: e.target.value as LanguageCode });
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+          >
+            {profiles.map((profile) => (
+              <option key={profile.code} value={profile.code}>
+                {profile.code.toUpperCase()} — {profile.nameVi}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.trackLabel')}
+          </span>
+          <select
+            aria-label={t('components.quickSetupBar.trackLabel')}
+            value={settings.preferredTrack}
+            disabled={isSessionLocked}
+            onChange={(e) => {
+              void selectSetupAxis({ track: e.target.value as TrackId });
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+          >
+            {availableTracks.map((tr) => (
+              <option key={tr} value={tr}>
+                {trackLabel(tr)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.bandLabel')}
+          </span>
+          <select
+            aria-label={t('components.quickSetupBar.bandLabel')}
+            value={settings.preferredBand}
+            disabled={isSessionLocked}
+            onChange={(e) => {
+              void selectSetupAxis({ band: e.target.value });
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+          >
+            {activeProfile.bandOptions.map((band) => (
+              <option key={band} value={band}>
+                {band}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.modeLabel')}
+          </span>
+          <select
+            aria-label={t('components.quickSetupBar.modeLabel')}
+            value={isExamTrack ? 'exam_sim' : selectedMode}
+            disabled={isSessionLocked || isExamTrack}
+            onChange={(e) => {
+              void selectSetupAxis({ mode: e.target.value as M1PracticeMode });
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+          >
+            {isExamTrack ? (
+              <option value="exam_sim">{t('components.quickSetupBar.modes.exam_sim')}</option>
+            ) : (
+              <>
+                <option value="roleplay">{t('components.quickSetupBar.modes.roleplay')}</option>
+                <option value="coach">{t('components.quickSetupBar.modes.coach')}</option>
+              </>
+            )}
+          </select>
+        </label>
+      </div>
+
+      {isExamTrack ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {examsForLanguage.length > 0 && (
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium text-[var(--text-secondary)]">
+                {t('components.quickSetupBar.examVariantLabel')}
+              </span>
+              <select
+                aria-label={t('components.quickSetupBar.examVariantLabel')}
+                value={selectedExamId}
+                disabled={isSessionLocked}
+                onChange={(e) => {
+                  void selectSetupAxis({ examId: e.target.value });
+                }}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+              >
+                {examsForLanguage.map((exam) => (
+                  <option key={exam.id} value={exam.id}>
+                    {exam.titleVi}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-[var(--text-secondary)]">
+              {t('components.quickSetupBar.examPartLabel')}
+            </span>
+            <select
+              aria-label={t('components.quickSetupBar.examPartLabel')}
+              value={examPartFilter}
+              disabled={isSessionLocked}
+              onChange={(e) => {
+                void selectSetupAxis({ examPartFilter: e.target.value });
+              }}
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+            >
+              {TOEIC_PARTS.map((part) => (
+                <option key={part} value={part}>
+                  {examPartLabel(part)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.scenarioLabel')}
+          </span>
+          <select
+            aria-label={t('components.quickSetupBar.scenarioLabel')}
+            value={activeScenario?.id ?? ''}
+            disabled={isSessionLocked || scenarioList.length === 0}
+            onChange={(e) => {
+              void selectSetupAxis({ scenarioId: e.target.value || null });
+            }}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+          >
+            {scenarioList.length === 0 ? (
+              <option value="">{t('components.quickSetupBar.noScenarioOption')}</option>
+            ) : (
+              scenarioList.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  {sc.titleVi} ({sc.minBand}–{sc.maxBand})
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+      )}
+
+      {topMistakes.length > 0 && (
+        <div
+          data-testid="mistake-bank-preview"
+          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
+        >
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--state-waiting)]">
+            {t('components.quickSetupBar.mistakeBankTitle', { count: topMistakes.length })}
+          </p>
+          <ul className="flex flex-col gap-2 text-sm">
+            {topMistakes.map((mistake) => (
+              <li key={mistake.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {mistake.patternSummary}
+                  </span>
+                  {mistake.correctedUtterance && (
+                    <span className="ml-2 text-xs text-[var(--state-success)]">
+                      → {mistake.correctedUtterance}
+                    </span>
+                  )}
+                </div>
+                <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+                  {t('components.quickSetupBar.mistakeOccurrences', {
+                    count: mistake.occurrences,
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <p className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('components.quickSetupBar.headphoneTip')}</span>
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {!isExamTrack && activeScenario && activeScenario.warmupPhrases.length > 0 && (
+            <button
+              type="button"
+              disabled={isSessionLocked}
+              onClick={handleWarmup}
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>{t('components.quickSetupBar.warmupCta')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={!isSecureContext || isSessionLocked}
+            onClick={handleStartNow}
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            <span>{t('components.quickSetupBar.startSession')}</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
