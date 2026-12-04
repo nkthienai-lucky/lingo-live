@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import {
   handleSyncRequest,
@@ -207,6 +207,10 @@ function makeWavBlob(sessionId: string, turnId: string): TurnAudioBlob {
 }
 
 describe('WebCloudSyncAdapter', () => {
+  beforeEach(() => {
+    globalThis.localStorage?.clear();
+  });
+
   it('syncs delta entities between two devices, decrypts E2EE key vault, and rejects wrong passphrase with LL-SYNC-804 (TC-41)', async () => {
     const d1 = new InMemoryD1Mock();
     const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'sync-secret-device-pair' };
@@ -481,6 +485,138 @@ describe('WebCloudSyncAdapter', () => {
 
     // Confirm LingoAppError export works cleanly
     expect(new LingoAppError('LL-SYNC-802').code).toBe('LL-SYNC-802');
+
+    db.close();
+  });
+
+  it('tracks client-push watermark in client-clock space across reloads even when device clock lags serverTime', async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'lagging-clock-token' };
+    const serverFutureTime = 2_000_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_010_000);
+
+    try {
+      const fetchWithFutureServerClock: typeof fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const res = await handleSyncRequest(
+          new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+          env,
+        );
+        const body = (await res.json()) as SyncDeltaResponse;
+        return new Response(
+          JSON.stringify({
+            ...body,
+            serverTime: serverFutureTime,
+          } satisfies SyncDeltaResponse),
+          { status: res.status, headers: res.headers },
+        );
+      };
+
+      const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+      await db.open();
+      const vault = new WebCryptoKeyVault(db);
+      await vault.saveLocalSecret('sync_token', 'lagging-clock-token');
+      await db.saveSettings(
+        makeSettings({
+          syncEndpointUrl: 'https://sync-a.example/api/sync',
+          updatedAt: 1_700_000_001_000,
+        }),
+      );
+      await db.saveSessionWithAudio(makeSession('s-initial', 1_700_000_002_000), []);
+
+      const adapterBeforeReload = new WebCloudSyncAdapter({
+        localDb: db,
+        keyVault: vault,
+        fetchImpl: fetchWithFutureServerClock,
+      });
+
+      const firstSync = await adapterBeforeReload.syncDelta();
+      expect(firstSync.pushed).toBe(2);
+      expect((await db.getSettings()).lastSyncedAt).toBe(serverFutureTime);
+      // Preserving settings.updatedAt keeps settings clean after syncCursor/lastSyncedAt update
+      expect((await db.getSettings()).updatedAt).toBe(1_700_000_001_000);
+
+      // Verify persisted watermark in localStorage is scoped by endpointUrl
+      const rawWatermark = globalThis.localStorage.getItem('lingo_live_last_pushed_at');
+      expect(rawWatermark).not.toBeNull();
+      expect(JSON.parse(rawWatermark!)).toMatchObject({
+        'https://sync-a.example/api/sync': {
+          lastPushedClientAt: 1_700_000_002_000,
+        },
+      });
+
+      // Offline edits happen while client clock (1_700_000_005_000) still lags serverTime (2_000_000_000_000)
+      await db.saveSessionWithAudio(makeSession('s-offline-1', 1_700_000_005_000), []);
+      await db.savePhrase(makePhrase('p-offline-2', 1_700_000_006_000));
+
+      // Simulate page reload with a brand-new WebCloudSyncAdapter instance
+      const adapterAfterReload = new WebCloudSyncAdapter({
+        localDb: db,
+        keyVault: vault,
+        fetchImpl: fetchWithFutureServerClock,
+      });
+
+      const secondSync = await adapterAfterReload.syncDelta();
+      expect(secondSync.pushed).toBe(2); // 0 skipped items despite lagging Date.now()
+      expect(d1.rows.has('sessions:s-offline-1')).toBe(true);
+      expect(d1.rows.has('phrasebook:p-offline-2')).toBe(true);
+
+      db.close();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('skips re-encrypting and pushing unchanged encryptedKeyVault on back-to-back syncDelta({ passphrase }) calls', async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'steady-state-vault-token' };
+    const fetchViaHandler: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      return handleSyncRequest(
+        new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+        env,
+      );
+    };
+
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const vault = new WebCryptoKeyVault(db);
+    await vault.saveLocalSecret('sync_token', 'steady-state-vault-token');
+    await vault.saveKey({
+      id: 'k-steady',
+      label: 'Primary',
+      apiKey: 'AIzaSyTEST_MOCK_KEY_ALPHA_1234567890',
+      isActive: true,
+      discoveredLiveModels: ['live-1'],
+      discoveredEvalModels: ['eval-1'],
+      updatedAt: 2000,
+    });
+    await db.saveSettings(makeSettings({ syncIncludeApiKeys: true, updatedAt: 2100 }));
+
+    const adapter = new WebCloudSyncAdapter({
+      localDb: db,
+      keyVault: vault,
+      fetchImpl: fetchViaHandler,
+    });
+
+    const first = await adapter.syncDelta({ passphrase: 'steady-passphrase' });
+    expect(first.pushed).toBe(2); // settings + encryptedKeyVault
+    expect(first.lwwConflicts).toBe(0);
+
+    const second = await adapter.syncDelta({ passphrase: 'steady-passphrase' });
+    expect(second.pushed).toBe(0);
+    expect(second.pulled).toBe(0);
+    expect(second.lwwConflicts).toBe(0);
+
+    // Reloaded adapter instance also avoids spurious vault re-push
+    const reloadedAdapter = new WebCloudSyncAdapter({
+      localDb: db,
+      keyVault: vault,
+      fetchImpl: fetchViaHandler,
+    });
+    const third = await reloadedAdapter.syncDelta({ passphrase: 'steady-passphrase' });
+    expect(third.pushed).toBe(0);
+    expect(third.lwwConflicts).toBe(0);
 
     db.close();
   });

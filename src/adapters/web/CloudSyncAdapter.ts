@@ -18,12 +18,19 @@ const DEFAULT_SYNC_ENDPOINT = '/api/sync';
 const DEFAULT_SYNC_TIMEOUT_MS = 10_000;
 const MAX_UPSERTS_PER_REQUEST = 100;
 const PULL_PAGE_LIMIT = 200;
+const LAST_PUSHED_STORAGE_KEY = 'lingo_live_last_pushed_at';
+
+interface EndpointWatermark {
+  lastPushedClientAt: number;
+  lastVaultPushedAt: number;
+}
 
 export interface WebCloudSyncAdapterOptions {
   localDb: LocalDbAdapter;
   keyVault: SecureKeyStorageAdapter;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
 }
 
 function chunkEnvelopes(items: SyncEntityEnvelope[], chunkSize: number): SyncEntityEnvelope[][] {
@@ -64,16 +71,62 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
   private readonly keyVault: SecureKeyStorageAdapter;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
 
   private lastSyncedAt: number | null = null;
   private lastErrorCode?: string;
-  private lastPushTimestamp: number | null = null;
+  private lastPushedClientAt: number | null = null;
+  private lastVaultPushedAt: number | null = null;
 
   constructor(options: WebCloudSyncAdapterOptions) {
     this.localDb = options.localDb;
     this.keyVault = options.keyVault;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_SYNC_TIMEOUT_MS;
+    this.storage =
+      options.storage !== undefined ? options.storage : (globalThis.localStorage ?? null);
+  }
+
+  private readPersistedWatermark(endpointUrl: string): EndpointWatermark {
+    if (!this.storage) {
+      return { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
+    }
+    try {
+      const raw = this.storage.getItem(LAST_PUSHED_STORAGE_KEY);
+      if (!raw) {
+        return { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
+      }
+      const parsed = JSON.parse(raw) as Record<string, Partial<EndpointWatermark>>;
+      const entry = parsed?.[endpointUrl];
+      return {
+        lastPushedClientAt:
+          typeof entry?.lastPushedClientAt === 'number' && Number.isFinite(entry.lastPushedClientAt)
+            ? entry.lastPushedClientAt
+            : 0,
+        lastVaultPushedAt:
+          typeof entry?.lastVaultPushedAt === 'number' && Number.isFinite(entry.lastVaultPushedAt)
+            ? entry.lastVaultPushedAt
+            : 0,
+      };
+    } catch {
+      return { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
+    }
+  }
+
+  private writePersistedWatermark(endpointUrl: string, watermark: EndpointWatermark): void {
+    if (!this.storage) {
+      return;
+    }
+    try {
+      const raw = this.storage.getItem(LAST_PUSHED_STORAGE_KEY);
+      const parsed = raw ? (JSON.parse(raw) as Record<string, EndpointWatermark>) : {};
+      const nextMap: Record<string, EndpointWatermark> =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed } : {};
+      nextMap[endpointUrl] = watermark;
+      this.storage.setItem(LAST_PUSHED_STORAGE_KEY, JSON.stringify(nextMap));
+    } catch {
+      // Ignore storage quota/security errors; in-memory watermarks still hold for this session.
+    }
   }
 
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string } {
@@ -142,15 +195,15 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     vaultEnvelopes: SyncEntityEnvelope[],
     passphrase: string | undefined,
     syncIncludeApiKeys: boolean,
-  ): Promise<number> {
+  ): Promise<{ importedCount: number; importedUpdatedAt: number | null }> {
     const activeVaultEnvelopes = vaultEnvelopes.filter((env) => env.deletedAt == null);
     if (activeVaultEnvelopes.length === 0) {
-      return 0;
+      return { importedCount: 0, importedUpdatedAt: null };
     }
 
     const latestVaultEnvelope = activeVaultEnvelopes[activeVaultEnvelopes.length - 1];
     if (passphrase === undefined && !syncIncludeApiKeys) {
-      return 0;
+      return { importedCount: 0, importedUpdatedAt: null };
     }
 
     let parsedJson: unknown;
@@ -186,7 +239,10 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         rawApiKey: profile.apiKey,
       })),
     );
-    return 1;
+    return {
+      importedCount: 1,
+      importedUpdatedAt: latestVaultEnvelope.updatedAt,
+    };
   }
 
   async syncDelta(options?: {
@@ -201,30 +257,47 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     }
 
     const endpointUrl = this.resolveEndpoint(settings);
-    const sinceUpdatedAt =
-      this.lastPushTimestamp ??
-      (settings.lastSyncedAt != null ? Math.min(settings.lastSyncedAt, Date.now()) : 0);
+    const hasPriorSync = settings.syncCursor != null || settings.lastSyncedAt != null;
+    if (this.lastPushedClientAt === null || this.lastVaultPushedAt === null) {
+      const persisted = hasPriorSync
+        ? this.readPersistedWatermark(endpointUrl)
+        : { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
+      this.lastPushedClientAt = this.lastPushedClientAt ?? persisted.lastPushedClientAt;
+      this.lastVaultPushedAt = this.lastVaultPushedAt ?? persisted.lastVaultPushedAt;
+    }
 
-    const outgoingUpserts = await this.localDb.getChangesSince(sinceUpdatedAt);
+    const sinceUpdatedAt = this.lastPushedClientAt;
+    const currentVaultWatermark = this.lastVaultPushedAt;
+
+    const dbUpserts = await this.localDb.getChangesSince(sinceUpdatedAt);
+    const outgoingUpserts: SyncEntityEnvelope[] = [...dbUpserts];
     const passphrase = options?.passphrase;
+    let pushedVaultUpdatedAt: number | null = null;
 
     if (settings.syncIncludeApiKeys && passphrase) {
       const rawKeys = await this.keyVault.exportRawKeys();
       if (rawKeys.length > 0) {
-        const encryptedEnvelope = await encryptVaultPayload(
-          rawKeys.map(({ rawApiKey, ...profile }) => ({
-            ...profile,
-            apiKey: rawApiKey,
-          })),
-          passphrase,
-        );
         const vaultUpdatedAt = Math.max(...rawKeys.map((key) => key.updatedAt));
-        outgoingUpserts.push({
-          entityType: 'encryptedKeyVault',
-          entityId: 'default',
-          payloadJson: JSON.stringify(encryptedEnvelope),
-          updatedAt: vaultUpdatedAt,
-        });
+        const vaultChanged =
+          vaultUpdatedAt > currentVaultWatermark ||
+          (settings.updatedAt > currentVaultWatermark && currentVaultWatermark === 0);
+
+        if (vaultChanged) {
+          const encryptedEnvelope = await encryptVaultPayload(
+            rawKeys.map(({ rawApiKey, ...profile }) => ({
+              ...profile,
+              apiKey: rawApiKey,
+            })),
+            passphrase,
+          );
+          outgoingUpserts.push({
+            entityType: 'encryptedKeyVault',
+            entityId: 'default',
+            payloadJson: JSON.stringify(encryptedEnvelope),
+            updatedAt: vaultUpdatedAt,
+          });
+          pushedVaultUpdatedAt = vaultUpdatedAt;
+        }
       }
     }
 
@@ -309,25 +382,48 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       }
     }
 
-    const importedVaultCount = await this.importVaultIfPresent(
-      vaultChanges,
-      passphrase,
-      settings.syncIncludeApiKeys || remoteSyncIncludeApiKeys,
-    );
+    const { importedCount: importedVaultCount, importedUpdatedAt: importedVaultUpdatedAt } =
+      await this.importVaultIfPresent(
+        vaultChanges,
+        passphrase,
+        settings.syncIncludeApiKeys || remoteSyncIncludeApiKeys,
+      );
 
     const batchResult = await this.localDb.applySyncBatch(dbChanges);
     const refreshedSettings = await this.localDb.getSettings();
     const syncedAt = latestServerTime ?? Date.now();
 
+    // Preserve refreshedSettings.updatedAt so cursor/lastSyncedAt metadata updates do not make settings dirty again
     await this.localDb.saveSettings({
       ...refreshedSettings,
       syncCursor: cursor,
       lastSyncedAt: syncedAt,
+      updatedAt: refreshedSettings.updatedAt,
     });
 
-    if (outgoingUpserts.length > 0) {
-      this.lastPushTimestamp = Math.max(...outgoingUpserts.map((item) => item.updatedAt));
+    if (dbUpserts.length > 0) {
+      this.lastPushedClientAt = Math.max(
+        sinceUpdatedAt,
+        ...dbUpserts.map((item) => item.updatedAt),
+      );
     }
+    if (pushedVaultUpdatedAt !== null || importedVaultUpdatedAt !== null) {
+      const candidateVaultAt = Math.max(
+        currentVaultWatermark,
+        pushedVaultUpdatedAt ?? 0,
+        importedVaultUpdatedAt ?? 0,
+      );
+      this.lastVaultPushedAt =
+        pushedVaultUpdatedAt !== null && candidateVaultAt === 0
+          ? Math.max(1, settings.updatedAt)
+          : candidateVaultAt;
+    }
+
+    this.writePersistedWatermark(endpointUrl, {
+      lastPushedClientAt: this.lastPushedClientAt,
+      lastVaultPushedAt: this.lastVaultPushedAt,
+    });
+
     this.lastSyncedAt = syncedAt;
     this.lastErrorCode = undefined;
 
