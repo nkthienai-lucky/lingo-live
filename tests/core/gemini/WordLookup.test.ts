@@ -1,0 +1,206 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { LingoAppError } from '../../../src/core/errors/AppError';
+import { lookupWordPhrase, segmentSentenceWords } from '../../../src/core/gemini/WordLookup';
+import type { PhrasebookEntry, WarmupPhrase } from '../../../src/core/storage/types';
+
+describe('WordLookup', () => {
+  const originalSegmenter = Intl.Segmenter;
+
+  afterEach(() => {
+    Object.defineProperty(Intl, 'Segmenter', {
+      value: originalSegmenter,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  describe('segmentSentenceWords (TC-31)', () => {
+    it('segments Chinese sentences into word tokens via Intl.Segmenter("zh")', () => {
+      const words = segmentSentenceWords('zh', '我想喝一杯冰美式咖啡。');
+      expect(words.length).toBeGreaterThanOrEqual(4);
+      expect(words).not.toContain('。');
+      expect(words.join('')).toBe('我想喝一杯冰美式咖啡');
+    });
+
+    it('falls back gracefully to whitespace segmentation when Intl.Segmenter is unavailable', () => {
+      Object.defineProperty(Intl, 'Segmenter', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+
+      expect(segmentSentenceWords('zh', '你好 世界！')).toEqual(['你好', '世界']);
+      expect(segmentSentenceWords('zh', '')).toEqual([]);
+    });
+
+    it('segments English sentences into words while stripping outer punctuation', () => {
+      expect(segmentSentenceWords('en', 'Could I get an oat-milk latte, please?')).toEqual([
+        'Could',
+        'I',
+        'get',
+        'an',
+        'oat-milk',
+        'latte',
+        'please',
+      ]);
+      expect(segmentSentenceWords('en', "  It's great!  ")).toEqual(["It's", 'great']);
+      expect(segmentSentenceWords('en', '   ')).toEqual([]);
+    });
+  });
+
+  describe('lookupWordPhrase (TC-31, BR-34)', () => {
+    const warmupPhrases: WarmupPhrase[] = [
+      {
+        phrase: 'oat milk latte',
+        phonetics: '/oʊt mɪlk ˈlɑːteɪ/',
+        meaningVi: 'cà phê sữa yến mạch',
+        example: 'Could I have an iced oat milk latte?',
+      },
+    ];
+
+    const phrasebook: PhrasebookEntry[] = [
+      {
+        id: 'pb-1',
+        language: 'zh',
+        phrase: '冰美式',
+        phonetics: 'bīng měishì',
+        meaningVi: 'Cà phê Americano đá',
+        targetBand: 'HSK 3',
+        contextNote: '我要一杯冰美式。',
+        createdAt: 1_000,
+        updatedAt: 1_000,
+      },
+      {
+        id: 'pb-deleted',
+        language: 'en',
+        phrase: 'deleted phrase',
+        meaningVi: 'đã xóa',
+        targetBand: 'B1',
+        createdAt: 1_000,
+        updatedAt: 1_000,
+        deletedAt: 2_000,
+      },
+    ];
+
+    it('resolves from warmupPhrases locally with zero REST calls', async () => {
+      const evaluateJson = vi.fn();
+
+      const result = await lookupWordPhrase({
+        language: 'en',
+        phrase: '  Oat Milk Latte! ',
+        warmupPhrases,
+        phrasebook,
+        apiKey: 'test-key',
+        modelId: 'gemini-3.8-flash',
+        restClient: { evaluateJson },
+      });
+
+      expect(evaluateJson).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        phrase: 'oat milk latte',
+        phonetics: '/oʊt mɪlk ˈlɑːteɪ/',
+        meaningVi: 'cà phê sữa yến mạch',
+        example: 'Could I have an iced oat milk latte?',
+        source: 'local',
+      });
+    });
+
+    it('resolves from local phrasebook when not in warmupPhrases with zero REST calls', async () => {
+      const evaluateJson = vi.fn();
+
+      const result = await lookupWordPhrase({
+        language: 'zh',
+        phrase: '冰美式',
+        warmupPhrases,
+        phrasebook,
+        restClient: { evaluateJson },
+      });
+
+      expect(evaluateJson).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        phrase: '冰美式',
+        phonetics: 'bīng měishì',
+        meaningVi: 'Cà phê Americano đá',
+        example: '我要一杯冰美式。',
+        source: 'local',
+      });
+    });
+
+    it('falls back to REST evaluateJson validated by WordLookupResultSchema when missing locally', async () => {
+      const evaluateJson = vi.fn().mockResolvedValue({
+        phrase: 'decaf',
+        phonetics: '/ˈdiːkæf/',
+        meaningVi: 'cà phê khử caffeine',
+        example: 'Do you serve decaf espresso?',
+      });
+
+      const result = await lookupWordPhrase({
+        language: 'en',
+        phrase: 'decaf',
+        contextSentence: 'Can I get a decaf espresso?',
+        warmupPhrases,
+        phrasebook,
+        apiKey: 'test-key',
+        modelId: 'gemini-3.8-flash',
+        restClient: { evaluateJson },
+      });
+
+      expect(evaluateJson).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({
+        phrase: 'decaf',
+        phonetics: '/ˈdiːkæf/',
+        meaningVi: 'cà phê khử caffeine',
+        example: 'Do you serve decaf espresso?',
+        source: 'rest',
+      });
+    });
+
+    it('throws LL-EVAL-502 when REST lookup payload violates WordLookupResultSchema', async () => {
+      const evaluateJson = vi.fn().mockResolvedValue({
+        phrase: 'decaf',
+        meaningVi: '',
+      });
+
+      await expect(
+        lookupWordPhrase({
+          language: 'en',
+          phrase: 'decaf',
+          warmupPhrases,
+          phrasebook,
+          apiKey: 'test-key',
+          modelId: 'gemini-3.8-flash',
+          restClient: { evaluateJson },
+        }),
+      ).rejects.toThrow(LingoAppError);
+
+      try {
+        await lookupWordPhrase({
+          language: 'en',
+          phrase: 'decaf',
+          warmupPhrases,
+          phrasebook,
+          apiKey: 'test-key',
+          modelId: 'gemini-3.8-flash',
+          restClient: { evaluateJson },
+        });
+      } catch (err) {
+        expect((err as LingoAppError).code).toBe('LL-EVAL-502');
+      }
+    });
+
+    it('throws LL-AUTH-101 when REST fallback is needed without an active API key', async () => {
+      const evaluateJson = vi.fn();
+
+      await expect(
+        lookupWordPhrase({
+          language: 'en',
+          phrase: 'deleted phrase',
+          warmupPhrases,
+          phrasebook,
+          modelId: 'gemini-3.8-flash',
+          restClient: { evaluateJson },
+        }),
+      ).rejects.toMatchObject({ code: 'LL-AUTH-101' });
+    });
+  });
+});
