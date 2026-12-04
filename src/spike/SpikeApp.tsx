@@ -164,6 +164,8 @@ export function SpikeApp() {
   const turnCounterRef = useRef(0);
   const aiTurnActiveRef = useRef(false);
   const pendingTurnCompleteRef = useRef(false);
+  const suppressAiAudioUntilTurnCompleteRef = useRef(false);
+  const intentionalDisconnectRef = useRef(false);
   const drainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const turnWavUrlRef = useRef<string | null>(null);
   const sessionStateRef = useRef<SpikeSessionState>('Idle');
@@ -173,6 +175,7 @@ export function SpikeApp() {
   const [selectedLiveModel, setSelectedLiveModel] = useState('');
   const [selectedEvalModel, setSelectedEvalModel] = useState('');
   const [customModelId, setCustomModelId] = useState('');
+  const [customEvalModelId, setCustomEvalModelId] = useState('');
 
   const [sessionState, setSessionState] = useState<SpikeSessionState>('Idle');
   const [disableAutoVad, setDisableAutoVad] = useState(false);
@@ -327,6 +330,7 @@ export function SpikeApp() {
         case 'setup_complete': {
           aiTurnActiveRef.current = false;
           pendingTurnCompleteRef.current = false;
+          suppressAiAudioUntilTurnCompleteRef.current = false;
           audioEngine.setMicGate(!disableAutoVadRef.current);
           if (!disableAutoVadRef.current) {
             beginNextUserTurn();
@@ -335,6 +339,9 @@ export function SpikeApp() {
           break;
         }
         case 'audio_24k': {
+          if (suppressAiAudioUntilTurnCompleteRef.current) {
+            break;
+          }
           if (!aiTurnActiveRef.current) {
             aiTurnActiveRef.current = true;
             pendingTurnCompleteRef.current = false;
@@ -365,6 +372,7 @@ export function SpikeApp() {
         case 'interrupted': {
           aiTurnActiveRef.current = false;
           pendingTurnCompleteRef.current = false;
+          suppressAiAudioUntilTurnCompleteRef.current = false;
           clearDrainTimer();
           audioEngine.flushPlayback();
           aiCacheRef.current.discardCurrentTurn();
@@ -379,6 +387,10 @@ export function SpikeApp() {
         }
         case 'turn_complete': {
           aiTurnActiveRef.current = false;
+          if (suppressAiAudioUntilTurnCompleteRef.current) {
+            suppressAiAudioUntilTurnCompleteRef.current = false;
+            break;
+          }
           aiCacheRef.current.completeTurn();
           setHasAiReplay(Boolean(aiCacheRef.current.getLastCompletedTurnChunks()?.length));
           if (!audioEngine.isPlaying()) {
@@ -421,9 +433,17 @@ export function SpikeApp() {
           clearDrainTimer();
           aiTurnActiveRef.current = false;
           pendingTurnCompleteRef.current = false;
+          suppressAiAudioUntilTurnCompleteRef.current = false;
+          finalizeActiveUserTurn();
+          aiCacheRef.current.discardCurrentTurn();
           void audioEngine.stopCapture();
+          audioEngine.flushPlayback();
           pushLog('INFO', { wsCloseCode: ev.code, detail: 'ws_closed' });
-          updateSessionState('Disconnected', 'ws_closed');
+          if (intentionalDisconnectRef.current) {
+            intentionalDisconnectRef.current = false;
+          } else {
+            updateSessionState('Disconnected', 'ws_closed');
+          }
           break;
         }
       }
@@ -481,6 +501,10 @@ export function SpikeApp() {
   };
 
   const handleConnectAndSpeak = () => {
+    if (sessionStateRef.current !== 'Idle' && sessionStateRef.current !== 'Disconnected') {
+      return;
+    }
+
     setLastError(null);
     if (!window.isSecureContext) {
       reportError(createAppError('LL-AUD-301'), 'insecure_context_blocked');
@@ -501,6 +525,9 @@ export function SpikeApp() {
 
     const audioEngine = getAudioEngine();
     const wsClient = getWsClient();
+
+    intentionalDisconnectRef.current = false;
+    suppressAiAudioUntilTurnCompleteRef.current = false;
 
     // Synchronous call inside user gesture handler before any async awaits (iOS Safari Autoplay rule)
     const gestureInitPromise = audioEngine.initOnUserGesture();
@@ -527,6 +554,11 @@ export function SpikeApp() {
           }
         });
 
+        if (intentionalDisconnectRef.current) {
+          void audioEngine.stopCapture();
+          return;
+        }
+
         wsClient.connect({
           apiKey: trimmedKey,
           modelId: liveModel,
@@ -536,6 +568,9 @@ export function SpikeApp() {
           resumptionHandle: wsClient.getResumptionHandle() ?? undefined,
         });
       } catch (err) {
+        if (intentionalDisconnectRef.current) {
+          return;
+        }
         reportError(toAppError(err, 'LL-AUD-304'), 'connect_and_speak_failed');
         updateSessionState('Idle', 'connect_failed');
       }
@@ -543,10 +578,13 @@ export function SpikeApp() {
   };
 
   const handleDisconnect = () => {
+    intentionalDisconnectRef.current = true;
+    suppressAiAudioUntilTurnCompleteRef.current = false;
     clearDrainTimer();
     aiTurnActiveRef.current = false;
     pendingTurnCompleteRef.current = false;
     finalizeActiveUserTurn();
+    aiCacheRef.current.discardCurrentTurn();
     getWsClient().disconnect();
     const audioEngine = getAudioEngine();
     void audioEngine.stopCapture();
@@ -592,6 +630,7 @@ export function SpikeApp() {
     }
     const audioEngine = getAudioEngine();
     clearDrainTimer();
+    suppressAiAudioUntilTurnCompleteRef.current = true;
     aiTurnActiveRef.current = false;
     pendingTurnCompleteRef.current = false;
     audioEngine.flushPlayback();
@@ -634,7 +673,7 @@ export function SpikeApp() {
 
   const handleTestEvaluator = async () => {
     setLastError(null);
-    const evalModel = selectedEvalModel.trim() || customModelId.trim();
+    const evalModel = customEvalModelId.trim() || selectedEvalModel.trim();
     if (!evalModel) {
       reportError(createAppError('LL-NET-207'), 'missing_eval_model');
       return;
@@ -692,6 +731,7 @@ export function SpikeApp() {
 
   const liveModels = discovered?.liveModels ?? [];
   const evalModels = discovered?.evalModels ?? [];
+  const isSessionActive = sessionState !== 'Idle' && sessionState !== 'Disconnected';
   const isSessionConnected =
     sessionState === 'Listening' ||
     sessionState === 'UserSpeaking' ||
@@ -802,7 +842,7 @@ export function SpikeApp() {
 
             <div style={STYLES.col}>
               <label htmlFor="spike-custom-model" style={STYLES.label}>
-                Custom Model ID (override)
+                Custom Model ID (Live override)
               </label>
               <input
                 id="spike-custom-model"
@@ -813,12 +853,31 @@ export function SpikeApp() {
                 style={STYLES.input}
               />
             </div>
+
+            <div style={STYLES.col}>
+              <label htmlFor="spike-custom-eval-model" style={STYLES.label}>
+                Custom Eval Model ID
+              </label>
+              <input
+                id="spike-custom-eval-model"
+                type="text"
+                placeholder="e.g. gemini-2.5-flash"
+                value={customEvalModelId}
+                onChange={(e) => setCustomEvalModelId(e.target.value)}
+                style={STYLES.input}
+              />
+            </div>
           </div>
         </section>
 
         <section style={STYLES.card}>
           <div style={STYLES.row}>
-            <button type="button" onClick={handleConnectAndSpeak} style={STYLES.button}>
+            <button
+              type="button"
+              disabled={isSessionActive}
+              onClick={handleConnectAndSpeak}
+              style={STYLES.button}
+            >
               Connect &amp; Speak (Sync AudioContext)
             </button>
             <button type="button" onClick={handleDisconnect} style={STYLES.secondaryButton}>
@@ -848,6 +907,7 @@ export function SpikeApp() {
             <label style={{ ...STYLES.label, display: 'flex', alignItems: 'center', gap: '6px' }}>
               <input
                 type="checkbox"
+                disabled={isSessionActive}
                 checked={disableAutoVad}
                 onChange={(e) => setDisableAutoVad(e.target.checked)}
               />

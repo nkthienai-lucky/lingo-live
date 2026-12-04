@@ -24,11 +24,11 @@ export function wavBytesToBlob(wavBytes: Uint8Array): Blob {
 
 /** Encodes mono 16-bit signed PCM samples into a 44-byte RIFF WAV byte array. */
 export function encodePcm16kToWav(pcm: Int16Array, sampleRate = DEFAULT_SAMPLE_RATE): Uint8Array {
-  if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+  const normalizedRate = Math.round(sampleRate);
+  if (!Number.isFinite(normalizedRate) || normalizedRate <= 0) {
     throw new RangeError(`Invalid WAV sampleRate: ${sampleRate}`);
   }
 
-  const normalizedRate = Math.round(sampleRate);
   const numChannels = 1;
   const bitsPerSample = 16;
   const blockAlign = numChannels * (bitsPerSample / 8);
@@ -71,6 +71,21 @@ export function pcm16ToWavBlob(pcm: Int16Array, sampleRate = DEFAULT_SAMPLE_RATE
   return wavBytesToBlob(encodePcm16kToWav(pcm, sampleRate));
 }
 
+/** Converts raw bytes into Base64 using chunked encoding to avoid call-stack overflow. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  if (bytes.length === 0) {
+    return '';
+  }
+
+  const segments: string[] = [];
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
+    const end = Math.min(i + BASE64_CHUNK_BYTES, bytes.length);
+    segments.push(String.fromCharCode(...bytes.subarray(i, end)));
+  }
+
+  return btoa(segments.join(''));
+}
+
 /** Converts 16-bit PCM samples to Base64 using chunked encoding to avoid stack overflow. */
 export function pcm16ToBase64(pcm: Int16Array): string {
   if (pcm.length === 0) {
@@ -89,13 +104,7 @@ export function pcm16ToBase64(pcm: Int16Array): string {
     bytes = new Uint8Array(leBuffer);
   }
 
-  const segments: string[] = [];
-  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
-    const end = Math.min(i + BASE64_CHUNK_BYTES, bytes.length);
-    segments.push(String.fromCharCode(...bytes.subarray(i, end)));
-  }
-
-  return btoa(segments.join(''));
+  return bytesToBase64(bytes);
 }
 
 /** Decodes a Base64-encoded little-endian 16-bit PCM string into an Int16Array. */

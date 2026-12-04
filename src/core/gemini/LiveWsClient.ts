@@ -152,15 +152,20 @@ function buildSetupPayload(opts: LiveSetupOptions): string {
   return JSON.stringify({ setup });
 }
 
-function mapCloseCodeToError(code: number): LingoAppError | null {
+const MODEL_ERROR_REASON_PATTERN = /model|not found|unsupported/i;
+
+function mapCloseCodeToError(code: number, reason?: string): LingoAppError | null {
   if (code === 1000) {
     return null;
   }
-  if (code === 1008) {
-    return createAppError('LL-AUTH-102', { wsCloseCode: code });
-  }
   if (code === 1007) {
-    return createAppError('LL-NET-204', { wsCloseCode: code });
+    return createAppError('LL-NET-207', { wsCloseCode: code });
+  }
+  if (code === 1008) {
+    if (reason && MODEL_ERROR_REASON_PATTERN.test(reason)) {
+      return createAppError('LL-NET-207', { wsCloseCode: code });
+    }
+    return createAppError('LL-AUTH-102', { wsCloseCode: code });
   }
   return createAppError('LL-NET-202', { wsCloseCode: code });
 }
@@ -311,7 +316,7 @@ export class LiveWsClient {
       this.ws = null;
 
       if (!this.closedByClient && !this.setupTimedOut) {
-        const mappedError = mapCloseCodeToError(ev.code);
+        const mappedError = mapCloseCodeToError(ev.code, ev.reason);
         if (mappedError) {
           this.emit({ type: 'error', error: mappedError });
         }

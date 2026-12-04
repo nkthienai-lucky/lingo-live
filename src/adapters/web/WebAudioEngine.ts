@@ -53,6 +53,17 @@ function mapMediaErrorToAppError(err: unknown): LingoAppError {
   return createAppError('LL-AUD-302');
 }
 
+function stopStreamTracks(stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    track.onended = null;
+    try {
+      track.stop();
+    } catch {
+      // Ignore track stop errors
+    }
+  }
+}
+
 /**
  * Web / PWA AudioEngineAdapter backed by AudioContext, a static 'self'
  * AudioWorklet (/worklets/pcm-processor.js), and a Set-tracked 24kHz playback queue.
@@ -67,6 +78,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
 
   private micGateOpen = true;
   private capturing = false;
+  private captureGeneration = 0;
   private interrupted = false;
   private playbackRate: 0.85 | 1.0 = 1.0;
   private nextPlayTime = 0;
@@ -92,9 +104,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia(CAPTURE_MEDIA_CONSTRAINTS);
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
+      stopStreamTracks(stream);
       return true;
     } catch (err) {
       this.emitError(mapMediaErrorToAppError(err));
@@ -141,13 +151,16 @@ export class WebAudioEngine implements AudioEngineAdapter {
       throw err;
     }
 
-    if (this.capturing) {
-      await this.stopCapture();
-    }
+    const captureGen = ++this.captureGeneration;
+    this.teardownCaptureNodes();
 
     await this.initOnUserGesture();
+    if (captureGen !== this.captureGeneration) {
+      return;
+    }
+
     const ctx = this.audioContext;
-    if (!ctx) {
+    if (!ctx || ctx.state === 'closed') {
       const err = createAppError('LL-AUD-304');
       this.emitError(err);
       throw err;
@@ -163,10 +176,20 @@ export class WebAudioEngine implements AudioEngineAdapter {
     try {
       stream = await navigator.mediaDevices.getUserMedia(CAPTURE_MEDIA_CONSTRAINTS);
     } catch (err) {
+      if (captureGen !== this.captureGeneration) {
+        return;
+      }
       const appErr = mapMediaErrorToAppError(err);
       this.emitError(appErr);
       throw appErr;
     }
+
+    if (captureGen !== this.captureGeneration) {
+      stopStreamTracks(stream);
+      return;
+    }
+
+    this.mediaStream = stream;
 
     try {
       if (!ctx.audioWorklet || typeof ctx.audioWorklet.addModule !== 'function') {
@@ -174,28 +197,46 @@ export class WebAudioEngine implements AudioEngineAdapter {
       }
       if (!this.loadedWorkletContexts.has(ctx)) {
         await ctx.audioWorklet.addModule(WORKLET_MODULE_PATH);
+        if (captureGen !== this.captureGeneration) {
+          stopStreamTracks(stream);
+          if (this.mediaStream === stream) {
+            this.mediaStream = null;
+          }
+          return;
+        }
         this.loadedWorkletContexts.add(ctx);
       }
     } catch {
-      for (const track of stream.getTracks()) {
-        track.stop();
+      stopStreamTracks(stream);
+      if (this.mediaStream === stream) {
+        this.mediaStream = null;
+      }
+      if (captureGen !== this.captureGeneration) {
+        return;
       }
       const err = createAppError('LL-AUD-305');
       this.emitError(err);
       throw err;
     }
 
+    if (captureGen !== this.captureGeneration) {
+      stopStreamTracks(stream);
+      if (this.mediaStream === stream) {
+        this.mediaStream = null;
+      }
+      return;
+    }
+
     try {
       const WorkletNodeCtor = window.AudioWorkletNode;
       const sourceNode = ctx.createMediaStreamSource(stream);
+      this.sourceNode = sourceNode;
       const workletNode = new WorkletNodeCtor(ctx, WORKLET_PROCESSOR_NAME, {
         numberOfInputs: 1,
         numberOfOutputs: 1,
         channelCount: 1,
       });
 
-      this.mediaStream = stream;
-      this.sourceNode = sourceNode;
       this.workletNode = workletNode;
       this.capturing = true;
 
@@ -214,7 +255,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
           return;
         }
         const payload = event.data;
-        if (!payload?.pcmBuffer) {
+        if (payload?.type !== 'PCM_CHUNK' || !(payload.pcmBuffer instanceof ArrayBuffer)) {
           return;
         }
         const pcm16k = new Int16Array(payload.pcmBuffer);
@@ -232,7 +273,10 @@ export class WebAudioEngine implements AudioEngineAdapter {
         };
       }
     } catch {
-      await this.stopCapture();
+      if (this.mediaStream !== stream) {
+        stopStreamTracks(stream);
+      }
+      this.teardownCaptureNodes();
       const err = createAppError('LL-AUD-305');
       this.emitError(err);
       throw err;
@@ -240,6 +284,11 @@ export class WebAudioEngine implements AudioEngineAdapter {
   }
 
   async stopCapture(): Promise<void> {
+    this.captureGeneration += 1;
+    this.teardownCaptureNodes();
+  }
+
+  private teardownCaptureNodes(): void {
     this.capturing = false;
 
     if (this.workletNode) {
@@ -271,14 +320,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
     }
 
     if (this.mediaStream) {
-      for (const track of this.mediaStream.getTracks()) {
-        track.onended = null;
-        try {
-          track.stop();
-        } catch {
-          // Ignore track stop errors
-        }
-      }
+      stopStreamTracks(this.mediaStream);
       this.mediaStream = null;
     }
   }

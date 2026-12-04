@@ -463,4 +463,137 @@ describe('WebAudioEngine', () => {
     }
     expect(posted).toHaveLength(countBeforeGate);
   });
+
+  it('stops MediaStream tracks if createMediaStreamSource or AudioWorkletNode throws', async () => {
+    const engine = new WebAudioEngine();
+    await engine.initOnUserGesture();
+
+    // Case A: createMediaStreamSource throws
+    const trackA = { stop: vi.fn(), onended: null as (() => void) | null };
+    const streamA = { getTracks: () => [trackA], getAudioTracks: () => [trackA] };
+    harness.getUserMediaMock.mockResolvedValueOnce(streamA);
+    harness.mockCtx.createMediaStreamSource.mockImplementationOnce(() => {
+      throw new Error('source failed');
+    });
+
+    await expect(engine.startCapture(vi.fn())).rejects.toMatchObject({ code: 'LL-AUD-305' });
+    expect(trackA.stop).toHaveBeenCalledTimes(1);
+
+    // Case B: AudioWorkletNode constructor throws after createMediaStreamSource succeeds
+    const trackB = { stop: vi.fn(), onended: null as (() => void) | null };
+    const streamB = { getTracks: () => [trackB], getAudioTracks: () => [trackB] };
+    harness.getUserMediaMock.mockResolvedValueOnce(streamB);
+    harness.AudioWorkletNodeMock.mockImplementationOnce(() => {
+      throw new Error('worklet node failed');
+    });
+
+    await expect(engine.startCapture(vi.fn())).rejects.toMatchObject({ code: 'LL-AUD-305' });
+    expect(trackB.stop).toHaveBeenCalledTimes(1);
+
+    await engine.dispose();
+  });
+
+  it('guards concurrent startCapture() calls and stopCapture() during in-flight getUserMedia/addModule without leaking MediaStream', async () => {
+    const engine = new WebAudioEngine();
+    await engine.initOnUserGesture();
+
+    const track1 = { stop: vi.fn(), onended: null as (() => void) | null };
+    const stream1 = { getTracks: () => [track1], getAudioTracks: () => [track1] };
+    const track2 = { stop: vi.fn(), onended: null as (() => void) | null };
+    const stream2 = { getTracks: () => [track2], getAudioTracks: () => [track2] };
+
+    let resolveGum1!: (s: unknown) => void;
+    let resolveGum2!: (s: unknown) => void;
+    harness.getUserMediaMock
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveGum1 = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveGum2 = resolve;
+          }),
+      );
+
+    const p1 = engine.startCapture(vi.fn());
+    await vi.waitFor(() => {
+      expect(harness.getUserMediaMock).toHaveBeenCalledTimes(1);
+    });
+
+    const p2 = engine.startCapture(vi.fn());
+    await vi.waitFor(() => {
+      expect(harness.getUserMediaMock).toHaveBeenCalledTimes(2);
+    });
+
+    // Stale stream1 resolves AFTER p2 has already superseded p1
+    resolveGum1(stream1);
+    await p1;
+    expect(track1.stop).toHaveBeenCalledTimes(1);
+
+    // Active stream2 resolves and succeeds
+    resolveGum2(stream2);
+    await p2;
+    expect(track2.stop).not.toHaveBeenCalled();
+
+    // Subsequent stopCapture stops active stream2
+    await engine.stopCapture();
+    expect(track2.stop).toHaveBeenCalledTimes(1);
+
+    // Also verify stopCapture() while addModule() is awaiting stops stream3 cleanly
+    const track3 = { stop: vi.fn(), onended: null as (() => void) | null };
+    const stream3 = { getTracks: () => [track3], getAudioTracks: () => [track3] };
+    harness.getUserMediaMock.mockResolvedValueOnce(stream3);
+    let resolveAddModule!: () => void;
+    harness.mockCtx.audioWorklet.addModule.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveAddModule = resolve;
+        }),
+    );
+
+    const engine2 = new WebAudioEngine();
+    await engine2.initOnUserGesture();
+    const p3 = engine2.startCapture(vi.fn());
+    await vi.waitFor(() => {
+      expect(harness.mockCtx.audioWorklet.addModule).toHaveBeenCalledTimes(2);
+    });
+    await engine2.stopCapture();
+    expect(track3.stop).toHaveBeenCalledTimes(1);
+
+    resolveAddModule();
+    await p3;
+    expect(harness.createdWorklets).toHaveLength(1); // No orphaned worklet node created for aborted p3
+
+    await engine.dispose();
+    await engine2.dispose();
+  });
+
+  it('ignores malformed worklet messages lacking type=PCM_CHUNK or ArrayBuffer pcmBuffer', async () => {
+    const engine = new WebAudioEngine();
+    await engine.initOnUserGesture();
+
+    const chunks: unknown[] = [];
+    await engine.startCapture((chunk) => chunks.push(chunk));
+    const worklet = harness.createdWorklets[0];
+
+    worklet.port.onmessage?.({ data: null });
+    worklet.port.onmessage?.({
+      data: { type: 'OTHER_EVENT', pcmBuffer: new ArrayBuffer(3200), rmsEnergy: 0.1 },
+    });
+    worklet.port.onmessage?.({
+      data: { type: 'PCM_CHUNK', pcmBuffer: [1, 2, 3], rmsEnergy: 0.1 },
+    });
+    expect(chunks).toHaveLength(0);
+
+    const validPcm = new Int16Array(1600).fill(10);
+    worklet.port.onmessage?.({
+      data: { type: 'PCM_CHUNK', pcmBuffer: validPcm.buffer, rmsEnergy: 0.2 },
+    });
+    expect(chunks).toHaveLength(1);
+
+    await engine.dispose();
+  });
 });

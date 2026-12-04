@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  bytesToBase64,
   encodePcm16kToWav,
   pcm16ToWavBlob,
   pcm16ToBase64,
@@ -112,5 +113,28 @@ describe('wavEncoder', () => {
     expect(getBase64DecodedByteLength(btoa('abc'))).toBe(3); // 4 chars, no padding
     expect(getBase64DecodedByteLength(pcm16ToBase64(new Int16Array(1600)))).toBe(3200);
     expect(getBase64DecodedByteLength(pcm16ToBase64(new Int16Array(2400)))).toBe(4800);
+  });
+
+  it('throws RangeError for non-positive, sub-0.5Hz, or non-finite WAV sampleRate', () => {
+    const pcm = new Int16Array([10, 20]);
+    expect(() => encodePcm16kToWav(pcm, 0.2)).toThrow(RangeError);
+    expect(() => encodePcm16kToWav(pcm, 0.49)).toThrow(RangeError);
+    expect(() => encodePcm16kToWav(pcm, 0)).toThrow(RangeError);
+    expect(() => encodePcm16kToWav(pcm, -1)).toThrow(RangeError);
+    expect(() => encodePcm16kToWav(pcm, Number.NaN)).toThrow(RangeError);
+    expect(() => encodePcm16kToWav(pcm, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it('encodes raw Uint8Array via bytesToBase64 including empty and >8KB chunked inputs', () => {
+    expect(bytesToBase64(new Uint8Array(0))).toBe('');
+    const sample = new Uint8Array([72, 101, 108, 108, 111]);
+    expect(bytesToBase64(sample)).toBe(btoa('Hello'));
+
+    const large = new Uint8Array(20_000);
+    for (let i = 0; i < large.length; i += 1) {
+      large[i] = i & 0xff;
+    }
+    const b64 = bytesToBase64(large);
+    expect(getBase64DecodedByteLength(b64)).toBe(large.length);
   });
 });

@@ -425,26 +425,51 @@ describe('LiveWsClient', () => {
     expect(translateGuard.client.sendClientContent(turns, true, true)).toBe(false);
   });
 
-  it('maps close codes 1008 -> LL-AUTH-102, 1007 -> LL-NET-204, 1006 -> LL-NET-202 and handles clean disconnect', () => {
-    const cases: Array<{ code: number; expectedError: string }> = [
-      { code: 1008, expectedError: 'LL-AUTH-102' },
-      { code: 1007, expectedError: 'LL-NET-204' },
-      { code: 1006, expectedError: 'LL-NET-202' },
+  it('maps close codes 1008 (auth) -> LL-AUTH-102, 1007 & 1008 (model error) -> LL-NET-207, 1006 -> LL-NET-202 and handles clean disconnect', () => {
+    const cases: Array<{
+      code: number;
+      reason: string;
+      expectedError: string;
+      expectedRecoveryAction?: string;
+      expectedRetryable?: boolean;
+    }> = [
+      { code: 1008, reason: 'server_closed', expectedError: 'LL-AUTH-102' },
+      {
+        code: 1008,
+        reason: 'Model gemini-x is not found',
+        expectedError: 'LL-NET-207',
+        expectedRecoveryAction: 'SELECT_MODEL',
+        expectedRetryable: false,
+      },
+      {
+        code: 1007,
+        reason: 'unsupported_config',
+        expectedError: 'LL-NET-207',
+        expectedRecoveryAction: 'SELECT_MODEL',
+        expectedRetryable: false,
+      },
+      { code: 1006, reason: 'server_closed', expectedError: 'LL-NET-202' },
     ];
 
     for (const tc of cases) {
       const { ws, events } = setupConnectedClient();
       ws.simulateOpen();
       ws.simulateMessage(JSON.stringify({ setupComplete: {} }));
-      ws.simulateServerClose(tc.code, 'server_closed');
+      ws.simulateServerClose(tc.code, tc.reason);
 
       const errEv = events.find((e) => e.type === 'error');
       expect(errEv).toBeDefined();
       if (errEv?.type === 'error') {
         expect(errEv.error.code).toBe(tc.expectedError);
         expect(errEv.error.wsCloseCode).toBe(tc.code);
+        if (tc.expectedRecoveryAction !== undefined) {
+          expect(errEv.error.recoveryAction).toBe(tc.expectedRecoveryAction);
+        }
+        if (tc.expectedRetryable !== undefined) {
+          expect(errEv.error.retryable).toBe(tc.expectedRetryable);
+        }
       }
-      expect(events).toContainEqual({ type: 'closed', code: tc.code, reason: 'server_closed' });
+      expect(events).toContainEqual({ type: 'closed', code: tc.code, reason: tc.reason });
     }
 
     // Clean disconnect emits closed without error

@@ -115,7 +115,7 @@ describe('SpikeApp M0 verification harness', () => {
     expect(headers['x-goog-api-key']).toBe(testApiKey);
 
     const liveSelect = screen.getByLabelText(/Live Model/i) as HTMLSelectElement;
-    const evalSelect = screen.getByLabelText(/Eval Model/i) as HTMLSelectElement;
+    const evalSelect = screen.getByLabelText(/^Eval Model/i) as HTMLSelectElement;
 
     await waitFor(() => {
       expect(liveSelect.options.length).toBeGreaterThan(0);
@@ -261,5 +261,212 @@ describe('SpikeApp M0 verification harness', () => {
     fireEvent.click(interruptBtn);
     expect(setMicGateSpy).toHaveBeenLastCalledWith(false);
     expect(screen.getByText(/Session State:/i).textContent).toContain('Listening');
+  });
+
+  it('disables Connect & Speak and Manual VAD during active session, keeps Idle after async ws.onclose on Disconnect, and cleans up playback on unexpected close', async () => {
+    globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
+    vi.spyOn(WebAudioEngine.prototype, 'initOnUserGesture').mockResolvedValue(undefined);
+    vi.spyOn(WebAudioEngine.prototype, 'startCapture').mockResolvedValue(undefined);
+    vi.spyOn(WebAudioEngine.prototype, 'stopCapture').mockResolvedValue(undefined);
+    const flushSpy = vi
+      .spyOn(WebAudioEngine.prototype, 'flushPlayback')
+      .mockImplementation(() => {});
+    vi.spyOn(WebAudioEngine.prototype, 'enqueuePlaybackPcm24k').mockImplementation(() => {});
+
+    render(<SpikeApp />);
+
+    const connectBtn = screen.getByRole('button', {
+      name: /Connect & Speak/i,
+    }) as HTMLButtonElement;
+    const manualVadCheckbox = screen.getByLabelText(/Manual VAD \(PTT only\)/i) as HTMLInputElement;
+
+    expect(connectBtn.disabled).toBe(false);
+    expect(manualVadCheckbox.disabled).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(/Gemini API Key/i), {
+      target: { value: 'AIzaSyTestKey_Cleanup_1234567890ABCD' },
+    });
+    fireEvent.change(screen.getByLabelText(/Custom Model ID/i), {
+      target: { value: 'gemini-2.5-flash-live-preview' },
+    });
+    fireEvent.click(connectBtn);
+
+    // SetupPending -> both controls disabled immediately
+    expect(connectBtn.disabled).toBe(true);
+    expect(manualVadCheckbox.disabled).toBe(true);
+
+    await waitFor(() => {
+      expect(MockWebSocket.instances).toHaveLength(1);
+    });
+    const ws1 = MockWebSocket.instances[0];
+    act(() => {
+      ws1.onopen?.({});
+      ws1.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+    });
+
+    expect(screen.getByText(/Session State:/i).textContent).toContain('Listening');
+    expect(connectBtn.disabled).toBe(true);
+    expect(manualVadCheckbox.disabled).toBe(true);
+
+    // Manual Disconnect -> goes Idle, and async ws.onclose arriving later must NOT overwrite to Disconnected
+    flushSpy.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /Disconnect/i }));
+    expect(screen.getByText(/Session State:/i).textContent).toContain('Idle');
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+    expect(connectBtn.disabled).toBe(false);
+    expect(manualVadCheckbox.disabled).toBe(false);
+
+    act(() => {
+      ws1.onclose?.({ code: 1000, reason: 'client_disconnect' });
+    });
+    expect(screen.getByText(/Session State:/i).textContent).toContain('Idle');
+
+    // Reconnect and verify unexpected ws.onclose flushes playback and transitions to Disconnected
+    fireEvent.click(connectBtn);
+    await waitFor(() => {
+      expect(MockWebSocket.instances).toHaveLength(2);
+    });
+    const ws2 = MockWebSocket.instances[1];
+    act(() => {
+      ws2.onopen?.({});
+      ws2.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+      ws2.onmessage?.({
+        data: JSON.stringify({
+          serverContent: {
+            modelTurn: {
+              parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAAA' } }],
+            },
+          },
+        }),
+      });
+    });
+    expect(screen.getByText(/Session State:/i).textContent).toContain('AiSpeaking');
+
+    flushSpy.mockClear();
+    act(() => {
+      ws2.onclose?.({ code: 1006, reason: 'network_drop' });
+    });
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Session State:/i).textContent).toContain('Disconnected');
+    expect(connectBtn.disabled).toBe(false);
+    expect(manualVadCheckbox.disabled).toBe(false);
+  });
+
+  it('handleInterrupt suppresses trailing audio_24k until turn_complete and separates Custom Eval Model ID', async () => {
+    globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
+    vi.spyOn(WebAudioEngine.prototype, 'initOnUserGesture').mockResolvedValue(undefined);
+    vi.spyOn(WebAudioEngine.prototype, 'startCapture').mockResolvedValue(undefined);
+    vi.spyOn(WebAudioEngine.prototype, 'stopCapture').mockResolvedValue(undefined);
+    vi.spyOn(WebAudioEngine.prototype, 'flushPlayback').mockImplementation(() => {});
+    vi.spyOn(WebAudioEngine.prototype, 'isPlaying').mockReturnValue(false);
+    const enqueueSpy = vi
+      .spyOn(WebAudioEngine.prototype, 'enqueuePlaybackPcm24k')
+      .mockImplementation(() => {});
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      overallScore: 7.5,
+                      summaryVi: 'Tốt',
+                      strengths: ['Trôi chảy'],
+                      improvements: ['Phát âm'],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    render(<SpikeApp />);
+
+    fireEvent.change(screen.getByLabelText(/Gemini API Key/i), {
+      target: { value: 'AIzaSyTestKey_Interrupt_1234567890ABCD' },
+    });
+    fireEvent.change(screen.getByLabelText(/Custom Model ID \(Live override\)/i), {
+      target: { value: 'gemini-live-only-model' },
+    });
+    fireEvent.change(screen.getByLabelText(/Custom Eval Model ID/i), {
+      target: { value: 'gemini-eval-only-model' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Connect & Speak/i }));
+    await waitFor(() => {
+      expect(MockWebSocket.instances).toHaveLength(1);
+    });
+    const ws = MockWebSocket.instances[0];
+    act(() => {
+      ws.onopen?.({});
+      ws.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+      ws.onmessage?.({
+        data: JSON.stringify({
+          serverContent: {
+            modelTurn: {
+              parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'CHUNK_1' } }],
+            },
+          },
+        }),
+      });
+    });
+
+    expect(enqueueSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Session State:/i).textContent).toContain('AiSpeaking');
+
+    // Click Interrupt -> flushes playback and suppresses trailing frames for this turn
+    fireEvent.click(screen.getByRole('button', { name: /Interrupt/i }));
+    expect(screen.getByText(/Session State:/i).textContent).toContain('Listening');
+    enqueueSpy.mockClear();
+
+    // Trailing audio_24k from the interrupted turn must be ignored
+    act(() => {
+      ws.onmessage?.({
+        data: JSON.stringify({
+          serverContent: {
+            modelTurn: {
+              parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'TRAILING_CHUNK' } }],
+            },
+          },
+        }),
+      });
+    });
+    expect(enqueueSpy).not.toHaveBeenCalled();
+    expect(screen.getByText(/Session State:/i).textContent).toContain('Listening');
+
+    // turn_complete ends suppression so the next AI turn plays normally
+    act(() => {
+      ws.onmessage?.({ data: JSON.stringify({ serverContent: { turnComplete: true } }) });
+      ws.onmessage?.({
+        data: JSON.stringify({
+          serverContent: {
+            modelTurn: {
+              parts: [
+                { inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'NEXT_TURN_CHUNK' } },
+              ],
+            },
+          },
+        }),
+      });
+    });
+    expect(enqueueSpy).toHaveBeenCalledWith('NEXT_TURN_CHUNK');
+    expect(screen.getByText(/Session State:/i).textContent).toContain('AiSpeaking');
+
+    // Verify Evaluator uses Custom Eval Model ID instead of Live model ID
+    fireEvent.click(screen.getByRole('button', { name: /Test Evaluator JSON/i }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    const [evalUrl] = fetchMock.mock.calls[0] as [string];
+    expect(evalUrl).toContain('gemini-eval-only-model:generateContent');
+    expect(evalUrl).not.toContain('gemini-live-only-model');
   });
 });

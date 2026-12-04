@@ -1,4 +1,4 @@
-import { encodePcm16kToWav } from '../audio/wavEncoder';
+import { bytesToBase64, encodePcm16kToWav } from '../audio/wavEncoder';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../errors/AppError';
 
 export const MAX_AUDIO_BASE64_BYTES = 5_500_000;
@@ -8,7 +8,6 @@ const WAV_HEADER_BYTES = 44;
 const MAX_SINGLE_CLIP_PCM_BYTES = MAX_SINGLE_CLIP_RAW_WAV_BYTES - WAV_HEADER_BYTES; // 4_124_956
 const MAX_SINGLE_CLIP_PCM_SAMPLES = Math.floor(MAX_SINGLE_CLIP_PCM_BYTES / 2); // 2_062_478
 const MAX_EVAL_CLIPS = 5;
-const BASE64_CHUNK_BYTES = 8192;
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 const DISCOVER_TIMEOUT_MS = 8_000;
@@ -63,20 +62,6 @@ interface RawGenerateContentResponse {
 interface IndexedTurn {
   index: number;
   turn: TurnAudioInput;
-}
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  if (bytes.length === 0) {
-    return '';
-  }
-
-  const segments: string[] = [];
-  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_BYTES) {
-    const end = Math.min(i + BASE64_CHUNK_BYTES, bytes.length);
-    segments.push(String.fromCharCode(...bytes.subarray(i, end)));
-  }
-
-  return btoa(segments.join(''));
 }
 
 function trimPcmToThreeWindows(pcm: Int16Array): { pcm: Int16Array; wasTrimmed: boolean } {
@@ -170,7 +155,7 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
     }
 
     const wavBytes = encodePcm16kToWav(pcm);
-    const wavBase64 = uint8ToBase64(wavBytes);
+    const wavBase64 = bytesToBase64(wavBytes);
 
     if (totalBase64Bytes + wavBase64.length > MAX_AUDIO_BASE64_BYTES) {
       budgetAdjusted = true;
