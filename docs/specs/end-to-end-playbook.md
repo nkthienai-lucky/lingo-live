@@ -60,7 +60,7 @@ flowchart LR
      src/ui/ ──> src/state/ ──> src/core/ (gemini, scoring, turn-wav, tpm) ──> src/adapters/ (Web / Capacitor)
      ```
      **Cấm** import trực tiếp `AudioContext`, `AudioWorklet`, `@capacitor/*` hay `IndexedDB` bên trong `src/ui/` hoặc `src/core/`.
-  3. **TDD cho các module lõi**: Viết unit test trước/song song khi code `src/audio/`, `src/gemini/`, `src/scoring/`, `src/storage/`.
+  3. **TDD cho các module lõi**: Viết unit test trước/song song khi code `src/core/{audio,gemini,scoring,storage}` và `src/adapters/`.
   4. **Xử lý lỗi chuẩn hóa**: Mọi lỗi bắt buộc quy về `AppError` dùng đúng mã `LL-<DOMAIN>-<NNN>` trong `SPEC-ERR-01`; mọi log đi qua `scrubSecrets()`.
   5. **Kỷ luật Bundle & An toàn**: Không import tĩnh JSON packs hay `pinyin-pro` vào entry chunk; không dùng `dangerouslySetInnerHTML`; không dùng `SharedArrayBuffer`.
 - **Đầu ra & Gate**: Code sạch, pass `eslint`, `prettier --check`, `tsc --noEmit`, `Vitest`.
@@ -74,7 +74,7 @@ flowchart LR
 
 ### Giai đoạn 6 — Kiểm thử Tự động & Thiết bị Thật (`QA`)
 - **Hành động bắt buộc**:
-  1. `ci.yml` pass 100%: `Vitest` coverage `>= 80%` trên 4 module lõi, `Playwright` Chromium (fake media) + WebKit (mock `AudioEngineAdapter`), `gitleaks`, `npm audit --omit=dev`.
+  1. `ci.yml` pass 100%: `Vitest` coverage `>= 80%` trên `src/core/{audio,gemini,scoring,storage}` và `src/adapters/`, `Playwright` Chromium (fake media) + WebKit (mock `AudioEngineAdapter`), `gitleaks`, `npm audit --omit=dev`.
   2. Với PR đụng tới Audio/WS/Timer/PWA: mở **Cloudflare PR Preview URL (HTTPS)** test trực tiếp trên **Chrome Desktop + iOS Safari thật** theo `Real-Device Audio Matrix` (`SPEC-QA-01`).
   3. Cập nhật `FR` trong `docs/PROJECT_STATE.md` sang `IN_QA` → `DONE` khi pass hết `TC` liên quan.
 - **Đầu ra & Gate**: Đạt đủ tiêu chí `Gate M0 / M1 / M2 / M3`.

@@ -16,7 +16,7 @@ Tài liệu này chia nhỏ quá trình xây dựng thành các cột mốc có 
 
 ### M0 — Technical Verification Spike (2–3 ngày)
 *Mục tiêu: Chứng minh 100% các giả định rủi ro nhất bằng code thử nghiệm tối giản trước khi xây khung app.*
-- [ ] Gọi `GET /v1beta/models?key=...` với API key thực tế của bạn để xác nhận chính xác model ID của `Gemini 4 Live` / `gemini-3.8-live` và model `generateContent`.
+- [ ] Gọi `GET /v1beta/models?pageSize=1000` (dùng header `x-goog-api-key`) với API key thực tế của bạn để xác nhận chính xác model ID của `Gemini 4 Live` / `gemini-3.8-live` và model `generateContent`.
 - [ ] Kết nối WebSocket `BidiGenerateContent` trực tiếp từ trình duyệt, kiểm tra âm thanh 16kHz gửi lên & 24kHz phát ra.
 - [ ] Kiểm thử `AudioWorklet` + đóng gói clip WAV 16kHz trên **Chrome Desktop** và **Safari iOS** (kể cả loa ngoài lẫn tai nghe Bluetooth).
 - [ ] Đo độ trễ & xác nhận JSON output khi gửi 1 clip WAV nhỏ lên model REST Evaluator.

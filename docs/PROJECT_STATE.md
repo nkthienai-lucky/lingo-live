@@ -16,7 +16,7 @@
 | :--- | :--- |
 | **Giai đoạn PLM hiện tại** | `Phase 1: Discovery & Spec Freeze` *(Chuẩn bị chuyển `M0`)* |
 | **Cột mốc đang mở** | `M0 — Technical Verification Spike` (`NOT_STARTED`) |
-| **Phiên bản Release / Tag** | `v0.1.0-docs` (`Docs-Only`, chưa scaffold `package.json` hay `src/`) |
+| **Phiên bản Release / Tag** | `v0.1.0-docs` *(Target tag — Docs-Only, chưa scaffold `package.json` hay `src/`)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
 | **Kênh Deploy dự kiến** | Web/PWA: `Cloudflare Pages` · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
@@ -38,21 +38,21 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | Doc ID | Tài liệu | Phiên bản | Trạng thái | Ghi chú |
 | :--- | :--- | :--- | :--- | :--- |
 | `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.0` | `DRAFT` | Nguồn chân lý duy nhất về tiến độ |
-| `DOC-00` | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) | `v1.1` | `DRAFT` | Từ điển & Ma trận truy vết |
+| `DOC-00` | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) | `v1.0` | `DRAFT` | Từ điển & Ma trận truy vết |
 | `DOC-01` | [01-product-prd.md](01-product-prd.md) | `v1.0` | `DRAFT` | PRD 18 tính năng (`FR-01..18`) |
-| `DOC-02` | [02-pedagogy-and-curriculum.md](02-pedagogy-and-curriculum.md) | `v1.1` | `DRAFT` | Sư phạm & Chuẩn thi đã vá `AUDIT-01` |
-| `DOC-03` | [03-ux-and-wireframes.md](03-ux-and-wireframes.md) | `v1.1` | `DRAFT` | Đã bổ sung pha `ReadingPrompt` |
+| `DOC-02` | [02-pedagogy-and-curriculum.md](02-pedagogy-and-curriculum.md) | `v1.0` | `DRAFT` | Sư phạm & Chuẩn thi đã vá `AUDIT-01` |
+| `DOC-03` | [03-ux-and-wireframes.md](03-ux-and-wireframes.md) | `v1.0` | `DRAFT` | Đã bổ sung pha `ReadingPrompt` |
 | `DOC-04` | [04-architecture-and-audio-engine.md](04-architecture-and-audio-engine.md) | `v1.1` | `DRAFT` | Shared Core + `AudioEngineAdapter` |
 | `DOC-05` | [05-data-models-and-prompts.md](05-data-models-and-prompts.md) | `v1.1` | `DRAFT` | IndexedDB schemas + Prompt blueprints |
-| `DOC-06` | [06-tech-stack-and-deployment.md](06-tech-stack-and-deployment.md) | `v1.1` | `DRAFT` | Tech Stack & Deployment Playbook |
-| `DOC-07` | [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) | `v1.1` | `DRAFT` | Roadmap `M0..M3` & Risk Register |
+| `DOC-06` | [06-tech-stack-and-deployment.md](06-tech-stack-and-deployment.md) | `v1.0` | `DRAFT` | Tech Stack & Deployment Playbook |
+| `DOC-07` | [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) | `v1.0` | `DRAFT` | Roadmap `M0..M3` & Risk Register |
 | `SPEC-FUNC-01` | [functional-spec.md](specs/functional-spec.md) | `v1.1` | `DRAFT` | SRS: `BR-01..34` & `UC-01..08` |
 | `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) | `v1.1` | `DRAFT` | Công thức chấm điểm & Content spec |
 | `SPEC-UX-01` | [ui-ux-spec.md](specs/ui-ux-spec.md) | `v1.1` | `DRAFT` | WCAG AA tokens & 17 components |
 | `SPEC-API-01` | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) | `v1.1` | `DRAFT` | WS `BidiGenerateContent` & REST `v1beta` |
 | `SPEC-QA-01` | [qa-and-test-spec.md](specs/qa-and-test-spec.md) | `v1.1` | `DRAFT` | Test matrix `TC-01..40` & Gates |
 | `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) | `v1.1` | `DRAFT` | PLM 7 giai đoạn & 5 CI/CD workflows |
-| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](specs/error-codes-and-logging-spec.md) | `v1.0` | `DRAFT` | Mã lỗi `LL-*` & Logging redaction |
+| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](specs/error-codes-and-logging-spec.md) | `v1.1` | `DRAFT` | Mã lỗi `LL-*` & Logging redaction |
 | `SPEC-FLOW-01` | [end-to-end-playbook.md](specs/end-to-end-playbook.md) | `v1.0` | `DRAFT` | Quy trình toàn trình 8 giai đoạn |
 | `ADR-001..004` | [docs/adr/](adr/ADR-001-cross-platform-stack.md) | `v1.0` | `DRAFT` | 4 quyết định kiến trúc lõi |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL & 13 HIGH |

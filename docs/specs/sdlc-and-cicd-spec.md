@@ -32,7 +32,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 - Nhánh `main` **luôn luôn ở trạng thái build được & xanh toàn bộ CI gates**. Cấm push trực tiếp các thay đổi code lớn lên `main`; mọi thay đổi đi qua Pull Request (PR).
 - Quy ước đặt tên nhánh ngắn hạn: `feat/<scope>`, `fix/<scope>`, `docs/<scope>`, `perf/<scope>`, `refactor/<scope>`, `spike/<scope>`.
 - Quy ước Commit (**Conventional Commits**): `feat:`, `fix:`, `docs:`, `perf:`, `refactor:`, `test:`, `ci:`, `chore:`.
-- **Quy tắc Đồng bộ Tài liệu (Docs-Sync Rule)**: Mọi PR làm thay đổi `FR`, `UC`, `BR`, `AudioEngineAdapter` hoặc `WebSocket/REST Contract` **bắt buộc** cập nhật đồng thời `docs/specs/*` trong cùng PR; `CHANGELOG.md` cập nhật cho các PR `feat:` / `fix:` / `perf:` (hoặc tổng hợp tự động khi cắt tag release để tránh merge conflict trên PR song song).
+- **Quy tắc Đồng bộ Tài liệu (Docs-Sync Rule)**: Mọi PR làm thay đổi `FR`, `UC`, `BR`, `AppError` (`LL-*`), `AudioEngineAdapter` hoặc `WebSocket/REST Contract` **bắt buộc** cập nhật đồng thời `docs/specs/*` và `docs/PROJECT_STATE.md` trong cùng PR; đồng thời cập nhật `CHANGELOG.md` (mục `[Unreleased]`) cho các PR `feat:` / `fix:` / `perf:`.
 
 ### 2.2. Đồng bộ Semantic Versioning (SemVer `MAJOR.MINOR.PATCH`) & Migration `IndexedDB`
 - **Web/PWA (`package.json`)**: `X.Y.Z` (kèm commit SHA ngắn `X.Y.Z (<sha>)` hiển thị ở Settings).
@@ -57,7 +57,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 - **Pipeline**:
   1. **Docs & Schema Gate**: Kiểm tra markdown links (`Broken links: []`), `Doc ID` headers **chỉ áp dụng trên** `docs/[0-9]*.md`, `docs/specs/*.md`, `docs/adr/*.md`, và validate JSON `ScenarioPack`/`ExamPack` bằng `Zod`.
   2. **Static Analysis**: `npm ci`, `eslint`, `prettier --check`, `tsc --noEmit`.
-  3. **Unit & Contract Tests (`Vitest`)**: Coverage **>= 80%** cho `src/audio/`, `src/gemini/`, `src/scoring/`, `src/storage/`.
+  3. **Unit & Contract Tests (`Vitest`)**: Coverage **>= 80%** cho các module lõi trong `src/core/{audio,gemini,scoring,storage}` và `src/adapters/`.
   4. **Build & Bundle Size Gate**:
      - `vite build` (kịch bản & đề thi đặt trong `public/packs/*.json` để `fetch()` theo nhu cầu, không import tĩnh vào bundle).
      - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **phải `< 180KB`**; kiểm tra từng ảnh trong `public/packs/images/*.webp` **`<= 50KB/file`** (bộ ảnh starter ban đầu `<= 300KB`).
@@ -111,7 +111,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 ## 5. Quan sát Lỗi Không Theo dõi (Zero-Telemetry Local Diagnostics)
 
 Mục `Settings → Diagnostics` cung cấp nút **Xuất Gói Chẩn đoán (`lingo-live-diag-YYYY-MM-DD.json`)**:
-- **Những gì ĐƯỢC ghi**: `appVersion` (`X.Y.Z (<sha>)`), nền tảng (`Web`/`Capacitor Android`/`Capacitor iOS`), User-Agent, `AudioContext.sampleRate`, `isSecureContext`, 50 sự kiện state machine gần nhất chỉ gồm `{ timestamp, fromState, toState, httpStatus, wsCloseCode, errorCodeEnum, estimatedTpm }`.
+- **Những gì ĐƯỢC ghi**: `appVersion` (`X.Y.Z (<sha>)`), nền tảng (`Web`/`Capacitor Android`/`Capacitor iOS`), User-Agent, `AudioContext.sampleRate`, `isSecureContext`, 50 sự kiện state machine gần nhất chỉ gồm `{ timestamp, fromState, toState, httpStatus, wsCloseCode, errorCode, estimatedTpm }` (với `errorCode` là mã `AppError.code` dạng `LL-*`).
 - **Chính sách Cắt lọc Bảo mật (Strict Redaction & Self-Check)**:
   - **Cấm tuyệt đối** ghi raw URL (có thể chứa `?key=` từ WebSocket), stack trace chưa scrub, response body của API (có thể echo `systemInstruction` chứa BYO/Mistake Bank), `apiKey`, `transcript`, và `audioBlobs`.
-  - Trước khi tạo Blob tải xuống, chạy hàm scrubber regex thay thế mọi chuỗi khớp `([?&]key=)[^&\s"']+` và `AIza[0-9A-Za-z\-_]{20,}` bằng `[REDACTED]` kèm assertion xác nhận kết quả sạch 100%.
+  - Trước khi tạo Blob tải xuống, chạy hàm `scrubSecrets()` thay thế mọi chuỗi khớp `([?&](?:key|access_token)=)[^&\s"']+` và `AIza[0-9A-Za-z\-_]{20,}` bằng `[REDACTED]` kèm assertion xác nhận kết quả sạch 100%.

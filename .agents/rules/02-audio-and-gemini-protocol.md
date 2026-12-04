@@ -8,7 +8,7 @@ Governs WebSocket, REST, Web Audio (`AudioWorklet`), and Capacitor native audio 
 - **Required Setup Fields**: Always enable `contextWindowCompression: { slidingWindow: {} }` and `sessionResumption` (`{}` for fresh sessions; `{ handle }` only when resuming). Never send `proactivity: { proactiveAudio: false }`.
 - **Resumption Guard**: Update the stored handle ONLY when `sessionResumptionUpdate.resumable === true && newHandle` is non-empty. Parse `goAway.timeLeft` as a Protobuf Duration string (`"60s"` → ms).
 - **Turn Drain Guard**: Do not transition `AiSpeaking → Listening` on `turnComplete` alone. Wait until `serverTurnComplete && !audioEngine.isPlaying()` (`onPlaybackDrained` + `150ms` echo guard).
-- **Static Images & Exam Locks**: Send TOEIC/HSKK images once via `clientContent` (`IDLE` state only) — NEVER via `realtimeInput.video`. Timed monologue Exam Sim modes lock `automaticActivityDetection.disabled = true` and wait for `ReadingPrompt` (`turnComplete && !isPlaying()`) before starting Prep/Speak timers.
+- **Static Images & Exam Locks**: Send TOEIC/HSKK images once via `clientContent` only when `interactionStatus === 'IDLE'` (after `setupComplete` or `turnComplete && !isPlaying()`) — NEVER via `realtimeInput.video`. Timed monologue Exam Sim modes lock `automaticActivityDetection.disabled = true` and wait for `ReadingPrompt` (`turnComplete && !isPlaying()`) before starting Prep/Speak timers.
 
 ## 2. REST API & Hybrid Multimodal Evaluator
 - Send ALL REST `fetch` requests (`GET /v1beta/models?pageSize=1000`, `POST :generateContent`) with HTTP header `x-goog-api-key` — NEVER `?key=` in the URL query string.
@@ -17,7 +17,7 @@ Governs WebSocket, REST, Web Audio (`AudioWorklet`), and Capacitor native audio 
 
 ## 3. Web Audio (`AudioWorklet`) & Safari iOS Rules
 - Initialize and call `AudioContext.resume()` **synchronously inside the Start button click handler** before awaiting WebSocket open. Listen to `ctx.onstatechange`, `document.visibilitychange`, and `track.onended`.
-- Serve `AudioWorklet` as a static `'self'` script (`/worklets/pcm-processor.js`) with `build.assetsInlineLimit: 0` for the worklet so `script-src 'self'` CSP never blocks it. Do NOT use `SharedArrayBuffer`.
+- Serve `AudioWorklet` as a static `'self'` script (`/worklets/pcm-processor.js` under `public/worklets/` so Vite never inlines it) so `script-src 'self'` CSP never blocks it. Do NOT use `SharedArrayBuffer`.
 - Resample dynamically from `ctx.sampleRate` (`<=16k`, `44.1k`, `48k`, `96k`) to `16kHz` using a `~7.5kHz` low-pass anti-aliasing filter + continuous `fractionalPhase`, clamp `[-1, 1]`, and transfer `Int16Array(1600)` every `100ms`.
 - Track playback nodes in `Set<AudioBufferSourceNode>` with `source.onended` cleanup and `try/catch` inside `flushPlayback()` (`< 50ms` Web / `< 100ms` Native).
 - Never run a parallel `MediaRecorder`. Reset `Active Speaking` hangover (`300ms`) to `0` whenever `!isMicGateOpen() || isPlaying()`.

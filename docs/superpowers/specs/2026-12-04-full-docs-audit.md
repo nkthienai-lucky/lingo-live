@@ -54,3 +54,13 @@ Kho tài liệu của **LingoLive** đã được rà soát chéo đồng thời
 ## 3. Kết luận Mức độ Sẵn sàng (Readiness Verdict)
 
 Sau khi khắc phục đồng bộ **11 lỗi `CRITICAL`** và **13 lỗi `HIGH`** trên, bộ tài liệu thiết kế, đặc tả chính thức (`SPEC-*`), quyết định kiến trúc (`ADR-001..004`) và quy trình vòng đời/CI-CD (`SPEC-OPS-01`) đã đạt độ nhất quán kỹ thuật & sư phạm rất cao — **sẵn sàng để bắt đầu Cột mốc `M0 Technical Verification Spike` hoặc lập kế hoạch triển khai chi tiết `M1`**.
+
+---
+
+## 4. Kiểm toán Lớp Quản trị, State Tracking, Mã lỗi & Playbook (Governance Pass — Subagent `2ef6bbcc`)
+
+- **Kết quả**: **0 `CRITICAL`**, **4 `HIGH`**, **5 `MEDIUM`**, **3 `LOW`** — toàn bộ **12 điểm** đã được vá ngay trong cùng đợt chuẩn hóa:
+  - Phân tách rõ `LL-EVAL-503` (`429`, `SWITCH_KEY`) vs `LL-EVAL-506` (`503/Timeout 30s/Offline`, `RETRY` Text-only Fallback), `LL-DB-601` (`DEGRADED`, rollback version-less thành công) vs `LL-DB-607` (`FATAL`, thiếu core store), `LL-AUTH-102` (auth) vs `LL-NET-207` (`WS 1007/1008` model not found), `LL-DB-602` (`RETRY`), và `LL-CNT-706` (PWA SW error) + `messageKey?` i18n trên `AppError`.
+  - Đồng bộ đường dẫn `src/core/{audio,gemini,scoring,storage}` + `src/adapters/` xuyên suốt `SPEC-OPS-01`, `SPEC-FLOW-01` và `.agents/rules/01`.
+  - Đồng bộ phiên bản bảng `PROJECT_STATE.md` §3 khớp thực tế header các file, bỏ `?key=` khỏi `DOC-07`, sửa regex `access_token=` trong `SPEC-OPS-01`, và làm rõ `interactionStatus === 'IDLE'` + `'self'` CSP trong `.agents/rules/02..03`.
+  - Xác nhận tổng dung lượng `AGENTS.md` + `.agents/rules/*.md` chỉ `~12KB` (dưới xa ngưỡng `24KB/file` và `20K tokens`).

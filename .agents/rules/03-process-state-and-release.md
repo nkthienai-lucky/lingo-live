@@ -22,4 +22,4 @@ Update `docs/PROJECT_STATE.md` in the **same commit/PR** whenever:
 ## 4. Storage, PWA & Deployment Safety
 - **IndexedDB**: Keep optional-field additions schemaless (do not bump `DB_VERSION`). On `DB_VERSION` bumps, run a version-less snapshot before upgrade, handle `onversionchange`/`onblocked`, and catch `VersionError` with a version-less fallback (`LL-DB-601`) for safe Cloudflare rollbacks.
 - **PWA Safety (`BR-31`)**: Never auto-reload while `SessionState !== 'Idle'`. Disable Service Worker in `VITE_TARGET=capacitor` builds and use `@capacitor-community/sqlite` for `M3` native storage.
-- **Cloudflare `_headers`**: Enforce `no-cache, no-store, must-revalidate` on `/sw.js`, `/registerSW.js`, `/index.html`, `/manifest.webmanifest`, and strict CSP locking `connect-src` to `generativelanguage.googleapis.com`.
+- **Cloudflare `_headers`**: Enforce `no-cache, no-store, must-revalidate` on `/sw.js`, `/registerSW.js`, `/index.html`, `/manifest.webmanifest`, and strict CSP locking `connect-src` to `'self'`, `https://generativelanguage.googleapis.com`, and `wss://generativelanguage.googleapis.com`.
