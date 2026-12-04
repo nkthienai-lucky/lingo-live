@@ -71,7 +71,8 @@
 | **FR-15** | **Shadowing Drill** | Đọc câu mẫu bản xứ + thu clip nhại lại của user + đối chiếu âm/thanh điệu/nhịp. | `P1 / M2` | Tách rõ lượt nghe mẫu và lượt ghi nhại để model hội thoại không nhảy cóc sang câu chuyện khác. |
 | **FR-16** | **Advanced Drills (Diary, 4-3-2, Debate)** | Daily Voice Diary (2p), 4-3-2 Fluency (3p→2p→1.5p), Debate phản biện band cao. | `P2 / M3` | Đồng hồ đếm ngược 3 vòng 4-3-2 tự giữ nguyên đề tài và trích góp ý ngắn giữa 2 vòng. |
 | **FR-17** | **Live Interpret (`Translate` model)** | Luyện dịch phản xạ nhanh Việt ↔ Ngôn ngữ đích dùng `Gemini 4 Live Translate` / `TranslationConfig`. | `P2 / M3` | Dùng đúng cấu hình `translationConfig` và quản lý riêng ngưỡng `20K TPM`. |
-| **FR-18** | **Native Mobile & Desktop Packaging** | Đóng gói Capacitor (Android/iOS) với `NativeAudioPlugin` (AEC phần cứng, Bluetooth HFP, Keystore/Keychain) và tùy chọn Tauri v2 Desktop. | `P2 / M3` | Chạy mượt với tai nghe Bluetooth trên Android/iOS; không bị iOS Safari xóa `IndexedDB` sau 7 ngày không mở app. |
+| **FR-18** | **Native Mobile & Desktop Packaging** | Đóng gói Capacitor (Android/iOS) với `LingoAudioPlugin` (AEC phần cứng, Bluetooth HFP, Keystore/Keychain) và tùy chọn Tauri v2 Desktop. | `P2 / M3` | Chạy mượt với tai nghe Bluetooth trên Android/iOS; lưu dữ liệu bền vững trong SQLite. |
+| **FR-19** | **Optional Cloud Sync (Cloudflare D1)** | Đồng bộ tự động metadata học tập (`sessions`, `mistakes`, `phrasebook`, `settings`, `customScenarios`) giữa PC ↔ Điện thoại qua `functions/api/sync.ts` + Cloudflare D1 (`ADR-005`). | `P1 / M1` | Bật/tắt tùy ý (vẫn chạy 100% Local-First nếu tắt hoặc offline); không đồng bộ WAV thô; Live Audio không đi vòng qua server; hỗ trợ E2EE API key bằng Sync Passphrase. |
 
 ---
 

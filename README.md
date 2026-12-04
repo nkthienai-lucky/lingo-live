@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | `STATE-01` | [PROJECT_STATE.md](docs/PROJECT_STATE.md) | **Single Source of Truth**: Trạng thái hiện tại, trạng thái phê duyệt tài liệu, tiến độ `FR-01..18` & các quyết định mở. |
 | `DOC-00` | [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md) | Quy ước phân tầng tài liệu, từ điển thuật ngữ song ngữ, quy ước ID & **Ma trận truy vết `FR ↔ UC ↔ BR ↔ ADR ↔ TC`**. |
-| `DOC-01` | [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 18 yêu cầu chức năng (`FR-01` → `FR-18`) & NFR. |
+| `DOC-01` | [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 19 yêu cầu chức năng (`FR-01` → `FR-19`) & NFR. |
 | `DOC-02` | [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO, Track Mất gốc A0→A1, chuẩn **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **BJT** (và JLPT N5–N1 Topic Speaking). |
 | `DOC-03` | [03-ux-and-wireframes.md](docs/03-ux-and-wireframes.md) | 5 màn hình tối giản, Wireframe Desktop & Mobile, Session State Machine, xử lý tình huống biên & phím tắt. |
 | `DOC-04` | [04-architecture-and-audio-engine.md](docs/04-architecture-and-audio-engine.md) | Kiến trúc Shared Core + Platform Adapters, `AudioWorklet` 16k/24k, Turn-segmented WAV, `BidiGenerateContent`, `TPM Guard`, Hybrid Evaluator. |
@@ -24,16 +24,16 @@
 
 | Mã | Tài liệu | Nội dung chính |
 | :--- | :--- | :--- |
-| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 34 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-34`) và đặc tả 8 Ca sử dụng (`UC-01` → `UC-08`). |
+| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 35 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-35`) và đặc tả 9 Ca sử dụng (`UC-01` → `UC-09`). |
 | `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md) | Công thức chấm điểm chuẩn **IELTS**, **TOEIC 0–200 (Lv 1–8)**, **HSKK**, **TOPIK/BJT**, công thức `Active Speaking`, `WPM/SPM/CPM` & chuẩn nội dung JSON. |
 | `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA `>= 4.5:1`), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 17 components & Accessibility. |
-| `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta` (`x-goog-api-key`), ma trận xử lý lỗi mạng & hợp đồng `LingoAudioPlugin` (Capacitor Swift/Kotlin). |
-| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](docs/specs/error-codes-and-logging-spec.md) | **Mã lỗi & Logging**: Danh mục mã lỗi `LL-<DOMAIN>-<NNN>`, hợp đồng `AppError`, phân cấp Severity & hàm `scrubSecrets()`. |
-| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 40 Test Cases chính thức (`TC-01` → `TC-40`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
+| `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta` (`x-goog-api-key`), `/api/sync`, ma trận lỗi & `LingoAudioPlugin`. |
+| `SPEC-ERR-01` | [error-codes-and-logging-spec.md](docs/specs/error-codes-and-logging-spec.md) | **Mã lỗi & Logging**: Danh mục mã lỗi `LL-<DOMAIN>-<NNN>` (gồm `LL-SYNC-*`), hợp đồng `AppError`, phân cấp Severity & `scrubSecrets()`. |
+| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 42 Test Cases chính thức (`TC-01` → `TC-42`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
 | `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](docs/specs/sdlc-and-cicd-spec.md) | **PLM & CI/CD**: Vòng đời 7 giai đoạn, Git/SemVer/Migration (`VersionError` guard), 5 GitHub Actions blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Redacted Diagnostics. |
 | `SPEC-FLOW-01` | [end-to-end-playbook.md](docs/specs/end-to-end-playbook.md) | **Quy trình Toàn trình**: Chuẩn hóa 8 giai đoạn từ `Research → Spec → Plan → Dev → Review → QA → Deploy → Ops`. |
 
-### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`) & Quy tắc Repo
+### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-005`) & Quy tắc Repo
 
 - **Quy tắc cho Agent & Dev**: [AGENTS.md](AGENTS.md) · [01-architecture-and-coding.md](.agents/rules/01-architecture-and-coding.md) · [02-audio-and-gemini-protocol.md](.agents/rules/02-audio-and-gemini-protocol.md) · [03-process-state-and-release.md](.agents/rules/03-process-state-and-release.md)
 - **Quản trị phát triển**: [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)
@@ -44,6 +44,7 @@
 | `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](docs/adr/ADR-002-audio-engine-and-turn-wav.md) | Bỏ `MediaRecorder` song song; dùng `AudioEngineAdapter` + đóng gói WAV 16kHz theo lượt tại `TurnWavRecorder` (Shared Core). |
 | `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](docs/adr/ADR-003-hybrid-multimodal-evaluation.md) | Live WS + Multimodal REST Evaluator (3–5 clip WAV + fallback `429`) + Static JSON Banks. |
 | `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](docs/adr/ADR-004-lightweight-cjk-phonetics.md) | `pinyin-pro` lazy-load (`zh`), 2KB Hangul JS (`ko`), `{kanji|kana}` nhẹ không nhúng `kuromoji` 17MB (`ja`). |
+| `ADR-005` | [ADR-005-optional-cloud-sync-d1.md](docs/adr/ADR-005-optional-cloud-sync-d1.md) | Đồng bộ đám mây tùy chọn bằng **Cloudflare Pages Functions + D1** (`LWW` JSON delta, không sync WAV, E2EE API key). |
 
 ### 4. Superpowers Phase Specs (`docs/superpowers/specs/`) & Lịch sử Kiểm toán
 

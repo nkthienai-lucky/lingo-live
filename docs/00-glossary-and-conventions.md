@@ -36,15 +36,15 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 
 | Tiền tố / Kiểu | Phạm vi sử dụng | Ví dụ chuẩn |
 | :--- | :--- | :--- |
-| `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) | `FR-01` → `FR-18` |
+| `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) | `FR-01` → `FR-19` |
 | `NFR-xx` | Yêu cầu Phi chức năng | `NFR-01` (Bundle < 180KB), `NFR-02` (Time-to-Speak < 5s) |
-| `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-08` |
-| `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-34` |
+| `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-09` |
+| `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-35` |
 | `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-ERR-01`, `SPEC-QA-01`, `SPEC-OPS-01`, `SPEC-FLOW-01` |
 | `STATE-01` | Tài liệu Trạng thái & Tiến độ Dự án | `docs/PROJECT_STATE.md` |
-| `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503` |
-| `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-004` |
-| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-40` |
+| `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503`, `LL-SYNC-802` |
+| `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-005` |
+| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-42` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |
 | `LanguageCode` | Mã ngôn ngữ chuẩn ISO 639-1 (lowercase) | `'en' \| 'zh' \| 'ja' \| 'ko' \| string` |
 | `TrackId` | Mã Lộ trình học (snake/lowercase) | `'beginner' \| 'everyday' \| 'workplace' \| 'exam' \| 'byo'` |
@@ -97,4 +97,5 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `FR-16` Advanced Drills (Diary/4-3-2/Debate) | `UC-04` | `BR-29` | `ADR-001` | — *(M3)* | `M3` |
 | `FR-17` Live Interpret (`Translate`) | `UC-04` | `BR-30` | `ADR-001` | — *(M3)* | `M3` |
 | `FR-18` Native Mobile & Desktop Apps | `UC-01`, `UC-04`, `UC-08` | `BR-07`, `BR-24` | `ADR-001`, `ADR-002` | — *(M3)* | `M3` |
+| `FR-19` Optional Cloud Sync (Cloudflare D1) | `UC-09` | `BR-35` | `ADR-005` | `TC-41`, `TC-42` | `M1` |
 | `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40` | `M1`–`M3` |

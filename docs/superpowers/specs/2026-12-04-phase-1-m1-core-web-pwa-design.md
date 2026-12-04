@@ -15,9 +15,10 @@
 Xây dựng **bản Web/PWA lõi chạy ngon hàng ngày** trên cả Desktop và Mobile browser (deploy Cloudflare Pages HTTPS), kiểm chứng trọn vẹn vòng lặp sư phạm **Setup → Live Speaking → Self-Playback → Multimodal Debrief → Mistake Injection**.
 
 ### In-Scope (Đợt 1A)
-- **Kiến trúc & Bảo mật (`FR-01`, `FR-14`)**:
+- **Kiến trúc, Bảo mật & Đồng bộ (`FR-01`, `FR-14`, `FR-19`)**:
   - `Multi-Key Vault` bọc `WebCrypto AES-GCM`, khám phá model động `GET /v1beta/models?pageSize=1000` (header `x-goog-api-key`), ô nhập tay `customModelId`, đổi key 1 chạm (`UC-01`, `BR-01..03`).
   - `IndexedDB` (`idb`, 7 stores + `indexes`, `navigator.storage.persist()`), dọn FIFO `audioBlobs` (`> 50MB` hoặc `> 15 phiên`) bảo toàn lịch sử (`BR-25`), `VersionError` fallback mở DB version-less (`LL-DB-601`, `LL-DB-607`), Export/Import JSON (mặc định omit key, mã hóa `PBKDF2-AES-GCM` nếu tick xuất kèm, `BR-22`, `BR-23`).
+  - **Optional Cloud Sync (`FR-19`, `ADR-005`)**: `functions/api/sync.ts` + Cloudflare D1 (`sync_items`) đồng bộ delta metadata `sessions`, `mistakes`, `phrasebook`, `settings`, `customScenarios` (tùy chọn tắt/bật, không đồng bộ WAV, không đi vòng Live Audio, hỗ trợ E2EE API key bằng Sync Passphrase, `UC-09`, `BR-35`).
 - **Voice Engine & Live Protocol (`FR-02`, `FR-03`, `FR-04`)**:
   - `WebAudioEngine` (`AudioEngineAdapter`) + `TurnWavRecorder` ở Shared Core (không dùng `MediaRecorder` song song, `BR-07`), `Active Speaking Minutes` với adaptive noise floor & reset hangover (`BR-12`).
   - `Hands-Free` (`800/1200/2500ms` + Hybrid `audioStreamEnd`), `Push-to-Talk` (`Space`/touch + A11y Tap-to-Toggle, `BR-33`), `Barge-in` `< 50ms`, `setupComplete` gate, `turnComplete && !isPlaying()` drain (`+150ms`), `SilenceNudge > 4.5s` (`BR-14`), `TPM Guard / 65K` đồng bộ `usageMetadata` (`BR-13`), `goAway` + `resumable` handle (`BR-04`).
@@ -39,6 +40,7 @@ Xây dựng **bản Web/PWA lõi chạy ngon hàng ngày** trên cả Desktop v�
 
 ```text
 lingo-live/
+├── functions/api/sync.ts            # (Optional Cloud Sync) Cloudflare Pages Function -> D1 SQLite
 ├── public/
 │   ├── _headers                     # CSP + Cache-Control (SPEC-OPS-01)
 │   ├── worklets/pcm-processor.js    # Static 'self' AudioWorklet (~7.5kHz LPF + 16kHz PCM)
@@ -61,7 +63,7 @@ lingo-live/
 
 ## 3. Tiêu chí Nghiệm thu (`Gate M1` Exit Criteria)
 
-- [ ] Pass 100% Unit/Contract (`Vitest >= 80%` trên `src/core/*` & `src/adapters/*`) và `Playwright` E2E cho **`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40`**.
+- [ ] Pass 100% Unit/Contract (`Vitest >= 80%` trên `src/core/*` & `src/adapters/*`) và `Playwright` E2E cho **`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40..42`**.
 - [ ] Initial Web JS (`<script src>` + `<link rel="modulepreload">` trong `dist/index.html`) **`< 180KB gzipped`** (`pinyin-pro` lazy-load tách chunk riêng); ảnh `.webp` `<= 50KB/file`.
 - [ ] Pass `Real-Device Audio Matrix` trên **Chrome Desktop** (tai nghe & loa ngoài) + **Safari iOS** qua HTTPS Cloudflare Pages Preview/Prod.
 - [ ] Cập nhật trạng thái `M1 = COMPLETED` và `FR` tương ứng thành `DONE` trong `docs/PROJECT_STATE.md`.

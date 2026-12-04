@@ -124,6 +124,14 @@ Client duyệt tất cả các phần trong mỗi sự kiện JSON:
   - Thuật toán chọn clip: `1 <= clips.length <= 5` với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5.5 MB` (vd bài nói kéo dài > 130s), tự động cắt giữ cửa sổ đầu/giữa/cuối trong ngân sách `5.5 MB` thay vì fail toàn batch.
   - `generationConfig.responseMimeType`: `"application/json"` + `responseSchema` chuẩn theo `DOC-05`.
 
+### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — Cloudflare Pages Function + D1)
+- **URL**: `POST /api/sync` (same-origin, khớp sẵn `connect-src 'self'` CSP), **Timeout**: `10,000ms`.
+- **Headers**: `Authorization: Bearer <SYNC_TOKEN>`, `Content-Type: application/json`.
+- **Request Body (`SyncDeltaRequest`)**: `{ sinceUpdatedAt: number, upserts: SyncEntityEnvelope[] }` (xem chi tiết schema tại `DOC-05`).
+- **Response (`200 OK`, `SyncDeltaResponse`)**: `{ serverTime: number, changes: SyncEntityEnvelope[], appliedCount: number }`.
+- **Xử lý lỗi**: `401 Unauthorized` → `LL-SYNC-801` (dừng auto-sync, yêu cầu nhập lại token); `500/Network/Timeout` → `LL-SYNC-802` (`DEGRADED`, tiếp tục Local-First không mất dữ liệu).
+- **Bảo mật**: Server xác thực `Authorization` bằng `crypto.subtle.timingSafeEqual` (so sánh hằng thời gian trên HMAC/digest) và từ chối mọi payload chứa trường nhị phân audio.
+
 ---
 
 ## 3. Ma trận Xử lý Lỗi Mạng & Giao thức (Error Handling Matrix)

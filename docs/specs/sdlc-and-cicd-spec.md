@@ -67,7 +67,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
   6. **Security & Secret Scan**: `npm audit --omit=dev --audit-level=high` (runtime deps) và `gitleaks` (`fetch-depth: 0`, kèm `.gitleaks.toml` chỉ allowlist mock key `AIzaSyTEST_MOCK_KEY_*`).
 
 ### Workflow 2: `deploy-web.yml` — Triển khai Web / PWA lên Cloudflare Pages
-- **Trigger**: Gọi dạng reusable `workflow_call` (`needs: [ci]`) trong cùng workflow để tránh lỗi `workflow_run` checkout nhầm nhánh; **chặn chạy với PR từ fork** (`github.event.pull_request.head.repo.full_name == github.repository`).
+- **Trigger**: Gọi dạng reusable `workflow_call` (`needs: [ci]`) trong cùng workflow để tránh lỗi `workflow_run` checkout nhầm nhánh; **chặn chạy với PR từ fork** (`github.event.pull_request.head.repo.full_name == github.repository`). Nếu cấu hình `D1_DATABASE_ID` ở Secrets/Vars (tùy chọn Cloud Sync `ADR-005`), chạy thêm `npx wrangler d1 migrations apply --remote` trước bước deploy Production.
 - **Cấu hình Security & Cache Headers (`public/_headers`) bắt buộc**:
   - Xuất `AudioWorklet` thành file tĩnh trên origin (vd `public/worklets/pcm-processor.js`, không inline `data:`/`blob:`) và dùng `injectRegister: 'script'` cho `vite-plugin-pwa`; không dùng `SharedArrayBuffer` (nên không bật `COEP: require-corp`).
   - **CSP Header**: `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
@@ -114,4 +114,4 @@ Mục `Settings → Diagnostics` cung cấp nút **Xuất Gói Chẩn đoán (`l
 - **Những gì ĐƯỢC ghi**: `appVersion` (`X.Y.Z (<sha>)`), nền tảng (`Web`/`Capacitor Android`/`Capacitor iOS`), User-Agent, `AudioContext.sampleRate`, `isSecureContext`, 50 sự kiện state machine gần nhất chỉ gồm `{ timestamp, fromState, toState, httpStatus, wsCloseCode, errorCode, estimatedTpm }` (với `errorCode` là mã `AppError.code` dạng `LL-*`).
 - **Chính sách Cắt lọc Bảo mật (Strict Redaction & Self-Check)**:
   - **Cấm tuyệt đối** ghi raw URL (có thể chứa `?key=` từ WebSocket), stack trace chưa scrub, response body của API (có thể echo `systemInstruction` chứa BYO/Mistake Bank), `apiKey`, `transcript`, và `audioBlobs`.
-  - Trước khi tạo Blob tải xuống, chạy hàm `scrubSecrets()` thay thế mọi chuỗi khớp `([?&](?:key|access_token)=)[^&\s"']+` và `AIza[0-9A-Za-z\-_]{20,}` bằng `[REDACTED]` kèm assertion xác nhận kết quả sạch 100%.
+  - Trước khi tạo Blob tải xuống, chạy hàm `scrubSecrets()` thay thế mọi chuỗi khớp `([?&](?:key|access_token)=)[^&\s"']+`, `(Bearer\s+)[A-Za-z0-9\-._~+/]+=*` và `AIza[0-9A-Za-z\-_]{20,}` bằng `[REDACTED]` kèm assertion xác nhận kết quả sạch 100%.

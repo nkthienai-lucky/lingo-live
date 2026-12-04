@@ -77,7 +77,9 @@
 | **TC-37** | Quick Placement 3 phút 4 nấc *(M2)* | Chạy `UC-02` và im lặng ở nấc 1–2 | Gán đúng trình độ đầu vào (`A0` khi im lặng, hoặc `A1..B1+` theo Evaluator). | `UC-02` |
 | **TC-38** | Chế độ `Coach` sửa câu từng lượt | Nói 1 câu sai ngữ pháp ở `Coach` | `systemInstruction` ép sửa tối đa 1–2 lỗi và mời nói lại câu vừa sửa. | `FR-05`, `BR-32` |
 | **TC-39** | BYO Happy-path & Fallback `429` *(M2)* | Tạo kịch bản 1 dòng khi REST bình thường và khi `429` | Sinh `ScenarioPack` khi OK; fallback vào nói trực tiếp bằng prompt gốc khi `429`. | `FR-13` |
-| **TC-40** | Diagnostic Redaction & `VersionError` Fallback | Xuất file chẩn đoán sau lỗi WS có `?key=AIza...`; mở DB cũ hơn version đĩa | File chẩn đoán `[REDACTED]` 100% key/transcript/body; DB mở version-less không crash khi rollback. | `SPEC-OPS-01` |
+| **TC-40** | Diagnostic Redaction & `VersionError` Fallback | Xuất file chẩn đoán sau lỗi WS có `?key=AIza...`; mở DB cũ hơn version đĩa | File chẩn đoán `[REDACTED]` 100% key/token/transcript/body; DB mở version-less không crash khi rollback. | `SPEC-OPS-01` |
+| **TC-41** | Cloud Sync Delta Push/Pull & LWW (`D1`) | Device A hoàn thành 1 buổi nói + sửa 1 phrase → `POST /api/sync` → Device B pull | D1 nhận delta text (không có WAV blob), Device B nhận bản mới theo `updatedAt`; E2EE key giải mã đúng với passphrase. | `FR-19`, `BR-35` |
+| **TC-42** | Cloud Sync Offline/401 Graceful Degrade | Mock `/api/sync` trả `500`/offline và `401` | `500`/offline phát `LL-SYNC-802` nhưng vẫn học & lưu local bình thường; `401` phát `LL-SYNC-801` dừng auto-sync; `SYNC_TOKEN` không rò vào Backup/Diagnostics. | `FR-19`, `SPEC-ERR-01` |
 
 ---
 
@@ -94,6 +96,6 @@
 ## 4. Tiêu chí Nghiệm thu Cột mốc (Go / No-Go Release Gates)
 
 - **Gate M0 (Spike)**: Kết nối được Live model thực tế của user + nghe nói 2 chiều trên Desktop & iOS Safari + đo latency REST Evaluator.
-- **Gate M1 (Phase 1A Web/PWA)**: Pass 100% Unit/E2E cho phạm vi M1 (**`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40`**), Bundle `< 180KB gzipped`, pass Real-Device Audio Matrix trên Desktop + iOS Safari.
-- **Gate M2 (Full 4-Lang & Exam)**: Pass toàn bộ **`TC-01..TC-40`** và validator JSON `ScenarioPack`/`ExamPack`.
+- **Gate M1 (Phase 1A Web/PWA)**: Pass 100% Unit/E2E cho phạm vi M1 (**`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40..42`**), Bundle `< 180KB gzipped`, pass Real-Device Audio Matrix trên Desktop + iOS Safari.
+- **Gate M2 (Full 4-Lang & Exam)**: Pass toàn bộ **`TC-01..TC-42`** và validator JSON `ScenarioPack`/`ExamPack`.
 - **Gate M3 (Native Mobile & Advanced)**: APK `< 12MB`, pass Bluetooth HFP + Call Interruption + Store Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules).

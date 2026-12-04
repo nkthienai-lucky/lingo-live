@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Danh mục Quy tắc Nghiệp vụ Bất biến (34 Business Rules: `BR-01` → `BR-34`)
+## 1. Danh mục Quy tắc Nghiệp vụ Bất biến (35 Business Rules: `BR-01` → `BR-35`)
 
 | Mã | Quy tắc Nghiệp vụ | Lý do / Kiểm chứng |
 | :--- | :--- | :--- |
@@ -48,10 +48,11 @@
 | **BR-32** | Ở chế độ `Coach`, sau mỗi lượt user nói AI chỉ góp ý tối đa 1–2 lỗi cốt lõi, đọc mẫu câu sửa và mời user nói lại câu đó trước khi chuyển ý. | Chống "ảo giác trôi chảy" mà không làm ngợp người học. |
 | **BR-33** | Chế độ `Push-to-Talk` luôn đặt `automaticActivityDetection.disabled = true`, phát `activityStart` khi nhấn giữ (hoặc chạm bật ở A11y Toggle) và `activityEnd` khi thả/tắt; chế độ `Slow Mode` chỉnh `playbackRate` (`0.85x / 1.0x`) ổn định ở Audio Playback. | Kiểm soát chính xác lượt nói và tốc độ nghe A0. |
 | **BR-34** | Người dùng có thể chạm bất kỳ từ/cụm nào trên Transcript để tra nghĩa (ưu tiên từ vựng bài trước, thiếu mới gọi REST) và lưu vào `Phrasebook` (`IndexedDB`). | Gắn kết trực tiếp thực hành nói với tích lũy từ vựng. |
+| **BR-35** | Cloud Sync (`POST /api/sync` + Cloudflare D1) luôn là **tùy chọn Local-First**: app phải chạy bình thường khi tắt Sync hoặc offline (`LL-SYNC-802`); chỉ đồng bộ JSON metadata (`LWW + deletedAt`), **không** upload `audioBlobs` WAV, **không** route Live Audio qua Cloudflare, và **bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn đồng bộ API key. | Giữ độ trễ audio tối thiểu, chi phí D1 gần 0 và bảo vệ key. |
 
 ---
 
-## 2. Đặc tả Ca sử dụng Chi tiết (Use Cases `UC-01` → `UC-08`)
+## 2. Đặc tả Ca sử dụng Chi tiết (Use Cases `UC-01` → `UC-09`)
 
 ### `UC-01`: Onboarding, Quản lý Multi-Key & Khám phá Model
 - **Tác nhân**: Người dùng.
@@ -99,3 +100,16 @@
 ### `UC-08`: Quản lý Dữ liệu Cục bộ, Dọn FIFO, `VersionError` & Sao lưu JSON
 - **Luồng chính**: Tự dọn `audioBlobs` FIFO trong transaction khi `> 50MB` hoặc `> 15 phiên` (bảo toàn lịch sử); xử lý `VersionError` fallback mở DB version-less khi rollback Web; Export `BackupExportPayload` mặc định omit raw keys (hoặc mã hóa `PBKDF2 + AES-GCM` nếu user chọn xuất kèm key); Import validate bằng `zod` và check `schemaVersion`.
 - **Quy tắc liên kết**: `BR-22`, `BR-23`, `BR-25`.
+
+### `UC-09`: Bật & Đồng bộ Dữ liệu Đa thiết bị (`Cloudflare D1 Sync` — Tùy chọn)
+- **Tác nhân**: Người dùng sử dụng cả PC và Điện thoại (hoặc muốn chống mất dữ liệu iOS Safari 7 ngày).
+- **Tiền điều kiện**: Đã triển khai `functions/api/sync.ts` gắn Cloudflare D1 và secret `SYNC_TOKEN` trên Cloudflare Pages.
+- **Luồng chính**:
+  1. Tại `Settings → Cloud Sync`, người dùng bật Sync và nhập `SYNC_TOKEN` (cùng Sync Passphrase nếu muốn đồng bộ luôn `encryptedKeyVault`).
+  2. Khi mở app hoặc kết thúc buổi học (`Debrief`), `CloudSyncAdapter` gửi `POST /api/sync` (`sinceUpdatedAt` + thay đổi local `upserts[]`).
+  3. Server đối chiếu `SYNC_TOKEN` hằng thời gian, hợp nhất vào bảng `sync_items` theo `updatedAt` (Last-Write-Wins) và trả về `changes[]` mới hơn từ thiết bị khác.
+  4. Client hợp nhất `changes[]` vào `IndexedDB` / `SQLite` cục bộ và cập nhật `lastSyncedAt`.
+- **Luồng ngoại lệ**:
+  - `E1 (401 SYNC_TOKEN sai)`: Báo `LL-SYNC-801`, tạm dừng auto-sync nhưng vẫn cho dùng app offline/local bình thường.
+  - `E2 (Offline / 500)`: Báo nhẹ `LL-SYNC-802` (`DEGRADED`), xếp hàng thay đổi local để sync ở lần kế tiếp.
+- **Quy tắc liên kết**: `BR-35`.

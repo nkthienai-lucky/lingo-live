@@ -211,6 +211,40 @@ export interface BackupExportPayload {
 }
 ```
 
+### Schema Đồng bộ Cloud Tùy chọn (`Cloudflare D1` & Delta API — `ADR-005`)
+```sql
+-- Bảng duy nhất trong Cloudflare D1 SQLite (KHÔNG lưu audioBlobs WAV)
+CREATE TABLE IF NOT EXISTS sync_items (
+  entity_type TEXT NOT NULL,   -- 'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios' | 'encryptedKeyVault'
+  entity_id   TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  deleted_at  INTEGER,         -- Soft-delete tombstone để đồng bộ xóa giữa nhiều máy
+  PRIMARY KEY (entity_type, entity_id)
+);
+CREATE INDEX IF NOT EXISTS idx_sync_updated_at ON sync_items(updated_at);
+```
+```typescript
+export interface SyncEntityEnvelope {
+  entityType: 'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios' | 'encryptedKeyVault';
+  entityId: string;
+  payloadJson: string;          // JSON string (E2EE PBKDF2-AES-GCM nếu là 'encryptedKeyVault')
+  updatedAt: number;
+  deletedAt?: number | null;
+}
+
+export interface SyncDeltaRequest {
+  sinceUpdatedAt: number;       // Mốc đồng bộ cuối cùng trên thiết bị này (0 cho lần đầu)
+  upserts: SyncEntityEnvelope[];
+}
+
+export interface SyncDeltaResponse {
+  serverTime: number;
+  changes: SyncEntityEnvelope[]; // Các bản ghi mới hơn `sinceUpdatedAt` từ thiết bị khác
+  appliedCount: number;
+}
+```
+
 ---
 
 ## 2. Schema Gói Kịch bản & Đề thi (`ScenarioPack` & `ExamPack`)

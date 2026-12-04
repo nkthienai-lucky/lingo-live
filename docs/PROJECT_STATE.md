@@ -58,6 +58,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](adr/ADR-002-audio-engine-and-turn-wav.md) | `v1.1` | `DRAFT` | `TurnWavRecorder` + `AudioEngineAdapter` |
 | `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](adr/ADR-003-hybrid-multimodal-evaluation.md) | `v1.1` | `DRAFT` | Hybrid Multimodal Evaluator (`<= 5.5MB`) |
 | `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](adr/ADR-004-lightweight-cjk-phonetics.md) | `v1.0` | `DRAFT` | Chiến lược CJK siêu nhẹ |
+| `ADR-005` | [ADR-005-optional-cloud-sync-d1.md](adr/ADR-005-optional-cloud-sync-d1.md) | `v1.0` | `DRAFT` | Optional Cloud Sync (Cloudflare D1) |
 | `SPEC-MASTER` | [2026-12-04-lingo-live-design.md](superpowers/specs/2026-12-04-lingo-live-design.md) | `v2.0` | `DRAFT` | Master Superpowers Spec Index theo 4 Phase |
 | `SPEC-P0-M0` | [2026-12-04-phase-0-m0-technical-spike-design.md](superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) | `v1.0` | `DRAFT` | Phase 0 Spike kiểm chứng WS, Audio & Eval |
 | `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.0` | `DRAFT` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, Core) |
@@ -74,7 +75,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | :--- | :--- | :--- | :--- |
 | `M0` | Technical Verification Spike | `NOT_STARTED` | Xác minh WS Live key thật + `AudioWorklet` iOS/PC + Evaluator JSON |
 | `M1` | Phase 1A Core Vertical Slice (Web/PWA) | `NOT_STARTED` | Pass `Gate M1` + Bundle `< 180KB` + Deploy Cloudflare Pages |
-| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `NOT_STARTED` | Pass toàn bộ `TC-01..40` + JSON Pack validator |
+| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `NOT_STARTED` | Pass toàn bộ `TC-01..42` + JSON Pack validator |
 | `M3` | Native Mobile (Capacitor) & Advanced Modes | `NOT_STARTED` | APK `< 12MB` + Hardware AEC Bluetooth + Store Compliance |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
@@ -98,6 +99,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`) | `M3` | `PLANNED` | `TBD (M3)` |
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `PLANNED` | `TBD (M3)` |
 | `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TBD (M3)` |
+| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` | `SPEC_READY` | `TC-41, TC-42` |
 
 ---
 

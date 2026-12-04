@@ -21,6 +21,7 @@ Mọi ngoại lệ trong toàn hệ thống (Web, Capacitor Mobile, Desktop) **b
   - `EVAL` (`500–599`): Hybrid Multimodal Evaluator, cắt ngân sách `5.5MB`, JSON Schema parse, fallback `429`/`503`/`Timeout 30s`/`Offline`.
   - `DB` (`600–699`): `IndexedDB`, `VersionError`, `onblocked`, `QuotaExceededError`, FIFO cleanup, Backup JSON, SQLite (`M3`).
   - `CNT` (`700–799`): Tải/kiểm định `ScenarioPack`/`ExamPack`, tài nguyên đề thi, `BYO Content`, `{kanji|kana}`, PWA SW registration.
+  - `SYNC` (`800–899`): Đồng bộ tùy chọn Cloudflare Pages Functions + D1 (`ADR-005`).
 
 ---
 
@@ -140,6 +141,14 @@ export interface AppError {
 
 *(Ghi chú về `BR-31`: Việc hoãn thông báo cập nhật PWA khi `SessionState !== 'Idle'` là cơ chế state guard bình thường của `PwaUpdateBanner`, không phải lỗi nên không phát sinh `AppError`.)*
 
+### 3.8. `SYNC` — Đồng bộ Đám mây Tùy chọn (`LL-SYNC-8xx`)
+| Mã | Severity | Retry | Nguyên nhân gốc | `recoveryAction` |
+| :--- | :--- | :--- | :--- | :--- |
+| `LL-SYNC-801` | `RECOVERABLE` | `false` | `SYNC_TOKEN` sai hoặc bị thu hồi (`POST /api/sync` trả `401`) | `RETRY` |
+| `LL-SYNC-802` | `DEGRADED` | `true` | Mất mạng / timeout `10s` / lỗi D1 `500` → giữ hoạt động 100% Local-First | `RETRY` |
+| `LL-SYNC-803` | `INFO` | `false` | Phát hiện xung đột timestamp giữa 2 thiết bị, đã tự hợp nhất theo `LWW` | `NONE` |
+| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 | `RETRY` |
+
 ---
 
 ## 4. Quy chuẩn Logging & Cắt lọc Bảo mật (`scrubSecrets`)
@@ -149,5 +158,6 @@ export interface AppError {
    - `Production`: Tắt hoàn toàn `DEBUG`; chỉ ghi `ERROR`, `WARN`, `INFO` vào **Circular Ring Log trong RAM (tối đa 50 sự kiện gần nhất)** phục vụ xuất `lingo-live-diag-*.json`.
 2. **Hàm Cắt lọc Bắt buộc (`scrubSecrets`)**:
    - Thay thế `([?&](?:key|access_token)=)[^&\s"']+` → `$1[REDACTED]`.
+   - Thay thế `(Bearer\s+)[A-Za-z0-9\-._~+/]+=*` → `$1[REDACTED_TOKEN]`.
    - Thay thế `AIza[0-9A-Za-z\-_]{20,}` → `[REDACTED_API_KEY]`.
-   - **Cấm tuyệt đối** ghi vào `safeContext` hoặc Diagnostic JSON: `apiKey`, raw URL, `stack` chưa scrub, API response body, nội dung `transcript`, `mistakes`, `phrasebook`, hay `audioBlobs`.
+   - **Cấm tuyệt đối** ghi vào `safeContext` hoặc Diagnostic JSON: `apiKey`, `SYNC_TOKEN`, `Sync Passphrase`, raw URL, `stack` chưa scrub, API response body, nội dung `transcript`, `mistakes`, `phrasebook`, hay `audioBlobs`.

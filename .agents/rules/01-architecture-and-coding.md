@@ -11,8 +11,9 @@ src/ui/  ──>  src/state/  ──>  src/core/  ──>  src/adapters/
 - `TurnWavRecorder`, `TpmGuard`, scoring formulas (`IELTS`, `TOEIC`, `HSKK`, `TOPIK`, `BJT`, `WPM/SPM/CPM`), and `pcmChunksToWavBlob()` live in `src/core/` and are 100% platform-agnostic.
 
 ## 2. Error Handling & Logging Discipline
-- Every caught or thrown domain error MUST map to a standardized `AppError` with a code from `SPEC-ERR-01` (`LL-AUTH-*`, `LL-NET-*`, `LL-AUD-*`, `LL-LIVE-*`, `LL-EVAL-*`, `LL-DB-*`, `LL-CNT-*`). Never surface raw unmapped `Error.message` strings as the primary error contract.
-- Never pass `apiKey`, `?key=`, `?access_token=`, raw transcripts, or API response bodies into `safeContext`, `console.*`, or diagnostic logs. Always pass log entries through `scrubSecrets()`.
+- Every caught or thrown domain error MUST map to a standardized `AppError` with a code from `SPEC-ERR-01` (`LL-AUTH-*`, `LL-NET-*`, `LL-AUD-*`, `LL-LIVE-*`, `LL-EVAL-*`, `LL-DB-*`, `LL-CNT-*`, `LL-SYNC-*`). Never surface raw unmapped `Error.message` strings as the primary error contract.
+- Never pass `apiKey`, `SYNC_TOKEN`, `?key=`, `?access_token=`, `Bearer`, raw transcripts, or API response bodies into `safeContext`, `console.*`, or diagnostic logs. Always pass log entries through `scrubSecrets()`.
+- Keep optional Cloud Sync (`functions/api/sync.ts` + Cloudflare D1) strictly delta-JSON and local-first (`BR-35`): never route Live Audio through Cloudflare or store WAV blobs in D1.
 - Disable `DEBUG` logs in production builds; keep an in-memory circular ring buffer (max 50 events) for `lingo-live-diag-*.json`.
 
 ## 3. Bundle, CJK & Security Hygiene

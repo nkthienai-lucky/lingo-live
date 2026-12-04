@@ -6,7 +6,7 @@
 | **Phiên bản** | `v1.1` *(Đã đồng bộ sau `AUDIT-01`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [ADR-002](adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) |
+| **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [ADR-002](adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) · [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md) |
 
 Tài liệu này mô tả chi tiết kiến trúc phần mềm **Shared Core + Platform Adapters**, cho phép **100% logic nghiệp vụ, giao thức Gemini Live, quản lý dữ liệu và UI** chạy chung trên **Web/PWA**, **Mobile App (Android/iOS)** và **Desktop (Tauri)** mà vẫn giữ độ trễ âm thanh tối thiểu và dung lượng cực nhẹ.
 
@@ -35,15 +35,19 @@ flowchart TB
     end
 
     subgraph WebImpl["Web / PWA Implementation"]
-        WA["WebAudioEngine (AudioWorklet 16k/24k + Turn WAV)"]
+        WA["WebAudioEngine (AudioWorklet 16k/24k)"]
         WKey["IndexedDB / WebCrypto"]
-        WDb["IndexedDB (idb / Dexie)"]
+        WDb["IndexedDB (idb)"]
+    end
+
+    subgraph CloudSync["Optional Cloud Sync (ADR-005 — Zero Audio)"]
+        SyncFn["Cloudflare Pages Function (/api/sync) -> D1 SQLite"]
     end
 
     subgraph NativeImpl["Capacitor Mobile / Tauri Desktop"]
-        NA["NativeAudioPlugin (AVAudioSession / AudioRecord + Hardware AEC)"]
+        NA["LingoAudioPlugin (AVAudioSession / AudioRecord + Hardware AEC)"]
         NKey["iOS Keychain / Android Keystore"]
-        NDb["IndexedDB / SQLite Native"]
+        NDb["SQLite Native (@capacitor-community/sqlite)"]
     end
 
     UI --> Core
@@ -54,7 +58,10 @@ flowchart TB
     KeyIf --> NKey
     DbIf --> WDb
     DbIf --> NDb
+    WDb -. "Delta JSON Sync" .-> SyncFn
+    NDb -. "Delta JSON Sync" .-> SyncFn
 ```
+*(Ghi chú: Luồng Live Audio WebSocket và REST Evaluator luôn nối **trực tiếp từ thiết bị → Google Gemini API**, không đi qua Cloudflare Functions để giữ độ trễ thấp nhất — xem [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md).)*
 
 ---
 

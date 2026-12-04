@@ -52,10 +52,13 @@ Chọn **Phương án 1**:
 
 ## 3. Chiến lược Triển khai Đa Nền tảng (Deployment Playbook)
 
-### 3.1. Web & PWA (Deploy trước tiên — dùng chung PC & Mobile)
-- **Nền tảng**: **Cloudflare Pages** (Free tier: băng thông không giới hạn, HTTPS tự động bắt buộc cho `getUserMedia` / `AudioWorklet`, CDN toàn cầu cực nhanh tại Việt Nam). *Thay thế tương đương*: Vercel, GitHub Pages, hoặc Nginx tĩnh tự host.
+### 3.1. Web & PWA + Optional Cloud Sync (100% Cloud, không cần bật PC)
+- **Nền tảng**: **Cloudflare Pages** (Free tier: băng thông không giới hạn, HTTPS tự động bắt buộc cho `getUserMedia` / `AudioWorklet`, CDN toàn cầu cực nhanh tại Việt Nam). Nối trực tiếp repo GitHub → tự động build & deploy mỗi khi push, chạy 24/7 không cần bật máy tính.
 - **PWA Offline Shell**: `vite-plugin-pwa` (Workbox) cache toàn bộ JS/CSS, bộ ảnh WebP đề thi (< 300KB) và Static JSON Banks (`ScenarioPack`, `ExamPack`) để mở app ngay cả khi mạng yếu.
-- **Cảnh báo ITP của iOS Safari**: Trên trình duyệt Safari iOS thuần, Apple có thể dọn `IndexedDB` nếu không mở trang web trong 7 ngày. Khắc phục bằng 3 lớp: (1) gọi `navigator.storage.persist()` & nhắc user **Add to Home Screen (PWA)**, (2) nút **Export JSON** 1 chạm, và (3) ở bản **Capacitor Native (M3)** sử dụng `@capacitor-community/sqlite` thay vì tin vào `IndexedDB` của `WKWebView` (vẫn có thể bị iOS dọn khi máy đầy bộ nhớ).
+- **Optional Cloud Sync (`Cloudflare Pages Functions + D1`, [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md))**:
+  - Thêm `functions/api/sync.ts` (~100 dòng) + binding `DB` tới **Cloudflare D1** (`5GB`, `5M reads/ngày` miễn phí, không bao giờ tự pause) và secret `SYNC_TOKEN`.
+  - Đồng bộ ngầm metadata text (`sessions`, `mistakes`, `phrasebook`, `settings`, `customScenarios`) giữa PC và điện thoại; không route Live Audio qua Cloudflare và không đẩy WAV lên D1.
+- **Cảnh báo ITP của iOS Safari**: Trên trình duyệt Safari iOS thuần, Apple có thể dọn `IndexedDB` nếu không mở trang web trong 7 ngày. Khắc phục bằng 4 lớp: (1) bật **Cloud Sync (D1)** để không bao giờ mất lịch sử, (2) gọi `navigator.storage.persist()` & nhắc **Add to Home Screen (PWA)**, (3) nút **Export JSON** 1 chạm, và (4) ở bản **Capacitor Native (M3)** sử dụng `@capacitor-community/sqlite`.
 
 ### 3.2. Android App (Capacitor — Build với `VITE_TARGET=capacitor`, tắt PWA Service Worker)
 - Khởi tạo `npx cap add android` từ chính `dist/` đã build.
