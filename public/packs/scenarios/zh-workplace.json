@@ -1,0 +1,136 @@
+[
+  {
+    "id": "zh-workplace-project-sync",
+    "language": "zh",
+    "track": "workplace",
+    "minBand": "HSK 3",
+    "maxBand": "HSK 5",
+    "titleVi": "Họp đồng bộ tiến độ dự án với đội ngũ Trung Quốc",
+    "aiPersona": "Organized Chinese Project Manager reviewing sprint deliverables",
+    "openingPrompt": "大家早上好，我们快速过一下这周的项目进度。你负责的那部分目前进展怎么样？",
+    "objectiveChecklist": [
+      "Report current module progress percentage and status",
+      "Clarify one cross-team dependency",
+      "Confirm testing and delivery timeline"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "项目进度",
+        "phonetics": "xiàngmù jìndù",
+        "meaningVi": "tiến độ dự án",
+        "example": "目前整体项目进度基本按计划推进。"
+      },
+      {
+        "phrase": "联调测试",
+        "phonetics": "liántiáo cèshì",
+        "meaningVi": "kiểm thử tích hợp liên hệ thống",
+        "example": "接口开发完了，明天可以开始联调测试。"
+      },
+      {
+        "phrase": "按时上线",
+        "phonetics": "ànshí shàngxiàn",
+        "meaningVi": "ra mắt / go-live đúng hạn",
+        "example": "只要测试顺利，周五就能按时上线。"
+      },
+      {
+        "phrase": "对接人",
+        "phonetics": "duìjiērén",
+        "meaningVi": "người đầu mối phối hợp",
+        "example": "请问数据团队这边的对接人是谁？"
+      },
+      {
+        "phrase": "风险点",
+        "phonetics": "fēngxiǎndiǎn",
+        "meaningVi": "điểm rủi ro cần lưu ý",
+        "example": "目前唯一需要注意的是性能风险点。"
+      },
+      {
+        "phrase": "同步一下",
+        "phonetics": "tóngbù yíxià",
+        "meaningVi": "cập nhật / đồng bộ thông tin nhanh",
+        "example": "会后我把最新文档同步给大家。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "我这边[模块]已经完成了[百分比]，目前正在做[工作]。",
+        "phonetics": "Wǒ zhèbiān ... yǐjīng wánchéng le ..., mùqián zhèngzài zuò ...",
+        "hintVi": "Báo cáo phần việc đã hoàn thành và việc đang làm"
+      },
+      {
+        "pattern": "需要[团队/同事]配合提供[资料/接口]，这样才能按时上线。",
+        "phonetics": "Xūyào ... pèihé tígōng ..., zhèyàng cáinéng ànshí shàngxiàn.",
+        "hintVi": "Nêu điểm cần phối hợp liên phòng ban"
+      }
+    ],
+    "staticHints": [
+      "Dùng 目前 (hiện tại) và 预计 (dự kiến) để báo cáo mốc thời gian rõ ràng.",
+      "Từ khóa họp công sở hay dùng: 推进 (đẩy tiến độ), 确认 (xác nhận), 反馈 (phản hồi).",
+      "Nếu chưa chắc chắn, dùng 先评估一下 (đánh giá trước đã) thay vì hứa cứng."
+    ]
+  },
+  {
+    "id": "zh-workplace-client-meeting",
+    "language": "zh",
+    "track": "workplace",
+    "minBand": "HSK 3",
+    "maxBand": "HSK 5",
+    "titleVi": "Tiếp đón đối tác & thống nhất lịch trình họp",
+    "aiPersona": "Polite senior business partner visiting your office for quarterly review",
+    "openingPrompt": "您好！很高兴终于见到您。今天上午的会议安排大概是怎样的？",
+    "objectiveChecklist": [
+      "Welcome the partner and offer refreshments",
+      "Walk through the morning meeting agenda",
+      "Confirm follow-up action items before lunch"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "久仰大名",
+        "phonetics": "jiǔyǎng dàmíng",
+        "meaningVi": "rất hân hạnh được gặp (nghe danh đã lâu)",
+        "example": "王总您好，久仰大名，欢迎来我们公司！"
+      },
+      {
+        "phrase": "会议议程",
+        "phonetics": "huìyì yìchéng",
+        "meaningVi": "chương trình / lịch trình cuộc họp",
+        "example": "我先简单介绍一下今天的会议议程。"
+      },
+      {
+        "phrase": "合作方案",
+        "phonetics": "hézuò fāng'àn",
+        "meaningVi": "phương án hợp tác",
+        "example": "十点钟我们重点讨论下季度的合作方案。"
+      },
+      {
+        "phrase": "茶歇",
+        "phonetics": "cháxiē",
+        "meaningVi": "giải lao giữa giờ (tea break)",
+        "example": "中间十点半有十五分钟茶歇。"
+      },
+      {
+        "phrase": "落实细节",
+        "phonetics": "luòshí xìjié",
+        "meaningVi": "chốt cụ thể các chi tiết thực hiện",
+        "example": "下午我们一起把合同细节落实一下。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "欢迎来到我们公司，请问您想喝茶还是喝咖啡？",
+        "phonetics": "Huānyíng láidào wǒmen gōngsī, qǐngwèn nín xiǎng hē chá háishi hē kāfēi?",
+        "hintVi": "Lời chào đón lịch sự dùng kính ngữ 您 (nín)"
+      },
+      {
+        "pattern": "今天上午我们先看[议题一]，然后重点讨论[议题二]。",
+        "phonetics": "Jīntiān shàngwǔ wǒmen xiān kàn ..., ránhòu zhòngdiǎn tǎolùn ...",
+        "hintVi": "Giới thiệu trình tự các nội dung họp"
+      }
+    ],
+    "staticHints": [
+      "Luôn dùng 您 (nín) thay cho 你 (nǐ) khi nói chuyện với khách hàng hoặc cấp trên.",
+      "Gọi đối tác bằng Họ + Chức danh/总 (vd: 王总, 李经理) để thể hiện sự tôn trọng.",
+      "Kết thúc phần trao đổi bằng việc tóm tắt 1–2 đầu việc cần chốt tiếp theo."
+    ]
+  }
+]

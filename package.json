@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
+    "validate:packs": "node scripts/validate-packs.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

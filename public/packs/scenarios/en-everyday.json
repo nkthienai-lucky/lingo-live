@@ -1,0 +1,136 @@
+[
+  {
+    "id": "en-everyday-coffee-order",
+    "language": "en",
+    "track": "everyday",
+    "minBand": "A2",
+    "maxBand": "B2",
+    "titleVi": "Gọi đồ uống & chỉnh công thức tại quán cà phê",
+    "aiPersona": "Friendly barista at a busy specialty coffee shop in Seattle",
+    "openingPrompt": "Good morning! Welcome to Harbor Roast. What can I get started for you today?",
+    "objectiveChecklist": [
+      "Order a specific drink with size and temperature",
+      "Customize milk or sweetness level",
+      "Ask about payment method and pickup wait time"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "iced oat milk latte",
+        "phonetics": "/aɪst oʊt mɪlk ˈlɑːteɪ/",
+        "meaningVi": "cà phê sữa yến mạch đá",
+        "example": "Could I get a medium iced oat milk latte, please?"
+      },
+      {
+        "phrase": "less sweet",
+        "phonetics": "/lɛs swiːt/",
+        "meaningVi": "ít ngọt hơn",
+        "example": "Could you make it less sweet with half the syrup?"
+      },
+      {
+        "phrase": "dairy-free option",
+        "phonetics": "/ˈdɛri friː ˈɑːpʃən/",
+        "meaningVi": "lựa chọn không chứa sữa bò",
+        "example": "Do you have any dairy-free options besides soy milk?"
+      },
+      {
+        "phrase": "for here or to go",
+        "phonetics": "/fɔːr hɪr ɔːr tə ɡoʊ/",
+        "meaningVi": "uống tại quán hay mang đi",
+        "example": "I will take it to go, thank you."
+      },
+      {
+        "phrase": "tap to pay",
+        "phonetics": "/tæp tə peɪ/",
+        "meaningVi": "thanh toán chạm thẻ / điện thoại",
+        "example": "Can I tap to pay with my card at this terminal?"
+      },
+      {
+        "phrase": "how long is the wait",
+        "phonetics": "/haʊ lɔːŋ ɪz ðə weɪt/",
+        "meaningVi": "chờ khoảng bao lâu",
+        "example": "How long is the wait for espresso drinks right now?"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "Could I have a [size] [hot/iced] [drink] with [milk type]?",
+        "hintVi": "Yêu cầu đồ uống rõ kích cỡ, nóng/đá và loại sữa"
+      },
+      {
+        "pattern": "Would it be possible to do [less ice / half sweet]?",
+        "hintVi": "Nhờ điều chỉnh lượng đá hoặc độ ngọt lịch sự"
+      },
+      {
+        "pattern": "I'll pay by [card/cash] — roughly how long will it take?",
+        "hintVi": "Chốt thanh toán và hỏi thời gian chờ nhận đồ"
+      }
+    ],
+    "staticHints": [
+      "Nêu rõ 3 thông tin khi gọi món: cỡ ly (tall/medium/large), nóng hay đá, và tên món.",
+      "Dùng 'Could I get...' hoặc 'I'd like...' thay vì 'I want...' để tự nhiên hơn.",
+      "Nhớ xác nhận uống tại chỗ (for here) hay mang đi (to go)."
+    ]
+  },
+  {
+    "id": "en-everyday-hotel-checkin",
+    "language": "en",
+    "track": "everyday",
+    "minBand": "A2",
+    "maxBand": "B2",
+    "titleVi": "Check-in khách sạn & xử lý yêu cầu phòng",
+    "aiPersona": "Courteous hotel front-desk receptionist during evening check-in",
+    "openingPrompt": "Good evening and welcome to Horizon Suites! Do you have a reservation with us tonight?",
+    "objectiveChecklist": [
+      "Confirm reservation details and present ID",
+      "Request a quiet room or late checkout",
+      "Ask about breakfast hours and Wi-Fi access"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "under the name",
+        "phonetics": "/ˈʌndər ðə neɪm/",
+        "meaningVi": "đặt dưới tên",
+        "example": "I have a reservation under the name Minh Nguyen."
+      },
+      {
+        "phrase": "higher floor",
+        "phonetics": "/ˈhaɪər flɔːr/",
+        "meaningVi": "tầng cao hơn",
+        "example": "Is there a quiet room available on a higher floor?"
+      },
+      {
+        "phrase": "late checkout",
+        "phonetics": "/leɪt ˈtʃɛkaʊt/",
+        "meaningVi": "trả phòng muộn",
+        "example": "Could I request a late checkout at 1:00 PM on Sunday?"
+      },
+      {
+        "phrase": "complimentary breakfast",
+        "phonetics": "/ˌkɑːmplɪˈmɛntri ˈbrɛkfəst/",
+        "meaningVi": "bữa sáng miễn phí kèm phòng",
+        "example": "What time is complimentary breakfast served tomorrow morning?"
+      },
+      {
+        "phrase": "security deposit",
+        "phonetics": "/sɪˈkjʊrəti dɪˈpɑːzɪt/",
+        "meaningVi": "tiền đặt cọc đảm bảo",
+        "example": "Do you need a credit card for the security deposit?"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "Hi, I have a booking under [name] for [number] nights.",
+        "hintVi": "Xác nhận tên người đặt và số đêm lưu trú"
+      },
+      {
+        "pattern": "If possible, could we get a room away from [the elevator / street]?",
+        "hintVi": "Đề nghị đổi vị trí phòng yên tĩnh hơn"
+      }
+    ],
+    "staticHints": [
+      "Đánh vần họ tên nếu lễ tân hỏi xác nhận mã đặt phòng.",
+      "Hỏi rõ chi phí phát sinh nếu xin check-out muộn sau 12 giờ trưa.",
+      "Đừng quên hỏi mật khẩu Wi-Fi và tầng phục vụ bữa sáng."
+    ]
+  }
+]

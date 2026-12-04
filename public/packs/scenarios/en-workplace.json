@@ -1,0 +1,136 @@
+[
+  {
+    "id": "en-workplace-daily-standup",
+    "language": "en",
+    "track": "workplace",
+    "minBand": "B1",
+    "maxBand": "C1",
+    "titleVi": "Họp Daily Standup & báo cáo vướng mắc kỹ thuật",
+    "aiPersona": "Pragmatic Engineering Lead running a crisp 15-minute morning standup",
+    "openingPrompt": "Morning everyone! Let's keep it tight today. What did you wrap up yesterday, and what's on your plate next?",
+    "objectiveChecklist": [
+      "Summarize yesterday's completed work concisely",
+      "State today's top priority clearly",
+      "Flag a concrete blocker and propose next steps"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "wrapped up",
+        "phonetics": "/ræpt ʌp/",
+        "meaningVi": "đã hoàn tất xong",
+        "example": "Yesterday I wrapped up the payment webhook validation tests."
+      },
+      {
+        "phrase": "blocked by",
+        "phonetics": "/blɑːkt baɪ/",
+        "meaningVi": "đang bị chặn bởi",
+        "example": "I am currently blocked by missing staging API credentials."
+      },
+      {
+        "phrase": "on track for",
+        "phonetics": "/ɑːn træk fɔːr/",
+        "meaningVi": "đúng tiến độ cho",
+        "example": "We are on track for code freeze by Friday afternoon."
+      },
+      {
+        "phrase": "sync offline",
+        "phonetics": "/sɪŋk ˌɔːfˈlaɪn/",
+        "meaningVi": "trao đổi riêng sau cuộc họp",
+        "example": "Let's sync offline after standup to unblock the deployment."
+      },
+      {
+        "phrase": "hand off",
+        "phonetics": "/hænd ɔːf/",
+        "meaningVi": "bàn giao lại cho",
+        "example": "I will hand off the ticket to QA once tests pass."
+      },
+      {
+        "phrase": "top priority",
+        "phonetics": "/tɑːp praɪˈɔːrəti/",
+        "meaningVi": "ưu tiên hàng đầu",
+        "example": "My top priority today is fixing the checkout timeout bug."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "Yesterday I finished [task]. Today I'm focusing on [next task].",
+        "hintVi": "Cấu trúc chuẩn 2 câu mở đầu Daily Standup"
+      },
+      {
+        "pattern": "One blocker is [issue], so I'd like to sync with [person] right after.",
+        "hintVi": "Nêu vướng mắc kèm phương án giải quyết chủ động"
+      },
+      {
+        "pattern": "That should keep us on track for [milestone] by [day].",
+        "hintVi": "Chốt lại cam kết tiến độ với Tech Lead"
+      }
+    ],
+    "staticHints": [
+      "Giữ phần báo cáo trong 30–45 giây: Hôm qua — Hôm nay — Vướng mắc.",
+      "Dùng thì quá khứ đơn cho việc hôm qua và hiện tại tiếp diễn/going to cho hôm nay.",
+      "Khi nêu blocker, luôn đề xuất người cần hỗ trợ hoặc giải pháp tạm thời."
+    ]
+  },
+  {
+    "id": "en-workplace-deadline-update",
+    "language": "en",
+    "track": "workplace",
+    "minBand": "B1",
+    "maxBand": "C1",
+    "titleVi": "Báo trễ deadline & thương lượng phương án bù",
+    "aiPersona": "Busy Product Manager concerned about an upcoming client release",
+    "openingPrompt": "Thanks for hopping on a quick call. I saw your message about the release timeline—what's the situation?",
+    "objectiveChecklist": [
+      "Explain the root cause without making excuses",
+      "Propose a realistic revised delivery date",
+      "Offer scope phasing or mitigation options"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "push back the deadline",
+        "phonetics": "/pʊʃ bæk ðə ˈdɛdlaɪn/",
+        "meaningVi": "dời hạn chót lại",
+        "example": "We may need to push back the deadline by two days."
+      },
+      {
+        "phrase": "root cause",
+        "phonetics": "/ruːt kɔːz/",
+        "meaningVi": "nguyên nhân gốc rễ",
+        "example": "We identified the root cause in the third-party export library."
+      },
+      {
+        "phrase": "phase the rollout",
+        "phonetics": "/feɪz ðə ˈroʊlaʊt/",
+        "meaningVi": "triển khai cuốn chiếu theo giai đoạn",
+        "example": "We can phase the rollout and ship core features first."
+      },
+      {
+        "phrase": "mitigate the risk",
+        "phonetics": "/ˈmɪtɪɡeɪt ðə rɪsk/",
+        "meaningVi": "giảm thiểu rủi ro",
+        "example": "Adding automated retries will mitigate the timeout risk."
+      },
+      {
+        "phrase": "realistic estimate",
+        "phonetics": "/ˌriːəˈlɪstɪk ˈɛstəmət/",
+        "meaningVi": "ước lượng thực tế",
+        "example": "A realistic estimate for full QA sign-off is Thursday noon."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "To be transparent, we ran into [unexpected issue] while [activity].",
+        "hintVi": "Thông báo thẳng thắn lý do kỹ thuật phát sinh"
+      },
+      {
+        "pattern": "To stay on schedule for the core launch, we can deliver [part A] now and [part B] by [date].",
+        "hintVi": "Đề xuất chia nhỏ phạm vi bàn giao để giảm tác động"
+      }
+    ],
+    "staticHints": [
+      "Báo tin sớm và đi thẳng vào tác động + ngày giao mới thay vì vòng vo.",
+      "Đưa ra ít nhất 2 lựa chọn (giữ ngày nhưng giảm scope vs dời ngày để giữ đủ chất lượng).",
+      "Chốt lại mốc kiểm tra tiến độ (checkpoint) tiếp theo với PM."
+    ]
+  }
+]

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "en-everyday",
+      "language": "en",
+      "track": "everyday",
+      "path": "/packs/scenarios/en-everyday.json",
+      "count": 2
+    },
+    {
+      "id": "en-workplace",
+      "language": "en",
+      "track": "workplace",
+      "path": "/packs/scenarios/en-workplace.json",
+      "count": 2
+    },
+    {
+      "id": "zh-everyday",
+      "language": "zh",
+      "track": "everyday",
+      "path": "/packs/scenarios/zh-everyday.json",
+      "count": 2
+    },
+    {
+      "id": "zh-workplace",
+      "language": "zh",
+      "track": "workplace",
+      "path": "/packs/scenarios/zh-workplace.json",
+      "count": 2
+    }
+  ],
+  "exams": [
+    {
+      "id": "toeic-speaking-01",
+      "examType": "toeic_speaking",
+      "language": "en",
+      "titleVi": "Đề thi thử TOEIC Speaking 01 (Q1–Q11 chuẩn ETS)",
+      "path": "/packs/exams/toeic-speaking-01.json"
+    }
+  ]
+}
