@@ -1,5 +1,13 @@
 # 07 — Lộ trình Triển khai (Roadmap) & Sổ Rủi ro (Risk Register)
 
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Doc ID** | `DOC-07` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Cập nhật lần cuối** | `2026-12-04` |
+| **Tài liệu liên quan** | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [06-tech-stack-and-deployment.md](06-tech-stack-and-deployment.md) |
+
 Tài liệu này chia nhỏ quá trình xây dựng thành các cột mốc có thể kiểm chứng thực tế sớm (Fail-Fast), tránh sa lầy phạm vi trước khi xác minh xong kết nối Live API và âm thanh trên thiết bị thật.
 
 ---

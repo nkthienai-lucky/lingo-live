@@ -1,5 +1,13 @@
 # 03 — Trải nghiệm Người dùng (UX), Wireframes & State Machine
 
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Doc ID** | `DOC-03` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Cập nhật lần cuối** | `2026-12-04` |
+| **Tài liệu liên quan** | [ui-ux-spec.md](specs/ui-ux-spec.md) · [functional-spec.md](specs/functional-spec.md) |
+
 Thiết kế giao diện tuân theo triết lý **"Mở lên là nói"**: tối giản, không nhân vật 3D nặng máy, thao tác một tay thoải mái trên điện thoại và cực nhanh bằng phím tắt trên máy tính.
 
 ---

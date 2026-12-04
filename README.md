@@ -4,27 +4,45 @@
 
 ---
 
-## Mục lục Tài liệu Kiến trúc & Sản phẩm (Documentation Suite)
+## Hệ thống Tài liệu Chuẩn hóa (Documentation Suite)
 
-| Tài liệu | Nội dung chính |
-| :--- | :--- |
-| [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 18 yêu cầu chức năng (`FR-01` → `FR-18`), chỉ số hiệu quả học tập. |
-| [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO (Pinyin, Furigana nhẹ, Romanization, Keigo/kính ngữ), Track Mất gốc A0→A1, chuẩn thi **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **JLPT/BJT**. |
-| [03-ux-and-wireframes.md](docs/03-ux-and-wireframes.md) | 5 màn hình tối giản, Wireframe Desktop & Mobile, Session State Machine, xử lý tình huống biên & phím tắt. |
-| [04-architecture-and-audio-engine.md](docs/04-architecture-and-audio-engine.md) | Kiến trúc Shared Core + Platform Adapters, `AudioWorklet` 16k/24k, Turn-segmented WAV capture, giao thức WebSocket `BidiGenerateContent`, `TPM Guard`, Hybrid Multimodal Evaluator. |
-| [05-data-models-and-prompts.md](docs/05-data-models-and-prompts.md) | Schema `TypeScript` & `IndexedDB` (7 stores), JSON mẫu `ScenarioPack`/`ExamPack`, `BackupExportPayload`, bộ khuôn Prompt & JSON Schema chấm điểm. |
-| [06-tech-stack-and-deployment.md](docs/06-tech-stack-and-deployment.md) | **ADR-001** chọn Stack (`Vite + React + TS + Tailwind v4 + Capacitor + Tauri + Cloudflare Pages`), ngân sách bundle (`< 180KB` gzipped Web / `~6–12MB` APK), quy trình deploy & CI/CD. |
-| [07-roadmap-and-risk-register.md](docs/07-roadmap-and-risk-register.md) | Lộ trình 4 cột mốc (`M0` Spike → `M3` Native Mobile & Advanced Drills) và Sổ rủi ro kỹ thuật/sư phạm. |
-| [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) | Bản đặc tả tổng hợp gốc `v1.1` (từ bước Brainstorming). |
-| [2026-12-04-lingo-live-review.md](docs/superpowers/specs/2026-12-04-lingo-live-review.md) | Báo cáo phản biện độc lập (Builder Feasibility Check & SLA Pedagogy Review). |
+### 1. Tài liệu Định hướng & Tổng quan (`DOC-00` → `DOC-07`)
+
+| Mã | Tài liệu | Nội dung chính |
+| :--- | :--- | :--- |
+| `DOC-00` | [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md) | Quy ước phân tầng tài liệu, từ điển thuật ngữ song ngữ, quy ước ID & **Ma trận truy vết `FR ↔ UC ↔ BR ↔ ADR ↔ TC`**. |
+| `DOC-01` | [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 18 yêu cầu chức năng (`FR-01` → `FR-18`) & NFR. |
+| `DOC-02` | [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO, Track Mất gốc A0→A1, chuẩn **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **JLPT/BJT**. |
+| `DOC-03` | [03-ux-and-wireframes.md](docs/03-ux-and-wireframes.md) | 5 màn hình tối giản, Wireframe Desktop & Mobile, Session State Machine, xử lý tình huống biên & phím tắt. |
+| `DOC-04` | [04-architecture-and-audio-engine.md](docs/04-architecture-and-audio-engine.md) | Kiến trúc Shared Core + Platform Adapters, `AudioWorklet` 16k/24k, Turn-segmented WAV, `BidiGenerateContent`, `TPM Guard`, Hybrid Evaluator. |
+| `DOC-05` | [05-data-models-and-prompts.md](docs/05-data-models-and-prompts.md) | Schema `TypeScript` & `IndexedDB`, JSON mẫu `ScenarioPack`/`ExamPack`, `BackupExportPayload`, bộ khuôn Prompt & JSON Schema. |
+| `DOC-06` | [06-tech-stack-and-deployment.md](docs/06-tech-stack-and-deployment.md) | Chọn Stack triển khai đa nền tảng, ngân sách bundle (`< 180KB` gzipped Web / `~6–12MB` APK), playbook deploy & CI/CD. |
+| `DOC-07` | [07-roadmap-and-risk-register.md](docs/07-roadmap-and-risk-register.md) | Lộ trình 4 cột mốc (`M0` Spike → `M3` Native Mobile & Advanced Drills) và Sổ quản lý rủi ro (`R-01` → `R-07`). |
+
+### 2. Bộ Đặc tả Chính thức (`SPEC-*` — Formal Specifications)
+
+| Mã | Tài liệu | Nội dung chính |
+| :--- | :--- | :--- |
+| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 30 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-30`) và đặc tả 8 Ca sử dụng (`UC-01` → `UC-08`). |
+| `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md) | Công thức chấm điểm chuẩn **IELTS**, **TOEIC 0–200 (Lv 1–8)**, **HSKK**, **TOPIK/JLPT**, công thức `Active Speaking`, `WPM/SPM`, từ điển từ đệm & chuẩn nội dung JSON. |
+| `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 9 component & Accessibility. |
+| `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta`, ma trận xử lý lỗi mạng & hợp đồng `LingoAudioPlugin` (Capacitor Swift/Kotlin). |
+| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 35 Test Cases chính thức (`TC-01` → `TC-35`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
+
+### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`)
+
+| Mã | Tài liệu | Quyết định cốt lõi |
+| :--- | :--- | :--- |
+| `ADR-001` | [ADR-001-cross-platform-stack.md](docs/adr/ADR-001-cross-platform-stack.md) | Chọn `Vite 6 + React 19 + TS + Tailwind v4 + Capacitor + Tauri v2 + Cloudflare Pages` + Thin Raw WS/fetch client. |
+| `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](docs/adr/ADR-002-audio-engine-and-turn-wav.md) | Bỏ `MediaRecorder` song song; dùng `AudioEngineAdapter` + đóng gói WAV 16kHz theo lượt từ `AudioWorklet`. |
+| `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](docs/adr/ADR-003-hybrid-multimodal-evaluation.md) | Live WS + Multimodal REST Evaluator (3–5 clip WAV + fallback `429`) + Static JSON Banks. |
+| `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](docs/adr/ADR-004-lightweight-cjk-phonetics.md) | `pinyin-pro` lazy-load (`zh`), 2KB Hangul JS (`ko`), `{kanji|kana}` nhẹ không nhúng `kuromoji` 17MB (`ja`). |
+
+### 4. Lịch sử Brainstorming & Phản biện
+
+- [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) — Bản thiết kế tổng hợp `v1.1`.
+- [2026-12-04-lingo-live-review.md](docs/superpowers/specs/2026-12-04-lingo-live-review.md) — Báo cáo Builder Check & SLA Pedagogy Review.
 
 ---
 
-## Tóm tắt Tech Stack & Triển khai Đề xuất (ADR-001)
-
-- **Shared Core & UI**: `Vite 6` + `React 19` + `TypeScript` + `Tailwind CSS v4` + `Zustand` + `idb` + Thin Raw `WebSocket`/`fetch` Gemini Client (initial Web JS **~85–110KB gzipped**, trần cứng `< 180KB`).
-- **Web / PWA**: **Cloudflare Pages** (miễn phí băng thông, HTTPS tự động cho `getUserMedia`, PWA offline shell).
-- **Mobile App (Android & iOS)**: **Capacitor** bọc chung mã nguồn web (`~6–12MB` APK) + plugin `AudioEngineAdapter` native cho hardware AEC, Bluetooth HFP và Keychain/Keystore.
-- **Desktop App (Tùy chọn)**: **Tauri v2** (`~6–10MB`, hỗ trợ global hotkey Push-to-Talk).
-
-> **Trạng thái hiện tại**: Hoàn tất bộ tài liệu thiết kế & kiến trúc (`Docs-Only`). Chưa scaffold code sản phẩm cho đến khi chốt cột mốc triển khai (`M0` Spike hoặc lập kế hoạch `M1`).
+> **Trạng thái hiện tại**: Toàn bộ tài liệu tổng quan, đặc tả chính thức và ADR đã được chuẩn hóa (`Docs-Only`). Chưa scaffold code sản phẩm cho đến khi bạn duyệt tài liệu và chốt bắt đầu `M0 Technical Spike` hoặc `M1`.

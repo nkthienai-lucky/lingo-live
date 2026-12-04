@@ -1,5 +1,13 @@
 # 04 — Kiến trúc Hệ thống & Lõi Âm thanh Thời gian thực (Audio Engine)
 
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Doc ID** | `DOC-04` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Cập nhật lần cuối** | `2026-12-04` |
+| **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [ADR-002](adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) |
+
 Tài liệu này mô tả chi tiết kiến trúc phần mềm **Shared Core + Platform Adapters**, cho phép **100% logic nghiệp vụ, giao thức Gemini Live, quản lý dữ liệu và UI** chạy chung trên **Web/PWA**, **Mobile App (Android/iOS)** và **Desktop (Tauri)** mà vẫn giữ độ trễ âm thanh tối thiểu và dung lượng cực nhẹ.
 
 ---

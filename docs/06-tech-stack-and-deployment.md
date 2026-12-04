@@ -1,5 +1,13 @@
 # 06 — ADR Công nghệ Triển khai & Kiến trúc Deploy (Web + Mobile + Desktop)
 
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Doc ID** | `DOC-06` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Cập nhật lần cuối** | `2026-12-04` |
+| **Tài liệu liên quan** | [ADR-001](adr/ADR-001-cross-platform-stack.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) |
+
 Tài liệu này chốt **lựa chọn công nghệ (ADR-001)** tối ưu nhất cho tiêu chí **"deploy cả App & Web nhẹ, nhanh, chính xác"**, kèm ngân sách dung lượng (Bundle Budget), quy trình deploy trên từng nền tảng và cổng CI/CD.
 
 ---

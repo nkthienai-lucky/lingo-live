@@ -1,5 +1,13 @@
 # 05 — Mô hình Dữ liệu, IndexedDB Schemas & Prompt Engineering
 
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Doc ID** | `DOC-05` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Cập nhật lần cuối** | `2026-12-04` |
+| **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) |
+
 Tài liệu này định nghĩa chính xác các cấu trúc dữ liệu TypeScript, schema lưu trữ cục bộ `IndexedDB`, định dạng JSON cho các gói kịch bản/đề thi và bộ khuôn Prompt (`systemInstruction` + Structured Output JSON Schema) để đội ngũ phát triển triển khai nhất quán.
 
 ---

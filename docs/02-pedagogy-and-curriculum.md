@@ -1,5 +1,13 @@
 # 02 — Sư phạm Ngôn ngữ (SLA), Chương trình học & Chuẩn Kỳ thi
 
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Doc ID** | `DOC-02` |
+| **Phiên bản** | `v1.0` |
+| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Cập nhật lần cuối** | `2026-12-04` |
+| **Tài liệu liên quan** | [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) · [ADR-004](adr/ADR-004-lightweight-cjk-phonetics.md) |
+
 Tài liệu này quy định cách **LingoLive** biến công nghệ hội thoại thời gian thực thành một **hệ thống luyện Speaking lên trình thật**, xử lý đặc thù từng ngôn ngữ (EN, ZH, JA, KO) và mô phỏng chuẩn xác các kỳ thi chứng chỉ.
 
 ---
