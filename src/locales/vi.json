@@ -36,7 +36,10 @@
       "title": "Hội thoại trực tiếp",
       "subtitle": "Nói tự nhiên hoặc giữ nút Micro để điều khiển lượt nói.",
       "endSession": "Kết thúc phiên",
-      "activeSpeakingTime": "Thời gian nói chủ động: {{seconds}}s"
+      "activeSpeakingTime": "Thời gian nói chủ động: {{seconds}}s",
+      "activeClock": "Đang ghi: {{time}} Active Speaking",
+      "evaluatingBanner": "Đang chấm điểm buổi luyện...",
+      "slowModeShort": "Chậm {{rate}}x"
     },
     "debrief": {
       "title": "Tổng kết & Chấm điểm",
@@ -113,22 +116,30 @@
       "idle": "Sẵn sàng kết nối",
       "connecting": "Đang kết nối Gemini Live...",
       "listening": "Đang lắng nghe bạn...",
+      "userSpeaking": "Bạn đang nói...",
+      "waitingAi": "Đang chờ AI phản hồi...",
       "aiSpeaking": "AI đang nói...",
       "readingPrompt": "Đang đọc đề thi — vui lòng nghe hết đề",
       "prep": "Thời gian chuẩn bị — Micro đang khóa",
       "reconnecting": "Đang nối lại phiên hội thoại...",
+      "reconnectingWithHandle": "Đang làm mới kết nối (giữ nguyên hội thoại)...",
+      "evaluating": "Đang phân tích và chấm điểm...",
       "disconnected": "Mất kết nối WebSocket",
-      "reconnectBtn": "Nối lại"
+      "reconnectBtn": "Nối lại",
+      "goHomeBtn": "Về trang chủ"
     },
     "micPttControl": {
       "holdToTalk": "Giữ SPACE / Chạm giữ để nói",
+      "pttActive": "Đang nói — nhả để gửi",
       "tapToToggle": "Chạm để bật / tắt Micro",
+      "tapActiveStop": "Đang nói — chạm lại để gửi",
       "handsFreeActive": "Micro rảnh tay đang bật",
       "handsFreePaused": "Micro rảnh tay đang tạm dừng",
       "pauseMic": "Tạm dừng Micro",
       "resumeMic": "Tiếp tục thu âm",
       "waitingSetup": "Đang chờ máy chủ sẵn sàng...",
       "lockedExamPhase": "Micro tạm khóa trong pha đọc đề / chuẩn bị",
+      "lockedErrorState": "Micro tạm khóa do lỗi kết nối",
       "micPermissionDenied": "Chưa có quyền truy cập Micro. Vui lòng cấp quyền trong cài đặt trình duyệt.",
       "micNotFound": "Không tìm thấy thiết bị thu âm trên máy.",
       "grantMicBtn": "Cấp quyền Micro"
@@ -141,6 +152,14 @@
       "levelOriginal": "Chữ gốc",
       "levelPhonetics": "Kèm phiên âm",
       "levelWordLookup": "Chạm từng từ",
+      "levelShort0": "0: Ẩn",
+      "levelShort1": "1: Gốc",
+      "levelShort2": "2: Phiên âm",
+      "levelShort3": "3: Chạm tra từ",
+      "aiSpeaker": "AI",
+      "userSpeaker": "Bạn",
+      "tapWordHint": "Chạm vào bất kỳ từ nào để tra nghĩa & ghim Phrasebook",
+      "hiddenNotice": "Transcript đang ẩn — bấm [T] hoặc chọn mức 1–3 để xem",
       "replayAiTurn": "Nghe lại câu AI vừa nói",
       "replayUserTurn": "Nghe lại lượt của bạn",
       "offlinePreserved": "Mất kết nối — nội dung đã thu vẫn được giữ nguyên."
@@ -148,16 +167,24 @@
     "examControlHeader": {
       "summary": "{{questions}} câu · {{minutes}} phút",
       "readingPrompt": "Đang đọc đề...",
+      "infoPhase": "Đọc bảng thông tin",
       "prepPhase": "Chuẩn bị",
       "speakPhase": "Đang trả lời",
       "pause": "Tạm dừng",
       "resume": "Tiếp tục",
+      "skipPrep": "Bỏ qua chuẩn bị",
       "submitEarly": "Nộp sớm",
-      "vadLocked": "Chế độ thi tự động khóa VAD"
+      "vadLocked": "Chế độ thi tự động khóa VAD",
+      "timerLabel": "Thời gian còn lại",
+      "pictureAlt": "Hình ảnh câu hỏi {{qNum}}",
+      "infoTimeCol": "Thời gian",
+      "infoLabelCol": "Nội dung",
+      "infoNoteCol": "Ghi chú"
     },
     "scratchpad": {
       "title": "Giấy nháp chuẩn bị",
       "placeholder": "Ghi nhanh 3–4 từ khóa...",
+      "lockedBadge": "Đã khóa (chỉ đọc)",
       "readOnlyNotice": "Đã sang pha nói — nháp ở chế độ chỉ đọc."
     },
     "tpmGuardMeter": {
@@ -174,17 +201,26 @@
     "hintRescueSheet": {
       "title": "Gợi ý cứu nguy",
       "collapsedLabel": "Mở gợi ý (H)",
+      "closeLabel": "Thu gọn gợi ý (H)",
       "staticHintsTab": "Gợi ý có sẵn",
       "templatesTab": "Mẫu câu A0",
+      "mistakesTitle": "Lỗi cần chú ý từ Kho lỗi",
+      "emptyHints": "Chưa có gợi ý mẫu cho tình huống này.",
+      "slowModeLabel": "Tốc độ phát AI",
+      "slowRepeatBtn": "Nói lại chậm hơn (R)",
       "contextualAction": "Gợi ý theo câu vừa nghe",
       "loadingContextual": "Đang tạo gợi ý theo ngữ cảnh...",
       "rateLimitFallback": "Đang quá tải API (429) — hiển thị gợi ý tĩnh có sẵn."
     },
     "wordLookupModal": {
       "title": "Tra nhanh từ / cụm từ",
+      "close": "Đóng",
       "loading": "Đang tra nghĩa...",
+      "phoneticsLabel": "Phiên âm",
       "meaningLabel": "Nghĩa tiếng Việt",
       "exampleLabel": "Ví dụ",
+      "localBadge": "Từ điển tại chỗ",
+      "restBadge": "Tra qua Gemini",
       "pinPhrasebook": "Ghim Phrasebook",
       "pinned": "Đã ghim vào Phrasebook",
       "offlineError": "Đang ngoại tuyến — chưa thể tra từ ngoài bộ khởi động."
