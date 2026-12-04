@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-07` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [06-tech-stack-and-deployment.md](06-tech-stack-and-deployment.md) |
@@ -32,7 +32,7 @@ Tài liệu này chia nhỏ quá trình xây dựng thành các cột mốc có 
 ### M2 — Phase 1B: Mở rộng đủ 4 Ngôn ngữ, Beginner A0 & Bộ đề thi
 - [ ] Thêm nốt **2 ngôn ngữ còn lại** trong bộ 4 (`EN`, `ZH`, `JA`, `KO`) + cấu hình thêm ngôn ngữ tùy chỉnh bằng JSON.
 - [ ] Hoàn thiện **Track Beginner A0→A1**: Quick Placement 3 phút, UI-text tiếng Việt + AI audio thuần ngôn ngữ đích, Guided Sentence Templates (`templates[]`), Sound/Tone Bootcamp, Slow Mode.
-- [ ] Hoàn thiện **Full Exam Suite**: Đủ cả TOEIC Q1–Q11, IELTS Part 1–3, HSKK (Sơ/Trung/Cao), TOPIK Speaking (1–6), JLPT/BJT (hỗ trợ cả thi nguyên đề và chọn từng Part).
+- [ ] Hoàn thiện **Full Exam Suite**: Đủ cả TOEIC Q1–Q11, IELTS Part 1–3, HSKK (Sơ/Trung/Cao), TOPIK Speaking (1–6), BJT (cùng lộ trình JLPT N5–N1 Topic Speaking; hỗ trợ cả thi nguyên đề và chọn từng Part).
 - [ ] Hoàn thiện **Track Văn phòng**, **Track BYO Content** (kịch bản 1 dòng / dán JD) và **Shadowing Drill**.
 
 ### M3 — Native Mobile App & Tính năng Nâng cao

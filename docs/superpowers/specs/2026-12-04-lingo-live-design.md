@@ -4,6 +4,8 @@
 - **Phiên bản**: v1.1 (Đã tinh chỉnh kỹ thuật sau Builder Check & Product/Pedagogy Review)
 - **Trạng thái**: Chờ duyệt thiết kế trước khi lập kế hoạch code
 
+> **Lưu ý lịch sử (Archive Notice)**: Đây là tài liệu thiết kế tổng hợp từ bước Brainstorming ban đầu. Khi lập kế hoạch và code, luôn tham chiếu bộ tài liệu chuẩn hóa chính thức tại [PROJECT_STATE.md](../../PROJECT_STATE.md), [README.md](../../../README.md), `docs/specs/*` và `docs/adr/*`.
+>
 > Xem chi tiết báo cáo phản biện và kiểm tra khả thi tại: [2026-12-04-lingo-live-review.md](2026-12-04-lingo-live-review.md)
 
 ---

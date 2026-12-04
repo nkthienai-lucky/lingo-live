@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `ADR-003` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [scoring-and-rubric-spec.md](../specs/scoring-and-rubric-spec.md) · [functional-spec.md](../specs/functional-spec.md) |

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-06` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [ADR-001](adr/ADR-001-cross-platform-stack.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) |

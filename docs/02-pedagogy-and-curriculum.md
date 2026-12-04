@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-02` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) · [ADR-004](adr/ADR-004-lightweight-cjk-phonetics.md) |

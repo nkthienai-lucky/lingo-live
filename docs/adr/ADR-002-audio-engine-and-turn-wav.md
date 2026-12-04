@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `ADR-002` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [interface-and-protocol-spec.md](../specs/interface-and-protocol-spec.md) |

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-01` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [functional-spec.md](specs/functional-spec.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) |
@@ -40,9 +40,9 @@
 - **Bối cảnh**: Biết đọc viết cơ bản nhưng họp Daily Standup, báo cáo trễ deadline, thuyết trình Q&A, tiếp khách hàng Nhật (Keigo) / Hàn (kính ngữ) hay phỏng vấn tiếng Anh bị ấp úng, dùng từ quá đơn giản.
 - **Nhu cầu cốt lõi**: Tình huống sát công việc thực tế, dán thẳng mô tả công việc (JD) hoặc email họp để luyện ngay; thang nâng cấp câu từ mức giao tiếp bình thường lên chuyên nghiệp; đo chỉ số nói thực (`Active Speaking Minutes`, WPM, từ đệm).
 
-### Persona C — Thí sinh luyện thi chứng chỉ (TOEIC Speaking, IELTS, HSKK, TOPIK, JLPT/BJT)
+### Persona C — Thí sinh luyện thi chứng chỉ (TOEIC Speaking, IELTS, HSKK, TOPIK, BJT)
 - **Bối cảnh**: Cần mô phỏng áp lực đồng hồ thật của phòng thi, không bị AI ngắt lời khi đang dừng 2–3 giây suy nghĩ, và cần biết mình đang ở Band nào theo đúng tiêu chí giám khảo.
-- **Nhu cầu cốt lõi**: Chế độ `Exam Sim` có đồng hồ chuẩn bị (`Scratchpad`), đồng hồ nói, hiển thị ảnh/lịch trình chuẩn đề **TOEIC Speaking 5 phần**, cue card **IELTS Part 1–3**, chấm điểm bám sát 4 tiêu chí chính thức.
+- **Nhu cầu cốt lõi**: Chế độ `Exam Sim` có đồng hồ chuẩn bị (`Scratchpad`), đồng hồ nói, hiển thị ảnh/lịch trình chuẩn đề **TOEIC Speaking 5 phần**, cue card **IELTS Part 1–3**, **HSKK**, **TOPIK**, **BJT** (và luyện nói theo cấp độ **JLPT N5–N1**), chấm điểm bám sát tiêu chí chính thức.
 
 ### Persona D — Người tự học đa ngôn ngữ (Polyglot / Self-Host Enthusiast)
 - **Bối cảnh**: Học song song Anh + Trung/Nhật/Hàn, hiểu về API key, ghét app thu phí hàng tháng hoặc giao diện rườm rà.
@@ -57,13 +57,13 @@
 | **FR-01** | **Multi-Key Vault & Model Discovery** | Thêm/sửa/xóa nhiều Gemini API key; gọi `GET /v1beta/models` lọc `bidiGenerateContent` và `generateContent`; cho phép override tên model thủ công. | `P0 / M1` | Nhập key hợp lệ trả về danh sách Live/Evaluator model trong < 2s; đổi active key chỉ cần 1 chạm; hỗ trợ gõ tay `gemini-4-live` hoặc `gemini-3.8-live`. |
 | **FR-02** | **Session Lifecycle & TPM Guard** | Kết nối `BidiGenerateContent` với `contextWindowCompression`, `sessionResumption`, xử lý `goAway`, thanh đo ước lượng `TPM / 65K`. | `P0 / M1` | Phiên 15+ phút không rớt mất ngữ cảnh; thanh TPM cập nhật realtime mỗi giây audio; tự nối lại khi nhận `goAway` với gián đoạn < 1.5s. |
 | **FR-03** | **Dual Mic Modes & Barge-in** | Hỗ trợ `Hands-Free` (chỉnh `silenceDurationMs` 1.2s / 2.5s + Hybrid `audioStreamEnd`) và `Push-to-Talk` (`Space`/chạm giữ); xóa queue phát khi `interrupted: true`. | `P0 / M1` | Thả phím `Space`/nút chạm gửi `activityEnd` ngay < 50ms; khi user ngắt lời, loa AI im hẳn trong < 100ms không chồng tiếng. |
-| **FR-04** | **Turn-Segmented Self-Playback** | Đóng gói clip WAV 16kHz trực tiếp từ `AudioWorklet` PCM theo từng lượt user nói (không chạy `MediaRecorder` song song). | `P0 / M1` | Clip chỉ chứa giọng người dùng (0% giọng AI, loại bỏ im lặng đầu/cuối); phát lại chính xác từng câu trên màn hình Debrief cả Chrome lẫn iOS Safari. |
+| **FR-04** | **Turn-Segmented Self-Playback** | Đóng gói clip WAV 16kHz tại `TurnWavRecorder` (Shared Core) từ luồng PCM 16kHz theo từng lượt user nói (không chạy `MediaRecorder` song song). | `P0 / M1` | Clip chỉ chứa giọng người dùng (0% giọng AI, loại bỏ im lặng đầu/cuối); phát lại chính xác từng câu trên màn hình Debrief cả Chrome lẫn iOS Safari. |
 | **FR-05** | **Roleplay & Coach Modes** | Roleplay (hội thoại tự nhiên theo vai) và Coach (sửa phát âm/từ vựng/ngữ pháp từng lượt). | `P0 / M1` | Coach phản hồi cụ thể câu vừa nói và mời nói lại; Roleplay giữ đúng persona và target band xuyên suốt buổi. |
 | **FR-06** | **Hybrid Multimodal Debrief** | Gửi tối đa 3–5 clip WAV tiêu biểu + transcript + rubric cho Evaluator `generateContent` JSON; tự động fallback text-only nếu lỗi `429`/offline. | `P0 / M1` | Trả về Overall Band, 4 sub-scores, Band Upgrade Ladder (3–5 câu), danh sách Mistake Bank; nếu `429` vẫn hiển thị Debrief text-only kèm thông báo rõ. |
 | **FR-07** | **Mistake Bank & Auto-Injection** | Lưu lỗi lặp lại theo danh mục (`ending_sound`, `tone`, `particle`, `honorifics`, `grammar`); tự nhúng 1–2 lỗi mở vào `systemInstruction` buổi sau. | `P0 / M1` | Sau 3 lần người dùng nói đúng lỗi đó ở các buổi sau, trạng thái chuyển sang `resolved`. |
 | **FR-08** | **Multi-Language Profiles & CJK Phonetics** | Cấu hình tách biệt EN, ZH (`pinyin-pro` lazy-load), JA (Furigana `{kanji|kana}` nhẹ + Keigo), KO (2KB pure-JS Romanization), + Custom JSON. | `P0 (EN+ZH) / M1`<br>`P1 (JA+KO) / M2` | Transcript tiếng Trung hiện đúng Pinyin có dấu thanh; tiếng Hàn hiện đúng Romanization; bundle khởi đầu < 180KB gzipped. |
 | **FR-09** | **Exam Sim (TOEIC 5 phần & IELTS P1–P3)** | Đồng hồ chuẩn bị (`Scratchpad`) + đồng hồ nói; **khóa cứng tắt Auto-VAD**; gửi ảnh đề qua `sendClientContent`; thẻ lịch trình HTML cho TOEIC Q8–Q10. | `P0 (1 Exam) / M1`<br>`P1 (Full) / M2` | Không bao giờ bị AI cắt lời giữa lúc dừng suy nghĩ trong đồng hồ thi; hỗ trợ cả thi nguyên đề lẫn chọn từng Part. |
-| **FR-10** | **HSKK / TOPIK / JLPT Exam Runners** | Bộ runner và rubric chấm chuẩn cho HSKK (Sơ/Trung/Cao), TOPIK Speaking (1–6), JLPT/BJT. | `P1 / M2` | Đúng cấu trúc thời gian chuẩn bị/trả lời và tiêu chí chấm thanh điệu/kính ngữ riêng của từng kỳ thi. |
+| **FR-10** | **HSKK / TOPIK / BJT Exam Runners** | Bộ runner và rubric chấm chuẩn cho HSKK (Sơ/Trung/Cao), TOPIK Speaking (1–6), BJT (cùng lộ trình JLPT N5–N1 Topic Speaking). | `P1 / M2` | Đúng cấu trúc thời gian chuẩn bị/trả lời và tiêu chí chấm thanh điệu/kính ngữ riêng của từng kỳ thi. |
 | **FR-11** | **Beginner A0→A1 Suite** | Quick Placement 3 phút, UI-text tiếng Việt + AI audio thuần ngôn ngữ đích, Guided Sentence Templates (`templates[]`), Sound/Tone Bootcamp, Slow Mode. | `P1 / M2` | Người mới chọn A0 có ngay khung câu điền từ ở mỗi lượt; giọng AI không bị *accent bleed* trộn tiếng Việt. |
 | **FR-12** | **In-Session Scaffolding & Phrasebook** | Transcript 4 mức (Ẩn / Gốc / Phiên âm / Chạm từ), nút Hint/Rescue, `proactive_audio` Silence Nudge sau 4–5s, ghim cụm hay vào Phrasebook. | `P0 (Core) / M1` | Bấm Hint/Warm-up từ dữ liệu tĩnh hiện ra trong < 50ms; nút nhắc AI hiện ra khi model im lặng bất thường > 4.5s. |
 | **FR-13** | **Bring Your Own Content (BYO)** | Tạo kịch bản từ 1 dòng mô tả hoặc dán JD/bài đọc để AI sinh vai diễn, từ vựng mục tiêu và câu hỏi. | `P1 / M2` | Từ 1 đoạn text dán vào, sinh ra kịch bản sẵn sàng bấm nói trong < 5s. |

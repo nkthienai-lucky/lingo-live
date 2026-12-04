@@ -1,0 +1,21 @@
+# Secrets, Keystores & Local User Exports (Security Hygiene)
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+lingo-live-backup-*.json
+lingo-live-diag-*.json
+
+# Future Build, Test & Tooling Artifacts
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.vite/
+
+# OS & Editor Noise
+.DS_Store
+Thumbs.db

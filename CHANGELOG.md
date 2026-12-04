@@ -8,7 +8,7 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 ## [0.1.0-docs] - 2026-12-04
 ### Added
 - Khởi tạo kho tài liệu chuẩn hóa 4 tầng cho LingoLive (`Docs-Only`):
-  - **Tài liệu Tổng quan (`DOC-00` → `DOC-07`)**: Thuật ngữ & Ma trận truy vết, Product PRD (`FR-01..FR-18`), Sư phạm & Chuẩn thi (EN/ZH/JA/KO, TOEIC 5 phần, IELTS, HSKK, TOPIK, JLPT/BJT), UX & Wireframes, Kiến trúc Shared Core + Audio Engine, Data Models & Prompts, Tech Stack & Deployment, Roadmap & Risk Register.
+  - **Tài liệu Tổng quan (`DOC-00` → `DOC-07`)**: Thuật ngữ & Ma trận truy vết, Product PRD (`FR-01..FR-18`), Sư phạm & Chuẩn thi (EN/ZH/JA/KO, TOEIC 5 phần, IELTS, HSKK, TOPIK, BJT và JLPT N5–N1 Topic Speaking), UX & Wireframes, Kiến trúc Shared Core + Audio Engine, Data Models & Prompts, Tech Stack & Deployment, Roadmap & Risk Register.
   - **Bộ Đặc tả Chính thức (`SPEC-*`)**:
     - `SPEC-FUNC-01`: 34 Quy tắc nghiệp vụ (`BR-01..34`) và 8 Ca sử dụng (`UC-01..08`).
     - `SPEC-SCORE-01`: Công thức chấm điểm IELTS/TOEIC/HSKK/TOPIK/BJT, `Active Speaking`, `WPM/SPM/CPM`, đếm từ đệm ngữ cảnh và chuẩn nội dung JSON/Audio/WebP.
@@ -23,4 +23,4 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
     - `SPEC-ERR-01`: Hệ thống mã lỗi chuẩn `LL-<DOMAIN>-<NNN>`, `AppError` contract & quy chuẩn `scrubSecrets()`.
     - `SPEC-FLOW-01`: Quy trình toàn trình 8 giai đoạn (`Research → Spec → Plan → Dev → Review → QA → Deploy → Ops`).
     - `AGENTS.md` & `.agents/rules/01..03`: Bộ quy tắc bắt buộc cho AI agent & lập trình viên trong repo.
-  - **Quản trị Repository**: `CONTRIBUTING.md`, `CHANGELOG.md`, PR Template & Issue Templates.
+  - **Quản trị Repository**: `.gitignore`, `CONTRIBUTING.md`, `CHANGELOG.md`, PR Template & Issue Templates.

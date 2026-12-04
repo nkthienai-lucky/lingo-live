@@ -13,7 +13,7 @@
 | `STATE-01` | [PROJECT_STATE.md](docs/PROJECT_STATE.md) | **Single Source of Truth**: Trạng thái hiện tại, trạng thái phê duyệt tài liệu, tiến độ `FR-01..18` & các quyết định mở. |
 | `DOC-00` | [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md) | Quy ước phân tầng tài liệu, từ điển thuật ngữ song ngữ, quy ước ID & **Ma trận truy vết `FR ↔ UC ↔ BR ↔ ADR ↔ TC`**. |
 | `DOC-01` | [01-product-prd.md](docs/01-product-prd.md) | Tầm nhìn, định vị, 4 chân dung người dùng, ma trận 18 yêu cầu chức năng (`FR-01` → `FR-18`) & NFR. |
-| `DOC-02` | [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO, Track Mất gốc A0→A1, chuẩn **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **JLPT/BJT**. |
+| `DOC-02` | [02-pedagogy-and-curriculum.md](docs/02-pedagogy-and-curriculum.md) | Vòng lặp SLA 5 bước, đặc tả EN/ZH/JA/KO, Track Mất gốc A0→A1, chuẩn **TOEIC Speaking 5 phần**, **IELTS**, **HSKK**, **TOPIK**, **BJT** (và JLPT N5–N1 Topic Speaking). |
 | `DOC-03` | [03-ux-and-wireframes.md](docs/03-ux-and-wireframes.md) | 5 màn hình tối giản, Wireframe Desktop & Mobile, Session State Machine, xử lý tình huống biên & phím tắt. |
 | `DOC-04` | [04-architecture-and-audio-engine.md](docs/04-architecture-and-audio-engine.md) | Kiến trúc Shared Core + Platform Adapters, `AudioWorklet` 16k/24k, Turn-segmented WAV, `BidiGenerateContent`, `TPM Guard`, Hybrid Evaluator. |
 | `DOC-05` | [05-data-models-and-prompts.md](docs/05-data-models-and-prompts.md) | Schema `TypeScript` & `IndexedDB`, JSON mẫu `ScenarioPack`/`ExamPack`, `BackupExportPayload`, bộ khuôn Prompt & JSON Schema. |
@@ -41,7 +41,7 @@
 | Mã | Tài liệu | Quyết định cốt lõi |
 | :--- | :--- | :--- |
 | `ADR-001` | [ADR-001-cross-platform-stack.md](docs/adr/ADR-001-cross-platform-stack.md) | Chọn `Vite 6 + React 19 + TS + Tailwind v4 + Capacitor + Tauri v2 + Cloudflare Pages` + Thin Raw WS/fetch client. |
-| `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](docs/adr/ADR-002-audio-engine-and-turn-wav.md) | Bỏ `MediaRecorder` song song; dùng `AudioEngineAdapter` + đóng gói WAV 16kHz theo lượt từ `AudioWorklet`. |
+| `ADR-002` | [ADR-002-audio-engine-and-turn-wav.md](docs/adr/ADR-002-audio-engine-and-turn-wav.md) | Bỏ `MediaRecorder` song song; dùng `AudioEngineAdapter` + đóng gói WAV 16kHz theo lượt tại `TurnWavRecorder` (Shared Core). |
 | `ADR-003` | [ADR-003-hybrid-multimodal-evaluation.md](docs/adr/ADR-003-hybrid-multimodal-evaluation.md) | Live WS + Multimodal REST Evaluator (3–5 clip WAV + fallback `429`) + Static JSON Banks. |
 | `ADR-004` | [ADR-004-lightweight-cjk-phonetics.md](docs/adr/ADR-004-lightweight-cjk-phonetics.md) | `pinyin-pro` lazy-load (`zh`), 2KB Hangul JS (`ko`), `{kanji|kana}` nhẹ không nhúng `kuromoji` 17MB (`ja`). |
 
