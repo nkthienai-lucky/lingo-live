@@ -1,0 +1,71 @@
+name: Deploy Web (Cloudflare Pages)
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    name: Build & Deploy Web/PWA
+    if: github.event.pull_request == null || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Packs
+        run: npm run validate:packs
+
+      - name: Build Production Web/PWA
+        run: npm run build
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Bundle Size & CSP Gate
+        run: npm run check:bundle
+
+      - name: Apply Cloudflare D1 Migrations (Optional Cloud Sync)
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && vars.D1_DATABASE_ID != '' }}
+        run: npx wrangler d1 migrations apply "${{ vars.D1_DATABASE_NAME || 'lingo-live-sync' }}" --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy to Cloudflare Pages
+        id: cf-deploy
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'lingo-live' }}
+
+      - name: Skip Notice (Secrets Not Configured)
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN == '' || secrets.CLOUDFLARE_ACCOUNT_ID == '' }}
+        run: echo "CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not configured; skipping Cloudflare Pages deployment."
+
+      - name: Post-Deploy PWA Asset Checks
+        if: ${{ steps.cf-deploy.outputs.deployment-url != '' }}
+        env:
+          DEPLOY_URL: ${{ steps.cf-deploy.outputs.deployment-url }}
+        run: |
+          curl -sfL "${DEPLOY_URL}/manifest.webmanifest" | grep -q '"LingoLive"'
+          curl -sfI "${DEPLOY_URL}/icons/icon-192.png" | grep -qi "200"
+          curl -sfI "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
+          curl -sfL "${DEPLOY_URL}/sw.js" | head -n 5

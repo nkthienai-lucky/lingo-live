@@ -13,7 +13,7 @@ import { WarmupScreen } from './ui/screens/WarmupScreen';
 import { formatUiError } from './ui/utils/formatUiError';
 
 declare global {
-  var __LINGO_TEST_ADAPTERS__: PlatformAdapters | undefined;
+  var __LINGO_TEST_ADAPTERS__: Partial<PlatformAdapters> | undefined;
 }
 
 const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
@@ -57,7 +57,19 @@ export function App() {
       return;
     }
     bootStartedRef.current = true;
-    const adapters = globalThis.__LINGO_TEST_ADAPTERS__ ?? createPlatformAdapters();
+    const overrides = globalThis.__LINGO_TEST_ADAPTERS__;
+    const hasAllOverrides = Boolean(
+      overrides?.target &&
+      overrides?.audio &&
+      overrides?.localDb &&
+      overrides?.keyStorage &&
+      overrides?.cloudSync,
+    );
+    const adapters: PlatformAdapters = hasAllOverrides
+      ? (overrides as PlatformAdapters)
+      : overrides
+        ? { ...createPlatformAdapters(), ...overrides }
+        : createPlatformAdapters();
     void bootstrap(adapters).catch(() => undefined);
   }, [bootstrap, bootstrapped]);
 
