@@ -39,10 +39,10 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) | `FR-01` → `FR-18` |
 | `NFR-xx` | Yêu cầu Phi chức năng | `NFR-01` (Bundle < 180KB), `NFR-02` (Time-to-Speak < 5s) |
 | `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-08` |
-| `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-31` |
+| `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-34` |
 | `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-QA-01`, `SPEC-OPS-01` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-004` |
-| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-35` |
+| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-40` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |
 | `LanguageCode` | Mã ngôn ngữ chuẩn ISO 639-1 (lowercase) | `'en' \| 'zh' \| 'ja' \| 'ko' \| string` |
 | `TrackId` | Mã Lộ trình học (snake/lowercase) | `'beginner' \| 'everyday' \| 'workplace' \| 'exam' \| 'byo'` |
@@ -56,10 +56,10 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | :--- | :--- |
 | **BYOK (Bring Your Own Key)** | Mô hình người dùng tự tạo và nhập Gemini API key cá nhân ngay trên thiết bị, app kết nối thẳng tới Google API mà không qua server trung gian thu phí. |
 | **Active Speaking Minutes** | Thời gian thực sự người dùng phát âm vào micro (tính bằng tổng thời lượng các khung PCM vượt ngưỡng RMS khi mic mở và loa AI im), **không** cộng thời gian AI nói hay khoảng lặng suy nghĩ. |
-| **Barge-in** | Hành động người học nói chen vào khi AI đang phát âm; Live API phát sự kiện `interrupted: true` buộc client xóa ngay hàng đợi phát audio (`flushPlayback()`) trong `< 100ms`. |
+| **Barge-in** | Hành động người học nói chen vào khi AI đang phát âm; Live API phát sự kiện `interrupted: true` buộc client xóa ngay hàng đợi phát audio (`flushPlayback()`) trong `< 50ms` (Web) / `< 100ms` (Native). |
 | **Hybrid VAD** | Cơ chế kết hợp phát hiện giọng nói trên server với cổng kiểm soát micro phía client: gửi `audioStreamEnd` khi tạm dừng mic để ngắt lượt tức thì không cần đóng kết nối WebSocket. |
 | **Push-to-Talk (PTT)** | Chế độ giữ phím `Space` hoặc giữ nút cảm ứng để nói; tắt auto-VAD phía server (`automaticActivityDetection.disabled = true`) và gửi cặp tín hiệu `activityStart` / `activityEnd`. |
-| **Turn-Segmented WAV** | Cơ chế thu âm `Self-Playback` bằng cách đóng gói trực tiếp buffer PCM 16kHz theo từng lượt nói (`turnId`) ngay trong `AudioWorklet`, loại bỏ hoàn toàn `MediaRecorder` song song. |
+| **Turn-Segmented WAV** | Cơ chế thu âm `Self-Playback` tại `TurnWavRecorder` (Shared Core) bằng cách đóng gói trực tiếp các chunk PCM 16kHz theo từng lượt nói (`turnId`) trên main thread, loại bỏ hoàn toàn `MediaRecorder` song song. |
 | **Band Upgrade Ladder** | Bảng so sánh 3 cấp cho một câu người học vừa nói: *(1) Câu gốc đã nói → (2) Câu tự nhiên đúng Band mục tiêu → (3) Câu nâng +1 Band*. |
 | **Mistake Bank** | Kho lỗi lặp lại cá nhân lưu cục bộ theo phân loại (`ending_sound`, `tone`, `particle`, `honorifics`, `grammar_tense`...), có vòng đời `open` → `resolved`. |
 | **Spaced Mistake Injection** | Kỹ thuật tự động nhúng tối đa 2 lỗi đang `open` từ `Mistake Bank` vào `systemInstruction` buổi học tiếp theo để AI dẫn dắt tình huống giúp người học tự sửa. |
@@ -78,20 +78,21 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | Yêu cầu (`FR`) | Ca sử dụng (`UC`) | Quy tắc (`BR`) | Quyết định Kiến trúc (`ADR`) | Test Cases (`TC`) | Cột mốc |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `FR-01` Key Vault & Model Discovery | `UC-01` | `BR-01`, `BR-02`, `BR-03` | `ADR-001` | `TC-01` → `TC-04` | `M1` |
-| `FR-02` Session Lifecycle & TPM Guard | `UC-04`, `UC-05` | `BR-04`, `BR-13`, `BR-14` | `ADR-001`, `ADR-002` | `TC-05` → `TC-08` | `M1` |
-| `FR-03` Dual Mic Modes & Barge-in | `UC-04` | `BR-05`, `BR-06` | `ADR-002` | `TC-09` → `TC-12` | `M1` |
+| `FR-02` Session Lifecycle, TPM & PWA Safe Update | `UC-04`, `UC-05` | `BR-04`, `BR-13`, `BR-14`, `BR-24`, `BR-31` | `ADR-001`, `ADR-002` | `TC-05` → `TC-08`, `TC-36` | `M1` |
+| `FR-03` Dual Mic Modes & Barge-in | `UC-04` | `BR-05`, `BR-06`, `BR-24`, `BR-33` | `ADR-002` | `TC-09` → `TC-12` | `M1` |
 | `FR-04` Turn-Segmented Self-Playback | `UC-04`, `UC-06` | `BR-07`, `BR-12` | `ADR-002` | `TC-13`, `TC-14` | `M1` |
-| `FR-05` Roleplay & Coach Modes | `UC-03`, `UC-04` | `BR-08`, `BR-09` | `ADR-003` | `TC-15`, `TC-16` | `M1` |
+| `FR-05` Roleplay & Coach Modes | `UC-03`, `UC-04` | `BR-08`, `BR-09`, `BR-32` | `ADR-003` | `TC-15`, `TC-16`, `TC-38` | `M1` |
 | `FR-06` Hybrid Multimodal Debrief | `UC-06` | `BR-15`, `BR-16`, `BR-17` | `ADR-003` | `TC-17` → `TC-20` | `M1` |
 | `FR-07` Mistake Bank & Auto-Injection | `UC-07` | `BR-18`, `BR-19` | `ADR-003` | `TC-21`, `TC-22` | `M1` |
 | `FR-08` Multi-Language & CJK Phonetics | `UC-04`, `UC-06` | `BR-10`, `BR-11` | `ADR-004` | `TC-23` → `TC-25` | `M1`/`M2` |
 | `FR-09` Exam Sim (TOEIC 5P & IELTS) | `UC-05` | `BR-05`, `BR-20`, `BR-21` | `ADR-002`, `ADR-003` | `TC-26` → `TC-28` | `M1`/`M2` |
-| `FR-10` Exam Sim (HSKK/TOPIK/JLPT) | `UC-05` | `BR-05`, `BR-20` | `ADR-003`, `ADR-004` | `TC-29` | `M2` |
-| `FR-11` Beginner A0→A1 Suite | `UC-02`, `UC-03`, `UC-04` | `BR-08`, `BR-09` | `ADR-003`, `ADR-004` | `TC-30` | `M2` |
-| `FR-12` Scaffolding, Hint & Phrasebook | `UC-04`, `UC-07` | `BR-14`, `BR-26` | `ADR-003` | `TC-31` | `M1` |
-| `FR-13` Bring Your Own Content | `UC-03` | `BR-27` | `ADR-003` | `TC-32` | `M2` |
-| `FR-14` Local Storage & JSON Backup | `UC-08` | `BR-22`, `BR-23`, `BR-24`, `BR-25` | `ADR-001`, `ADR-002` | `TC-33`, `TC-34` | `M1` |
+| `FR-10` Exam Sim (HSKK/TOPIK/BJT) | `UC-05` | `BR-05`, `BR-20` | `ADR-003`, `ADR-004` | `TC-29` | `M2` |
+| `FR-11` Beginner A0→A1 Suite | `UC-02`, `UC-03`, `UC-04` | `BR-08`, `BR-09`, `BR-33` | `ADR-003`, `ADR-004` | `TC-30`, `TC-37` | `M2` |
+| `FR-12` Scaffolding, Hint & Phrasebook | `UC-04`, `UC-07` | `BR-14`, `BR-26`, `BR-34` | `ADR-003` | `TC-31` | `M1` |
+| `FR-13` Bring Your Own Content | `UC-03` | `BR-27` | `ADR-003` | `TC-32`, `TC-39` | `M2` |
+| `FR-14` Local Storage, Rollback & Diagnostics | `UC-08` | `BR-22`, `BR-23`, `BR-25` | `ADR-001`, `ADR-002` | `TC-33`, `TC-34`, `TC-40` | `M1` |
 | `FR-15` Shadowing Drill | `UC-04` | `BR-28` | `ADR-002`, `ADR-003` | `TC-35` | `M2` |
 | `FR-16` Advanced Drills (Diary/4-3-2/Debate) | `UC-04` | `BR-29` | `ADR-001` | — *(M3)* | `M3` |
 | `FR-17` Live Interpret (`Translate`) | `UC-04` | `BR-30` | `ADR-001` | — *(M3)* | `M3` |
 | `FR-18` Native Mobile & Desktop Apps | `UC-01`, `UC-04`, `UC-08` | `BR-07`, `BR-24` | `ADR-001`, `ADR-002` | — *(M3)* | `M3` |
+| `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40` | `M1`–`M3` |

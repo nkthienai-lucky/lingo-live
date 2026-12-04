@@ -36,7 +36,7 @@ Tài liệu này chia nhỏ quá trình xây dựng thành các cột mốc có 
 - [ ] Hoàn thiện **Track Văn phòng**, **Track BYO Content** (kịch bản 1 dòng / dán JD) và **Shadowing Drill**.
 
 ### M3 — Native Mobile App & Tính năng Nâng cao
-- [ ] Đóng gói **Capacitor Android (.apk/.aab)** và **Capacitor iOS** kèm plugin `NativeAudioPlugin` (hardware AEC, Bluetooth HFP mượt, lưu Keychain/Keystore, hết lỗi Safari ITP 7 ngày).
+- [ ] Đóng gói **Capacitor Android (.apk/.aab)** và **Capacitor iOS** kèm plugin `LingoAudioPlugin` (hardware AEC, Bluetooth HFP mượt, lưu Keychain/Keystore, dữ liệu lưu `@capacitor-community/sqlite` chống bị iOS dọn khi đầy bộ nhớ).
 - [ ] Đóng gói **Desktop Tauri v2** (nếu cần Global Hotkey Push-to-Talk).
 - [ ] Tính năng luyện sâu: **Daily Voice Diary** (2 phút), **4-3-2 Fluency Drill**, **Debate**, **Live Interpret** (`Gemini 4 Live Translate` + quản lý trần `20K TPM`), **Study Path 15–30 bài**, **Weakness Radar**, **Export Anki CSV**.
 
@@ -46,10 +46,10 @@ Tài liệu này chia nhỏ quá trình xây dựng thành các cột mốc có 
 
 | Mã | Rủi ro | Mức độ | Dấu hiệu nhận biết | Biện pháp phòng ngừa & Xử lý (Mitigation) |
 | :--- | :--- | :--- | :--- | :--- |
-| **R-01** | **Sai khác tên Model ID giữa AI Studio UI và API endpoint** | Cao | WebSocket setup trả lỗi `model not found` | Dùng `GET /v1beta/models` lọc `bidiGenerateContent` khi add key + luôn có ô gõ tay `customModelId`. Kiểm chứng ngay ở **M0**. |
-| **R-02** | **Model REST Evaluator chạm `429` Free Tier** | Cao | Kết thúc buổi học quay spinner mãi hoặc báo `RESOURCE_EXHAUSTED` | Dùng Static JSON Banks cho Warm-up/Templates/Exam (không gọi REST đầu buổi); cuối buổi chỉ gửi **3–5 clip WAV tiêu biểu**; tự động fallback sang Text-only Debrief và cho phép đổi Key dự phòng chấm lại sau. |
-| **R-03** | **iOS Safari khóa tiếng / lỗi `AudioWorklet` / Bluetooth rè** | Cao | Sóng âm chạy nhưng không có tiếng hoặc thu mic rè | Khởi tạo & `resume()` `AudioContext` **đồng bộ trong click handler**; bỏ `MediaRecorder` song song; chạy qua HTTPS; nếu dùng Bluetooth thường xuyên trên iOS/Android thì ưu tiên build bản **Capacitor Native Audio (M3)**. |
+| **R-01** | **Sai khác tên Model ID giữa AI Studio UI và API endpoint** | Cao | WebSocket setup trả lỗi `model not found` | Dùng `GET /v1beta/models` (header `x-goog-api-key`) lọc `bidiGenerateContent` + ô gõ tay `customModelId` + `maintenance.yml` canary hàng tuần. Kiểm chứng ngay ở **M0**. |
+| **R-02** | **Model REST Evaluator chạm `429` Free Tier** | Cao | Kết thúc buổi học quay spinner mãi hoặc báo `RESOURCE_EXHAUSTED` | Dùng Static JSON Banks cho Warm-up/Templates/Exam (0 REST call đầu buổi); cuối buổi chỉ gửi **3–5 clip WAV (`<= 5.5 MB` Base64)**; tự động fallback Text-only Debrief và cho đổi Key dự phòng chấm lại. |
+| **R-03** | **iOS Safari khóa tiếng / lỗi `AudioWorklet` / Bluetooth rè** | Cao | Sóng âm chạy nhưng không có tiếng hoặc thu mic rè | Khởi tạo & `resume()` `AudioContext` **đồng bộ trong click handler**; worklet tách file tĩnh `'self'` (không bị CSP chặn); bỏ `MediaRecorder` song song; chạy qua HTTPS; dùng **Capacitor Native Audio (M3)** cho Bluetooth HFP. |
 | **R-04** | **`proactive_audio` im lặng khi user nói ngập ngừng** | Trung bình | User nói xong 5s mà AI không trả lời | Hiện nút nhắc 1 chạm sau 4.5s im lặng để gửi tín hiệu đánh thức qua `sendClientContent`. |
-| **R-05** | **ASR (`inputAudioTranscription`) nhận nhầm từ ở người A0** | Trung bình | User nói sai thanh điệu/âm cuối → transcript hiện Hán tự/từ khác | Không tin tuyệt đối vào transcript để sửa phát âm; dùng **clip WAV gốc** gửi Multimodal Evaluator để nghe chính xác âm thanh thực tế. |
-| **R-06** | **iOS Safari xóa `IndexedDB` sau 7 ngày không mở web** | Trung bình | Mất lịch sử/Mistake Bank trên Safari thuần | Nhắc user cài **Add to Home Screen (PWA)** (có lưu trữ bền hơn), cung cấp **Export JSON 1 chạm**, và chuyển sang native storage khi đóng gói **Capacitor (M3)**. |
-| **R-07** | **Độ dài phiên chạm trần 65K TPM hoặc reset 10 phút** | Thấp–TB | Mất kết nối giữa buổi nói dài | Bật mặc định `contextWindowCompression: { slidingWindow: {} }`, hiển thị thanh `TPM Guard`, xử lý `goAway` + `sessionResumption`. |
+| **R-05** | **ASR (`inputAudioTranscription`) nhận nhầm từ ở người A0** | Trung bình | User nói sai thanh điệu/âm cuối → transcript hiện Hán tự/từ khác | Truyền `languageCodes` khi phù hợp; dùng **clip WAV gốc** gửi Multimodal Evaluator để nghe chính xác âm thanh thực tế. |
+| **R-06** | **iOS Safari xóa `IndexedDB` (ITP 7 ngày) hoặc `VersionError` khi rollback** | Trung bình | Mất lịch sử hoặc lỗi mở DB sau rollback | Gọi `navigator.storage.persist()`, nhắc **Add to Home Screen (PWA)**, nút **Export JSON 1 chạm**, fallback `VersionError` mở DB version-less, và dùng `@capacitor-community/sqlite` ở **M3**. |
+| **R-07** | **Độ dài phiên chạm trần 65K TPM hoặc reset 10 phút** | Thấp–TB | Mất kết nối giữa buổi nói dài | Bật mặc định `contextWindowCompression: { slidingWindow: {} }`, hiển thị thanh `TPM Guard` (đồng bộ `usageMetadata`), xử lý `goAway` + `sessionResumption` (chỉ lưu khi `resumable: true`). |

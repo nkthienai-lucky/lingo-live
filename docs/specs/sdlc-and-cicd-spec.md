@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-OPS-01` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` *(Đã vá sau Kiểm toán SRE/PLM `AUDIT-01`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [07-roadmap-and-risk-register.md](../07-roadmap-and-risk-register.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
@@ -16,10 +16,10 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 
 | Giai đoạn | Cột mốc | Hoạt động chính | Tiêu chí chuyển pha (Exit Gate) |
 | :--- | :--- | :--- | :--- |
-| **1. Discovery & Spec Freeze** | `Pre-M0` | Chuẩn hóa `DOC-00..07`, `SPEC-*`, `ADR-001..004`, rà soát truy vết & phản biện độc lập. | `AUDIT-01` hoàn tất; user duyệt bộ Specs. |
+| **1. Discovery & Spec Freeze** | `Pre-M0` | Chuẩn hóa `DOC-00..07`, `SPEC-*`, `ADR-001..004`, rà soát truy vết & phản biện 3 góc độ. | `AUDIT-01` hoàn tất; user duyệt bộ Specs. |
 | **2. Technical Spike** | `M0` | Xác minh `GET /v1beta/models`, WebSocket `BidiGenerateContent`, `AudioWorklet` + Turn WAV trên PC & iOS Safari, đo latency REST Evaluator. | Pass Gate `M0` (`SPEC-QA-01`). |
-| **3. Core Build** | `M1` → `M2` | Xây dựng Shared Core + Web/PWA (M1: 2 ngôn ngữ lõi + Roleplay/Coach/1 Exam; M2: 4 ngôn ngữ + A0 + Full Exams + BYO + Shadowing). | Pass 100% `TC-01..TC-35`, Bundle `< 180KB` gzipped, Cloudflare Pages Prod xanh. |
-| **4. Native Beta** | `M3` | Tích hợp Capacitor Android/iOS (`LingoAudioPlugin` hardware AEC + Keychain/Keystore), Tauri v2 Desktop (tùy chọn), tính năng nâng cao (Diary/4-3-2/Debate/Translate). | Pass Real-Device Bluetooth/Call Interruption Matrix; APK `< 12MB`. |
+| **3. Core Build** | `M1` → `M2` | Xây dựng Shared Core + Web/PWA (M1: 2 ngôn ngữ lõi + Roleplay/Coach/1 Exam; M2: 4 ngôn ngữ + A0 + Full Exams + BYO + Shadowing). | `M1`: Pass `Gate M1` (`TC-01..23, 26..28, 31, 33, 34, 36`); `M2`: Pass toàn bộ `TC-01..40`, Bundle `< 180KB` gzipped. |
+| **4. Native Beta** | `M3` | Tích hợp Capacitor Android/iOS (`LingoAudioPlugin` hardware AEC, Keychain/Keystore, `@capacitor-community/sqlite`), Tauri v2 Desktop (tùy chọn), tính năng nâng cao. | Pass Real-Device Bluetooth/Call Interruption Matrix, Store Privacy Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules), APK `< 12MB`. |
 | **5. General Availability (GA)** | `v1.0.0+` | Phát hành ổn định đa kênh (Web/PWA + Signed APK/AAB + TestFlight/IPA), chạy CI/CD tự động theo tag. | Zero `P0/P1` bugs; CHANGELOG & Release Notes đầy đủ. |
 | **6. Continuous Ops & Model Migration** | Hằng tuần | Giám sát cảnh báo model Google Gemini Live mới/deprecated (`maintenance.yml`), cập nhật preset model ID & JSON Scenario Packs. | Tương thích không gián đoạn khi Google đổi tên hoặc đóng model cũ. |
 | **7. Sunset / Data Portability** | Khi ngừng/chuyển | Đảm bảo 100% dữ liệu học tập người dùng xuất được sang `JSON` (`BackupExportPayload`) hoặc `Anki CSV` không khóa cứng nền tảng. | Export/Import kiểm chứng toàn vẹn 100%. |
@@ -32,17 +32,19 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 - Nhánh `main` **luôn luôn ở trạng thái build được & xanh toàn bộ CI gates**. Cấm push trực tiếp các thay đổi code lớn lên `main`; mọi thay đổi đi qua Pull Request (PR).
 - Quy ước đặt tên nhánh ngắn hạn: `feat/<scope>`, `fix/<scope>`, `docs/<scope>`, `perf/<scope>`, `refactor/<scope>`, `spike/<scope>`.
 - Quy ước Commit (**Conventional Commits**): `feat:`, `fix:`, `docs:`, `perf:`, `refactor:`, `test:`, `ci:`, `chore:`.
-- **Quy tắc Đồng bộ Tài liệu (Docs-Sync Rule)**: Mọi PR làm thay đổi `FR`, `UC`, `BR`, `AudioEngineAdapter` hoặc `WebSocket/REST Contract` **bắt buộc** cập nhật đồng thời `docs/specs/*` và `CHANGELOG.md` trong cùng PR.
+- **Quy tắc Đồng bộ Tài liệu (Docs-Sync Rule)**: Mọi PR làm thay đổi `FR`, `UC`, `BR`, `AudioEngineAdapter` hoặc `WebSocket/REST Contract` **bắt buộc** cập nhật đồng thời `docs/specs/*` trong cùng PR; `CHANGELOG.md` cập nhật cho các PR `feat:` / `fix:` / `perf:` (hoặc tổng hợp tự động khi cắt tag release để tránh merge conflict trên PR song song).
 
-### 2.2. Đồng bộ Semantic Versioning (SemVer `MAJOR.MINOR.PATCH`)
-Một bản phát hành tag `vX.Y.Z` đồng bộ phiên bản trên mọi nền tảng:
-- **Web/PWA (`package.json`)**: `X.Y.Z` (kèm commit SHA ngắn hiển thị ở footer Settings để dễ báo lỗi).
-- **Android (`android/app/build.gradle`)**: `versionName = "X.Y.Z"`, `versionCode` tăng đơn điệu (vd: `X * 10000 + Y * 100 + Z` hoặc số build CI).
-- **iOS (`Info.plist`)**: `CFBundleShortVersionString = "X.Y.Z"`, `CFBundleVersion` tăng đơn điệu theo build CI.
-- **IndexedDB & Backup Schema (`schemaVersion`)**:
-  - Chỉ tăng `schemaVersion` khi cấu trúc `IndexedDB` thay đổi.
-  - Ưu tiên tuyệt đối **additive-only migrations** (chỉ thêm trường optional hoặc store mới, không xóa/đổi tên cột đang dùng để không mất lịch sử người học).
-  - Nếu buộc phải chạy migration có rủi ro: trước khi nâng cấp `IndexedDB.onupgradeneeded`, app tự động tạo bản chụp `BackupExportPayload` tạm và nhắc người dùng tải file JSON dự phòng.
+### 2.2. Đồng bộ Semantic Versioning (SemVer `MAJOR.MINOR.PATCH`) & Migration `IndexedDB`
+- **Web/PWA (`package.json`)**: `X.Y.Z` (kèm commit SHA ngắn `X.Y.Z (<sha>)` hiển thị ở Settings).
+- **Android (`android/app/build.gradle`)**: `versionName = "X.Y.Z"`, `versionCode` dùng công thức đơn điệu hỗ trợ RC (với `Y, Z, RC < 100`):
+  $$\text{versionCode} = X \times 1{,}000{,}000 + Y \times 10{,}000 + Z \times 100 + \text{RC}$$
+  *(Trong đó bản phát hành chính thức GA dùng `RC = 99`, `rc.1` dùng `1`, đảm bảo `v1.0.0-rc.1` < `v1.0.0-rc.2` < `v1.0.0`.)*
+- **iOS (`Info.plist`)**: `CFBundleShortVersionString = "X.Y.Z"`, `CFBundleVersion` đồng bộ từ script `scripts/sync-version.mjs` trong CI trước `npx cap sync`.
+- **Chính sách Di trú `IndexedDB` & Chống lỗi `VersionError` khi Rollback**:
+  1. Tách riêng `DB_VERSION` (số nguyên của `IndexedDB`) khỏi `BackupExportPayload.schemaVersion`. Thêm trường optional vào object trong store hiện có **không** tăng `DB_VERSION` (`IndexedDB` không ràng buộc schema cho non-indexed fields).
+  2. **Pre-Upgrade Backup**: Trước khi gọi `openDB(DB_NAME, TARGET_DB_VERSION)`, kiểm tra version hiện có bằng `indexedDB.open(DB_NAME)` (version-less). Nếu `existingVersion < TARGET_DB_VERSION`, đọc xuất snapshot JSON tạm trên bộ nhớ để user tải dự phòng, gọi `db.close()`, rồi mới mở `TARGET_DB_VERSION`.
+  3. **Xử lý `onversionchange` & `onblocked`**: Mọi kết nối DB phải gắn `db.onversionchange = () => db.close()` và báo UI nhắc đóng tab khác nếu gặp `onblocked`.
+  4. **Chống `VersionError` khi Rollback Web**: Nếu Cloudflare Pages rollback về bản cũ (`TARGET_DB_VERSION < existingVersion` trên máy user đã chạy bản mới), `openDB()` bắt `DOMException: VersionError`, tự động fallback gọi `indexedDB.open(DB_NAME)` **không truyền version**, kiểm tra đủ các `objectStoreNames` lõi thì chạy bình thường (additive-only); chỉ chặn và hiện nút Export JSON nếu thiếu store bắt buộc.
 
 ---
 
@@ -52,63 +54,64 @@ Một bản phát hành tag `vX.Y.Z` đồng bộ phiên bản trên mọi nền
 
 ### Workflow 1: `ci.yml` — Kiểm định PR & Nhánh `main`
 - **Trigger**: `pull_request` vào `main`, `push` lên `main`.
-- **Pipeline tuần tự & song song**:
-  1. **Docs & Schema Gate**: Chạy script kiểm tra toàn bộ markdown links (`Broken links: []`), `Doc ID` headers, và validate JSON của `ScenarioPack`/`ExamPack` bằng `Zod`.
+- **Pipeline**:
+  1. **Docs & Schema Gate**: Kiểm tra markdown links (`Broken links: []`), `Doc ID` headers **chỉ áp dụng trên** `docs/[0-9]*.md`, `docs/specs/*.md`, `docs/adr/*.md`, và validate JSON `ScenarioPack`/`ExamPack` bằng `Zod`.
   2. **Static Analysis**: `npm ci`, `eslint`, `prettier --check`, `tsc --noEmit`.
-  3. **Unit & Contract Tests (`Vitest`)**: Yêu cầu coverage **>= 80%** cho các module lõi `src/audio/`, `src/gemini/`, `src/scoring/`, `src/storage/`.
-  4. **Build & Bundle Size Gate**: Chạy `vite build`, kiểm tra kích thước initial JS chunk **< 180KB gzipped** và thư mục ảnh starter **< 300KB**; fail build nếu vượt trần.
-  5. **E2E Mock-WS (`Playwright`)**: Chạy trên Chromium & WebKit với WebSocket/REST giả lập cho các ca `TC-01..TC-35` (Push-to-Talk, Barge-in, Exam Prep/Speak timer, `429` fallback, Export an toàn key).
-  6. **Security & Secret Scan**: `npm audit --audit-level=high` và `gitleaks` (chặn tuyệt đối nếu vô tình commit Gemini API key `AIza...` vào repo).
+  3. **Unit & Contract Tests (`Vitest`)**: Coverage **>= 80%** cho `src/audio/`, `src/gemini/`, `src/scoring/`, `src/storage/`.
+  4. **Build & Bundle Size Gate**:
+     - `vite build` (kịch bản & đề thi đặt trong `public/packs/*.json` để `fetch()` theo nhu cầu, không import tĩnh vào bundle).
+     - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **phải `< 180KB`**; kiểm tra từng ảnh trong `public/packs/images/*.webp` **`<= 50KB/file`** (bộ ảnh starter ban đầu `<= 300KB`).
+  5. **E2E Mock-WS (`Playwright`)**:
+     - Chromium dùng `--use-fake-ui-for-media-stream` & `--use-fake-device-for-media-stream`.
+     - WebKit Linux dùng `page.addInitScript()` tiêm mock `AudioEngineAdapter` (vì WebKit headless thiếu fake audio flags); `TC-12` mock `window.isSecureContext = false`.
+  6. **Security & Secret Scan**: `npm audit --omit=dev --audit-level=high` (runtime deps) và `gitleaks` (`fetch-depth: 0`, kèm `.gitleaks.toml` chỉ allowlist mock key `AIzaSyTEST_MOCK_KEY_*`).
 
 ### Workflow 2: `deploy-web.yml` — Triển khai Web / PWA lên Cloudflare Pages
-- **Trigger**: Thành công của `ci.yml` trên PR (deploy **Preview URL** HTTPS riêng để mở test micro ngay trên iPhone/Android thật) và trên `main` (deploy **Production**).
-- **Cấu hình Security Headers (`public/_headers`) bắt buộc**:
-  - `Content-Security-Policy`: Giới hạn `connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com` (chống script lạ tuồn API key ra ngoài).
-  - `Permissions-Policy`: `microphone=(self)` (chỉ cho chính origin sử dụng mic).
-  - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`.
-  - *(Lưu ý kỹ thuật khi cấu hình CSP cho `AudioWorklet` & PWA)*: `script-src 'self'` và `worker-src 'self' blob:` để `AudioWorklet.addModule()` (khi Vite inline hoặc tách file) và Service Worker Workbox chạy không bị trình duyệt chặn.
-- **Post-Deploy Gate**: Chạy Lighthouse CI kiểm tra điểm PWA & Performance (`>= 90`).
+- **Trigger**: Gọi dạng reusable `workflow_call` (`needs: [ci]`) trong cùng workflow để tránh lỗi `workflow_run` checkout nhầm nhánh; **chặn chạy với PR từ fork** (`github.event.pull_request.head.repo.full_name == github.repository`).
+- **Cấu hình Security & Cache Headers (`public/_headers`) bắt buộc**:
+  - Xuất `AudioWorklet` thành file tĩnh trên origin (vd `public/worklets/pcm-processor.js`, không inline `data:`/`blob:`) và dùng `injectRegister: 'script'` cho `vite-plugin-pwa`; không dùng `SharedArrayBuffer` (nên không bật `COEP: require-corp`).
+  - **CSP Header**: `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
+  - **Permissions & Security**: `Permissions-Policy: microphone=(self)`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (Preview thêm `X-Robots-Tag: noindex`).
+  - **Cache Control (Bắt buộc cho Rollback & `BR-31`)**: `/sw.js`, `/registerSW.js`, `/index.html`, `/manifest.webmanifest` → `Cache-Control: no-cache, no-store, must-revalidate`; `/assets/*` → `Cache-Control: public, max-age=31536000, immutable`.
+- **Post-Deploy Gate**: Chạy Lighthouse CI kiểm tra `categories.performance >= 90`, `categories.accessibility >= 90` *(lưu ý Lighthouse 12+ đã bỏ category `pwa`)* kết hợp Playwright assert `manifest.webmanifest`, icons (`192`, `512`) và `serviceWorker.controller` active.
 
-### Workflow 3: `release-mobile.yml` — Đóng gói Capacitor Android & iOS
-- **Trigger**: Push Git tag `v*.*.*` hoặc `workflow_dispatch`.
-- **Android Job (`ubuntu-latest`)**:
-  - `vite build` → `npx cap sync android` → `./gradlew assembleRelease` (tạo `.apk` sideload có ký số từ GitHub Secrets `ANDROID_KEYSTORE_BASE64`) và `./gradlew bundleRelease` (tạo `.aab` cho Google Play).
-  - Tạo checksum `SHA256SUMS.txt` và đính kèm lên GitHub Release.
-- **iOS Job (`macos-latest`)**:
-  - `vite build` → `npx cap sync ios` → `xcodebuild archive` / `Fastlane`.
-  - Nếu có Apple Developer Secrets (`APPSTORE_CONNECT_API_KEY`, certificate) → đẩy thẳng **TestFlight**; nếu chưa có tài khoản trả phí → xuất unsigned/dev `.ipa` artifact để cài thử cục bộ.
+### Workflow 3: `release-mobile.yml` — Đóng gói Capacitor Android & iOS (M3)
+- **Trigger**: Push tag `v*-mobile.*` hoặc `v[0-9]+.[0-9]+.[0-9]+*` (chỉ chạy job nếu thư mục `android/` hoặc `ios/` đã tồn tại) hoặc `workflow_dispatch`.
+- **Chuẩn bị**: Build bằng `VITE_TARGET=capacitor vite build` (tắt đăng ký Service Worker PWA, loại bỏ `sw.js` & `_headers` khỏi `cap sync`) và chạy `scripts/sync-version.mjs`.
+- **Android Job (`ubuntu-latest`, JDK 17/21)**: `npx cap sync android` → `./gradlew assembleRelease` (`.apk` sideload) + `./gradlew bundleRelease` (`.aab` Play Store) ký bằng 4 secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) + `SHA256SUMS.txt`.
+- **iOS Job (`macos-latest`, CocoaPods/SPM)**: `npx cap sync ios` → nếu có secrets Apple Developer thì archive + upload TestFlight; nếu chưa có signing secrets thì build artifact `.app` cho iOS Simulator (hoặc dự án ký cục bộ qua Xcode), không phát hành `.ipa` unsigned gây hiểu nhầm chạy trực tiếp trên iPhone.
 
 ### Workflow 4: `release-desktop.yml` — Đóng gói Tauri v2 Desktop (M3, tùy chọn)
-- **Trigger**: Tag `v*.*.*` khi bật cờ desktop.
-- **Matrix**: `ubuntu-latest` (`.AppImage`/`.deb`), `macos-latest` (`.dmg`), `windows-latest` (`.msi`/`.exe`), đính kèm GitHub Release.
+- **Trigger**: Push tag release & kiểm tra trong job `if: vars.ENABLE_DESKTOP_RELEASE == 'true' && hashFiles('src-tauri/tauri.conf.json') != ''`.
+- **Matrix**: `ubuntu-latest` (`.AppImage`/`.deb`), `macos-latest` (`.dmg`), `windows-latest` (`.msi`/`.exe`).
 
 ### Workflow 5: `maintenance.yml` — Bảo trì & Canary Model Hàng tuần
-- **Trigger**: `schedule: cron '0 3 * * 1'` (03:00 UTC mỗi thứ Hai) + `workflow_dispatch`.
-- **Nhiệm vụ**:
-  1. Kiểm tra lỗ hổng npm dependencies (`npm audit`).
-  2. *(Tùy chọn nếu cấu hình `CANARY_GEMINI_KEY` ở GitHub Secrets)*: Gọi `GET /v1beta/models` đối chiếu danh sách `bidiGenerateContent` hiện hành so với preset trong app; tự động mở GitHub Issue cảnh báo nếu Google thông báo sắp đóng hoặc đổi tên một model Live đang dùng (xử lý sớm rủi ro `R-01`).
+- **Trigger**: `schedule: cron '0 3 * * 1'` + `workflow_dispatch`.
+- **Permissions**: `permissions: { contents: read, issues: write }`.
+- **Nhiệm vụ**: Chạy full `npm audit` (gồm devDependencies); nếu cấu hình `CANARY_GEMINI_KEY`, kiểm tra `GET /v1beta/models` (qua header `x-goog-api-key`) đối chiếu với preset đang dùng và chỉ mở 1 GitHub Issue cảnh báo nếu **chưa có Issue trùng đang mở** (`R-01`).
 
 ---
 
 ## 4. Kênh Phát hành, Cập nhật PWA An toàn & Rollback
 
-### 4.1. Các Kênh Phát hành (Release Channels)
-1. **PR Preview (`*.lingo-live.pages.dev`)**: Tự động sinh cho mỗi PR, chạy HTTPS thật để test audio trên iPhone/Android trước khi gộp.
+### 4.1. Các Kênh Phát hành
+1. **PR Preview (`*.lingo-live.pages.dev`)**: Tự động sinh cho mỗi PR nội bộ (HTTPS thật để test micro trên iPhone/Android).
 2. **Web Production**: Deploy từ `main` sau khi pass toàn bộ CI + Preview test.
-3. **Mobile Beta / Sideload**: Từ tag `vX.Y.Z-rc.N` hoặc `vX.Y.Z` trên GitHub Releases / TestFlight / Play Internal Testing.
+3. **Mobile Beta / Sideload**: Từ tag release trên GitHub Releases / TestFlight / Play Internal Testing.
 
 ### 4.2. Quy tắc Cập nhật PWA An toàn (`BR-31`)
-> **`BR-31` (Safe PWA Update)**: Service Worker **tuyệt đối không** được tự động `skipWaiting()` + `window.location.reload()` khi `SessionState !== 'Idle'`. Nếu có phiên bản Web mới trong lúc người dùng đang nói (`Ready`) hoặc đang chấm điểm (`Evaluating`), UI chỉ hiển thị thanh thông báo nhỏ *"Đã có bản cập nhật mới — Bấm để tải lại sau khi kết thúc buổi học"* ở màn hình `Debrief` hoặc `Idle`.
+> **`BR-31` (Safe PWA Update)**: Service Worker **tuyệt đối không** được tự động `skipWaiting()` + `window.location.reload()` khi `SessionState !== 'Idle'`. Nếu có bản Web mới trong lúc người dùng đang nói hoặc đang chấm điểm, UI chỉ hiện thanh thông báo nhỏ *"Đã có bản cập nhật mới — Bấm để tải lại"* khi về `Debrief` hoặc `Idle`. *(Chỉ áp dụng trên Web/PWA; Capacitor Native tắt hoàn toàn Service Worker.)*
 
 ### 4.3. Quy trình Rollback Khẩn cấp
-- **Web/PWA**: Thực hiện **1-click Instant Rollback** trên Cloudflare Pages về deployment liền trước trong `< 30 giây` (không cần rebuild).
-- **Mobile App**: Giữ nguyên các bản `.apk` gắn tag cũ trên GitHub Releases để cài lùi ngay nếu bản mới lỗi plugin native; trên Play Store sử dụng Staged Rollout (`20% → 50% → 100%`) để dừng phát hành tức thì nếu crash rate tăng.
-- **Dữ liệu Local (`IndexedDB`)**: Vì tuân thủ quy tắc *additive-only migrations*, bản code cũ sau khi rollback vẫn đọc được dữ liệu bình thường mà không crash.
+- **Web/PWA**: **1-click Instant Rollback** trên Cloudflare Pages trong `< 30 giây` (nhờ `no-cache` trên `index.html` & `sw.js`, kết hợp cơ chế fallback `VersionError` của `IndexedDB` ở §2.2).
+- **Mobile App**: Giữ bản `.apk` gắn tag cũ trên GitHub Releases; Play Store dùng Staged Rollout (`20% → 50% → 100%`).
 
 ---
 
 ## 5. Quan sát Lỗi Không Theo dõi (Zero-Telemetry Local Diagnostics)
 
-Vì LingoLive là ứng dụng riêng tư 100% Local-First (không gửi telemetry về server), khi người dùng gặp lỗi khó tái hiện trên iPhone/Android (vd rè Bluetooth, lỗi WS `1006`, `429`), mục `Settings → Diagnostics` cung cấp nút **Xuất Gói Chẩn đoán (`lingo-live-diag-YYYY-MM-DD.json`)**:
-- **Những gì ĐƯỢC ghi vào file chẩn đoán**: Phiên bản app (`X.Y.Z`), nền tảng (`Web`/`Capacitor Android`/`Capacitor iOS`), User-Agent, `AudioContext.sampleRate`, trạng thái `isSecureContext`, 50 sự kiện state machine gần nhất (timestamp + WS close code + HTTP status + ước lượng TPM).
-- **Những gì BỊ CẮT BỎ TUYỆT ĐỐI (Privacy Redaction)**: `apiKey`, toàn bộ nội dung `transcript`, `mistakes`, `phrasebook`, và dữ liệu `audioBlobs`.
+Mục `Settings → Diagnostics` cung cấp nút **Xuất Gói Chẩn đoán (`lingo-live-diag-YYYY-MM-DD.json`)**:
+- **Những gì ĐƯỢC ghi**: `appVersion` (`X.Y.Z (<sha>)`), nền tảng (`Web`/`Capacitor Android`/`Capacitor iOS`), User-Agent, `AudioContext.sampleRate`, `isSecureContext`, 50 sự kiện state machine gần nhất chỉ gồm `{ timestamp, fromState, toState, httpStatus, wsCloseCode, errorCodeEnum, estimatedTpm }`.
+- **Chính sách Cắt lọc Bảo mật (Strict Redaction & Self-Check)**:
+  - **Cấm tuyệt đối** ghi raw URL (có thể chứa `?key=` từ WebSocket), stack trace chưa scrub, response body của API (có thể echo `systemInstruction` chứa BYO/Mistake Bank), `apiKey`, `transcript`, và `audioBlobs`.
+  - Trước khi tạo Blob tải xuống, chạy hàm scrubber regex thay thế mọi chuỗi khớp `([?&]key=)[^&\s"']+` và `AIza[0-9A-Za-z\-_]{20,}` bằng `[REDACTED]` kèm assertion xác nhận kết quả sạch 100%.

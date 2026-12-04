@@ -23,12 +23,12 @@
 
 | Mã | Tài liệu | Nội dung chính |
 | :--- | :--- | :--- |
-| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 30 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-30`) và đặc tả 8 Ca sử dụng (`UC-01` → `UC-08`). |
-| `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md) | Công thức chấm điểm chuẩn **IELTS**, **TOEIC 0–200 (Lv 1–8)**, **HSKK**, **TOPIK/JLPT**, công thức `Active Speaking`, `WPM/SPM`, từ điển từ đệm & chuẩn nội dung JSON. |
-| `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 9 component & Accessibility. |
-| `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta`, ma trận xử lý lỗi mạng & hợp đồng `LingoAudioPlugin` (Capacitor Swift/Kotlin). |
-| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 35 Test Cases chính thức (`TC-01` → `TC-35`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
-| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](docs/specs/sdlc-and-cicd-spec.md) | **PLM & CI/CD**: Vòng đời 7 giai đoạn, Git/SemVer/Migration, 5 GitHub Actions blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Local Diagnostics. |
+| `SPEC-FUNC-01` | [functional-spec.md](docs/specs/functional-spec.md) | **SRS Chi tiết**: 34 Quy tắc nghiệp vụ bất biến (`BR-01` → `BR-34`) và đặc tả 8 Ca sử dụng (`UC-01` → `UC-08`). |
+| `SPEC-SCORE-01` | [scoring-and-rubric-spec.md](docs/specs/scoring-and-rubric-spec.md) | Công thức chấm điểm chuẩn **IELTS**, **TOEIC 0–200 (Lv 1–8)**, **HSKK**, **TOPIK/BJT**, công thức `Active Speaking`, `WPM/SPM/CPM` & chuẩn nội dung JSON. |
+| `SPEC-UX-01` | [ui-ux-spec.md](docs/specs/ui-ux-spec.md) | Design Tokens (Dark/Light WCAG AA `>= 4.5:1`), Typography đa ngôn ngữ (Zero CJK webfont bloat), Responsive rules, Ma trận trạng thái 17 components & Accessibility. |
+| `SPEC-API-01` | [interface-and-protocol-spec.md](docs/specs/interface-and-protocol-spec.md) | Hợp đồng JSON chính xác của WebSocket `BidiGenerateContent`, REST `v1beta` (`x-goog-api-key`), ma trận xử lý lỗi mạng & hợp đồng `LingoAudioPlugin` (Capacitor Swift/Kotlin). |
+| `SPEC-QA-01` | [qa-and-test-spec.md](docs/specs/qa-and-test-spec.md) | Tháp kiểm thử, 40 Test Cases chính thức (`TC-01` → `TC-40`), Real-Device Audio Matrix & Go/No-Go Release Gates. |
+| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](docs/specs/sdlc-and-cicd-spec.md) | **PLM & CI/CD**: Vòng đời 7 giai đoạn, Git/SemVer/Migration (`VersionError` guard), 5 GitHub Actions blueprints, cập nhật PWA an toàn (`BR-31`), Rollback & Redacted Diagnostics. |
 
 ### 3. Quyết định Kiến trúc (`ADR-001` → `ADR-004`) & Quản trị Repository
 
@@ -45,6 +45,7 @@
 
 - [2026-12-04-lingo-live-design.md](docs/superpowers/specs/2026-12-04-lingo-live-design.md) — Bản thiết kế tổng hợp `v1.1`.
 - [2026-12-04-lingo-live-review.md](docs/superpowers/specs/2026-12-04-lingo-live-review.md) — Báo cáo Builder Check & SLA Pedagogy Review.
+- [2026-12-04-full-docs-audit.md](docs/superpowers/specs/2026-12-04-full-docs-audit.md) — **Báo cáo Kiểm toán 3 Góc độ (`AUDIT-01`)**: Kiến trúc/Audio, Sản phẩm/Sư phạm/QA và DevOps/SRE/PLM.
 
 ---
 

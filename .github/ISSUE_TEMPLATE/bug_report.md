@@ -10,7 +10,7 @@ labels: bug
 
 ## Môi trường thiết bị
 - **Nền tảng**: <!-- Web Chrome / Safari iOS PWA / Capacitor Android / Capacitor iOS / Desktop -->
-- **Phiên bản App**: <!-- xem tại Settings (vd: 0.1.0) -->
+- **Phiên bản App**: <!-- xem tại Settings, format X.Y.Z (<sha>) -->
 - **Model đang dùng**: <!-- vd: gemini-4-live / gemini-3.8-live -->
 - **Thiết bị âm thanh**: <!-- Loa ngoài / Tai nghe dây / Bluetooth AirPods -->
 
@@ -18,5 +18,5 @@ labels: bug
 1. ...
 2. ...
 
-## File Chẩn đoán (Không chứa Key hay Transcript)
-<!-- Nếu có, đính kèm file lingo-live-diag-*.json xuất từ Settings -> Diagnostics -->
+## File Chẩn đoán (Kiểm tra kỹ trước khi đính kèm)
+<!-- Nếu có, đính kèm file lingo-live-diag-*.json xuất từ Settings -> Diagnostics. File đã tự động loại bỏ API key & transcript, tuy nhiên hãy tự rà lại một lần trước khi upload công khai. -->

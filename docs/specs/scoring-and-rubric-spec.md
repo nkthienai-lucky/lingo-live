@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` *(Đã vá toán học & chuẩn kỳ thi sau `AUDIT-01`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
@@ -12,12 +12,10 @@
 
 ## 1. Công thức Quy đổi & Chấm điểm Chuẩn cho từng Kỳ thi
 
-### 1.1. IELTS Speaking (Band `4.0` → `9.0`, bước `0.5`)
-- **4 tiêu chí đồng trọng số (25% mỗi tiêu chí)**:
-  1. `FC` — Fluency and Coherence (Độ trôi chảy & mạch lạc)
-  2. `LR` — Lexical Resource (Vốn từ vựng & collocations)
-  3. `GRA` — Grammatical Range and Accuracy (Độ đa dạng & chính xác ngữ pháp)
-  4. `PR` — Pronunciation (Phát âm, âm cuối, trọng âm, ngữ điệu — chấm từ audio WAV)
+### 1.1. IELTS Speaking (Band `4.0` → `9.0`, bước `0.5`; hỗ trợ `0–3.5` cho A0/A1)
+- **4 tiêu chí đồng trọng số (25% mỗi tiêu chí)**: `FC` (Fluency & Coherence), `LR` (Lexical Resource), `GRA` (Grammatical Range & Accuracy), `PR` (Pronunciation — chấm từ audio WAV).
+- **Lượng tử hóa & Clamp**:
+  - Theo chuẩn IELTS chính thức, sub-score từng tiêu chí là **số nguyên** (`0..9`). Nếu Evaluator trả số thập phân (vd `6.3`), client làm tròn tới số nguyên gần nhất (`Math.round`) và clamp trong `[1, 9]`.
 - **Công thức làm tròn chuẩn IELTS**:
   $$\text{rawMean} = \frac{\text{FC} + \text{LR} + \text{GRA} + \text{PR}}{4}$$
   - Phần thập phân `< 0.25`: làm tròn xuống `.0` (vd `6.125 → 6.0`)
@@ -26,6 +24,7 @@
 
 | Band | Mô tả neo chuẩn để Evaluator bám sát |
 | :--- | :--- |
+| **< 4.0 (A0–A1)** | Mới làm quen; chỉ nói được từ rời/cụm 2–3 từ khi có khung câu. |
 | **4.0 – 4.5** | Câu rời rạc, dừng ngập ngừng lâu, vốn từ sinh tồn đơn giản, lỗi ngữ pháp & ending sounds dày đặc. |
 | **5.0 – 5.5** | Duy trì được hội thoại ngắn nhưng hay lặp từ, câu phức còn sai, phát âm hiểu được nhưng thiếu trọng âm/ending sounds. |
 | **6.0 – 6.5** | Nói đủ ý rõ ràng dù còn tự sửa vài chỗ, dùng được từ nối & một số cấu trúc phức, phát âm khá rõ nhưng đôi lúc còn ảnh hưởng giọng mẹ đẻ. |
@@ -36,16 +35,14 @@
 
 ### 1.2. TOEIC Speaking (Thang `0 – 200`, Levels `1 – 8`, 11 câu ETS)
 - **Thang điểm thô từng câu (Raw Task Scores)**:
-  - `Q1–Q2` (Read Aloud): `0 – 3` / câu (max `6`)
-  - `Q3–Q4` (Describe Picture): `0 – 3` / câu (max `6`)
-  - `Q5–Q7` (Respond to Questions): `0 – 3` / câu (max `9`)
-  - `Q8–Q10` (Respond Using Info): `0 – 3` / câu (max `9`)
-  - `Q11` (Express Opinion): `0 – 5` / câu (max `5`)
-  - **Tổng điểm thô tối đa (`rawTotal`)**: `35` điểm.
+  - `Q1–Q2` (`0–3`/câu, max `6`), `Q3–Q4` (`0–3`/câu, max `6`), `Q5–Q7` (`0–3`/câu, max `9`), `Q8–Q10` (`0–3`/câu, max `9`), `Q11` (`0–5`/câu, max `5`).
+  - Tổng điểm thô tối đa đề đầy đủ (`maxRawFull`): `35` điểm.
 - **Công thức quy đổi sang thang `0–200` (bước 10 điểm)**:
-  $$\text{scaledScore} = \text{round}\left(\frac{\text{rawTotal}}{35} \times 20\right) \times 10$$
-  *(Khi luyện lẻ từng Part, tính theo tỉ lệ `sum(partScores) / maxPartRaw` để ước lượng quy đổi tương đương 0–200 và gắn nhãn "Ước lượng theo Part".)*
-- **Bảng quy đổi sang Level 1–8 chính thức**:
+  - **Thi đủ 11 câu**:
+    $$\text{scaledScore} = \text{Math.round}\left(\frac{\text{rawTotal}}{35} \times 20\right) \times 10$$
+  - **Luyện rời từng Part (`partRaw / maxPartRaw`)**:
+    $$\text{estimatedScore} = \text{Math.round}\left(\frac{\text{partRaw}}{\text{maxPartRaw}} \times 20\right) \times 10$$
+    *(Quy tắc làm tròn `Math.round` xử lý các mốc `.5`; nếu `maxPartRaw <= 9`, UI bắt buộc gắn nhãn **"Ước lượng theo Part — mẫu nhỏ"** vì mỗi 1 điểm thô nhảy 20–40 điểm trên thang 200. Debrief UI dùng `dimensions[]` động để hiển thị đủ **5 Task** của TOEIC thay vì cố định 4 tiêu chí.)*
 
 | Level | Khoảng điểm | Mô tả năng lực |
 | :--- | :--- | :--- |
@@ -60,57 +57,42 @@
 ---
 
 ### 1.3. HSKK (Sơ / Trung / Cao — Thang `0 – 100`, Đạt `>= 60`)
-- **Trọng số chấm điểm**:
-  - `Thanh điệu & Phát âm chuẩn (Tones & Initials/Finals)`: **35%**
-  - `Độ trôi chảy & Ngắt nghỉ (Fluency)`: **25%**
-  - `Ngữ pháp & Dùng từ/Lượng từ (Grammar & Vocab)`: **25%**
-  - `Hoàn thành yêu cầu đề / Độ phong phú ý (Task Completion)`: **15%**
+- **Trọng số chấm điểm**: Thanh điệu & Phát âm (`35%`) + Lưu loát (`25%`) + Ngữ pháp/Từ vựng (`25%`) + Hoàn thành nhiệm vụ (`15%`).
+- $\text{totalScore} = \text{Math.round}(0.35 \cdot S_{\text{tone}} + 0.25 \cdot S_{\text{flu}} + 0.25 \cdot S_{\text{gram}} + 0.15 \cdot S_{\text{task}})$ (mỗi thành phần chấm trên `0–100`).
 
-### 1.4. TOPIK Speaking (`1 – 6`) & JLPT/BJT (`N5–N1` / `J5–J1+`)
-- **Trọng số chấm điểm**:
-  - `Mức độ phù hợp Kính ngữ / Sắc thái (Register: Keigo / 높임말)`: **25%** *(Trừ điểm trực tiếp nếu dùng sai thể với sếp/khách hàng trong Track Workplace)*
-  - `Ngữ pháp & Trợ từ (は/が, 은/는/이/가)`: **25%**
-  - `Phát âm, Trường âm / Âm ngắt / Batchim`: **25%**
-  - `Độ trôi chảy & Hoàn thành nhiệm vụ`: **25%**
+### 1.4. TOPIK Speaking (`0–200 → Cấp 1–6`) & BJT (`0–800 → J5–J1+`)
+- **TOPIK Speaking (6 câu, thang `0–200`)**: 4 tiêu chí đồng trọng số `25%` (Kính ngữ & Sắc thái `높임말`, Ngữ pháp & Tiểu từ `은/는/이/가`, Phát âm/Batchim, Lưu loát & Hoàn thành đề). Quy đổi tổng điểm `0–200` sang cấp chính thức: `1–40` (Cấp 1), `41–70` (Cấp 2), `71–110` (Cấp 3), `111–140` (Cấp 4), `141–170` (Cấp 5), `171–200` (Cấp 6). *(Trừ tối thiểu 15% điểm tiêu chí Kính ngữ nếu dùng sai `반말` trong tình huống trang trọng/công sở.)*
+- **BJT Business Japanese (`0–800`)**: Quy đổi sang cấp `J5 (0–199)`, `J4 (200–319)`, `J3 (320–419)`, `J2 (420–529)`, `J1 (530–599)`, `J1+ (600–800)`. *(Kỳ thi JLPT chính thức không có môn Speaking; N5–N1 dùng cho lộ trình Topic Speaking tự do.)*
 
 ---
 
 ## 2. Công thức Chỉ số Phân tích Lời nói (Speech Analytics Formulas)
 
 ### 2.1. `Active Speaking Minutes` (Đo trên `AudioWorklet`)
-- Không tính theo đồng hồ tổng của phiên.
-- Mỗi frame PCM `100ms` được tính là `active` khi `micGate === true && !isPlaying()` **và** thỏa mãn:
-  - Ở chế độ `PTT` / `Exam`: người dùng đang giữ nút nói hoặc đồng hồ thi đang mở **và** `rmsEnergy > silenceFloor` (`0.008`) cộng thêm `300ms` hangover debounce giữa các âm tiết tự nhiên.
-  - Ở chế độ `Hands-Free`: tổng thời lượng các frame có `rmsEnergy > speechThreshold` (`0.012`) + hangover `300ms`.
-- $\text{ActiveSpeakingMinutes} = \frac{\sum \text{activeFrames} \times 0.1}{60}$.
+- **Hiệu chỉnh tiếng ồn nền (Adaptive Noise Floor)**: Trong `200ms` đầu khi mở mic mà user chưa nói (hoặc dựa trên phân vị thấp nhất của `rmsEnergy`), tính `noiseFloor`; đặt ngưỡng nói động `speechThreshold = Math.max(0.010, noiseFloor * 2.5)`.
+- Mỗi frame `100ms` được cộng vào `activeFrames` khi **`isMicGateOpen() === true && !isPlaying()`** và thỏa `rmsEnergy > speechThreshold` (hoặc đang trong `300ms` hangover debounce sau một frame vượt ngưỡng).
+- **Quy tắc Reset bắt buộc**: Ngay khi `isMicGateOpen() === false` hoặc `isPlaying() === true`, bộ đếm `hangoverMs` **bắt buộc reset về `0`** để không cộng lẹm sang lúc AI phát tiếng.
+- $\text{ActiveSpeakingMinutes} = \frac{\text{activeFrames} \times 0.1}{60}$.
 
-### 2.2. Tốc độ nói (`WPM` vs `SPM`)
-- **Ngôn ngữ tách từ bằng khoảng trắng (`en`, và các ngôn ngữ Latin mở rộng)**:
-  $$\text{WPM} = \frac{\text{totalSpokenWords}}{\max(\text{activeSpeakingMinutes}, 0.1)}$$
-- **Ngôn ngữ CJK (`zh`, `ja`, `ko`) — Dùng `SPM` (Syllables/Characters Per Minute)**:
-  - Tiếng Trung (`zh`): Đếm số **Hán tự** (`[\u4e00-\u9fff]`) mỗi phút.
-  - Tiếng Hàn (`ko`): Đếm số **âm tiết Hangul** (`[\uac00-\ud7af]`) mỗi phút.
-  - Tiếng Nhật (`ja`): Đếm số ký tự **Kana + Kanji** (loại bỏ dấu câu) mỗi phút.
-  - UI hiển thị đúng đơn vị (`WPM` cho EN, `âm tiết/phút` cho ZH/JA/KO) để không gây hiểu nhầm.
+### 2.2. Tốc độ nói (`WPM` vs `SPM` vs `CPM`)
+- **Quy tắc mẫu số nhỏ**: Nếu `activeSpeakingSec < 6` (`activeSpeakingMinutes < 0.1`), trả `speedMetric = null` (UI hiển thị `"—"` thay vì chia cho `0.1` gây méo số).
+- **Ngôn ngữ Latin (`en`, v.v.) → `WPM`** (từ/phút): $\frac{\text{totalSpokenWords}}{\text{activeSpeakingMinutes}}$.
+- **Tiếng Trung (`zh`) & Tiếng Hàn (`ko`) → `SPM`** (âm tiết/phút — khớp 1-1 với Hán tự `[\u4e00-\u9fff]` và khối Hangul `[\uac00-\ud7af]`): $\frac{\text{syllableCount}}{\text{activeSpeakingMinutes}}$.
+- **Tiếng Nhật (`ja`) → `CPM`** (ký tự/phút — Kana + Kanji, **không** gắn nhãn sai là `âm tiết/phút` vì 1 Kanji chứa 1–4 mora).
 
-### 2.3. Từ điển Đếm Từ đệm (Canonical Filler Words)
-- **`en`**: `um`, `uh`, `er`, `ah`, `like` (đứng đầu/giữa câu không phải động từ/giới từ), `you know`, `actually` (lặp > 3 lần/phút), `basically`.
-- **`zh`**: `那个`, `就是`, `然后` (lặp thừa), `嗯`, `呃`, `怎么说呢`.
-- **`ja`**: `えーと`, `あの`, `その`, `まあ`, `なんか`, `ええ`.
-- **`ko`**: `음`, `어`, `그`, `저기`, `뭐지`, `있잖아요`.
+### 2.3. Đếm Từ đệm theo Ngữ cảnh (`contextualFillerCount`)
+- Các từ đa nghĩa như `like`, `actually` (`en`), `就是`, `然后` (`zh`), `その`, `あの` (`ja`), `그`, `어` (`ko`) không thể đếm chính xác bằng đếm chuỗi thô; vì vậy danh sách ứng viên (`um/uh/ờm/えーと/那个/음...`) được đưa vào prompt để **Evaluator LLM phân biệt từ đệm thật theo ngữ cảnh câu** và trả về qua trường `contextualFillerCount`.
 
 ---
 
-## 3. Quy chuẩn Biên soạn Gói Nội dung (`ScenarioPack` & `ExamPack`)
+## 3. Quy chuẩn Biên soạn Gói Nội dung (`ScenarioPack`, `ExamPack` & Assets)
 
-Mọi file JSON đóng gói sẵn trong ứng dụng phải vượt qua các quy tắc kiểm định sau trước khi merge:
-1. **Dung lượng & Độ ngắn gọn**:
-   - `warmupPhrases`: `5 – 8` mục/kịch bản; mỗi `example` tối đa 18 từ (EN) hoặc 28 ký tự (CJK).
-   - `templates`: `2 – 4` khung câu cho mỗi kịch bản Track `beginner` / `everyday`.
-   - `staticHints`: tối thiểu `3` gợi ý dự phòng ngắn gọn cho mỗi kịch bản.
-2. **Định dạng Furigana tiếng Nhật**:
-   - Mọi Kanji trong `warmupPhrases`, `templates`, `staticHints` phải bọc theo đúng regex `\{[^|{}]+\|[^|{}]+\}` (ví dụ `{会議|かいぎ}`) để component `<RubyText />` render an toàn, không lỗi ký tự.
-3. **Tài nguyên Ảnh đề thi (`TOEIC Q3–Q4`, `HSKK`)**:
-   - Định dạng `.webp`, chiều rộng tối đa `720px`, dung lượng tối đa **`50KB / ảnh`**, tổng bộ ảnh starter **< 300KB**.
-4. **Tính nhất quán Đề bảng biểu (`TOEIC Q8–Q10`)**:
-   - Mọi đáp án có thể suy ra trực tiếp 100% từ các dòng `rows[]` trong `infoCard` JSON (không có câu hỏi gài thông tin nằm ngoài bảng).
+1. **Đóng gói tách biệt (`public/packs/`)**: Đặt file JSON và tài nguyên trong `public/packs/` để `fetch()` theo nhu cầu, không import tĩnh vào bundle JS.
+2. **Định mức Văn bản & Furigana**:
+   - `warmupPhrases`: `5–8` mục; `example` tối đa 18 từ (EN) / 28 ký tự (CJK).
+   - `templates`: `2–4` khung câu; `staticHints`: `>= 3` gợi ý; `objectiveChecklist`: `2–3` mục tiêu hội thoại.
+   - Chữ Nhật có Kanji phải bọc theo regex `\{[^|{}]+\|[^|{}]+\}` và render bằng React `<ruby>` parser (cấm `dangerouslySetInnerHTML`).
+3. **Tài nguyên Ảnh & Audio Đề thi**:
+   - Ảnh (`TOEIC Q3–Q4`, `HSKK`): `.webp`, rộng tối đa `720px`, **`<= 50KB / file`** (bộ starter ban đầu `<= 300KB`).
+   - Clip audio mẫu tĩnh (`HSKK Nghe-nhắc-lại`): `.ogg` / `.opus` (`16kHz` mono, **`<= 40KB / clip`**), chỉ tải lazy-load khi vào đề HSKK đó.
+4. **Nhất quán Dữ liệu (`TOEIC Q8–Q10`)**: Mọi đáp án của Q8–Q10 phải đối chiếu được 100% từ bảng `infoCard.rows[]`.

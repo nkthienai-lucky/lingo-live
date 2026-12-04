@@ -17,7 +17,7 @@
 ## 2. Quyết định (Decision Outcome)
 1. **Kiến trúc Đánh giá Lai (Hybrid Multimodal Evaluation)**:
    - *Trong buổi*: `Live API` chịu trách nhiệm hội thoại mượt 2 chiều và thu các clip WAV sạch từng lượt.
-   - *Cuối buổi*: Lọc tối đa **3–5 clip WAV dài/tiêu biểu nhất** (`<= 6MB`) gửi kèm transcript + rubric lên model `generateContent` (`responseMimeType: "application/json"`) để chấm phát âm/thanh điệu thật.
+   - *Cuối buổi*: Lọc tối đa **3–5 clip WAV dài/tiêu biểu nhất** (tổng Base64 **`<= 5.5 MB`**, tương đương ~125 giây audio, giữ tổng request `<= 6 MB`) gửi kèm transcript + rubric lên model `generateContent` (`responseMimeType: "application/json"`) để chấm phát âm/thanh điệu thật.
    - *Fallback an toàn*: Gặp `429` hoặc mất mạng → tự động hạ cấp sang **Text-only Fallback Debrief** và giữ nguyên WAV để bấm *Chấm lại bằng Audio* sau.
 2. **Static JSON Banks cho Đầu buổi & Đề thi**:
    - Đóng gói sẵn `WarmupPhrase`, `templates[]`, `staticHints[]` và bộ đề `TOEIC / IELTS / HSKK / TOPIK` dạng JSON tĩnh (mở bài `< 5s`, `0` REST calls, offline-ready). Chỉ gọi REST khi user chủ động tạo bài `BYO Content` hoặc tra từ ngoài bài.

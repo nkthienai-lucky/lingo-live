@@ -55,9 +55,9 @@ Chọn **Phương án 1**:
 ### 3.1. Web & PWA (Deploy trước tiên — dùng chung PC & Mobile)
 - **Nền tảng**: **Cloudflare Pages** (Free tier: băng thông không giới hạn, HTTPS tự động bắt buộc cho `getUserMedia` / `AudioWorklet`, CDN toàn cầu cực nhanh tại Việt Nam). *Thay thế tương đương*: Vercel, GitHub Pages, hoặc Nginx tĩnh tự host.
 - **PWA Offline Shell**: `vite-plugin-pwa` (Workbox) cache toàn bộ JS/CSS, bộ ảnh WebP đề thi (< 300KB) và Static JSON Banks (`ScenarioPack`, `ExamPack`) để mở app ngay cả khi mạng yếu.
-- **Cảnh báo ITP của iOS Safari**: Trên trình duyệt Safari iOS thuần, Apple có thể dọn `IndexedDB` nếu không mở trang web trong 7 ngày. Khắc phục bằng 2 lớp: (1) nhắc user **Add to Home Screen (PWA)** hoặc dùng bản app **Capacitor**, (2) nút **Export JSON** 1 chạm.
+- **Cảnh báo ITP của iOS Safari**: Trên trình duyệt Safari iOS thuần, Apple có thể dọn `IndexedDB` nếu không mở trang web trong 7 ngày. Khắc phục bằng 3 lớp: (1) gọi `navigator.storage.persist()` & nhắc user **Add to Home Screen (PWA)**, (2) nút **Export JSON** 1 chạm, và (3) ở bản **Capacitor Native (M3)** sử dụng `@capacitor-community/sqlite` thay vì tin vào `IndexedDB` của `WKWebView` (vẫn có thể bị iOS dọn khi máy đầy bộ nhớ).
 
-### 3.2. Android App (Capacitor)
+### 3.2. Android App (Capacitor — Build với `VITE_TARGET=capacitor`, tắt PWA Service Worker)
 - Khởi tạo `npx cap add android` từ chính `dist/` đã build.
 - Permissions khai báo trong `AndroidManifest.xml`: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH_CONNECT`, `INTERNET`.
 - **Phát hành**: Build file `.apk` ký bằng keystore cá nhân để cài trực tiếp lên điện thoại (sideload trong 10 giây) hoặc `.aab` nếu đưa lên Google Play. Dung lượng mục tiêu **6–12 MB**.
@@ -75,18 +75,20 @@ Chọn **Phương án 1**:
 ### 3.5. Cổng mở rộng SaaS trong tương lai (Zero Frontend Rewrite)
 Hiện tại là app cá nhân BYOK (key nằm trên máy người dùng). Nếu sau này bạn muốn mở rộng thành dịch vụ công cộng cho nhiều người dùng mà **không lộ API key**:
 - Chỉ cần deploy thêm **1 Cloudflare Worker duy nhất (~50 dòng code)** làm endpoint `/api/ephemeral-token` để cấp **Ephemeral Token** ngắn hạn của Gemini Live API.
-- Toàn bộ WebSocket audio, `AudioWorklet`, UI và `IndexedDB` giữ nguyên 100% không phải viết lại.
+- WebSocket client trên frontend chỉ chuyển URL đích sang `BidiGenerateContentConstrained?access_token=...` (theo [SPEC-API-01](specs/interface-and-protocol-spec.md)); toàn bộ AudioWorklet, UI và logic giữ nguyên 100%.
 
 ---
 
 ## 4. Quy trình Kiểm thử & CI/CD (Quality Gates)
 
+*(Chi tiết pipeline đầy đủ xem tại [SPEC-OPS-01](specs/sdlc-and-cicd-spec.md).)*
+
 1. **Unit Tests (`Vitest`)**:
-   - Kiểm tra thuật toán resample PCM 48kHz/44.1kHz → 16kHz Int16 + tạo header WAV 44-byte.
-   - Kiểm tra thuật toán Hangul Romanization, parser `{kanji|kana}`, bộ đếm `TPM Guard`, logic dọn `IndexedDB` FIFO 50MB/15 phiên, và cơ chế strip `apiKey` khi Export JSON.
+   - Kiểm tra thuật toán resample PCM (low-pass + `fractionalPhase`) → 16kHz Int16 + tạo header WAV 44-byte.
+   - Kiểm tra thuật toán Hangul Romanization, parser `{kanji|kana}` (React `<ruby>`, zero HTML injection), bộ đếm `TPM Guard`, logic dọn `IndexedDB` FIFO 50MB/15 phiên, `VersionError` fallback, và cơ chế strip `apiKey` khi Export JSON.
 2. **E2E & Protocol Tests (`Playwright`)**:
-   - Mock `WebSocket` `BidiGenerateContent` và `fetch` REST để kiểm tra toàn bộ luồng state machine: `Push-to-Talk` (`activityStart`/`activityEnd`), `barge-in` (`interrupted: true`), `goAway` reconnect, `Exam Sim` timer + Scratchpad, và `429` fallback debrief.
+   - Mock `WebSocket` `BidiGenerateContent` và `fetch` REST (Chromium dùng fake media device; WebKit dùng mock `AudioEngineAdapter`) để kiểm tra state machine: `Push-to-Talk`, `barge-in`, `goAway` reconnect, `Exam Sim` timer + Scratchpad, và `429` fallback debrief.
 3. **Bundle Size Gate**:
-   - Script CI kiểm tra tổng kích thước JS chunk khởi đầu sau khi `vite build` **không vượt quá 180KB gzipped**.
+   - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **không vượt quá 180KB** (gói kịch bản JSON & ảnh `.webp` đặt trong `public/packs/`, fetch theo nhu cầu).
 4. **Auto Deploy**:
-   - Push lên nhánh `main` → GitHub Actions chạy `typecheck + test + bundle-check` → tự động deploy bản Web/PWA mới lên Cloudflare Pages.
+   - Push lên nhánh `main` → GitHub Actions chạy `typecheck + test + bundle-check` → deploy bản Web/PWA mới lên Cloudflare Pages kèm `_headers` CSP/Cache.

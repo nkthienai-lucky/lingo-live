@@ -111,16 +111,20 @@ stateDiagram-v2
     Idle --> Connecting: Bấm Bắt đầu nói (init AudioContext sync)
     Warmup --> Connecting: Bấm Vào nói
 
-    Connecting --> Ready: WS setupComplete
+    Connecting --> SetupPending: ws.onopen (gửi setup)
+    SetupPending --> Ready: Nhận setupComplete
     Connecting --> ErrorFallback: Key lỗi / Mạng lỗi
 
     state Ready {
         [*] --> Listening
-        Listening --> UserSpeaking: VAD SpeechStart / PTT Down / ExamClock Start
+        Listening --> ReadingPrompt: Bắt đầu câu Exam Sim
+        ReadingPrompt --> ExamPrep: turnComplete && !isPlaying() (khóa mic)
+        ExamPrep --> UserSpeaking: Hết Prep Timer -> activityStart
+        Listening --> UserSpeaking: VAD SpeechStart / PTT Down
         UserSpeaking --> WaitingAI: VAD End / PTT Up / ExamClock End
         WaitingAI --> AiSpeaking: Nhận Audio 24kHz
         AiSpeaking --> UserSpeaking: Barge-in (interrupted=true, flush queue)
-        AiSpeaking --> Listening: turnComplete
+        AiSpeaking --> Listening: turnComplete && !isPlaying() (+150ms guard)
         WaitingAI --> SilenceNudge: > 4.5s không có audio (proactive_audio)
         SilenceNudge --> WaitingAI: User bấm Gửi nhắc AI
     }

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-04` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` *(Đã đồng bộ sau `AUDIT-01`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [ADR-002](adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-003](adr/ADR-003-hybrid-multimodal-evaluation.md) |
@@ -69,6 +69,7 @@ export interface AudioCaptureChunk {
 }
 
 export interface AudioEngineAdapter {
+  requestPermission(): Promise<boolean>;
   /** BẮT BUỘC gọi đồng bộ bên trong click handler nút "Bắt đầu" (quy tắc Autoplay iOS) */
   initOnUserGesture(): Promise<void>;
 
@@ -78,34 +79,39 @@ export interface AudioEngineAdapter {
 
   /** Đóng/mở cổng thu mic phía client (Hybrid VAD & khóa echo khi AI đang nói) */
   setMicGate(open: boolean): void;
-
-  /** Bắt đầu & kết thúc một lượt nói để đóng gói WAV 16kHz sạch cho Self-Playback */
-  beginTurnRecording(turnId: string): void;
-  finishTurnRecording(): Promise<Blob | null>; // Trả về WAV 16kHz mono
+  isMicGateOpen(): boolean;
 
   /** Phát luồng PCM 24kHz nhận từ Gemini Live và xóa queue tức thì khi barge-in */
   enqueuePlaybackPcm24k(base64Pcm: string): void;
   flushPlayback(): void;
   isPlaying(): boolean;
 
+  /** Đăng ký sự kiện vòng đời cho Core (`TurnWavRecorder` + Session State Machine) */
+  onPlaybackDrained(cb: () => void): () => void;
+  onInterruption(cb: (type: 'began' | 'ended') => void): () => void;
+  onRouteChange(cb: (route: 'speaker' | 'earpiece' | 'bluetooth' | 'wired') => void): () => void;
+  onError(cb: (err: Error) => void): () => void;
+
   dispose(): Promise<void>;
 }
 ```
+*(Ghi chú kiến trúc: Việc đóng gói clip WAV theo lượt `TurnWavRecorder` nằm tại **Shared Core**, tiêu thụ `AudioCaptureChunk` từ `AudioEngineAdapter` kết hợp trạng thái `isMicGateOpen() && !isPlaying()`, bảo đảm hành vi giống hệt nhau trên Web và Native Capacitor.)*
 
 ### 2.1. Triển khai Web / PWA (`WebAudioEngine`)
-1. **Khởi tạo AudioContext đồng bộ**:
-   - Trong `onClick` của nút *Bắt đầu nói*, tạo (hoặc tái sử dụng) `new AudioContext({ sampleRate: 48000 })` (hoặc default thiết bị) và gọi `await ctx.resume()` **trước khi** mở WebSocket. Nếu gọi sau `await ws.open`, iOS Safari sẽ chặn tiếng.
-2. **Capture & Resample qua `AudioWorkletNode`**:
+1. **Khởi tạo AudioContext đồng bộ & Phục hồi vòng đời iOS**:
+   - Trong `onClick` của nút *Bắt đầu nói*, tạo (hoặc tái sử dụng) `new AudioContext()` (đọc động `ctx.sampleRate` thực tế của thiết bị: 44.1kHz, 48kHz, hoặc 16kHz Bluetooth) và gọi `await ctx.resume()` **trước khi** mở WebSocket.
+   - Lắng nghe `ctx.onstatechange`, `document.visibilitychange` và `mediaStreamTrack.onended` để xử lý khi iOS Safari tạm ngưng audio hoặc đổi tai nghe Bluetooth giữa buổi.
+2. **Capture & Anti-Aliasing Resample qua `AudioWorkletNode`**:
+   - Xuất Worklet thành file tĩnh trên origin (`/worklets/pcm-processor.js`, không inline `blob:`/`data:` để tuân thủ `script-src 'self'` CSP).
    - Xin quyền micro với `{ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }`.
-   - `AudioWorkletProcessor` nhận buffer `Float32Array` (thường 128 samples ở 48kHz hoặc 44.1kHz), thực hiện linear/polyphase downsampling xuống **16,000 Hz**, convert sang `Int16Array` (little-endian), gom mỗi **1,600 samples (100ms = 3,200 bytes)** để gửi lên WebSocket.
-3. **Turn-Segmented WAV Capture (Bỏ `MediaRecorder` song song)**:
-   - Ngay bên trong `WebAudioEngine`, một ring buffer phụ chỉ copy các frame `Int16Array` khi `micGate === true` và `!isPlaying()`.
-   - Khi kết thúc lượt nói (`finishTurnRecording`), thêm 44-byte WAV RIFF header (`16kHz, 16-bit, mono`) → cho ra `Blob("audio/wav")` dung lượng ~32KB/giây (~1.9MB cho 1 phút nói **liên tục thực tế**).
-   - **Lợi ích quyết định**: Không dính tiếng AI từ loa ngoài, không chứa khoảng lặng vô ích, không bị lỗi codec WebM vs MP4 của `MediaRecorder` trên iOS Safari, tua `Self-Playback` chính xác tuyệt đối từng câu.
+   - `AudioWorkletProcessor` áp dụng bộ lọc thông thấp **Biquad/FIR (~7.5kHz anti-aliasing)** trước khi giảm mẫu từ `ctx.sampleRate` bất kỳ xuống **16,000 Hz** (giữ `fractionalPhase` liên tục qua các quantum 128 samples; clamp `[-1, 1]`), ghi vào `Int16Array(1600)` cấp phát sẵn và gửi qua `Transferable ArrayBuffer` mỗi `100ms` (`3,200 bytes`).
+3. **Turn-Segmented WAV Capture tại Core (`TurnWavRecorder`, bỏ `MediaRecorder` song song)**:
+   - Trên main thread Core, `TurnWavRecorder` chỉ gom các chunk `Int16Array` của lượt nói hiện tại khi `isMicGateOpen() === true && !isPlaying()` (giới hạn an toàn tối đa 180s/turn để tránh phình RAM).
+   - Khi kết thúc lượt nói, thêm 44-byte WAV RIFF header (`16kHz, 16-bit, mono`) → `Blob("audio/wav")` (`32KB/giây`). Không dùng ring buffer ghi đè đầu câu, không dính tiếng AI, không lệch timestamp trên iOS Safari.
 4. **24kHz Playback Queue & Instant Barge-In**:
    - Decode Base64 → `Int16Array` → `Float32Array` → `AudioBuffer(1, len, 24000)`.
-   - Lập lịch nối tiếp bằng `nextPlayTime = Math.max(ctx.currentTime, nextPlayTime)` trên các `AudioBufferSourceNode` và lưu vào mảng `activeSources[]`.
-   - Khi nhận `serverContent.interrupted === true`, gọi `flushPlayback()` lặp qua `activeSources[]`, gọi `source.stop()`, ngắt kết nối và reset `nextPlayTime = 0` trong **< 50ms**.
+   - Dùng `Set<AudioBufferSourceNode>` `activeSources`, gắn `source.onended` tự xóa node đã phát xong (khi `activeSources.size === 0` thì gọi `onPlaybackDrained()`). Thêm jitter buffer `+0.02s` khi bắt đầu lượt phát mới.
+   - Khi `interrupted === true`, `flushPlayback()` lặp `activeSources` với `try { source.stop(); source.disconnect(); } catch {}`, xóa set và reset `nextPlayTime = 0` trong **< 50ms** (Web) / **< 100ms** (Native).
 
 ### 2.2. Triển khai Native Mobile (`NativeCapacitorAudioEngine` — Giai đoạn M3)
 - Trên WebView của Android/iOS, tai nghe Bluetooth hay bị ép sang profile chất lượng thấp hoặc lệch echo cancellation. Plugin Capacitor mỏng viết bằng Swift/Kotlin triển khai cùng `AudioEngineAdapter`:
@@ -128,65 +134,62 @@ export interface AudioEngineAdapter {
       "responseModalities": ["AUDIO"],
       "speechConfig": {
         "voiceConfig": {
-          "prebuiltVoiceConfig": { "voiceName": "Aoede" }
+          "prebuiltVoiceConfig": { "voiceName": "<from AppSettings.voiceByLanguage>" }
         }
       }
     },
     "systemInstruction": {
       "parts": [{ "text": "<Compiled System Prompt>" }]
     },
-    "inputAudioTranscription": {},
+    "inputAudioTranscription": { "languageCodes": ["<targetBcp47_or_omit_A0>"] },
     "outputAudioTranscription": {},
     "realtimeInputConfig": {
       "automaticActivityDetection": {
         "disabled": false,
-        "silenceDurationMs": 1500
+        "silenceDurationMs": 1200
       }
     },
     "contextWindowCompression": {
       "slidingWindow": {}
     },
-    "sessionResumption": {
-      "handle": "<optional_previous_handle>"
-    }
+    "sessionResumption": {}
   }
 }
 ```
 
-> **Ghi chú tương thích Model ID**: Trường `model` được điền từ kết quả `GET /v1beta/models` hoặc giá trị người dùng nhập tay (vd `models/gemini-4-live` hoặc `models/gemini-3.8-live`).
+> **Ghi chú tương thích Model ID**: Trường `model` lấy từ `GET /v1beta/models` hoặc ô nhập tay `customModelId` (`models/gemini-4-live`, `models/gemini-3.8-live`). Client **bắt buộc chờ `setupComplete`** trước khi gửi `realtimeInput` hay `clientContent`.
 
 ### 3.2. Ba cơ chế điều khiển Micro theo Chế độ
 
 | Chế độ | `automaticActivityDetection.disabled` | Cách gửi dữ liệu lên WebSocket |
 | :--- | :--- | :--- |
-| **Hands-Free** | `false` (`silenceDurationMs`: `1200ms` hoặc `2500ms` cho A0) | Stream `realtimeInput.audio` liên tục khi mic mở; khi user bấm Tạm dừng mic, gửi `{ "realtimeInput": { "audioStreamEnd": true } }`. |
-| **Push-to-Talk (PTT)** | `true` | Khi nhấn giữ `Space`/Mic: gửi `{ "realtimeInput": { "activityStart": {} } }`, stream `audio` chunks; khi thả tay: gửi `{ "realtimeInput": { "activityEnd": {} } }`. |
-| **Exam Sim (TOEIC/IELTS/HSKK)** | `true` (Khóa cứng) | Khi đồng hồ chuẩn bị kết thúc → bắt đầu nói: Client gửi `activityStart`; khi đồng hồ đếm ngược về `0` → gửi `activityEnd`. Ngăn tuyệt đối AI cắt lời khi thí sinh nghĩ 3 giây. |
+| **Hands-Free** | `false` (`silenceDurationMs`: `800 / 1200ms` hoặc `2500ms` cho A0) | Stream `realtimeInput.audio` khi mic mở; bấm Tạm dừng gửi `{ "realtimeInput": { "audioStreamEnd": true } }`. |
+| **Push-to-Talk (PTT)** | `true` | Khi nhấn giữ `Space`/Mic: gửi `{ "realtimeInput": { "activityStart": {} } }`, stream `audio`; thả tay: gửi `{ "realtimeInput": { "activityEnd": {} } }`. |
+| **Exam Sim (TOEIC/IELTS/HSKK)** | `true` (Khóa cứng) | Chỉ bắt đầu đồng hồ sau khi AI đọc xong đề (`ReadingPrompt → turnComplete && !isPlaying()`). Prep kết thúc → gửi `activityStart`; Speak về `0` → gửi `activityEnd`. |
 
 ### 3.3. Gửi Ảnh đề thi & Lệnh điều khiển giữa buổi (`sendClientContent`)
-- **Ảnh đề TOEIC Q3–Q4 / HSKK**: Gửi 1 lần duy nhất dạng ảnh tĩnh (`inlineData` JPEG/WebP) qua `clientContent` (`turnComplete: false` hoặc kèm câu dẫn bài), **không** stream qua `realtimeInput.video` để tránh kích hoạt giới hạn 2 phút của phiên audio+video.
-- **Nút "Nói lại chậm hơn" (`R`)**: Gửi `clientContent` với `role: "user"` và `turnComplete: true`: `"Please repeat your last sentence more slowly, using simpler words for my level."`
-- **Nút nhắc khi `proactive_audio` im lặng (> 4.5s)**: Hiện nút 1 chạm gửi `clientContent` nhẹ (`"I have finished speaking, please respond briefly."`) để đánh thức lượt trả lời.
+- **Ảnh đề TOEIC Q3–Q4 / HSKK**: Chỉ gửi khi phiên ở trạng thái `IDLE` (`setupComplete` xong hoặc `turnComplete && !isPlaying()`), gửi 1 lần dạng ảnh tĩnh (`inlineData` WebP/JPEG) qua `clientContent` (`turnComplete: false`), **không** stream `realtimeInput.video` (tránh giới hạn 2 phút audio+video).
+- **Nút "Nói lại chậm hơn" (`R`)**: Trước hết cho phép **nghe lại clip AI vừa phát từ cache bộ nhớ local** (0 token); nếu cần đọc chậm/đơn giản hơn mới gửi `clientContent` (`role: "user"`, `turnComplete: true`).
+- **Nút nhắc khi `proactive_audio` im lặng (> 4.5s)**: Hiện nút 1 chạm gửi `clientContent` nhẹ đánh thức lượt trả lời.
 
 ### 3.4. TPM Guard & Session Resumption (`goAway`)
 - **Bộ đếm TPM Guard**:
-  - Mỗi giây audio gửi đi hoặc nhận về cộng ước lượng `~25 tokens` (~1.500 tokens/phút audio), cộng thêm số token ước lượng từ ký tự transcript (`chars / 4` cho EN, `chars * 1.5` cho CJK).
-  - Hiển thị thanh trượt `% / 65K TPM` (hoặc `% / 20K TPM` khi dùng Translate model ở Giai đoạn M3).
-  - Khi bật `contextWindowCompression: { slidingWindow: {} }`, server tự nén ngữ cảnh dài để không ngắt đột ngột ở phút 15.
+  - Đồng bộ theo `usageMetadata.totalTokenCount` từ server kết hợp ước lượng realtime (`~25 tokens/giây audio` + text).
+  - Hiển thị thanh trượt `% / 65K TPM` (hoặc `% / 20K TPM` cho Translate model ở M3), cảnh báo vàng ở `75%`.
+  - Bật `contextWindowCompression: { slidingWindow: {} }` để không ngắt ở phút 15.
 - **Xử lý `goAway` & `sessionResumptionUpdate`**:
-  - Mỗi khi server trả về `sessionResumptionUpdate.newHandle`, lưu ngay vào state bộ nhớ phiên.
-  - Khi nhận `goAway` (server báo sắp reset kết nối ~10 phút) hoặc WebSocket đóng bất thường (`code !== 1000`), client mở WebSocket mới kèm `sessionResumption: { handle }` và replay bộ đệm âm thanh nếu cần — người dùng chỉ thấy trạng thái chớp nhẹ < 1.5s.
+  - Chỉ lưu `newHandle` khi `update.resumable === true && update.newHandle` (tránh ghi đè chuỗi rỗng khi `resumable: false`).
+  - Khi nhận `goAway` (parse `timeLeft` dạng Protobuf Duration `"60s"`) hoặc rớt mạng, nối lại WS mới với `sessionResumption: { handle }` (`< 1.5s`).
 
 ---
 
 ## 4. Multi-Key Vault & Dynamic Model Discovery
 
-1. Khi người dùng thêm API key mới:
-   - Gọi `GET https://generativelanguage.googleapis.com/v1beta/models?key={API_KEY}`.
-   - Lọc nhóm **Live Models**: các model có `supportedGenerationMethods` chứa `"bidiGenerateContent"`.
-   - Lọc nhóm **Evaluator / Helper Models**: các model có `"generateContent"` (ưu tiên nhóm `flash` mới nhất hỗ trợ audio input + structured JSON).
-   - Luôn cho phép người dùng **nhập tay `customModelId`** nếu Google mở tên model mới chưa kịp cập nhật trong preset UI.
-2. **Quick Key Switching**: Lưu nhiều key (vd `Personal Key 1`, `Backup Key 2`). Nếu một phiên gặp lỗi `429` hoặc `403/400`, UI hiện ngay nút **"Đổi sang Key dự phòng & Thử lại"** không làm mất buổi học hiện tại.
+1. Khi thêm API key mới:
+   - Gọi `GET https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000` kèm header `x-goog-api-key` (không truyền `?key=` trên URL REST; duyệt tiếp `nextPageToken` nếu có).
+   - Lọc **Live Models** (`supportedGenerationMethods` chứa `"bidiGenerateContent"`) và **Evaluator / Helper Models** (`"generateContent"` kết hợp heuristic họ `flash`/`pro` hỗ trợ audio input).
+   - Luôn cho phép nhập tay `customModelId`.
+2. **Quick Key Switching**: Lưu nhiều key qua `SecureKeyStorageAdapter` (WebCrypto AES-GCM / Native Keychain & Keystore). Gặp lỗi `429` hoặc `403`, đổi key khác trong 1 chạm.
 
 ---
 
@@ -194,13 +197,13 @@ export interface AudioEngineAdapter {
 
 ```text
 Kết thúc buổi (End Session)
-  ├── Chọn tối đa 3–5 Turn WAV clips tiêu biểu (dài nhất / nhiều nội dung nhất, tổng < ~2–3 phút)
+  ├── Chọn tối đa 3–5 Turn WAV clips tiêu biểu (ngân sách cứng <= 5.5 MB Base64 ≈ ~125s audio)
   ├── Gom Full Transcript + Target Band + Language Rubric + Exam Task Metadata
   │
   ▼
-Gọi REST `generateContent` (Evaluator Model, `responseMimeType: "application/json"`)
-  ├── Thành công ──> Debrief Card đầy đủ (Phát âm thật từ Audio + 4 Sub-scores + Upgrade Ladder + Mistake Bank)
+Gọi REST `generateContent` (header `x-goog-api-key`, `responseMimeType: "application/json"`)
+  ├── Thành công ──> Debrief Card đầy đủ (Phát âm thật từ Audio + 4 Sub-scores/5 Tasks + Upgrade Ladder + Mistake Bank)
   └── Lỗi `429` / Offline / Chưa cấu hình ──> Fallback Text-only Debrief + giữ WAV clips để bấm "Chấm Audio lại" sau
 ```
 
-- **Tại sao chỉ chọn 3–5 clip tiêu biểu?** Audio gửi qua REST `generateContent` tiêu tốn ~32 tokens/giây (~1.920 tokens/phút). Chọn lọc 3–5 lượt nói thực chất nhất giữ payload nhẹ, tốc độ chấm nhanh (3–6s) và bảo vệ hạn mức Free Tier của model `generateContent` không bị `429`.
+- **Ngân sách Toán học Audio REST**: PCM 16kHz = `32,000 B/s`, sau khi encode Base64 (+33%) = **`~42,667 B/s` (~2.56 MB/phút)**. Để tổng request (audio + transcript + schema) luôn nằm trong ngưỡng **`<= 6 MB`**, thuật toán chọn theo **byte-budget trước (`<= 5.5 MB`), tối đa 5 clip** (cắt cửa sổ nếu 1 clip đơn lẻ vượt ngưỡng) — vừa tránh `429` vừa chấm nhanh trong `3–6s`.

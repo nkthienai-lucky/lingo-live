@@ -9,9 +9,9 @@
 ## Danh sách Kiểm tra Bắt buộc (PR Checklist)
 - [ ] `npm run lint` và `tsc --noEmit` không có lỗi.
 - [ ] Unit tests (`Vitest`) & E2E Mock-WS (`Playwright`) pass 100%.
-- [ ] Initial Web JS bundle sau `vite build` vẫn **< 180KB gzipped**.
+- [ ] Initial Web JS bundle (`dist/index.html` script + modulepreload) vẫn **< 180KB gzipped**.
 - [ ] Không chứa API key thật, `.env` hay log nhạy cảm ra console.
-- [ ] Đã cập nhật `CHANGELOG.md` (mục `[Unreleased]`).
+- [ ] Đã cập nhật `CHANGELOG.md` (nếu là PR `feat:` / `fix:` / `perf:`).
 
 ## Kiểm thử Thiết bị Thật (Bắt buộc nếu đụng tới Audio / WS / Exam Timer / PWA)
 - [ ] Chrome/Edge Desktop (Tai nghe / Loa ngoài)

@@ -83,13 +83,13 @@ Mỗi buổi luyện 5–10 phút tuân theo chu trình khoa học ngôn ngữ h
 
 ### Quy tắc vàng chống "Accent Bleed" (Giọng lơ lớ)
 Các mô hình Native Audio khi bị ép nói xen kẽ 70% tiếng Việt + 30% tiếng Nhật/Anh trong cùng 1 câu thường phát âm tiếng Việt hoặc ngoại ngữ bị biến dạng. Vì vậy:
-- **Kênh chữ (UI Screen)**: Hiển thị đầy đủ giải thích, gợi ý nghĩa, mẹo đặt lưỡi và khung câu điền từ bằng **tiếng Việt**.
-- **Kênh âm thanh (Gemini Live Audio)**: AI **chỉ đọc thuần ngôn ngữ đích** (câu ngắn 3–5 từ, tốc độ chậm, tách cụm rõ ràng). Chỉ bật nói tiếng Việt ngắn nếu người học chủ động bấm cầu cứu.
+- **Kênh chữ (UI Screen)**: Hiển thị đầy đủ giải thích, gợi ý nghĩa, câu dịch cứu nguy, mẹo đặt lưỡi và khung câu điền từ bằng **tiếng Việt**.
+- **Kênh âm thanh (Gemini Live Audio)**: AI **luôn chỉ phát âm thuần ngôn ngữ đích** (câu ngắn 3–5 từ, tốc độ chậm, tách cụm rõ ràng) — kể cả khi người học cầu cứu để giữ phát âm chuẩn không bị *accent bleed*.
 
 ### 4 công cụ dành riêng cho A0
 1. **Quick Placement (3 phút)**: Thử thách 4 nấc tăng dần từ chào hỏi 1 câu → trả lời sở thích → kể việc hôm qua → nêu ý kiến ngắn; cuối bài gán ngay cấp độ đề xuất (`A0`, `A1`, `A2`, `B1+`).
 2. **Guided Sentence Templates (`templates[]`)**: Mỗi kịch bản A0 đi kèm mảng khung câu tĩnh ngay dưới sóng âm (vd: `I usually [hoạt động] on [ngày/buổi].`), kèm phiên âm + ví dụ mẫu để người mới không bao giờ nhìn màn hình trống trơn.
-3. **Code-Switching Rescue (Nói chêm tiếng Việt)**: Nếu người học bí từ và nói *"tôi muốn nói là hẹn gặp lại tuần sau"*, `systemInstruction` quy định AI hiểu ý ngay, cung cấp đúng 1 câu ngắn tự nhiên bằng ngôn ngữ đích và bảo người học đọc nhại lại câu đó.
+3. **Code-Switching Rescue (Nói chêm tiếng Việt / Yêu cầu gợi ý)**: Do `inputAudioTranscription` của mô hình ngôn ngữ đích có thể nhận diện lệch tiếng Việt thuần, người học được khuyên ưu tiên bấm nút **Cứu nguy (Hint)** hoặc gõ nhanh vài từ tiếng Việt vào ô cầu cứu; trên UI hiện ngay câu mẫu ngắn kèm phiên âm và AI đọc mẫu thuần bằng ngôn ngữ đích để người học nhại lại.
 4. **Sound / Tone Bootcamp**: Danh sách bài tập 5 phút đánh thẳng từng nhóm âm/thanh điệu yếu nhất (không chấm hội thoại mở, chỉ tập trung 1 nhóm âm/buổi).
 
 ---
@@ -108,36 +108,37 @@ Các mô hình Native Audio khi bị ép nói xen kẽ 70% tiếng Việt + 30% 
 
 ### Track 5: Tự học theo tài liệu riêng (`Bring Your Own Content`)
 - **Tạo kịch bản 1 dòng**: Nhập mô tả tình huống + chọn thái độ AI (`Thân thiện` / `Trung lập` / `Khó tính & Vội vã`).
-- **Dán bài đọc / Email / Tài liệu họp**: REST Helper chuyển đoạn văn thành gói `ScenarioPack` tạm thời gồm 5 từ khóa mục tiêu, tóm tắt 60s và 4 câu hỏi thảo luận theo đúng Band đang chọn.
+- **Dán bài đọc / Email / Tài liệu họp**: REST Helper chuyển đoạn văn (`<= 4,000 ký tự`) thành gói `ScenarioPack` tạm thời gồm 5 từ khóa mục tiêu, tóm tắt 60s và 4 câu hỏi thảo luận theo đúng Band đang chọn.
 
 ---
 
 ## 5. Đặc tả Chuẩn các Kỳ thi (`Exam Sim`)
 
-> **Quy tắc bất biến cho mọi Exam Sim**: Khóa cứng `automaticActivityDetection.disabled = true`. Client điều khiển chính xác `activityStart` khi đồng hồ nói bắt đầu và `activityEnd` khi hết giờ — đảm bảo thí sinh dừng suy nghĩ 3 giây **không bao giờ bị AI ngắt lời**. Các bài có thời gian chuẩn bị ≥ 30s đều bật ô **Scratchpad** để thí sinh gõ nháp từ khóa trên màn hình.
+> **Quy tắc bất biến cho mọi Exam Sim**: Ở các phần thi độc thoại có đồng hồ (`TOEIC`, `IELTS P2`, `HSKK`, `TOPIK`), khóa cứng `automaticActivityDetection.disabled = true`; trước khi đếm `Prep/Speak Timer`, hệ thống chờ pha **`ReadingPrompt`** (`turnComplete && !isPlaying()`) để AI đọc hết câu hỏi. Client chỉ gửi `activityStart` khi chuông nói reo và `activityEnd` khi hết giờ. Mọi phần thi có `Prep >= 30s` đều bật ô **Scratchpad** trên màn hình.
 
 ### 5.1. TOEIC Speaking (Chuẩn ETS, 0–200, Level 1–8 — 11 câu / 5 dạng)
 
 | Câu | Dạng bài (ETS Task) | Thời gian Chuẩn bị | Thời gian Trả lời | Asset đầu vào | Trọng tâm chấm điểm |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Q1–Q2** | Read a text aloud | 45s / câu | 45s / câu | Đoạn văn thông báo/quảng cáo (Static JSON) | Phát âm, trọng âm, ngữ điệu ngắt cụm (`0–3` điểm ETS) |
-| **Q3–Q4** | Describe a picture | 30s / câu | 30s / câu | Ảnh WebP nhẹ gửi 1 lần qua `sendClientContent` | Phát âm, ngữ pháp, từ vựng, độ liên kết mô tả ảnh (`0–3`) |
-| **Q5–Q7** | Respond to questions | 0s (nghe xong nói) | Q5–6: 15s; Q7: 30s | 3 câu hỏi cùng chủ đề | Độ liên quan, hoàn thành ý, phát âm & ngữ pháp (`0–3`) |
-| **Q8–Q10** | Respond using info provided | 45s đọc bảng + 3s/câu | Q8–9: 15s; Q10: 30s | Thẻ HTML Lịch trình / Bảng giá / Email dựng từ JSON | Đọc chính xác dữ liệu trên bảng, không bịa thông tin (`0–3`) |
+| **Q1–Q2** | Read a text aloud | 45s / câu (+ Scratchpad) | 45s / câu | Đoạn văn thông báo/quảng cáo (Static JSON) | Phát âm, trọng âm, ngữ điệu ngắt cụm (`0–3` điểm ETS) |
+| **Q3–Q4** | Describe a picture | **45s / câu** (+ Scratchpad) | **30s / câu** | Ảnh WebP nhẹ gửi 1 lần qua `clientContent` | Phát âm, ngữ pháp, từ vựng, độ liên kết mô tả ảnh (`0–3`) |
+| **Q5–Q7** | Respond to questions | **3s / câu** (sau khi nghe đề) | Q5–6: 15s; Q7: 30s | 3 câu hỏi cùng chủ đề | Độ liên quan, hoàn thành ý, phát âm & ngữ pháp (`0–3`) |
+| **Q8–Q10** | Respond using info provided | 45s đọc bảng (+ Scratchpad) + 3s/câu | Q8–9: 15s; Q10: 30s | Thẻ HTML Lịch trình / Bảng giá / Email dựng từ JSON | Đọc chính xác dữ liệu trên bảng, không bịa thông tin (`0–3`) |
 | **Q11** | Express an opinion | 45s (+ Scratchpad) | 60s | Câu hỏi quan điểm mở | Luận điểm rõ, có ví dụ minh họa, cấu trúc đa dạng (`0–5`) |
 
 - Hỗ trợ cả **2 chế độ**: *Thi đủ 11 câu liên tiếp* (tự động lưu từng câu) hoặc *Luyện rời từng Part* (vd chỉ luyện Q3–Q4 Tả tranh hoặc Q8–Q10 Đọc bảng).
 
 ### 5.2. IELTS Speaking (Band 4.0–9.0 — 3 Parts)
-- **Part 1 (4–5 phút)**: AI hỏi 2–3 cụm chủ đề quen thuộc (3–4 câu/chủ đề), mỗi lượt trả lời mục tiêu 15–30s.
-- **Part 2 (3–4 phút)**: Hiển thị **Cue Card** (1 chủ đề + 4 gợi ý gạch đầu dòng) + **60s chuẩn bị (có Scratchpad)** + **120s Long Turn** (tín hiệu báo hết giờ ở 120s).
-- **Part 3 (4–5 phút)**: 3–5 câu hỏi trừu tượng & đào sâu mở rộng từ chủ đề Part 2.
-- **Chấm điểm**: 4 tiêu chí chính thức **Fluency & Coherence (FC)**, **Lexical Resource (LR)**, **Grammatical Range & Accuracy (GRA)**, **Pronunciation (PR)** làm tròn theo bậc `0.5` từ `4.0` đến `9.0`.
+- **Part 1 (4–5 phút)**: Hội thoại nhanh 2–3 chủ đề quen thuộc (3–4 câu/chủ đề) — dùng **nút `[Xong câu trả lời]` / PTT** linh hoạt theo từng câu hỏi (không khóa đồng hồ chết).
+- **Part 2 (3–4 phút)**: Hiển thị **Cue Card** + **60s chuẩn bị (có Scratchpad)** + **120s Long Turn** (khóa đồng hồ cứng, báo hết giờ ở 120s).
+- **Part 3 (4–5 phút)**: 3–5 câu hỏi trừu tượng & đào sâu mở rộng từ chủ đề Part 2 (linh hoạt theo lượt `[Xong câu trả lời]` / PTT).
+- **Chấm điểm**: 4 tiêu chí chính thức **FC, LR, GRA, PR** (sub-scores số nguyên `4..9`, tổng làm tròn theo bậc `0.5`).
 
-### 5.3. HSKK (Sơ / Trung / Cao), TOPIK Speaking (1–6) & JLPT / BJT
-- **HSKK**:
-  - *Nghe nhắc lại*: Phát câu mẫu (audio tĩnh hoặc clip chuẩn) → ghi nhại 10–15s.
-  - *Mô tả tranh*: Ảnh gửi qua `sendClientContent` + 30–60s nói.
-  - *Trả lời câu hỏi*: 60–120s, chấm nặng thanh điệu và độ lưu loát.
-- **TOPIK Speaking (1–6)**: Trả lời câu hỏi tình huống, mô tả tranh/biểu đồ, giải quyết vấn đề & trình bày quan điểm kèm kiểm tra đúng kính ngữ.
-- **JLPT / BJT**: Phỏng vấn tình huống công sở (BJT), kiểm tra chuyển đổi mượt mà giữa thể lịch sự và Keigo.
+### 5.3. HSKK (Sơ / Trung / Cao), TOPIK Speaking (1–6) & BJT / JLPT Topics
+- **HSKK (Thang 0–100, đạt >= 60 — phân tách theo cấp)**:
+  - *Sơ cấp*: Nghe nhắc lại 15 câu ngắn (`10s/câu`), Nghe trả lời nhanh 10 câu (`10s/câu`), Trả lời 2 câu mở (`90s/câu`, có 7 phút chuẩn bị tổng hoặc 30s/câu trong app).
+  - *Trung cấp*: Nghe nhắc lại 10 câu (`10s/câu`), Mô tả 2 tranh (`60s/tranh`), Trả lời 2 câu (`120s/câu`).
+  - *Cao cấp*: Nghe nhắc lại 3 đoạn văn ngắn (`25–45s/đoạn`), Đọc thành tiếng 1 đoạn văn (`60s`), Trả lời 2 câu chuyên sâu (`120–150s/câu`).
+  - *Nguồn audio Nghe-nhắc-lại*: Phát clip Ogg/Opus tĩnh lazy-load (tách khỏi bundle chính, `<= 40KB/clip`) hoặc câu mẫu chuẩn từ JSON, **không** dùng AI tự bịa câu để đảm bảo đúng chuẩn độ dài.
+- **TOPIK Speaking (6 câu — Thang 0–200 → Cấp 1–6)**: Trả lời câu hỏi (Q1), Mô tả tranh/hội thoại (Q2), Giải thích biểu đồ/tình huống (Q3–4), Nêu & bảo vệ quan điểm (Q5–6), chấm theo rubric kính ngữ & tiểu từ.
+- **BJT (`J5–J1+`, 0–800) & JLPT Topic Speaking (`N5–N1`)**: *(Lưu ý: kỳ thi JLPT chính thức không có môn Speaking)* — dùng **BJT** cho thi thử tiếng Nhật thương mại chuẩn và xếp **JLPT N5–N1** vào luyện nói theo chủ đề & cấp độ ngữ pháp/Keigo.

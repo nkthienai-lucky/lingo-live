@@ -22,8 +22,9 @@ Cảm ơn bạn đã đóng góp vào **LingoLive**. Vì đây là hệ thống 
 ## 2. Yêu cầu Bắt buộc trước khi mở Pull Request
 
 - [ ] Toàn bộ test đơn vị (`Vitest`) và E2E Mock-WS (`Playwright`) chạy xanh 100%.
-- [ ] Gói JS khởi đầu trên Web sau khi build **dưới `180KB gzipped`** (không nhúng từ điển 17MB hay webfont CJK nặng).
+- [ ] Initial Web JS bundle sau `vite build` vẫn **< 180KB gzipped** (đo tổng script + modulepreload trong `dist/index.html`, không nhúng từ điển 17MB hay webfont CJK nặng).
 - [ ] Mọi đường dẫn Markdown trong `docs/` hợp lệ và không làm gãy bảng truy vết trong [00-glossary-and-conventions.md](docs/00-glossary-and-conventions.md).
+- [ ] Nếu là PR `feat:` / `fix:` / `perf:`, đã bổ sung mô tả vào `CHANGELOG.md` (mục `[Unreleased]`).
 - [ ] Nếu thay đổi logic `AudioWorklet`, WebSocket hoặc Exam Timer: đã test trên **PR Preview HTTPS** bằng ít nhất 1 thiết bị thật (Chrome Desktop hoặc iOS Safari).
 - [ ] **Tuyệt đối không** commit API key thật, file `.env` cá nhân, hoặc log `apiKey` ra `console`.
 

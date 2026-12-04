@@ -3,18 +3,28 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-05` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` *(Đã vá sau Kiểm toán Kiến trúc `AUDIT-01`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) |
+| **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
 
-Tài liệu này định nghĩa chính xác các cấu trúc dữ liệu TypeScript, schema lưu trữ cục bộ `IndexedDB`, định dạng JSON cho các gói kịch bản/đề thi và bộ khuôn Prompt (`systemInstruction` + Structured Output JSON Schema) để đội ngũ phát triển triển khai nhất quán.
+Tài liệu này định nghĩa chính xác các cấu trúc dữ liệu TypeScript, schema & index lưu trữ cục bộ `IndexedDB`, định dạng JSON cho `ScenarioPack` / `ExamPack` và bộ khuôn Prompt (`systemInstruction` + Structured Output JSON Schema).
 
 ---
 
 ## 1. Cấu trúc Dữ liệu Lõi (TypeScript Interfaces & IndexedDB Stores)
 
-Sử dụng `IndexedDB` (qua `idb` hoặc `Dexie`) với 7 Object Stores chính:
+Sử dụng `IndexedDB` (qua `idb`) với `navigator.storage.persist()` khi khởi tạo. Bảng tóm tắt `keyPath` & `indexes` cho 7 Object Stores:
+
+| Store | `keyPath` | Indexes bắt buộc | Ghi chú vận hành |
+| :--- | :--- | :--- | :--- |
+| `apiKeys` | `id` | `isActive` | Trên Native Mobile `M3` **không** lưu `apiKey` ở store này (dùng Keychain/Keystore). |
+| `settings` | `id` | — | Singleton `id: 'default'`. |
+| `sessions` | `id` | `createdAt`, `[language+createdAt]` | Lưu vĩnh viễn ngay cả khi blob audio cũ bị dọn FIFO. |
+| `audioBlobs` | `id` | `sessionId`, `createdAt` | Query theo `createdAt` để xóa FIFO `> 50MB / 15 phiên` trong 1 transaction. |
+| `mistakes` | `id` | `[language+status]`, `lastSeenAt` | Lấy nhanh top-2 lỗi `open` cho ngôn ngữ đang luyện. |
+| `phrasebook` | `id` | `language`, `createdAt` | Sổ tay cụm câu hay đã ghim. |
+| `customScenarios` | `id` | `createdAt` | Kịch bản BYO / 1 dòng tự tạo. |
 
 ```typescript
 export type LanguageCode = 'en' | 'zh' | 'ja' | 'ko' | string;
@@ -30,11 +40,21 @@ export type TrainingMode =
   | 'debate'      // M3
   | 'interpret';  // M3
 
-// Store 1: `apiKeys`
+export type MistakeCategory =
+  | 'ending_sound'
+  | 'tone'
+  | 'pitch_mora'
+  | 'particle'
+  | 'honorifics'
+  | 'grammar_tense'
+  | 'word_choice'
+  | 'fluency_filler';
+
+// Store 1: `apiKeys` (Web lưu bản đã bọc WebCrypto AES-GCM)
 export interface ApiKeyProfile {
   id: string;
   label: string;                // vd: "AI Studio Cá nhân 1"
-  apiKey: string;               // Lưu trên IndexedDB / Native Keychain
+  apiKey: string;               // Trên Web: cipher/envelope WebCrypto; trên Native: chỉ lưu metadata, key ở Keychain/Keystore
   isActive: boolean;
   discoveredLiveModels: string[];
   discoveredEvalModels: string[];
@@ -42,7 +62,7 @@ export interface ApiKeyProfile {
   updatedAt: number;
 }
 
-// Store 2: `settings` (singleton id: "default")
+// Store 2: `settings`
 export interface AppSettings {
   id: 'default';
   liveModelId: string;          // vd: "gemini-3.8-live" hoặc "gemini-4-live"
@@ -52,7 +72,9 @@ export interface AppSettings {
   preferredTrack: TrackId;
   preferredBand: string;        // vd: "IELTS 6.5", "HSK 4", "N3", "A0"
   micMode: 'hands_free' | 'push_to_talk';
-  vadSilenceMs: 1200 | 2500;
+  a11yTapToTogglePtt: boolean;  // Bật chế độ chạm-để-bật/tắt PTT cho A11y
+  vadSilenceMs: 800 | 1200 | 2500;
+  slowModeRate: 0.85 | 1.0;
   transcriptLevel: 0 | 1 | 2 | 3; // 0: Ẩn, 1: Gốc, 2: Phiên âm, 3: Chi tiết + Tra từ
   voiceByLanguage: Record<LanguageCode, string>;
   audioQuotaMb: number;         // Mặc định 50MB
@@ -63,32 +85,65 @@ export interface AppSettings {
 export interface SessionRecord {
   id: string;
   createdAt: number;
+  endedAt?: number;
   language: LanguageCode;
   track: TrackId;
   mode: TrainingMode;
   targetBand: string;
+  modelUsed: string;
   scenarioId: string;
   topicTitle: string;
   activeSpeakingSec: number;    // Chỉ tính thời gian user thực sự nói
   totalWordCount: number;
-  wpm: number;
+  speedMetric: number | null;   // null nếu activeSpeakingSec < 6s
+  speedUnit: 'wpm' | 'spm' | 'cpm'; // EN: wpm, ZH/KO: spm, JA: cpm
   fillerCount: number;
+  injectedMistakeIds: string[]; // Tối đa 2 ID lỗi đã gài vào prompt buổi này
   turns: TurnRecord[];
   evaluation?: EvaluationResult;
   evaluationMode?: 'multimodal_audio' | 'text_fallback';
 }
 
 export interface TurnRecord {
-  id: string;
+  id: string;                   // Khớp turnId của TurnWavRecorder
   speaker: 'user' | 'ai';
   text: string;
   phonetics?: string;           // Pinyin / Romanization / {kanji|kana}
   durationSec: number;
-  hasAudioClip: boolean;        // Trỏ sang store `audioBlobs` qua turnId
+  hasAudioClip: boolean;        // Trỏ sang `audioBlobs` qua `${sessionId}_${id}`
   timestampMs: number;
 }
 
-// Store 4: `audioBlobs` (tách riêng để query lịch sử cực nhanh; dọn FIFO > 50MB / 15 phiên)
+export interface EvaluationDimensionScore {
+  key: string;                  // vd: "fluency", "toeic_q1_2", "register_keigo"
+  labelVi: string;
+  score: number;
+  maxScore: number;             // vd: 9 (IELTS), 3 hoặc 5 (TOEIC task), 100 (HSKK)
+}
+
+export interface EvaluationResult {
+  overallBand: string;
+  cefrEquivalent: string;
+  scaledNumericScore?: number;  // vd: TOEIC 0–200, HSKK 0–100
+  dimensions: EvaluationDimensionScore[];
+  audioPronunciationNotesVi: string;
+  upgradeLadder: Array<{
+    userSaid: string;
+    naturalTargetBand: string;
+    plusOneBand: string;
+    whyBetterVi: string;
+  }>;
+  extractedMistakes: Array<{
+    category: MistakeCategory;
+    patternSummary: string;
+    userUtterance: string;
+    correctedUtterance: string;
+    explanationVi: string;
+  }>;
+  resolvedMistakeIds: string[];
+}
+
+// Store 4: `audioBlobs`
 export interface TurnAudioBlob {
   id: string;                   // `${sessionId}_${turnId}`
   sessionId: string;
@@ -101,20 +156,12 @@ export interface TurnAudioBlob {
   createdAt: number;
 }
 
-// Store 5: `mistakes` (Sổ lỗi sai thông minh)
+// Store 5: `mistakes`
 export interface MistakeEntry {
   id: string;
   language: LanguageCode;
-  category:
-    | 'ending_sound'
-    | 'tone'
-    | 'pitch_mora'
-    | 'particle'
-    | 'honorifics'
-    | 'grammar_tense'
-    | 'word_choice'
-    | 'fluency_filler';
-  patternSummary: string;       // vd: "Thiếu âm cuối -ed /d/ sau động từ quá khứ"
+  category: MistakeCategory;
+  patternSummary: string;
   userUtterance: string;
   correctedUtterance: string;
   explanationVi: string;
@@ -124,7 +171,7 @@ export interface MistakeEntry {
   lastSeenAt: number;
 }
 
-// Store 6: `phrasebook` (Ghim cụm câu hay)
+// Store 6: `phrasebook`
 export interface PhrasebookEntry {
   id: string;
   language: LanguageCode;
@@ -136,7 +183,7 @@ export interface PhrasebookEntry {
   createdAt: number;
 }
 
-// Store 7: `customScenarios` (BYO Content & Kịch bản 1 dòng)
+// Store 7: `customScenarios`
 export interface CustomScenarioRecord {
   id: string;
   createdAt: number;
@@ -147,23 +194,28 @@ export interface CustomScenarioRecord {
 ### Chính sách Sao lưu An toàn (`BackupExportPayload`)
 ```typescript
 export interface BackupExportPayload {
-  schemaVersion: 1;
+  schemaVersion: 1;             // Kiểm tra & migrate nếu import từ phiên bản khác
   exportedAt: number;
-  includeApiKeys: false | true; // Mặc định BẮT BUỘC là false (strip raw apiKey)
+  includeApiKeys: boolean;      // Mặc định false -> BẮT BUỘC omit trường `encryptedApiKeys` (`undefined`)
   settings: AppSettings;
-  sessions: SessionRecord[];    // Không kèm raw WAV blobs để file JSON chỉ nặng vài trăm KB
+  sessions: SessionRecord[];    // Không kèm raw WAV blobs
   mistakes: MistakeEntry[];
   phrasebook: PhrasebookEntry[];
   customScenarios: CustomScenarioRecord[];
-  apiKeys?: ApiKeyProfile[];    // Chỉ có khi user xác nhận tick thủ công
+  encryptedApiKeys?: {          // Chỉ xuất nếu user tick chọn & nhập mật khẩu bảo vệ
+    algorithm: 'PBKDF2-AES-GCM';
+    saltBase64: string;
+    ivBase64: string;
+    ciphertextBase64: string;
+  };
 }
 ```
 
 ---
 
-## 2. Schema Gói Kịch bản & Đề thi Tĩnh (`ScenarioPack` & `ExamPack`)
+## 2. Schema Gói Kịch bản & Đề thi (`ScenarioPack` & `ExamPack`)
 
-Dữ liệu đóng gói sẵn dạng JSON để mở buổi học trong **< 5 giây**, không tốn REST quota:
+Dữ liệu đóng gói dạng JSON tĩnh đặt trong `public/packs/` (tải theo nhu cầu qua `fetch()` để không làm phình initial JS bundle):
 
 ```typescript
 export interface WarmupPhrase {
@@ -174,7 +226,7 @@ export interface WarmupPhrase {
 }
 
 export interface GuidedTemplate {
-  pattern: string;              // vd: "We hit a blocker with [tên vấn đề], so [hướng xử lý]."
+  pattern: string;
   phonetics?: string;
   hintVi: string;
 }
@@ -186,36 +238,40 @@ export interface ScenarioPack {
   minBand: string;
   maxBand: string;
   titleVi: string;
-  aiPersona: string;            // vd: "Tech Lead khó tính nhưng thực tế"
-  openingPrompt: string;        // Câu AI nói mở màn
+  aiPersona: string;
+  openingPrompt: string;
+  objectiveChecklist: string[]; // 2–3 mục tiêu giao tiếp để user biết khi nào hoàn thành tình huống
   warmupPhrases: WarmupPhrase[];
-  templates: GuidedTemplate[];  // Phao câu cho A0 / Hint nhanh 0ms
-  staticHints: string[];        // Gợi ý cứu nguy dự phòng offline
+  templates: GuidedTemplate[];
+  staticHints: string[];
+}
+
+export interface ExamQuestionItem {
+  qNum: number;
+  partId: string;               // vd: "read_aloud" | "picture" | "questions" | "info" | "opinion" | "ielts_p2"
+  prepSeconds: number;
+  speakSeconds: number;
+  hasScratchpad: boolean;
+  promptText: string;
+  imageAssetPath?: string;      // Đường dẫn file .webp <= 50KB
+  audioAssetPath?: string;      // Dành cho câu Nghe-nhắc-lại HSKK (lazy-load)
+  infoCard?: {
+    title: string;
+    subtitle?: string;
+    rows: Array<{ time?: string; label: string; note?: string }>;
+  };
+}
+
+export interface ExamPack {
+  id: string;
+  examType: 'toeic_speaking' | 'ielts_speaking' | 'hskk_basic' | 'hskk_inter' | 'hskk_adv' | 'topik_speaking' | 'bjt';
+  language: LanguageCode;
+  titleVi: string;
+  questions: ExamQuestionItem[];
 }
 ```
 
-### Ví dụ JSON Đề thi TOEIC Speaking (Q8–Q10 HTML Schedule Card)
-```json
-{
-  "id": "toeic-q8-10-conf-01",
-  "part": "respond_using_info",
-  "prepSeconds": 45,
-  "infoCard": {
-    "title": "ANNUAL PRODUCT SUMMIT — SCHEDULE",
-    "subtitle": "Grand Hall B · May 14",
-    "rows": [
-      { "time": "09:00 – 09:30", "label": "Registration & Badge Pickup", "note": "Main Lobby" },
-      { "time": "09:45 – 11:00", "label": "Keynote: AI in Logistics", "note": "Dr. Sarah Lin (Room 204)" },
-      { "time": "12:00 – 13:15", "label": "Networking Lunch", "note": "Terrace Cafe (Vegetarian options)" }
-    ]
-  },
-  "questions": [
-    { "qNum": 8, "speakSeconds": 15, "prompt": "Where and when does the registration take place?" },
-    { "qNum": 9, "speakSeconds": 15, "prompt": "I heard Dr. Chen is giving the keynote speech, is that right?" },
-    { "qNum": 10, "speakSeconds": 30, "prompt": "Could you tell me all the details about the morning sessions?" }
-  ]
-}
-```
+> **Quy tắc Render An toàn cho `{kanji|kana}`**: Parser chỉ chuyển đổi cú pháp `{kanji|kana}` thành mảng các React element `<ruby>{k}<rt>{r}</rt></ruby>`. **Cấm tuyệt đối** dùng `dangerouslySetInnerHTML` để ngăn XSS khi nạp nội dung `BYO` hoặc Import JSON.
 
 ---
 
@@ -223,18 +279,21 @@ export interface ScenarioPack {
 
 ### 3.1. Trình biên dịch `systemInstruction` cho Gemini Live
 Mỗi phiên WebSocket ghép từ 5 khối rõ ràng:
-1. **Role & Language Lock**: Khóa ngôn ngữ đích và cấp độ lịch sự (vd: *You are a Japanese corporate client; always speak natural Japanese in Keigo/Desu-Masu*).
-2. **Band Calibration**: Quy định tốc độ, độ dài câu (A0: câu 3–5 từ; B2: tự nhiên; C1: dùng idioms/collocations).
+1. **Role & Language Lock**: Khóa ngôn ngữ đích và cấp độ lịch sự (vd: *You are a Japanese corporate client; speak ONLY natural Japanese using Keigo/Desu-Masu*).
+2. **Band Calibration**: Quy định tốc độ, độ dài câu (`A0`: câu ngắn 3–5 từ, tách cụm; `B2`: tự nhiên; `C1`: idioms/collocations).
 3. **Mode Behavior**:
-   - `Roleplay`: Giữ mạch hội thoại tự nhiên, hỏi tiếp 1 câu ngắn mỗi lượt, không giảng bài dài dòng.
-   - `Coach`: Nghe 1 câu của user → chỉ ra tối đa 1–2 lỗi quan trọng nhất (bằng từ ngữ ngắn gọn) → đọc mẫu lại → mời user nói lại câu đó.
-   - `Exam Sim`: Đóng vai giám khảo nghiêm túc; đọc đúng câu hỏi trong kịch bản; **tuyệt đối không khen, không sửa lỗi, không gợi ý** giữa bài thi.
-   - `Beginner A0 Anti-Accent-Bleed`: **Chỉ nói thuần ngôn ngữ đích** (tuyệt đối không đọc xen tiếng Việt gây lơ lớ, trừ khi user nói chêm tiếng Việt nhờ dịch thì cung cấp 1 câu mẫu ngắn rồi quay lại ngôn ngữ đích).
+   - `Roleplay`: Giữ mạch hội thoại tự nhiên theo `objectiveChecklist`, hỏi tiếp 1 câu ngắn mỗi lượt.
+   - `Coach`: Nghe 1 câu của user → chỉ ra tối đa 1–2 lỗi quan trọng nhất → đọc mẫu lại → mời user nói lại câu đó.
+   - `Exam Sim`: Đóng vai giám khảo nghiêm túc; đọc đúng câu hỏi theo kịch bản; **tuyệt đối không khen, không sửa lỗi, không gợi ý** giữa bài thi.
+   - `Shadowing`: Đọc nguyên văn từng câu mẫu được gửi qua `clientContent`; không chuyển sang hội thoại tự do.
+   - `Beginner A0 Anti-Accent-Bleed`: **Chỉ phát âm thuần ngôn ngữ đích** (tuyệt đối không nói xen tiếng Việt gây lơ lớ; phần giải thích tiếng Việt hiển thị qua UI text).
 4. **Spaced Mistake Injection (Tối đa 2 lỗi mở từ Mistake Bank)**:
    > *"Subtly steer 1–2 turns in this conversation to give the learner opportunities to practice past weak points: [1] past tense -ed endings, [2] polite deadline excuses. Do NOT lecture them unless in Coach mode."*
 
 ### 3.2. Prompt & JSON Schema cho Multimodal Evaluator (`generateContent`)
-Gửi kèm **3–5 clip WAV** + **Full Transcript** + **Rubric** với `responseMimeType: "application/json"` và `responseSchema` bắt buộc:
+- Gửi kèm **tối đa 3–5 clip WAV (`<= 5.5 MB` Base64)** + **Full Transcript** + **Rubric** của Track/Kỳ thi + `injectedMistakeIds`.
+- Yêu cầu riêng cho tiếng Nhật (`ja`): Mọi câu ví dụ trong `upgradeLadder` và `extractedMistakes` **bắt buộc** bọc Kanji theo định dạng `{kanji|kana}`.
+- Yêu cầu `generationConfig.responseMimeType = "application/json"` và `responseSchema`:
 
 ```json
 {
@@ -242,17 +301,22 @@ Gửi kèm **3–5 clip WAV** + **Full Transcript** + **Rubric** với `response
   "properties": {
     "overallBand": { "type": "STRING" },
     "cefrEquivalent": { "type": "STRING" },
+    "scaledNumericScore": { "type": "NUMBER" },
     "dimensions": {
-      "type": "OBJECT",
-      "properties": {
-        "fluency": { "type": "NUMBER" },
-        "vocabulary": { "type": "NUMBER" },
-        "grammar": { "type": "NUMBER" },
-        "pronunciation": { "type": "NUMBER" }
-      },
-      "required": ["fluency", "vocabulary", "grammar", "pronunciation"]
+      "type": "ARRAY",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "key": { "type": "STRING" },
+          "labelVi": { "type": "STRING" },
+          "score": { "type": "NUMBER" },
+          "maxScore": { "type": "NUMBER" }
+        },
+        "required": ["key", "labelVi", "score", "maxScore"]
+      }
     },
     "audioPronunciationNotesVi": { "type": "STRING" },
+    "contextualFillerCount": { "type": "NUMBER" },
     "upgradeLadder": {
       "type": "ARRAY",
       "items": {
@@ -271,7 +335,19 @@ Gửi kèm **3–5 clip WAV** + **Full Transcript** + **Rubric** với `response
       "items": {
         "type": "OBJECT",
         "properties": {
-          "category": { "type": "STRING" },
+          "category": {
+            "type": "STRING",
+            "enum": [
+              "ending_sound",
+              "tone",
+              "pitch_mora",
+              "particle",
+              "honorifics",
+              "grammar_tense",
+              "word_choice",
+              "fluency_filler"
+            ]
+          },
           "patternSummary": { "type": "STRING" },
           "userUtterance": { "type": "STRING" },
           "correctedUtterance": { "type": "STRING" },
@@ -282,6 +358,14 @@ Gửi kèm **3–5 clip WAV** + **Full Transcript** + **Rubric** với `response
     },
     "resolvedMistakeIds": { "type": "ARRAY", "items": { "type": "STRING" } }
   },
-  "required": ["overallBand", "cefrEquivalent", "dimensions", "audioPronunciationNotesVi", "upgradeLadder", "extractedMistakes"]
+  "required": [
+    "overallBand",
+    "cefrEquivalent",
+    "dimensions",
+    "audioPronunciationNotesVi",
+    "upgradeLadder",
+    "extractedMistakes",
+    "resolvedMistakeIds"
+  ]
 }
 ```
