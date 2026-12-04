@@ -1,9 +1,10 @@
-import { Bookmark, Check, Mic, SkipForward, Volume2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { AlertTriangle, Bookmark, Check, Mic, SkipForward, Volume2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { LanguageCode, ScenarioPack, WarmupPhrase } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { formatUiError } from '../utils/formatUiError';
 
 export interface WarmupCardProps {
   scenario?: ScenarioPack | null;
@@ -35,6 +36,7 @@ function speakSamplePhrase(text: string, bcp47: string): void {
  * `[lang="zh"]` phonetics styling, and 1-tap Phrasebook pinning (`BR-34`, `TC-31`).
  */
 export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCardProps) {
+  const isSecureContext = useAppStore((s) => s.isSecureContext);
   const settings = useAppStore((s) => s.settings);
   const scenariosByKey = useAppStore((s) => s.scenariosByKey);
   const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
@@ -45,6 +47,8 @@ export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCa
 
   const startSession = useSessionStore((s) => s.startSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const resolvedLanguage = language ?? settings.preferredLanguage;
   const resolvedScenario = useMemo(() => {
@@ -69,12 +73,30 @@ export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCa
   }, [phrasebook, resolvedLanguage]);
 
   const handleStartLive = () => {
+    if (!isSecureContext) {
+      return;
+    }
     if (onStartLive) {
       onStartLive();
       return;
     }
     void startSession();
     setActiveScreen('stage');
+  };
+
+  const handlePinPhrase = async (item: WarmupPhrase) => {
+    setErrorMessage(null);
+    try {
+      await pinPhrase({
+        language: resolvedLanguage,
+        phrase: item.phrase,
+        ...(item.phonetics ? { phonetics: item.phonetics } : {}),
+        meaningVi: item.meaningVi,
+        ...(item.example ? { contextNote: item.example } : {}),
+      });
+    } catch (err) {
+      setErrorMessage(formatUiError(err));
+    }
   };
 
   const handleSkip = () => {
@@ -101,6 +123,26 @@ export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCa
           </span>
         )}
       </div>
+
+      {!isSecureContext && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--state-recording)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="font-medium">{t('components.quickSetupBar.insecureContextBanner')}</p>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--state-recording)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
 
       {phrases.length === 0 ? (
         <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm text-[var(--text-secondary)]">
@@ -160,13 +202,7 @@ export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCa
                     type="button"
                     disabled={isPinned}
                     onClick={() => {
-                      void pinPhrase({
-                        language: resolvedLanguage,
-                        phrase: item.phrase,
-                        ...(item.phonetics ? { phonetics: item.phonetics } : {}),
-                        meaningVi: item.meaningVi,
-                        ...(item.example ? { contextNote: item.example } : {}),
-                      });
+                      void handlePinPhrase(item);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)]"
                   >
@@ -200,8 +236,10 @@ export function WarmupCard({ scenario, language, onStartLive, onSkip }: WarmupCa
 
         <button
           type="button"
+          disabled={!isSecureContext}
+          title={!isSecureContext ? t('errors.httpsRequired') : undefined}
           onClick={handleStartLive}
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Mic className="h-4 w-4" aria-hidden="true" />
           <span>{t('components.warmupCard.startLiveCta')}</span>

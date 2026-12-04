@@ -40,7 +40,7 @@ export function HomeScreen() {
         </button>
       </header>
 
-      <section aria-label={t('screens.home.recentSessions')} className="grid grid-cols-3 gap-3">
+      <section aria-label={t('screens.home.statsSummary')} className="grid grid-cols-3 gap-3">
         <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
           <MessageSquare
             className="h-5 w-5 shrink-0 text-[var(--state-ai-speaking)]"

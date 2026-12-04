@@ -1,8 +1,8 @@
 import { AlertCircle, CheckCircle2, KeyRound, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { LingoAppError } from '../../core/errors/AppError';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { formatUiError } from '../utils/formatUiError';
 
 export interface KeyVaultModalProps {
   isOpen: boolean;
@@ -17,13 +17,7 @@ function formatTimestamp(ts: number): string {
 }
 
 function formatErrorBanner(err: unknown): string {
-  if (err instanceof LingoAppError) {
-    return `${err.code}: ${err.userMessageVi}`;
-  }
-  if (err instanceof Error && err.message.trim()) {
-    return err.message;
-  }
-  return t('components.keyVaultModal.keyInvalidError');
+  return formatUiError(err, t('components.keyVaultModal.keyInvalidError'));
 }
 
 /**
@@ -49,6 +43,12 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
 
   useEffect(() => {
     if (!isOpen) {
+      setRawKeyInput('');
+      setLabelInput('');
+      setCustomModelInput('');
+      setOverrideLiveInput('');
+      setErrorMessage(null);
+      setConfirmDeleteId(null);
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -115,6 +115,37 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
     try {
       await updateSettings({ liveModelId: trimmed });
       setOverrideLiveInput('');
+    } catch (err) {
+      setErrorMessage(formatErrorBanner(err));
+    }
+  };
+
+  const handleSwitchActiveKey = async (id: string) => {
+    setErrorMessage(null);
+    try {
+      await switchActiveKey(id);
+    } catch (err) {
+      setErrorMessage(formatErrorBanner(err));
+    }
+  };
+
+  const handleDeleteKey = async (id: string) => {
+    setConfirmDeleteId(null);
+    setErrorMessage(null);
+    try {
+      await deleteApiKey(id);
+    } catch (err) {
+      setErrorMessage(formatErrorBanner(err));
+    }
+  };
+
+  const handleUpdateModelSetting = async (patch: {
+    liveModelId?: string;
+    evaluatorModelId?: string;
+  }) => {
+    setErrorMessage(null);
+    try {
+      await updateSettings(patch);
     } catch (err) {
       setErrorMessage(formatErrorBanner(err));
     }
@@ -254,7 +285,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
                         <button
                           type="button"
                           onClick={() => {
-                            void switchActiveKey(key.id);
+                            void handleSwitchActiveKey(key.id);
                           }}
                           className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                         >
@@ -267,8 +298,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
                           <button
                             type="button"
                             onClick={() => {
-                              setConfirmDeleteId(null);
-                              void deleteApiKey(key.id);
+                              void handleDeleteKey(key.id);
                             }}
                             className="rounded-lg bg-[var(--state-recording-btn)] px-2.5 py-1.5 text-xs font-semibold text-white"
                           >
@@ -311,7 +341,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
                 aria-label={t('components.keyVaultModal.liveModelLabel')}
                 value={settings.liveModelId}
                 onChange={(e) => {
-                  void updateSettings({ liveModelId: e.target.value });
+                  void handleUpdateModelSetting({ liveModelId: e.target.value });
                 }}
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >
@@ -331,7 +361,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
                 aria-label={t('components.keyVaultModal.evalModelLabel')}
                 value={settings.evaluatorModelId}
                 onChange={(e) => {
-                  void updateSettings({ evaluatorModelId: e.target.value });
+                  void handleUpdateModelSetting({ evaluatorModelId: e.target.value });
                 }}
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >

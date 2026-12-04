@@ -1,8 +1,9 @@
 import { AlertTriangle, CheckCircle2, Cloud, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { LingoAppError } from '../../core/errors/AppError';
+import { useEffect, useState } from 'react';
+import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/errors/AppError';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { formatUiError } from '../utils/formatUiError';
 
 function formatSyncTime(ts: number | null | undefined): string {
   if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) {
@@ -34,6 +35,18 @@ export function CloudSyncSettingsPanel() {
   const [connOkMsg, setConnOkMsg] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<LingoAppError | null>(null);
 
+  useEffect(() => {
+    setEndpointDraft(settings.syncEndpointUrl ?? '/api/sync');
+  }, [settings.syncEndpointUrl]);
+
+  const reportError = (err: unknown, fallbackCode: LingoErrorCode) => {
+    if (err instanceof LingoAppError) {
+      setSyncError(err);
+      return;
+    }
+    setSyncError(createAppError(fallbackCode, { userMessageVi: formatUiError(err) }));
+  };
+
   const handleSaveToken = async () => {
     setSyncError(null);
     setConnOkMsg(null);
@@ -41,9 +54,26 @@ export function CloudSyncSettingsPanel() {
       await saveSyncToken(tokenInput);
       setTokenInput('');
     } catch (err) {
-      if (err instanceof LingoAppError) {
-        setSyncError(err);
-      }
+      reportError(err, 'LL-DB-603');
+    }
+  };
+
+  const handleClearToken = async () => {
+    setSyncError(null);
+    setConnOkMsg(null);
+    try {
+      await clearSyncToken();
+    } catch (err) {
+      reportError(err, 'LL-DB-603');
+    }
+  };
+
+  const handleUpdateSettingsSafe = async (patch: Parameters<typeof updateSettings>[0]) => {
+    setSyncError(null);
+    try {
+      await updateSettings(patch);
+    } catch (err) {
+      reportError(err, 'LL-DB-603');
     }
   };
 
@@ -51,7 +81,7 @@ export function CloudSyncSettingsPanel() {
     const normalized = endpointDraft.trim() || '/api/sync';
     setEndpointDraft(normalized);
     if (normalized !== (settings.syncEndpointUrl ?? '/api/sync')) {
-      void updateSettings({ syncEndpointUrl: normalized });
+      void handleUpdateSettingsSafe({ syncEndpointUrl: normalized });
     }
   };
 
@@ -63,9 +93,7 @@ export function CloudSyncSettingsPanel() {
       await testCloudSync();
       setConnOkMsg(t('components.cloudSyncSettingsPanel.connectionOk'));
     } catch (err) {
-      if (err instanceof LingoAppError) {
-        setSyncError(err);
-      }
+      reportError(err, 'LL-SYNC-802');
     } finally {
       setTestingConn(false);
     }
@@ -80,9 +108,7 @@ export function CloudSyncSettingsPanel() {
       await runCloudSync(pass);
       setPassphraseInput('');
     } catch (err) {
-      if (err instanceof LingoAppError) {
-        setSyncError(err);
-      }
+      reportError(err, 'LL-SYNC-802');
     }
   };
 
@@ -122,7 +148,7 @@ export function CloudSyncSettingsPanel() {
           type="checkbox"
           checked={settings.syncEnabled}
           onChange={(e) => {
-            void updateSettings({ syncEnabled: e.target.checked });
+            void handleUpdateSettingsSafe({ syncEnabled: e.target.checked });
           }}
           className="h-4 w-4 rounded border-[var(--border-subtle)]"
         />
@@ -156,10 +182,11 @@ export function CloudSyncSettingsPanel() {
         {syncTokenConfigured && (
           <button
             type="button"
+            disabled={syncBusy}
             onClick={() => {
-              void clearSyncToken();
+              void handleClearToken();
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--state-recording)] hover:bg-[var(--bg-canvas)]"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.cloudSyncSettingsPanel.clearToken')}</span>
@@ -188,7 +215,7 @@ export function CloudSyncSettingsPanel() {
             type="checkbox"
             checked={settings.syncIncludeApiKeys}
             onChange={(e) => {
-              void updateSettings({ syncIncludeApiKeys: e.target.checked });
+              void handleUpdateSettingsSafe({ syncIncludeApiKeys: e.target.checked });
             }}
             className="h-4 w-4 rounded border-[var(--border-subtle)]"
           />

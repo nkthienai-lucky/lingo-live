@@ -58,18 +58,38 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
 
   const availableTracks = M1_TRACKS.filter((tr) => activeProfile.availableTracks.includes(tr));
   const isExamTrack = settings.preferredTrack === 'exam';
-  const scenarioList =
-    scenariosByKey[`${settings.preferredLanguage}:${settings.preferredTrack}`] ?? [];
+  const axisKey = `${activeProfile.code}:${settings.preferredTrack}`;
+  const scenarioList = scenariosByKey[axisKey] ?? [];
   const activeScenario =
     scenarioList.find((item) => item.id === selectedScenarioId) ?? scenarioList[0] ?? null;
 
   const examsForLanguage = (manifest?.exams ?? []).filter(
-    (exam) => exam.language === settings.preferredLanguage,
+    (exam) => exam.language === activeProfile.code,
   );
-  const topMistakes = selectTopInjectedMistakes(mistakes, settings.preferredLanguage, 2);
+  const selectedExam =
+    examsForLanguage.find((exam) => exam.id === selectedExamId) ?? examsForLanguage[0] ?? null;
+  const showToeicParts =
+    isExamTrack &&
+    selectedExam !== null &&
+    (selectedExam.examType === 'toeic_speaking' || selectedExam.id.startsWith('toeic'));
+
+  const hasManifestScenariosForAxis = (manifest?.scenarios ?? []).some(
+    (entry) => entry.language === activeProfile.code && entry.track === settings.preferredTrack,
+  );
+  const hasLoadedScenariosKey = Object.prototype.hasOwnProperty.call(scenariosByKey, axisKey);
+  const hasNoScenariosForNonExam =
+    !isExamTrack &&
+    scenarioList.length === 0 &&
+    (settings.preferredTrack === 'beginner' ||
+      hasLoadedScenariosKey ||
+      (manifest !== null && !hasManifestScenariosForAxis));
+  const isInvalidCombo = (isExamTrack && examsForLanguage.length === 0) || hasNoScenariosForNonExam;
+  const canStart = isSecureContext && !isSessionLocked && !isInvalidCombo;
+
+  const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
 
   const handleStartNow = () => {
-    if (!isSecureContext || isSessionLocked) {
+    if (!canStart) {
       return;
     }
     // Must invoke startSession synchronously inside click handler to preserve iOS Safari audio gesture.
@@ -182,11 +202,14 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             }}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
           >
-            {availableTracks.map((tr) => (
-              <option key={tr} value={tr}>
-                {trackLabel(tr)}
-              </option>
-            ))}
+            {availableTracks.map((tr) => {
+              const isDisabledTrack = tr === 'exam' && examsForLanguage.length === 0;
+              return (
+                <option key={tr} value={tr} disabled={isDisabledTrack}>
+                  {trackLabel(tr)}
+                </option>
+              );
+            })}
           </select>
         </label>
 
@@ -236,16 +259,27 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
         </label>
       </div>
 
+      {isInvalidCombo && (
+        <div
+          data-testid="invalid-combo-notice"
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--state-waiting)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('components.quickSetupBar.invalidComboNotice')}</span>
+        </div>
+      )}
+
       {isExamTrack ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {examsForLanguage.length > 0 && (
+        examsForLanguage.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-[var(--text-secondary)]">
                 {t('components.quickSetupBar.examVariantLabel')}
               </span>
               <select
                 aria-label={t('components.quickSetupBar.examVariantLabel')}
-                value={selectedExamId}
+                value={selectedExam?.id ?? selectedExamId}
                 disabled={isSessionLocked}
                 onChange={(e) => {
                   void selectSetupAxis({ examId: e.target.value });
@@ -259,29 +293,31 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
                 ))}
               </select>
             </label>
-          )}
 
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">
-              {t('components.quickSetupBar.examPartLabel')}
-            </span>
-            <select
-              aria-label={t('components.quickSetupBar.examPartLabel')}
-              value={examPartFilter}
-              disabled={isSessionLocked}
-              onChange={(e) => {
-                void selectSetupAxis({ examPartFilter: e.target.value });
-              }}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
-            >
-              {TOEIC_PARTS.map((part) => (
-                <option key={part} value={part}>
-                  {examPartLabel(part)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+            {showToeicParts && (
+              <label className="flex flex-col gap-1.5 text-sm">
+                <span className="font-medium text-[var(--text-secondary)]">
+                  {t('components.quickSetupBar.examPartLabel')}
+                </span>
+                <select
+                  aria-label={t('components.quickSetupBar.examPartLabel')}
+                  value={examPartFilter}
+                  disabled={isSessionLocked}
+                  onChange={(e) => {
+                    void selectSetupAxis({ examPartFilter: e.target.value });
+                  }}
+                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+                >
+                  {TOEIC_PARTS.map((part) => (
+                    <option key={part} value={part}>
+                      {examPartLabel(part)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )
       ) : (
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--text-secondary)]">
@@ -362,7 +398,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
 
           <button
             type="button"
-            disabled={!isSecureContext || isSessionLocked}
+            disabled={!canStart}
             onClick={handleStartNow}
             className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
           >

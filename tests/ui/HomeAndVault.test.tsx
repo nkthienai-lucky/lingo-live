@@ -239,6 +239,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       render(<HomeScreen />);
 
       // Quick stats summary (4 open mistakes across EN+ZH, 1 session, 1 phrase)
+      expect(screen.getByRole('region', { name: /Tổng quan luyện tập/i })).toBeInTheDocument();
       expect(screen.getByTestId('home-stat-sessions')).toHaveTextContent('1');
       expect(screen.getByTestId('home-stat-mistakes')).toHaveTextContent('4');
       expect(screen.getByTestId('home-stat-phrases')).toHaveTextContent('1');
@@ -323,6 +324,95 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
       fireEvent.click(startBtn);
       expect(startSessionMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides TOEIC_PARTS, disables exam option & Start, and displays invalidComboNotice for zh + exam when no zh exam exists', () => {
+      const startSessionMock = vi.fn(async () => undefined);
+      useSessionStore.setState({ startSession: startSessionMock });
+      useAppStore.setState({
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'zh',
+          preferredTrack: 'everyday',
+          preferredBand: 'HSK 3',
+        },
+        selectedScenarioId: 'zh-ev-restaurant',
+      });
+
+      const { rerender } = render(<QuickSetupBar />);
+
+      const trackSelect = screen.getByLabelText(/Chủ đề/i) as HTMLSelectElement;
+      const examOption = within(trackSelect).getByRole('option', {
+        name: /Luyện thi/i,
+      }) as HTMLOptionElement;
+      expect(examOption).toBeDisabled();
+
+      // Simulate store state reaching zh + exam (e.g. switching language from en+exam)
+      useAppStore.setState({
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'zh',
+          preferredTrack: 'exam',
+          preferredBand: 'HSK 3',
+        },
+        selectedMode: 'exam_sim',
+      });
+      rerender(<QuickSetupBar />);
+
+      expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Đề thi chuẩn/i)).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/Tổ hợp trình độ và mục tiêu này không khả dụng/i),
+      ).toBeInTheDocument();
+
+      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
+      expect(startBtn).toBeDisabled();
+      fireEvent.click(startBtn);
+      expect(startSessionMock).not.toHaveBeenCalled();
+    });
+
+    it('gates TOEIC_PARTS to toeic exams and warns/disables Start when beginner track has no scenarios', () => {
+      useAppStore.setState({
+        manifest: {
+          ...makeManifest(),
+          exams: [
+            {
+              id: 'ielts-speaking-01',
+              examType: 'ielts_speaking',
+              language: 'en',
+              titleVi: 'IELTS Speaking 01',
+              path: '/packs/exams/ielts-speaking-01.json',
+            },
+          ],
+        },
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'en',
+          preferredTrack: 'exam',
+        },
+        selectedExamId: 'ielts-speaking-01',
+        selectedMode: 'exam_sim',
+      });
+
+      const { rerender } = render(<QuickSetupBar />);
+      expect(screen.getByLabelText(/Đề thi chuẩn/i)).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).not.toBeDisabled();
+
+      // Beginner track with no beginner scenarios in manifest
+      useAppStore.setState({
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'en',
+          preferredTrack: 'beginner',
+        },
+        selectedMode: 'roleplay',
+      });
+      rerender(<QuickSetupBar />);
+      expect(
+        screen.getByText(/Tổ hợp trình độ và mục tiêu này không khả dụng/i),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
     });
   });
 
@@ -434,6 +524,35 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(screen.getByText(/Chưa có cụm từ khởi động/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Vào nói luôn/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Bỏ qua/i })).toBeInTheDocument();
+    });
+
+    it('blocks Vào nói luôn when !isSecureContext and displays accessible error if pinPhrase rejects', async () => {
+      const onStartLive = vi.fn();
+      const pinPhraseMock = vi.fn(async () => {
+        throw createAppError('LL-DB-603');
+      });
+      useAppStore.setState({
+        isSecureContext: false,
+        pinPhrase: pinPhraseMock,
+      });
+
+      render(<WarmupCard scenario={makeEnScenario()} language="en" onStartLive={onStartLive} />);
+
+      const alerts = screen.getAllByRole('alert');
+      expect(alerts[0]).toHaveTextContent(/LL-AUD-301/);
+
+      const startLiveBtn = screen.getByRole('button', { name: /Vào nói luôn/i });
+      expect(startLiveBtn).toBeDisabled();
+      fireEvent.click(startLiveBtn);
+      expect(onStartLive).not.toHaveBeenCalled();
+
+      const pinBtns = screen.getAllByRole('button', { name: /Ghim vào Phrasebook/i });
+      fireEvent.click(pinBtns[0]!);
+      await waitFor(() => {
+        expect(
+          screen.getAllByRole('alert').some((el) => /LL-DB-603/.test(el.textContent ?? '')),
+        ).toBe(true);
+      });
     });
   });
 
@@ -584,6 +703,70 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(useAppStore.getState().apiKeys).toHaveLength(0);
       expect(container.textContent).not.toContain(invalidKey);
     });
+
+    it('resets transient inputs/errors/confirmDeleteId on close and surfaces switchActiveKey/deleteApiKey errors cleanly', async () => {
+      const switchActiveMock = vi.fn(async () => {
+        throw createAppError('LL-DB-603');
+      });
+      const deleteApiKeyMock = vi.fn(async () => {
+        throw createAppError('LL-DB-604');
+      });
+      useAppStore.setState({
+        apiKeys: [
+          makeKey({ id: 'key-1', label: 'Key Một', isActive: true }),
+          makeKey({ id: 'key-2', label: 'Key Hai', isActive: false }),
+        ],
+        activeKeyId: 'key-1',
+        switchActiveKey: switchActiveMock,
+        deleteApiKey: deleteApiKeyMock,
+      });
+
+      const { rerender } = render(<KeyVaultModal isOpen onClose={vi.fn()} />);
+
+      fireEvent.change(screen.getByLabelText(/Tên gợi nhớ/i), {
+        target: { value: 'Draft Label' },
+      });
+      fireEvent.change(screen.getByLabelText(/^Gemini API Key$/i), {
+        target: { value: 'AIzaSyTEMP_SECRET' },
+      });
+      fireEvent.change(screen.getByLabelText(/Custom Model ID/i), {
+        target: { value: 'custom-draft-model' },
+      });
+      fireEvent.change(screen.getByLabelText(/Ghi đè Live Model thủ công/i), {
+        target: { value: 'override-draft-model' },
+      });
+
+      // Trigger switchActiveKey error
+      fireEvent.click(screen.getByRole('button', { name: /Chọn dùng/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
+      });
+
+      // Trigger deleteApiKey confirmation & error
+      fireEvent.click(screen.getByRole('button', { name: /Xóa Key Một/i }));
+      expect(screen.getByRole('button', { name: /Xác nhận xóa/i })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Xác nhận xóa/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-604/);
+      });
+
+      // Re-open delete confirmation so we can test it resets when closed
+      fireEvent.click(screen.getByRole('button', { name: /Xóa Key Một/i }));
+      expect(screen.getByRole('button', { name: /Xác nhận xóa/i })).toBeInTheDocument();
+
+      // Close modal -> reopen modal
+      rerender(<KeyVaultModal isOpen={false} onClose={vi.fn()} />);
+      rerender(<KeyVaultModal isOpen onClose={vi.fn()} />);
+
+      expect((screen.getByLabelText(/Tên gợi nhớ/i) as HTMLInputElement).value).toBe('');
+      expect((screen.getByLabelText(/^Gemini API Key$/i) as HTMLInputElement).value).toBe('');
+      expect((screen.getByLabelText(/Custom Model ID/i) as HTMLInputElement).value).toBe('');
+      expect((screen.getByLabelText(/Ghi đè Live Model thủ công/i) as HTMLInputElement).value).toBe(
+        '',
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Xác nhận xóa/i })).not.toBeInTheDocument();
+    });
   });
 
   describe('PwaUpdateBanner (BR-31, TC-36)', () => {
@@ -620,6 +803,23 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       const reloadBtn = screen.getByRole('button', { name: /Tải lại ngay/i });
       fireEvent.click(reloadBtn);
       expect(triggerMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('displays accessible error alert if triggerPwaUpdate rejects', async () => {
+      const triggerMock = vi.fn(async () => {
+        throw createAppError('LL-CNT-706');
+      });
+      useAppStore.setState({
+        pwaUpdateAvailable: true,
+        triggerPwaUpdate: triggerMock,
+      });
+      useSessionStore.setState({ sessionState: 'Idle' });
+
+      render(<PwaUpdateBanner />);
+      fireEvent.click(screen.getByRole('button', { name: /Tải lại ngay/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-CNT-706/);
+      });
     });
   });
 
@@ -714,6 +914,42 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent(/LL-SYNC-802/);
         expect(alert).toHaveTextContent(/vẫn được lưu an toàn trên máy|học bình thường/i);
+      });
+    });
+
+    it('disables clearToken while syncBusy, syncs endpointDraft on external settings change, and handles clearSyncToken errors', async () => {
+      const clearSyncTokenMock = vi.fn(async () => {
+        throw createAppError('LL-DB-603');
+      });
+      useAppStore.setState({
+        syncTokenConfigured: true,
+        syncBusy: true,
+        clearSyncToken: clearSyncTokenMock,
+      });
+
+      const { rerender } = render(<CloudSyncSettingsPanel />);
+
+      const clearBtn = screen.getByRole('button', { name: /Xóa Token/i });
+      expect(clearBtn).toBeDisabled();
+
+      // Clear syncBusy and update settings.syncEndpointUrl externally (e.g. bootstrap / importBackup)
+      useAppStore.setState({
+        syncBusy: false,
+        settings: {
+          ...useAppStore.getState().settings,
+          syncEndpointUrl: 'https://restored.example/api/sync',
+        },
+      });
+      rerender(<CloudSyncSettingsPanel />);
+
+      expect((screen.getByLabelText(/Sync Endpoint URL/i) as HTMLInputElement).value).toBe(
+        'https://restored.example/api/sync',
+      );
+      expect(clearBtn).not.toBeDisabled();
+
+      fireEvent.click(clearBtn);
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
       });
     });
   });
