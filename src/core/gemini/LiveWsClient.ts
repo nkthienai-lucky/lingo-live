@@ -266,6 +266,8 @@ export class LiveWsClient {
     this.setupTimedOut = false;
     this.closedByClient = false;
     this.ignoreNextTurnCompleteAfterInterrupt = false;
+    this.inboundQueue = Promise.resolve();
+    this.pendingAsyncFrames = 0;
     this.resumptionHandle = opts.resumptionHandle ?? null;
 
     const url = buildLiveEndpointUrl(opts);
@@ -491,7 +493,9 @@ export class LiveWsClient {
         }
       })
       .finally(() => {
-        this.pendingAsyncFrames = Math.max(0, this.pendingAsyncFrames - 1);
+        if (connId === this.connectionId) {
+          this.pendingAsyncFrames = Math.max(0, this.pendingAsyncFrames - 1);
+        }
       });
   }
 

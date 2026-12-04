@@ -481,4 +481,78 @@ describe('LiveWsClient', () => {
     }
     expect(events).toContainEqual({ type: 'interim_input_transcript', text: 'hel' });
   });
+
+  it('resets inboundQueue and pendingAsyncFrames on reconnect so a stalled Blob on connection 1 cannot stall connection 2', async () => {
+    vi.useRealTimers();
+    const sockets: MockWebSocket[] = [];
+    const client = new LiveWsClient((url) => {
+      const ws = new MockWebSocket(url);
+      sockets.push(ws);
+      return ws;
+    });
+    const events: LiveClientEvent[] = [];
+    client.onEvent((ev) => events.push(ev));
+
+    // Connection 1 receives a stalled Blob that never resolves before reconnect
+    client.connect(createBaseOpts());
+    const ws1 = sockets[0];
+    ws1.simulateOpen();
+    ws1.simulateMessage(JSON.stringify({ setupComplete: {} }));
+    expect(client.isSetupComplete()).toBe(true);
+
+    let resolveConn1Blob!: (text: string) => void;
+    const stalledBlob1 = new Blob(['stalled']);
+    Object.defineProperty(stalledBlob1, 'text', {
+      value: () =>
+        new Promise<string>((resolve) => {
+          resolveConn1Blob = resolve;
+        }),
+    });
+    ws1.simulateMessage(stalledBlob1);
+    await Promise.resolve();
+
+    // Reconnect (connection 2): synchronous setupComplete must process immediately without stalling
+    client.connect(createBaseOpts());
+    const ws2 = sockets[1];
+    ws2.simulateOpen();
+    ws2.simulateMessage(JSON.stringify({ setupComplete: {} }));
+
+    expect(client.isSetupComplete()).toBe(true);
+    expect(events.filter((e) => e.type === 'setup_complete')).toHaveLength(2);
+
+    // Queue a pending Blob on connection 2, then resolve stalledBlob1 from connection 1;
+    // conn 1's stale finally must not decrement conn 2's pendingAsyncFrames counter.
+    let resolveConn2Blob!: (text: string) => void;
+    const blob2 = new Blob(['conn2']);
+    Object.defineProperty(blob2, 'text', {
+      value: () =>
+        new Promise<string>((resolve) => {
+          resolveConn2Blob = resolve;
+        }),
+    });
+    ws2.simulateMessage(blob2);
+    await Promise.resolve();
+
+    resolveConn1Blob(JSON.stringify({ serverContent: { outputTranscription: { text: 'stale' } } }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // String frame on conn 2 must still queue behind blob2
+    ws2.simulateMessage(JSON.stringify({ serverContent: { turnComplete: true } }));
+    expect(events.some((e) => e.type === 'turn_complete')).toBe(false);
+
+    resolveConn2Blob(
+      JSON.stringify({ serverContent: { outputTranscription: { text: 'conn2-text' } } }),
+    );
+    await vi.waitFor(() => {
+      expect(events.some((e) => e.type === 'turn_complete')).toBe(true);
+    });
+
+    expect(events).toEqual([
+      { type: 'setup_complete' },
+      { type: 'setup_complete' },
+      { type: 'output_transcript', text: 'conn2-text' },
+      { type: 'turn_complete' },
+    ]);
+  });
 });
