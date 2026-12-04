@@ -1,0 +1,116 @@
+import { describe, it, expect } from 'vitest';
+import {
+  encodePcm16kToWav,
+  pcm16ToWavBlob,
+  pcm16ToBase64,
+  base64ToPcm16,
+  getBase64DecodedByteLength,
+} from '../../../src/core/audio/wavEncoder';
+
+function readAscii(bytes: Uint8Array, start: number, length: number): string {
+  return String.fromCharCode(...bytes.slice(start, start + length));
+}
+
+function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(new Uint8Array(reader.result));
+      } else {
+        reject(new Error('Expected ArrayBuffer from FileReader'));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('FileReader failed'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+describe('wavEncoder', () => {
+  it('writes a valid 44-byte RIFF/WAVE header and little-endian PCM data at 16kHz mono 16-bit', () => {
+    const pcm = new Int16Array([-32768, -1, 0, 1234, 32767]);
+    const wav = encodePcm16kToWav(pcm);
+
+    expect(wav).toBeInstanceOf(Uint8Array);
+    expect(wav.byteLength).toBe(44 + pcm.length * 2);
+
+    const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+    expect(readAscii(wav, 0, 4)).toBe('RIFF');
+    expect(view.getUint32(4, true)).toBe(36 + pcm.length * 2);
+    expect(readAscii(wav, 8, 4)).toBe('WAVE');
+    expect(readAscii(wav, 12, 4)).toBe('fmt ');
+    expect(view.getUint32(16, true)).toBe(16); // PCM subchunk size
+    expect(view.getUint16(20, true)).toBe(1); // PCM format
+    expect(view.getUint16(22, true)).toBe(1); // mono
+    expect(view.getUint32(24, true)).toBe(16000); // sampleRate
+    expect(view.getUint32(28, true)).toBe(32000); // byteRate = 16000 * 1 * 2
+    expect(view.getUint16(32, true)).toBe(2); // blockAlign
+    expect(view.getUint16(34, true)).toBe(16); // bitsPerSample
+    expect(readAscii(wav, 36, 4)).toBe('data');
+    expect(view.getUint32(40, true)).toBe(pcm.length * 2);
+
+    for (let i = 0; i < pcm.length; i += 1) {
+      expect(view.getInt16(44 + i * 2, true)).toBe(pcm[i]);
+    }
+  });
+
+  it('supports custom sample rates, subarrays with non-zero byteOffset, and empty PCM', () => {
+    const backing = new Int16Array([11, 22, -33, 44, 55]);
+    const slice = backing.subarray(1, 4); // [22, -33, 44]
+    const wav = encodePcm16kToWav(slice, 24000);
+    const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+
+    expect(wav.byteLength).toBe(44 + 6);
+    expect(view.getUint32(24, true)).toBe(24000);
+    expect(view.getUint32(28, true)).toBe(48000);
+    expect(view.getInt16(44, true)).toBe(22);
+    expect(view.getInt16(46, true)).toBe(-33);
+    expect(view.getInt16(48, true)).toBe(44);
+
+    const emptyWav = encodePcm16kToWav(new Int16Array(0));
+    expect(emptyWav.byteLength).toBe(44);
+    const emptyView = new DataView(emptyWav.buffer, emptyWav.byteOffset, emptyWav.byteLength);
+    expect(emptyView.getUint32(40, true)).toBe(0);
+  });
+
+  it('creates an audio/wav Blob matching encodePcm16kToWav output', async () => {
+    const pcm = new Int16Array([100, -200, 300, -400]);
+    const blob = pcm16ToWavBlob(pcm);
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe('audio/wav');
+    expect(blob.size).toBe(44 + pcm.length * 2);
+
+    const blobBytes = await readBlobBytes(blob);
+    expect(blobBytes).toEqual(encodePcm16kToWav(pcm));
+  });
+
+  it('roundtrips pcm16ToBase64 and base64ToPcm16 byte-exactly, including large buffers', () => {
+    const edgeSamples = new Int16Array([-32768, -12345, -1, 0, 1, 255, 256, 32767]);
+    const edgeB64 = pcm16ToBase64(edgeSamples);
+    expect(base64ToPcm16(edgeB64)).toEqual(edgeSamples);
+
+    // Empty roundtrip
+    expect(pcm16ToBase64(new Int16Array(0))).toBe('');
+    expect(base64ToPcm16('')).toEqual(new Int16Array(0));
+
+    // Large buffer (320,000 samples = 640,000 bytes) must not hit call-stack spread limits
+    const large = new Int16Array(320_000);
+    for (let i = 0; i < large.length; i += 1) {
+      large[i] = ((i * 137) % 65536) - 32768;
+    }
+    const largeB64 = pcm16ToBase64(large);
+    const decodedLarge = base64ToPcm16(largeB64);
+    expect(decodedLarge.length).toBe(large.length);
+    expect(decodedLarge).toEqual(large);
+  });
+
+  it('computes decoded byte length of base64 strings accurately', () => {
+    expect(getBase64DecodedByteLength('')).toBe(0);
+    expect(getBase64DecodedByteLength(btoa('a'))).toBe(1); // 4 chars, ==
+    expect(getBase64DecodedByteLength(btoa('ab'))).toBe(2); // 4 chars, =
+    expect(getBase64DecodedByteLength(btoa('abc'))).toBe(3); // 4 chars, no padding
+    expect(getBase64DecodedByteLength(pcm16ToBase64(new Int16Array(1600)))).toBe(3200);
+    expect(getBase64DecodedByteLength(pcm16ToBase64(new Int16Array(2400)))).toBe(4800);
+  });
+});
