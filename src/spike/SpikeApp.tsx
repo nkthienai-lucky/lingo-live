@@ -368,8 +368,12 @@ export function SpikeApp() {
           clearDrainTimer();
           audioEngine.flushPlayback();
           aiCacheRef.current.discardCurrentTurn();
-          audioEngine.setMicGate(true);
-          beginNextUserTurn();
+          if (!disableAutoVadRef.current) {
+            audioEngine.setMicGate(true);
+            beginNextUserTurn();
+          } else {
+            audioEngine.setMicGate(false);
+          }
           updateSessionState('Listening', 'barge_in_interrupted');
           break;
         }
@@ -551,8 +555,11 @@ export function SpikeApp() {
   };
 
   const handlePttStart = () => {
-    const audioEngine = getAudioEngine();
     const wsClient = getWsClient();
+    if (!wsClient.isSetupComplete() || !disableAutoVadRef.current) {
+      return;
+    }
+    const audioEngine = getAudioEngine();
     clearDrainTimer();
     audioEngine.flushPlayback();
     aiCacheRef.current.discardCurrentTurn();
@@ -566,8 +573,11 @@ export function SpikeApp() {
   };
 
   const handlePttEnd = () => {
-    const audioEngine = getAudioEngine();
     const wsClient = getWsClient();
+    if (!wsClient.isSetupComplete() || !disableAutoVadRef.current) {
+      return;
+    }
+    const audioEngine = getAudioEngine();
     audioEngine.setMicGate(false);
     wsClient.sendActivityEnd();
     finalizeActiveUserTurn();
@@ -577,14 +587,21 @@ export function SpikeApp() {
   };
 
   const handleInterrupt = () => {
+    if (!getWsClient().isSetupComplete()) {
+      return;
+    }
     const audioEngine = getAudioEngine();
     clearDrainTimer();
     aiTurnActiveRef.current = false;
     pendingTurnCompleteRef.current = false;
     audioEngine.flushPlayback();
     aiCacheRef.current.discardCurrentTurn();
-    audioEngine.setMicGate(true);
-    beginNextUserTurn();
+    if (!disableAutoVadRef.current) {
+      audioEngine.setMicGate(true);
+      beginNextUserTurn();
+    } else {
+      audioEngine.setMicGate(false);
+    }
     updateSessionState('Listening', 'manual_interrupt');
   };
 
@@ -675,6 +692,10 @@ export function SpikeApp() {
 
   const liveModels = discovered?.liveModels ?? [];
   const evalModels = discovered?.evalModels ?? [];
+  const isSessionConnected =
+    sessionState === 'Listening' ||
+    sessionState === 'UserSpeaking' ||
+    sessionState === 'AiSpeaking';
 
   return (
     <main style={STYLES.page}>
@@ -805,6 +826,7 @@ export function SpikeApp() {
             </button>
             <button
               type="button"
+              disabled={!isSessionConnected || !disableAutoVad}
               onPointerDown={handlePttStart}
               onPointerUp={handlePttEnd}
               onPointerCancel={handlePttEnd}
@@ -812,7 +834,12 @@ export function SpikeApp() {
             >
               PTT Hold
             </button>
-            <button type="button" onClick={handleInterrupt} style={STYLES.dangerButton}>
+            <button
+              type="button"
+              disabled={!isSessionConnected}
+              onClick={handleInterrupt}
+              style={STYLES.dangerButton}
+            >
               Interrupt
             </button>
             <button type="button" onClick={handleToggleSlowRate} style={STYLES.secondaryButton}>
