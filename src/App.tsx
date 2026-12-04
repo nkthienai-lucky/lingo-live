@@ -8,14 +8,18 @@ import { useSessionStore, type SessionState } from './state/sessionStore';
 import { KeyVaultModal } from './ui/components/KeyVaultModal';
 import { PwaUpdateBanner } from './ui/components/PwaUpdateBanner';
 import { HomeScreen } from './ui/screens/HomeScreen';
-import { StageScreen } from './ui/screens/StageScreen';
-import { WarmupScreen } from './ui/screens/WarmupScreen';
 import { formatUiError } from './ui/utils/formatUiError';
 
 declare global {
   var __LINGO_TEST_ADAPTERS__: Partial<PlatformAdapters> | undefined;
 }
 
+const StageScreen = lazy(() =>
+  import('./ui/screens/StageScreen').then((mod) => ({ default: mod.StageScreen })),
+);
+const WarmupScreen = lazy(() =>
+  import('./ui/screens/WarmupScreen').then((mod) => ({ default: mod.WarmupScreen })),
+);
 const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
 const LibraryScreen = lazy(() => import('./ui/screens/LibraryScreen'));
 

@@ -181,18 +181,27 @@ jobs:
           if [ -n "${CHROME_PATH}" ]; then
             export CHROME_PATH
           fi
-          npx --yes lighthouse@12 "${DEPLOY_URL}" \
-            --only-categories=performance,accessibility \
-            --output=json \
-            --output-path=/tmp/lighthouse-report.json \
-            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+          for i in 1 2 3; do
+            npx --yes lighthouse@12 "${DEPLOY_URL}" \
+              --only-categories=performance,accessibility \
+              --output=json \
+              --output-path="/tmp/lighthouse-report-${i}.json" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+          done
           node -e '
             const fs = require("node:fs");
-            const report = JSON.parse(fs.readFileSync("/tmp/lighthouse-report.json", "utf8"));
-            const perf = report.categories?.performance?.score ?? 0;
-            const a11y = report.categories?.accessibility?.score ?? 0;
-            console.log(`Lighthouse scores: performance=${perf}, accessibility=${a11y}`);
-            if (perf < 0.90 || a11y < 0.90) {
+            const perfs = [];
+            const a11ys = [];
+            for (let i = 1; i <= 3; i += 1) {
+              const report = JSON.parse(fs.readFileSync(`/tmp/lighthouse-report-${i}.json`, "utf8"));
+              perfs.push(report.categories?.performance?.score ?? 0);
+              a11ys.push(report.categories?.accessibility?.score ?? 0);
+            }
+            const median = (arr) => [...arr].sort((a, b) => a - b)[Math.floor(arr.length / 2)];
+            const medPerf = median(perfs);
+            const medA11y = median(a11ys);
+            console.log(`Lighthouse runs: perf=${JSON.stringify(perfs)} median=${medPerf}, a11y=${JSON.stringify(a11ys)} median=${medA11y}`);
+            if (medPerf < 0.90 || medA11y < 0.90) {
               process.exit(1);
             }
           '

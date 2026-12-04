@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         disable: isNativeTarget,
         registerType: 'prompt',
-        injectRegister: 'script',
+        injectRegister: 'script-defer',
         manifest: {
           lang: 'vi',
           name: 'LingoLive',
