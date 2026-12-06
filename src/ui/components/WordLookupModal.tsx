@@ -7,6 +7,8 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatUiError } from '../utils/formatUiError';
+import { getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 export interface WordLookupModalProps {
   isOpen: boolean;
@@ -33,7 +35,11 @@ export function WordLookupModal({
   const settings = useAppStore((s) => s.settings);
   const phrasebook = useAppStore((s) => s.phrasebook);
   const restClient = useAppStore((s) => s.restClient);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
   const pinPhrase = useAppStore((s) => s.pinPhrase);
+
+  const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<WordLookupResponse | null>(null);
@@ -239,7 +245,7 @@ export function WordLookupModal({
             type="button"
             aria-label={t('components.wordLookupModal.close')}
             onClick={onClose}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -247,7 +253,7 @@ export function WordLookupModal({
 
         <div className="flex items-baseline justify-between gap-2">
           <span lang={activeLanguage} className="text-xl font-bold text-[var(--text-primary)]">
-            {result?.phrase ?? phrase}
+            {isRubyAst ? <RubyText text={result?.phrase ?? phrase} /> : (result?.phrase ?? phrase)}
           </span>
           {result && (
             <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
@@ -282,11 +288,8 @@ export function WordLookupModal({
                 <span className="text-xs text-[var(--text-secondary)]">
                   {t('components.wordLookupModal.phoneticsLabel')}:{' '}
                 </span>
-                <span
-                  lang={activeLanguage === 'zh' ? 'zh' : undefined}
-                  className="font-medium text-[var(--text-primary)]"
-                >
-                  {result.phonetics}
+                <span lang={phoneticsLangAttr} className="font-medium text-[var(--text-primary)]">
+                  {isRubyAst ? <RubyText text={result.phonetics} /> : result.phonetics}
                 </span>
               </div>
             )}
@@ -306,7 +309,7 @@ export function WordLookupModal({
                   {t('components.wordLookupModal.exampleLabel')}:{' '}
                 </span>
                 <span lang={activeLanguage} className="italic text-[var(--text-primary)]">
-                  {result.example}
+                  {isRubyAst ? <RubyText text={result.example} /> : result.example}
                 </span>
               </div>
             )}
@@ -320,7 +323,7 @@ export function WordLookupModal({
             onClick={() => {
               void handlePin();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] disabled:opacity-80"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] disabled:opacity-80"
           >
             {isPinned ? (
               <Check className="h-4 w-4" aria-hidden="true" />

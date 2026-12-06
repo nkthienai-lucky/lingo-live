@@ -187,7 +187,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(startSessionMock).not.toHaveBeenCalled();
     });
 
-    it('shows empty Key Vault CTA opening KeyVaultModal, headphone tip, and top-2 open mistakes (BR-07, BR-18)', () => {
+    it('shows empty Key Vault CTA opening KeyVaultModal, headphone tip, and top-2 open mistakes (BR-07, BR-18)', async () => {
       const mistakes: MistakeEntry[] = [
         makeMistake({ id: 'm1', patternSummary: 'Lỗi 1 (ít hơn)', occurrences: 2 }),
         makeMistake({ id: 'm2', patternSummary: 'Lỗi 2 (nhiều nhất)', occurrences: 5 }),
@@ -260,7 +260,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
       const vaultCta = screen.getByTestId('empty-key-vault-cta');
       fireEvent.click(vaultCta);
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
     });
 
     it('renders single KeyVaultModal instance when HomeScreen is hosted inside App and marks background inert', async () => {

@@ -6,10 +6,11 @@ import { t } from './locales';
 import { useAppStore, type AppScreen } from './state/appStore';
 import { useSessionStore, type SessionState } from './state/sessionStore';
 import { AppErrorBoundary } from './ui/components/AppErrorBoundary';
-import { KeyVaultModal } from './ui/components/KeyVaultModal';
 import { PwaUpdateBanner } from './ui/components/PwaUpdateBanner';
 import { HomeScreen } from './ui/screens/HomeScreen';
 import { formatUiError } from './ui/utils/formatUiError';
+
+const KeyVaultModal = lazy(() => import('./ui/components/KeyVaultModal'));
 
 declare global {
   var __LINGO_TEST_ADAPTERS__: Partial<PlatformAdapters> | undefined;
@@ -175,7 +176,7 @@ export function App() {
                 type="button"
                 disabled={isBusyLiveSession}
                 onClick={() => navigateTopNav('home')}
-                className="inline-flex items-center gap-2 rounded-xl px-2 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-11 inline-flex items-center gap-2 rounded-xl px-2 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Sparkles className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
                 <span>{t('app.name')}</span>
@@ -188,7 +189,7 @@ export function App() {
                 disabled={isBusyLiveSession}
                 aria-current={activeScreen === 'home' ? 'page' : undefined}
                 onClick={() => navigateTopNav('home')}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
                   activeScreen === 'home'
                     ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
@@ -203,7 +204,7 @@ export function App() {
                 disabled={isBusyLiveSession}
                 aria-current={activeScreen === 'library' ? 'page' : undefined}
                 onClick={() => navigateTopNav('library')}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
                   activeScreen === 'library'
                     ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
@@ -216,7 +217,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setIsKeyVaultOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >
                 <KeyRound
                   className={`h-4 w-4 ${
@@ -251,7 +252,7 @@ export function App() {
                 type="button"
                 aria-label={t('nav.closeError')}
                 onClick={() => clearLastError()}
-                className="rounded-lg p-1 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -293,7 +294,11 @@ export function App() {
         </div>
       </div>
 
-      <KeyVaultModal isOpen={isKeyVaultOpen} onClose={() => setIsKeyVaultOpen(false)} />
+      <Suspense fallback={null}>
+        {isKeyVaultOpen && (
+          <KeyVaultModal isOpen={isKeyVaultOpen} onClose={() => setIsKeyVaultOpen(false)} />
+        )}
+      </Suspense>
     </div>
   );
 }

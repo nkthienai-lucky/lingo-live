@@ -1,13 +1,9 @@
 import { create } from 'zustand';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
+import type { ByoAiAttitude } from '../core/gemini/ByoGenerator';
 import { GeminiRestClient, type DiscoveredModels } from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack, LanguageRegistry } from '../core/languages/LanguageRegistry';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
-import {
-  buildBackupPayload,
-  decryptVaultPayload,
-  parseAndValidateBackup,
-} from '../core/storage/BackupCrypto';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
@@ -21,6 +17,7 @@ import type {
   CustomScenarioRecord,
   ExamPack,
   LanguageCode,
+  LanguageProfile,
   MistakeEntry,
   PackManifest,
   PhrasebookEntry,
@@ -31,7 +28,20 @@ import type {
 
 export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
 export type AppTheme = 'system' | 'dark' | 'light';
-export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim';
+export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim' | 'shadowing';
+
+export interface CreateByoScenarioOptions {
+  language?: LanguageCode;
+  targetBand?: string;
+  attitude?: ByoAiAttitude;
+}
+
+export interface CreateByoScenarioResult {
+  record: CustomScenarioRecord;
+  scenario: ScenarioPack;
+  usedLocalFallback: boolean;
+  fallbackReasonCode?: LingoErrorCode;
+}
 
 export interface BootstrapOptions {
   packLoader?: PackLoader;
@@ -93,6 +103,8 @@ export interface AppStoreState {
   phrasebook: PhrasebookEntry[];
   sessions: SessionRecord[];
   customScenarios: CustomScenarioRecord[];
+  customLanguageProfiles: LanguageProfile[];
+  byoFallbackNotice: LingoAppError | null;
 
   manifest: PackManifest | null;
   scenariosByKey: Record<string, ScenarioPack[]>;
@@ -132,6 +144,14 @@ export interface AppStoreState {
   pinPhrase: (input: PinPhraseInput) => Promise<PhrasebookEntry>;
   deletePhrase: (id: string) => Promise<void>;
   deleteMistake: (id: string) => Promise<void>;
+  registerCustomLanguageProfile: (rawJson: string) => Promise<LanguageProfile>;
+  removeCustomLanguageProfile: (code: LanguageCode) => Promise<void>;
+  createByoScenario: (
+    rawText: string,
+    options?: CreateByoScenarioOptions,
+  ) => Promise<CreateByoScenarioResult>;
+  deleteCustomScenario: (id: string) => Promise<void>;
+  clearByoFallbackNotice: () => void;
   recordCompletedSession: (session: SessionRecord, updatedMistakes: MistakeEntry[]) => void;
   exportBackup: (opts: {
     includeApiKeys: boolean;
@@ -182,7 +202,7 @@ function detectDefaultAppVersion(): string {
   const sha = import.meta.env?.VITE_APP_COMMIT_SHA;
   const shortSha =
     typeof sha === 'string' && sha.trim().length > 0 ? sha.trim().slice(0, 7) : 'dev';
-  return `0.2.0 (${shortSha})`;
+  return `0.3.0 (${shortSha})`;
 }
 
 function generateId(prefix: string): string {
@@ -271,6 +291,97 @@ function sortMistakesActive(mistakes: MistakeEntry[]): MistakeEntry[] {
   return [...mistakes]
     .filter((m) => m.deletedAt == null)
     .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+}
+
+function syncCustomProfilesIntoRegistry(
+  registry: LanguageRegistry,
+  profiles: LanguageProfile[] | undefined,
+): LanguageProfile[] {
+  registry.clearCustomProfiles();
+  const valid: LanguageProfile[] = [];
+  for (const profile of profiles ?? []) {
+    try {
+      const registered = registry.registerCustomProfile(profile);
+      valid.push(registered);
+    } catch {
+      // Skip invalid, built-in-colliding, or prototype-polluting entries cleanly.
+    }
+  }
+  return valid;
+}
+
+async function reconcileSnapshotState(params: {
+  snapshot: Awaited<ReturnType<typeof loadDomainSnapshot>>;
+  languageRegistry: LanguageRegistry;
+  packLoader: PackLoader;
+  manifest: PackManifest | null;
+  scenariosByKey: Record<string, ScenarioPack[]>;
+  examPacksById: Record<string, ExamPack>;
+  selectedScenarioId: string | null;
+  selectedExamId: string;
+  selectedMode: M1PracticeMode;
+}) {
+  const customLanguageProfiles = syncCustomProfilesIntoRegistry(
+    params.languageRegistry,
+    params.snapshot.settings.customLanguageProfiles,
+  );
+  const clamped = clampLanguageAxis(
+    params.languageRegistry,
+    params.snapshot.settings.preferredLanguage,
+    params.snapshot.settings.preferredTrack,
+    params.snapshot.settings.preferredBand,
+    params.manifest,
+    params.selectedExamId,
+  );
+  const normalizedSettings: AppSettings = {
+    ...params.snapshot.settings,
+    ...(params.snapshot.settings.customLanguageProfiles !== undefined
+      ? { customLanguageProfiles }
+      : {}),
+    preferredLanguage: clamped.language,
+    preferredTrack: clamped.track,
+    preferredBand: clamped.band,
+  };
+  const selectedMode = resolvePracticeMode(clamped.track, params.selectedMode);
+
+  let scenariosByKey = params.scenariosByKey;
+  let examPacksById = params.examPacksById;
+  let selectedScenarioId = params.selectedScenarioId;
+  let selectedExamId = params.selectedExamId;
+  let packError: LingoAppError | null = null;
+
+  if (params.manifest) {
+    try {
+      const loaded = await loadPacksForAxis({
+        manifest: params.manifest,
+        packLoader: params.packLoader,
+        scenariosByKey,
+        examPacksById,
+        customScenarios: params.snapshot.customScenarios,
+        language: clamped.language,
+        track: clamped.track,
+        requestedScenarioId: selectedScenarioId,
+        requestedExamId: selectedExamId,
+      });
+      scenariosByKey = loaded.scenariosByKey;
+      examPacksById = loaded.examPacksById;
+      selectedScenarioId = loaded.selectedScenarioId;
+      selectedExamId = loaded.selectedExamId;
+    } catch (err) {
+      packError = toAppError(err, 'LL-CNT-701');
+    }
+  }
+
+  return {
+    customLanguageProfiles,
+    settings: normalizedSettings,
+    selectedMode,
+    scenariosByKey,
+    examPacksById,
+    selectedScenarioId,
+    selectedExamId,
+    packError,
+  };
 }
 
 async function loadDomainSnapshot(adapters: PlatformAdapters) {
@@ -422,6 +533,8 @@ function buildInitialDataState() {
     phrasebook: [] as PhrasebookEntry[],
     sessions: [] as SessionRecord[],
     customScenarios: [] as CustomScenarioRecord[],
+    customLanguageProfiles: [] as LanguageProfile[],
+    byoFallbackNotice: null as LingoAppError | null,
 
     manifest: null as PackManifest | null,
     scenariosByKey: {} as Record<string, ScenarioPack[]>,
@@ -468,10 +581,6 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
     const snapshot = await loadDomainSnapshot(adapters);
     let manifest = get().manifest;
-    let scenariosByKey = get().scenariosByKey;
-    let examPacksById = get().examPacksById;
-    let selectedScenarioId = get().selectedScenarioId;
-    let selectedExamId = get().selectedExamId;
     let lastAppError: LingoAppError | null =
       mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
 
@@ -481,44 +590,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       lastAppError = toAppError(err, 'LL-CNT-701');
     }
 
-    const clamped = clampLanguageAxis(
+    const reconciled = await reconcileSnapshotState({
+      snapshot,
       languageRegistry,
-      snapshot.settings.preferredLanguage,
-      snapshot.settings.preferredTrack,
-      snapshot.settings.preferredBand,
+      packLoader,
       manifest,
-      selectedExamId,
-    );
-
-    const normalizedSettings: AppSettings = {
-      ...snapshot.settings,
-      preferredLanguage: clamped.language,
-      preferredTrack: clamped.track,
-      preferredBand: clamped.band,
-    };
-
-    const nextMode = resolvePracticeMode(clamped.track, get().selectedMode);
-
-    if (manifest) {
-      try {
-        const loaded = await loadPacksForAxis({
-          manifest,
-          packLoader,
-          scenariosByKey,
-          examPacksById,
-          customScenarios: snapshot.customScenarios,
-          language: clamped.language,
-          track: clamped.track,
-          requestedScenarioId: selectedScenarioId,
-          requestedExamId: selectedExamId,
-        });
-        scenariosByKey = loaded.scenariosByKey;
-        examPacksById = loaded.examPacksById;
-        selectedScenarioId = loaded.selectedScenarioId;
-        selectedExamId = loaded.selectedExamId;
-      } catch (err) {
-        lastAppError = toAppError(err, 'LL-CNT-701');
-      }
+      scenariosByKey: get().scenariosByKey,
+      examPacksById: get().examPacksById,
+      selectedScenarioId: get().selectedScenarioId,
+      selectedExamId: get().selectedExamId,
+      selectedMode: get().selectedMode,
+    });
+    if (reconciled.packError) {
+      lastAppError = reconciled.packError;
     }
 
     set({
@@ -531,14 +615,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       restClient,
       languageRegistry,
       ...snapshot,
-      theme: normalizedSettings.theme ?? 'system',
-      settings: normalizedSettings,
-      selectedMode: nextMode,
+      customLanguageProfiles: reconciled.customLanguageProfiles,
+      byoFallbackNotice: null,
+      theme: reconciled.settings.theme ?? 'system',
+      settings: reconciled.settings,
+      selectedMode: reconciled.selectedMode,
       manifest,
-      scenariosByKey,
-      examPacksById,
-      selectedScenarioId,
-      selectedExamId,
+      scenariosByKey: reconciled.scenariosByKey,
+      examPacksById: reconciled.examPacksById,
+      selectedScenarioId: reconciled.selectedScenarioId,
+      selectedExamId: reconciled.selectedExamId,
       lastAppError,
     });
   },
@@ -876,6 +962,153 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }));
   },
 
+  async registerCustomLanguageProfile(rawJson) {
+    const state = get();
+    const prevProfiles = state.customLanguageProfiles;
+    let registered: LanguageProfile;
+    try {
+      registered = state.languageRegistry.registerCustomProfileJson(rawJson);
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-702');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+
+    const nextProfiles = [...prevProfiles.filter((p) => p.code !== registered.code), registered];
+    try {
+      await get().updateSettings({ customLanguageProfiles: nextProfiles });
+      set({ customLanguageProfiles: nextProfiles, lastAppError: null });
+      return registered;
+    } catch (err) {
+      syncCustomProfilesIntoRegistry(state.languageRegistry, prevProfiles);
+      throw err;
+    }
+  },
+
+  async removeCustomLanguageProfile(code) {
+    const state = get();
+    const prevProfiles = state.customLanguageProfiles;
+    const nextProfiles = prevProfiles.filter((p) => p.code !== code);
+    state.languageRegistry.unregisterCustomProfile(code);
+
+    try {
+      await get().updateSettings({ customLanguageProfiles: nextProfiles });
+      set({ customLanguageProfiles: nextProfiles, lastAppError: null });
+      if (get().settings.preferredLanguage === code) {
+        await get().selectSetupAxis({ language: 'en' });
+      }
+    } catch (err) {
+      syncCustomProfilesIntoRegistry(state.languageRegistry, prevProfiles);
+      throw err;
+    }
+  },
+
+  async createByoScenario(rawText, options = {}) {
+    const adapters = requireAdapters(get());
+    const state = get();
+    const language = options.language ?? state.settings.preferredLanguage;
+    const targetBand = options.targetBand ?? state.settings.preferredBand;
+
+    const activeKeyData = await adapters.keyStorage.getActiveKey().catch(() => null);
+    const modelId =
+      state.settings.evaluatorModelId.trim() ||
+      activeKeyData?.profile.discoveredEvalModels[0] ||
+      '';
+
+    let generated: Awaited<
+      ReturnType<typeof import('../core/gemini/ByoGenerator').generateByoScenario>
+    >;
+    try {
+      const { generateByoScenario } = await import('../core/gemini/ByoGenerator');
+      generated = await generateByoScenario({
+        rawText,
+        language,
+        targetBand,
+        attitude: options.attitude,
+        apiKey: activeKeyData?.rawApiKey,
+        modelId,
+        restClient: state.restClient,
+      });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-702');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+
+    const now = Date.now();
+    const record: CustomScenarioRecord = {
+      id: generated.scenario.id,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      pack: generated.scenario,
+    };
+
+    try {
+      await adapters.localDb.saveCustomScenario(record);
+      const reloaded = await adapters.localDb.listCustomScenarios();
+      const activeCustom = reloaded.filter((c) => c.deletedAt == null);
+      const fallbackNotice =
+        generated.usedLocalFallback && generated.fallbackReasonCode
+          ? createAppError(generated.fallbackReasonCode)
+          : null;
+      set({
+        customScenarios: activeCustom,
+        byoFallbackNotice: fallbackNotice,
+        lastAppError: null,
+      });
+      await get().selectSetupAxis({
+        language,
+        track: 'byo',
+        band: targetBand,
+        scenarioId: generated.scenario.id,
+      });
+      return {
+        record,
+        scenario: generated.scenario,
+        usedLocalFallback: generated.usedLocalFallback,
+        ...(generated.fallbackReasonCode
+          ? { fallbackReasonCode: generated.fallbackReasonCode }
+          : {}),
+      };
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-DB-603');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async deleteCustomScenario(id) {
+    const adapters = requireAdapters(get());
+    const target = get().customScenarios.find((entry) => entry.id === id);
+    if (!target) {
+      return;
+    }
+    const now = Date.now();
+    const tombstone: CustomScenarioRecord = {
+      ...target,
+      deletedAt: now,
+      updatedAt: now,
+    };
+    await adapters.localDb.saveCustomScenario(tombstone);
+    set((state) => {
+      const remaining = state.customScenarios.filter((entry) => entry.id !== id);
+      const nextSelected =
+        state.selectedScenarioId === id
+          ? (remaining.find((c) => c.pack.language === state.settings.preferredLanguage)?.pack.id ??
+            null)
+          : state.selectedScenarioId;
+      return {
+        customScenarios: remaining,
+        selectedScenarioId: nextSelected,
+      };
+    });
+  },
+
+  clearByoFallbackNotice() {
+    set({ byoFallbackNotice: null });
+  },
+
   recordCompletedSession(session, updatedMistakes) {
     set((state) => {
       const remaining = state.sessions.filter((item) => item.id !== session.id);
@@ -899,6 +1132,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
       const rawKeys = opts.includeApiKeys ? await adapters.keyStorage.exportRawKeys() : undefined;
       const state = get();
+      const { buildBackupPayload } = await import('../core/storage/BackupCrypto');
       const payload = await buildBackupPayload(
         {
           settings: state.settings,
@@ -929,6 +1163,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const adapters = requireAdapters(get());
     let writesAttempted = false;
     try {
+      const { decryptVaultPayload, parseAndValidateBackup } =
+        await import('../core/storage/BackupCrypto');
       const payload = parseAndValidateBackup(rawJson);
       const decryptedKeys =
         payload.includeApiKeys && payload.encryptedApiKeys
@@ -951,17 +1187,58 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       const snapshot = await loadDomainSnapshot(adapters);
+      const curState = get();
+      const reconciled = await reconcileSnapshotState({
+        snapshot,
+        languageRegistry: curState.languageRegistry,
+        packLoader: curState.packLoader,
+        manifest: curState.manifest,
+        scenariosByKey: curState.scenariosByKey,
+        examPacksById: curState.examPacksById,
+        selectedScenarioId: curState.selectedScenarioId,
+        selectedExamId: curState.selectedExamId,
+        selectedMode: curState.selectedMode,
+      });
       set({
         ...snapshot,
-        theme: snapshot.settings.theme ?? get().theme,
-        lastAppError: null,
+        customLanguageProfiles: reconciled.customLanguageProfiles,
+        settings: reconciled.settings,
+        selectedMode: reconciled.selectedMode,
+        scenariosByKey: reconciled.scenariosByKey,
+        examPacksById: reconciled.examPacksById,
+        selectedScenarioId: reconciled.selectedScenarioId,
+        selectedExamId: reconciled.selectedExamId,
+        theme: reconciled.settings.theme ?? curState.theme,
+        lastAppError: reconciled.packError,
       });
     } catch (err) {
       const appErr = toAppError(err, 'LL-DB-605');
       if (writesAttempted) {
         try {
           const snapshot = await loadDomainSnapshot(adapters);
-          set({ ...snapshot, lastAppError: appErr });
+          const curState = get();
+          const reconciled = await reconcileSnapshotState({
+            snapshot,
+            languageRegistry: curState.languageRegistry,
+            packLoader: curState.packLoader,
+            manifest: curState.manifest,
+            scenariosByKey: curState.scenariosByKey,
+            examPacksById: curState.examPacksById,
+            selectedScenarioId: curState.selectedScenarioId,
+            selectedExamId: curState.selectedExamId,
+            selectedMode: curState.selectedMode,
+          });
+          set({
+            ...snapshot,
+            customLanguageProfiles: reconciled.customLanguageProfiles,
+            settings: reconciled.settings,
+            selectedMode: reconciled.selectedMode,
+            scenariosByKey: reconciled.scenariosByKey,
+            examPacksById: reconciled.examPacksById,
+            selectedScenarioId: reconciled.selectedScenarioId,
+            selectedExamId: reconciled.selectedExamId,
+            lastAppError: appErr,
+          });
         } catch {
           set({ lastAppError: appErr });
         }
@@ -1044,11 +1321,30 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         passphrase !== undefined ? { passphrase } : undefined,
       );
       const snapshot = await loadDomainSnapshot(adapters);
+      const curState = get();
+      const reconciled = await reconcileSnapshotState({
+        snapshot,
+        languageRegistry: curState.languageRegistry,
+        packLoader: curState.packLoader,
+        manifest: curState.manifest,
+        scenariosByKey: curState.scenariosByKey,
+        examPacksById: curState.examPacksById,
+        selectedScenarioId: curState.selectedScenarioId,
+        selectedExamId: curState.selectedExamId,
+        selectedMode: curState.selectedMode,
+      });
       set({
         ...snapshot,
-        theme: snapshot.settings.theme ?? get().theme,
+        customLanguageProfiles: reconciled.customLanguageProfiles,
+        settings: reconciled.settings,
+        selectedMode: reconciled.selectedMode,
+        scenariosByKey: reconciled.scenariosByKey,
+        examPacksById: reconciled.examPacksById,
+        selectedScenarioId: reconciled.selectedScenarioId,
+        selectedExamId: reconciled.selectedExamId,
+        theme: reconciled.settings.theme ?? curState.theme,
         syncLastResult: result,
-        lastAppError: null,
+        lastAppError: reconciled.packError,
       });
       return result;
     } catch (err) {

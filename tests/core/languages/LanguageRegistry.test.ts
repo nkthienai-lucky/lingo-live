@@ -1,7 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LingoAppError } from '../../../src/core/errors/AppError';
-import { LanguageRegistry } from '../../../src/core/languages/LanguageRegistry';
 import {
+  BUILTIN_EN_PROFILE,
+  BUILTIN_JA_PROFILE,
+  BUILTIN_KO_PROFILE,
+  BUILTIN_ZH_PROFILE,
+  LanguageRegistry,
+  getAllowedBandsForTrack,
+} from '../../../src/core/languages/LanguageRegistry';
+import {
+  JaRubyPhoneticsProvider,
+  KoRomanizerProvider,
   LazyZhPinyinProvider,
   NoopPhoneticsProvider,
   type PinyinProLoader,
@@ -122,5 +131,180 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
     } catch (err) {
       expect((err as LingoAppError).code).toBe('LL-CNT-702');
     }
+  });
+
+  describe('M2 Built-in JA/KO Profiles, Providers & Custom Profile JSON (FR-08)', () => {
+    const originalSegmenter = Intl.Segmenter;
+
+    afterEach(() => {
+      Object.defineProperty(Intl, 'Segmenter', {
+        value: originalSegmenter,
+        configurable: true,
+        writable: true,
+      });
+    });
+
+    it('registers BUILTIN_JA_PROFILE and BUILTIN_KO_PROFILE and adds beginner + byo tracks to EN/ZH', () => {
+      const registry = new LanguageRegistry();
+      const profiles = registry.listProfiles();
+      expect(profiles.map((p) => p.code)).toEqual(['en', 'zh', 'ja', 'ko']);
+
+      expect(BUILTIN_EN_PROFILE.availableTracks).toEqual(
+        expect.arrayContaining(['beginner', 'everyday', 'workplace', 'exam', 'byo']),
+      );
+      expect(BUILTIN_ZH_PROFILE.availableTracks).toEqual(
+        expect.arrayContaining(['beginner', 'everyday', 'workplace', 'exam', 'byo']),
+      );
+
+      expect(BUILTIN_JA_PROFILE.speedUnit).toBe('cpm');
+      expect(BUILTIN_JA_PROFILE.phoneticsMode).toBe('ruby_ast');
+      expect(BUILTIN_JA_PROFILE.bandOptions).toEqual(
+        expect.arrayContaining(['N5', 'N4', 'N3', 'N2', 'N1', 'J5', 'J1+']),
+      );
+      expect(BUILTIN_JA_PROFILE.availableTracks).toEqual(
+        expect.arrayContaining(['beginner', 'everyday', 'workplace', 'exam', 'byo']),
+      );
+
+      expect(BUILTIN_KO_PROFILE.speedUnit).toBe('spm');
+      expect(BUILTIN_KO_PROFILE.phoneticsMode).toBe('hangul_rr');
+      expect(BUILTIN_KO_PROFILE.bandOptions).toEqual(
+        expect.arrayContaining(['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6']),
+      );
+      expect(BUILTIN_KO_PROFILE.availableTracks).toEqual(
+        expect.arrayContaining(['beginner', 'everyday', 'workplace', 'exam', 'byo']),
+      );
+
+      expect(getAllowedBandsForTrack(BUILTIN_EN_PROFILE, 'exam', 'ielts_speaking')).toEqual([
+        'B1',
+        'B2',
+        'C1',
+        'IELTS 5.5',
+        'IELTS 6.5',
+        'IELTS 7.5',
+      ]);
+      expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'beginner')).toEqual(['A0', 'N5']);
+      expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'everyday')).toEqual([
+        'N5',
+        'N4',
+        'N3',
+        'N2',
+        'N1',
+      ]);
+      expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'exam')).toEqual([
+        'J5',
+        'J4',
+        'J3',
+        'J2',
+        'J1',
+        'J1+',
+      ]);
+      expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'exam', 'bjt')).toEqual([
+        'J5',
+        'J4',
+        'J3',
+        'J2',
+        'J1',
+        'J1+',
+      ]);
+      expect(getAllowedBandsForTrack(BUILTIN_KO_PROFILE, 'beginner')).toEqual(['A0', 'TOPIK 1']);
+      expect(getAllowedBandsForTrack(BUILTIN_KO_PROFILE, 'exam', 'topik_speaking')).toEqual([
+        'TOPIK 1',
+        'TOPIK 2',
+        'TOPIK 3',
+        'TOPIK 4',
+        'TOPIK 5',
+        'TOPIK 6',
+      ]);
+    });
+
+    it('provides JaRubyPhoneticsProvider and KoRomanizerProvider with Intl.Segmenter and safe fallbacks', async () => {
+      const registry = new LanguageRegistry();
+      const jaProvider = registry.getPhoneticsProvider('ja');
+      const koProvider = registry.getPhoneticsProvider('ko');
+
+      expect(jaProvider).toBeInstanceOf(JaRubyPhoneticsProvider);
+      expect(jaProvider.mode).toBe('ruby_ast');
+      expect(koProvider).toBeInstanceOf(KoRomanizerProvider);
+      expect(koProvider.mode).toBe('hangul_rr');
+
+      await expect(registry.getPhonetics('ja', '{会議|かいぎ}です')).resolves.toBe('かいぎです');
+      await expect(registry.getPhonetics('ja', '会議です')).resolves.toBeUndefined();
+      expect((jaProvider as JaRubyPhoneticsProvider).parseRuby('{会議|かいぎ}').segments).toEqual([
+        { type: 'ruby', base: '会議', rt: 'かいぎ' },
+      ]);
+
+      await expect(registry.getPhonetics('ko', '감사합니다')).resolves.toBe('gam-sa-ham-ni-da');
+      await expect(registry.getPhonetics('ko', '   ')).resolves.toBeUndefined();
+
+      expect(registry.segmentWords('ja', '{明日|あした}の{会議|かいぎ}').join('')).toBe(
+        '明日の会議',
+      );
+      expect(registry.segmentWords('ko', '한국어 공부')).toEqual(['한국어', '공부']);
+
+      Object.defineProperty(Intl, 'Segmenter', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+      expect(registry.segmentWords('ja', '明日 会議')).toEqual(['明日', '会議']);
+      expect(registry.segmentWords('ko', '한국어 공부')).toEqual(['한국어', '공부']);
+    });
+
+    it('validates and registers custom LanguageProfile JSON via registerCustomProfileJson and lists via listCustomProfiles', () => {
+      const registry = new LanguageRegistry();
+      expect(registry.listCustomProfiles()).toEqual([]);
+
+      const customJson = JSON.stringify({
+        code: 'fr',
+        nameVi: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        speedUnit: 'wpm',
+        phoneticsMode: 'none',
+        defaultVoiceName: 'Aoede',
+        bandOptions: ['A0', 'A1', 'A2', 'B1', 'B2'],
+        availableTracks: ['beginner', 'everyday', 'workplace', 'byo'],
+      });
+
+      const registered = registry.registerCustomProfileJson(customJson);
+      expect(registered.code).toBe('fr');
+      expect(registry.has('fr')).toBe(true);
+      expect(registry.listCustomProfiles()).toEqual([registered]);
+
+      expect(() => registry.registerCustomProfileJson('{invalid json')).toThrow(LingoAppError);
+      try {
+        registry.registerCustomProfileJson(JSON.stringify({ code: '', nameVi: 'Bad' }));
+      } catch (err) {
+        expect((err as LingoAppError).code).toBe('LL-CNT-702');
+      }
+
+      // Rejects reserved built-in language codes and untrimmed/whitespace codes
+      for (const badCode of ['ja', 'en', ' fr ', 'fr en']) {
+        const badJson = JSON.stringify({
+          code: badCode,
+          nameVi: 'Bad',
+          bcp47: 'xx-XX',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['A1'],
+          availableTracks: ['everyday'],
+        });
+        expect(() => registry.registerCustomProfileJson(badJson)).toThrow(LingoAppError);
+      }
+
+      expect(() =>
+        registry.register({
+          code: ' fr ',
+          nameVi: 'Untrimmed',
+          bcp47: 'fr-FR',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['A1'],
+          availableTracks: ['everyday'],
+        }),
+      ).toThrow(LingoAppError);
+      expect(registry.listCustomProfiles()).toEqual([registered]);
+    });
   });
 });

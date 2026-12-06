@@ -1,5 +1,7 @@
 import { createAppError, LingoAppError } from '../core/errors/AppError';
+import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import { hasPositiveBanmalEvidence } from '../core/scoring/TopikScaler';
 import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
 import { scrubObject } from '../core/storage/DiagnosticsScrubber';
 import { t } from '../locales';
@@ -16,7 +18,12 @@ import type {
   TurnRecord,
 } from '../core/storage/types';
 import type { useAppStore } from './appStore';
-import type { DiagnosticEvent, SessionRuntime, SessionStoreState } from './sessionTypes';
+import type {
+  DiagnosticEvent,
+  SessionRuntime,
+  SessionStoreState,
+  ShadowingTurnEntry,
+} from './sessionTypes';
 
 export const DIAGNOSTIC_RING_LIMIT = 50;
 const TOEIC_FULL_QUESTION_COUNT = 11;
@@ -79,18 +86,108 @@ export function formatMilestoneAnnouncement(remainingSec: number): string | null
 
 /** Builds the `clientContent` instruction sent to Gemini Live for an Exam Sim question. */
 export function buildExamPromptText(question: ExamQuestionItem): string {
+  const spokenPrompt = stripJaRubyAnnotations(question.promptText);
   if (question.infoCard) {
     const rowsText = question.infoCard.rows
-      .map((r) => [r.time, r.label, r.note].filter(Boolean).join(' — '))
+      .map((r) =>
+        [
+          r.time ? stripJaRubyAnnotations(r.time) : undefined,
+          r.label ? stripJaRubyAnnotations(r.label) : undefined,
+          r.note ? stripJaRubyAnnotations(r.note) : undefined,
+        ]
+          .filter(Boolean)
+          .join(' — '),
+      )
       .join('; ');
+    const title = stripJaRubyAnnotations(question.infoCard.title);
+    const subtitle = question.infoCard.subtitle
+      ? stripJaRubyAnnotations(question.infoCard.subtitle)
+      : '';
     return (
-      `Exam Question ${question.qNum}. Reference info: ${question.infoCard.title}` +
-      `${question.infoCard.subtitle ? ` (${question.infoCard.subtitle})` : ''}: ${rowsText}. ` +
-      `Read the following prompt aloud clearly and concisely without extra commentary: "${question.promptText}"`
+      `Exam Question ${question.qNum}. Reference info: ${title}` +
+      `${subtitle ? ` (${subtitle})` : ''}: ${rowsText}. ` +
+      `Read the following prompt aloud clearly and concisely without extra commentary: "${spokenPrompt}"`
     );
   }
 
-  return `Exam Question ${question.qNum}. Read the following prompt aloud clearly and concisely without extra commentary: "${question.promptText}"`;
+  return `Exam Question ${question.qNum}. Read the following prompt aloud clearly and concisely without extra commentary: "${spokenPrompt}"`;
+}
+
+/** Builds ordered Shadowing sample sentence entries from custom sentences, scenario warmup phrases, or defaults. */
+export function buildShadowingTurns(
+  scenario: ScenarioPack | null,
+  language: LanguageCode,
+  customSentences?: string[],
+): ShadowingTurnEntry[] {
+  if (customSentences && customSentences.length > 0) {
+    return customSentences
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((promptText, index) => ({
+        index,
+        promptText,
+        modelCacheTurnId: null,
+        userTurnId: null,
+        hasModelAudio: false,
+        hasUserAudio: false,
+      }));
+  }
+
+  if (scenario && scenario.warmupPhrases.length > 0) {
+    return scenario.warmupPhrases.map((wp, index) => ({
+      index,
+      promptText: wp.example.trim() || wp.phrase.trim(),
+      ...(wp.phonetics ? { phonetics: wp.phonetics } : {}),
+      modelCacheTurnId: null,
+      userTurnId: null,
+      hasModelAudio: false,
+      hasUserAudio: false,
+    }));
+  }
+
+  const fallbackPrompt =
+    scenario?.openingPrompt?.trim() ||
+    (language === 'zh'
+      ? '你好，很高兴认识你。'
+      : language === 'ja'
+        ? 'はじめまして、よろしくお{願|ねが}いします。'
+        : language === 'ko'
+          ? '안녕하세요, 만나서 반갑습니다.'
+          : 'Hello, nice to meet you today.');
+
+  return [
+    {
+      index: 0,
+      promptText: fallbackPrompt,
+      modelCacheTurnId: null,
+      userTurnId: null,
+      hasModelAudio: false,
+      hasUserAudio: false,
+    },
+  ];
+}
+
+/** Reads raw bytes from a `Blob` with Safari/JSDOM fallbacks. */
+export async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  if (typeof FileReader !== 'undefined') {
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to read Blob as ArrayBuffer'));
+        }
+      };
+      reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
+      reader.readAsArrayBuffer(blob);
+    });
+    return new Uint8Array(buffer);
+  }
+  return new Uint8Array(await new Response(blob).arrayBuffer());
 }
 
 /** Checks whether the session contains at least one valid user turn (text or audio clip). */
@@ -103,7 +200,67 @@ export function hasValidUserContent(turns: TurnRecord[], pendingClipsCount: numb
   );
 }
 
-function buildFallbackDimensions(
+const EXAM_TYPE_LABELS: Record<ExamPack['examType'], string> = {
+  toeic_speaking: 'TOEIC Speaking',
+  ielts_speaking: 'IELTS Speaking',
+  hskk_basic: 'HSKK Sơ cấp',
+  hskk_inter: 'HSKK Trung cấp',
+  hskk_adv: 'HSKK Cao cấp',
+  topik_speaking: 'TOPIK Speaking',
+  bjt: 'BJT Business Japanese',
+};
+
+const HSKK_FALLBACK_DIMENSIONS = [
+  { key: 'tone_pronunciation', labelVi: 'Thanh điệu & Phát âm', maxScore: 100 },
+  { key: 'fluency', labelVi: 'Độ lưu loát', maxScore: 100 },
+  { key: 'grammar_vocab', labelVi: 'Ngữ pháp & Từ vựng', maxScore: 100 },
+  { key: 'task_completion', labelVi: 'Hoàn thành nhiệm vụ', maxScore: 100 },
+] as const;
+
+const EXAM_FALLBACK_DIMENSIONS: Record<
+  ExamPack['examType'],
+  ReadonlyArray<{ key: string; labelVi: string; maxScore: number }>
+> = {
+  toeic_speaking: [
+    { key: 'q1_q2', labelVi: 'Q1–Q2 Đọc thành tiếng', maxScore: 6 },
+    { key: 'q3_q4', labelVi: 'Q3–Q4 Miêu tả tranh', maxScore: 6 },
+    { key: 'q5_q7', labelVi: 'Q5–Q7 Trả lời câu hỏi', maxScore: 9 },
+    { key: 'q8_q10', labelVi: 'Q8–Q10 Trả lời theo thông tin', maxScore: 9 },
+    { key: 'q11', labelVi: 'Q11 Trình bày quan điểm', maxScore: 5 },
+  ],
+  ielts_speaking: [
+    { key: 'fc', labelVi: 'Lưu loát & Mạch lạc (FC)', maxScore: 9 },
+    { key: 'lr', labelVi: 'Vốn từ vựng (LR)', maxScore: 9 },
+    { key: 'gra', labelVi: 'Ngữ pháp (GRA)', maxScore: 9 },
+    { key: 'pr', labelVi: 'Phát âm (PR)', maxScore: 9 },
+  ],
+  hskk_basic: HSKK_FALLBACK_DIMENSIONS,
+  hskk_inter: HSKK_FALLBACK_DIMENSIONS,
+  hskk_adv: HSKK_FALLBACK_DIMENSIONS,
+  topik_speaking: [
+    { key: 'honorifics_register', labelVi: 'Kính ngữ & Sắc thái (높임말)', maxScore: 50 },
+    { key: 'grammar_particles', labelVi: 'Ngữ pháp & Tiểu từ', maxScore: 50 },
+    { key: 'pronunciation_batchim', labelVi: 'Phát âm & Batchim', maxScore: 50 },
+    { key: 'fluency_task', labelVi: 'Lưu loát & Hoàn thành đề', maxScore: 50 },
+  ],
+  bjt: [
+    { key: 'keigo_accuracy', labelVi: 'Độ chính xác Kính ngữ (Keigo)', maxScore: 200 },
+    { key: 'business_appropriateness', labelVi: 'Ứng xử tình huống công sở', maxScore: 200 },
+    { key: 'fluency', labelVi: 'Độ lưu loát', maxScore: 200 },
+    { key: 'pronunciation', labelVi: 'Phát âm & Ngữ điệu', maxScore: 200 },
+  ],
+};
+
+/** Formats a human-readable exam title for Debrief and Exam Control UI (`M1`/`M2`). */
+export function formatExamTypeLabel(examType?: ExamPack['examType']): string {
+  if (!examType) {
+    return 'Luyện nói';
+  }
+  return EXAM_TYPE_LABELS[examType] ?? examType;
+}
+
+/** Builds deterministic fallback rubric dimensions matched to the active `examType` scaler. */
+export function buildFallbackDimensions(
   examType: ExamPack['examType'] | undefined,
   totalWordCount: number,
   activeSpeakingSec: number,
@@ -111,17 +268,16 @@ function buildFallbackDimensions(
   const hasRichSpeech = totalWordCount >= 20 && activeSpeakingSec >= 6;
   const ratio = hasRichSpeech ? 0.65 : totalWordCount > 0 ? 0.45 : 0.35;
 
-  if (examType === 'toeic_speaking') {
-    const tasks: Array<{ key: string; labelVi: string; maxScore: number }> = [
-      { key: 'q1_q2', labelVi: 'Q1–Q2 Đọc thành tiếng', maxScore: 6 },
-      { key: 'q3_q4', labelVi: 'Q3–Q4 Miêu tả tranh', maxScore: 6 },
-      { key: 'q5_q7', labelVi: 'Q5–Q7 Trả lời câu hỏi', maxScore: 9 },
-      { key: 'q8_q10', labelVi: 'Q8–Q10 Trả lời theo thông tin', maxScore: 9 },
-      { key: 'q11', labelVi: 'Q11 Trình bày quan điểm', maxScore: 5 },
-    ];
-    return tasks.map((task) => ({
-      ...task,
-      score: Math.round(task.maxScore * ratio),
+  if (examType && EXAM_FALLBACK_DIMENSIONS[examType]) {
+    const specs = EXAM_FALLBACK_DIMENSIONS[examType];
+    return specs.map((spec) => ({
+      key: spec.key,
+      labelVi: spec.labelVi,
+      maxScore: spec.maxScore,
+      score:
+        examType === 'ielts_speaking'
+          ? Math.min(spec.maxScore, Math.max(1, Math.round(spec.maxScore * ratio)))
+          : Math.round(spec.maxScore * ratio),
     }));
   }
 
@@ -189,7 +345,41 @@ export function buildTextFallbackEvaluation(params: {
   };
 }
 
-/** Applies official exam score scaling (`TOEIC 0–200` / `IELTS 1.0–9.0`) when applicable. */
+const FOUR_CRITERION_EXAMS = new Set<ExamPack['examType']>([
+  'ielts_speaking',
+  'hskk_basic',
+  'hskk_inter',
+  'hskk_adv',
+  'topik_speaking',
+]);
+
+function hasPositiveCasualHonorificEvidence(text: string): boolean {
+  if (hasPositiveBanmalEvidence(text)) {
+    return true;
+  }
+  return (
+    /\bcasual\b/i.test(text) &&
+    !/\b(?:no|not|never|avoid(?:ed|ing)?|without)\s+casual\b/i.test(text)
+  );
+}
+
+/** Resolves whether a TOPIK Speaking evaluation reports inappropriate formal-context `반말`. */
+export function detectTopikBanmalViolation(evalResult: EvaluationResult): boolean {
+  if (evalResult.inappropriateBanmal !== undefined) {
+    return evalResult.inappropriateBanmal;
+  }
+  if (hasPositiveBanmalEvidence(evalResult.audioPronunciationNotesVi)) {
+    return true;
+  }
+  return evalResult.extractedMistakes.some(
+    (m) =>
+      m.category === 'honorifics' &&
+      (hasPositiveCasualHonorificEvidence(m.patternSummary) ||
+        hasPositiveCasualHonorificEvidence(m.explanationVi)),
+  );
+}
+
+/** Applies official exam score scaling (`TOEIC`, `IELTS`, `HSKK`, `TOPIK`, `BJT`) when applicable. */
 export function applyExamScoring(
   evalResult: EvaluationResult,
   examType: ExamPack['examType'] | undefined,
@@ -199,23 +389,48 @@ export function applyExamScoring(
   if (!examType || !examScorerRegistry.has(examType)) {
     return { evaluation: evalResult };
   }
-  if (examType === 'ielts_speaking' && evalResult.dimensions.length < 4) {
-    return { evaluation: evalResult };
-  }
   if (evalResult.dimensions.length === 0) {
     return { evaluation: evalResult };
   }
+  if (FOUR_CRITERION_EXAMS.has(examType) && evalResult.dimensions.length < 4) {
+    return { evaluation: evalResult };
+  }
+
+  const inappropriateBanmal =
+    examType === 'topik_speaking' ? detectTopikBanmalViolation(evalResult) : undefined;
 
   try {
-    const scored = examScorerRegistry.score(examType, evalResult.dimensions, { isPartialPart });
+    const scored = examScorerRegistry.score(examType, evalResult.dimensions, {
+      isPartialPart,
+      ...(examType === 'topik_speaking'
+        ? {
+            formalContext: true,
+            inappropriateBanmal,
+            ...(evalResult.honorificPenaltyApplied !== undefined
+              ? { honorificPenaltyApplied: evalResult.honorificPenaltyApplied }
+              : {}),
+          }
+        : {}),
+    });
+    const adjustedDim = scored.adjustedDimensionScore;
+    const updatedDimensions = adjustedDim
+      ? evalResult.dimensions.map((d) =>
+          d.key === adjustedDim.key ? { ...d, score: adjustedDim.score } : d,
+        )
+      : evalResult.dimensions;
+
     return {
       evaluation: {
         ...evalResult,
+        dimensions: updatedDimensions,
         overallBand: scored.overallBand,
         scaledNumericScore: scored.scaledNumericScore,
         cefrEquivalent: scored.cefrEquivalent,
         ...(scored.partialSampleWarning !== undefined
           ? { partialSampleWarning: scored.partialSampleWarning }
+          : {}),
+        ...(scored.honorificPenaltyApplied !== undefined
+          ? { honorificPenaltyApplied: scored.honorificPenaltyApplied }
           : {}),
       },
       maxRawScore: scored.maxRawScore,
@@ -257,11 +472,10 @@ export function resolveScenarioFromApp(
   }
   const selectedId = appState.selectedScenarioId;
   if (track === 'byo') {
-    const byo = appState.customScenarios.find(
-      (c) =>
-        !c.deletedAt && c.pack.language === language && (!selectedId || c.pack.id === selectedId),
+    const byos = appState.customScenarios.filter(
+      (c) => !c.deletedAt && c.pack.language === language,
     );
-    return byo?.pack ?? null;
+    return byos.find((c) => c.pack.id === selectedId)?.pack ?? byos[0]?.pack ?? null;
   }
   const list = appState.scenariosByKey[`${language}:${track}`] ?? [];
   return list.find((s) => s.id === selectedId) ?? list[0] ?? null;
@@ -286,6 +500,7 @@ export function resolveExamFromApp(
 export function buildBaseSessionRecord(
   rt: SessionRuntime,
   latest: SessionStoreState,
+  speedUnitOverride?: SessionRecord['speedUnit'],
 ): SessionRecord {
   const now = rt.nowFn();
   const activeSpeakingSec = Number(rt.activeSpeakingCalc.activeSpeakingSec.toFixed(2));
@@ -294,7 +509,12 @@ export function buildBaseSessionRecord(
     .map((t) => t.text)
     .filter(Boolean)
     .join(' ');
-  const speed = calculateSpeedMetric(latest.activeLanguage, userTranscript, activeSpeakingSec);
+  const speed = calculateSpeedMetric(
+    latest.activeLanguage,
+    userTranscript,
+    activeSpeakingSec,
+    speedUnitOverride,
+  );
 
   return {
     id: rt.sessionId,

@@ -3,6 +3,8 @@ import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 export interface HintRescueSheetProps {
   isOpen: boolean;
@@ -23,7 +25,10 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
   const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
 
   const mistakes = useAppStore((s) => s.mistakes);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
   const injectedMistakes = selectTopInjectedMistakes(mistakes, activeLanguage, 2);
+  const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
 
   const staticHints = activeScenario?.staticHints ?? [];
   const templates = activeScenario?.templates ?? [];
@@ -39,7 +44,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
         >
           <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
           <span>
@@ -61,7 +66,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
               void toggleSlowModeRate();
             }}
             aria-pressed={slowModeRate === 0.85}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+            className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
               slowModeRate === 0.85
                 ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
@@ -78,7 +83,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
             type="button"
             disabled={isSlowRepeatDisabled}
             onClick={() => requestSlowRepeat()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.hintRescueSheet.slowRepeatBtn')}</span>
@@ -101,7 +106,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
               </h3>
               <ul className="list-disc space-y-1 ps-5 text-sm text-[var(--text-primary)]">
                 {staticHints.map((hint, idx) => (
-                  <li key={`hint-${idx}`}>{hint}</li>
+                  <li key={`hint-${idx}`}>{isRubyAst ? <RubyText text={hint} /> : hint}</li>
                 ))}
               </ul>
             </div>
@@ -122,13 +127,10 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
                       lang={activeLanguage}
                       className="text-sm font-medium text-[var(--text-primary)]"
                     >
-                      {tpl.pattern}
+                      {isRubyAst ? <RubyText text={tpl.pattern} /> : tpl.pattern}
                     </p>
                     {tpl.phonetics && (
-                      <p
-                        lang={activeLanguage === 'zh' ? 'zh' : undefined}
-                        className="text-xs text-[var(--text-secondary)]"
-                      >
+                      <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
                         {tpl.phonetics}
                       </p>
                     )}
@@ -151,10 +153,18 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
                     className="rounded-xl border border-[var(--state-waiting)]/50 bg-[var(--bg-elevated)] p-2.5 text-xs"
                   >
                     <p className="font-semibold text-[var(--text-primary)]">
-                      {mistake.patternSummary}
+                      {isRubyAst ? (
+                        <RubyText text={mistake.patternSummary} />
+                      ) : (
+                        mistake.patternSummary
+                      )}
                     </p>
                     <p lang={activeLanguage} className="text-[var(--state-success)]">
-                      {mistake.correctedUtterance}
+                      {isRubyAst ? (
+                        <RubyText text={mistake.correctedUtterance} />
+                      ) : (
+                        mistake.correctedUtterance
+                      )}
                     </p>
                   </li>
                 ))}

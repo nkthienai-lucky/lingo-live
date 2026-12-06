@@ -1,16 +1,32 @@
-import { AlertTriangle, Headphones, KeyRound, Play, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Compass,
+  FilePlus2,
+  Globe,
+  Headphones,
+  KeyRound,
+  Play,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
+import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/schemas';
 import type { LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore, type M1PracticeMode } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { formatUiError } from '../utils/formatUiError';
+import { isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
-const M1_TRACKS: ReadonlyArray<'everyday' | 'workplace' | 'exam'> = [
-  'everyday',
-  'workplace',
-  'exam',
-];
+const ByoContentModal = lazy(() => import('./ByoContentModal'));
+const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
+const CustomLanguageModal = lazy(() => import('./CustomLanguageModal'));
+
+const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace', 'exam', 'byo'];
 
 const TOEIC_PARTS: ReadonlyArray<
   'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion'
@@ -18,6 +34,9 @@ const TOEIC_PARTS: ReadonlyArray<
 
 export interface QuickSetupBarProps {
   onOpenKeyVault?: () => void;
+  onOpenByo?: () => void;
+  onOpenPlacement?: () => void;
+  onOpenCustomLanguage?: () => void;
 }
 
 /**
@@ -25,7 +44,12 @@ export interface QuickSetupBarProps {
  * empty Key Vault CTA, headphone tip (`BR-07`), top-2 Mistake Bank preview (`BR-18`),
  * and synchronous user-gesture session launch.
  */
-export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
+export function QuickSetupBar({
+  onOpenKeyVault,
+  onOpenByo,
+  onOpenPlacement,
+  onOpenCustomLanguage,
+}: QuickSetupBarProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
   const settings = useAppStore((s) => s.settings);
   const apiKeys = useAppStore((s) => s.apiKeys);
@@ -33,6 +57,9 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
   const mistakes = useAppStore((s) => s.mistakes);
   const manifest = useAppStore((s) => s.manifest);
   const scenariosByKey = useAppStore((s) => s.scenariosByKey);
+  const customScenarios = useAppStore((s) => s.customScenarios);
+  const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
+  const byoFallbackNotice = useAppStore((s) => s.byoFallbackNotice);
   const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
   const selectedExamId = useAppStore((s) => s.selectedExamId);
   const examPartFilter = useAppStore((s) => s.examPartFilter);
@@ -40,6 +67,11 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const clearByoFallbackNotice = useAppStore((s) => s.clearByoFallbackNotice);
+
+  const [isByoOpen, setIsByoOpen] = useState(false);
+  const [isPlacementOpen, setIsPlacementOpen] = useState(false);
+  const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
 
   const sessionState = useSessionStore((s) => s.sessionState);
   const startSession = useSessionStore((s) => s.startSession);
@@ -51,17 +83,25 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     sessionState !== 'Debrief' &&
     sessionState !== 'ErrorFallback';
 
-  const profiles = languageRegistry
-    .listProfiles()
-    .filter((p) => p.code === 'en' || p.code === 'zh');
+  // Read customLanguageProfiles length so selector re-evaluates when custom languages change.
+  void customLanguageProfiles.length;
+  const profiles = languageRegistry.listProfiles();
   const activeProfile =
     profiles.find((p) => p.code === settings.preferredLanguage) ??
+    profiles[0] ??
     languageRegistry.requireProfile('en');
 
-  const availableTracks = M1_TRACKS.filter((tr) => activeProfile.availableTracks.includes(tr));
+  const availableTracks = ALL_TRACKS.filter(
+    (tr) => tr === 'byo' || activeProfile.availableTracks.includes(tr),
+  );
   const isExamTrack = settings.preferredTrack === 'exam';
+  const isByoTrack = settings.preferredTrack === 'byo';
   const axisKey = `${activeProfile.code}:${settings.preferredTrack}`;
-  const scenarioList = scenariosByKey[axisKey] ?? [];
+  const scenarioList = isByoTrack
+    ? customScenarios
+        .filter((item) => !item.deletedAt && item.pack.language === activeProfile.code)
+        .map((item) => item.pack)
+    : (scenariosByKey[axisKey] ?? []);
   const activeScenario =
     scenarioList.find((item) => item.id === selectedScenarioId) ?? scenarioList[0] ?? null;
 
@@ -89,8 +129,12 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     (entry) => entry.language === activeProfile.code && entry.track === settings.preferredTrack,
   );
   const hasLoadedScenariosKey = Object.prototype.hasOwnProperty.call(scenariosByKey, axisKey);
+  const hasEmptyByo = isByoTrack && scenarioList.length === 0;
+  const isBuiltInLanguage = BUILTIN_LANGUAGE_CODES.has(activeProfile.code.toLowerCase());
   const hasNoScenariosForNonExam =
+    isBuiltInLanguage &&
     !isExamTrack &&
+    !isByoTrack &&
     scenarioList.length === 0 &&
     (settings.preferredTrack === 'beginner' ||
       hasLoadedScenariosKey ||
@@ -101,7 +145,31 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     isInvalidBandCombo;
   const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
   const hasActiveKey = activeKey !== null;
-  const canStart = isSecureContext && hasActiveKey && !isSessionLocked && !isInvalidCombo;
+  const canStart =
+    isSecureContext && hasActiveKey && !isSessionLocked && !isInvalidCombo && !hasEmptyByo;
+  const isRubyAstActive = isRubyAstLanguage(languageRegistry, activeProfile.code);
+
+  const openPlacementDialog = () => {
+    if (onOpenPlacement) {
+      onOpenPlacement();
+    } else {
+      setIsPlacementOpen(true);
+    }
+  };
+  const openByoDialog = () => {
+    if (onOpenByo) {
+      onOpenByo();
+    } else {
+      setIsByoOpen(true);
+    }
+  };
+  const openCustomLangDialog = () => {
+    if (onOpenCustomLanguage) {
+      onOpenCustomLanguage();
+    } else {
+      setIsCustomLangOpen(true);
+    }
+  };
   const activeLiveModelLabel = settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
@@ -123,14 +191,18 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     setActiveScreen('warmup');
   };
 
-  const trackLabel = (track: 'everyday' | 'workplace' | 'exam'): string => {
+  const trackLabel = (track: TrackId): string => {
     switch (track) {
+      case 'beginner':
+        return t('components.quickSetupBar.tracks.beginner');
       case 'everyday':
         return t('components.quickSetupBar.tracks.everyday');
       case 'workplace':
         return t('components.quickSetupBar.tracks.workplace');
       case 'exam':
         return t('components.quickSetupBar.tracks.exam');
+      case 'byo':
+        return t('components.quickSetupBar.tracks.byo');
     }
   };
 
@@ -178,7 +250,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             type="button"
             data-testid="empty-key-vault-cta"
             onClick={onOpenKeyVault}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             {t('components.quickSetupBar.openKeyVault')}
           </button>
@@ -271,11 +343,57 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
               <>
                 <option value="roleplay">{t('components.quickSetupBar.modes.roleplay')}</option>
                 <option value="coach">{t('components.quickSetupBar.modes.coach')}</option>
+                <option value="shadowing">{t('components.quickSetupBar.modes.shadowing')}</option>
               </>
             )}
           </select>
         </label>
       </div>
+
+      {byoFallbackNotice && (
+        <div
+          role="status"
+          data-testid="quicksetup-byo-fallback"
+          className="flex items-start justify-between gap-2.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--state-waiting)]"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">{t('components.quickSetupBar.byoFallbackBanner')}</p>
+              <p>{formatUiError(byoFallbackNotice)}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label={t('components.quickSetupBar.dismissBanner')}
+            onClick={() => clearByoFallbackNotice()}
+            className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {hasEmptyByo && (
+        <div
+          data-testid="empty-byo-notice"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-ai-speaking)]/50 bg-[var(--bg-elevated)] p-3 text-sm"
+        >
+          <span className="text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.noScenarioOption')}
+          </span>
+          <button
+            type="button"
+            data-testid="quicksetup-byo-empty-cta"
+            disabled={isSessionLocked}
+            onClick={openByoDialog}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('components.quickSetupBar.byoEmptyCta')}</span>
+          </button>
+        </div>
+      )}
 
       {isInvalidCombo && (
         <div
@@ -355,11 +473,20 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             ) : (
               scenarioList.map((sc) => (
                 <option key={sc.id} value={sc.id}>
-                  {sc.titleVi} ({sc.minBand}–{sc.maxBand})
+                  {isRubyAstActive ? stripJaRubyAnnotations(sc.titleVi) : sc.titleVi} ({sc.minBand}–
+                  {sc.maxBand})
                 </option>
               ))
             )}
           </select>
+          {isRubyAstActive && activeScenario && (
+            <span
+              lang={activeProfile.code}
+              className="text-xs font-medium text-[var(--text-primary)]"
+            >
+              <RubyText text={activeScenario.titleVi} />
+            </span>
+          )}
         </label>
       )}
 
@@ -372,28 +499,81 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             {t('components.quickSetupBar.mistakeBankTitle', { count: topMistakes.length })}
           </p>
           <ul className="flex flex-col gap-2 text-sm">
-            {topMistakes.map((mistake) => (
-              <li key={mistake.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <span className="font-medium text-[var(--text-primary)]">
-                    {mistake.patternSummary}
-                  </span>
-                  {mistake.correctedUtterance && (
-                    <span className="ms-2 text-xs text-[var(--state-success)]">
-                      → {mistake.correctedUtterance}
+            {topMistakes.map((mistake) => {
+              const mistakeRuby = isRubyAstLanguage(languageRegistry, mistake.language);
+              return (
+                <li
+                  key={mistake.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2"
+                >
+                  <div>
+                    <span
+                      lang={mistake.language}
+                      className="font-medium text-[var(--text-primary)]"
+                    >
+                      {mistakeRuby ? (
+                        <RubyText text={mistake.patternSummary} />
+                      ) : (
+                        mistake.patternSummary
+                      )}
                     </span>
-                  )}
-                </div>
-                <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                  {t('components.quickSetupBar.mistakeOccurrences', {
-                    count: mistake.occurrences,
-                  })}
-                </span>
-              </li>
-            ))}
+                    {mistake.correctedUtterance && (
+                      <span
+                        lang={mistake.language}
+                        className="ms-2 text-xs text-[var(--state-success)]"
+                      >
+                        →{' '}
+                        {mistakeRuby ? (
+                          <RubyText text={mistake.correctedUtterance} />
+                        ) : (
+                          mistake.correctedUtterance
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+                    {t('components.quickSetupBar.mistakeOccurrences', {
+                      count: mistake.occurrences,
+                    })}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={isSessionLocked}
+          onClick={openPlacementDialog}
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+        >
+          <Compass className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <span>{t('components.quickSetupBar.placementCta')}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isSessionLocked}
+          onClick={openByoDialog}
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+        >
+          <FilePlus2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
+          <span>{t('components.quickSetupBar.byoCta')}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={isSessionLocked}
+          onClick={openCustomLangDialog}
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+        >
+          <Globe className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
+          <span>{t('components.quickSetupBar.customLangCta')}</span>
+        </button>
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
@@ -415,7 +595,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
               type="button"
               disabled={isSessionLocked || !hasActiveKey}
               onClick={handleWarmup}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>{t('components.quickSetupBar.warmupCta')}</span>
@@ -424,15 +604,36 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
 
           <button
             type="button"
+            data-testid="start-session-btn"
             disabled={!canStart}
             onClick={handleStartNow}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.quickSetupBar.startSession')}</span>
           </button>
         </div>
       </div>
+
+      {(!onOpenByo || !onOpenPlacement || !onOpenCustomLanguage) && (
+        <Suspense fallback={null}>
+          {!onOpenByo && isByoOpen && (
+            <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />
+          )}
+          {!onOpenPlacement && isPlacementOpen && (
+            <QuickPlacementModal
+              isOpen={isPlacementOpen}
+              onClose={() => setIsPlacementOpen(false)}
+            />
+          )}
+          {!onOpenCustomLanguage && isCustomLangOpen && (
+            <CustomLanguageModal
+              isOpen={isCustomLangOpen}
+              onClose={() => setIsCustomLangOpen(false)}
+            />
+          )}
+        </Suspense>
+      )}
     </section>
   );
 }

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "zh-beginner-tone-bootcamp",
+    "language": "zh",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "HSK 1-2",
+    "titleVi": "Tone Bootcamp: Luyện 4 thanh điệu & biến điệu thanh 3",
+    "aiPersona": "Gentle Mandarin pronunciation coach focusing on clear 4-tone pitch contours and short beginner phrases",
+    "openingPrompt": "你好！今天我们一起练习四个声调。请跟我读：妈、麻、马、骂。",
+    "objectiveChecklist": [
+      "Distinguish all four Mandarin tones clearly",
+      "Apply third-tone sandhi naturally in 'nǐ hǎo'",
+      "Pronounce aspirated 'p, t, q' distinctly from 'b, d, j'"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "你好",
+        "phonetics": "nǐ hǎo (đọc thành ní hǎo)",
+        "meaningVi": "xin chào (hai thanh 3 liền nhau → chữ đầu lên thanh 2)",
+        "example": "老师你好，很高兴认识你！"
+      },
+      {
+        "phrase": "妈妈",
+        "phonetics": "māma",
+        "meaningVi": "mẹ (thanh 1 cao ngang + thanh nhẹ)",
+        "example": "我妈妈很喜欢喝茶。"
+      },
+      {
+        "phrase": "喝茶",
+        "phonetics": "hē chá",
+        "meaningVi": "uống trà (thanh 1 + thanh 2 đi lên)",
+        "example": "早上我喜欢喝茶。"
+      },
+      {
+        "phrase": "喝水",
+        "phonetics": "hē shuǐ",
+        "meaningVi": "uống nước (thanh 1 + thanh 3 xuống sâu)",
+        "example": "请多喝水，注意休息。"
+      },
+      {
+        "phrase": "谢谢",
+        "phonetics": "xièxie",
+        "meaningVi": "cảm ơn (thanh 4 rơi dứt khoát + thanh nhẹ)",
+        "example": "谢谢你的帮助，再见！"
+      },
+      {
+        "phrase": "请问",
+        "phonetics": "qǐngwèn",
+        "meaningVi": "xin hỏi (âm bật hơi q + thanh 3 và thanh 4)",
+        "example": "请问，洗手间在哪里？"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "你好！我想买[一瓶水 / 一杯茶]。",
+        "phonetics": "Nǐ hǎo! Wǒ xiǎng mǎi [yì píng shuǐ / yì bēi chá].",
+        "hintVi": "Luyện biến điệu thanh 3 và thanh 2/thanh 4 khi gọi đồ"
+      },
+      {
+        "pattern": "我喜欢[喝茶 / 看书]，你呢？",
+        "phonetics": "Wǒ xǐhuan [hē chá / kàn shū], nǐ ne?",
+        "hintVi": "Nói sở thích ngắn gọn kết hợp thanh 1–2–3–4"
+      },
+      {
+        "pattern": "谢谢你，[老师 / 朋友]，再见！",
+        "phonetics": "Xièxie nǐ, [lǎoshī / péngyou], zàijiàn!",
+        "hintVi": "Luyện thanh 4 rơi mạnh dứt khoát ở 'xiè' và 'zàijiàn'"
+      }
+    ],
+    "staticHints": [
+      "Thanh 1 giữ cao đều, thanh 2 hất lên như dấu hỏi, thanh 3 hạ thấp rồi nhích nhẹ, thanh 4 rơi dứt khoát.",
+      "Hai thanh 3 đứng cạnh nhau (你好 nǐ hǎo) bắt buộc đọc chữ đầu thành thanh 2 (ní hǎo).",
+      "Với âm bật hơi (p, t, k, q, c, ch), đặt tay trước miệng sao cho cảm nhận rõ luồng hơi thoát ra."
+    ]
+  },
+  {
+    "id": "zh-beginner-first-greeting",
+    "language": "zh",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "HSK 1-2",
+    "titleVi": "Chào hỏi lần đầu, giới thiệu tên & quốc tịch (A0)",
+    "aiPersona": "Friendly Mandarin tutor helping an A0 learner practice basic introductions slowly",
+    "openingPrompt": "你好！我叫小文。请问你叫什么名字？你是哪国人？",
+    "objectiveChecklist": [
+      "Greet politely and state your name in Mandarin",
+      "Say your nationality and where you live",
+      "Ask the partner one basic follow-up question"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "我叫",
+        "phonetics": "wǒ jiào",
+        "meaningVi": "tôi tên là",
+        "example": "你好，我叫阿明。"
+      },
+      {
+        "phrase": "越南人",
+        "phonetics": "Yuènán rén",
+        "meaningVi": "người Việt Nam",
+        "example": "我是越南人，住在河内。"
+      },
+      {
+        "phrase": "很高兴认识你",
+        "phonetics": "hěn gāoxìng rènshi nǐ",
+        "meaningVi": "rất vui được làm quen với bạn",
+        "example": "你好，很高兴认识你！"
+      },
+      {
+        "phrase": "学中文",
+        "phonetics": "xué Zhōngwén",
+        "meaningVi": "học tiếng Trung",
+        "example": "我刚开始学中文。"
+      },
+      {
+        "phrase": "说得慢一点",
+        "phonetics": "shuō de màn yìdiǎn",
+        "meaningVi": "nói chậm một chút",
+        "example": "请说得慢一点，谢谢。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "你好！我叫[Tên]，我是[越南]人。",
+        "phonetics": "Nǐ hǎo! Wǒ jiào ..., wǒ shì Yuènán rén.",
+        "hintVi": "Giới thiệu tên và quốc tịch cơ bản"
+      },
+      {
+        "pattern": "我住在[河内 / 胡志明市]，现在在学中文。",
+        "phonetics": "Wǒ zhù zài [Hénèi / Húzhìmíng Shì], xiànzài zài xué Zhōngwén.",
+        "hintVi": "Nói nơi sinh sống và việc đang học tiếng Trung"
+      },
+      {
+        "pattern": "请问你叫什么名字？你住在哪里？",
+        "phonetics": "Qǐngwèn nǐ jiào shénme míngzi? Nǐ zhù zài nǎlǐ?",
+        "hintVi": "Hỏi lại tên và nơi ở của đối phương"
+      }
+    ],
+    "staticHints": [
+      "Luôn bật Pinyin hỗ trợ trên màn hình nếu bạn chưa quen mặt chữ Hán.",
+      "Dùng '请问...' (xin hỏi) trước câu hỏi để nghe tự nhiên và lịch sự.",
+      "Nếu AI nói nhanh, bật Slow Mode 0.85x hoặc nói '请说得慢一点'."
+    ]
+  }
+]

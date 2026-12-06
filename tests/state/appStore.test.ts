@@ -14,6 +14,7 @@ import type {
   PackManifest,
   ScenarioPack,
   SessionRecord,
+  TrackId,
 } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 
@@ -102,6 +103,9 @@ function makeMockAudio(sampleRate = 48000): AudioEngineAdapter {
     getSampleRate: vi.fn(() => sampleRate),
     setPlaybackRate: vi.fn(),
     enqueuePlaybackPcm24k: vi.fn(),
+    playStaticAudioUrl: vi.fn(async () => undefined),
+    playWavBytes: vi.fn(async () => undefined),
+    playPcm24kChunks: vi.fn(async () => undefined),
     flushPlayback: vi.fn(),
     isPlaying: vi.fn(() => false),
     onPlaybackDrained: vi.fn(() => () => undefined),
@@ -234,7 +238,7 @@ describe('appStore', () => {
 
     await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
 
-    // Switch to ZH + invalid track ('beginner') + invalid band ('IELTS 7.5') -> clamps track to 'everyday' and band to 'HSK 3'
+    // Switch to ZH + beginner track + invalid band ('IELTS 7.5') -> keeps beginner and clamps band to 'A0'
     await useAppStore.getState().selectSetupAxis({
       language: 'zh',
       track: 'beginner',
@@ -242,6 +246,18 @@ describe('appStore', () => {
     });
 
     let state = useAppStore.getState();
+    expect(state.settings.preferredLanguage).toBe('zh');
+    expect(state.settings.preferredTrack).toBe('beginner');
+    expect(state.settings.preferredBand).toBe('A0');
+
+    // Switch to ZH + actually invalid track + invalid band ('IELTS 7.5') -> clamps track to 'everyday' and band to 'HSK 3'
+    await useAppStore.getState().selectSetupAxis({
+      language: 'zh',
+      track: 'invalid_track' as TrackId,
+      band: 'IELTS 7.5',
+    });
+
+    state = useAppStore.getState();
     expect(state.settings.preferredLanguage).toBe('zh');
     expect(state.settings.preferredTrack).toBe('everyday');
     expect(state.settings.preferredBand).toBe('HSK 3');
@@ -334,13 +350,13 @@ describe('appStore', () => {
     expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
   });
 
-  it('auto-promotes remaining key and defaults appVersion to 0.2.0', async () => {
+  it('auto-promotes remaining key and defaults appVersion to 0.3.0', async () => {
     const restClient = makeMockRestClient();
     const { db, adapters, packLoader } = await createTestHarness({ restClient });
     openDbs.push(db);
 
     await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
-    expect(useAppStore.getState().appVersion).toMatch(/^0\.2\.0 \(/);
+    expect(useAppStore.getState().appVersion).toMatch(/^0\.3\.0 \(/);
 
     const first = await useAppStore
       .getState()
@@ -973,5 +989,239 @@ describe('appStore', () => {
     await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
     expect(useAppStore.getState().theme).toBe('light');
     expect(useAppStore.getState().settings.theme).toBe('light');
+  });
+
+  it('registers, persists, reloads across bootstrap, and removes custom LanguageProfile JSON (FR-08)', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    const frProfileJson = JSON.stringify({
+      code: 'fr',
+      nameVi: 'Tiếng Pháp',
+      bcp47: 'fr-FR',
+      speedUnit: 'wpm',
+      phoneticsMode: 'none',
+      defaultVoiceName: 'Aoede',
+      bandOptions: ['A0', 'A2', 'B1', 'B2'],
+      availableTracks: ['beginner', 'everyday'],
+    });
+
+    const registered = await useAppStore.getState().registerCustomLanguageProfile(frProfileJson);
+    expect(registered.code).toBe('fr');
+    expect(useAppStore.getState().customLanguageProfiles).toHaveLength(1);
+    expect(useAppStore.getState().languageRegistry.has('fr')).toBe(true);
+
+    // Select custom language in setup axis -> works cleanly without packs in manifest
+    await useAppStore.getState().selectSetupAxis({ language: 'fr', track: 'everyday', band: 'B1' });
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('fr');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('everyday');
+    expect(useAppStore.getState().settings.preferredBand).toBe('B1');
+
+    // Reload store from same DB -> custom profile restored into LanguageRegistry & preferredLanguage stays 'fr'
+    resetAppStoreForTesting();
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().customLanguageProfiles).toHaveLength(1);
+    expect(useAppStore.getState().languageRegistry.has('fr')).toBe(true);
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('fr');
+
+    // Reject reserved built-in code 'en' with LL-CNT-702
+    await expect(
+      useAppStore.getState().registerCustomLanguageProfile(
+        JSON.stringify({
+          code: 'en',
+          nameVi: 'Override',
+          bcp47: 'en-US',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'LL-CNT-702' });
+
+    // Remove active custom language -> unregisters & clamps active axis back to 'en'
+    await useAppStore.getState().removeCustomLanguageProfile('fr');
+    expect(useAppStore.getState().customLanguageProfiles).toHaveLength(0);
+    expect(useAppStore.getState().languageRegistry.has('fr')).toBe(false);
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('en');
+  });
+
+  it('creates BYO scenarios via REST, falls back locally on 429, blocks >4000 chars, and supports custom languages (TC-32, TC-39)', async () => {
+    const evaluateJsonMock = vi.fn().mockResolvedValueOnce({
+      titleVi: 'BYO: Phỏng vấn Backend',
+      aiPersona: 'A technical interviewer asking about Node.js services',
+      openingPrompt: 'Tell me about a challenging backend issue you resolved.',
+      objectiveChecklist: ['Explain root cause', 'Describe monitoring'],
+      warmupPhrases: [
+        {
+          phrase: 'latency spike',
+          meaningVi: 'độ trễ tăng đột biến',
+          example: 'We noticed a latency spike in production.',
+        },
+      ],
+      templates: [{ pattern: 'The root cause was [X].', hintVi: 'Nêu nguyên nhân gốc' }],
+      staticHints: [
+        'Nêu bối cảnh hệ thống trước.',
+        'Giải thích cách kiểm chứng.',
+        'Tóm tắt kết quả.',
+      ],
+    });
+    const restClient = {
+      discoverModels: vi.fn(async () => makeDiscoveredModels()),
+      evaluateJson: evaluateJsonMock,
+    } as unknown as GeminiRestClient;
+
+    const { db, adapters, packLoader } = await createTestHarness({ restClient });
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    await useAppStore.getState().addAndTestApiKey('Primary', 'AIzaSyTestKey1234567890');
+
+    // TC-32: > 4,000 UTF-16 chars rejected with LL-CNT-704 before REST or DB write
+    await expect(useAppStore.getState().createByoScenario('a'.repeat(4001))).rejects.toMatchObject({
+      code: 'LL-CNT-704',
+    });
+    expect(evaluateJsonMock).not.toHaveBeenCalled();
+
+    // Happy-path REST BYO creation
+    const happy = await useAppStore
+      .getState()
+      .createByoScenario('Backend Node.js microservice incident review', {
+        language: 'en',
+        targetBand: 'B2',
+        attitude: 'strict',
+      });
+    expect(happy.usedLocalFallback).toBe(false);
+    expect(happy.scenario.track).toBe('byo');
+    expect(useAppStore.getState().customScenarios.some((c) => c.id === happy.record.id)).toBe(true);
+    expect(useAppStore.getState().settings.preferredTrack).toBe('byo');
+    expect(useAppStore.getState().selectedScenarioId).toBe(happy.scenario.id);
+    expect(useAppStore.getState().byoFallbackNotice).toBeNull();
+
+    // TC-39: 429 rate limit -> local synthesis fallback + selects active BYO scenario + exposes warning
+    evaluateJsonMock.mockRejectedValueOnce(createAppError('LL-NET-205', { httpStatus: 429 }));
+    const fallback = await useAppStore
+      .getState()
+      .createByoScenario('Discuss quarterly sales targets with our Tokyo team');
+    expect(fallback.usedLocalFallback).toBe(true);
+    expect(fallback.fallbackReasonCode).toBe('LL-NET-205');
+    expect(useAppStore.getState().byoFallbackNotice?.code).toBe('LL-NET-205');
+    expect(useAppStore.getState().selectedScenarioId).toBe(fallback.scenario.id);
+    expect(useAppStore.getState().customScenarios).toHaveLength(2);
+
+    // Custom language + BYO + shadowing mode selection
+    await useAppStore.getState().registerCustomLanguageProfile(
+      JSON.stringify({
+        code: 'es',
+        nameVi: 'Tiếng Tây Ban Nha',
+        bcp47: 'es-ES',
+        speedUnit: 'wpm',
+        phoneticsMode: 'none',
+        defaultVoiceName: 'Aoede',
+        bandOptions: ['A0', 'B1'],
+        availableTracks: ['beginner', 'byo'],
+      }),
+    );
+    evaluateJsonMock.mockRejectedValueOnce(createAppError('LL-NET-205', { httpStatus: 429 }));
+    const customLangByo = await useAppStore
+      .getState()
+      .createByoScenario('Pedir comida en un restaurante en Madrid', {
+        language: 'es',
+        targetBand: 'B1',
+      });
+    expect(customLangByo.scenario.language).toBe('es');
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('es');
+    await useAppStore.getState().selectSetupAxis({ mode: 'shadowing' });
+    expect(useAppStore.getState().selectedMode).toBe('shadowing');
+
+    // Soft-delete custom scenario
+    await useAppStore.getState().deleteCustomScenario(happy.record.id);
+    expect(useAppStore.getState().customScenarios.some((c) => c.id === happy.record.id)).toBe(
+      false,
+    );
+  });
+
+  it('prevents built-in overwrite and prototype keys in custom profiles and reconciles axis/packs on importBackup & runCloudSync', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await db.open();
+    // Seed corrupted/crafted customLanguageProfiles attempting to overwrite 'en' (case-insensitive) and prototype keys
+    await db.saveSettings({
+      ...useAppStore.getState().settings,
+      customLanguageProfiles: [
+        {
+          code: 'EN',
+          nameVi: 'Hijack',
+          bcp47: 'xx-XX',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'BadVoice',
+          bandOptions: ['Z9'],
+          availableTracks: ['everyday'],
+        },
+        {
+          code: 'constructor',
+          nameVi: 'Proto',
+          bcp47: 'xx-XX',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'BadVoice',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        },
+      ],
+      updatedAt: 500,
+    });
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().customLanguageProfiles).toHaveLength(0);
+    expect(useAppStore.getState().languageRegistry.requireProfile('en').defaultVoiceName).toBe(
+      'Aoede',
+    );
+
+    // Reject uppercase 'EN' and prototype key via registerCustomLanguageProfile
+    await expect(
+      useAppStore.getState().registerCustomLanguageProfile(
+        JSON.stringify({
+          code: 'EN',
+          nameVi: 'Bad',
+          bcp47: 'en-US',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'LL-CNT-702' });
+    await expect(
+      useAppStore.getState().registerCustomLanguageProfile(
+        JSON.stringify({
+          code: 'prototype',
+          nameVi: 'Bad',
+          bcp47: 'fr-FR',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'LL-CNT-702' });
+
+    // importBackup clamps invalid settings & reloads packs for restored axis
+    const backup = await useAppStore.getState().exportBackup({ includeApiKeys: false });
+    backup.payload.settings.preferredLanguage = 'zh';
+    backup.payload.settings.preferredTrack = 'workplace';
+    backup.payload.settings.preferredBand = 'INVALID_BAND';
+    await useAppStore.getState().importBackup(JSON.stringify(backup.payload));
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('zh');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('workplace');
+    expect(useAppStore.getState().settings.preferredBand).toBe('HSK 3');
+    expect(useAppStore.getState().selectedScenarioId).toBe('zh-wp-1');
   });
 });

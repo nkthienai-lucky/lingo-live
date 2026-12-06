@@ -250,6 +250,9 @@ function createMockAdapters(
       getSampleRate: vi.fn().mockReturnValue(48000),
       setPlaybackRate: vi.fn(),
       enqueuePlaybackPcm24k: vi.fn(),
+      playStaticAudioUrl: vi.fn().mockResolvedValue(undefined),
+      playWavBytes: vi.fn().mockResolvedValue(undefined),
+      playPcm24kChunks: vi.fn().mockResolvedValue(undefined),
       flushPlayback: vi.fn(),
       isPlaying: vi.fn().mockReturnValue(false),
       onPlaybackDrained: vi.fn().mockReturnValue(() => undefined),
@@ -909,7 +912,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       // KeyVault trigger
       fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
       // Export Backup without API keys (default unchecked)
@@ -976,7 +979,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(exportDiagnosticsSpy).toHaveBeenCalledWith([
         { timestamp: 1000, fromState: 'Idle', toState: 'Connecting' },
       ]);
-      expect(screen.getByText(/v0\.2\.0 \(/)).toBeInTheDocument();
+      expect(screen.getByText(/v0\.3\.0 \(/)).toBeInTheDocument();
     });
 
     it('surfaces role="alert" when viewPastSession or updateSettings fails and clears stale pendingImportJson on new file selection', async () => {
@@ -1116,7 +1119,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       // Open global KeyVaultModal from top nav
       fireEvent.click(screen.getByRole('button', { name: /Key Vault/i }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
       // Navigate to lazy LibraryScreen

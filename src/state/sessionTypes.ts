@@ -6,6 +6,11 @@ import type { ModeStrategy } from '../core/gemini/ModeStrategy';
 import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient';
 import type { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import type { ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import type {
+  PlacementOutcome,
+  PlacementRungSpec,
+  PlacementTurnInput,
+} from '../core/scoring/PlacementEvaluator';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ExamPack,
@@ -38,7 +43,44 @@ export type ReadySubState =
   | 'UserSpeaking'
   | 'WaitingAI'
   | 'AiSpeaking'
-  | 'SilenceNudge';
+  | 'SilenceNudge'
+  | 'ShadowingModel'
+  | 'ShadowingUser'
+  | 'ShadowingCompare';
+
+export type ShadowingPhase = 'ShadowingModel' | 'ShadowingUser' | 'ShadowingCompare';
+
+export interface ShadowingTurnEntry {
+  index: number;
+  promptText: string;
+  phonetics?: string;
+  modelCacheTurnId: string | null;
+  userTurnId: string | null;
+  hasModelAudio: boolean;
+  hasUserAudio: boolean;
+}
+
+export interface PlacementTurnSubmission {
+  transcript: string;
+  activeSpeakingSec: number;
+  wavBytes?: Uint8Array;
+  pcm16k?: Int16Array;
+}
+
+export interface PlacementRuntimeState {
+  status: 'active' | 'evaluating' | 'completed';
+  language: LanguageCode;
+  rungs: ReadonlyArray<PlacementRungSpec>;
+  currentRungIndex: number;
+  turns: PlacementTurnInput[];
+  clips: TurnAudioInput[];
+  activeSpeakingSec: number;
+  isRecordingTurn: boolean;
+  recordingElapsedSec: number;
+  transcriptDraft?: string;
+  outcome: PlacementOutcome | null;
+  error: LingoAppError | null;
+}
 
 export interface DiagnosticEvent {
   timestamp: number;
@@ -71,6 +113,7 @@ export interface StartSessionParams {
   scenario?: ScenarioPack | null;
   examPack?: ExamPack | null;
   examPartFilter?: string;
+  shadowingSentences?: string[];
   customPersona?: string;
   wsFactory?: WebSocketFactory;
   restClient?: GeminiRestClient;
@@ -80,6 +123,11 @@ export interface StartSessionParams {
 export interface SessionStoreState {
   sessionState: SessionState;
   readySubState: ReadySubState;
+  shadowingPhase: ShadowingPhase | null;
+  isShadowingPlaying: boolean;
+  shadowingTurns: ShadowingTurnEntry[];
+  selectedSentenceIndex: number;
+  placementState: PlacementRuntimeState | null;
   turns: TurnRecord[];
   interimUserText: string;
   aiDraftText: string;
@@ -128,7 +176,23 @@ export interface SessionStoreState {
   setTranscriptLevel: (level: 0 | 1 | 2 | 3) => Promise<void>;
   updateExamScratchpad: (qNum: number, text: string) => void;
   skipExamPrep: () => void;
+  completeFlexibleExamTurn: () => void;
   submitExamEarly: () => Promise<void>;
+  startShadowingSentence: (sentenceIndex?: number) => void;
+  selectShadowingSentence: (sentenceIndex: number) => void;
+  playShadowingModel: (turnId?: string, rate?: 0.85 | 1.0) => Promise<void>;
+  playShadowingAbComparison: (turnIndex?: number, rate?: 0.85 | 1.0) => Promise<void>;
+  stopShadowingPlayback: () => void;
+  startPlacement: (language?: LanguageCode) => void;
+  setPlacementTranscriptDraft: (draft: string) => void;
+  startPlacementTurnRecording: () => Promise<void>;
+  stopPlacementTurnRecording: (transcript?: string) => Promise<void>;
+  submitPlacementTurn: (input: PlacementTurnSubmission) => void;
+  skipPlacement: () => Promise<PlacementOutcome>;
+  finishPlacement: (opts?: {
+    restClient?: Pick<GeminiRestClient, 'evaluateJson'>;
+  }) => Promise<PlacementOutcome>;
+  resetPlacement: () => void;
   viewPastSession: (session: SessionRecord) => Promise<void>;
   clearError: () => void;
   resetToIdle: () => void;
@@ -160,7 +224,7 @@ export interface SessionRuntime {
   turnRecorder: TurnWavRecorder;
   activeSpeakingCalc: ActiveSpeakingCalculator;
   aiCache: AiTurnAudioCache;
-  examScorerRegistry: ExamScorerRegistry;
+  examScorerRegistry?: ExamScorerRegistry;
 
   turnSeq: number;
   activeUserTurn: ActiveUserTurnDraft | null;
@@ -176,6 +240,11 @@ export interface SessionRuntime {
   reconnectAttempts: number;
   isEnding: boolean;
   examQuestionToken: number;
+  examActivityOpen: boolean;
+  activeShadowingIndex: number;
+  shadowingPlaybackToken: number;
+  awaitingShadowingModelPrompt: boolean;
+  lastAudioErrorCode: LingoErrorCode | null;
   lastFatalCloseError: LingoAppError | null;
   lastStartParams?: StartSessionParams;
 
@@ -206,6 +275,11 @@ export function buildInitialSessionState() {
   return {
     sessionState: 'Idle' as SessionState,
     readySubState: 'Listening' as ReadySubState,
+    shadowingPhase: null as ShadowingPhase | null,
+    isShadowingPlaying: false,
+    shadowingTurns: [] as ShadowingTurnEntry[],
+    selectedSentenceIndex: 0,
+    placementState: null as PlacementRuntimeState | null,
     turns: [] as TurnRecord[],
     interimUserText: '',
     aiDraftText: '',

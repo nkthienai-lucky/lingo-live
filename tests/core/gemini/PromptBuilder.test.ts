@@ -157,6 +157,51 @@ describe('PromptBuilder', () => {
       });
       expect(interpretInstruction).toMatch(/interpreter/i);
     });
+
+    it('instructs {kanji|kana} ruby notation for ja written notes while keeping live audio pure Japanese', () => {
+      const jaInstruction = compileLiveSystemInstruction({
+        language: 'ja',
+        track: 'workplace',
+        targetBand: 'N3',
+        mode: 'roleplay',
+      });
+
+      expect(jaInstruction).toContain('{kanji|kana}');
+      expect(jaInstruction).toContain('Japanese');
+      expect(jaInstruction).toContain('PURE Japanese');
+    });
+
+    it('calibrates JA and KO band anchors for foundational, upper-intermediate, and advanced bands', () => {
+      for (const band of ['N5', 'TOPIK 1']) {
+        const res = compileLiveSystemInstruction({
+          language: band === 'N5' ? 'ja' : 'ko',
+          track: 'everyday',
+          targetBand: band,
+          mode: 'roleplay',
+        });
+        expect(res).toContain('short, simple sentences');
+      }
+
+      for (const band of ['N2', 'J2', 'TOPIK 4', 'TOPIK 5']) {
+        const res = compileLiveSystemInstruction({
+          language: band.startsWith('TOPIK') ? 'ko' : 'ja',
+          track: 'workplace',
+          targetBand: band,
+          mode: 'roleplay',
+        });
+        expect(res).toContain('varied sentence structures');
+      }
+
+      for (const band of ['N1', 'J1+', 'TOPIK 6']) {
+        const res = compileLiveSystemInstruction({
+          language: band.startsWith('TOPIK') ? 'ko' : 'ja',
+          track: 'exam',
+          targetBand: band,
+          mode: 'exam_sim',
+        });
+        expect(res).toMatch(/idioms, collocations/i);
+      }
+    });
   });
 
   describe('EVALUATOR_RESPONSE_SCHEMA & buildEvaluatorRequest', () => {
@@ -225,6 +270,9 @@ describe('PromptBuilder', () => {
       expect(req.clips).toHaveLength(1);
       expect(req.promptText).toContain('contextualFillerCount');
       expect(req.promptText).toContain('{kanji|kana}');
+      expect(req.promptText).toContain('audioPronunciationNotesVi');
+      expect(req.promptText).toContain('upgradeLadder');
+      expect(req.promptText).toContain('extractedMistakes');
       expect(req.promptText).toContain('m-ja-1');
       expect(req.promptText).toContain('bjt');
       expect(req.promptText).toContain('明日の会議は十時です');
@@ -267,6 +315,29 @@ describe('PromptBuilder', () => {
 
       expect(req.promptText).toContain('- m-1 [grammar_tense]: Use past simple for finished tasks');
       expect(req.promptText).toContain('- m-2');
+    });
+
+    it('uses custom languageLabel and bcp47 metadata in Live and Evaluator prompts for custom profiles', () => {
+      const liveInstruction = compileLiveSystemInstruction({
+        language: 'fr',
+        languageLabel: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        track: 'everyday',
+        targetBand: 'B1',
+        mode: 'roleplay',
+      });
+      expect(liveInstruction).toContain('Tiếng Pháp (fr / fr-FR)');
+
+      const evalReq = buildEvaluatorRequest({
+        language: 'fr',
+        languageLabel: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        track: 'everyday',
+        targetBand: 'B1',
+        mode: 'roleplay',
+        turns: [],
+      });
+      expect(evalReq.promptText).toContain('Tiếng Pháp (fr / fr-FR)');
     });
   });
 });

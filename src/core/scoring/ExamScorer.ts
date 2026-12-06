@@ -1,7 +1,10 @@
 import { createAppError } from '../errors/AppError';
 import type { EvaluationDimensionScore, ExamPack } from '../storage/types';
+import { BjtExamScorer } from './BjtScaler';
+import { HskkExamScorer } from './HskkScaler';
 import { IeltsExamScorer } from './IeltsScaler';
 import { ToeicExamScorer } from './ToeicScaler';
+import { TopikExamScorer } from './TopikScaler';
 
 /** Standardized post-session exam score output consumed by Debrief UI and persistence. */
 export interface ExamScoreSummary {
@@ -10,17 +13,23 @@ export interface ExamScoreSummary {
   scaledNumericScore: number;
   cefrEquivalent: string;
   partialSampleWarning?: boolean;
+  honorificPenaltyApplied?: boolean;
+  adjustedDimensionScore?: { key: string; score: number };
   levelLabel?: string;
   rawTotal?: number;
   maxRawScore?: number;
 }
 
-/** Optional exam scoring context flags (e.g., partial-part TOEIC practice). */
+/** Optional exam scoring context flags (e.g., partial-part TOEIC or TOPIK formal banmal penalty). */
 export interface ExamScoreOptions {
   isPartialPart?: boolean;
+  formalContext?: boolean;
+  inappropriateBanmal?: boolean;
+  honorificPenaltyApplied?: boolean;
+  honorificPenaltyRate?: number;
 }
 
-/** Strategy contract implemented by each exam scaler (`TOEIC`, `IELTS`, M2 `HSKK`/`TOPIK`/`BJT`). */
+/** Strategy contract implemented by each exam scaler (`TOEIC`, `IELTS`, `HSKK`, `TOPIK`, `BJT`). */
 export interface ExamScorer {
   readonly examType: ExamPack['examType'];
   score(dimensions: EvaluationDimensionScore[], options?: ExamScoreOptions): ExamScoreSummary;
@@ -28,7 +37,7 @@ export interface ExamScorer {
 
 /**
  * Registry mapping `ExamPack['examType']` identifiers to their scoring strategies.
- * Pre-registers M1 built-in scorers (`toeic_speaking`, `ielts_speaking`) and accepts M2 extensions.
+ * Pre-registers all built-in scorers (`toeic_speaking`, `ielts_speaking`, `hskk_*`, `topik_speaking`, `bjt`).
  */
 export class ExamScorerRegistry {
   private readonly scorers = new Map<ExamPack['examType'], ExamScorer>();
@@ -37,6 +46,11 @@ export class ExamScorerRegistry {
     if (options.registerDefaults ?? true) {
       this.register(new ToeicExamScorer());
       this.register(new IeltsExamScorer());
+      this.register(new HskkExamScorer('hskk_basic'));
+      this.register(new HskkExamScorer('hskk_inter'));
+      this.register(new HskkExamScorer('hskk_adv'));
+      this.register(new TopikExamScorer());
+      this.register(new BjtExamScorer());
     }
   }
 

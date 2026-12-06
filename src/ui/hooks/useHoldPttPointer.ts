@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+
+function vibrateLightly(): void {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate(15);
+  }
+}
+
+export interface UseHoldPttPointerOptions {
+  isEnabled: boolean;
+  isHoldMode: boolean;
+  isToggleMode: boolean;
+  isPttPressed: boolean;
+  onSetPttPressed: (pressed: boolean) => void;
+  onTogglePtt: () => void;
+  onHandsFreeToggle?: () => void;
+}
+
+/**
+ * Shared accessible PTT pointer/click controller (`SPEC-UX-01` §4, `TC-09`, `TC-35`).
+ * Manages pointer capture (`setPointerCapture` / `lostpointercapture`), `pointercancel`,
+ * `window.blur` and unmount safety release, and tactile `navigator.vibrate(15)` feedback.
+ */
+export function useHoldPttPointer({
+  isEnabled,
+  isHoldMode,
+  isToggleMode,
+  isPttPressed,
+  onSetPttPressed,
+  onTogglePtt,
+  onHandsFreeToggle,
+}: UseHoldPttPointerOptions) {
+  const pointerHeldRef = useRef(false);
+  const activePointerIdRef = useRef<number | null>(null);
+  const isPttPressedRef = useRef(isPttPressed);
+  isPttPressedRef.current = isPttPressed;
+
+  const releaseHeldPointerPtt = useCallback(() => {
+    if (!isHoldMode) {
+      pointerHeldRef.current = false;
+      activePointerIdRef.current = null;
+      return;
+    }
+    if (pointerHeldRef.current || isPttPressedRef.current) {
+      pointerHeldRef.current = false;
+      activePointerIdRef.current = null;
+      onSetPttPressed(false);
+    }
+  }, [isHoldMode, onSetPttPressed]);
+
+  useEffect(() => {
+    const handleWindowBlur = () => {
+      releaseHeldPointerPtt();
+    };
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('blur', handleWindowBlur);
+      if (pointerHeldRef.current) {
+        pointerHeldRef.current = false;
+        activePointerIdRef.current = null;
+        onSetPttPressed(false);
+      }
+    };
+  }, [releaseHeldPointerPtt, onSetPttPressed]);
+
+  const handlePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!isEnabled || !isHoldMode) {
+        return;
+      }
+      pointerHeldRef.current = true;
+      activePointerIdRef.current = typeof event.pointerId === 'number' ? event.pointerId : null;
+      if (typeof event.pointerId === 'number') {
+        try {
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Ignore synthetic pointerId capture failures in test/unsupported environments.
+        }
+      }
+      vibrateLightly();
+      onSetPttPressed(true);
+    },
+    [isEnabled, isHoldMode, onSetPttPressed],
+  );
+
+  const handlePointerRelease = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (
+        activePointerIdRef.current !== null &&
+        typeof event.pointerId === 'number' &&
+        event.pointerId !== activePointerIdRef.current
+      ) {
+        return;
+      }
+      if (typeof event.pointerId === 'number') {
+        try {
+          if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+            event.currentTarget.releasePointerCapture?.(event.pointerId);
+          }
+        } catch {
+          // Ignore release errors when pointer capture was already dropped.
+        }
+      }
+      releaseHeldPointerPtt();
+    },
+    [releaseHeldPointerPtt],
+  );
+
+  const handleClick = useCallback(() => {
+    if (!isEnabled || isHoldMode) {
+      return;
+    }
+    vibrateLightly();
+    if (isToggleMode) {
+      onTogglePtt();
+      return;
+    }
+    onHandsFreeToggle?.();
+  }, [isEnabled, isHoldMode, isToggleMode, onTogglePtt, onHandsFreeToggle]);
+
+  return {
+    handlePointerDown,
+    handlePointerRelease,
+    releaseHeldPointerPtt,
+    handleClick,
+  };
+}

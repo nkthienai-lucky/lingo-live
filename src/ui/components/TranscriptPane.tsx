@@ -1,11 +1,20 @@
 import { Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { segmentSentenceWords } from '../../core/gemini/WordLookup';
+import { parseJaRuby } from '../../core/languages/JaRubyParser';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import {
+  getLanguagePhoneticsMode,
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+} from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 const LEVELS: ReadonlyArray<0 | 1 | 2 | 3> = [0, 1, 2, 3];
+
+type RubyLevel3Item = { kind: 'ruby'; base: string; raw: string } | { kind: 'word'; word: string };
 
 export interface TranscriptPaneProps {
   onWordClick?: (word: string, contextSentence: string) => void;
@@ -28,15 +37,19 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
 
   const languageRegistry = useAppStore((s) => s.languageRegistry);
 
-  const [zhPhoneticsByKey, setZhPhoneticsByKey] = useState<Record<string, string>>({});
+  const [phoneticsByKey, setPhoneticsByKey] = useState<Record<string, string>>({});
+  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
+  const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const needsLazyPhonetics = phoneticsMode === 'pinyin_lazy' || phoneticsMode === 'hangul_rr';
 
   useEffect(() => {
-    if (activeLanguage !== 'zh' || turns.length === 0) {
-      setZhPhoneticsByKey((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+    if (!needsLazyPhonetics || turns.length === 0) {
+      setPhoneticsByKey((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
-    const activeKeys = new Set(turns.map((turn) => `${turn.id}:${turn.text}`));
-    setZhPhoneticsByKey((prev) => {
+    const activeKeys = new Set(turns.map((turn) => `${activeLanguage}:${turn.id}:${turn.text}`));
+    setPhoneticsByKey((prev) => {
       const keys = Object.keys(prev);
       if (keys.every((k) => activeKeys.has(k))) {
         return prev;
@@ -49,10 +62,10 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
       }
       return next;
     });
-  }, [activeLanguage, turns]);
+  }, [activeLanguage, needsLazyPhonetics, turns]);
 
   useEffect(() => {
-    if (activeLanguage !== 'zh' || transcriptLevel < 2) {
+    if (!needsLazyPhonetics || transcriptLevel < 2) {
       return;
     }
 
@@ -60,8 +73,8 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
       if (turn.phonetics || !turn.text.trim()) {
         return false;
       }
-      const cacheKey = `${turn.id}:${turn.text}`;
-      return !zhPhoneticsByKey[cacheKey];
+      const cacheKey = `${activeLanguage}:${turn.id}:${turn.text}`;
+      return !phoneticsByKey[cacheKey];
     });
 
     if (pendingTurns.length === 0) {
@@ -70,14 +83,14 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
 
     let cancelled = false;
     for (const turn of pendingTurns) {
-      const cacheKey = `${turn.id}:${turn.text}`;
+      const cacheKey = `${activeLanguage}:${turn.id}:${turn.text}`;
       void languageRegistry
-        .getPhonetics('zh', turn.text)
+        .getPhonetics(activeLanguage, turn.text)
         .then((phonetics) => {
           if (cancelled || !phonetics) {
             return;
           }
-          setZhPhoneticsByKey((prev) =>
+          setPhoneticsByKey((prev) =>
             prev[cacheKey] === phonetics ? prev : { ...prev, [cacheKey]: phonetics },
           );
         })
@@ -87,7 +100,14 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeLanguage, transcriptLevel, turns, languageRegistry, zhPhoneticsByKey]);
+  }, [
+    activeLanguage,
+    needsLazyPhonetics,
+    transcriptLevel,
+    turns,
+    languageRegistry,
+    phoneticsByKey,
+  ]);
 
   const latestAiTurnId = useMemo(() => {
     for (let i = turns.length - 1; i >= 0; i -= 1) {
@@ -135,7 +155,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                 onClick={() => {
                   void setTranscriptLevel(lvl);
                 }}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                className={`min-h-11 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                   active
                     ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -175,9 +195,27 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
           {turns.map((turn) => {
             const isAi = turn.speaker === 'ai';
             const resolvedPhonetics =
-              turn.phonetics ?? zhPhoneticsByKey[`${turn.id}:${turn.text}`] ?? undefined;
+              turn.phonetics ??
+              phoneticsByKey[`${activeLanguage}:${turn.id}:${turn.text}`] ??
+              undefined;
+            const parsedRuby = isRubyAst ? parseJaRuby(turn.text) : null;
+            const hasInlineRuby =
+              parsedRuby !== null && parsedRuby.segments.some((seg) => seg.type === 'ruby');
+            const rubyLevel3Items: RubyLevel3Item[] =
+              transcriptLevel === 3 && parsedRuby
+                ? parsedRuby.segments.flatMap((seg): RubyLevel3Item[] =>
+                    seg.type === 'ruby'
+                      ? [{ kind: 'ruby', base: seg.base, raw: `{${seg.base}|${seg.rt}}` }]
+                      : segmentSentenceWords(activeLanguage, seg.text).map((word) => ({
+                          kind: 'word',
+                          word,
+                        })),
+                  )
+                : [];
             const tokens =
-              transcriptLevel === 3 ? segmentSentenceWords(activeLanguage, turn.text) : [];
+              transcriptLevel === 3 && !parsedRuby
+                ? segmentSentenceWords(activeLanguage, turn.text)
+                : [];
             const showReplayBtn = isAi && turn.id === latestAiTurnId && canReplayAiTurn;
 
             return (
@@ -205,7 +243,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                       type="button"
                       disabled={sessionState !== 'Ready'}
                       onClick={() => replayLastAiTurn()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+                      className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.transcriptPane.replayAiTurn')}</span>
@@ -213,33 +251,56 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   )}
                 </div>
 
-                {transcriptLevel === 3 && tokens.length > 0 ? (
+                {transcriptLevel === 3 && (rubyLevel3Items.length > 0 || tokens.length > 0) ? (
                   <div
                     lang={langAttr}
                     className="flex flex-wrap gap-1 text-base text-[var(--text-primary)]"
                   >
-                    {tokens.map((token, idx) => (
-                      <button
-                        key={`${turn.id}-tok-${idx}`}
-                        type="button"
-                        onClick={() => onWordClick?.(token, turn.text)}
-                        className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-                      >
-                        {token}
-                      </button>
-                    ))}
+                    {parsedRuby
+                      ? rubyLevel3Items.map((item, idx) =>
+                          item.kind === 'ruby' ? (
+                            <button
+                              key={`${turn.id}-ruby-${idx}`}
+                              type="button"
+                              onClick={() => onWordClick?.(item.base, turn.text)}
+                              className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                            >
+                              <RubyText text={item.raw} />
+                            </button>
+                          ) : (
+                            <button
+                              key={`${turn.id}-tok-${idx}`}
+                              type="button"
+                              onClick={() => onWordClick?.(item.word, turn.text)}
+                              className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                            >
+                              {item.word}
+                            </button>
+                          ),
+                        )
+                      : tokens.map((token, idx) => (
+                          <button
+                            key={`${turn.id}-tok-${idx}`}
+                            type="button"
+                            onClick={() => onWordClick?.(token, turn.text)}
+                            className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                          >
+                            {token}
+                          </button>
+                        ))}
                   </div>
                 ) : (
                   <p lang={langAttr} className="text-base text-[var(--text-primary)]">
-                    {turn.text}
+                    {isRubyAst ? (
+                      <RubyText text={turn.text} showRuby={transcriptLevel >= 2} />
+                    ) : (
+                      turn.text
+                    )}
                   </p>
                 )}
 
-                {transcriptLevel >= 2 && resolvedPhonetics && (
-                  <p
-                    lang={activeLanguage === 'zh' ? 'zh' : undefined}
-                    className="text-xs text-[var(--text-secondary)]"
-                  >
+                {transcriptLevel >= 2 && resolvedPhonetics && !hasInlineRuby && (
+                  <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
                     {resolvedPhonetics}
                   </p>
                 )}
@@ -253,7 +314,11 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                 {t('components.transcriptPane.aiSpeaker')}
               </span>
               <p lang={langAttr} className="text-sm text-[var(--text-primary)]">
-                {aiDraftText}
+                {isRubyAst ? (
+                  <RubyText text={aiDraftText} showRuby={transcriptLevel >= 2} />
+                ) : (
+                  aiDraftText
+                )}
               </p>
             </div>
           )}

@@ -3,7 +3,7 @@ import workletSource from '../../../public/worklets/pcm-processor.js?raw';
 import { WebAudioEngine } from '../../../src/adapters/web/WebAudioEngine';
 import { LowPassResampler } from '../../../src/core/audio/resamplerMath';
 import { LingoAppError } from '../../../src/core/errors/AppError';
-import { pcm16ToBase64 } from '../../../src/core/audio/wavEncoder';
+import { encodePcm16kToWav, pcm16ToBase64 } from '../../../src/core/audio/wavEncoder';
 
 interface MockSourceNode {
   buffer: AudioBuffer | null;
@@ -30,6 +30,7 @@ interface MockAudioContext {
   createGain: ReturnType<typeof vi.fn>;
   createBuffer: ReturnType<typeof vi.fn>;
   createBufferSource: ReturnType<typeof vi.fn>;
+  decodeAudioData: ReturnType<typeof vi.fn>;
 }
 
 function createMockAudioHarness(initialRate = 48000) {
@@ -92,6 +93,12 @@ function createMockAudioHarness(initialRate = 48000) {
       createdSources.push(src);
       return src;
     }),
+    decodeAudioData: vi.fn().mockImplementation(async () => ({
+      length: 24000,
+      sampleRate: 24000,
+      duration: 1.0,
+      getChannelData: () => new Float32Array(24000),
+    })),
   };
 
   const AudioContextMock = vi.fn().mockImplementation(() => mockCtx);
@@ -671,6 +678,156 @@ describe('WebAudioEngine', () => {
       data: { type: 'PCM_CHUNK', pcmBuffer: validPcm.buffer, rmsEnergy: 0.2 },
     });
     expect(chunks).toHaveLength(1);
+
+    await engine.dispose();
+  });
+
+  it('playStaticAudioUrl fetches, decodes, honors playbackRate, fires onPlaybackDrained, and cancels cleanly on flushPlayback (TC-29)', async () => {
+    const engine = new WebAudioEngine();
+    await engine.initOnUserGesture();
+
+    const drainedSpy = vi.fn();
+    engine.onPlaybackDrained(drainedSpy);
+
+    const fakeM4aBuffer = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]).buffer;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => fakeM4aBuffer,
+    } as Response);
+
+    const playPromise = engine.playStaticAudioUrl('/packs/audio/hskk-basic-q1.m4a', { rate: 0.85 });
+    await vi.waitFor(() => {
+      expect(harness.createdSources).toHaveLength(1);
+    });
+
+    expect(fetchSpy).toHaveBeenCalledWith('/packs/audio/hskk-basic-q1.m4a');
+    expect(harness.mockCtx.decodeAudioData).toHaveBeenCalledTimes(1);
+    expect(engine.isPlaying()).toBe(true);
+    expect(harness.createdSources[0].playbackRate.value).toBe(0.85);
+    expect(harness.createdSources[0].start).toHaveBeenCalledWith(10.02);
+
+    harness.createdSources[0].onended?.();
+    await playPromise;
+
+    expect(engine.isPlaying()).toBe(false);
+    expect(drainedSpy).toHaveBeenCalledTimes(1);
+
+    // Abort mid-play via flushPlayback -> resolves cleanly without firing onPlaybackDrained
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => fakeM4aBuffer,
+    } as Response);
+    const interruptedPlay = engine.playStaticAudioUrl('/packs/audio/hskk-inter-q1.m4a');
+    await vi.waitFor(() => {
+      expect(harness.createdSources).toHaveLength(2);
+    });
+    expect(engine.isPlaying()).toBe(true);
+    engine.flushPlayback();
+    await interruptedPlay;
+    expect(engine.isPlaying()).toBe(false);
+    expect(drainedSpy).toHaveBeenCalledTimes(1);
+
+    // Abort mid-fetch via flushPlayback -> does not create zombie AudioBufferSourceNode
+    let resolveFetch!: (res: Response) => void;
+    fetchSpy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const midFetchPlay = engine.playStaticAudioUrl('/packs/audio/hskk-adv-q1.m4a');
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+    engine.flushPlayback();
+    resolveFetch({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => fakeM4aBuffer,
+    } as Response);
+    await midFetchPlay;
+    expect(harness.createdSources).toHaveLength(2);
+
+    await engine.dispose();
+  });
+
+  it('playStaticAudioUrl emits and rejects with LL-CNT-703 on HTTP error or decodeAudioData failure', async () => {
+    const engine = new WebAudioEngine();
+    await engine.initOnUserGesture();
+
+    const errors: LingoAppError[] = [];
+    engine.onError((err) => errors.push(err));
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    } as Response);
+
+    await expect(engine.playStaticAudioUrl('/packs/audio/missing.m4a')).rejects.toMatchObject({
+      code: 'LL-CNT-703',
+      httpStatus: 404,
+    });
+    expect(errors.at(-1)?.code).toBe('LL-CNT-703');
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new ArrayBuffer(16),
+    } as Response);
+    harness.mockCtx.decodeAudioData.mockRejectedValueOnce(new Error('EncodingError'));
+
+    await expect(engine.playStaticAudioUrl('/packs/audio/bad.m4a')).rejects.toMatchObject({
+      code: 'LL-CNT-703',
+    });
+    expect(errors.at(-1)?.code).toBe('LL-CNT-703');
+
+    await engine.dispose();
+  });
+
+  it('playWavBytes and playPcm24kChunks support Shadowing A/B sequential playback and clean cancellation (TC-35)', async () => {
+    const engine = new WebAudioEngine();
+    await engine.initOnUserGesture();
+
+    const drainedSpy = vi.fn();
+    engine.onPlaybackDrained(drainedSpy);
+
+    const modelChunk1 = pcm16ToBase64(new Int16Array(2400).fill(500));
+    const modelChunk2 = pcm16ToBase64(new Int16Array(2400).fill(-500));
+    const modelPromise = engine.playPcm24kChunks([modelChunk1, modelChunk2], { rate: 0.85 });
+
+    expect(harness.createdSources).toHaveLength(2);
+    expect(harness.createdSources[0].playbackRate.value).toBe(0.85);
+    expect(harness.createdSources[1].playbackRate.value).toBe(0.85);
+    expect(engine.isPlaying()).toBe(true);
+
+    harness.createdSources[0].onended?.();
+    expect(drainedSpy).not.toHaveBeenCalled();
+    harness.createdSources[1].onended?.();
+    await modelPromise;
+    expect(drainedSpy).toHaveBeenCalledTimes(1);
+    expect(engine.isPlaying()).toBe(false);
+
+    // Next play recorded 16kHz WAV bytes
+    const userPcm = new Int16Array(1600).fill(1200);
+    const wavBytes = encodePcm16kToWav(userPcm, 16000);
+    const wavPromise = engine.playWavBytes(wavBytes, { rate: 1.0 });
+
+    expect(harness.createdSources).toHaveLength(3);
+    expect(harness.mockCtx.createBuffer).toHaveBeenLastCalledWith(1, 1600, 16000);
+    expect(harness.createdSources[2].playbackRate.value).toBe(1.0);
+    harness.createdSources[2].onended?.();
+    await wavPromise;
+    expect(drainedSpy).toHaveBeenCalledTimes(2);
+
+    // Flush mid-WAV resolves cleanly
+    const wavAbortPromise = engine.playWavBytes(wavBytes, { rate: 1.0 });
+    expect(harness.createdSources).toHaveLength(4);
+    engine.flushPlayback();
+    await wavAbortPromise;
+    expect(drainedSpy).toHaveBeenCalledTimes(2);
 
     await engine.dispose();
   });

@@ -1,0 +1,141 @@
+[
+  {
+    "id": "ko-beginner-consonant-bootcamp",
+    "language": "ko",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "TOPIK 1",
+    "titleVi": "Bootcamp Phụ âm (Thường/Bật hơi/Căng) & Nối âm cơ bản (A0)",
+    "aiPersona": "Patient Korean pronunciation tutor speaking slowly in short polite phrases for A0 beginners",
+    "openingPrompt": "안녕하세요! 오늘은 발음 연습을 해요. 저를 따라해 보세요: 감사합니다.",
+    "objectiveChecklist": [
+      "Contrast plain, aspirated, and tense consonants clearly",
+      "Apply basic batchim nasalization in '감사합니다'",
+      "Repeat 3 polite survival phrases using -아요/-어요"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "감사합니다",
+        "phonetics": "gam-sa-ham-ni-da",
+        "meaningVi": "cảm ơn (비음화: ㅂ+ㄴ đọc thành m+n)",
+        "example": "도와주셔서 정말 감사합니다."
+      },
+      {
+        "phrase": "커피",
+        "phonetics": "keo-pi",
+        "meaningVi": "cà phê (ㅋ và ㅍ bật hơi mạnh)",
+        "example": "따뜻한 커피 한 잔 주세요."
+      },
+      {
+        "phrase": "빵",
+        "phonetics": "ppang",
+        "meaningVi": "bánh mì (âm căng ㅃ không bật hơi, giữ chắc môi)",
+        "example": "아침에 맛있는 빵을 먹어요."
+      },
+      {
+        "phrase": "한국어",
+        "phonetics": "han-gu-geo",
+        "meaningVi": "tiếng Hàn (연음: ㄱ nối sang 어 thành gu-geo)",
+        "example": "저는 한국어를 공부해요."
+      },
+      {
+        "phrase": "좋아요",
+        "phonetics": "jo-a-yo",
+        "meaningVi": "tốt / thích (ㅎ câm khi nối sang nguyên âm)",
+        "example": "오늘 날씨가 참 좋아요."
+      },
+      {
+        "phrase": "연락",
+        "phonetics": "yeol-lak",
+        "meaningVi": "liên lạc (유음화: ㄴ+ㄹ đọc thành l-l)",
+        "example": "나중에 다시 연락할게요."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "저는 [커피 / 차]를 마셔요. 정말 좋아요!",
+        "phonetics": "jeo-neun [...]-reul ma-syeo-yo. jeong-mal jo-a-yo!",
+        "hintVi": "Luyện bật hơi và nối âm trong câu ngắn 2 vế"
+      },
+      {
+        "pattern": "[한국어 / 영어]를 조금 해요. 천천히 말해 주세요.",
+        "phonetics": "[...]-reul jo-geum hae-yo. cheon-cheon-hi mal-hae ju-se-yo.",
+        "hintVi": "Nói khả năng ngôn ngữ và nhờ AI nói chậm"
+      },
+      {
+        "pattern": "이 [빵 / 물] 주세요. 감사합니다!",
+        "phonetics": "i [ppang / mul] ju-se-yo. gam-sa-ham-ni-da!",
+        "hintVi": "Luyện âm căng ㅃ và biến âm mũi 감사합니다"
+      }
+    ],
+    "staticHints": [
+      "Âm bật hơi (ㅋ, ㅌ, ㅍ, ㅊ) thổi ra luồng hơi mạnh; âm căng (ㄲ, ㄸ, ㅃ, ㅉ) gồng dây thanh, không thoát hơi.",
+      "Đừng đọc tách rời '한국어' thành han-guk-eo — nối phụ âm cuối ㄱ sang sau thành han-gu-geo.",
+      "Luôn kết thúc câu bằng '-아요/-어요' hoặc '-습니다' để giữ phép lịch sự chuẩn mực."
+    ]
+  },
+  {
+    "id": "ko-beginner-self-intro",
+    "language": "ko",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "TOPIK 1",
+    "titleVi": "Tự giới thiệu tên, quốc tịch & sở thích với đuôi -아요/-어요 (A0–TOPIK 1)",
+    "aiPersona": "Warm Korean tutor helping an A0-TOPIK 1 learner practice polite introductions",
+    "openingPrompt": "안녕하세요! 반가워요. 이름이 뭐예요? 어느 나라에서 왔어요?",
+    "objectiveChecklist": [
+      "Greet politely and introduce your name and country",
+      "Mention one hobby or favorite food using -아요/-어요",
+      "Ask one polite question back using -예요/-이에요"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "반갑습니다",
+        "phonetics": "ban-gap-seum-ni-da",
+        "meaningVi": "rất vui được gặp bạn",
+        "example": "처음 뵙겠습니다, 반갑습니다."
+      },
+      {
+        "phrase": "베트남 사람",
+        "phonetics": "be-teu-nam sa-ram",
+        "meaningVi": "người Việt Nam",
+        "example": "저는 베트남 사람이에요."
+      },
+      {
+        "phrase": "취미",
+        "phonetics": "chwi-mi",
+        "meaningVi": "sở thích",
+        "example": "제 취미는 영화 보기예요."
+      },
+      {
+        "phrase": "회사원",
+        "phonetics": "hoe-sa-won",
+        "meaningVi": "nhân viên văn phòng",
+        "example": "저는 서울에서 일하는 회사원이에요."
+      },
+      {
+        "phrase": "잘 부탁드립니다",
+        "phonetics": "jal bu-tak-deu-rim-ni-da",
+        "meaningVi": "mong nhận được sự giúp đỡ",
+        "example": "앞으로 잘 부탁드립니다!"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "안녕하세요! 저는 [Tên]예요. [베트남]에서 왔어요.",
+        "phonetics": "an-nyeong-ha-se-yo! jeo-neun [...]ye-yo. be-teu-nam-e-seo wa-sseo-yo.",
+        "hintVi": "Chào và giới thiệu tên cùng quê quán"
+      },
+      {
+        "pattern": "제 취미는 [음악 듣기 / 요리]예요. 한국 음식을 좋아해요.",
+        "phonetics": "je chwi-mi-neun [...]ye-yo. han-guk eum-si-geul jo-a-hae-yo.",
+        "hintVi": "Chia sẻ sở thích bằng câu lịch sự thân thiện"
+      }
+    ],
+    "staticHints": [
+      "Dùng '저는' (tôi — khiêm nhường) thay vì '나는' khi mới quen hoặc nói với người lớn.",
+      "Danh từ có patchim đi với '-이에요' (사람이에요), không có patchim đi với '-예요' (취미예요).",
+      "Nếu chưa nghe kịp, nói '다시 한 번 말씀해 주세요' (Xin hãy nói lại lần nữa)."
+    ]
+  }
+]

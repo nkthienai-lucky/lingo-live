@@ -415,3 +415,5 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
     </div>
   );
 }
+
+export default KeyVaultModal;

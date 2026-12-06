@@ -1,0 +1,494 @@
+import { z } from 'zod';
+import { parseJaRuby, stripJaRubyAnnotations } from '../languages/JaRubyParser';
+import { ExamPackSchema, PackManifestSchema, ScenarioPackSchema } from './schemas';
+import type { ExamPack, PackManifest, ScenarioPack } from './types';
+
+export const EXPECTED_SCENARIO_PACK_COUNT = 12;
+export const EXPECTED_EXAM_PACK_COUNT = 7;
+export const REQUIRED_SCENARIO_LANGUAGES = ['en', 'zh', 'ja', 'ko'] as const;
+export const REQUIRED_SCENARIO_TRACKS = ['beginner', 'everyday', 'workplace'] as const;
+export const REQUIRED_EXAM_TYPES = [
+  'toeic_speaking',
+  'ielts_speaking',
+  'hskk_basic',
+  'hskk_inter',
+  'hskk_adv',
+  'topik_speaking',
+  'bjt',
+] as const;
+
+export const MAX_WEBP_BYTES = 51_200;
+export const MAX_TOTAL_IMAGE_BYTES = 307_200;
+export const MAX_WEBP_WIDTH_PX = 720;
+export const MAX_M4A_BYTES = 40_960;
+
+const KANJI_RE = /[\u4e00-\u9fff]/;
+const BRACKET_RUBY_TYPO_RE = /\[[^[\]|]+\|[^[\]|]+\]/;
+const ScenarioPackListSchema = z.array(ScenarioPackSchema).min(2);
+
+/** Disk file descriptor passed into `validatePackCollection()` from Node scripts or Vitest. */
+export interface PackDiskFileInput {
+  assetPath: string;
+  size: number;
+  bytes?: Uint8Array;
+}
+
+/** In-memory parsed pack bundle passed into `validatePackCollection()`. */
+export interface PackCollectionValidationInput {
+  manifestRaw: unknown;
+  scenariosByPath: ReadonlyMap<string, unknown>;
+  examsByPath: ReadonlyMap<string, unknown>;
+  diskFiles: ReadonlyArray<PackDiskFileInput>;
+}
+
+/** Verified summary metrics returned by `validatePackCollection()`. */
+export interface PackValidationSummary {
+  manifest: PackManifest;
+  scenarioPacks: Map<string, ScenarioPack[]>;
+  examPacks: Map<string, ExamPack>;
+  scenarioCount: number;
+  examQuestionCount: number;
+  referencedImagesCount: number;
+  totalImageBytes: number;
+  referencedAudioCount: number;
+  totalAudioBytes: number;
+}
+
+function readAscii(bytes: Uint8Array, start: number, end: number): string {
+  let out = '';
+  for (let i = start; i < end && i < bytes.length; i += 1) {
+    out += String.fromCharCode(bytes[i]);
+  }
+  return out;
+}
+
+function bytesContainAscii(bytes: Uint8Array, needle: string): boolean {
+  if (needle.length === 0 || bytes.length < needle.length) {
+    return false;
+  }
+  const codes = Array.from(needle, (ch) => ch.charCodeAt(0));
+  outer: for (let i = 0; i <= bytes.length - codes.length; i += 1) {
+    for (let j = 0; j < codes.length; j += 1) {
+      if (bytes[i + j] !== codes[j]) {
+        continue outer;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+/** Parses RIFF/WEBP container dimensions (`VP8X`, `VP8L`, or `VP8 `). */
+export function parseWebpDimensions(
+  bytes: Uint8Array,
+  fileLabel: string,
+): { width: number; height: number } {
+  if (bytes.length < 30) {
+    throw new Error(`Invalid WebP (too small): ${fileLabel}`);
+  }
+  const riff = readAscii(bytes, 0, 4);
+  const webp = readAscii(bytes, 8, 12);
+  if (riff !== 'RIFF' || webp !== 'WEBP') {
+    throw new Error(`Invalid RIFF/WEBP header in ${fileLabel}`);
+  }
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunkType = readAscii(bytes, 12, 16);
+  if (chunkType === 'VP8X') {
+    const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+    const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+    return { width, height };
+  }
+  if (chunkType === 'VP8L') {
+    const bits = view.getUint32(21, true);
+    const width = (bits & 0x3fff) + 1;
+    const height = ((bits >> 14) & 0x3fff) + 1;
+    return { width, height };
+  }
+  if (chunkType === 'VP8 ') {
+    const width = view.getUint16(26, true) & 0x3fff;
+    const height = view.getUint16(28, true) & 0x3fff;
+    return { width, height };
+  }
+  throw new Error(`Unsupported WebP chunk type "${chunkType}" in ${fileLabel}`);
+}
+
+/** Validates a `.webp` image buffer against size (`<= 50KB`), RIFF/WEBP header, and width (`<= 720px`). */
+export function validateWebpBytes(bytes: Uint8Array, fileLabel: string): number {
+  if (bytes.byteLength <= 0 || bytes.byteLength > MAX_WEBP_BYTES) {
+    throw new Error(
+      `WebP size ${bytes.byteLength} B exceeds ${MAX_WEBP_BYTES} B limit: ${fileLabel}`,
+    );
+  }
+  const { width, height } = parseWebpDimensions(bytes, fileLabel);
+  if (width <= 0 || width > MAX_WEBP_WIDTH_PX || height <= 0) {
+    throw new Error(
+      `WebP dimensions ${width}x${height} exceed ${MAX_WEBP_WIDTH_PX}px: ${fileLabel}`,
+    );
+  }
+  return bytes.byteLength;
+}
+
+/** Validates an iOS-safe `.m4a` audio buffer (`<= 40KB`, `ftyp` header, and `mp4a` atom). */
+export function validateM4aBytes(bytes: Uint8Array, fileLabel: string): number {
+  if (!fileLabel.toLowerCase().endsWith('.m4a')) {
+    throw new Error(`Audio asset must use iOS-safe .m4a format: ${fileLabel}`);
+  }
+  if (bytes.byteLength <= 0 || bytes.byteLength > MAX_M4A_BYTES) {
+    throw new Error(
+      `M4A size ${bytes.byteLength} B exceeds ${MAX_M4A_BYTES} B limit: ${fileLabel}`,
+    );
+  }
+  if (bytes.byteLength < 12 || readAscii(bytes, 4, 8) !== 'ftyp') {
+    throw new Error(`Invalid MP4/M4A ftyp header in ${fileLabel}`);
+  }
+  if (!bytesContainAscii(bytes, 'mp4a')) {
+    throw new Error(`Missing mp4a AAC track atom in ${fileLabel}`);
+  }
+  return bytes.byteLength;
+}
+
+/**
+ * Validates that a Japanese string has zero `LL-CNT-705` syntax errors, zero bracketed `[kanji|kana]`
+ * typos, zero stray `|` characters, and zero unwrapped Kanji after stripping `{kanji|kana}` annotations.
+ */
+export function assertValidJaRubyText(text: string, contextLabel: string): void {
+  const parsed = parseJaRuby(text);
+  if (parsed.warnings.length > 0) {
+    const first = parsed.warnings[0];
+    throw new Error(
+      `[LL-CNT-705] Malformed {kanji|kana} syntax in ${contextLabel} (${first.reason} at ${first.index}): "${text}"`,
+    );
+  }
+  for (const seg of parsed.segments) {
+    if (seg.type === 'ruby') {
+      if (KANJI_RE.test(seg.rt)) {
+        throw new Error(`Reading part contains Kanji in ${contextLabel}: "${text}"`);
+      }
+      continue;
+    }
+    if (BRACKET_RUBY_TYPO_RE.test(seg.text)) {
+      throw new Error(
+        `Bracketed [kanji|kana] typo in ${contextLabel} (use {kanji|kana}): "${text}"`,
+      );
+    }
+    if (seg.text.includes('|')) {
+      throw new Error(`Stray '|' outside {kanji|kana} in ${contextLabel}: "${text}"`);
+    }
+    if (KANJI_RE.test(seg.text)) {
+      throw new Error(`Unwrapped Kanji in ${contextLabel}: "${text}"`);
+    }
+  }
+}
+
+/** Validates every Japanese string field in a `ScenarioPack` (`openingPrompt`, `warmupPhrases`, `templates`, `staticHints`, `objectiveChecklist`, `titleVi`). */
+export function validateJaScenarioStrings(scenario: ScenarioPack): void {
+  assertValidJaRubyText(scenario.titleVi, `${scenario.id}.titleVi`);
+  assertValidJaRubyText(scenario.aiPersona, `${scenario.id}.aiPersona`);
+  assertValidJaRubyText(scenario.openingPrompt, `${scenario.id}.openingPrompt`);
+  for (const [idx, obj] of scenario.objectiveChecklist.entries()) {
+    assertValidJaRubyText(obj, `${scenario.id}.objectiveChecklist[${idx}]`);
+  }
+  for (const [idx, item] of scenario.warmupPhrases.entries()) {
+    assertValidJaRubyText(item.phrase, `${scenario.id}.warmupPhrases[${idx}].phrase`);
+    assertValidJaRubyText(item.example, `${scenario.id}.warmupPhrases[${idx}].example`);
+    assertValidJaRubyText(item.meaningVi, `${scenario.id}.warmupPhrases[${idx}].meaningVi`);
+    if (item.phonetics) {
+      assertValidJaRubyText(item.phonetics, `${scenario.id}.warmupPhrases[${idx}].phonetics`);
+    }
+  }
+  for (const [idx, tpl] of scenario.templates.entries()) {
+    assertValidJaRubyText(tpl.pattern, `${scenario.id}.templates[${idx}].pattern`);
+    assertValidJaRubyText(tpl.hintVi, `${scenario.id}.templates[${idx}].hintVi`);
+    if (tpl.phonetics) {
+      assertValidJaRubyText(tpl.phonetics, `${scenario.id}.templates[${idx}].phonetics`);
+    }
+  }
+  for (const [idx, hint] of scenario.staticHints.entries()) {
+    assertValidJaRubyText(hint, `${scenario.id}.staticHints[${idx}]`);
+  }
+}
+
+/** Validates every Japanese string field in a `BJT` / JA `ExamPack`. */
+export function validateJaExamStrings(exam: ExamPack): void {
+  assertValidJaRubyText(exam.titleVi, `${exam.id}.titleVi`);
+  for (const q of exam.questions) {
+    assertValidJaRubyText(q.promptText, `${exam.id}.Q${q.qNum}.promptText`);
+    for (const [idx, bullet] of (q.cueCardBullets ?? []).entries()) {
+      assertValidJaRubyText(bullet, `${exam.id}.Q${q.qNum}.cueCardBullets[${idx}]`);
+    }
+    if (q.infoCard) {
+      assertValidJaRubyText(q.infoCard.title, `${exam.id}.Q${q.qNum}.infoCard.title`);
+      if (q.infoCard.subtitle) {
+        assertValidJaRubyText(q.infoCard.subtitle, `${exam.id}.Q${q.qNum}.infoCard.subtitle`);
+      }
+      for (const [idx, row] of q.infoCard.rows.entries()) {
+        if (row.time) {
+          assertValidJaRubyText(row.time, `${exam.id}.Q${q.qNum}.infoCard.rows[${idx}].time`);
+        }
+        assertValidJaRubyText(row.label, `${exam.id}.Q${q.qNum}.infoCard.rows[${idx}].label`);
+        if (row.note) {
+          assertValidJaRubyText(row.note, `${exam.id}.Q${q.qNum}.infoCard.rows[${idx}].note`);
+        }
+      }
+    }
+  }
+}
+
+/** Enforces `SPEC-SCORE-01` §3 density limits on a `ScenarioPack`. */
+export function validateScenarioDensity(scenario: ScenarioPack, fileLabel: string): void {
+  if (scenario.objectiveChecklist.length < 2 || scenario.objectiveChecklist.length > 3) {
+    throw new Error(
+      `Scenario ${scenario.id} (${fileLabel}) objectiveChecklist must have 2-3 items`,
+    );
+  }
+  if (scenario.warmupPhrases.length < 5 || scenario.warmupPhrases.length > 8) {
+    throw new Error(`Scenario ${scenario.id} (${fileLabel}) warmupPhrases must have 5-8 items`);
+  }
+  if (scenario.templates.length < 2 || scenario.templates.length > 4) {
+    throw new Error(`Scenario ${scenario.id} (${fileLabel}) templates must have 2-4 items`);
+  }
+  if (scenario.staticHints.length < 3) {
+    throw new Error(`Scenario ${scenario.id} (${fileLabel}) staticHints must have >= 3 items`);
+  }
+  for (const item of scenario.warmupPhrases) {
+    if (scenario.language === 'en') {
+      if (countWords(item.example) > 18) {
+        throw new Error(`Scenario ${scenario.id} example exceeds 18 words: "${item.example}"`);
+      }
+    } else {
+      const plain =
+        scenario.language === 'ja' ? stripJaRubyAnnotations(item.example) : item.example;
+      if (Array.from(plain).length > 28) {
+        throw new Error(`Scenario ${scenario.id} example exceeds 28 chars: "${item.example}"`);
+      }
+    }
+  }
+}
+
+/** Validates the entire `public/packs/` collection using `schemas.ts` and `JaRubyParser.ts` as single source of truth. */
+export function validatePackCollection(
+  input: PackCollectionValidationInput,
+): PackValidationSummary {
+  const manifest = PackManifestSchema.parse(input.manifestRaw);
+
+  if (manifest.scenarios.length !== EXPECTED_SCENARIO_PACK_COUNT) {
+    throw new Error(
+      `Manifest scenarios length must be ${EXPECTED_SCENARIO_PACK_COUNT}, got ${manifest.scenarios.length}`,
+    );
+  }
+  if (manifest.exams.length !== EXPECTED_EXAM_PACK_COUNT) {
+    throw new Error(
+      `Manifest exams length must be ${EXPECTED_EXAM_PACK_COUNT}, got ${manifest.exams.length}`,
+    );
+  }
+
+  const diskFileByPath = new Map<string, PackDiskFileInput>();
+  for (const file of input.diskFiles) {
+    diskFileByPath.set(file.assetPath, file);
+  }
+
+  const seenManifestScenarioIds = new Set<string>();
+  const seenScenarioFiles = new Set<string>();
+  const seenScenarioIds = new Set<string>();
+  const coveredLangTracks = new Set<string>();
+  const scenarioPacks = new Map<string, ScenarioPack[]>();
+  let scenarioCount = 0;
+
+  for (const entry of manifest.scenarios) {
+    if (seenManifestScenarioIds.has(entry.id)) {
+      throw new Error(`Duplicate manifest scenario entry id: ${entry.id}`);
+    }
+    seenManifestScenarioIds.add(entry.id);
+    if (seenScenarioFiles.has(entry.path)) {
+      throw new Error(`Duplicate manifest scenario path: ${entry.path}`);
+    }
+    seenScenarioFiles.add(entry.path);
+    coveredLangTracks.add(`${entry.language}:${entry.track}`);
+
+    const raw = input.scenariosByPath.get(entry.path);
+    if (raw === undefined) {
+      throw new Error(`Missing scenario JSON file: ${entry.path}`);
+    }
+    const items = ScenarioPackListSchema.parse(raw);
+
+    if (entry.count !== undefined && items.length !== entry.count) {
+      throw new Error(
+        `Manifest count mismatch for ${entry.id}: expected ${entry.count}, got ${items.length}`,
+      );
+    }
+
+    for (const scenario of items) {
+      if (scenario.language !== entry.language || scenario.track !== entry.track) {
+        throw new Error(
+          `Scenario ${scenario.id} metadata (${scenario.language}/${scenario.track}) mismatches manifest (${entry.language}/${entry.track})`,
+        );
+      }
+      if (seenScenarioIds.has(scenario.id)) {
+        throw new Error(`Duplicate scenario id: ${scenario.id}`);
+      }
+      seenScenarioIds.add(scenario.id);
+      validateScenarioDensity(scenario, entry.path);
+      if (scenario.language === 'ja') {
+        validateJaScenarioStrings(scenario);
+      }
+      scenarioCount += 1;
+    }
+
+    scenarioPacks.set(entry.id, items);
+  }
+
+  for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
+    for (const track of REQUIRED_SCENARIO_TRACKS) {
+      if (!coveredLangTracks.has(`${lang}:${track}`)) {
+        throw new Error(`Manifest missing required scenario pack coverage: ${lang}:${track}`);
+      }
+    }
+  }
+
+  const seenExamIds = new Set<string>();
+  const seenExamFiles = new Set<string>();
+  const coveredExamTypes = new Set<string>();
+  const examPacks = new Map<string, ExamPack>();
+  const referencedImages = new Set<string>();
+  const referencedAudio = new Set<string>();
+  let examQuestionCount = 0;
+
+  for (const entry of manifest.exams) {
+    if (seenExamIds.has(entry.id)) {
+      throw new Error(`Duplicate exam id: ${entry.id}`);
+    }
+    seenExamIds.add(entry.id);
+    if (seenExamFiles.has(entry.path)) {
+      throw new Error(`Duplicate exam path: ${entry.path}`);
+    }
+    seenExamFiles.add(entry.path);
+
+    const raw = input.examsByPath.get(entry.path);
+    if (raw === undefined) {
+      throw new Error(`Missing exam JSON file: ${entry.path}`);
+    }
+    const exam = ExamPackSchema.parse(raw);
+    if (
+      exam.id !== entry.id ||
+      exam.examType !== entry.examType ||
+      exam.language !== entry.language
+    ) {
+      throw new Error(`Exam ${exam.id} metadata mismatches manifest entry ${entry.id}`);
+    }
+    coveredExamTypes.add(exam.examType);
+    if (exam.language === 'ja') {
+      validateJaExamStrings(exam);
+    }
+
+    const seenQNums = new Set<number>();
+    for (const question of exam.questions) {
+      if (seenQNums.has(question.qNum)) {
+        throw new Error(`Exam ${exam.id} has duplicate qNum ${question.qNum}`);
+      }
+      seenQNums.add(question.qNum);
+
+      if (question.promptSource === 'static_audio' && !question.audioAssetPath) {
+        throw new Error(
+          `Exam ${exam.id} Q${question.qNum} uses promptSource=static_audio without audioAssetPath`,
+        );
+      }
+
+      if (question.imageAssetPath) {
+        const asset = diskFileByPath.get(question.imageAssetPath);
+        if (!asset || !asset.bytes) {
+          throw new Error(`Missing WebP asset: ${question.imageAssetPath}`);
+        }
+        validateWebpBytes(asset.bytes, question.imageAssetPath);
+        referencedImages.add(question.imageAssetPath);
+      }
+
+      if (question.audioAssetPath) {
+        const asset = diskFileByPath.get(question.audioAssetPath);
+        if (!asset || !asset.bytes) {
+          throw new Error(`Missing M4A asset: ${question.audioAssetPath}`);
+        }
+        validateM4aBytes(asset.bytes, question.audioAssetPath);
+        referencedAudio.add(question.audioAssetPath);
+      }
+
+      examQuestionCount += 1;
+    }
+
+    examPacks.set(exam.id, exam);
+  }
+
+  for (const examType of REQUIRED_EXAM_TYPES) {
+    if (!coveredExamTypes.has(examType)) {
+      throw new Error(`Manifest missing required examType coverage: ${examType}`);
+    }
+  }
+
+  let totalImageBytes = 0;
+  let totalAudioBytes = 0;
+
+  for (const file of input.diskFiles) {
+    const lower = file.assetPath.toLowerCase();
+    if (lower.endsWith('.ogg') || lower.endsWith('.opus')) {
+      throw new Error(`Forbidden Ogg/Opus audio file under public/packs/: ${file.assetPath}`);
+    }
+    if (file.assetPath.startsWith('/packs/scenarios/') && lower.endsWith('.json')) {
+      if (!seenScenarioFiles.has(file.assetPath)) {
+        throw new Error(`Unindexed scenario pack file: ${file.assetPath}`);
+      }
+    }
+    if (file.assetPath.startsWith('/packs/exams/') && lower.endsWith('.json')) {
+      if (!seenExamFiles.has(file.assetPath)) {
+        throw new Error(`Unindexed exam pack file: ${file.assetPath}`);
+      }
+    }
+    if (file.assetPath.startsWith('/packs/images/') && !lower.endsWith('.webp')) {
+      throw new Error(`Unsupported non-webp file in public/packs/images/: ${file.assetPath}`);
+    }
+    if (file.assetPath.startsWith('/packs/audio/') && !lower.endsWith('.m4a')) {
+      throw new Error(`Unsupported non-m4a file in public/packs/audio/: ${file.assetPath}`);
+    }
+
+    if (lower.endsWith('.webp')) {
+      if (!file.bytes) {
+        throw new Error(`Missing WebP bytes for ${file.assetPath}`);
+      }
+      if (!referencedImages.has(file.assetPath)) {
+        throw new Error(`Unreferenced WebP asset: ${file.assetPath}`);
+      }
+      totalImageBytes += validateWebpBytes(file.bytes, file.assetPath);
+    }
+
+    if (lower.endsWith('.m4a')) {
+      if (!file.bytes) {
+        throw new Error(`Missing M4A bytes for ${file.assetPath}`);
+      }
+      if (!referencedAudio.has(file.assetPath)) {
+        throw new Error(`Unreferenced M4A asset: ${file.assetPath}`);
+      }
+      totalAudioBytes += validateM4aBytes(file.bytes, file.assetPath);
+    }
+  }
+
+  if (totalImageBytes > MAX_TOTAL_IMAGE_BYTES) {
+    throw new Error(
+      `Total starter images size ${totalImageBytes} B exceeds ${MAX_TOTAL_IMAGE_BYTES} B limit`,
+    );
+  }
+
+  return {
+    manifest,
+    scenarioPacks,
+    examPacks,
+    scenarioCount,
+    examQuestionCount,
+    referencedImagesCount: referencedImages.size,
+    totalImageBytes,
+    referencedAudioCount: referencedAudio.size,
+    totalAudioBytes,
+  };
+}

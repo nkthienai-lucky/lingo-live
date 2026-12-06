@@ -1,212 +1,336 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import {
-  ExamPackSchema,
-  PackManifestSchema,
-  ScenarioPackSchema,
-} from '../../src/core/storage/schemas';
-import type { ScenarioPack } from '../../src/core/storage/types';
+  assertValidJaRubyText,
+  MAX_M4A_BYTES,
+  MAX_TOTAL_IMAGE_BYTES,
+  MAX_WEBP_BYTES,
+  MAX_WEBP_WIDTH_PX,
+  parseWebpDimensions,
+  validateM4aBytes,
+  validatePackCollection,
+  type PackDiskFileInput,
+} from '../../src/core/storage/packValidation';
+import { PackManifestSchema } from '../../src/core/storage/schemas';
+
+interface NodeFsDirent {
+  name: string;
+  isDirectory(): boolean;
+  isFile(): boolean;
+}
 
 interface NodeFsModule {
   existsSync(path: string): boolean;
+  readdirSync(path: string, options: { withFileTypes: true }): NodeFsDirent[];
   readFileSync(path: string): Uint8Array;
   readFileSync(path: string, encoding: 'utf8'): string;
   statSync(path: string): { size: number };
 }
 
 interface NodePathModule {
+  dirname(p: string): string;
+  join(...paths: string[]): string;
+  relative(from: string, to: string): string;
   resolve(...paths: string[]): string;
 }
 
+interface NodeUrlModule {
+  fileURLToPath(url: string): string;
+}
+
 interface NodeProcess {
-  cwd(): string;
   getBuiltinModule(name: 'node:fs'): NodeFsModule;
   getBuiltinModule(name: 'node:path'): NodePathModule;
+  getBuiltinModule(name: 'node:url'): NodeUrlModule;
 }
 
 const nodeProcess = (globalThis as unknown as { process: NodeProcess }).process;
 const fs = nodeProcess.getBuiltinModule('node:fs');
 const path = nodeProcess.getBuiltinModule('node:path');
+const url = nodeProcess.getBuiltinModule('node:url');
 
-const REPO_ROOT = nodeProcess.cwd();
+const TEST_DIR = path.dirname(url.fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(TEST_DIR, '../..');
 const PUBLIC_DIR = path.resolve(REPO_ROOT, 'public');
-const MANIFEST_PATH = path.resolve(PUBLIC_DIR, 'packs/manifest.json');
-
-const MAX_WEBP_BYTES = 51_200;
-const MAX_TOTAL_STARTER_IMAGES_BYTES = 307_200;
-const MAX_WEBP_WIDTH_PX = 720;
+const PACKS_DIR = path.resolve(PUBLIC_DIR, 'packs');
+const MANIFEST_PATH = path.resolve(PACKS_DIR, 'manifest.json');
 
 function resolvePublicAsset(assetPath: string): string {
   const normalized = assetPath.startsWith('/') ? assetPath.slice(1) : `packs/${assetPath}`;
   return path.resolve(PUBLIC_DIR, normalized);
 }
 
-function countWords(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
-function readAscii(bytes: Uint8Array, start: number, end: number): string {
-  return new TextDecoder('ascii').decode(bytes.subarray(start, end));
-}
-
-function readWebpDimensions(bytes: Uint8Array): { width: number; height: number } {
-  expect(readAscii(bytes, 0, 4)).toBe('RIFF');
-  expect(readAscii(bytes, 8, 12)).toBe('WEBP');
-
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const chunkType = readAscii(bytes, 12, 16);
-  if (chunkType === 'VP8X') {
-    const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
-    const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
-    return { width, height };
+function walkFilesRecursive(dir: string): string[] {
+  if (!fs.existsSync(dir)) {
+    return [];
   }
-  if (chunkType === 'VP8L') {
-    const bits = view.getUint32(21, true);
-    const width = (bits & 0x3fff) + 1;
-    const height = ((bits >> 14) & 0x3fff) + 1;
-    return { width, height };
-  }
-  if (chunkType === 'VP8 ') {
-    const width = view.getUint16(26, true) & 0x3fff;
-    const height = view.getUint16(28, true) & 0x3fff;
-    return { width, height };
-  }
-  throw new Error(`Unsupported WebP chunk type: ${chunkType}`);
-}
-
-describe('starter public/packs content', () => {
-  it('validates manifest.json, all 8 EN/ZH scenarios, and content density rules', () => {
-    expect(fs.existsSync(MANIFEST_PATH)).toBe(true);
-    const manifestJson = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
-    const manifest = PackManifestSchema.parse(manifestJson);
-
-    expect(manifest.scenarios).toHaveLength(4);
-    expect(manifest.exams).toHaveLength(1);
-
-    const scenarioIds = new Set<string>();
-    let totalScenarios = 0;
-
-    for (const entry of manifest.scenarios) {
-      const filePath = resolvePublicAsset(entry.path);
-      expect(fs.existsSync(filePath)).toBe(true);
-
-      const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      const scenarios: ScenarioPack[] = z.array(ScenarioPackSchema).min(2).parse(raw);
-
-      if (entry.count !== undefined) {
-        expect(scenarios).toHaveLength(entry.count);
-      }
-
-      for (const scenario of scenarios) {
-        expect(scenario.language).toBe(entry.language);
-        expect(scenario.track).toBe(entry.track);
-        expect(scenarioIds.has(scenario.id)).toBe(false);
-        scenarioIds.add(scenario.id);
-        totalScenarios += 1;
-
-        expect(scenario.objectiveChecklist.length).toBeGreaterThanOrEqual(2);
-        expect(scenario.objectiveChecklist.length).toBeLessThanOrEqual(3);
-        expect(scenario.warmupPhrases.length).toBeGreaterThanOrEqual(5);
-        expect(scenario.warmupPhrases.length).toBeLessThanOrEqual(8);
-        expect(scenario.templates.length).toBeGreaterThanOrEqual(2);
-        expect(scenario.templates.length).toBeLessThanOrEqual(4);
-        expect(scenario.staticHints.length).toBeGreaterThanOrEqual(3);
-
-        for (const phrase of scenario.warmupPhrases) {
-          if (scenario.language === 'en') {
-            expect(countWords(phrase.example)).toBeLessThanOrEqual(18);
-          } else {
-            expect(Array.from(phrase.example).length).toBeLessThanOrEqual(28);
-          }
-        }
-      }
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFilesRecursive(full));
+    } else if (entry.isFile()) {
+      results.push(full);
     }
+  }
+  return results;
+}
 
-    expect(totalScenarios).toBe(8);
+function loadPackInputsFromDisk() {
+  const manifestRaw: unknown = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  const manifest = PackManifestSchema.parse(manifestRaw);
+
+  const scenariosByPath = new Map<string, unknown>();
+  for (const entry of manifest.scenarios) {
+    const absPath = resolvePublicAsset(entry.path);
+    if (fs.existsSync(absPath)) {
+      scenariosByPath.set(entry.path, JSON.parse(fs.readFileSync(absPath, 'utf8')));
+    }
+  }
+
+  const examsByPath = new Map<string, unknown>();
+  for (const entry of manifest.exams) {
+    const absPath = resolvePublicAsset(entry.path);
+    if (fs.existsSync(absPath)) {
+      examsByPath.set(entry.path, JSON.parse(fs.readFileSync(absPath, 'utf8')));
+    }
+  }
+
+  const diskFiles: PackDiskFileInput[] = walkFilesRecursive(PACKS_DIR).map((absPath) => {
+    const relPosix = path.relative(PUBLIC_DIR, absPath).replace(/\\/g, '/');
+    const assetPath = `/${relPosix}`;
+    const size = fs.statSync(absPath).size;
+    const lower = assetPath.toLowerCase();
+    const bytes =
+      lower.endsWith('.webp') || lower.endsWith('.m4a')
+        ? new Uint8Array(fs.readFileSync(absPath))
+        : undefined;
+    return { assetPath, size, bytes };
   });
 
-  it('validates TOEIC Speaking Q1-Q11 exam pack, exact timings, infoCard rows, and .webp assets <= 50KB', () => {
-    const manifest = PackManifestSchema.parse(JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')));
-    const toeicEntry = manifest.exams.find((e) => e.id === 'toeic-speaking-01');
-    expect(toeicEntry).toBeDefined();
+  return { manifestRaw, scenariosByPath, examsByPath, diskFiles };
+}
 
-    const examPath = resolvePublicAsset(toeicEntry!.path);
-    expect(fs.existsSync(examPath)).toBe(true);
+describe('M2 public/packs content & asset budgets', () => {
+  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 7 exams, JA ruby, media caps)', () => {
+    expect(fs.existsSync(MANIFEST_PATH)).toBe(true);
+    const inputs = loadPackInputsFromDisk();
+    const summary = validatePackCollection(inputs);
 
-    const exam = ExamPackSchema.parse(JSON.parse(fs.readFileSync(examPath, 'utf8')));
-    expect(exam.examType).toBe('toeic_speaking');
-    expect(exam.language).toBe('en');
-    expect(exam.questions).toHaveLength(11);
-    expect(exam.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(summary.manifest.scenarios).toHaveLength(12);
+    expect(summary.manifest.exams).toHaveLength(7);
+    expect(summary.scenarioCount).toBeGreaterThanOrEqual(24);
+    expect(summary.examQuestionCount).toBe(46);
+    expect(summary.referencedImagesCount).toBe(3);
+    expect(summary.totalImageBytes).toBeLessThanOrEqual(MAX_TOTAL_IMAGE_BYTES);
+    expect(summary.referencedAudioCount).toBe(3);
+  });
 
-    // Q1-Q2: Read a text aloud (45s prep + scratchpad, 45s speak)
-    for (const q of exam.questions.slice(0, 2)) {
+  it('validates exact timings, turnControlMode, hasScratchpad, and infoCard across all 7 exam packs', () => {
+    const { examPacks } = validatePackCollection(loadPackInputsFromDisk());
+
+    // 1. TOEIC Speaking Q1-Q11
+    const toeic = examPacks.get('toeic-speaking-01')!;
+    expect(toeic.questions).toHaveLength(11);
+    expect(toeic.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    for (const q of toeic.questions.slice(0, 2)) {
       expect(q.partId).toBe('read_aloud');
       expect(q.turnControlMode).toBe('locked_timer');
       expect(q.prepSeconds).toBe(45);
       expect(q.speakSeconds).toBe(45);
       expect(q.hasScratchpad).toBe(true);
     }
-
-    // Q3-Q4: Describe a picture (45s prep + scratchpad, 30s speak, valid .webp <= 50KB & <= 720px)
-    let totalImageBytes = 0;
-    for (const q of exam.questions.slice(2, 4)) {
+    for (const q of toeic.questions.slice(2, 4)) {
       expect(q.partId).toBe('picture');
       expect(q.turnControlMode).toBe('locked_timer');
       expect(q.prepSeconds).toBe(45);
       expect(q.speakSeconds).toBe(30);
       expect(q.hasScratchpad).toBe(true);
       expect(q.imageAssetPath).toMatch(/^\/packs\/images\/toeic-q[34]\.webp$/);
+    }
+    const [tq8, tq9, tq10] = toeic.questions.slice(7, 10);
+    expect(tq8.infoReadingSeconds).toBe(45);
+    expect(tq8.sharedPrepSeconds).toBe(45);
+    expect(tq9.sharedPrepGroupId).toBe('q8-q10');
+    expect(tq10.infoCard?.rows.length).toBeGreaterThanOrEqual(4);
 
-      const imagePath = resolvePublicAsset(q.imageAssetPath!);
-      expect(fs.existsSync(imagePath)).toBe(true);
-      const imageStat = fs.statSync(imagePath);
-      expect(imageStat.size).toBeGreaterThan(0);
-      expect(imageStat.size).toBeLessThanOrEqual(MAX_WEBP_BYTES);
-      totalImageBytes += imageStat.size;
+    // 2. IELTS Speaking Parts 1-3
+    const ielts = examPacks.get('ielts-speaking-01')!;
+    const p1 = ielts.questions.filter((q) => q.partId === 'part1');
+    const p2 = ielts.questions.filter((q) => q.partId === 'part2');
+    const p3 = ielts.questions.filter((q) => q.partId === 'part3');
+    expect(p1).toHaveLength(4);
+    expect(p2).toHaveLength(1);
+    expect(p3).toHaveLength(3);
+    for (const q of p1) {
+      expect(q.turnControlMode).toBe('flexible_ptt');
+      expect(q.prepSeconds).toBe(0);
+      expect(q.speakSeconds).toBe(45);
+      expect(q.hasScratchpad).toBe(false);
+    }
+    expect(p2[0].turnControlMode).toBe('locked_timer');
+    expect(p2[0].prepSeconds).toBe(60);
+    expect(p2[0].speakSeconds).toBe(120);
+    expect(p2[0].hasScratchpad).toBe(true);
+    expect(p2[0].cueCardBullets?.length).toBe(4);
+    for (const q of p3) {
+      expect(q.turnControlMode).toBe('flexible_ptt');
+      expect(q.prepSeconds).toBe(0);
+      expect(q.speakSeconds).toBe(60);
+      expect(q.hasScratchpad).toBe(false);
+    }
 
-      const dims = readWebpDimensions(fs.readFileSync(imagePath));
-      expect(dims.width).toBeGreaterThan(0);
+    // 3. HSKK Basic
+    const hskkBasic = examPacks.get('hskk-basic-01')!;
+    expect(hskkBasic.questions).toHaveLength(6);
+    expect(hskkBasic.questions[0]).toMatchObject({
+      qNum: 1,
+      partId: 'repeat',
+      turnControlMode: 'locked_timer',
+      promptSource: 'static_audio',
+      audioAssetPath: '/packs/audio/hskk-basic-q1.m4a',
+      prepSeconds: 0,
+      speakSeconds: 10,
+      hasScratchpad: false,
+    });
+    expect(hskkBasic.questions[2]).toMatchObject({
+      partId: 'quick_answer',
+      prepSeconds: 0,
+      speakSeconds: 10,
+      hasScratchpad: false,
+    });
+    expect(hskkBasic.questions[4]).toMatchObject({
+      partId: 'open_question',
+      prepSeconds: 30,
+      speakSeconds: 90,
+      hasScratchpad: true,
+    });
+
+    // 4. HSKK Intermediate
+    const hskkInter = examPacks.get('hskk-inter-01')!;
+    expect(hskkInter.questions).toHaveLength(6);
+    expect(hskkInter.questions[0]).toMatchObject({
+      qNum: 1,
+      partId: 'repeat',
+      turnControlMode: 'locked_timer',
+      promptSource: 'static_audio',
+      audioAssetPath: '/packs/audio/hskk-inter-q1.m4a',
+      prepSeconds: 0,
+      speakSeconds: 10,
+      hasScratchpad: false,
+    });
+    expect(hskkInter.questions[2]).toMatchObject({
+      qNum: 3,
+      partId: 'picture',
+      turnControlMode: 'locked_timer',
+      prepSeconds: 45,
+      speakSeconds: 60,
+      hasScratchpad: true,
+      imageAssetPath: '/packs/images/hskk-picture-01.webp',
+    });
+    expect(hskkInter.questions[4]).toMatchObject({
+      partId: 'open_question',
+      prepSeconds: 45,
+      speakSeconds: 120,
+      hasScratchpad: true,
+    });
+
+    // 5. HSKK Advanced
+    const hskkAdv = examPacks.get('hskk-adv-01')!;
+    expect(hskkAdv.questions).toHaveLength(5);
+    expect(hskkAdv.questions[0]).toMatchObject({
+      qNum: 1,
+      partId: 'repeat_passage',
+      turnControlMode: 'locked_timer',
+      promptSource: 'static_audio',
+      audioAssetPath: '/packs/audio/hskk-adv-q1.m4a',
+      prepSeconds: 0,
+      speakSeconds: 35,
+      hasScratchpad: false,
+    });
+    expect(hskkAdv.questions[2]).toMatchObject({
+      qNum: 3,
+      partId: 'read_aloud',
+      turnControlMode: 'locked_timer',
+      prepSeconds: 45,
+      speakSeconds: 60,
+      hasScratchpad: true,
+    });
+    expect(hskkAdv.questions[3]).toMatchObject({
+      partId: 'open_question',
+      prepSeconds: 45,
+      speakSeconds: 120,
+      hasScratchpad: true,
+    });
+
+    // 6. TOPIK Speaking Q1-Q6
+    const topik = examPacks.get('topik-speaking-01')!;
+    expect(topik.questions).toHaveLength(6);
+    expect(topik.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(topik.questions.map((q) => [q.prepSeconds, q.speakSeconds, q.hasScratchpad])).toEqual([
+      [20, 30, false],
+      [30, 40, true],
+      [30, 50, true],
+      [40, 60, true],
+      [50, 70, true],
+      [70, 80, true],
+    ]);
+    for (const q of topik.questions) {
+      expect(q.turnControlMode).toBe('locked_timer');
+    }
+    expect(topik.questions[1].imageAssetPath).toBe('/packs/images/toeic-q3.webp');
+    expect(topik.questions[3].infoCard?.rows.length).toBe(4);
+
+    // 7. BJT Business Japanese Q1-Q4
+    const bjt = examPacks.get('bjt-01')!;
+    expect(bjt.questions).toHaveLength(4);
+    expect(bjt.questions.map((q) => [q.prepSeconds, q.speakSeconds, q.hasScratchpad])).toEqual([
+      [15, 30, false],
+      [30, 45, true],
+      [45, 60, true],
+      [45, 90, true],
+    ]);
+    for (const q of bjt.questions) {
+      expect(q.turnControlMode).toBe('locked_timer');
+    }
+    expect(bjt.questions[1].infoCard?.rows.length).toBe(3);
+  });
+
+  it('enforces .m4a ftyp+mp4a headers, .webp <= 720px, and rejects JA ruby blind spots & Ogg files', () => {
+    const { diskFiles } = loadPackInputsFromDisk();
+    const audioFiles = diskFiles.filter((f) => f.assetPath.startsWith('/packs/audio/'));
+    expect(audioFiles.map((f) => f.assetPath).sort()).toEqual([
+      '/packs/audio/hskk-adv-q1.m4a',
+      '/packs/audio/hskk-basic-q1.m4a',
+      '/packs/audio/hskk-inter-q1.m4a',
+    ]);
+    for (const audio of audioFiles) {
+      expect(audio.size).toBeLessThanOrEqual(MAX_M4A_BYTES);
+      expect(validateM4aBytes(audio.bytes!, audio.assetPath)).toBe(audio.size);
+    }
+
+    const imageFiles = diskFiles.filter((f) => f.assetPath.endsWith('.webp'));
+    expect(imageFiles.length).toBe(3);
+    for (const image of imageFiles) {
+      expect(image.size).toBeLessThanOrEqual(MAX_WEBP_BYTES);
+      const dims = parseWebpDimensions(image.bytes!, image.assetPath);
       expect(dims.width).toBeLessThanOrEqual(MAX_WEBP_WIDTH_PX);
       expect(dims.height).toBeGreaterThan(0);
     }
-    expect(totalImageBytes).toBeLessThanOrEqual(MAX_TOTAL_STARTER_IMAGES_BYTES);
 
-    // Q5-Q7: Respond to questions (3s prep, Q5-6: 15s, Q7: 30s)
-    const [q5, q6, q7] = exam.questions.slice(4, 7);
-    for (const q of [q5, q6, q7]) {
-      expect(q.partId).toBe('questions');
-      expect(q.turnControlMode).toBe('locked_timer');
-      expect(q.prepSeconds).toBe(3);
-      expect(q.hasScratchpad).toBe(false);
-    }
-    expect(q5.speakSeconds).toBe(15);
-    expect(q6.speakSeconds).toBe(15);
-    expect(q7.speakSeconds).toBe(30);
+    // Negative checks on shared validator guards
+    expect(() => assertValidJaRubyText('[駅|えき]へ行く', 'test')).toThrow(/Bracketed/);
+    expect(() => assertValidJaRubyText('結論ファースト', 'test')).toThrow(/Unwrapped Kanji/);
+    expect(() => assertValidJaRubyText('{broken}', 'test')).toThrow(/LL-CNT-705/);
 
-    // Q8-Q10: Respond using info provided (Q8 has infoReadingSeconds: 45, sharedPrepGroupId, prepSeconds: 3, infoCard.rows)
-    const [q8, q9, q10] = exam.questions.slice(7, 10);
-    expect(q8.infoReadingSeconds).toBe(45);
-    expect(q8.sharedPrepSeconds).toBe(45);
-    expect(q8.hasScratchpad).toBe(true);
-    for (const q of [q8, q9, q10]) {
-      expect(q.partId).toBe('info');
-      expect(q.turnControlMode).toBe('locked_timer');
-      expect(q.sharedPrepGroupId).toBe('q8-q10');
-      expect(q.prepSeconds).toBe(3);
-      expect(q.infoCard).toBeDefined();
-      expect(q.infoCard!.rows.length).toBeGreaterThanOrEqual(4);
-    }
-    expect(q8.speakSeconds).toBe(15);
-    expect(q9.speakSeconds).toBe(15);
-    expect(q10.speakSeconds).toBe(30);
+    const badM4a = new Uint8Array([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+    expect(() => validateM4aBytes(badM4a, '/packs/audio/fake.m4a')).toThrow(/mp4a/);
 
-    // Q11: Express an opinion (45s prep + scratchpad, 60s speak)
-    const q11 = exam.questions[10];
-    expect(q11.partId).toBe('opinion');
-    expect(q11.turnControlMode).toBe('locked_timer');
-    expect(q11.prepSeconds).toBe(45);
-    expect(q11.speakSeconds).toBe(60);
-    expect(q11.hasScratchpad).toBe(true);
+    const inputs = loadPackInputsFromDisk();
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        diskFiles: [...inputs.diskFiles, { assetPath: '/packs/audio/legacy.ogg', size: 100 }],
+      }),
+    ).toThrow(/Forbidden Ogg\/Opus/);
   });
 });

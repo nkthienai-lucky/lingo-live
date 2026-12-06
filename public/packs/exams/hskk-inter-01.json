@@ -1,0 +1,71 @@
+{
+  "id": "hskk-inter-01",
+  "examType": "hskk_inter",
+  "language": "zh",
+  "titleVi": "Đề thi thử HSKK Trung cấp 01 (Nhắc lại, Mô tả tranh & Trình bày)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "static_audio",
+      "audioAssetPath": "/packs/audio/hskk-inter-q1.m4a",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "学习一门新语言需要每天坚持练习，这样才能慢慢提高口语水平。"
+    },
+    {
+      "qNum": 2,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "虽然工作很忙，但是周末跟朋友一起喝茶聊天能让人放松很多。"
+    },
+    {
+      "qNum": 3,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/hskk-picture-01.webp",
+      "promptText": "请结合图片内容，用汉语描述画面里的人物、环境以及他们正在做的事情。"
+    },
+    {
+      "qNum": 4,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/toeic-q3.webp",
+      "promptText": "请结合第二张图片内容，描述场景、人物动作和可能的对话背景。"
+    },
+    {
+      "qNum": 5,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "很多人喜欢在安静的图书馆学习，也有人喜欢去咖啡馆学习。你更喜欢哪种环境？请说明理由。"
+    },
+    {
+      "qNum": 6,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "如果有一周的假期，你最想去哪里旅行？请谈谈你的计划和期待。"
+    }
+  ]
+}

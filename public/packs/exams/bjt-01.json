@@ -1,0 +1,69 @@
+{
+  "id": "bjt-01",
+  "examType": "bjt",
+  "language": "ja",
+  "titleVi": "Đề thi thử BJT Business Japanese 01 (4 tác vụ công sở chuẩn Keigo)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "greeting_response",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 15,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "{取引先|とりひきさき}の{鈴木様|すずきさま}が{受付|うけつけ}にお{越|こ}しになりました。{担当者|たんとうしゃ}の{佐藤|さとう}が{別|べつ}の{会議|かいぎ}で10{分|ぷん}ほど{遅|おく}れるため、{応接室|おうせつしつ}へご{案内|あんない}しつつ{丁寧|ていねい}にお{待|ま}ちいただくようお{伝|つた}えください。"
+    },
+    {
+      "qNum": 2,
+      "partId": "schedule_info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 45,
+      "hasScratchpad": true,
+      "promptText": "{下記|かき}の{会議|かいぎ}スケジュールを{確認|かくにん}し、{取引先|とりひきさき}の{担当者|たんとうしゃ}に{午後|ごご}の{予定|よてい}と{場所|ばしょ}を{敬語|けいご}でわかりやすくご{案内|あんない}してください。",
+      "infoCard": {
+        "title": "{新規|しんき}システム{導入|どうにゅう}{打合|うちあ}わせ",
+        "subtitle": "10{月|がつ}18{日|にち}・{東京本社|とうきょうほんしゃ} 5{階|かい}",
+        "rows": [
+          {
+            "time": "13:30 – 14:15",
+            "label": "{要件|ようけん}{確認|かくにん}ミーティング",
+            "note": "{第|だい}1{会議室|かいぎしつ}・{開発|かいはつ}{部|ぶ}{田中|たなか}"
+          },
+          {
+            "time": "14:30 – 15:30",
+            "label": "{セキュリティ|せきゅりてぃ}{監査|かんさ}{説明|せつめい}",
+            "note": "{第|だい}2{会議室|かいぎしつ}・{情シス|じょうしす}{木村|きむら}"
+          },
+          {
+            "time": "15:45 – 16:30",
+            "label": "{契約|けいやく}{条件|じょうけん}の{最終|さいしゅう}{調整|ちょうせい}",
+            "note": "{応接室|おうせつしつ}A・{営業|えいぎょう}{部長|ぶちょう}{佐藤|さとう}"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 3,
+      "partId": "apology_proposal",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "{納品|のうひん}する{製品|せいひん}の{一部|いちぶ}に{検査|けんさ}{工程|こうてい}の{遅|おく}れが{生|しょう}じ、{予定|よてい}していた{木曜日|もくようび}の{納品|のうひん}が{2日|ふつか}{遅|おく}れる{見込|みこ}みです。{顧客|こきゃく}へのお{詫|わ}びと、{先行|せんこう}{納品|のうひん}の{代替案|だいたいあん}を{適切|てきせつ}な{敬語|けいご}で{説明|せつめい}してください。"
+    },
+    {
+      "qNum": 4,
+      "partId": "business_opinion",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 90,
+      "hasScratchpad": true,
+      "promptText": "{社内|しゃない}の{会議|かいぎ}で、{海外|かいがい}{拠点|きょてん}との{週次|しゅうじ}ミーティングを「{音声|おんせい}チャット{中心|ちゅうしん}」にするか「{文書|ぶんしょ}レポート{中心|ちゅうしん}」にするか{議論|ぎろん}しています。どちらが{業務|ぎょうむ}{効率|こうりつ}を{高|たか}めるか、{結論|けつろん}と{理由|りゆう}を{論理的|ろんりてき}に{述|の}べてください。"
+    }
+  ]
+}

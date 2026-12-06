@@ -4,9 +4,11 @@ import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
+import { isRubyAstLanguage } from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
+import { RubyText } from './RubyText';
 
-type LanguageFilter = 'all' | 'en' | 'zh';
+type LanguageFilter = string;
 type StatusFilter = 'all' | 'open' | 'resolved';
 
 /**
@@ -16,8 +18,13 @@ type StatusFilter = 'all' | 'open' | 'resolved';
  */
 export function MistakeBankPanel() {
   const mistakes = useAppStore((s) => s.mistakes);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
   const deleteMistake = useAppStore((s) => s.deleteMistake);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+
+  void customLanguageProfiles.length;
+  const languageProfiles = languageRegistry.listProfiles();
 
   const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -92,8 +99,11 @@ export function MistakeBankPanel() {
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
             >
               <option value="all">{t('components.mistakeBankPanel.languageAll')}</option>
-              <option value="en">EN</option>
-              <option value="zh">ZH</option>
+              {languageProfiles.map((profile) => (
+                <option key={profile.code} value={profile.code}>
+                  {profile.code.toUpperCase()}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -112,7 +122,7 @@ export function MistakeBankPanel() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(value)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                  className={`min-h-11 rounded-md px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                     active
                       ? 'bg-[var(--bg-surface)] text-[var(--state-ai-speaking)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -140,7 +150,7 @@ export function MistakeBankPanel() {
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             {t('components.mistakeBankPanel.emptyCta')}
           </button>
@@ -155,6 +165,7 @@ export function MistakeBankPanel() {
             const categoryLabel = getMistakeCategoryLabel(mistake.category);
             const isConfirming = confirmDeleteId === mistake.id;
             const isResolved = mistake.status === 'resolved';
+            const isRubyAst = isRubyAstLanguage(languageRegistry, mistake.language);
 
             return (
               <li
@@ -202,7 +213,7 @@ export function MistakeBankPanel() {
                         setDeleteError(null);
                         setConfirmDeleteId(mistake.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
@@ -211,14 +222,20 @@ export function MistakeBankPanel() {
                 </div>
 
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {mistake.patternSummary}
+                  {isRubyAst ? <RubyText text={mistake.patternSummary} /> : mistake.patternSummary}
                 </h3>
 
                 <p lang={mistake.language} className="text-sm text-[var(--text-secondary)]">
-                  <span className="text-[var(--state-recording)]">{mistake.userUtterance}</span>
+                  <span className="text-[var(--state-recording)]">
+                    {isRubyAst ? <RubyText text={mistake.userUtterance} /> : mistake.userUtterance}
+                  </span>
                   {' → '}
                   <span className="font-medium text-[var(--state-success)]">
-                    {mistake.correctedUtterance}
+                    {isRubyAst ? (
+                      <RubyText text={mistake.correctedUtterance} />
+                    ) : (
+                      mistake.correctedUtterance
+                    )}
                   </span>
                 </p>
 
@@ -240,7 +257,7 @@ export function MistakeBankPanel() {
                         onClick={() => {
                           void handleConfirmDelete(mistake.id);
                         }}
-                        className="rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.confirmDeleteBtn')}
                       </button>
@@ -252,7 +269,7 @@ export function MistakeBankPanel() {
                           setDeleteError(null);
                           setConfirmDeleteId(null);
                         }}
-                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.cancelDeleteBtn')}
                       </button>

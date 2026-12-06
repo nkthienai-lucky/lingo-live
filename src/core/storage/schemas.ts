@@ -5,15 +5,15 @@ import { createAppError, type LingoErrorCode } from '../errors/AppError';
 z.config({ jitless: true });
 
 export const PACK_PATH_RE = /^\/packs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
-const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const BUILTIN_LANGUAGE_CODES = new Set(['en', 'zh', 'ja', 'ko']);
 
-/** Validates that a pack or asset path starts with `/packs/` and contains no traversal segments. */
+/** Validates that a pack or asset path starts with `/packs/` and contains no traversal segments or whitespace. */
 export function isSafePackAssetPath(rawPath: string): boolean {
-  const normalized = rawPath.trim();
-  if (!PACK_PATH_RE.test(normalized)) {
+  if (!PACK_PATH_RE.test(rawPath)) {
     return false;
   }
-  const segments = normalized.split('/');
+  const segments = rawPath.split('/');
   return !segments.some((segment) => segment === '.' || segment === '..');
 }
 
@@ -157,14 +157,20 @@ export const ExamTypeSchema = z.enum([
 
 export const WarmupPhraseSchema = z.object({
   phrase: z.string().min(1),
-  phonetics: z.string().optional(),
+  phonetics: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   meaningVi: z.string().min(1),
   example: z.string().min(1),
 });
 
 export const GuidedTemplateSchema = z.object({
   pattern: z.string().min(1),
-  phonetics: z.string().optional(),
+  phonetics: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   hintVi: z.string().min(1),
 });
 
@@ -225,7 +231,14 @@ export const ExamPackSchema: z.ZodType<ExamPack> = z.object({
 
 /** Zod runtime schema validating `LanguageProfile` metadata. */
 export const LanguageProfileSchema: z.ZodType<LanguageProfile> = z.object({
-  code: z.string().min(1),
+  code: z
+    .string()
+    .min(1)
+    .refine(
+      (val) => val === val.trim() && !/\s/.test(val),
+      'Language code must not contain whitespace',
+    )
+    .refine((val) => !FORBIDDEN_RECORD_KEYS.has(val), 'Forbidden prototype key'),
   nameVi: z.string().min(1),
   bcp47: z.string().min(1),
   speedUnit: z.enum(['wpm', 'spm', 'cpm']),
@@ -234,6 +247,12 @@ export const LanguageProfileSchema: z.ZodType<LanguageProfile> = z.object({
   bandOptions: z.array(z.string().min(1)).min(1),
   availableTracks: z.array(TrackIdSchema).min(1),
 });
+
+/** Zod runtime schema validating custom `LanguageProfile` entries (rejects built-in & prototype codes). */
+export const CustomLanguageProfileSchema: z.ZodType<LanguageProfile> = LanguageProfileSchema.refine(
+  (profile) => !BUILTIN_LANGUAGE_CODES.has(profile.code.toLowerCase()),
+  'Custom language code cannot overwrite built-in languages',
+);
 
 /** Zod runtime schema validating `public/packs/manifest.json`. */
 export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
@@ -312,6 +331,7 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
       updatedAt: z.number(),
     }),
   ).optional(),
+  customLanguageProfiles: z.array(CustomLanguageProfileSchema).optional(),
   updatedAt: z.number(),
 });
 
@@ -351,6 +371,14 @@ export const EvaluationResultSchema = z.object({
     .nullish()
     .transform((v) => v ?? undefined),
   partialSampleWarning: z.boolean().optional(),
+  inappropriateBanmal: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  honorificPenaltyApplied: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
   upgradeLadder: z.array(
     z.object({
       userSaid: z.string(),

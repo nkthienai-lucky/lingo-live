@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { AiTurnAudioCache } from '../core/audio/AiTurnAudioCache';
+import {
+  AiTurnAudioCache,
+  MAX_CACHE_BYTES,
+  SHADOWING_MAX_CACHE_BYTES,
+} from '../core/audio/AiTurnAudioCache';
 import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
@@ -10,6 +14,7 @@ import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
+import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
 import type {
   ExamPack,
   MistakeEntry,
@@ -24,9 +29,12 @@ import {
   buildInitialExamSetup,
   clearExamTimer,
   clearReadingWatchdog,
+  closeExamActivity,
+  completeFlexibleExamTurn as runCompleteFlexibleExamTurn,
   enterExamSpeakPhase,
   getExamScratchpadKey,
   isExamMicLocked,
+  isFlexibleExamSpeakActive,
   readExamScratchpad,
 } from './examRunner';
 import {
@@ -35,9 +43,19 @@ import {
   scheduleDrainTransition,
 } from './liveEventHandler';
 import {
+  abortPlacementCapture,
+  appendPlacementTurn,
+  createInitialPlacementState,
+  executePlacementEvaluation,
+  startPlacementCaptureOps,
+  stopPlacementCaptureOps,
+} from './placementRunner';
+import {
   buildBaseSessionRecord,
+  buildShadowingTurns,
   generateSessionId,
   hasValidUserContent,
+  readBlobBytes,
   resolveExamFromApp,
   resolveIsPartialExam,
   resolveScenarioFromApp,
@@ -57,14 +75,25 @@ import {
   transitionSessionState,
 } from './sessionStateOps';
 import {
+  playShadowingSample,
+  resolveRestoredShadowingPhase,
+  selectShadowingSentenceOps,
+  sendShadowingSentencePrompt,
+  stopShadowingPlaybackOps,
+} from './shadowingRunner';
+import {
   buildInitialSessionState,
   type DiagnosticEvent,
   type ExamRuntimeState,
+  type PlacementRuntimeState,
+  type PlacementTurnSubmission,
   type ReadySubState,
   type SessionRuntime,
   type SessionRuntimeDeps,
   type SessionState,
   type SessionStoreState,
+  type ShadowingPhase,
+  type ShadowingTurnEntry,
   type StartSessionParams,
   type StoreGet,
   type StoreSet,
@@ -73,9 +102,13 @@ import {
 export type {
   DiagnosticEvent,
   ExamRuntimeState,
+  PlacementRuntimeState,
+  PlacementTurnSubmission,
   ReadySubState,
   SessionState,
   SessionStoreState,
+  ShadowingPhase,
+  ShadowingTurnEntry,
   StartSessionParams,
 };
 export { getExamScratchpadKey, readExamScratchpad };
@@ -89,6 +122,7 @@ interface LastRetryContext {
 }
 
 let activeRuntimeSeq = 0;
+let placementRequestSeq = 0;
 let runtime: SessionRuntime | null = null;
 let lastRetryContext: LastRetryContext | null = null;
 
@@ -99,6 +133,74 @@ function clearRuntime(target: SessionRuntime | null, stopAudio = true): void {
   teardownRuntime(target, stopAudio);
   if (runtime === target) {
     runtime = null;
+  }
+}
+
+const CANCELLED_PLACEMENT_OUTCOME = {
+  recommendedLevel: 'A0' as const,
+  recommendedTrack: 'beginner' as const,
+  recommendedBand: 'A0',
+  rationaleVi: '',
+  usedRestCall: false,
+};
+
+async function runPlacementWithGuard(
+  set: StoreSet,
+  get: StoreGet,
+  skipped: boolean,
+  restClient?: Pick<GeminiRestClient, 'evaluateJson'>,
+) {
+  const reqSeq = ++placementRequestSeq;
+  const existing = get().placementState;
+  if (!skipped && (!existing || existing.status !== 'active')) {
+    return CANCELLED_PLACEMENT_OUTCOME;
+  }
+  const current =
+    existing ?? createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
+  set(() => ({
+    placementState: {
+      ...current,
+      status: 'evaluating',
+      isRecordingTurn: false,
+      recordingElapsedSec: 0,
+      error: null,
+    },
+  }));
+  try {
+    const { outcome, nextState } = await executePlacementEvaluation({
+      state: current,
+      skipped,
+      restClient,
+    });
+    if (reqSeq !== placementRequestSeq) {
+      return outcome;
+    }
+    await useAppStore.getState().selectSetupAxis({
+      language: current.language,
+      track: outcome.recommendedTrack,
+      band: outcome.recommendedBand,
+    });
+    if (reqSeq !== placementRequestSeq) {
+      return outcome;
+    }
+    set(() => ({ placementState: nextState }));
+    return outcome;
+  } catch (err) {
+    if (reqSeq === placementRequestSeq) {
+      const appErr = toSessionAppError(err, 'LL-EVAL-506');
+      set((prev) => ({
+        placementState: prev.placementState
+          ? {
+              ...prev.placementState,
+              status: 'active',
+              isRecordingTurn: false,
+              recordingElapsedSec: 0,
+              error: appErr,
+            }
+          : null,
+      }));
+    }
+    throw err;
   }
 }
 
@@ -114,28 +216,6 @@ function createDeps(set: StoreSet, get: StoreGet): SessionRuntimeDeps {
     endSession: () => get().endSession(),
     clearRuntime: (target) => clearRuntime(target),
   };
-}
-
-async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === 'function') {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  if (typeof FileReader !== 'undefined') {
-    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (reader.result instanceof ArrayBuffer) {
-          resolve(reader.result);
-        } else {
-          reject(new Error('Failed to read Blob as ArrayBuffer'));
-        }
-      };
-      reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
-      reader.readAsArrayBuffer(blob);
-    });
-    return new Uint8Array(buffer);
-  }
-  return new Uint8Array(await new Response(blob).arrayBuffer());
 }
 
 async function hydratePendingTurnClipsFromBlobs(
@@ -198,6 +278,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async startSession(params = {}) {
+    abortPlacementCapture();
     clearRuntime(runtime);
     lastRetryContext = null;
     activeRuntimeSeq += 1;
@@ -279,6 +360,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const modePatch = strategy.buildSetupPatch({ targetBcp47: profile?.bcp47 });
     const micMode = appState.settings.micMode;
     const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
+    const shadowingTurns =
+      mode === 'shadowing'
+        ? buildShadowingTurns(activeScenario, language, params.shadowingSentences)
+        : [];
 
     try {
       // Must run synchronously in user-gesture turn before any await (iOS Safari autoplay rule)
@@ -292,7 +377,16 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       adapters.audio.setMicGate(false);
 
       transitionSessionState(set, get, nowFn, 'Connecting', {
-        readySubState: mode === 'exam_sim' ? 'ReadingPrompt' : 'Listening',
+        readySubState:
+          mode === 'shadowing'
+            ? 'ShadowingModel'
+            : mode === 'exam_sim'
+              ? 'ReadingPrompt'
+              : 'Listening',
+        shadowingPhase: mode === 'shadowing' ? 'ShadowingModel' : null,
+        isShadowingPlaying: false,
+        shadowingTurns,
+        selectedSentenceIndex: 0,
         turns: [],
         interimUserText: '',
         aiDraftText: '',
@@ -381,6 +475,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       const injectedMistakes = selectTopInjectedMistakes(appState.mistakes, language, 2);
       const systemInstruction = compileLiveSystemInstruction({
         language,
+        ...(profile && !BUILTIN_LANGUAGE_CODES.has(language.toLowerCase())
+          ? { languageLabel: profile.nameVi }
+          : {}),
+        ...(profile?.bcp47 ? { bcp47: profile.bcp47 } : {}),
         track,
         targetBand,
         mode,
@@ -429,8 +527,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         injectedMistakes,
         turnRecorder: new TurnWavRecorder(),
         activeSpeakingCalc: new ActiveSpeakingCalculator(),
-        aiCache: new AiTurnAudioCache(),
-        examScorerRegistry: new ExamScorerRegistry(),
+        aiCache: new AiTurnAudioCache({
+          maxBytes: mode === 'shadowing' ? SHADOWING_MAX_CACHE_BYTES : MAX_CACHE_BYTES,
+        }),
         turnSeq: 0,
         activeUserTurn: null,
         pendingTranscriptUserTurnId: null,
@@ -445,6 +544,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         reconnectAttempts: 0,
         isEnding: false,
         examQuestionToken: 0,
+        examActivityOpen: false,
+        activeShadowingIndex: 0,
+        shadowingPlaybackToken: 0,
+        awaitingShadowingModelPrompt: false,
+        lastAudioErrorCode: null,
         lastFatalCloseError: null,
         lastStartParams: params,
         silenceNudgeTimer: null,
@@ -457,8 +561,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       };
       runtime = nextRuntime;
 
-      if (language === 'zh') {
-        void appState.languageRegistry.getPhonetics('zh', '你好').catch(() => undefined);
+      if (profile?.phoneticsMode === 'pinyin_lazy') {
+        void appState.languageRegistry.getPhonetics(language, '你好').catch(() => undefined);
       }
 
       const deps = createDeps(set, get);
@@ -468,7 +572,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           if (nextRuntime.seq !== activeRuntimeSeq) {
             return;
           }
-          if (nextRuntime.replayingAi) {
+          if (nextRuntime.replayingAi && get().activeMode !== 'shadowing') {
             nextRuntime.replayingAi = false;
             syncMicGate(get, nextRuntime);
           }
@@ -505,9 +609,22 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
               if (cur.activeMode === 'exam_sim' && cur.examState?.phase === 'reading') {
                 clearReadingWatchdog(nextRuntime);
                 advanceExamAfterReading(deps, nextRuntime);
+              } else if (cur.activeMode === 'shadowing') {
+                nextRuntime.awaitingShadowingModelPrompt = false;
+                nextRuntime.shadowingPlaybackToken += 1;
+                const restoredPhase = resolveRestoredShadowingPhase(
+                  cur.shadowingTurns[cur.selectedSentenceIndex],
+                );
+                transitionReadySubState(set, get, nowFn, restoredPhase, {
+                  shadowingPhase: restoredPhase,
+                  isShadowingPlaying: false,
+                });
               } else if (wasWaitingForAiDrain) {
                 const nextSub: ReadySubState =
-                  cur.micMode === 'push_to_talk' && cur.isPttPressed ? 'UserSpeaking' : 'Listening';
+                  (cur.micMode === 'push_to_talk' || isFlexibleExamSpeakActive(cur)) &&
+                  cur.isPttPressed
+                    ? 'UserSpeaking'
+                    : 'Listening';
                 transitionReadySubState(set, get, nowFn, nextSub);
               }
               syncMicGate(get, nextRuntime);
@@ -528,6 +645,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           if (nextRuntime.seq !== activeRuntimeSeq) {
             return;
           }
+          nextRuntime.lastAudioErrorCode = audioErr.code;
           recordDiagnostic(set, nowFn, {
             fromState: get().sessionState,
             toState: get().sessionState,
@@ -587,9 +705,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const deps = createDeps(set, get);
 
     rt.isEnding = true;
+    rt.shadowingPlaybackToken += 1;
     clearAllTimers(rt);
     rt.intentionalDisconnect = true;
     rt.adapters.audio.setMicGate(false);
+    closeExamActivity(rt);
     finalizeActiveUserTurn(deps, rt);
     commitAiDraftTurn(deps, rt);
 
@@ -614,10 +734,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
     const latest = get();
     const hasValidTurns = hasValidUserContent(latest.turns, latest.pendingTurnClips.length);
-    const baseSession = buildBaseSessionRecord(rt, latest);
+    const activeProfile = useAppStore.getState().languageRegistry.getProfile(latest.activeLanguage);
+    const baseSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
     const evalAdapters = rt.adapters;
     const evalRestClient = rt.restClient;
-    const evalScorerRegistry = rt.examScorerRegistry;
+    let evalScorerRegistry = rt.examScorerRegistry;
     const evalInjectedMistakes = rt.injectedMistakes;
     const evalNowFn = rt.nowFn;
     const isPartialExam = resolveIsPartialExam({
@@ -646,6 +767,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           activeSessionRecord: baseSession,
           error: emptyErr,
           isPttPressed: false,
+          isShadowingPlaying: false,
           evaluatingOrigin: null,
           evaluationNotice: null,
         },
@@ -657,9 +779,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     transitionSessionState(set, get, evalNowFn, 'Evaluating', {
       emptySession: false,
       isPttPressed: false,
+      isShadowingPlaying: false,
       evaluatingOrigin: 'stage',
     });
 
+    evalScorerRegistry = evalScorerRegistry ?? new ExamScorerRegistry();
     await runEvaluatorAndPersist({
       set,
       get,
@@ -783,6 +907,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   setPttPressed(pressed) {
     const rt = runtime;
     const state = get();
+    const isFlexibleExam = isFlexibleExamSpeakActive(state);
+    const isShadowing = state.activeMode === 'shadowing';
+    const supportsPtt =
+      state.micMode === 'push_to_talk' ||
+      isFlexibleExam ||
+      (isShadowing && state.shadowingPhase === 'ShadowingUser');
+
     if (!pressed) {
       if (state.sessionState !== 'Ready') {
         if (state.isPttPressed) {
@@ -794,12 +925,23 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         }
         return;
       }
-      if (!rt || state.micMode !== 'push_to_talk' || !state.isPttPressed) {
+      if (!rt || !state.isPttPressed || (!supportsPtt && !isShadowing)) {
         return;
       }
       const deps = createDeps(set, get);
       set(() => ({ isPttPressed: false }));
       rt.adapters.audio.setMicGate(false);
+      if (isFlexibleExam) {
+        closeExamActivity(rt);
+        finalizeActiveUserTurn(deps, rt);
+        transitionReadySubState(set, get, rt.nowFn, 'Listening');
+        return;
+      }
+      if (isShadowing) {
+        rt.wsClient.sendActivityEnd();
+        finalizeActiveUserTurn(deps, rt);
+        return;
+      }
       rt.wsClient.sendActivityEnd();
       finalizeActiveUserTurn(deps, rt);
       transitionReadySubState(set, get, rt.nowFn, 'WaitingAI');
@@ -807,28 +949,42 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
 
-    if (!rt || state.sessionState !== 'Ready' || state.micMode !== 'push_to_talk') {
+    if (!rt || state.sessionState !== 'Ready' || !supportsPtt) {
       return;
     }
     if (isExamMicLocked(state) || state.isPttPressed) {
       return;
     }
+    if (state.activeMode === 'exam_sim' && !isFlexibleExam) {
+      return;
+    }
+    if (isShadowing && state.shadowingPhase !== 'ShadowingUser') {
+      return;
+    }
 
+    rt.shadowingPlaybackToken += 1;
     rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
     rt.drainTimer = clearTimer(rt.drainTimer);
     rt.aiAudioLock = false;
     rt.replayingAi = false;
     rt.adapters.audio.flushPlayback();
     ensureActiveUserTurn(get, rt);
-    set(() => ({ isPttPressed: true }));
+    set(() => ({ isPttPressed: true, isShadowingPlaying: false }));
     rt.adapters.audio.setMicGate(true);
     rt.wsClient.sendActivityStart();
-    transitionReadySubState(set, get, rt.nowFn, 'UserSpeaking');
+    if (isFlexibleExam) {
+      rt.examActivityOpen = true;
+    }
+    transitionReadySubState(set, get, rt.nowFn, isShadowing ? 'ShadowingUser' : 'UserSpeaking');
   },
 
   toggleA11yPtt() {
     const state = get();
-    if (state.micMode !== 'push_to_talk') {
+    const canToggle =
+      state.micMode === 'push_to_talk' ||
+      isFlexibleExamSpeakActive(state) ||
+      (state.activeMode === 'shadowing' && state.shadowingPhase === 'ShadowingUser');
+    if (!canToggle) {
       return;
     }
     get().setPttPressed(!state.isPttPressed);
@@ -837,7 +993,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   toggleHandsFreePause() {
     const rt = runtime;
     const state = get();
-    if (!rt || state.sessionState !== 'Ready' || state.micMode !== 'hands_free') {
+    if (
+      !rt ||
+      state.sessionState !== 'Ready' ||
+      state.micMode !== 'hands_free' ||
+      state.activeMode === 'exam_sim' ||
+      state.activeMode === 'shadowing'
+    ) {
       return;
     }
     if (isExamMicLocked(state)) {
@@ -871,6 +1033,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       !rt ||
       state.sessionState !== 'Ready' ||
       state.activeMode === 'exam_sim' ||
+      state.activeMode === 'shadowing' ||
       !rt.strategy.allowClientContent
     ) {
       return;
@@ -921,6 +1084,12 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const rt = runtime;
     const state = get();
     if (!rt || state.sessionState !== 'Ready' || state.activeMode === 'exam_sim') {
+      return;
+    }
+    if (state.activeMode === 'shadowing') {
+      void get()
+        .playShadowingModel(undefined, 0.85)
+        .catch(() => undefined);
       return;
     }
     const isIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
@@ -1023,8 +1192,116 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     enterExamSpeakPhase(createDeps(set, get), rt, question);
   },
 
+  completeFlexibleExamTurn() {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    runCompleteFlexibleExamTurn(createDeps(set, get), rt);
+  },
+
   async submitExamEarly() {
     await get().endSession();
+  },
+
+  startShadowingSentence(sentenceIndex) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    sendShadowingSentencePrompt(createDeps(set, get), rt, sentenceIndex);
+  },
+
+  selectShadowingSentence(sentenceIndex) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    selectShadowingSentenceOps(createDeps(set, get), rt, sentenceIndex);
+  },
+
+  async playShadowingModel(turnId, rate) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    await playShadowingSample(createDeps(set, get), rt, { mode: 'model', turnId, rate });
+  },
+
+  async playShadowingAbComparison(turnIndex, rate) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    await playShadowingSample(createDeps(set, get), rt, { mode: 'ab', turnIndex, rate });
+  },
+
+  stopShadowingPlayback() {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    stopShadowingPlaybackOps(createDeps(set, get), rt);
+  },
+
+  startPlacement(language) {
+    abortPlacementCapture();
+    placementRequestSeq += 1;
+    const targetLang = language ?? useAppStore.getState().settings.preferredLanguage;
+    set(() => ({ placementState: createInitialPlacementState(targetLang) }));
+  },
+
+  setPlacementTranscriptDraft(draft) {
+    set((prev) => ({
+      placementState: prev.placementState
+        ? { ...prev.placementState, transcriptDraft: draft }
+        : null,
+    }));
+  },
+
+  async startPlacementTurnRecording() {
+    await startPlacementCaptureOps(set, get);
+  },
+
+  async stopPlacementTurnRecording(transcript) {
+    await stopPlacementCaptureOps(set, get, transcript);
+  },
+
+  submitPlacementTurn(input) {
+    set((prev) => ({
+      placementState: prev.placementState ? appendPlacementTurn(prev.placementState, input) : null,
+    }));
+  },
+
+  async skipPlacement() {
+    abortPlacementCapture();
+    return runPlacementWithGuard(set, get, true);
+  },
+
+  async finishPlacement(opts) {
+    const reqSeqAtEntry = placementRequestSeq;
+    const stateBeforeStop = get().placementState;
+    if (!stateBeforeStop || stateBeforeStop.status !== 'active') {
+      return CANCELLED_PLACEMENT_OUTCOME;
+    }
+    if (stateBeforeStop.isRecordingTurn) {
+      await stopPlacementCaptureOps(set, get);
+    }
+    const stateAfterStop = get().placementState;
+    if (
+      reqSeqAtEntry !== placementRequestSeq ||
+      !stateAfterStop ||
+      stateAfterStop.status !== 'active'
+    ) {
+      return CANCELLED_PLACEMENT_OUTCOME;
+    }
+    return runPlacementWithGuard(set, get, false, opts?.restClient);
+  },
+
+  resetPlacement() {
+    abortPlacementCapture();
+    placementRequestSeq += 1;
+    set(() => ({ placementState: null }));
   },
 
   async viewPastSession(session: SessionRecord) {
@@ -1122,8 +1399,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
 /** Resets `useSessionStore` and tears down any active runtime/timers for deterministic testing. */
 export function resetSessionStoreForTesting(): void {
+  abortPlacementCapture();
   clearRuntime(runtime);
   lastRetryContext = null;
   activeRuntimeSeq += 1;
+  placementRequestSeq += 1;
   useSessionStore.setState(useSessionStore.getInitialState());
 }

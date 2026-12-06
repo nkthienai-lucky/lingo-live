@@ -1,16 +1,36 @@
 import { createAppError } from '../errors/AppError';
-import { LanguageProfileSchema, parseWithSchema } from '../storage/schemas';
+import {
+  BUILTIN_LANGUAGE_CODES,
+  CustomLanguageProfileSchema,
+  FORBIDDEN_RECORD_KEYS,
+  LanguageProfileSchema,
+  parseWithSchema,
+} from '../storage/schemas';
 import type { ExamPack, LanguageCode, LanguageProfile, TrackId } from '../storage/types';
 import {
+  JaRubyPhoneticsProvider,
+  KoRomanizerProvider,
   LazyZhPinyinProvider,
   NoopPhoneticsProvider,
   type PhoneticsProvider,
 } from './PhoneticsProvider';
 
-const BEGINNER_BANDS = new Set(['A0', 'HSK 1-2', 'N5', 'TOPIK I']);
-const EXAM_ONLY_BANDS = new Set(['IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5', 'TOEIC 140+']);
+const BEGINNER_BANDS = new Set(['A0', 'HSK 1-2', 'N5', 'TOPIK I', 'TOPIK 1']);
+const EXAM_ONLY_BANDS = new Set([
+  'IELTS 5.5',
+  'IELTS 6.5',
+  'IELTS 7.5',
+  'TOEIC 140+',
+  'J5',
+  'J4',
+  'J3',
+  'J2',
+  'J1',
+  'J1+',
+]);
 const TOEIC_BANDS = new Set(['B1', 'B2', 'C1', 'TOEIC 140+']);
 const IELTS_BANDS = new Set(['B1', 'B2', 'C1', 'IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5']);
+const BJT_BANDS = new Set(['J5', 'J4', 'J3', 'J2', 'J1', 'J1+']);
 
 /**
  * Returns the valid target band options for a `(LanguageProfile, TrackId, examType?)` combination,
@@ -33,6 +53,8 @@ export function getAllowedBandsForTrack(
       } else {
         filtered = profile.bandOptions.filter((b) => b !== 'A0' && b !== 'A2');
       }
+    } else if (profile.code === 'ja' && (!examType || examType === 'bjt')) {
+      filtered = profile.bandOptions.filter((b) => BJT_BANDS.has(b));
     } else {
       filtered = profile.bandOptions.filter((b) => b !== 'A0');
     }
@@ -52,7 +74,7 @@ export const BUILTIN_EN_PROFILE: LanguageProfile = {
   phoneticsMode: 'none',
   defaultVoiceName: 'Aoede',
   bandOptions: ['A0', 'A2', 'B1', 'B2', 'C1', 'IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5', 'TOEIC 140+'],
-  availableTracks: ['everyday', 'workplace', 'exam'],
+  availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
 };
 
 export const BUILTIN_ZH_PROFILE: LanguageProfile = {
@@ -63,44 +85,161 @@ export const BUILTIN_ZH_PROFILE: LanguageProfile = {
   phoneticsMode: 'pinyin_lazy',
   defaultVoiceName: 'Kore',
   bandOptions: ['A0', 'HSK 1-2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'],
-  availableTracks: ['everyday', 'workplace', 'exam'],
+  availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
+};
+
+export const BUILTIN_JA_PROFILE: LanguageProfile = {
+  code: 'ja',
+  nameVi: 'Tiếng Nhật',
+  bcp47: 'ja-JP',
+  speedUnit: 'cpm',
+  phoneticsMode: 'ruby_ast',
+  defaultVoiceName: 'Aoede',
+  bandOptions: ['A0', 'N5', 'N4', 'N3', 'N2', 'N1', 'J5', 'J4', 'J3', 'J2', 'J1', 'J1+'],
+  availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
+};
+
+export const BUILTIN_KO_PROFILE: LanguageProfile = {
+  code: 'ko',
+  nameVi: 'Tiếng Hàn',
+  bcp47: 'ko-KR',
+  speedUnit: 'spm',
+  phoneticsMode: 'hangul_rr',
+  defaultVoiceName: 'Kore',
+  bandOptions: ['A0', 'TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'],
+  availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
 };
 
 /** Optional constructor overrides for `LanguageRegistry` (primarily for testing lazy providers). */
 export interface LanguageRegistryOptions {
   registerDefaults?: boolean;
   zhProvider?: PhoneticsProvider;
+  jaProvider?: PhoneticsProvider;
+  koProvider?: PhoneticsProvider;
+}
+
+function resolveDefaultProvider(mode: LanguageProfile['phoneticsMode']): PhoneticsProvider {
+  if (mode === 'pinyin_lazy') {
+    return new LazyZhPinyinProvider();
+  }
+  if (mode === 'ruby_ast') {
+    return new JaRubyPhoneticsProvider();
+  }
+  if (mode === 'hangul_rr') {
+    return new KoRomanizerProvider();
+  }
+  return new NoopPhoneticsProvider(mode);
 }
 
 /**
- * Central registry of supported target language profiles (`EN`, `ZH`, plus M2 `JA`/`KO`/custom)
+ * Central registry of supported target language profiles (`EN`, `ZH`, `JA`, `KO`, plus custom `FR-08`)
  * and their lazy-loaded phonetics/segmentation providers (`BR-10`, `ADR-004`).
  */
 export class LanguageRegistry {
   private readonly profiles = new Map<LanguageCode, LanguageProfile>();
   private readonly providers = new Map<LanguageCode, PhoneticsProvider>();
+  private readonly customCodes = new Set<LanguageCode>();
 
   constructor(options: LanguageRegistryOptions = {}) {
     if (options.registerDefaults ?? true) {
       this.register(BUILTIN_EN_PROFILE, new NoopPhoneticsProvider('none'));
       this.register(BUILTIN_ZH_PROFILE, options.zhProvider ?? new LazyZhPinyinProvider());
+      this.register(BUILTIN_JA_PROFILE, options.jaProvider ?? new JaRubyPhoneticsProvider());
+      this.register(BUILTIN_KO_PROFILE, options.koProvider ?? new KoRomanizerProvider());
     }
+  }
+
+  private registerValidated(validated: LanguageProfile, provider?: PhoneticsProvider): void {
+    if (
+      validated.code.length === 0 ||
+      validated.code !== validated.code.trim() ||
+      /\s/.test(validated.code) ||
+      FORBIDDEN_RECORD_KEYS.has(validated.code)
+    ) {
+      throw createAppError('LL-CNT-702', {
+        safeContext: { firstPath: 'code' },
+      });
+    }
+    this.profiles.set(validated.code, validated);
+    if (!BUILTIN_LANGUAGE_CODES.has(validated.code)) {
+      this.customCodes.add(validated.code);
+    }
+
+    this.providers.set(validated.code, provider ?? resolveDefaultProvider(validated.phoneticsMode));
   }
 
   /** Validates via Zod (`LL-CNT-702`) and registers a language profile and optional phonetics provider. */
   register(profile: LanguageProfile, provider?: PhoneticsProvider): void {
     const validated = parseWithSchema(LanguageProfileSchema, profile, 'LL-CNT-702');
-    this.profiles.set(validated.code, validated);
+    this.registerValidated(validated, provider);
+  }
 
-    if (provider) {
-      this.providers.set(validated.code, provider);
-      return;
+  /** Validates via `CustomLanguageProfileSchema` (`LL-CNT-702`), rejecting built-ins & prototype keys. */
+  registerCustomProfile(profile: LanguageProfile, provider?: PhoneticsProvider): LanguageProfile {
+    const validated = parseWithSchema(CustomLanguageProfileSchema, profile, 'LL-CNT-702');
+    this.registerValidated(validated, provider);
+    return validated;
+  }
+
+  /**
+   * Parses and validates a custom `LanguageProfile` JSON string via `CustomLanguageProfileSchema` (`LL-CNT-702`),
+   * then registers it in the registry (`FR-08`). Rejects reserved built-in language codes (`en`, `zh`, `ja`, `ko`).
+   */
+  registerCustomProfileJson(rawJson: string): LanguageProfile {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw createAppError('LL-CNT-702', {
+        safeContext: { reason: 'invalid_json' },
+      });
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw createAppError('LL-CNT-702', {
+        safeContext: { reason: 'invalid_json_object' },
+      });
+    }
+    for (const key of Object.keys(parsed)) {
+      if (FORBIDDEN_RECORD_KEYS.has(key)) {
+        throw createAppError('LL-CNT-702', {
+          safeContext: { firstPath: key },
+        });
+      }
+    }
+    const validated = parseWithSchema(CustomLanguageProfileSchema, parsed, 'LL-CNT-702');
+    this.registerValidated(validated);
+    return validated;
+  }
 
-    if (validated.phoneticsMode === 'pinyin_lazy') {
-      this.providers.set(validated.code, new LazyZhPinyinProvider());
-    } else {
-      this.providers.set(validated.code, new NoopPhoneticsProvider(validated.phoneticsMode));
+  /** Lists all non-built-in custom language profiles registered via `registerCustomProfileJson()` / `register()`. */
+  listCustomProfiles(): LanguageProfile[] {
+    const custom: LanguageProfile[] = [];
+    for (const code of this.customCodes) {
+      const profile = this.profiles.get(code);
+      if (profile) {
+        custom.push(profile);
+      }
+    }
+    return custom;
+  }
+
+  /** Unregisters a previously registered custom language profile (built-ins cannot be removed). */
+  unregisterCustomProfile(code: LanguageCode): boolean {
+    if (BUILTIN_LANGUAGE_CODES.has(code) || !this.customCodes.has(code)) {
+      return false;
+    }
+    this.customCodes.delete(code);
+    this.profiles.delete(code);
+    this.providers.delete(code);
+    return true;
+  }
+
+  /** Clears all non-built-in custom language profiles from the registry. */
+  clearCustomProfiles(): void {
+    for (const code of Array.from(this.customCodes)) {
+      this.customCodes.delete(code);
+      this.profiles.delete(code);
+      this.providers.delete(code);
     }
   }
 

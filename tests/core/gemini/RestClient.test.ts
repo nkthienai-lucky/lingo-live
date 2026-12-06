@@ -111,6 +111,55 @@ describe('selectAndTrimEvaluatorClips (TC-17)', () => {
     expect(ids).toContain('p3-med');
   });
 
+  it('caps oversized multi-part clips (e.g. IELTS 120s Part 2 + Part 1 + Part 3 > 5.5MB) equitably so all parts survive (BR-16)', () => {
+    // 20s (~0.85MB b64) + 120s (~5.12MB b64) + 25s (~1.07MB b64) => ~7.04MB total (> 5.5MB)
+    const p2Samples = 120 * 16_000;
+    const p2Pcm = new Int16Array(p2Samples);
+    for (let i = 0; i < p2Samples; i += 1) {
+      p2Pcm[i] = i < 600_000 ? 1010 : i > 1_300_000 ? 3030 : 2020;
+    }
+
+    const turns: TurnAudioInput[] = [
+      { turnId: 'ielts-p1', partId: 'part1', pcm16k: makePcm(20 * 16_000, 1) },
+      { turnId: 'ielts-p2', partId: 'part2', pcm16k: p2Pcm },
+      { turnId: 'ielts-p3', partId: 'part3', pcm16k: makePcm(25 * 16_000, 3) },
+    ];
+
+    const result = selectAndTrimEvaluatorClips(turns);
+    expect(result.warningCode).toBe('LL-EVAL-501');
+    expect(result.clips.map((c) => c.turnId)).toEqual(['ielts-p1', 'ielts-p2', 'ielts-p3']);
+
+    const totalBase64Bytes = result.clips.reduce((sum, clip) => sum + clip.wavBase64.length, 0);
+    expect(totalBase64Bytes).toBeLessThanOrEqual(MAX_AUDIO_BASE64_BYTES);
+
+    const p1Clip = result.clips[0];
+    const p2Clip = result.clips[1];
+    const p3Clip = result.clips[2];
+    expect(p1Clip.wasTrimmed).toBe(false);
+    expect(p3Clip.wasTrimmed).toBe(false);
+    expect(p2Clip.wasTrimmed).toBe(true);
+
+    // Verify Part 2 kept start, middle, and end windows
+    const p2Wav = decodeBase64ToUint8(p2Clip.wavBase64);
+    const p2SamplesCount = (p2Wav.byteLength - 44) / 2;
+    const view = new DataView(p2Wav.buffer, p2Wav.byteOffset, p2Wav.byteLength);
+    expect(view.getInt16(44, true)).toBe(1010);
+    expect(view.getInt16(44 + Math.floor(p2SamplesCount / 2) * 2, true)).toBe(2020);
+    expect(view.getInt16(p2Wav.byteLength - 2, true)).toBe(3030);
+
+    // Also verify when all 3 parts individually exceed 1/3 budget (80s, 120s, 90s)
+    const heavyMultiPart = selectAndTrimEvaluatorClips([
+      { turnId: 'h-p1', partId: 'part1', pcm16k: makePcm(80 * 16_000, 1) },
+      { turnId: 'h-p2', partId: 'part2', pcm16k: makePcm(120 * 16_000, 2) },
+      { turnId: 'h-p3', partId: 'part3', pcm16k: makePcm(90 * 16_000, 3) },
+    ]);
+    expect(heavyMultiPart.warningCode).toBe('LL-EVAL-501');
+    expect(heavyMultiPart.clips.map((c) => c.turnId)).toEqual(['h-p1', 'h-p2', 'h-p3']);
+    expect(
+      heavyMultiPart.clips.reduce((sum, clip) => sum + clip.wavBase64.length, 0),
+    ).toBeLessThanOrEqual(MAX_AUDIO_BASE64_BYTES);
+  });
+
   it('splits a single huge 140s clip into 3 start/mid/end windows totaling 4_124_956 PCM bytes + 44-byte RIFF header and emits LL-EVAL-501', () => {
     // 140s at 16kHz = 2,240,000 samples = 4,480,000 PCM bytes (> 4,124,956 PCM bytes)
     const totalSamples = 140 * 16_000;

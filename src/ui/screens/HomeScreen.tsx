@@ -1,9 +1,13 @@
 import { Bookmark, Flame, KeyRound, MessageSquare } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
-import { KeyVaultModal } from '../components/KeyVaultModal';
 import { QuickSetupBar } from '../components/QuickSetupBar';
+
+const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
+const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
+const QuickPlacementModal = lazy(() => import('../components/QuickPlacementModal'));
+const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
 
 export interface HomeScreenProps {
   onOpenKeyVault?: () => void;
@@ -11,7 +15,8 @@ export interface HomeScreenProps {
 
 /**
  * Screen 1: Quick Setup & Home Overview (`DOC-03` §1).
- * Combines quick stats summary, Key Vault trigger, `QuickSetupBar`, and local `KeyVaultModal` fallback.
+ * Combines quick stats summary, Key Vault trigger, `QuickSetupBar`, and accessible lazy modals
+ * rendered outside `<main inert>` so background landmarks are properly masked (`SPEC-UX-01`).
  */
 export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   const sessions = useAppStore((s) => s.sessions);
@@ -19,6 +24,9 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   const phrasebook = useAppStore((s) => s.phrasebook);
 
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
+  const [isByoOpen, setIsByoOpen] = useState(false);
+  const [isPlacementOpen, setIsPlacementOpen] = useState(false);
+  const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
 
   const totalSessions = sessions.filter((s) => !s.deletedAt).length;
   const openMistakes = mistakes.filter((m) => m.status === 'open' && !m.deletedAt).length;
@@ -32,7 +40,8 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
     setLocalVaultOpen(true);
   };
 
-  const isLocalModalBlocking = !onOpenKeyVault && localVaultOpen;
+  const isLocalModalBlocking =
+    (!onOpenKeyVault && localVaultOpen) || isByoOpen || isPlacementOpen || isCustomLangOpen;
 
   return (
     <>
@@ -56,14 +65,17 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={handleOpenKeyVault}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <KeyRound className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
             <span>{t('screens.home.manageKeysCta')}</span>
           </button>
         </header>
 
-        <section aria-label={t('screens.home.statsSummary')} className="grid grid-cols-3 gap-3">
+        <section
+          aria-label={t('screens.home.statsSummary')}
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        >
           <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
             <MessageSquare
               className="h-5 w-5 shrink-0 text-[var(--state-ai-speaking)]"
@@ -113,12 +125,29 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           </div>
         </section>
 
-        <QuickSetupBar onOpenKeyVault={handleOpenKeyVault} />
+        <QuickSetupBar
+          onOpenKeyVault={handleOpenKeyVault}
+          onOpenByo={() => setIsByoOpen(true)}
+          onOpenPlacement={() => setIsPlacementOpen(true)}
+          onOpenCustomLanguage={() => setIsCustomLangOpen(true)}
+        />
       </main>
 
-      {!onOpenKeyVault && (
-        <KeyVaultModal isOpen={localVaultOpen} onClose={() => setLocalVaultOpen(false)} />
-      )}
+      <Suspense fallback={null}>
+        {!onOpenKeyVault && localVaultOpen && (
+          <KeyVaultModal isOpen={localVaultOpen} onClose={() => setLocalVaultOpen(false)} />
+        )}
+        {isByoOpen && <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />}
+        {isPlacementOpen && (
+          <QuickPlacementModal isOpen={isPlacementOpen} onClose={() => setIsPlacementOpen(false)} />
+        )}
+        {isCustomLangOpen && (
+          <CustomLanguageModal
+            isOpen={isCustomLangOpen}
+            onClose={() => setIsCustomLangOpen(false)}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

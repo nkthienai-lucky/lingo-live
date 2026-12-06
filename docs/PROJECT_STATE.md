@@ -3,8 +3,8 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `STATE-01` |
-| **Phiên bản** | `v1.3` |
-| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = COMPLETED`: Live HTTPS `https://lingo-live-ea1.pages.dev`, Automated `Gate M1` + Lighthouse `>= 0.90` PASS; `M2 = IN_PROGRESS`)* |
+| **Phiên bản** | `v1.4` |
+| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = COMPLETED`, `M2 = COMPLETED`: Automated `Gate M2` Unit/Contract + Chromium E2E + Bundle `< 180 KiB` + `validate:packs` PASS)* |
 | **Cập nhật lần cuối** | `2026-12-06` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) · [end-to-end-playbook.md](specs/end-to-end-playbook.md) |
 
@@ -14,9 +14,9 @@
 
 | Trường | Giá trị thực tế |
 | :--- | :--- |
-| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M1 Completed → M2 Full 4-Lang, Beginner A0 & Exams)` |
-| **Cột mốc đang mở** | `M2 — Phase 1B Full 4-Lang, Beginner A0 & Exams` (`IN_PROGRESS`; `M1 = COMPLETED`) |
-| **Phiên bản Release / Tag** | `v0.2.0-m1` *(Live HTTPS `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + Lighthouse `>= 0.90` + Live Deploy PASS)* |
+| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M2 Completed → M3 Native Mobile, Desktop & Advanced Modes)` |
+| **Cột mốc đang mở** | `M3 — Native Mobile (Capacitor), Tauri & Advanced Modes` (`NOT_STARTED`; `M2 = COMPLETED` — bước tiếp theo: `SPEC-P3-M3`) |
+| **Phiên bản Release / Tag** | `v0.3.0-m2` *(Automated `Gate M2` Unit/Contract + Chromium E2E `m1-core-flows` & `m2-full-flows` + Bundle `< 180 KiB` + `validate:packs` PASS)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
 | **Kênh Deploy** | Web/PWA + D1 Sync: `Cloudflare Pages` (`https://lingo-live-ea1.pages.dev`) · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
@@ -37,7 +37,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 
 | Doc ID | Tài liệu | Phiên bản | Trạng thái | Ghi chú |
 | :--- | :--- | :--- | :--- | :--- |
-| `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.3` | `APPROVED` | Nguồn chân lý duy nhất về tiến độ |
+| `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.4` | `APPROVED` | Nguồn chân lý duy nhất về tiến độ |
 | `DOC-00` | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) | `v1.2` | `DRAFT` | Từ điển & Ma trận truy vết (`FR-01..19`, `TC-01..50`) |
 | `DOC-01` | [01-product-prd.md](01-product-prd.md) | `v1.1` | `DRAFT` | PRD 19 tính năng (`FR-01..19`) |
 | `DOC-02` | [02-pedagogy-and-curriculum.md](02-pedagogy-and-curriculum.md) | `v1.2` | `DRAFT` | Sư phạm & Chuẩn thi (HSKK `.m4a` iOS-safe) |
@@ -75,8 +75,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | :--- | :--- | :--- | :--- |
 | `M0` | Foundational Scaffold & Production Core Spike | `COMPLETED` | Pass `Gate M0-Auto` (72 tests, 93.1% core) & `Gate M0-Live` API (`gemini-4-live` 1,063ms, `gemini-3.8-live` 890ms, `gemini-3.6-flash` 3,221ms, `gemini-3.5-flash` 3,349ms, `gemini-3.5-flash-lite` 1,230ms; Safari iOS device check chuyển sang Preview `M1`) |
 | `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `COMPLETED` | Live HTTPS URL `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + `validate:packs` + Lighthouse `>= 0.90` + Live Deploy PASS; Closeout Audit Batches A/B/C hoàn tất (`v0.2.0-m1`) |
-| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `IN_PROGRESS` | Pass toàn bộ `TC-01..42` + JSON/Audio/Image Pack validator (`SPEC-P2-M2 = APPROVED`) |
-| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | Pass `TC-43..50` + APK `< 12MB` + Hardware AEC BT + Store Compliance |
+| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `COMPLETED` | Pass toàn bộ `TC-01..42`, `validate:packs` (12 Scenario Packs + 7 Exam Packs + `.m4a <= 40KB` + `.webp <= 50KB`), Unit/Contract + Chromium E2E (`15/15` specs), Bundle `< 180 KiB` (`v0.3.0-m2`) |
+| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | Bước tiếp theo: `SPEC-P3-M3`; Pass `TC-43..50` + APK `< 12MB` + Hardware AEC BT + Store Compliance |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
@@ -88,14 +88,14 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `FR-05` | Roleplay & Coach Modes | `M1` | `DONE` | `TC-15, TC-16, TC-38` *(Automated E2E + Live Deploy verified)* |
 | `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `DONE` | `TC-17..20` *(Automated E2E + Live Deploy verified)* |
 | `FR-07` | Mistake Bank & Spaced Mistake Injection | `M1` | `DONE` | `TC-21, TC-22` *(Automated E2E + Live Deploy verified)* |
-| `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `M1 DONE` | `TC-23..25` *(`M1` `EN+ZH` & lazy `pinyin-pro` DONE; `M2` `JA+KO` `IN_DEV`)* |
-| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `M1 DONE` | `TC-26..28` *(`M1` TOEIC Q1–Q11 DONE; `M2` IELTS P1–P3 `SPEC_READY`)* |
-| `FR-10` | Exam Sim (`HSKK` / `TOPIK` / `BJT`) | `M2` | `SPEC_READY` | `TC-29` |
-| `FR-11` | Beginner `A0→A1` Suite | `M2` | `SPEC_READY` | `TC-30, TC-37` |
+| `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `DONE` | `TC-23..25` *(`M1` `EN+ZH` & `pinyin-pro` DONE; `M2` `JA` `<ruby>`, `KO` Hangul RR & Custom `LanguageProfile` JSON DONE)* |
+| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `DONE` | `TC-26..28` *(`M1` TOEIC Q1–Q11 DONE; `M2` IELTS P1–P3 `flexible_ptt` & Part 2 `60s` prep/cueCard DONE)* |
+| `FR-10` | Exam Sim (`HSKK` / `TOPIK` / `BJT`) | `M2` | `DONE` | `TC-29` *(`HSKK` `.m4a <= 40KB`, `TOPIK` Q1–Q6 & Cấp 1–6 / `-15%` banmal, `BJT` J5–J1+ DONE)* |
+| `FR-11` | Beginner `A0→A1` Suite | `M2` | `DONE` | `TC-30, TC-37` *(4-rung Quick Placement + `0`-REST skip/`< 2s` A0 + `GuidedTemplatesBar` DONE)* |
 | `FR-12` | Scaffolding, Hint & Instant Phrasebook | `M1` | `DONE` | `TC-31` *(Automated E2E + Live Deploy verified)* |
-| `FR-13` | Bring Your Own Content (`BYO`) | `M2` | `SPEC_READY` | `TC-32, TC-39` |
+| `FR-13` | Bring Your Own Content (`BYO`) | `M2` | `DONE` | `TC-32, TC-39` *(`4,000`-char `LL-CNT-704` guard, `<untrusted_user_content>`, `429` local fallback DONE)* |
 | `FR-14` | Local Storage, `VersionError` Guard & Safe Backup | `M1` | `DONE` | `TC-33, TC-34, TC-40` *(Automated E2E + Live Deploy verified)* |
-| `FR-15` | Shadowing Drill (A/B Replay) | `M2` | `SPEC_READY` | `TC-35` |
+| `FR-15` | Shadowing Drill (A/B Replay) | `M2` | `DONE` | `TC-35` *(`ShadowingModel -> ShadowingUser (PTT) -> ShadowingCompare` A/B + `0.85x` DONE)* |
 | `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`, `Path`, `Anki`) | `M3` | `PLANNED` | `TC-47..49` |
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `PLANNED` | `TC-48` |
 | `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TC-43..46` |

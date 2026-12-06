@@ -13,6 +13,11 @@ export type AudioRoute = 'speaker' | 'earpiece' | 'bluetooth' | 'wired';
 /** System audio interruption lifecycle events (calls, Siri/Assistant, focus loss). */
 export type AudioInterruptionType = 'began' | 'ended';
 
+/** Options controlling static or buffered audio playback speed (`0.85x` Slow Mode or `1.0x`). */
+export interface AudioPlaybackOptions {
+  rate?: 0.85 | 1.0;
+}
+
 /**
  * Platform-agnostic audio capture and playback contract implemented by
  * WebAudioEngine (M0/M1) and NativeCapacitorAudioEngine (M3).
@@ -34,6 +39,12 @@ export interface AudioEngineAdapter {
   /** Plays 24kHz PCM streamed from Gemini Live with Slow Mode (0.85x/1.0x) and instant flush. */
   setPlaybackRate(rate: 0.85 | 1.0): void;
   enqueuePlaybackPcm24k(base64Pcm: string): void;
+  /** Fetches, decodes, and plays a static audio asset (e.g., `.m4a` HSKK prompt) via WebAudio. */
+  playStaticAudioUrl(url: string, opts?: AudioPlaybackOptions): Promise<void>;
+  /** Decodes and plays a WAV byte buffer (e.g., recorded user turn in Shadowing A/B replay). */
+  playWavBytes(wavBytes: Uint8Array, opts?: AudioPlaybackOptions): Promise<void>;
+  /** Plays buffered 24kHz PCM chunks sequentially and resolves when drained or flushed. */
+  playPcm24kChunks(chunks: string[], opts?: AudioPlaybackOptions): Promise<void>;
   flushPlayback(): void;
   isPlaying(): boolean;
 

@@ -63,6 +63,7 @@ export interface AppSettings {
   syncCursor?: string | null;
   lastSyncedAt?: number | null;
   studyPathProgress?: Record<string, { completedLessonIds: string[]; updatedAt: number }>;
+  customLanguageProfiles?: LanguageProfile[];
   updatedAt: number;
 }
 
@@ -97,6 +98,8 @@ export interface EvaluationResult {
   audioPronunciationNotesVi: string;
   contextualFillerCount?: number;
   partialSampleWarning?: boolean;
+  inappropriateBanmal?: boolean;
+  honorificPenaltyApplied?: boolean;
   upgradeLadder: Array<{
     userSaid: string;
     naturalTargetBand: string;

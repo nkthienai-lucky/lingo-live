@@ -1,0 +1,136 @@
+[
+  {
+    "id": "ko-workplace-team-sync",
+    "language": "ko",
+    "track": "workplace",
+    "minBand": "TOPIK 3",
+    "maxBand": "TOPIK 5",
+    "titleVi": "Báo cáo tiến độ với trưởng nhóm dùng kính ngữ 높임말 (-습니다)",
+    "aiPersona": "Professional Korean Team Lead conducting a weekly sprint review requiring formal 높임말",
+    "openingPrompt": "수고 많으십니다. 이번 주 담당 업무 진행 상황은 어떻게 되고 있습니까?",
+    "objectiveChecklist": [
+      "Report progress using formal 높임말 (-습니다 / -ㅂ니다)",
+      "Explain one technical delay without shifting into 반말",
+      "Confirm testing and final delivery timeline"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "말씀드리겠습니다",
+        "phonetics": "mal-sseum-deu-ri-get-seum-ni-da",
+        "meaningVi": "tôi xin phép được trình bày (khiêm nhường ngữ)",
+        "example": "진행 상황을 간단히 말씀드리겠습니다."
+      },
+      {
+        "phrase": "진행 중입니다",
+        "phonetics": "jin-haeng jung-im-ni-da",
+        "meaningVi": "đang trong quá trình triển khai",
+        "example": "현재 결제 기능 테스트를 진행 중입니다."
+      },
+      {
+        "phrase": "확인해 보겠습니다",
+        "phonetics": "hwa-gin-hae bo-get-seum-ni-da",
+        "meaningVi": "tôi sẽ kiểm tra lại ngay",
+        "example": "원인을 바로 확인해 보겠습니다."
+      },
+      {
+        "phrase": "차질 없이",
+        "phonetics": "cha-jil eop-ssi",
+        "meaningVi": "không gặp trục trặc / đúng kế hoạch",
+        "example": "금요일까지 차질 없이 완료하겠습니다."
+      },
+      {
+        "phrase": "협조 부탁드립니다",
+        "phonetics": "hyeop-jjo bu-tak-deu-rim-ni-da",
+        "meaningVi": "rất mong nhận được sự phối hợp",
+        "example": "디자인 팀의 빠른 협조 부탁드립니다."
+      },
+      {
+        "phrase": "보고드리다",
+        "phonetics": "bo-go-deu-ri-da",
+        "meaningVi": "báo cáo lên cấp trên",
+        "example": "오후 회의 전에 다시 보고드리겠습니다."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "팀장님, 현재 [모듈/업무]는 약 [80%] 정도 완료되었습니다.",
+        "phonetics": "tim-jang-nim, hyeon-jae [...]neun yak [...] jeong-do wal-lyo-doe-eot-seum-ni-da.",
+        "hintVi": "Báo cáo phần trăm tiến độ bằng văn phong trang trọng -습니다"
+      },
+      {
+        "pattern": "다만 [API 연동]에 시간이 더 필요해서 [목요일]까지 마무리하겠습니다.",
+        "phonetics": "da-man [...]e si-ga-ni deo pi-ryo-hae-seo [...]kka-ji ma-mu-ri-ha-get-seum-ni-da.",
+        "hintVi": "Nêu điểm vướng mắc và cam kết hạn hoàn thành mới"
+      }
+    ],
+    "staticHints": [
+      "Trong họp công sở với 팀장님 (Trưởng nhóm), tuyệt đối giữ đuôi '-습니다/-ㅂ니다' hoặc '-아/어요' lịch sự — dùng 반말 sẽ bị trừ nặng điểm kính ngữ.",
+      "Dùng '드리다' (xin dâng/trình bày lên) cho hành động hướng tới cấp trên: 보고드리다, 말씀드리다.",
+      "Khi gặp lỗi, kết thúc bằng hướng xử lý chủ động như '확인 후 다시 공유드리겠습니다'."
+    ]
+  },
+  {
+    "id": "ko-workplace-client-schedule",
+    "language": "ko",
+    "track": "workplace",
+    "minBand": "TOPIK 3",
+    "maxBand": "TOPIK 5",
+    "titleVi": "Đặt lịch họp đối tác & đề nghị đổi giờ bằng kính ngữ công sở",
+    "aiPersona": "Courteous Korean corporate partner coordinating a quarterly business review meeting",
+    "openingPrompt": "안녕하십니까, 한빛테크 김 부장입니다. 다음 주 미팅 일정을 조율하고 싶은데 언제가 좋으십니까?",
+    "objectiveChecklist": [
+      "Greet the client formally using 높임말 and company name",
+      "Propose two concrete meeting slots and confirm agenda",
+      "Politely reschedule one time option using honorific -(으)시-"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "바쁘신 와중에",
+        "phonetics": "ba-ppeu-sin wa-jung-e",
+        "meaningVi": "trong lúc anh/chị đang bận rộn",
+        "example": "바쁘신 와중에 시간 내 주셔서 감사합니다."
+      },
+      {
+        "phrase": "일정 조율",
+        "phonetics": "il-jjeong jo-yul",
+        "meaningVi": "sắp xếp / điều chỉnh lịch trình",
+        "example": "다음 주 미팅 일정 조율을 부탁드립니다."
+      },
+      {
+        "phrase": "가능하십니까",
+        "phonetics": "ga-neung-ha-sim-ni-kka",
+        "meaningVi": "quý vị có thu xếp được không (kính ngữ)",
+        "example": "화요일 오후 두 시는 가능하십니까?"
+      },
+      {
+        "phrase": "회의 자료",
+        "phonetics": "hoe-ui ja-ryo",
+        "meaningVi": "tài liệu cuộc họp",
+        "example": "회의 자료는 미리 이메일로 보내드리겠습니다."
+      },
+      {
+        "phrase": "양해 부탁드립니다",
+        "phonetics": "yang-hae bu-tak-deu-rim-ni-da",
+        "meaningVi": "rất mong quý vị thông cảm",
+        "example": "시간 변경에 대해 양해 부탁드립니다."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "안녕하십니까, [회사명] [이름]입니다. 다음 주 [화요일] 오전은 괜찮으십니까?",
+        "phonetics": "an-nyeong-ha-sim-ni-kka, [...]im-ni-da. da-eum ju [...] o-jeo-neun gwaen-cha-neu-sim-ni-kka?",
+        "hintVi": "Chào đối tác và hỏi khung giờ thuận tiện bằng kính ngữ -으시-"
+      },
+      {
+        "pattern": "죄송하지만 그 시간은 다른 회의가 있어서 [수요일 오후]는 어떠십니까?",
+        "phonetics": "joe-song-ha-ji-man geu si-ga-neun da-reun hoe-ui-ga i-sseo-seo [...]neun eo-tteo-sim-ni-kka?",
+        "hintVi": "Xin lỗi lịch sự và đề xuất khung giờ thay thế"
+      }
+    ],
+    "staticHints": [
+      "Luôn gắn kính ngữ chủ thể '-(으)시-' khi hỏi về lịch trình của đối tác (가능하십니까, 괜찮으십니까).",
+      "Xưng hô kèm chức danh như '김 부장님' (Trưởng phòng Kim) thay vì gọi tên trống không.",
+      "Cuối cuộc gọi, nhắc lại ngày giờ + hình thức họp (온라인/대면) để chốt chắc chắn."
+    ]
+  }
+]

@@ -13,6 +13,8 @@ import type { SelectedAudioClip } from './RestClient';
 /** Input parameters for compiling the 5-block Gemini Live `systemInstruction` (`DOC-05` §3.1). */
 export interface CompileLiveSystemInstructionParams {
   language: LanguageCode;
+  languageLabel?: string;
+  bcp47?: string;
   track: TrackId;
   targetBand: string;
   mode: TrainingMode;
@@ -25,6 +27,8 @@ export interface CompileLiveSystemInstructionParams {
 /** Input parameters for building a Multimodal Evaluator `generateContent` request (`DOC-05` §3.2). */
 export interface BuildEvaluatorRequestParams {
   language: LanguageCode;
+  languageLabel?: string;
+  bcp47?: string;
   track: TrackId;
   targetBand: string;
   mode: TrainingMode;
@@ -77,7 +81,7 @@ const EXAM_RUBRIC_INSTRUCTIONS: Record<NonNullable<ExamPack['examType']>, string
   hskk_adv:
     'Rubric: HSKK Advanced (0-100, pass >= 60): tone_pronunciation (35%), fluency (25%), grammar_vocab (25%), task_completion (15%). Each dimension maxScore 100.',
   topik_speaking:
-    'Rubric: TOPIK Speaking (0-200 -> Level 1-6): 4 equal criteria (25% each): honorifics_register (높임말), grammar_particles, pronunciation_batchim, fluency_task. Penalize inappropriate 반말 in formal contexts.',
+    'Rubric: TOPIK Speaking (0-200 -> Level 1-6): 4 equal criteria (25% each): honorifics_register (높임말), grammar_particles, pronunciation_batchim, fluency_task. Score honorifics_register on overall speech quality BEFORE applying the -15% formal 반말 deduction; set inappropriateBanmal=true ONLY if formal contexts used inappropriate casual/반말 speech (and honorificPenaltyApplied=false so the client scaler applies the -15% deduction once).',
   bjt: 'Rubric: BJT Business Japanese (0-800 -> J5..J1+): evaluate Keigo accuracy, business appropriateness, fluency, and pronunciation.',
 };
 
@@ -89,7 +93,7 @@ const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
   exam_sim:
     'Mode Exam Sim: Act as a strict official examiner. Read each exam prompt verbatim as instructed. Give NO praise, NO hints, NO error corrections, and NO mid-test feedback.',
   shadowing:
-    'Mode Shadowing: Read verbatim only the exact sample sentence provided via clientContent. Do NOT improvise or switch into free conversation.',
+    'Mode Shadowing: Read verbatim only the exact sample sentence inside <read_aloud>...</read_aloud> provided via clientContent. Do NOT improvise, switch into free conversation, or reply after user imitation turns.',
   interpret:
     'Mode Live Interpret: Translate utterances accurately and concisely between Vietnamese and the target language without adding commentary.',
   placement:
@@ -124,6 +128,8 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
     },
     audioPronunciationNotesVi: { type: 'STRING' },
     contextualFillerCount: { type: 'INTEGER' },
+    inappropriateBanmal: { type: 'BOOLEAN' },
+    honorificPenaltyApplied: { type: 'BOOLEAN' },
     upgradeLadder: {
       type: 'ARRAY',
       items: {
@@ -182,8 +188,13 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
   ],
 };
 
-function getLanguageName(language: LanguageCode): string {
-  return LANGUAGE_LABELS[language] ?? language;
+function getLanguageName(language: LanguageCode, languageLabel?: string): string {
+  return languageLabel?.trim() || LANGUAGE_LABELS[language] || language;
+}
+
+function formatLanguageTag(language: LanguageCode, bcp47?: string): string {
+  const trimmedBcp47 = bcp47?.trim();
+  return trimmedBcp47 ? `${language} / ${trimmedBcp47}` : language;
 }
 
 function describeBandCalibration(track: TrackId, targetBand: string): string {
@@ -195,7 +206,9 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
     upper.includes('A1') ||
     upper.includes('A2') ||
     upper.includes('HSK 1') ||
-    upper.includes('HSK 2')
+    upper.includes('HSK 2') ||
+    upper.includes('N5') ||
+    upper.includes('TOPIK 1')
   ) {
     return 'Use short, simple sentences at a clear, measured pace with everyday vocabulary.';
   }
@@ -203,6 +216,9 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
     upper.includes('C1') ||
     upper.includes('C2') ||
     upper.includes('HSK 6') ||
+    upper.includes('N1') ||
+    upper.includes('J1+') ||
+    upper.includes('TOPIK 6') ||
     upper.includes('7.5') ||
     upper.includes('8.')
   ) {
@@ -211,6 +227,10 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
   if (
     upper.includes('B2') ||
     upper.includes('HSK 5') ||
+    upper.includes('N2') ||
+    upper.includes('J2') ||
+    upper.includes('TOPIK 4') ||
+    upper.includes('TOPIK 5') ||
     upper.includes('6.5') ||
     upper.includes('7.0')
   ) {
@@ -225,7 +245,8 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
  * and Spaced Mistake Injection (capped at 2 open mistakes via `selectTopInjectedMistakes`).
  */
 export function compileLiveSystemInstruction(params: CompileLiveSystemInstructionParams): string {
-  const langName = getLanguageName(params.language);
+  const langName = getLanguageName(params.language, params.languageLabel);
+  const langTag = formatLanguageTag(params.language, params.bcp47);
   const persona =
     params.customPersona?.trim() ||
     params.scenario?.aiPersona ||
@@ -241,7 +262,7 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
   const languageLock =
     params.mode === 'interpret'
       ? `You are a bilingual interpreter between Vietnamese and ${langName}.`
-      : `You are ${persona}. Speak ONLY natural ${langName} (${params.language}). ${registerNote}`;
+      : `You are ${persona}. Speak ONLY natural ${langName} (${langTag}). ${registerNote}`;
 
   const objectiveLine = params.scenario?.objectiveChecklist?.length
     ? `\nConversation Objectives: ${params.scenario.objectiveChecklist.map((o, i) => `(${i + 1}) ${o}`).join(' ')}`
@@ -265,6 +286,12 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
         : `[4. Audio Language Lock]\nMaintain PURE ${langName} pronunciation on the AI audio stream without switching to Vietnamese.`;
 
   const blocks = [block1, block2, block3, block4];
+
+  if (params.language === 'ja') {
+    blocks.push(
+      '[Japanese Ruby Notation Rule]\nFor any written Japanese text annotations or examples (never pronounce braces or pipes aloud on the audio stream), annotate Kanji readings in {kanji|kana} notation (e.g., {会議|かいぎ}).',
+    );
+  }
 
   const allowsMistakeSteering =
     params.mode !== 'exam_sim' && params.mode !== 'shadowing' && params.mode !== 'interpret';
@@ -309,7 +336,8 @@ function formatTranscript(turns: TurnRecord[]): string {
 export function buildEvaluatorRequest(
   params: BuildEvaluatorRequestParams,
 ): EvaluatorRequestPayload {
-  const langName = getLanguageName(params.language);
+  const langName = getLanguageName(params.language, params.languageLabel);
+  const langTag = formatLanguageTag(params.language, params.bcp47);
   const clips = params.clips ?? [];
   const evalModeLabel =
     params.textOnlyFallback || clips.length === 0
@@ -337,7 +365,7 @@ export function buildEvaluatorRequest(
     'hesitation sounds and discourse fillers used without lexical meaning';
 
   const sections: string[] = [
-    `You are an expert ${langName} (${params.language}) speaking evaluator writing learner feedback in concise Vietnamese.`,
+    `You are an expert ${langName} (${langTag}) speaking evaluator writing learner feedback in concise Vietnamese.`,
     `Session Context: mode=${params.mode}, track=${params.track}, targetBand=${params.targetBand}${params.examType ? `, examType=${params.examType}` : ''}${params.topicTitle ? `, topic="${params.topicTitle}"` : ''}, evaluationMode=${evalModeLabel}.`,
     buildRubricInstruction(params),
     `Contextual Filler Counting (contextualFillerCount): Count ONLY genuine hesitation fillers (${fillerGuide}) and exclude meaningful lexical uses; output the integer total in contextualFillerCount.`,
@@ -346,7 +374,7 @@ export function buildEvaluatorRequest(
 
   if (params.language === 'ja') {
     sections.push(
-      'Japanese Furigana Rule (MANDATORY): In every Japanese sentence inside upgradeLadder (userSaid, naturalTargetBand, plusOneBand) and extractedMistakes (userUtterance, correctedUtterance), wrap ALL Kanji words with {kanji|kana} syntax (e.g., {会議|かいぎ}).',
+      'Japanese Furigana Rule (MANDATORY): In audioPronunciationNotesVi (for any Japanese phrases quoted), upgradeLadder (userSaid, naturalTargetBand, plusOneBand), and extractedMistakes (userUtterance, correctedUtterance), wrap ALL Kanji words with {kanji|kana} notation (e.g., {会議|かいぎ}).',
     );
   }
 

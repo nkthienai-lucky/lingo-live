@@ -73,17 +73,20 @@ body {
     'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif;
 }
 
-[lang='ja'] ruby {
+[lang='ja'] ruby,
+[data-phonetics-mode='ruby_ast'] ruby {
   ruby-position: over;
   line-height: 2.1;
 }
 
-[lang='ja'] rt {
-  font-size: max(0.6875em, 11px);
+[lang='ja'] rt,
+[data-phonetics-mode='ruby_ast'] rt {
+  font-size: max(0.7em, 11px);
 }
 
 [lang='ko'] {
   font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+  line-height: 1.75;
 }
 
 .tabular-nums {

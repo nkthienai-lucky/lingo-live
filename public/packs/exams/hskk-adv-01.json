@@ -1,0 +1,59 @@
+{
+  "id": "hskk-adv-01",
+  "examType": "hskk_adv",
+  "language": "zh",
+  "titleVi": "Đề thi thử HSKK Cao cấp 01 (Nhắc lại đoạn văn, Đọc to & Nghị luận)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "repeat_passage",
+      "turnControlMode": "locked_timer",
+      "promptSource": "static_audio",
+      "audioAssetPath": "/packs/audio/hskk-adv-q1.m4a",
+      "prepSeconds": 0,
+      "speakSeconds": 35,
+      "hasScratchpad": false,
+      "promptText": "随着远程办公越来越普及，团队沟通与时间管理变得尤为重要。"
+    },
+    {
+      "qNum": 2,
+      "partId": "repeat_passage",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 35,
+      "hasScratchpad": false,
+      "promptText": "阅读纸质书籍不仅能够减少电子屏幕带来的视觉疲劳，还能帮助读者在相对安静的状态下深入思考，培养更加专注的阅读习惯。"
+    },
+    {
+      "qNum": 3,
+      "partId": "read_aloud",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "近年来，城市公共交通和绿色出行方式越来越受到年轻人的欢迎。越来越多的人选择骑共享单车或乘坐地铁上下班，这样既节省了通勤时间，又减少了环境污染。政府也不断完善步行道和自行车道，让城市生活变得更加宜居、更加健康。"
+    },
+    {
+      "qNum": 4,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "在现代职场中，专业技能和沟通能力哪个更重要？请结合具体例子阐述你的观点。"
+    },
+    {
+      "qNum": 5,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "人工智能技术的发展给人们的工作和学习带来了哪些机遇与挑战？"
+    }
+  ]
+}

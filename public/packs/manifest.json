@@ -2,6 +2,13 @@
   "version": 1,
   "scenarios": [
     {
+      "id": "en-beginner",
+      "language": "en",
+      "track": "beginner",
+      "path": "/packs/scenarios/en-beginner.json",
+      "count": 2
+    },
+    {
       "id": "en-everyday",
       "language": "en",
       "track": "everyday",
@@ -13,6 +20,13 @@
       "language": "en",
       "track": "workplace",
       "path": "/packs/scenarios/en-workplace.json",
+      "count": 2
+    },
+    {
+      "id": "zh-beginner",
+      "language": "zh",
+      "track": "beginner",
+      "path": "/packs/scenarios/zh-beginner.json",
       "count": 2
     },
     {
@@ -28,6 +42,48 @@
       "track": "workplace",
       "path": "/packs/scenarios/zh-workplace.json",
       "count": 2
+    },
+    {
+      "id": "ja-beginner",
+      "language": "ja",
+      "track": "beginner",
+      "path": "/packs/scenarios/ja-beginner.json",
+      "count": 2
+    },
+    {
+      "id": "ja-everyday",
+      "language": "ja",
+      "track": "everyday",
+      "path": "/packs/scenarios/ja-everyday.json",
+      "count": 2
+    },
+    {
+      "id": "ja-workplace",
+      "language": "ja",
+      "track": "workplace",
+      "path": "/packs/scenarios/ja-workplace.json",
+      "count": 2
+    },
+    {
+      "id": "ko-beginner",
+      "language": "ko",
+      "track": "beginner",
+      "path": "/packs/scenarios/ko-beginner.json",
+      "count": 2
+    },
+    {
+      "id": "ko-everyday",
+      "language": "ko",
+      "track": "everyday",
+      "path": "/packs/scenarios/ko-everyday.json",
+      "count": 2
+    },
+    {
+      "id": "ko-workplace",
+      "language": "ko",
+      "track": "workplace",
+      "path": "/packs/scenarios/ko-workplace.json",
+      "count": 2
     }
   ],
   "exams": [
@@ -37,6 +93,48 @@
       "language": "en",
       "titleVi": "Đề thi thử TOEIC Speaking 01 (Q1–Q11 chuẩn ETS)",
       "path": "/packs/exams/toeic-speaking-01.json"
+    },
+    {
+      "id": "ielts-speaking-01",
+      "examType": "ielts_speaking",
+      "language": "en",
+      "titleVi": "Đề thi thử IELTS Speaking 01 (Parts 1–3 chuẩn Cambridge)",
+      "path": "/packs/exams/ielts-speaking-01.json"
+    },
+    {
+      "id": "hskk-basic-01",
+      "examType": "hskk_basic",
+      "language": "zh",
+      "titleVi": "Đề thi thử HSKK Sơ cấp 01 (Nghe nhắc lại, Trả lời nhanh & Câu mở)",
+      "path": "/packs/exams/hskk-basic-01.json"
+    },
+    {
+      "id": "hskk-inter-01",
+      "examType": "hskk_inter",
+      "language": "zh",
+      "titleVi": "Đề thi thử HSKK Trung cấp 01 (Nhắc lại, Mô tả tranh & Trình bày)",
+      "path": "/packs/exams/hskk-inter-01.json"
+    },
+    {
+      "id": "hskk-adv-01",
+      "examType": "hskk_adv",
+      "language": "zh",
+      "titleVi": "Đề thi thử HSKK Cao cấp 01 (Nhắc lại đoạn văn, Đọc to & Nghị luận)",
+      "path": "/packs/exams/hskk-adv-01.json"
+    },
+    {
+      "id": "topik-speaking-01",
+      "examType": "topik_speaking",
+      "language": "ko",
+      "titleVi": "Đề thi thử TOPIK Speaking 01 (Q1–Q6 chuẩn NIIED)",
+      "path": "/packs/exams/topik-speaking-01.json"
+    },
+    {
+      "id": "bjt-01",
+      "examType": "bjt",
+      "language": "ja",
+      "titleVi": "Đề thi thử BJT Business Japanese 01 (4 tác vụ công sở chuẩn Keigo)",
+      "path": "/packs/exams/bjt-01.json"
     }
   ]
 }
