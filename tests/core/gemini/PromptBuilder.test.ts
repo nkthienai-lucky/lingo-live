@@ -316,5 +316,28 @@ describe('PromptBuilder', () => {
       expect(req.promptText).toContain('- m-1 [grammar_tense]: Use past simple for finished tasks');
       expect(req.promptText).toContain('- m-2');
     });
+
+    it('uses custom languageLabel and bcp47 metadata in Live and Evaluator prompts for custom profiles', () => {
+      const liveInstruction = compileLiveSystemInstruction({
+        language: 'fr',
+        languageLabel: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        track: 'everyday',
+        targetBand: 'B1',
+        mode: 'roleplay',
+      });
+      expect(liveInstruction).toContain('Tiếng Pháp (fr / fr-FR)');
+
+      const evalReq = buildEvaluatorRequest({
+        language: 'fr',
+        languageLabel: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        track: 'everyday',
+        targetBand: 'B1',
+        mode: 'roleplay',
+        turns: [],
+      });
+      expect(evalReq.promptText).toContain('Tiếng Pháp (fr / fr-FR)');
+    });
   });
 });

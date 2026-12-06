@@ -71,7 +71,7 @@ export function sendShadowingSentencePrompt(
 
   const spokenText = stripJaRubyAnnotations(entry.promptText);
   const isIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
-  rt.wsClient.sendClientContent(
+  const sent = rt.wsClient.sendClientContent(
     [
       {
         role: 'user',
@@ -81,6 +81,15 @@ export function sendShadowingSentencePrompt(
     true,
     isIdle,
   );
+  if (!sent) {
+    rt.awaitingShadowingModelPrompt = false;
+    const restored = resolveRestoredShadowingPhase(entry);
+    transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
+      shadowingPhase: restored,
+      isShadowingPlaying: false,
+    });
+    syncMicGate(deps.get, rt);
+  }
 }
 
 /** Aborts any active Shadowing Model or A/B playback cleanly and restores mic lock state. */
@@ -170,6 +179,11 @@ export async function playShadowingSample(
     }
   }
 
+  if (opts.mode === 'model' && (!modelChunks || modelChunks.length === 0)) {
+    sendShadowingSentencePrompt(deps, rt, targetIndex);
+    return;
+  }
+
   const userBlob =
     opts.mode === 'ab' && entry?.userTurnId
       ? deps.get().turnAudioBlobsById[entry.userTurnId]
@@ -184,6 +198,7 @@ export async function playShadowingSample(
   const isStale = () =>
     rt.seq !== deps.getActiveSeq() ||
     rt.shadowingPlaybackToken !== token ||
+    deps.get().sessionState !== 'Ready' ||
     rt.isEnding ||
     rt.intentionalDisconnect;
 

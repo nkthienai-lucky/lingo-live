@@ -418,10 +418,13 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       const { container, rerender } = render(<ShadowingStage />);
 
-      // RubyText rendered, PTT and A/B disabled during ShadowingModel (no user audio yet)
+      // RubyText rendered, PTT and A/B disabled during ShadowingModel (no user audio yet), while Play Model remains clickable when !isShadowingPlaying
       expect(container.querySelector('ruby')).not.toBeNull();
       expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
       expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
+      expect(startShadowingSentence).toHaveBeenCalledWith(0);
 
       fireEvent.click(screen.getByRole('button', { name: /Câu 2/i }));
       expect(selectShadowingSentence).toHaveBeenCalledWith(1);
@@ -779,6 +782,34 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
       expect(screen.getByTestId('quicksetup-byo-empty-cta')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
+
+      // Custom LanguageProfile ('fr') universally allows 'byo' and starts free conversation on 'everyday' without starter packs
+      act(() => {
+        useAppStore.setState({
+          apiKeys: [
+            {
+              id: 'k-custom',
+              label: 'Custom Key',
+              apiKey: 'AIzaSyTEST_MOCK_KEY_CUSTOM_1111',
+              updatedAt: 1,
+              isActive: true,
+              discoveredLiveModels: ['gemini-3.8-live'],
+              discoveredEvalModels: ['gemini-3.6-flash'],
+            },
+          ],
+          activeKeyId: 'k-custom',
+          settings: {
+            ...useAppStore.getState().settings,
+            preferredLanguage: 'fr',
+            preferredTrack: 'everyday',
+            preferredBand: 'B1',
+          },
+        });
+      });
+      const frTrackSelect = screen.getByLabelText(/Chủ đề/i);
+      expect(within(frTrackSelect).getByRole('option', { name: /Tự nhập \(BYO\)/i })).toBeEnabled();
+      expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeEnabled();
     });
 
     it('masks HomeScreen <main> with inert when opening M2 modals via HomeScreen (SPEC-UX-01)', async () => {

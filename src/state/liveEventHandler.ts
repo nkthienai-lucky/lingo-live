@@ -67,6 +67,7 @@ function finalizeInFlightTurnsForInterruptOrClose(
   deps: SessionRuntimeDeps,
   rt: SessionRuntime,
 ): void {
+  rt.shadowingPlaybackToken += 1;
   rt.adapters.audio.setMicGate(false);
   rt.replayingAi = false;
   rt.adapters.audio.flushPlayback();
@@ -106,7 +107,7 @@ function haltReconnectWithFatalError(
     deps.get,
     rt.nowFn,
     'ErrorFallback',
-    { error: fatalErr, isPttPressed: false },
+    { error: fatalErr, isPttPressed: false, isShadowingPlaying: false },
     meta ?? buildErrorDiagnosticMeta(fatalErr),
   );
 }
@@ -221,7 +222,7 @@ export function handleAttemptReconnect(
       deps.get,
       rt.nowFn,
       'ErrorFallback',
-      { error: appErr, isPttPressed: false },
+      { error: appErr, isPttPressed: false, isShadowingPlaying: false },
       { errorCode: appErr.code, ...(closeCode ? { wsCloseCode: closeCode } : {}) },
     );
     return;
@@ -232,7 +233,7 @@ export function handleAttemptReconnect(
     deps.get,
     rt.nowFn,
     'Reconnecting',
-    { isPttPressed: false },
+    { isPttPressed: false, isShadowingPlaying: false },
     closeCode !== undefined ? { wsCloseCode: closeCode } : undefined,
   );
 
@@ -388,6 +389,7 @@ export function handleLiveWsEvent(
           : null;
         transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready', {
           isPttPressed: false,
+          isShadowingPlaying: false,
           ...(restoredShadowPhase
             ? { readySubState: restoredShadowPhase, shadowingPhase: restoredShadowPhase }
             : !isExam
@@ -440,7 +442,7 @@ export function handleLiveWsEvent(
             deps.get,
             rt.nowFn,
             'ErrorFallback',
-            { error: appErr, isPttPressed: false },
+            { error: appErr, isPttPressed: false, isShadowingPlaying: false },
             { errorCode: appErr.code },
           );
         });

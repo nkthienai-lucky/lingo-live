@@ -52,7 +52,7 @@ export function ShadowingStage() {
 
   const isReady = sessionState === 'Ready';
   const isMicAllowed = isReady && shadowingPhase === 'ShadowingUser';
-  const isModelOrAbPlaying = shadowingPhase === 'ShadowingModel' || isShadowingPlaying;
+  const isPlaybackBusy = isShadowingPlaying;
 
   const { handlePointerDown, handlePointerRelease, releaseHeldPointerPtt, handleClick } =
     useHoldPttPointer({
@@ -115,7 +115,7 @@ export function ShadowingStage() {
   ];
 
   const handleModelPlay = () => {
-    if (!isReady || isPttPressed || isModelOrAbPlaying) {
+    if (!isReady || isPttPressed || isPlaybackBusy) {
       return;
     }
     if (activeEntry.hasModelAudio) {
@@ -218,7 +218,7 @@ export function ShadowingStage() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={!isReady || isPttPressed || isModelOrAbPlaying}
+          disabled={!isReady || isPttPressed || isPlaybackBusy}
           onClick={handleModelPlay}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -254,7 +254,7 @@ export function ShadowingStage() {
 
         <button
           type="button"
-          disabled={!isReady || isPttPressed || isModelOrAbPlaying || !activeEntry.hasUserAudio}
+          disabled={!isReady || isPttPressed || isPlaybackBusy || !activeEntry.hasUserAudio}
           onClick={() => {
             void playShadowingAbComparison(activeEntry.index, slowModeRate);
           }}

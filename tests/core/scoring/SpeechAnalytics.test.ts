@@ -142,4 +142,9 @@ describe('WpmSpmCpmCalculator (TC-18)', () => {
     expect(countSpeechTokens('en', '   ...  ')).toBe(0);
     expect(countSpeechTokens('ja', 'コーヒーを飲みます。')).toBe(9);
   });
+
+  it('respects optional speedUnitOverride for custom LanguageProfile configurations', () => {
+    const res = calculateSpeedMetric('fr', 'bonjour tout le monde ici', 10, 'cpm');
+    expect(res).toEqual({ speedMetric: 30, speedUnit: 'cpm', tokenCount: 5 });
+  });
 });

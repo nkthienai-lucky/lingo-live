@@ -2966,9 +2966,55 @@ describe('sessionStore', () => {
       expect(useSessionStore.getState().selectedSentenceIndex).toBe(1);
       expect(useSessionStore.getState().shadowingPhase).toBe('ShadowingModel');
       await vi.advanceTimersByTimeAsync(200);
-      // Stays on sentence 1 in ShadowingModel (stale drainTimer did not fire!)
+      // Stays on sentence 1 in ShadowingModel (stale drainTimer did not fire!), resting with isShadowingPlaying: false until Nghe mẫu
       expect(useSessionStore.getState().selectedSentenceIndex).toBe(1);
       expect(useSessionStore.getState().shadowingPhase).toBe('ShadowingModel');
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(false);
+
+      // Starting sentence 1 sets isShadowingPlaying: true, and WS drop -> Reconnecting clears it
+      useSessionStore.getState().startShadowingSentence(1);
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(true);
+      ws.close(1006, 'drop');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(600);
+      const wsReconnect = h.sockets[1];
+      wsReconnect.open();
+      wsReconnect.emitServerJson({ setupComplete: {} });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(useSessionStore.getState().sessionState).toBe('Ready');
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(false);
+
+      // Re-open sentence 0 with evicted cache -> playShadowingModel auto-refetches via sendShadowingSentencePrompt
+      useSessionStore.getState().selectShadowingSentence(0);
+      useSessionStore.setState((prev) => ({
+        shadowingTurns: prev.shadowingTurns.map((item, idx) =>
+          idx === 0 ? { ...item, modelCacheTurnId: 'evicted-turn-id', hasModelAudio: true } : item,
+        ),
+      }));
+      const sentBeforeRefetch = wsReconnect.sentPayloads.length;
+      await useSessionStore.getState().playShadowingModel(undefined, 1.0);
+      expect(wsReconnect.sentPayloads.length).toBeGreaterThan(sentBeforeRefetch);
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(true);
+
+      // Audio interruption ('began') resets isShadowingPlaying cleanly
+      h.audio.triggerInterruption('began');
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(false);
+
+      // Failed sendClientContent (WS readyState !== OPEN while Ready) restores phase & isShadowingPlaying: false
+      const prevReadyState = wsReconnect.readyState;
+      wsReconnect.readyState = 3;
+      useSessionStore.getState().startShadowingSentence(1);
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(false);
+      wsReconnect.readyState = prevReadyState;
+
+      // Verify endSession clears isShadowingPlaying even if active
+      useSessionStore.getState().startShadowingSentence(1);
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(true);
+      await useSessionStore.getState().endSession();
+      expect(useSessionStore.getState().isShadowingPlaying).toBe(false);
     } finally {
       vi.useRealTimers();
     }

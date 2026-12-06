@@ -13,6 +13,8 @@ import type { SelectedAudioClip } from './RestClient';
 /** Input parameters for compiling the 5-block Gemini Live `systemInstruction` (`DOC-05` §3.1). */
 export interface CompileLiveSystemInstructionParams {
   language: LanguageCode;
+  languageLabel?: string;
+  bcp47?: string;
   track: TrackId;
   targetBand: string;
   mode: TrainingMode;
@@ -25,6 +27,8 @@ export interface CompileLiveSystemInstructionParams {
 /** Input parameters for building a Multimodal Evaluator `generateContent` request (`DOC-05` §3.2). */
 export interface BuildEvaluatorRequestParams {
   language: LanguageCode;
+  languageLabel?: string;
+  bcp47?: string;
   track: TrackId;
   targetBand: string;
   mode: TrainingMode;
@@ -184,8 +188,13 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
   ],
 };
 
-function getLanguageName(language: LanguageCode): string {
-  return LANGUAGE_LABELS[language] ?? language;
+function getLanguageName(language: LanguageCode, languageLabel?: string): string {
+  return languageLabel?.trim() || LANGUAGE_LABELS[language] || language;
+}
+
+function formatLanguageTag(language: LanguageCode, bcp47?: string): string {
+  const trimmedBcp47 = bcp47?.trim();
+  return trimmedBcp47 ? `${language} / ${trimmedBcp47}` : language;
 }
 
 function describeBandCalibration(track: TrackId, targetBand: string): string {
@@ -236,7 +245,8 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
  * and Spaced Mistake Injection (capped at 2 open mistakes via `selectTopInjectedMistakes`).
  */
 export function compileLiveSystemInstruction(params: CompileLiveSystemInstructionParams): string {
-  const langName = getLanguageName(params.language);
+  const langName = getLanguageName(params.language, params.languageLabel);
+  const langTag = formatLanguageTag(params.language, params.bcp47);
   const persona =
     params.customPersona?.trim() ||
     params.scenario?.aiPersona ||
@@ -252,7 +262,7 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
   const languageLock =
     params.mode === 'interpret'
       ? `You are a bilingual interpreter between Vietnamese and ${langName}.`
-      : `You are ${persona}. Speak ONLY natural ${langName} (${params.language}). ${registerNote}`;
+      : `You are ${persona}. Speak ONLY natural ${langName} (${langTag}). ${registerNote}`;
 
   const objectiveLine = params.scenario?.objectiveChecklist?.length
     ? `\nConversation Objectives: ${params.scenario.objectiveChecklist.map((o, i) => `(${i + 1}) ${o}`).join(' ')}`
@@ -326,7 +336,8 @@ function formatTranscript(turns: TurnRecord[]): string {
 export function buildEvaluatorRequest(
   params: BuildEvaluatorRequestParams,
 ): EvaluatorRequestPayload {
-  const langName = getLanguageName(params.language);
+  const langName = getLanguageName(params.language, params.languageLabel);
+  const langTag = formatLanguageTag(params.language, params.bcp47);
   const clips = params.clips ?? [];
   const evalModeLabel =
     params.textOnlyFallback || clips.length === 0
@@ -354,7 +365,7 @@ export function buildEvaluatorRequest(
     'hesitation sounds and discourse fillers used without lexical meaning';
 
   const sections: string[] = [
-    `You are an expert ${langName} (${params.language}) speaking evaluator writing learner feedback in concise Vietnamese.`,
+    `You are an expert ${langName} (${langTag}) speaking evaluator writing learner feedback in concise Vietnamese.`,
     `Session Context: mode=${params.mode}, track=${params.track}, targetBand=${params.targetBand}${params.examType ? `, examType=${params.examType}` : ''}${params.topicTitle ? `, topic="${params.topicTitle}"` : ''}, evaluationMode=${evalModeLabel}.`,
     buildRubricInstruction(params),
     `Contextual Filler Counting (contextualFillerCount): Count ONLY genuine hesitation fillers (${fillerGuide}) and exclude meaningful lexical uses; output the integer total in contextualFillerCount.`,

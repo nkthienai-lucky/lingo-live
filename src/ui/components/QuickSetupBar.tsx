@@ -13,6 +13,7 @@ import { lazy, Suspense, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
+import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/schemas';
 import type { LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore, type M1PracticeMode } from '../../state/appStore';
@@ -90,7 +91,9 @@ export function QuickSetupBar({
     profiles[0] ??
     languageRegistry.requireProfile('en');
 
-  const availableTracks = ALL_TRACKS.filter((tr) => activeProfile.availableTracks.includes(tr));
+  const availableTracks = ALL_TRACKS.filter(
+    (tr) => tr === 'byo' || activeProfile.availableTracks.includes(tr),
+  );
   const isExamTrack = settings.preferredTrack === 'exam';
   const isByoTrack = settings.preferredTrack === 'byo';
   const axisKey = `${activeProfile.code}:${settings.preferredTrack}`;
@@ -127,7 +130,9 @@ export function QuickSetupBar({
   );
   const hasLoadedScenariosKey = Object.prototype.hasOwnProperty.call(scenariosByKey, axisKey);
   const hasEmptyByo = isByoTrack && scenarioList.length === 0;
+  const isBuiltInLanguage = BUILTIN_LANGUAGE_CODES.has(activeProfile.code.toLowerCase());
   const hasNoScenariosForNonExam =
+    isBuiltInLanguage &&
     !isExamTrack &&
     !isByoTrack &&
     scenarioList.length === 0 &&
@@ -599,6 +604,7 @@ export function QuickSetupBar({
 
           <button
             type="button"
+            data-testid="start-session-btn"
             disabled={!canStart}
             onClick={handleStartNow}
             className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"

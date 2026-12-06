@@ -55,8 +55,9 @@ export function calculateSpeedMetric(
   language: LanguageCode,
   transcriptText: string,
   activeSpeakingSec: number,
+  speedUnitOverride?: SessionRecord['speedUnit'],
 ): SpeedMetricResult {
-  const speedUnit = getSpeedUnitForLanguage(language);
+  const speedUnit = speedUnitOverride ?? getSpeedUnitForLanguage(language);
   const tokenCount = countSpeechTokens(language, transcriptText);
 
   if (

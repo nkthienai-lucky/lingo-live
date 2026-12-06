@@ -14,6 +14,7 @@ import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
+import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
 import type {
   ExamPack,
   MistakeEntry,
@@ -474,6 +475,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       const injectedMistakes = selectTopInjectedMistakes(appState.mistakes, language, 2);
       const systemInstruction = compileLiveSystemInstruction({
         language,
+        ...(profile && !BUILTIN_LANGUAGE_CODES.has(language.toLowerCase())
+          ? { languageLabel: profile.nameVi }
+          : {}),
+        ...(profile?.bcp47 ? { bcp47: profile.bcp47 } : {}),
         track,
         targetBand,
         mode,
@@ -612,6 +617,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
                 );
                 transitionReadySubState(set, get, nowFn, restoredPhase, {
                   shadowingPhase: restoredPhase,
+                  isShadowingPlaying: false,
                 });
               } else if (wasWaitingForAiDrain) {
                 const nextSub: ReadySubState =
@@ -728,7 +734,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
     const latest = get();
     const hasValidTurns = hasValidUserContent(latest.turns, latest.pendingTurnClips.length);
-    const baseSession = buildBaseSessionRecord(rt, latest);
+    const activeProfile = useAppStore.getState().languageRegistry.getProfile(latest.activeLanguage);
+    const baseSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
     const evalAdapters = rt.adapters;
     const evalRestClient = rt.restClient;
     let evalScorerRegistry = rt.examScorerRegistry;
@@ -760,6 +767,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           activeSessionRecord: baseSession,
           error: emptyErr,
           isPttPressed: false,
+          isShadowingPlaying: false,
           evaluatingOrigin: null,
           evaluationNotice: null,
         },
@@ -771,6 +779,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     transitionSessionState(set, get, evalNowFn, 'Evaluating', {
       emptySession: false,
       isPttPressed: false,
+      isShadowingPlaying: false,
       evaluatingOrigin: 'stage',
     });
 
@@ -960,7 +969,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     rt.replayingAi = false;
     rt.adapters.audio.flushPlayback();
     ensureActiveUserTurn(get, rt);
-    set(() => ({ isPttPressed: true }));
+    set(() => ({ isPttPressed: true, isShadowingPlaying: false }));
     rt.adapters.audio.setMicGate(true);
     rt.wsClient.sendActivityStart();
     if (isFlexibleExam) {

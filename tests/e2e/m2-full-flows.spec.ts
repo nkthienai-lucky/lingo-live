@@ -1,203 +1,19 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
-import type { LingoAppError } from '../../src/core/errors/AppError';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  installMockAudioAdapter,
+  installWebKitAudioMockIfNeeded,
+  makePcm24kBase64,
+  seedActiveKeyViaUi,
+  setupMockLiveWs,
+} from './helpers/mockGemini';
 
 const MOCK_KEY_PRIMARY = 'AIzaSyTEST_MOCK_KEY_M2_PRIMARY_1111';
-
-interface MockWsMessage {
-  raw: string;
-  json: Record<string, unknown>;
-}
-
-interface MockWsSession {
-  url: string;
-  ws: WebSocketRoute;
-  sent: MockWsMessage[];
-  waitForSent(
-    predicate: (msg: Record<string, unknown>) => boolean,
-    timeoutMs?: number,
-  ): Promise<Record<string, unknown>>;
-  sendJson(payload: Record<string, unknown>): void;
-}
 
 interface MockRestController {
   setByoMode(mode: 'ok' | '429'): void;
   getGenerateContentCount(): number;
   getByoRequestCount(): number;
   getLastByoPayload(): Record<string, unknown> | null;
-}
-
-function makePcm24kBase64(durationSec: number, amplitude = 4000): string {
-  const sampleCount = Math.max(240, Math.floor(24000 * durationSec));
-  const bytes = new Uint8Array(sampleCount * 2);
-  const view = new DataView(bytes.buffer);
-  for (let i = 0; i < sampleCount; i += 1) {
-    const sample = Math.round(Math.sin((2 * Math.PI * 440 * i) / 24000) * amplitude);
-    view.setInt16(i * 2, sample, true);
-  }
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-/**
- * Installs a deterministic mock AudioEngineAdapter in `window.__LINGO_TEST_ADAPTERS__`
- * when needed (WebKit headless without fake-audio flags, or tests that need guaranteed
- * `>= 6s` `activeSpeakingSec` without waiting 7+ wall-clock seconds on Chromium fake mic).
- */
-async function installDeterministicAudioMock(
-  page: Page,
-  options: { chunkIntervalMs?: number; rmsEnergy?: number } = {},
-): Promise<void> {
-  const chunkIntervalMs = options.chunkIntervalMs ?? 20;
-  const rmsEnergy = options.rmsEnergy ?? 0.15;
-
-  await page.addInitScript(
-    ({ intervalMs, rms }) => {
-      let micGateOpen = false;
-      let playing = false;
-      let playbackRate: 0.85 | 1.0 = 1.0;
-      let captureTimer: ReturnType<typeof setInterval> | null = null;
-      let drainTimer: ReturnType<typeof setTimeout> | null = null;
-
-      const drainedListeners = new Set<() => void>();
-      const interruptionListeners = new Set<(type: 'began' | 'ended') => void>();
-      const routeListeners = new Set<(route: 'speaker') => void>();
-      const errorListeners = new Set<(err: LingoAppError) => void>();
-
-      const pcmSamples = new Int16Array(1600);
-      for (let i = 0; i < pcmSamples.length; i += 1) {
-        pcmSamples[i] = Math.round(Math.sin((2 * Math.PI * 300 * i) / 16000) * 6000);
-      }
-      const bytes = new Uint8Array(pcmSamples.buffer);
-      let binary = '';
-      for (let i = 0; i < bytes.length; i += 1) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const pcmBase64 = btoa(binary);
-
-      globalThis.__LINGO_TEST_ADAPTERS__ = {
-        audio: {
-          async requestPermission() {
-            return true;
-          },
-          async initOnUserGesture() {
-            return undefined;
-          },
-          async startCapture(onChunk) {
-            if (captureTimer !== null) {
-              clearInterval(captureTimer);
-            }
-            captureTimer = setInterval(() => {
-              if (micGateOpen) {
-                onChunk({
-                  pcm16kBase64: pcmBase64,
-                  pcm16k: pcmSamples.slice(),
-                  rmsEnergy: rms,
-                });
-              }
-            }, intervalMs);
-          },
-          async stopCapture() {
-            if (captureTimer !== null) {
-              clearInterval(captureTimer);
-              captureTimer = null;
-            }
-          },
-          setMicGate(open) {
-            micGateOpen = open;
-          },
-          isMicGateOpen() {
-            return micGateOpen;
-          },
-          getSampleRate() {
-            return 16000;
-          },
-          setPlaybackRate(rate) {
-            playbackRate = rate;
-          },
-          enqueuePlaybackPcm24k(base64Pcm) {
-            if (!base64Pcm) {
-              return;
-            }
-            playing = true;
-            if (drainTimer !== null) {
-              clearTimeout(drainTimer);
-            }
-            const decodedBytes = Math.floor((base64Pcm.length * 3) / 4);
-            const durationMs = Math.max(
-              60,
-              Math.round((decodedBytes / 2 / 24000 / playbackRate) * 1000),
-            );
-            drainTimer = setTimeout(() => {
-              playing = false;
-              drainTimer = null;
-              for (const cb of [...drainedListeners]) {
-                cb();
-              }
-            }, durationMs);
-          },
-          async playStaticAudioUrl() {
-            playing = true;
-            await new Promise((r) => setTimeout(r, 80));
-            playing = false;
-            for (const cb of [...drainedListeners]) {
-              cb();
-            }
-          },
-          async playWavBytes() {
-            playing = true;
-            await new Promise((r) => setTimeout(r, 40));
-            playing = false;
-            for (const cb of [...drainedListeners]) {
-              cb();
-            }
-          },
-          async playPcm24kChunks(chunks) {
-            if (!chunks || chunks.length === 0) return;
-            playing = true;
-            await new Promise((r) => setTimeout(r, 40));
-            playing = false;
-            for (const cb of [...drainedListeners]) {
-              cb();
-            }
-          },
-          flushPlayback() {
-            if (drainTimer !== null) {
-              clearTimeout(drainTimer);
-              drainTimer = null;
-            }
-            playing = false;
-          },
-          isPlaying() {
-            return playing;
-          },
-          onPlaybackDrained(cb) {
-            drainedListeners.add(cb);
-            return () => drainedListeners.delete(cb);
-          },
-          onInterruption(cb) {
-            interruptionListeners.add(cb);
-            return () => interruptionListeners.delete(cb);
-          },
-          onRouteChange(cb) {
-            routeListeners.add(cb);
-            return () => routeListeners.delete(cb);
-          },
-          onError(cb) {
-            errorListeners.add(cb);
-            return () => errorListeners.delete(cb);
-          },
-          async dispose() {
-            await this.stopCapture();
-            this.flushPlayback();
-          },
-        },
-      };
-    },
-    { intervalMs: chunkIntervalMs, rms: rmsEnergy },
-  );
 }
 
 async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
@@ -434,13 +250,15 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
         evalPayload = {
           overallBand: '160 (Cấp 5)',
           cefrEquivalent: 'C1',
+          inappropriateBanmal: true,
+          honorificPenaltyApplied: false,
           dimensions: [
             { key: 'honorifics_register', labelVi: 'Kính ngữ (높임말)', score: 40, maxScore: 50 },
             { key: 'grammar_particles', labelVi: 'Ngữ pháp & Tiểu từ', score: 40, maxScore: 50 },
             { key: 'pronunciation_batchim', labelVi: 'Phát âm & Batchim', score: 40, maxScore: 50 },
             { key: 'fluency_task', labelVi: 'Lưu loát & Hoàn thành đề', score: 40, maxScore: 50 },
           ],
-          audioPronunciationNotesVi: 'Sử dụng đuôi kính ngữ -습니다/-ㅂ니다 nhất quán.',
+          audioPronunciationNotesVi: 'Dùng 반말 ở câu trả lời cuối nên bị trừ điểm kính ngữ.',
           contextualFillerCount: 0,
           upgradeLadder: [],
           extractedMistakes: [],
@@ -520,119 +338,6 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
   };
 }
 
-async function setupMockLiveWs(page: Page): Promise<{
-  sessions: MockWsSession[];
-  waitForSession(index: number, timeoutMs?: number): Promise<MockWsSession>;
-}> {
-  const sessions: MockWsSession[] = [];
-  const waiters: Array<{
-    index: number;
-    resolve: (session: MockWsSession) => void;
-  }> = [];
-
-  await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
-    const sent: MockWsMessage[] = [];
-    const sentWaiters: Array<{
-      predicate: (msg: Record<string, unknown>) => boolean;
-      resolve: (msg: Record<string, unknown>) => void;
-    }> = [];
-
-    const session: MockWsSession = {
-      url: ws.url(),
-      ws,
-      sent,
-      waitForSent(predicate, timeoutMs = 8000) {
-        const existing = sent.find((item) => predicate(item.json));
-        if (existing) {
-          return Promise.resolve(existing.json);
-        }
-        return new Promise((resolve, reject) => {
-          const timer = setTimeout(() => {
-            reject(new Error('Timed out waiting for outbound WebSocket frame'));
-          }, timeoutMs);
-          sentWaiters.push({
-            predicate,
-            resolve(msg) {
-              clearTimeout(timer);
-              resolve(msg);
-            },
-          });
-        });
-      },
-      sendJson(payload) {
-        ws.send(JSON.stringify(payload));
-      },
-    };
-
-    ws.onMessage((raw) => {
-      const text =
-        typeof raw === 'string' ? raw : new TextDecoder().decode(raw as unknown as Uint8Array);
-      try {
-        const json = JSON.parse(text) as Record<string, unknown>;
-        sent.push({ raw: text, json });
-        for (let i = sentWaiters.length - 1; i >= 0; i -= 1) {
-          if (sentWaiters[i].predicate(json)) {
-            const waiter = sentWaiters[i];
-            sentWaiters.splice(i, 1);
-            waiter.resolve(json);
-          }
-        }
-      } catch {
-        // Ignore malformed frame
-      }
-    });
-
-    sessions.push(session);
-    const idx = sessions.length - 1;
-    for (let i = waiters.length - 1; i >= 0; i -= 1) {
-      if (waiters[i].index === idx) {
-        const w = waiters[i];
-        waiters.splice(i, 1);
-        w.resolve(session);
-      }
-    }
-  });
-
-  return {
-    sessions,
-    waitForSession(index, timeoutMs = 8000) {
-      if (sessions[index]) {
-        return Promise.resolve(sessions[index]);
-      }
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(new Error(`Timed out waiting for WebSocket session #${index}`));
-        }, timeoutMs);
-        waiters.push({
-          index,
-          resolve(session) {
-            clearTimeout(timer);
-            resolve(session);
-          },
-        });
-      });
-    },
-  };
-}
-
-async function seedActiveKeyViaUi(page: Page, rawKey = MOCK_KEY_PRIMARY): Promise<void> {
-  const emptyCta = page.getByTestId('empty-key-vault-cta');
-  if (await emptyCta.isVisible()) {
-    await emptyCta.click();
-  } else {
-    await page.getByRole('button', { name: /Key Vault/i }).click();
-  }
-
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Tên gợi nhớ').fill('M2 Key');
-  await dialog.getByLabel('Gemini API Key').fill(rawKey);
-  await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
-  await expect(dialog.getByText('Đang dùng')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Đóng' }).click();
-  await expect(dialog).toBeHidden();
-}
-
 test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', () => {
   test('TC-24, TC-25: JA <ruby> XSS safety + CPM & KO Revised Romanization + SPM', async ({
     page,
@@ -643,14 +348,13 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       await dialog.dismiss();
     });
 
-    await installDeterministicAudioMock(page, { chunkIntervalMs: 15, rmsEnergy: 0.15 });
+    await installMockAudioAdapter(page, { chunkIntervalMs: 15, rmsEnergy: 0.15, amplitude: 6000 });
     await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
-    await seedActiveKeyViaUi(page);
+    await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
-    // Enable PTT in Library Settings so we control active speaking chunks cleanly
     await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
     await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
@@ -661,13 +365,12 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ja');
     await page.getByLabel('Chủ đề').selectOption('everyday');
     await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsJa = await wsMock.waitForSession(0);
     wsJa.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
 
-    // Hold Space to accumulate >= 6.0s activeSpeakingSec (100ms per mock chunk at 15ms interval)
     await page.keyboard.down('Space');
     await expect(page.getByText(/Đang ghi: 00:0[6-9] Active Speaking/)).toBeVisible({
       timeout: 5000,
@@ -686,7 +389,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       },
     });
 
-    // Verify <ruby>/<rt> renders safely and XSS payload renders as escaped text with 0 img / 0 dialogs
     const transcriptRegion = page.getByRole('region', { name: 'Hội thoại' });
     await expect(transcriptRegion.locator('ruby rt', { hasText: 'かいぎ' })).toBeVisible();
     await expect(transcriptRegion).toContainText('<img src=x onerror=alert(1)>');
@@ -703,7 +405,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ko');
     await page.getByLabel('Chủ đề').selectOption('everyday');
     await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsKo = await wsMock.waitForSession(1);
     wsKo.sendJson({ setupComplete: {} });
@@ -727,7 +429,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       },
     });
 
-    // Verify Hangul Revised Romanization renders in TranscriptPane
     await expect(page.getByText('gam-sa-ham-ni-da', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
@@ -736,18 +437,16 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     expect(dialogFired).toBe(false);
   });
 
-  test('TC-30, TC-37: Quick Placement skip & < 2s capture -> A0 (0 REST calls) + GuidedTemplatesBar on Stage', async ({
+  test('TC-30, TC-37: Quick Placement skip & < 2s -> A0 (0 REST calls), >= 2s -> REST A1, + GuidedTemplatesBar on Stage', async ({
     page,
-    browserName,
   }) => {
-    if (browserName === 'webkit') {
-      await installDeterministicAudioMock(page, { chunkIntervalMs: 100, rmsEnergy: 0.15 });
-    }
+    // 40ms interval * 100ms per frame -> <250ms stays <2s, while ~1.1s accumulates >= 2.0s active speech
+    await installMockAudioAdapter(page, { chunkIntervalMs: 40, rmsEnergy: 0.15, amplitude: 6000 });
     const rest = await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
-    await seedActiveKeyViaUi(page);
+    await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
     const initialRestCalls = rest.getGenerateContentCount();
 
     // 1. Capture < 2s on JA -> assigns A0 locally with 0 REST generateContent calls (LL-AUD-307)
@@ -760,7 +459,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     const placementDialog = page.getByRole('dialog');
     await expect(placementDialog).toBeVisible();
     await placementDialog.getByRole('button', { name: 'Bắt đầu nói nấc này' }).click();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(120);
     await placementDialog.getByRole('button', { name: 'Lưu lượt nói' }).click();
     await placementDialog.getByRole('button', { name: 'Hoàn tất đánh giá' }).click();
 
@@ -773,7 +472,25 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
     await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A0');
 
-    // 2. Skip [Bỏ qua — Xếp A0] on KO -> assigns A0 with 0 REST calls & updates Home axis to beginner / A0
+    // 2. Non-silent >= 2s capture on EN -> invokes REST Evaluator and assigns A1 -> everyday / A2
+    await page.getByLabel('Ngôn ngữ').selectOption('en');
+    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('en');
+    await page.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }).click();
+    await expect(placementDialog).toBeVisible();
+    await placementDialog.getByRole('button', { name: 'Bắt đầu nói nấc này' }).click();
+    await expect(placementDialog.getByText(/00:0[1-9]/)).toBeVisible({ timeout: 3000 });
+    await page.waitForTimeout(100);
+    await placementDialog.getByLabel(/Ghi chú câu trả lời/i).fill('Hello I am Minh from Hanoi.');
+    await placementDialog.getByRole('button', { name: 'Lưu lượt nói' }).click();
+    await placementDialog.getByRole('button', { name: 'Hoàn tất đánh giá' }).click();
+
+    await expect(placementDialog.getByText('Trình độ đề xuất: A1')).toBeVisible();
+    expect(rest.getGenerateContentCount()).toBe(initialRestCalls + 1);
+    await placementDialog.getByRole('button', { name: 'Áp dụng & Đóng' }).click();
+    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+
+    // 3. Skip [Bỏ qua — Xếp A0] on KO -> assigns A0 with 0 REST calls & updates Home axis to beginner / A0
+    const restBeforeSkip = rest.getGenerateContentCount();
     await page.getByLabel('Ngôn ngữ').selectOption('ko');
     await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ko');
     await page.getByLabel('Chủ đề').selectOption('everyday');
@@ -784,17 +501,17 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await placementDialog.getByRole('button', { name: 'Bỏ qua — Xếp A0' }).click();
     await expect(placementDialog.getByText('Trình độ đề xuất: A0')).toBeVisible();
     await expect(placementDialog.getByText('Xếp trình độ cục bộ (0 REST call)')).toBeVisible();
-    expect(rest.getGenerateContentCount()).toBe(initialRestCalls);
+    expect(rest.getGenerateContentCount()).toBe(restBeforeSkip);
 
     await placementDialog.getByRole('button', { name: 'Áp dụng & Đóng' }).click();
     await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
     await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A0');
 
-    // Switch back to JA beginner A0 to verify both GuidedTemplatesBar + <ruby> + anti-accent-bleed prompt
+    // Switch back to JA beginner A0 to verify GuidedTemplatesBar + <ruby> + anti-accent-bleed prompt
     await page.getByLabel('Ngôn ngữ').selectOption('ja');
     await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ja');
     await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsBeg = await wsMock.waitForSession(0);
     const setupMsg = await wsBeg.waitForSent((m) => 'setup' in m);
@@ -812,14 +529,15 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(templatesRegion).toContainText('trợ từ');
   });
 
-  test('TC-29: Exam Suite (IELTS P1-P3 flexible_ptt + Part 2 cueCard, HSKK .m4a static_audio, TOPIK Q1-Q6, BJT J5-J1+ & Ruby)', async ({
+  test('TC-29: Exam Suite (IELTS P1-P3 flexible_ptt + Part 2 cueCard, HSKK .m4a static_audio, TOPIK Q1-Q6 + -15% banmal, BJT J5-J1+ & Ruby)', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(60_000);
-    if (browserName === 'webkit') {
-      await installDeterministicAudioMock(page, { chunkIntervalMs: 100, rmsEnergy: 0.15 });
-    }
+    await installWebKitAudioMockIfNeeded(page, browserName, {
+      chunkIntervalMs: 100,
+      rmsEnergy: 0.15,
+    });
     await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);
 
@@ -836,7 +554,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     });
 
     await page.goto('/');
-    await seedActiveKeyViaUi(page);
+    await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
     // 1. IELTS Speaking (Part 1 flexible_ptt + Part 2 60s prep & cueCardBullets)
     await page.getByLabel('Ngôn ngữ').selectOption('en');
@@ -845,12 +563,11 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
     await page.getByLabel('Đề thi chuẩn').selectOption('ielts-speaking-01');
     await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('ielts-speaking-01');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsIelts = await wsMock.waitForSession(0);
     wsIelts.sendJson({ setupComplete: {} });
 
-    // Part 1 Q1..Q4 use flexible_ptt + [Xong câu trả lời]
     for (let q = 1; q <= 4; q += 1) {
       await expect(page.getByText(new RegExp(`Câu ${q} / 8`))).toBeVisible();
       await wsIelts.waitForSent(
@@ -872,7 +589,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       await finishTurnBtn.click();
     }
 
-    // Part 2 (Q5): 60s prep scratchpad & cueCardBullets
     await expect(page.getByText(/Câu 5 \/ 8 · Q5/)).toBeVisible();
     await wsIelts.waitForSent(
       (m) => 'clientContent' in m && JSON.stringify(m.clientContent).includes('Exam Question 5.'),
@@ -903,7 +619,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
     await page.getByLabel('Đề thi chuẩn').selectOption('hskk-basic-01');
     await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('hskk-basic-01');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsHskk = await wsMock.waitForSession(1);
     wsHskk.sendJson({ setupComplete: {} });
@@ -916,7 +632,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     expect(staticAudioResponses[0].byteLength).toBeGreaterThan(0);
     expect(staticAudioResponses[0].byteLength).toBeLessThanOrEqual(40_960);
 
-    // Wait for static_audio playback (3.08s or fallback) to reach speak phase
     await expect(page.getByText('Đang trả lời')).toBeVisible({ timeout: 8000 });
     wsHskk.sendJson({
       serverContent: {
@@ -927,7 +642,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await page.getByRole('button', { name: 'Xác nhận chấm phần đã làm' }).click();
     await expect(page.getByText(/HSKK Sơ cấp: 80\/100 · Đạt/)).toBeVisible();
 
-    // 3. TOPIK Speaking (Q1–Q6 + Cấp 1–6 badge)
+    // 3. TOPIK Speaking (Q1–Q6 + Cấp 1–6 badge + -15% honorifics banmal penalty)
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await page.getByLabel('Ngôn ngữ').selectOption('ko');
     await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ko');
@@ -935,7 +650,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
     await page.getByLabel('Đề thi chuẩn').selectOption('topik-speaking-01');
     await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('topik-speaking-01');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsTopik = await wsMock.waitForSession(2);
     wsTopik.sendJson({ setupComplete: {} });
@@ -948,13 +663,14 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByText('Đang trả lời')).toBeVisible();
     wsTopik.sendJson({
       serverContent: {
-        inputTranscription: { text: '저는 여가 시간에 공원에서 산책하는 것을 좋아합니다.' },
+        inputTranscription: { text: '저는 여가 시간에 공원에서 산책하는 것을 좋아해.' },
       },
     });
     await page.getByRole('button', { name: 'Nộp sớm' }).click();
     await page.getByRole('button', { name: 'Xác nhận chấm phần đã làm' }).click();
-    await expect(page.getByText('TOPIK Speaking: 160/200')).toBeVisible();
-    await expect(page.getByText('160 (Cấp 5)')).toBeVisible();
+    await expect(page.getByText('TOPIK Speaking: 154/200')).toBeVisible();
+    await expect(page.getByText('154 (Cấp 5)')).toBeVisible();
+    await expect(page.getByText('Đã áp dụng trừ điểm kính ngữ (-15%)')).toBeVisible();
 
     // 4. BJT Business Japanese (J5–J1+ & {kanji|kana} <ruby> rendering)
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
@@ -964,7 +680,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
     await page.getByLabel('Đề thi chuẩn').selectOption('bjt-01');
     await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('bjt-01');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByTestId('start-session-btn').click();
 
     const wsBjt = await wsMock.waitForSession(3);
     wsBjt.sendJson({ setupComplete: {} });
@@ -992,13 +708,12 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
   }) => {
     const rest = await setupMockGeminiRest(page);
     await page.goto('/');
-    await seedActiveKeyViaUi(page);
+    await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
     await page.getByRole('button', { name: /Tạo bài từ nội dung của bạn/i }).click();
     const byoDialog = page.getByRole('dialog');
     await expect(byoDialog).toBeVisible();
 
-    // 4,001 chars -> LL-CNT-704 & submit disabled
     const contentBox = byoDialog.getByLabel(/Nội dung bài đọc/i);
     const submitBtn = byoDialog.getByRole('button', { name: 'Tạo bài luyện nói' });
     await contentBox.fill('a'.repeat(4001));
@@ -1006,7 +721,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(byoDialog.getByRole('alert')).toContainText('LL-CNT-704');
     await expect(submitBtn).toBeDisabled();
 
-    // Valid BYO paste -> REST called with <untrusted_user_content> and scenario created & selected
     await byoDialog.getByLabel(/Chủ đề/i).fill('Sprint Planning');
     await contentBox.fill('Review Q4 milestones and API migration risks.');
     await expect(submitBtn).toBeEnabled();
@@ -1018,7 +732,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('byo');
     await expect(page.getByLabel('Tình huống')).toContainText('BYO: Sprint Planning Discussion');
 
-    // Mocked 429 -> local fallback keeps modal open with byo-fallback-notice
     rest.setByoMode('429');
     await page.getByRole('button', { name: /Tạo bài từ nội dung của bạn/i }).click();
     await expect(byoDialog).toBeVisible();
@@ -1030,40 +743,43 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await byoDialog.getByRole('button', { name: 'Đóng & Mở bài học' }).click();
     await expect(byoDialog).toBeHidden();
     await expect(page.getByTestId('quicksetup-byo-fallback')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeEnabled();
+    await expect(page.getByTestId('start-session-btn')).toBeEnabled();
   });
 
-  test('TC-35: Shadowing Drill (ShadowingModel -> ShadowingUser PTT -> ShadowingCompare A/B replay & 0.85x slow toggle)', async ({
+  test('TC-35: Shadowing Drill (ShadowingModel -> ShadowingUser PTT -> ShadowingCompare A/B, Stop, Câu 2 Nghe mẫu & 0.85x)', async ({
     page,
     browserName,
   }) => {
-    if (browserName === 'webkit') {
-      await installDeterministicAudioMock(page, { chunkIntervalMs: 30, rmsEnergy: 0.15 });
-    }
+    await installWebKitAudioMockIfNeeded(page, browserName, {
+      chunkIntervalMs: 30,
+      rmsEnergy: 0.15,
+    });
     await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
-    await seedActiveKeyViaUi(page);
+    await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
     await page.getByLabel('Chế độ').selectOption('shadowing');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await expect(page.getByLabel('Chế độ')).toHaveValue('shadowing');
+    await page.getByTestId('start-session-btn').click();
 
     const ws = await wsMock.waitForSession(0);
     ws.sendJson({ setupComplete: {} });
 
-    const readAloudFrame = await ws.waitForSent((m) => 'clientContent' in m);
-    expect(JSON.stringify(readAloudFrame.clientContent)).toContain('<read_aloud>');
+    const readAloudFrame1 = await ws.waitForSent((m) => 'clientContent' in m);
+    expect(JSON.stringify(readAloudFrame1.clientContent)).toContain('<read_aloud>');
 
-    // ShadowingModel phase: PTT & A/B Compare disabled
     const shadowingRegion = page.getByRole('region', { name: /Luyện Shadowing/i });
     await expect(shadowingRegion).toBeVisible();
+    const playModelBtn = shadowingRegion.getByRole('button', { name: 'Nghe mẫu' });
     const pttBtn = page.getByTestId('shadowing-ptt-button');
     const abBtn = shadowingRegion.getByRole('button', { name: 'So sánh A/B' });
+    const stopBtn = shadowingRegion.getByRole('button', { name: 'Dừng' });
+
     await expect(pttBtn).toBeDisabled();
     await expect(abBtn).toBeDisabled();
 
-    // Send model 24kHz audio + turnComplete -> drains into ShadowingUser
     ws.sendJson({
       serverContent: {
         modelTurn: {
@@ -1079,7 +795,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(pttBtn).toBeEnabled({ timeout: 5000 });
     await expect(abBtn).toBeDisabled();
 
-    // Hold PTT on ShadowingStage -> record user WAV -> transitions to ShadowingCompare
     await pttBtn.scrollIntoViewIfNeeded();
     const box = await pttBtn.boundingBox();
     expect(box).not.toBeNull();
@@ -1101,22 +816,39 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(pttBtn).toContainText('Giữ để nhại lại');
 
     await expect(abBtn).toBeEnabled({ timeout: 5000 });
+    await expect(playModelBtn).toBeEnabled();
 
-    // Toggle 0.85x slow speed and trigger A/B comparison replay
+    // Toggle 0.85x slow speed and run A/B comparison replay, then verify buttons return enabled
     const speedBtn = shadowingRegion.getByRole('button', { name: /Tốc độ:/i });
     await speedBtn.click();
     await expect(speedBtn).toContainText('0.85x');
     await expect(speedBtn).toHaveAttribute('aria-pressed', 'true');
 
     await abBtn.click();
-    await expect(shadowingRegion).toBeVisible();
+    await expect(abBtn).toBeEnabled({ timeout: 5000 });
+    await expect(playModelBtn).toBeEnabled({ timeout: 5000 });
+
+    // Click Stop, switch to Câu 2, verify Nghe mẫu is enabled on Câu 2 and fetches model prompt
+    await stopBtn.click();
+    await shadowingRegion.getByRole('button', { name: 'Câu 2' }).click();
+    await expect(playModelBtn).toBeEnabled();
+    const clientContentBeforeQ2 = ws.sent.filter((m) => 'clientContent' in m.json).length;
+    await playModelBtn.click();
+    await expect
+      .poll(() => ws.sent.filter((m) => 'clientContent' in m.json).length)
+      .toBeGreaterThan(clientContentBeforeQ2);
   });
 
-  test('FR-08: Custom LanguageProfile JSON registration, reload persistence & built-in code rejection (LL-CNT-702)', async ({
+  test('FR-08: Custom LanguageProfile JSON registration, reload persistence, built-in rejection (LL-CNT-702), BYO & free conversation start', async ({
     page,
+    browserName,
   }) => {
+    await installWebKitAudioMockIfNeeded(page, browserName);
     await setupMockGeminiRest(page);
+    const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
+
+    await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
     await page.getByRole('button', { name: 'Ngôn ngữ tùy chỉnh' }).click();
     const dialog = page.getByRole('dialog');
@@ -1168,5 +900,23 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Ngôn ngữ').locator('option[value="fr"]')).toHaveText(
       'FR — Tiếng Pháp',
     );
+    await page.getByLabel('Ngôn ngữ').selectOption('fr');
+    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('fr');
+
+    // Custom language universally offers BYO and allows starting free conversation on 'everyday'
+    await expect(page.getByLabel('Chủ đề').locator('option[value="byo"]')).toBeEnabled();
+    await page.getByLabel('Chủ đề').selectOption('everyday');
+    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+    await expect(page.getByTestId('invalid-combo-notice')).toBeHidden();
+    await expect(page.getByTestId('start-session-btn')).toBeEnabled();
+
+    await page.getByTestId('start-session-btn').click();
+    const wsFr = await wsMock.waitForSession(0);
+    const setupFr = await wsFr.waitForSent((m) => 'setup' in m);
+    expect(JSON.stringify((setupFr.setup as Record<string, unknown>).systemInstruction)).toContain(
+      'Tiếng Pháp (fr / fr-FR)',
+    );
+    wsFr.sendJson({ setupComplete: {} });
+    await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
   });
 });

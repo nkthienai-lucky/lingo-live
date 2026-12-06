@@ -9,6 +9,7 @@ import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { mergeEvaluationMistakes } from '../core/scoring/MistakeBankManager';
 import type { PlatformAdapters } from '../core/storage/ports';
 import { EvaluationResultSchema, parseWithSchema } from '../core/storage/schemas';
+import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
 import type {
   EvaluationResult,
   MistakeEntry,
@@ -91,8 +92,13 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       throw createAppError('LL-AUTH-101');
     }
 
+    const evalProfile = appState.languageRegistry.getProfile(baseSession.language);
     const req = buildEvaluatorRequest({
       language: baseSession.language,
+      ...(evalProfile && !BUILTIN_LANGUAGE_CODES.has(baseSession.language.toLowerCase())
+        ? { languageLabel: evalProfile.nameVi }
+        : {}),
+      ...(evalProfile?.bcp47 ? { bcp47: evalProfile.bcp47 } : {}),
       track: baseSession.track,
       targetBand: baseSession.targetBand,
       mode: baseSession.mode,

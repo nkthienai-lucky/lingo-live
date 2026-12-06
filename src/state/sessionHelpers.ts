@@ -500,6 +500,7 @@ export function resolveExamFromApp(
 export function buildBaseSessionRecord(
   rt: SessionRuntime,
   latest: SessionStoreState,
+  speedUnitOverride?: SessionRecord['speedUnit'],
 ): SessionRecord {
   const now = rt.nowFn();
   const activeSpeakingSec = Number(rt.activeSpeakingCalc.activeSpeakingSec.toFixed(2));
@@ -508,7 +509,12 @@ export function buildBaseSessionRecord(
     .map((t) => t.text)
     .filter(Boolean)
     .join(' ');
-  const speed = calculateSpeedMetric(latest.activeLanguage, userTranscript, activeSpeakingSec);
+  const speed = calculateSpeedMetric(
+    latest.activeLanguage,
+    userTranscript,
+    activeSpeakingSec,
+    speedUnitOverride,
+  );
 
   return {
     id: rt.sessionId,
