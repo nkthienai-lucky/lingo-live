@@ -339,5 +339,27 @@ describe('PromptBuilder', () => {
       });
       expect(evalReq.promptText).toContain('Tiếng Pháp (fr / fr-FR)');
     });
+
+    it('omits Japanese ruby brace rule in shadowing mode and enforces single-pipe rule in evaluator prompt', () => {
+      const shadowingJa = compileLiveSystemInstruction({
+        language: 'ja',
+        track: 'everyday',
+        targetBand: 'N4',
+        mode: 'shadowing',
+      });
+      expect(shadowingJa).not.toContain('Japanese Ruby Notation Rule');
+      expect(shadowingJa).toMatch(/XML tags/i);
+
+      const bjtEval = buildEvaluatorRequest({
+        language: 'ja',
+        track: 'exam',
+        targetBand: 'J2',
+        mode: 'exam_sim',
+        examType: 'bjt',
+        turns: [],
+      });
+      expect(bjtEval.promptText).toContain('EXACTLY one "|"');
+      expect(bjtEval.promptText).toContain('{変更|へんこう}');
+    });
   });
 });

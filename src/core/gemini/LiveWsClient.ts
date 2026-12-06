@@ -166,6 +166,14 @@ function buildSetupPayload(opts: LiveSetupOptions): string {
 }
 
 const MODEL_ERROR_REASON_PATTERN = /model|not found|unsupported/i;
+const NATIVE_EXPRESSIVE_BLOCK_RE = /<(speaker|pitch|emotion|style|prosody)\b[^>]*>[^<]*<\/\1>\s*/gi;
+const NATIVE_EXPRESSIVE_TAG_RE =
+  /<\/?(?:speaker|pitch|emotion|style|prosody)(?:[_\s=:-][^>]*)?>\s*/gi;
+
+/** Strips internal Gemini native-audio expressive markup (e.g. `<speaker_test>`, `<speaker>Professional</speaker>`) without removing HTML/text content. */
+export function stripNativeAudioControlTags(text: string): string {
+  return text.replace(NATIVE_EXPRESSIVE_BLOCK_RE, '').replace(NATIVE_EXPRESSIVE_TAG_RE, '');
+}
 
 function mapCloseCodeToError(code: number, reason?: string): LingoAppError | null {
   if (code === 1000) {
@@ -623,10 +631,13 @@ export class LiveWsClient {
       typeof sc.outputTranscription?.text === 'string' &&
       sc.outputTranscription.text.length > 0
     ) {
-      this.emit({
-        type: 'output_transcript',
-        text: sc.outputTranscription.text,
-      });
+      const cleanedOutput = stripNativeAudioControlTags(sc.outputTranscription.text);
+      if (cleanedOutput.length > 0) {
+        this.emit({
+          type: 'output_transcript',
+          text: cleanedOutput,
+        });
+      }
     }
 
     if (sc.turnComplete === true) {

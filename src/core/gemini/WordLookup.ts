@@ -119,12 +119,12 @@ function findLocalPhrasebookMatch(
 function buildLookupPrompt(params: WordLookupParams, cleanPhrase: string): string {
   const phoneticsHint =
     params.language === 'zh'
-      ? 'Include tone-marked Pinyin in phonetics.'
+      ? 'Include concise tone-marked Pinyin in phonetics (max 40 chars, pronunciation only).'
       : params.language === 'ja'
-        ? 'Annotate all Kanji words in {kanji|kana} notation (e.g., {会議|かいぎ}) in phrase, phonetics, and example (BR-11).'
+        ? 'Annotate Kanji words in {kanji|kana} notation using EXACTLY one "|" per brace (e.g., {会議|かいぎ}, never {会|かい|議|ぎ}) in phrase, phonetics, and example (BR-11).'
         : params.language === 'ko'
-          ? 'Include Korean Revised Romanization in phonetics if helpful.'
-          : 'Include IPA or practical phonetics if helpful.';
+          ? 'Include only concise Korean Revised Romanization in phonetics (max 40 chars, no explanations).'
+          : 'Include concise IPA or practical phonetics only (max 40 chars, no explanations).';
 
   const contextPart = params.contextSentence
     ? ` Context sentence: "${params.contextSentence}".`

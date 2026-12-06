@@ -11,7 +11,7 @@ const MAX_EVAL_CLIPS = 5;
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 const DISCOVER_TIMEOUT_MS = 8_000;
-const EVALUATE_TIMEOUT_MS = 30_000;
+const EVALUATE_TIMEOUT_MS = 45_000;
 const DEFAULT_RETRY_DELAY_MS = 1_500;
 
 export interface DiscoveredModels {

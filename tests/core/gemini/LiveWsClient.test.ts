@@ -607,4 +607,40 @@ describe('LiveWsClient', () => {
       { type: 'turn_complete' },
     ]);
   });
+
+  it('strips Gemini native expressive markup tags from outputTranscription without touching normal text or HTML', () => {
+    const { ws, events } = setupConnectedClient();
+    ws.simulateOpen();
+    ws.simulateMessage(JSON.stringify({ setupComplete: {} }));
+
+    ws.simulateMessage(
+      JSON.stringify({
+        serverContent: {
+          outputTranscription: {
+            text: '<speaker>Professional</speaker>今日の会議は三時から始まります。',
+          },
+        },
+      }),
+    );
+    ws.simulateMessage(
+      JSON.stringify({
+        serverContent: {
+          outputTranscription: { text: '<speaker_test>こんにちは' },
+        },
+      }),
+    );
+    ws.simulateMessage(
+      JSON.stringify({
+        serverContent: {
+          outputTranscription: { text: '<pitch><speaker A>' },
+        },
+      }),
+    );
+
+    expect(events).toEqual([
+      { type: 'setup_complete' },
+      { type: 'output_transcript', text: '今日の会議は三時から始まります。' },
+      { type: 'output_transcript', text: 'こんにちは' },
+    ]);
+  });
 });

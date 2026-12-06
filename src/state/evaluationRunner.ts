@@ -79,7 +79,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
   const evaluatorModelId =
     appState.settings.evaluatorModelId.trim() ||
     activeKeyData?.profile.discoveredEvalModels[0] ||
-    'gemini-2.5-flash';
+    'gemini-3.5-flash-lite';
 
   let evaluation: EvaluationResult;
   let evaluationMode: SessionRecord['evaluationMode'];

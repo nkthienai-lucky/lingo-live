@@ -428,7 +428,7 @@ export async function executePlacementEvaluation(params: {
     modelId =
       appState.settings.evaluatorModelId.trim() ||
       activeKeyData?.profile.discoveredEvalModels[0] ||
-      'gemini-2.5-flash';
+      'gemini-3.5-flash-lite';
   }
 
   const selectedClips =

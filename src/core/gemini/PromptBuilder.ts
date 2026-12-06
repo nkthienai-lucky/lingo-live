@@ -93,7 +93,7 @@ const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
   exam_sim:
     'Mode Exam Sim: Act as a strict official examiner. Read each exam prompt verbatim as instructed. Give NO praise, NO hints, NO error corrections, and NO mid-test feedback.',
   shadowing:
-    'Mode Shadowing: Read verbatim only the exact sample sentence inside <read_aloud>...</read_aloud> provided via clientContent. Do NOT improvise, switch into free conversation, or reply after user imitation turns.',
+    'Mode Shadowing: Read verbatim ONLY the exact sample sentence inside <read_aloud>...</read_aloud> provided via clientContent. Do NOT improvise, switch into free conversation, speak or echo XML tags/speaker labels, or reply after user imitation turns.',
   interpret:
     'Mode Live Interpret: Translate utterances accurately and concisely between Vietnamese and the target language without adding commentary.',
   placement:
@@ -287,9 +287,9 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
 
   const blocks = [block1, block2, block3, block4];
 
-  if (params.language === 'ja') {
+  if (params.language === 'ja' && params.mode !== 'shadowing') {
     blocks.push(
-      '[Japanese Ruby Notation Rule]\nFor any written Japanese text annotations or examples (never pronounce braces or pipes aloud on the audio stream), annotate Kanji readings in {kanji|kana} notation (e.g., {会議|かいぎ}).',
+      '[Japanese Ruby Notation Rule]\nFor any written Japanese text annotations or examples (never pronounce braces or pipes aloud on the audio stream), annotate Kanji readings using {kanji|kana} notation with ONE "|" per brace (e.g., {会議|かいぎ}).',
     );
   }
 
@@ -374,7 +374,7 @@ export function buildEvaluatorRequest(
 
   if (params.language === 'ja') {
     sections.push(
-      'Japanese Furigana Rule (MANDATORY): In audioPronunciationNotesVi (for any Japanese phrases quoted), upgradeLadder (userSaid, naturalTargetBand, plusOneBand), and extractedMistakes (userUtterance, correctedUtterance), wrap ALL Kanji words with {kanji|kana} notation (e.g., {会議|かいぎ}).',
+      'Japanese Furigana Rule (MANDATORY): In audioPronunciationNotesVi (for any Japanese phrases quoted), upgradeLadder (userSaid, naturalTargetBand, plusOneBand), and extractedMistakes (userUtterance, correctedUtterance), wrap Kanji words with {kanji|kana} notation using EXACTLY one "|" per brace block representing a single word or compound (e.g., {会議|かいぎ}, {変更|へんこう}, {申し訳|もうしわけ}); NEVER split readings across multiple pipes like {変更|へん|こう}.',
     );
   }
 
