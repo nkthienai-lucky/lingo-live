@@ -961,8 +961,12 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
       });
 
-      // Stale pendingImportJson & importPassphrase cleared when selecting a new file
+      // Preserves pre-typed importPassphrase when picking encrypted file, clears stale pendingImportJson on new file, and clears importPassphrase on cancel/success
       const fileInput = screen.getByLabelText(/Khôi phục từ file Backup JSON/i);
+      const passInput = screen.getByLabelText(/Mật khẩu giải mã API Keys/i) as HTMLInputElement;
+      fireEvent.change(passInput, { target: { value: 'pretyped-pass' } });
+      expect(passInput.value).toBe('pretyped-pass');
+
       const encryptedJson = JSON.stringify({
         schemaVersion: 1,
         includeApiKeys: true,
@@ -975,10 +979,19 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: /Xác nhận khôi phục/i })).toBeInTheDocument();
       });
+      expect(passInput.value).toBe('pretyped-pass');
 
-      const passInput = screen.getByLabelText(/Mật khẩu giải mã API Keys/i) as HTMLInputElement;
-      fireEvent.change(passInput, { target: { value: 'stale-pass' } });
-      expect(passInput.value).toBe('stale-pass');
+      // Explicit cancel clears pendingImportJson & importPassphrase
+      fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
+      expect(screen.queryByRole('button', { name: /Xác nhận khôi phục/i })).not.toBeInTheDocument();
+      expect(passInput.value).toBe('');
+
+      // Selecting another file clears stale pendingImportJson while keeping any typed passphrase if import fails
+      fireEvent.change(fileInput, { target: { files: [encFile] } });
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Xác nhận khôi phục/i })).toBeInTheDocument();
+      });
+      fireEvent.change(passInput, { target: { value: 'kept-until-success' } });
 
       const badFile = new File(['bad'], 'bad.json', { type: 'application/json' });
       Object.defineProperty(badFile, 'text', { value: async () => 'bad' });
@@ -988,7 +1001,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         expect(importBackupSpy).toHaveBeenCalledWith('bad', undefined);
       });
       expect(screen.queryByRole('button', { name: /Xác nhận khôi phục/i })).not.toBeInTheDocument();
-      expect(passInput.value).toBe('');
+      expect(passInput.value).toBe('kept-until-success');
     });
   });
 

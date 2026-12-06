@@ -27,6 +27,7 @@ export interface SecureKeyStorageAdapter {
   saveLocalSecret(slot: 'sync_token', plaintext: string): Promise<void>;
   getLocalSecret(slot: 'sync_token'): Promise<string | null>;
   deleteLocalSecret(slot: 'sync_token'): Promise<void>;
+  getVaultRevision?(): Promise<number>;
 }
 
 /**
@@ -66,9 +67,12 @@ export interface LocalDbAdapter {
  * Optional Cloudflare D1 delta-JSON sync port (`SPEC-API-01` §4.1, `ADR-005`).
  */
 export interface CloudSyncAdapter {
-  syncDelta(options?: {
-    passphrase?: string;
-  }): Promise<{ pushed: number; pulled: number; lwwConflicts: number }>;
+  syncDelta(options?: { passphrase?: string }): Promise<{
+    pushed: number;
+    pulled: number;
+    lwwConflicts: number;
+    vaultPendingPassphrase?: boolean;
+  }>;
   testConnection(): Promise<{ ok: boolean; serverTime?: number }>;
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
 }

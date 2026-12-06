@@ -144,7 +144,7 @@ describe('PackLoader', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('loads image assets as base64, infers mimeType from Content-Type or extension, and caches result', async () => {
+  it('loads image assets as base64 with verified image/* Content-Type and caches result', async () => {
     const bytes = new Uint8Array([0x52, 0x49, 0x46, 0x46]); // "RIFF" -> base64 "UklGRg=="
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -157,12 +157,13 @@ describe('PackLoader', () => {
       .mockResolvedValueOnce(
         new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
           status: 200,
-          headers: { 'Content-Type': 'application/octet-stream' },
+          headers: { 'Content-Type': 'image/png' },
         }),
       )
       .mockResolvedValueOnce(
         new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
           status: 200,
+          headers: { 'Content-Type': 'image/jpeg' },
         }),
       );
 
@@ -274,7 +275,9 @@ describe('PackLoader', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(new Response(new Uint8Array(0), { status: 200 }));
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'image/webp' } }),
+      );
 
     const loader = createPackLoader(fetchMock);
 
@@ -338,5 +341,37 @@ describe('PackLoader', () => {
     }
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('throws LL-CNT-701 when loadImageAsBase64 receives HTML or non-image Content-Type', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response('<!doctype html><html></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+
+    const loader = createPackLoader(fetchMock);
+
+    await expect(loader.loadImageAsBase64('/packs/images/spa-fallback.webp')).rejects.toMatchObject(
+      {
+        code: 'LL-CNT-701',
+      },
+    );
+    await expect(loader.loadImageAsBase64('/packs/images/octet.webp')).rejects.toMatchObject({
+      code: 'LL-CNT-701',
+    });
+    await expect(loader.loadImageAsBase64('/packs/images/no-ct.webp')).rejects.toMatchObject({
+      code: 'LL-CNT-701',
+    });
   });
 });

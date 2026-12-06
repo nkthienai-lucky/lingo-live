@@ -5,7 +5,11 @@ import type {
   LocalDbAdapter,
   SecureKeyStorageAdapter,
 } from '../../core/storage/ports';
-import { EncryptedVaultEnvelopeSchema, SyncDeltaResponseSchema } from '../../core/storage/schemas';
+import {
+  EncryptedVaultEnvelopeSchema,
+  SyncDeltaResponseSchema,
+  isValidSyncEndpointUrl,
+} from '../../core/storage/schemas';
 import type {
   ApiKeyProfile,
   AppSettings,
@@ -23,6 +27,7 @@ const LAST_PUSHED_STORAGE_KEY = 'lingo_live_last_pushed_at';
 interface EndpointWatermark {
   lastPushedClientAt: number;
   lastVaultPushedAt: number;
+  pendingVaultEnvelope?: SyncEntityEnvelope;
 }
 
 export interface WebCloudSyncAdapterOptions {
@@ -54,10 +59,29 @@ function mapHttpStatusToErrorCode(status: number): LingoErrorCode {
   return 'LL-SYNC-802';
 }
 
+function isEnvelopeNewerOrTombstone(
+  candidate: SyncEntityEnvelope,
+  current: SyncEntityEnvelope,
+): boolean {
+  if (candidate.updatedAt !== current.updatedAt) {
+    return candidate.updatedAt > current.updatedAt;
+  }
+  const candidateDeleted = candidate.deletedAt != null;
+  const currentDeleted = current.deletedAt != null;
+  if (candidateDeleted !== currentDeleted) {
+    return candidateDeleted;
+  }
+  return (candidate.serverUpdatedAt ?? 0) >= (current.serverUpdatedAt ?? 0);
+}
+
 function deduplicateEnvelopes(envelopes: SyncEntityEnvelope[]): SyncEntityEnvelope[] {
   const byKey = new Map<string, SyncEntityEnvelope>();
   for (const env of envelopes) {
-    byKey.set(`${env.entityType}:${env.entityId}`, env);
+    const key = `${env.entityType}:${env.entityId}`;
+    const existing = byKey.get(key);
+    if (!existing || isEnvelopeNewerOrTombstone(env, existing)) {
+      byKey.set(key, env);
+    }
   }
   return Array.from(byKey.values());
 }
@@ -90,6 +114,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
   private lastErrorCode?: string;
   private readonly lastPushedByEndpoint = new Map<string, number>();
   private readonly lastVaultPushedByEndpoint = new Map<string, number>();
+  private readonly pendingVaultByEndpoint = new Map<string, SyncEntityEnvelope | undefined>();
 
   constructor(options: WebCloudSyncAdapterOptions) {
     this.localDb = options.localDb;
@@ -119,6 +144,11 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
           typeof entry?.lastVaultPushedAt === 'number' && Number.isFinite(entry.lastVaultPushedAt)
             ? entry.lastVaultPushedAt
             : 0,
+        ...(entry?.pendingVaultEnvelope &&
+        typeof entry.pendingVaultEnvelope.payloadJson === 'string' &&
+        typeof entry.pendingVaultEnvelope.updatedAt === 'number'
+          ? { pendingVaultEnvelope: entry.pendingVaultEnvelope }
+          : {}),
       };
     } catch {
       return { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
@@ -153,8 +183,17 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
   }
 
   private resolveEndpoint(settings: AppSettings): string {
-    const custom = settings.syncEndpointUrl?.trim();
-    return custom && custom.length > 0 ? custom : DEFAULT_SYNC_ENDPOINT;
+    if (settings.syncEndpointUrl === undefined) {
+      return DEFAULT_SYNC_ENDPOINT;
+    }
+    const custom = settings.syncEndpointUrl.trim();
+    if (!isValidSyncEndpointUrl(custom)) {
+      this.lastErrorCode = 'LL-SYNC-802';
+      throw createAppError('LL-SYNC-802', {
+        safeContext: { reason: 'invalid_sync_endpoint' },
+      });
+    }
+    return custom;
   }
 
   private async postSyncRequest(
@@ -205,27 +244,39 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
 
   private async importVaultIfPresent(
     vaultEnvelopes: SyncEntityEnvelope[],
+    pendingVaultEnvelope: SyncEntityEnvelope | undefined,
     passphrase: string | undefined,
-    syncIncludeApiKeys: boolean,
     pushedVaultPayloadJson?: string,
-  ): Promise<{ importedCount: number; importedUpdatedAt: number | null }> {
+  ): Promise<{
+    importedCount: number;
+    importedUpdatedAt: number | null;
+    vaultPendingPassphrase: boolean;
+    nextPendingVaultEnvelope: SyncEntityEnvelope | undefined;
+  }> {
     const activeVaultEnvelopes = vaultEnvelopes.filter(
       (env) =>
         env.deletedAt == null &&
         (pushedVaultPayloadJson === undefined || env.payloadJson !== pushedVaultPayloadJson),
     );
-    if (activeVaultEnvelopes.length === 0) {
-      return { importedCount: 0, importedUpdatedAt: null };
-    }
+    const candidateEnvelope =
+      activeVaultEnvelopes.length > 0
+        ? activeVaultEnvelopes[activeVaultEnvelopes.length - 1]
+        : pushedVaultPayloadJson !== undefined
+          ? undefined
+          : pendingVaultEnvelope;
 
-    const latestVaultEnvelope = activeVaultEnvelopes[activeVaultEnvelopes.length - 1];
-    if (passphrase === undefined && !syncIncludeApiKeys) {
-      return { importedCount: 0, importedUpdatedAt: null };
+    if (!candidateEnvelope) {
+      return {
+        importedCount: 0,
+        importedUpdatedAt: null,
+        vaultPendingPassphrase: false,
+        nextPendingVaultEnvelope: undefined,
+      };
     }
 
     let parsedJson: unknown;
     try {
-      parsedJson = JSON.parse(latestVaultEnvelope.payloadJson);
+      parsedJson = JSON.parse(candidateEnvelope.payloadJson);
     } catch {
       throw this.recordError('LL-SYNC-805');
     }
@@ -235,13 +286,18 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       throw this.recordError('LL-SYNC-805');
     }
 
+    if (passphrase === undefined) {
+      return {
+        importedCount: 0,
+        importedUpdatedAt: null,
+        vaultPendingPassphrase: true,
+        nextPendingVaultEnvelope: candidateEnvelope,
+      };
+    }
+
     let decryptedProfiles: ApiKeyProfile[];
     try {
-      decryptedProfiles = await decryptVaultPayload(
-        validatedVault.data,
-        passphrase ?? '',
-        'LL-SYNC-804',
-      );
+      decryptedProfiles = await decryptVaultPayload(validatedVault.data, passphrase, 'LL-SYNC-804');
     } catch (err) {
       if (err instanceof LingoAppError) {
         this.lastErrorCode = err.code;
@@ -258,13 +314,18 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     );
     return {
       importedCount: 1,
-      importedUpdatedAt: latestVaultEnvelope.updatedAt,
+      importedUpdatedAt: candidateEnvelope.updatedAt,
+      vaultPendingPassphrase: false,
+      nextPendingVaultEnvelope: undefined,
     };
   }
 
-  async syncDelta(options?: {
-    passphrase?: string;
-  }): Promise<{ pushed: number; pulled: number; lwwConflicts: number }> {
+  async syncDelta(options?: { passphrase?: string }): Promise<{
+    pushed: number;
+    pulled: number;
+    lwwConflicts: number;
+    vaultPendingPassphrase?: boolean;
+  }> {
     const settings = await this.localDb.getSettings();
     this.lastSyncedAt = settings.lastSyncedAt ?? this.lastSyncedAt;
 
@@ -277,7 +338,8 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     const hasPriorSync = settings.syncCursor != null || settings.lastSyncedAt != null;
     if (
       !this.lastPushedByEndpoint.has(endpointUrl) ||
-      !this.lastVaultPushedByEndpoint.has(endpointUrl)
+      !this.lastVaultPushedByEndpoint.has(endpointUrl) ||
+      !this.pendingVaultByEndpoint.has(endpointUrl)
     ) {
       const persisted = hasPriorSync
         ? this.readPersistedWatermark(endpointUrl)
@@ -288,10 +350,14 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       if (!this.lastVaultPushedByEndpoint.has(endpointUrl)) {
         this.lastVaultPushedByEndpoint.set(endpointUrl, persisted.lastVaultPushedAt);
       }
+      if (!this.pendingVaultByEndpoint.has(endpointUrl)) {
+        this.pendingVaultByEndpoint.set(endpointUrl, persisted.pendingVaultEnvelope);
+      }
     }
 
     const sinceUpdatedAt = this.lastPushedByEndpoint.get(endpointUrl) ?? 0;
     const currentVaultWatermark = this.lastVaultPushedByEndpoint.get(endpointUrl) ?? 0;
+    const existingPendingVault = this.pendingVaultByEndpoint.get(endpointUrl);
 
     const dbUpserts = await this.localDb.getChangesSince(sinceUpdatedAt);
     const outgoingUpserts: SyncEntityEnvelope[] = [...dbUpserts];
@@ -300,30 +366,35 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     let pushedVaultPayloadJson: string | undefined;
 
     if (settings.syncIncludeApiKeys && passphrase) {
-      const rawKeys = await this.keyVault.exportRawKeys();
-      if (rawKeys.length > 0) {
-        const vaultUpdatedAt = Math.max(...rawKeys.map((key) => key.updatedAt));
-        const vaultChanged =
-          vaultUpdatedAt > currentVaultWatermark ||
-          (settings.updatedAt > currentVaultWatermark && currentVaultWatermark === 0);
+      const [rawKeys, vaultRevision] = await Promise.all([
+        this.keyVault.exportRawKeys(),
+        this.keyVault.getVaultRevision ? this.keyVault.getVaultRevision() : Promise.resolve(0),
+      ]);
 
-        if (vaultChanged) {
-          const encryptedEnvelope = await encryptVaultPayload(
-            rawKeys.map(({ rawApiKey, ...profile }) => ({
-              ...profile,
-              apiKey: rawApiKey,
-            })),
-            passphrase,
-          );
-          pushedVaultPayloadJson = JSON.stringify(encryptedEnvelope);
-          outgoingUpserts.push({
-            entityType: 'encryptedKeyVault',
-            entityId: 'default',
-            payloadJson: pushedVaultPayloadJson,
-            updatedAt: vaultUpdatedAt,
-          });
-          pushedVaultUpdatedAt = vaultUpdatedAt;
-        }
+      const maxKeyUpdatedAt =
+        rawKeys.length > 0 ? Math.max(...rawKeys.map((key) => key.updatedAt)) : 0;
+      const effectiveVaultRevision = Math.max(vaultRevision, maxKeyUpdatedAt);
+      const vaultChanged =
+        effectiveVaultRevision > currentVaultWatermark ||
+        (rawKeys.length > 0 && currentVaultWatermark === 0 && settings.updatedAt > 0);
+
+      if (vaultChanged) {
+        const envelopeUpdatedAt = Math.max(effectiveVaultRevision, 1);
+        const encryptedEnvelope = await encryptVaultPayload(
+          rawKeys.map(({ rawApiKey, ...profile }) => ({
+            ...profile,
+            apiKey: rawApiKey,
+          })),
+          passphrase,
+        );
+        pushedVaultPayloadJson = JSON.stringify(encryptedEnvelope);
+        outgoingUpserts.push({
+          entityType: 'encryptedKeyVault',
+          entityId: 'default',
+          payloadJson: pushedVaultPayloadJson,
+          updatedAt: envelopeUpdatedAt,
+        });
+        pushedVaultUpdatedAt = envelopeUpdatedAt;
       }
     }
 
@@ -392,29 +463,22 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       (change) => change.entityType !== 'encryptedKeyVault',
     );
 
-    // Decrypt and import keys before advancing syncCursor so LL-SYNC-804 allows retry
-    const latestRemoteSettingsChange = dbChanges.find((c) => c.entityType === 'settings');
-    let remoteSyncIncludeApiKeys = settings.syncIncludeApiKeys;
-    if (latestRemoteSettingsChange) {
-      try {
-        const parsedRemoteSettings = JSON.parse(
-          latestRemoteSettingsChange.payloadJson,
-        ) as Partial<AppSettings>;
-        if (typeof parsedRemoteSettings.syncIncludeApiKeys === 'boolean') {
-          remoteSyncIncludeApiKeys = parsedRemoteSettings.syncIncludeApiKeys;
-        }
-      } catch {
-        // applySyncBatch will validate settings JSON and raise LL-SYNC-805
-      }
-    }
+    const {
+      importedCount: importedVaultCount,
+      importedUpdatedAt: importedVaultUpdatedAt,
+      vaultPendingPassphrase,
+      nextPendingVaultEnvelope,
+    } = await this.importVaultIfPresent(
+      vaultChanges,
+      existingPendingVault,
+      passphrase,
+      pushedVaultPayloadJson,
+    );
 
-    const { importedCount: importedVaultCount, importedUpdatedAt: importedVaultUpdatedAt } =
-      await this.importVaultIfPresent(
-        vaultChanges,
-        passphrase,
-        settings.syncIncludeApiKeys || remoteSyncIncludeApiKeys,
-        pushedVaultPayloadJson,
-      );
+    const postImportVaultRevision =
+      importedVaultCount > 0 && this.keyVault.getVaultRevision
+        ? await this.keyVault.getVaultRevision()
+        : 0;
 
     const batchResult = await this.localDb.applySyncBatch(dbChanges);
     const refreshedSettings = await this.localDb.getSettings();
@@ -430,7 +494,9 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
 
     let nextPushedClientAt = sinceUpdatedAt;
     if (dbUpserts.length > 0) {
-      nextPushedClientAt = Math.max(sinceUpdatedAt, ...dbUpserts.map((item) => item.updatedAt));
+      const maxUpdatedAt = Math.max(sinceUpdatedAt, ...dbUpserts.map((item) => item.updatedAt));
+      nextPushedClientAt =
+        latestServerTime !== null ? Math.min(maxUpdatedAt, latestServerTime) : maxUpdatedAt;
     }
     this.lastPushedByEndpoint.set(endpointUrl, nextPushedClientAt);
 
@@ -440,6 +506,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         currentVaultWatermark,
         pushedVaultUpdatedAt ?? 0,
         importedVaultUpdatedAt ?? 0,
+        postImportVaultRevision,
       );
       nextVaultPushedAt =
         pushedVaultUpdatedAt !== null && candidateVaultAt === 0
@@ -447,10 +514,12 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
           : candidateVaultAt;
     }
     this.lastVaultPushedByEndpoint.set(endpointUrl, nextVaultPushedAt);
+    this.pendingVaultByEndpoint.set(endpointUrl, nextPendingVaultEnvelope);
 
     this.writePersistedWatermark(endpointUrl, {
       lastPushedClientAt: nextPushedClientAt,
       lastVaultPushedAt: nextVaultPushedAt,
+      ...(nextPendingVaultEnvelope ? { pendingVaultEnvelope: nextPendingVaultEnvelope } : {}),
     });
 
     this.lastSyncedAt = syncedAt;
@@ -460,6 +529,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       pushed: totalPushed,
       pulled: batchResult.appliedCount + importedVaultCount,
       lwwConflicts: serverLwwConflicts + batchResult.lwwConflicts,
+      ...(vaultPendingPassphrase ? { vaultPendingPassphrase: true } : {}),
     };
   }
 

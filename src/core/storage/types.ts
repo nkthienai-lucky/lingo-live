@@ -95,6 +95,7 @@ export interface EvaluationResult {
   dimensions: EvaluationDimensionScore[];
   audioPronunciationNotesVi: string;
   contextualFillerCount?: number;
+  partialSampleWarning?: boolean;
   upgradeLadder: Array<{
     userSaid: string;
     naturalTargetBand: string;
@@ -195,7 +196,8 @@ export interface CustomScenarioRecord {
 /** Strictly local-only cryptographic metadata stored in Store #8 (`vaultMeta`). */
 export type VaultMetaRecord =
   | { id: 'wrappingKey'; key: CryptoKey; updatedAt: number }
-  | { id: 'syncToken'; envelopeJson: string; updatedAt: number };
+  | { id: 'syncToken'; envelopeJson: string; updatedAt: number }
+  | { id: 'vaultRevision'; updatedAt: number };
 
 /** WebCrypto AES-GCM cipher envelope used for local IndexedDB key/secret wrapping. */
 export interface LocalCipherEnvelope {

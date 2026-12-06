@@ -1,5 +1,105 @@
 import { z } from 'zod';
 import { createAppError, type LingoErrorCode } from '../errors/AppError';
+
+// Disable Zod v4 JIT `new Function(...)` compilation so strict CSP (`script-src 'self'`) never blocks parsing.
+z.config({ jitless: true });
+
+export const PACK_PATH_RE = /^\/packs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** Validates that a pack or asset path starts with `/packs/` and contains no traversal segments. */
+export function isSafePackAssetPath(rawPath: string): boolean {
+  const normalized = rawPath.trim();
+  if (!PACK_PATH_RE.test(normalized)) {
+    return false;
+  }
+  const segments = normalized.split('/');
+  return !segments.some((segment) => segment === '.' || segment === '..');
+}
+
+/** Returns `true` when running in Vite dev or Vitest/Node test mode (allowing local HTTP loopbacks). */
+export function isDevOrTestRuntime(): boolean {
+  const metaEnv = (import.meta as { env?: { DEV?: boolean; MODE?: string } } | undefined)?.env;
+  if (metaEnv?.DEV || metaEnv?.MODE === 'test') {
+    return true;
+  }
+  const maybeProcess = (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process;
+  return maybeProcess?.env?.NODE_ENV === 'test';
+}
+
+/**
+ * Validates `syncEndpointUrl`: permits only relative `/api/...` paths or `https://...` URLs
+ * (plus `http://localhost` / `http://127.0.0.1` only in dev/test).
+ */
+export function isValidSyncEndpointUrl(
+  rawUrl: string,
+  allowLoopbackHttp: boolean = isDevOrTestRuntime(),
+): boolean {
+  const trimmed = rawUrl.trim();
+  if (trimmed.length === 0 || /\s/.test(trimmed)) {
+    return false;
+  }
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.includes('\\') || /[?#]/.test(trimmed)) {
+      return false;
+    }
+    if (!trimmed.startsWith('/api/')) {
+      return false;
+    }
+    const segments = trimmed.split('/');
+    return !segments.some((segment) => segment === '.' || segment === '..');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+
+  if (parsed.username !== '' || parsed.password !== '') {
+    return false;
+  }
+  if (parsed.protocol === 'https:') {
+    return parsed.hostname.length > 0;
+  }
+  if (parsed.protocol === 'http:' && allowLoopbackHttp) {
+    return (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '[::1]'
+    );
+  }
+  return false;
+}
+
+const PackAssetPathSchema = z
+  .string()
+  .min(1)
+  .refine(isSafePackAssetPath, 'Asset path must start with /packs/ without traversal');
+
+const SafeRecordKeySchema = z
+  .string()
+  .refine((key) => !FORBIDDEN_RECORD_KEYS.has(key), 'Forbidden prototype key');
+
+function safeRecord<T extends z.ZodTypeAny>(valueSchema: T) {
+  return z
+    .unknown()
+    .superRefine((raw, ctx) => {
+      if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+        for (const key of Object.keys(raw)) {
+          if (FORBIDDEN_RECORD_KEYS.has(key)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [key],
+              message: 'Forbidden prototype key',
+            });
+          }
+        }
+      }
+    })
+    .pipe(z.record(SafeRecordKeySchema, valueSchema));
+}
 import type {
   ApiKeyProfile,
   AppSettings,
@@ -97,8 +197,8 @@ export const ExamQuestionItemSchema: z.ZodType<ExamQuestionItem> = z.object({
   hasScratchpad: z.boolean(),
   cueCardBullets: z.array(z.string().min(1)).optional(),
   promptText: z.string().min(1),
-  imageAssetPath: z.string().min(1).optional(),
-  audioAssetPath: z.string().min(1).optional(),
+  imageAssetPath: PackAssetPathSchema.optional(),
+  audioAssetPath: PackAssetPathSchema.optional(),
   infoCard: z
     .object({
       title: z.string().min(1),
@@ -143,7 +243,7 @@ export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
       id: z.string().min(1),
       language: z.string().min(1),
       track: TrackIdSchema,
-      path: z.string().min(1),
+      path: PackAssetPathSchema,
       count: z.number().int().nonnegative().optional(),
     }),
   ),
@@ -153,7 +253,7 @@ export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
       examType: ExamTypeSchema,
       language: z.string().min(1),
       titleVi: z.string().min(1),
-      path: z.string().min(1),
+      path: PackAssetPathSchema,
     }),
   ),
 });
@@ -178,7 +278,7 @@ export const ApiKeyProfileSchema: z.ZodType<ApiKeyProfile> = z.object({
   discoveredLiveModels: z.array(z.string()),
   discoveredEvalModels: z.array(z.string()),
   lastError: z.string().optional(),
-  updatedAt: z.number().finite(),
+  updatedAt: z.number(),
 });
 
 export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
@@ -194,23 +294,23 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
   vadSilenceMs: z.union([z.literal(800), z.literal(1200), z.literal(2500)]),
   slowModeRate: z.union([z.literal(0.85), z.literal(1.0)]),
   transcriptLevel: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
-  voiceByLanguage: z.record(z.string(), z.string()),
+  voiceByLanguage: safeRecord(z.string()),
   audioQuotaMb: z.number().positive(),
   maxAudioSessions: z.number().int().positive(),
   syncEnabled: z.boolean(),
   syncIncludeApiKeys: z.boolean(),
-  syncEndpointUrl: z.string().optional(),
+  syncEndpointUrl: z
+    .string()
+    .refine((val) => isValidSyncEndpointUrl(val), 'Invalid sync endpoint URL')
+    .optional(),
   syncCursor: z.string().nullable().optional(),
   lastSyncedAt: z.number().nullable().optional(),
-  studyPathProgress: z
-    .record(
-      z.string(),
-      z.object({
-        completedLessonIds: z.array(z.string()),
-        updatedAt: z.number(),
-      }),
-    )
-    .optional(),
+  studyPathProgress: safeRecord(
+    z.object({
+      completedLessonIds: z.array(z.string()),
+      updatedAt: z.number(),
+    }),
+  ).optional(),
   updatedAt: z.number(),
 });
 
@@ -237,10 +337,19 @@ export const EvaluationDimensionScoreSchema = z.object({
 export const EvaluationResultSchema = z.object({
   overallBand: z.string().min(1),
   cefrEquivalent: z.string().min(1),
-  scaledNumericScore: z.number().optional(),
+  scaledNumericScore: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? undefined),
   dimensions: z.array(EvaluationDimensionScoreSchema),
   audioPronunciationNotesVi: z.string(),
-  contextualFillerCount: z.number().int().nonnegative().optional(),
+  contextualFillerCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  partialSampleWarning: z.boolean().optional(),
   upgradeLadder: z.array(
     z.object({
       userSaid: z.string(),
@@ -368,9 +477,9 @@ export const SyncEntityEnvelopeSchema: z.ZodType<SyncEntityEnvelope> = z.object(
   entityType: SyncEntityTypeSchema,
   entityId: z.string().min(1),
   payloadJson: z.string().min(1).max(262_144),
-  updatedAt: z.number().finite(),
-  serverUpdatedAt: z.number().finite().optional(),
-  deletedAt: z.number().finite().nullable().optional(),
+  updatedAt: z.number(),
+  serverUpdatedAt: z.number().optional(),
+  deletedAt: z.number().nullable().optional(),
 });
 
 /** Zod runtime schema validating `POST /api/sync` request payloads (`SPEC-API-01` §2.3). */
@@ -381,7 +490,7 @@ export const SyncDeltaRequestSchema: z.ZodType<SyncDeltaRequest> = z.object({
 });
 
 export const SyncDeltaResponseSchema: z.ZodType<SyncDeltaResponse> = z.object({
-  serverTime: z.number().finite(),
+  serverTime: z.number(),
   changes: z.array(SyncEntityEnvelopeSchema),
   conflicts: z.array(
     z.object({
@@ -398,9 +507,15 @@ export const SyncDeltaResponseSchema: z.ZodType<SyncDeltaResponse> = z.object({
 /** Zod runtime schema validating transcript `WordLookupResult` payloads. */
 export const WordLookupResultSchema: z.ZodType<WordLookupResult> = z.object({
   phrase: z.string().min(1),
-  phonetics: z.string().optional(),
+  phonetics: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   meaningVi: z.string().min(1),
-  example: z.string().optional(),
+  example: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 /**
@@ -418,7 +533,8 @@ export function parseWithSchema<T>(
   }
 
   const firstIssue = result.error.issues[0];
-  const firstPath = firstIssue && firstIssue.path.length > 0 ? firstIssue.path.join('.') : 'root';
+  const firstPath =
+    firstIssue && firstIssue.path.length > 0 ? firstIssue.path.map(String).join('.') : 'root';
   throw createAppError(errorCode, {
     safeContext: {
       issueCount: result.error.issues.length,

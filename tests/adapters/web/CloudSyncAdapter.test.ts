@@ -36,11 +36,27 @@ interface StoredSyncRow {
 class InMemoryD1Mock implements D1DatabaseLike {
   readonly rows = new Map<string, StoredSyncRow>();
 
+  async batch<T = Record<string, unknown>>(
+    statements: D1PreparedStatementLike[],
+  ): Promise<Array<{ success: boolean; meta?: { changes?: number }; results?: T[] }>> {
+    const results: Array<{ success: boolean; meta?: { changes?: number }; results?: T[] }> = [];
+    for (const stmt of statements) {
+      const sql = (stmt as D1PreparedStatementLike & { __sql?: string }).__sql ?? '';
+      if (sql.startsWith('SELECT')) {
+        results.push(await stmt.all<T>());
+      } else {
+        results.push(await stmt.run<T>());
+      }
+    }
+    return results;
+  }
+
   prepare(query: string): D1PreparedStatementLike {
     const normalized = query.replace(/\s+/g, ' ').trim().toUpperCase();
     let boundValues: unknown[] = [];
 
-    const stmt: D1PreparedStatementLike = {
+    const stmt: D1PreparedStatementLike & { __sql?: string } = {
+      __sql: normalized,
       bind: (...values: unknown[]) => {
         boundValues = values;
         return stmt;
@@ -90,6 +106,15 @@ class InMemoryD1Mock implements D1DatabaseLike {
         return { success: true, meta: { changes: 0 } };
       },
       all: async <T = Record<string, unknown>>() => {
+        if (normalized.includes('WHERE ENTITY_TYPE = ?1 AND ENTITY_ID = ?2')) {
+          const [entityType, entityId] = boundValues as [SyncEntityType, string];
+          const found = this.rows.get(`${entityType}:${entityId}`);
+          return {
+            success: true,
+            results: (found ? [{ ...found }] : []) as T[],
+          };
+        }
+
         const sorted = Array.from(this.rows.values()).sort((a, b) => {
           if (a.server_updated_at !== b.server_updated_at) {
             return a.server_updated_at - b.server_updated_at;
@@ -762,5 +787,235 @@ describe('WebCloudSyncAdapter', () => {
         Object.defineProperty(globalThis, 'localStorage', originalStorageDesc);
       }
     }
+  });
+
+  it('syncs deletion of the last API key across peers by pushing encrypted [] and wiping peer keys', async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'delete-key-sync-token' };
+    const fetchViaHandler: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      return handleSyncRequest(
+        new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+        env,
+      );
+    };
+
+    const dbA = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await dbA.open();
+    const vaultA = new WebCryptoKeyVault(dbA);
+    await vaultA.saveLocalSecret('sync_token', 'delete-key-sync-token');
+    await vaultA.saveKey({
+      id: 'k-last',
+      label: 'Last Key',
+      apiKey: 'AIzaSyTEST_MOCK_KEY_LAST_1234567890',
+      isActive: true,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: 2000,
+    });
+    await dbA.saveSettings(makeSettings({ syncIncludeApiKeys: true, updatedAt: 2100 }));
+
+    const syncA = new WebCloudSyncAdapter({
+      localDb: dbA,
+      keyVault: vaultA,
+      fetchImpl: fetchViaHandler,
+    });
+    await syncA.syncDelta({ passphrase: 'sync-vault-passphrase' });
+
+    const dbB = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await dbB.open();
+    const vaultB = new WebCryptoKeyVault(dbB);
+    await vaultB.saveLocalSecret('sync_token', 'delete-key-sync-token');
+    await dbB.saveSettings(makeSettings({ syncIncludeApiKeys: true, updatedAt: 500 }));
+    const syncB = new WebCloudSyncAdapter({
+      localDb: dbB,
+      keyVault: vaultB,
+      fetchImpl: fetchViaHandler,
+    });
+    await syncB.syncDelta({ passphrase: 'sync-vault-passphrase' });
+    expect(await vaultB.listKeys()).toHaveLength(1);
+
+    // Device A deletes its last key -> rawKeys.length === 0, yet vaultRevision increased!
+    await vaultA.deleteKey('k-last');
+    expect(await vaultA.listKeys()).toEqual([]);
+
+    const deletePush = await syncA.syncDelta({ passphrase: 'sync-vault-passphrase' });
+    expect(deletePush.pushed).toBe(1);
+
+    // Device B pulls encrypted [] and wipes its local key vault!
+    const deletePull = await syncB.syncDelta({ passphrase: 'sync-vault-passphrase' });
+    expect(deletePull.pulled).toBe(1);
+    expect(await vaultB.listKeys()).toEqual([]);
+    expect(await vaultB.getActiveKey()).toBeNull();
+
+    // Subsequent sync on Device B must NOT echo encrypted [] back
+    const steadyB = await syncB.syncDelta({ passphrase: 'sync-vault-passphrase' });
+    expect(steadyB.pushed).toBe(0);
+    expect(steadyB.pulled).toBe(0);
+
+    dbA.close();
+    dbB.close();
+  }, 15_000);
+
+  it('applies non-vault dbChanges and advances cursor with vaultPendingPassphrase:true when passphrase is omitted, then imports on passphrase', async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'passphraseless-sync-token' };
+    const fetchViaHandler: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      return handleSyncRequest(
+        new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+        env,
+      );
+    };
+
+    const dbA = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await dbA.open();
+    const vaultA = new WebCryptoKeyVault(dbA);
+    await vaultA.saveLocalSecret('sync_token', 'passphraseless-sync-token');
+    await vaultA.saveKey({
+      id: 'k-peer',
+      label: 'Peer Key',
+      apiKey: 'AIzaSyTEST_MOCK_KEY_PEER_1234567890',
+      isActive: true,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: 2000,
+    });
+    await dbA.saveSettings(makeSettings({ syncIncludeApiKeys: true, updatedAt: 2100 }));
+    await dbA.savePhrase(makePhrase('p-shared', 2200));
+
+    const syncA = new WebCloudSyncAdapter({
+      localDb: dbA,
+      keyVault: vaultA,
+      fetchImpl: fetchViaHandler,
+    });
+    await syncA.syncDelta({ passphrase: 'vault-secret-passphrase' });
+
+    const dbB = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await dbB.open();
+    const vaultB = new WebCryptoKeyVault(dbB);
+    await vaultB.saveLocalSecret('sync_token', 'passphraseless-sync-token');
+    await dbB.saveSettings(makeSettings({ syncIncludeApiKeys: true, updatedAt: 500 }));
+    const syncB = new WebCloudSyncAdapter({
+      localDb: dbB,
+      keyVault: vaultB,
+      fetchImpl: fetchViaHandler,
+    });
+
+    // Background/passphrase-less sync must NOT throw LL-SYNC-804!
+    const bgResult = await syncB.syncDelta();
+    expect(bgResult.vaultPendingPassphrase).toBe(true);
+    expect(bgResult.pulled).toBeGreaterThanOrEqual(2); // settings + phrase
+    expect((await dbB.listPhrasebook()).map((p) => p.id)).toEqual(['p-shared']);
+    expect((await dbB.getSettings()).syncCursor).not.toBeNull();
+    expect(await vaultB.listKeys()).toEqual([]);
+
+    // Explicit empty string or wrong passphrase MUST still throw LL-SYNC-804
+    await expect(syncB.syncDelta({ passphrase: '' })).rejects.toMatchObject({
+      code: 'LL-SYNC-804',
+    });
+    await expect(syncB.syncDelta({ passphrase: 'wrong' })).rejects.toMatchObject({
+      code: 'LL-SYNC-804',
+    });
+
+    // Supplying the right passphrase decrypts and imports the pending vault cleanly
+    const unlockResult = await syncB.syncDelta({ passphrase: 'vault-secret-passphrase' });
+    expect(unlockResult.vaultPendingPassphrase).toBeUndefined();
+    expect(unlockResult.pulled).toBe(1);
+    expect((await vaultB.getActiveKey())?.rawApiKey).toBe('AIzaSyTEST_MOCK_KEY_PEER_1234567890');
+
+    dbA.close();
+    dbB.close();
+  }, 15_000);
+
+  it('rejects invalid syncEndpointUrl with LL-SYNC-802, clamps future-skewed lastPushedClientAt, and deduplicates envelopes by (updatedAt, deletedAt)', async () => {
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const vault = new WebCryptoKeyVault(db);
+    await vault.saveLocalSecret('sync_token', 'clamp-token');
+    await db.saveSettings(
+      makeSettings({
+        syncEndpointUrl: 'http://remote-insecure.example/api/sync',
+        updatedAt: 1000,
+      }),
+    );
+
+    const badAdapter = new WebCloudSyncAdapter({
+      localDb: db,
+      keyVault: vault,
+      fetchImpl: vi.fn(),
+    });
+    await expect(badAdapter.syncDelta()).rejects.toMatchObject({
+      code: 'LL-SYNC-802',
+      safeContext: { reason: 'invalid_sync_endpoint' },
+    });
+
+    // Reset to valid endpoint and test future-skewed updatedAt clamping + deduplicateEnvelopes
+    await db.saveSettings(makeSettings({ syncEndpointUrl: '/api/sync', updatedAt: 1000 }));
+    await db.savePhrase(makePhrase('p-future-skew', 99_999));
+
+    const serverNow = 5_000;
+    const pushedIds: string[] = [];
+    const mockFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const req = JSON.parse(String(init?.body)) as SyncDeltaRequest;
+      for (const u of req.upserts) {
+        pushedIds.push(u.entityId);
+      }
+      const deletedTie: SyncEntityEnvelope = {
+        entityType: 'phrasebook',
+        entityId: 'p-dedup',
+        payloadJson: JSON.stringify({ ...makePhrase('p-dedup', 3000), deletedAt: 3000 }),
+        updatedAt: 3000,
+        deletedAt: 3000,
+      };
+      const staleConflictRecord: SyncEntityEnvelope = {
+        entityType: 'phrasebook',
+        entityId: 'p-dedup',
+        payloadJson: JSON.stringify(makePhrase('p-dedup', 3000)),
+        updatedAt: 3000,
+      };
+      return new Response(
+        JSON.stringify({
+          serverTime: serverNow,
+          changes: pushedIds.length === 2 ? [deletedTie] : [],
+          conflicts:
+            pushedIds.length === 2
+              ? [
+                  {
+                    entityType: 'phrasebook',
+                    entityId: 'p-dedup',
+                    serverRecord: staleConflictRecord,
+                  },
+                ]
+              : [],
+          appliedCount: req.upserts.length,
+          nextCursor: '5000:phrasebook:p-dedup',
+          hasMore: false,
+        } satisfies SyncDeltaResponse),
+        { status: 200 },
+      );
+    });
+
+    const adapter = new WebCloudSyncAdapter({
+      localDb: db,
+      keyVault: vault,
+      fetchImpl: mockFetch,
+    });
+
+    await adapter.syncDelta();
+    // Tombstone from deletedTie must win over staleConflictRecord despite appearing earlier!
+    expect((await db.listPhrasebook()).some((p) => p.id === 'p-dedup')).toBe(false);
+
+    // Watermark must be clamped to serverNow (5000), NOT pinned at 99_999
+    const rawWm = JSON.parse(globalThis.localStorage.getItem('lingo_live_last_pushed_at') ?? '{}');
+    expect(rawWm['/api/sync'].lastPushedClientAt).toBe(serverNow);
+
+    // Real future edit at 6000 (> 5000, < 99_999) MUST be pushed!
+    pushedIds.length = 0;
+    await db.savePhrase(makePhrase('p-real-edit', 6000));
+    await adapter.syncDelta();
+    expect(pushedIds).toContain('p-real-edit');
+
+    db.close();
   });
 });

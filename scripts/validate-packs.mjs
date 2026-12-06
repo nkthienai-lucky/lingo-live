@@ -4,6 +4,22 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
+z.config({ jitless: true });
+
+const PACK_PATH_RE = /^\/packs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
+function isSafePackAssetPath(rawPath) {
+  const normalized = rawPath.trim();
+  if (!PACK_PATH_RE.test(normalized)) {
+    return false;
+  }
+  const segments = normalized.split('/');
+  return !segments.some((segment) => segment === '.' || segment === '..');
+}
+const PackAssetPathSchema = z
+  .string()
+  .min(1)
+  .refine(isSafePackAssetPath, 'Asset path must start with /packs/ without traversal');
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = resolve(__dirname, '..');
@@ -68,8 +84,8 @@ const ExamQuestionItemSchema = z.object({
   hasScratchpad: z.boolean(),
   cueCardBullets: z.array(z.string().min(1)).optional(),
   promptText: z.string().min(1),
-  imageAssetPath: z.string().min(1).optional(),
-  audioAssetPath: z.string().min(1).optional(),
+  imageAssetPath: PackAssetPathSchema.optional(),
+  audioAssetPath: PackAssetPathSchema.optional(),
   infoCard: z
     .object({
       title: z.string().min(1),
@@ -100,7 +116,7 @@ const PackManifestSchema = z.object({
       id: z.string().min(1),
       language: z.string().min(1),
       track: TrackIdSchema,
-      path: z.string().min(1),
+      path: PackAssetPathSchema,
       count: z.number().int().nonnegative().optional(),
     }),
   ),
@@ -110,7 +126,7 @@ const PackManifestSchema = z.object({
       examType: ExamTypeSchema,
       language: z.string().min(1),
       titleVi: z.string().min(1),
-      path: z.string().min(1),
+      path: PackAssetPathSchema,
     }),
   ),
 });

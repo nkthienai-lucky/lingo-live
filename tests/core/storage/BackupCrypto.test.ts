@@ -418,4 +418,28 @@ describe('BackupCrypto (TC-34)', () => {
       code: 'LL-SYNC-804',
     });
   }, 15_000);
+
+  it('strips prototype-polluting keys from voiceByLanguage and studyPathProgress during sanitizeSettingsForBackup', async () => {
+    const dirtySettings = {
+      ...makeBaseSettings(),
+      voiceByLanguage: JSON.parse('{"en":"Aoede","__proto__":"evil","constructor":"evil2"}'),
+      studyPathProgress: JSON.parse(
+        '{"beginner":{"completedLessonIds":["l1"],"updatedAt":100},"prototype":{"completedLessonIds":["bad"],"updatedAt":200}}',
+      ),
+    } as AppSettings;
+
+    const payload = await buildBackupPayload({
+      settings: dirtySettings,
+      sessions: [],
+      mistakes: [],
+      phrasebook: [],
+      customScenarios: [],
+    });
+
+    expect(Object.keys(payload.settings.voiceByLanguage)).toEqual(['en']);
+    expect(Object.keys(payload.settings.studyPathProgress ?? {})).toEqual(['beginner']);
+    expect(BackupExportPayloadSchema.parse(payload).settings.voiceByLanguage).toEqual({
+      en: 'Aoede',
+    });
+  });
 });

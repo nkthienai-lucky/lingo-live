@@ -1,13 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
+  AppSettingsSchema,
   ScenarioPackSchema,
   ExamPackSchema,
+  EvaluationResultSchema,
   LanguageProfileSchema,
   PackManifestSchema,
   EncryptedVaultEnvelopeSchema,
   BackupExportPayloadSchema,
   SyncDeltaRequestSchema,
   WordLookupResultSchema,
+  isValidSyncEndpointUrl,
   parseWithSchema,
 } from '../../../src/core/storage/schemas';
 import { LingoAppError } from '../../../src/core/errors/AppError';
@@ -341,5 +344,120 @@ describe('storage schemas', () => {
       expect(err).toBeInstanceOf(LingoAppError);
       expect((err as LingoAppError).code).toBe('LL-SYNC-805');
     }
+  });
+
+  it('rejects prototype-polluting record keys in AppSettingsSchema and validates syncEndpointUrl', () => {
+    const base = makeValidSettings();
+    const protoVoiceJson = '{"__proto__":{"polluted":true}}';
+    const withProtoVoice = { ...base, voiceByLanguage: JSON.parse(protoVoiceJson) };
+    expect(() => parseWithSchema(AppSettingsSchema, withProtoVoice, 'LL-DB-605')).toThrowError(
+      LingoAppError,
+    );
+
+    const withConstructorProgress = {
+      ...base,
+      studyPathProgress: {
+        constructor: { completedLessonIds: ['l1'], updatedAt: 1000 },
+      },
+    };
+    expect(() =>
+      parseWithSchema(AppSettingsSchema, withConstructorProgress, 'LL-DB-605'),
+    ).toThrowError(LingoAppError);
+
+    expect(isValidSyncEndpointUrl('/api/sync', false)).toBe(true);
+    expect(isValidSyncEndpointUrl('https://sync.example.com/api/sync', false)).toBe(true);
+    expect(isValidSyncEndpointUrl('http://localhost:8788/api/sync', true)).toBe(true);
+    expect(isValidSyncEndpointUrl('http://127.0.0.1:8788/api/sync', true)).toBe(true);
+    expect(isValidSyncEndpointUrl('http://localhost:8788/api/sync', false)).toBe(false);
+    expect(isValidSyncEndpointUrl('http://remote.example.com/api/sync', true)).toBe(false);
+    expect(isValidSyncEndpointUrl('//evil.example/api/sync', true)).toBe(false);
+    expect(isValidSyncEndpointUrl('/api/../secret', true)).toBe(false);
+    expect(isValidSyncEndpointUrl('javascript:alert(1)', true)).toBe(false);
+
+    expect(() =>
+      parseWithSchema(
+        AppSettingsSchema,
+        { ...base, syncEndpointUrl: 'http://insecure.example.com/api/sync' },
+        'LL-DB-605',
+      ),
+    ).toThrowError(LingoAppError);
+  });
+
+  it('normalizes null optional LLM fields to undefined, supports partialSampleWarning, and enforces /packs/ prefix', () => {
+    const evalParsed = parseWithSchema(
+      EvaluationResultSchema,
+      {
+        overallBand: '140',
+        cefrEquivalent: 'B2',
+        scaledNumericScore: null,
+        dimensions: [{ key: 'part1', labelVi: 'Q1-Q2', score: 3, maxScore: 3 }],
+        audioPronunciationNotesVi: 'Tốt',
+        contextualFillerCount: null,
+        partialSampleWarning: true,
+        upgradeLadder: [],
+        extractedMistakes: [],
+        resolvedMistakeIds: [],
+      },
+      'LL-EVAL-502',
+    );
+    expect(evalParsed.scaledNumericScore).toBeUndefined();
+    expect(evalParsed.contextualFillerCount).toBeUndefined();
+    expect(evalParsed.partialSampleWarning).toBe(true);
+
+    const lookupParsed = parseWithSchema(
+      WordLookupResultSchema,
+      {
+        phrase: 'resilient',
+        phonetics: null,
+        meaningVi: 'kiên cường',
+        example: null,
+      },
+      'LL-EVAL-502',
+    );
+    expect(lookupParsed.phonetics).toBeUndefined();
+    expect(lookupParsed.example).toBeUndefined();
+
+    expect(() =>
+      parseWithSchema(
+        PackManifestSchema,
+        {
+          version: 1,
+          scenarios: [
+            {
+              id: 'bad',
+              language: 'en',
+              track: 'everyday',
+              path: 'scenarios/en-everyday.json',
+            },
+          ],
+          exams: [],
+        },
+        'LL-CNT-702',
+      ),
+    ).toThrowError(LingoAppError);
+
+    expect(() =>
+      parseWithSchema(
+        ExamPackSchema,
+        {
+          id: 'toeic',
+          examType: 'toeic_speaking',
+          language: 'en',
+          titleVi: 'TOEIC',
+          questions: [
+            {
+              qNum: 3,
+              partId: 'picture',
+              prepSeconds: 45,
+              speakSeconds: 30,
+              hasScratchpad: true,
+              promptText: 'Describe',
+              imageAssetPath: 'https://evil.example/a.webp',
+            },
+          ],
+        },
+        'LL-CNT-702',
+      ),
+    ).toThrowError(LingoAppError);
   });
 });

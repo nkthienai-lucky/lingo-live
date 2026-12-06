@@ -12,6 +12,7 @@ import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
+import { isValidSyncEndpointUrl } from '../core/storage/schemas';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
@@ -73,6 +74,7 @@ export interface CloudSyncResult {
   pushed: number;
   pulled: number;
   lwwConflicts: number;
+  vaultPendingPassphrase?: boolean;
 }
 
 export interface AppStoreState {
@@ -467,7 +469,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     let examPacksById = get().examPacksById;
     let selectedScenarioId = get().selectedScenarioId;
     let selectedExamId = get().selectedExamId;
-    let lastAppError: LingoAppError | null = null;
+    let lastAppError: LingoAppError | null =
+      mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
 
     try {
       manifest = await packLoader.loadManifest();
@@ -544,9 +547,22 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async updateSettings(patch) {
     const current = get().settings;
+    if (patch.syncEndpointUrl !== undefined && !isValidSyncEndpointUrl(patch.syncEndpointUrl)) {
+      const appErr = createAppError('LL-SYNC-802', {
+        safeContext: { reason: 'invalid_sync_endpoint' },
+      });
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+
+    const endpointChanged =
+      patch.syncEndpointUrl !== undefined &&
+      patch.syncEndpointUrl.trim() !== (current.syncEndpointUrl?.trim() ?? '/api/sync');
+
     const next: AppSettings = {
       ...current,
       ...patch,
+      ...(endpointChanged ? { syncCursor: null, lastSyncedAt: null } : {}),
       id: 'default',
       updatedAt: Date.now(),
     };

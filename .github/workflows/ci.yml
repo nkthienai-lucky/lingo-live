@@ -90,12 +90,14 @@ jobs:
   deploy-web:
     needs: [ci]
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       deployments: write
     uses: ./.github/workflows/deploy-web.yml
     with:
-      deploy-environment: production
+      deploy-environment: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
     secrets: inherit

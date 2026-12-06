@@ -864,4 +864,49 @@ describe('appStore', () => {
     expect(useAppStore.getState().settings.preferredLanguage).toBe('en');
     expect(useAppStore.getState().settings.preferredTrack).toBe('everyday');
   });
+
+  it('emits LL-DB-601 non-blocking warning on versionless_fallback bootstrap, resets cursor on syncEndpointUrl change, and surfaces vaultPendingPassphrase', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness({
+      cloudSync: {
+        syncDelta: vi.fn(async () => ({
+          pushed: 0,
+          pulled: 2,
+          lwwConflicts: 0,
+          vaultPendingPassphrase: true,
+        })),
+      },
+    });
+    openDbs.push(db);
+    await db.open();
+    await db.saveSettings({
+      ...useAppStore.getState().settings,
+      syncEndpointUrl: 'https://sync-a.example/api/sync',
+      syncCursor: 'cursor-123',
+      lastSyncedAt: 1_700_000_000_000,
+      updatedAt: 1000,
+    });
+    vi.spyOn(db, 'open').mockResolvedValueOnce({ mode: 'versionless_fallback' });
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().bootstrapped).toBe(true);
+    expect(useAppStore.getState().dbMode).toBe('versionless_fallback');
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-DB-601');
+
+    // Invalid syncEndpointUrl throws LL-SYNC-802
+    await expect(
+      useAppStore.getState().updateSettings({ syncEndpointUrl: 'http://remote.example/api/sync' }),
+    ).rejects.toMatchObject({ code: 'LL-SYNC-802' });
+
+    // Changing syncEndpointUrl resets syncCursor and lastSyncedAt to null
+    await useAppStore
+      .getState()
+      .updateSettings({ syncEndpointUrl: 'https://sync-b.example/api/sync' });
+    expect(useAppStore.getState().settings.syncCursor).toBeNull();
+    expect(useAppStore.getState().settings.lastSyncedAt).toBeNull();
+
+    // runCloudSync exposes vaultPendingPassphrase on syncLastResult
+    const syncRes = await useAppStore.getState().runCloudSync();
+    expect(syncRes.vaultPendingPassphrase).toBe(true);
+    expect(useAppStore.getState().syncLastResult?.vaultPendingPassphrase).toBe(true);
+  });
 });

@@ -412,6 +412,7 @@
       "neverSynced": "Chưa đồng bộ lần nào",
       "syncedCount": "Đã đồng bộ {{count}} mục",
       "syncStats": "Đẩy lên: {{pushed}} · Kéo về: {{pulled}} · Xung đột LWW: {{conflicts}}",
+      "vaultPendingPassphrase": "Đã đồng bộ dữ liệu học tập, nhưng Key Vault đang chờ nhập mật khẩu E2EE để giải mã.",
       "unauthorizedError": "Mã SYNC_TOKEN không hợp lệ (401). Vui lòng nhập lại.",
       "offlineOrDisabledError": "Không thể kết nối Cloud Sync (503/Offline). Bạn vẫn học bình thường trên thiết bị."
     }

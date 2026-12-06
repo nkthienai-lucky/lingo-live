@@ -190,6 +190,14 @@ export class WebCryptoKeyVault implements SecureKeyStorageAdapter {
     }
   }
 
+  async getVaultRevision(): Promise<number> {
+    try {
+      return await this.db.getVaultRevision();
+    } catch (err) {
+      this.mapStorageError(err);
+    }
+  }
+
   async saveKey(profile: ApiKeyProfile): Promise<void> {
     const encryptedEnvelopeJson = await this.encryptString(profile.apiKey);
     const storedRecord: ApiKeyProfile = {
@@ -273,10 +281,6 @@ export class WebCryptoKeyVault implements SecureKeyStorageAdapter {
   }
 
   async importRawKeys(items: Array<ApiKeyProfile & { rawApiKey: string }>): Promise<void> {
-    if (items.length === 0) {
-      return;
-    }
-
     let lastActiveIndex = -1;
     for (let i = 0; i < items.length; i += 1) {
       if (items[i].isActive) {
@@ -298,7 +302,7 @@ export class WebCryptoKeyVault implements SecureKeyStorageAdapter {
     }
 
     try {
-      await this.db.putApiKeyRecordsBatch(recordsToStore);
+      await this.db.replaceAllApiKeyRecords(recordsToStore);
     } catch (err) {
       this.mapStorageError(err);
     }

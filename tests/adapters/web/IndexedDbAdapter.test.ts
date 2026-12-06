@@ -783,4 +783,119 @@ describe('IndexedDbAdapter', () => {
 
     adapter.close();
   });
+
+  it('strips device-local sync fields from settings sync envelope, preserves them in applySyncBatch/importBackupSnapshot, and avoids false deletedAt:null conflicts', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    await adapter.saveSettings(
+      makeSettings({
+        preferredBand: 'B1',
+        syncEnabled: true,
+        syncEndpointUrl: 'https://local-device.example/api/sync',
+        syncCursor: '999:settings:default',
+        lastSyncedAt: 9999,
+        updatedAt: 2000,
+      }),
+    );
+
+    const changes = await adapter.getChangesSince(1000);
+    const settingsEnv = changes.find((c) => c.entityType === 'settings');
+    expect(settingsEnv).toBeDefined();
+    const parsedEnvSettings = JSON.parse(settingsEnv!.payloadJson) as Record<string, unknown>;
+    expect(Object.hasOwn(parsedEnvSettings, 'syncEndpointUrl')).toBe(false);
+    expect(Object.hasOwn(parsedEnvSettings, 'syncCursor')).toBe(false);
+    expect(Object.hasOwn(parsedEnvSettings, 'lastSyncedAt')).toBe(false);
+    expect(Object.hasOwn(parsedEnvSettings, 'syncEnabled')).toBe(false);
+
+    // Remote settings trying to overwrite syncEndpointUrl/syncCursor/lastSyncedAt/syncEnabled must keep local values
+    await adapter.applySyncBatch([
+      {
+        entityType: 'settings',
+        entityId: 'default',
+        payloadJson: JSON.stringify(
+          makeSettings({
+            preferredBand: 'C2',
+            syncEnabled: false,
+            syncEndpointUrl: 'https://remote-hijack.example/api/sync',
+            syncCursor: 'hijack-cursor',
+            lastSyncedAt: 1,
+            updatedAt: 3000,
+          }),
+        ),
+        updatedAt: 3000,
+      },
+    ]);
+    const afterSyncSettings = await adapter.getSettings();
+    expect(afterSyncSettings.preferredBand).toBe('C2');
+    expect(afterSyncSettings.syncEnabled).toBe(true);
+    expect(afterSyncSettings.syncEndpointUrl).toBe('https://local-device.example/api/sync');
+    expect(afterSyncSettings.syncCursor).toBe('999:settings:default');
+    expect(afterSyncSettings.lastSyncedAt).toBe(9999);
+
+    // Equal updatedAt with deletedAt: null vs omitted must NOT count as lwwConflict
+    await adapter.savePhrase(makePhrase('p-norm', 4000));
+    const normConflictRes = await adapter.applySyncBatch([
+      {
+        entityType: 'phrasebook',
+        entityId: 'p-norm',
+        payloadJson: JSON.stringify({ ...makePhrase('p-norm', 4000), deletedAt: null }),
+        updatedAt: 4000,
+        deletedAt: null,
+      },
+    ]);
+    expect(normConflictRes).toEqual({ appliedCount: 0, lwwConflicts: 0 });
+
+    // Backup import preserves local syncEnabled & syncEndpointUrl and resets syncCursor/lastSyncedAt to null
+    await adapter.importBackupSnapshot({
+      settings: makeSettings({
+        preferredBand: 'A1',
+        syncEnabled: false,
+        syncEndpointUrl: 'https://old-backup.example/api/sync',
+        syncCursor: 'stale-backup-cursor',
+        lastSyncedAt: 12345,
+        updatedAt: 5000,
+      }),
+      sessions: [],
+      mistakes: [],
+      phrasebook: [],
+      customScenarios: [],
+    });
+    const afterRestore = await adapter.getSettings();
+    expect(afterRestore.preferredBand).toBe('A1');
+    expect(afterRestore.syncEnabled).toBe(true);
+    expect(afterRestore.syncEndpointUrl).toBe('https://local-device.example/api/sync');
+    expect(afterRestore.syncCursor).toBeNull();
+    expect(afterRestore.lastSyncedAt).toBeNull();
+
+    adapter.close();
+  });
+
+  it('wraps runPreUpgradeProbe and openRawDatabase failures into LL-DB-601', async () => {
+    const failingFactory = {
+      open: vi.fn().mockImplementation(() => {
+        const req = {
+          result: null,
+          error: new DOMException('Disk IO error', 'UnknownError'),
+          transaction: null,
+          listeners: new Map<string, Array<(event: unknown) => void>>(),
+          addEventListener(type: string, cb: (event: unknown) => void) {
+            const list = this.listeners.get(type) ?? [];
+            list.push(cb);
+            this.listeners.set(type, list);
+          },
+          removeEventListener() {},
+        };
+        queueMicrotask(() => {
+          for (const cb of req.listeners.get('error') ?? []) {
+            cb({});
+          }
+        });
+        return req;
+      }),
+    } as unknown as IDBFactory;
+
+    const adapter = new IndexedDbAdapter({ idbFactory: failingFactory });
+    await expect(adapter.open()).rejects.toMatchObject({ code: 'LL-DB-601' });
+  });
 });

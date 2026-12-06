@@ -26,12 +26,30 @@ interface StoredSyncRow {
 
 class MockD1Database implements D1DatabaseLike {
   readonly rows = new Map<string, StoredSyncRow>();
+  batchCalls = 0;
+
+  async batch<T = Record<string, unknown>>(
+    statements: D1PreparedStatementLike[],
+  ): Promise<Array<{ success: boolean; meta?: { changes?: number }; results?: T[] }>> {
+    this.batchCalls += 1;
+    const results: Array<{ success: boolean; meta?: { changes?: number }; results?: T[] }> = [];
+    for (const stmt of statements) {
+      const sql = (stmt as D1PreparedStatementLike & { __sql?: string }).__sql ?? '';
+      if (sql.startsWith('SELECT')) {
+        results.push(await stmt.all<T>());
+      } else {
+        results.push(await stmt.run<T>());
+      }
+    }
+    return results;
+  }
 
   prepare(query: string): D1PreparedStatementLike {
     const normalized = query.replace(/\s+/g, ' ').trim().toUpperCase();
     let boundValues: unknown[] = [];
 
-    const statement: D1PreparedStatementLike = {
+    const statement: D1PreparedStatementLike & { __sql?: string } = {
+      __sql: normalized,
       bind: (...values: unknown[]) => {
         boundValues = values;
         return statement;
@@ -97,6 +115,15 @@ class MockD1Database implements D1DatabaseLike {
         return { success: true, meta: { changes: 0 } };
       },
       all: async <T = Record<string, unknown>>() => {
+        if (normalized.includes('WHERE ENTITY_TYPE = ?1 AND ENTITY_ID = ?2')) {
+          const [entityType, entityId] = boundValues as [SyncEntityType, string];
+          const found = this.rows.get(`${entityType}:${entityId}`);
+          return {
+            success: true,
+            results: (found ? [{ ...found }] : []) as T[],
+          };
+        }
+
         const sorted = Array.from(this.rows.values()).sort((a, b) => {
           if (a.server_updated_at !== b.server_updated_at) {
             return a.server_updated_at - b.server_updated_at;
@@ -506,7 +533,7 @@ describe('functions/api/sync.ts', () => {
     expect(db.rows.get('sessions:s-b')!.deleted_at).toBe(baseNow);
   });
 
-  it('paginates composite cursors deterministically with limit: 2 across 5 items', async () => {
+  it('paginates composite cursors deterministically with limit: 2 across 5 items and assigns strictly monotonic per-row serverUpdatedAt', async () => {
     const db = new MockD1Database();
     const env: SyncEnv = { DB: db, SYNC_TOKEN: 'secret-sync-token-123' };
 
@@ -524,16 +551,21 @@ describe('functions/api/sync.ts', () => {
       env,
     );
     expect(pushRes.status).toBe(200);
+    expect(db.batchCalls).toBeGreaterThan(0);
 
     const page1 = (await (
       await handleSyncRequest(makeSyncRequest({ cursor: null, limit: 2, upserts: [] }), env)
     ).json()) as SyncDeltaResponse;
     expect(page1.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual([
+      'sessions:s-2',
       'mistakes:m-1',
-      'phrasebook:p-1',
     ]);
+    expect((page1.changes[1].serverUpdatedAt ?? 0) > (page1.changes[0].serverUpdatedAt ?? 0)).toBe(
+      true,
+    );
+    expect('deletedAt' in page1.changes[0]).toBe(false);
     expect(page1.hasMore).toBe(true);
-    expect(page1.nextCursor).toBe(`${page1.changes[1].serverUpdatedAt}:phrasebook:p-1`);
+    expect(page1.nextCursor).toBe(`${page1.changes[1].serverUpdatedAt}:mistakes:m-1`);
 
     const page2 = (await (
       await handleSyncRequest(
@@ -542,11 +574,11 @@ describe('functions/api/sync.ts', () => {
       )
     ).json()) as SyncDeltaResponse;
     expect(page2.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual([
-      'phrasebook:p-2',
       'sessions:s-1',
+      'phrasebook:p-2',
     ]);
     expect(page2.hasMore).toBe(true);
-    expect(page2.nextCursor).toBe(`${page2.changes[1].serverUpdatedAt}:sessions:s-1`);
+    expect(page2.nextCursor).toBe(`${page2.changes[1].serverUpdatedAt}:phrasebook:p-2`);
 
     const page3 = (await (
       await handleSyncRequest(
@@ -554,9 +586,9 @@ describe('functions/api/sync.ts', () => {
         env,
       )
     ).json()) as SyncDeltaResponse;
-    expect(page3.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual(['sessions:s-2']);
+    expect(page3.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual(['phrasebook:p-1']);
     expect(page3.hasMore).toBe(false);
-    expect(page3.nextCursor).toBe(`${page3.changes[0].serverUpdatedAt}:sessions:s-2`);
+    expect(page3.nextCursor).toBe(`${page3.changes[0].serverUpdatedAt}:phrasebook:p-1`);
 
     const page4 = (await (
       await handleSyncRequest(
@@ -567,6 +599,55 @@ describe('functions/api/sync.ts', () => {
     expect(page4.changes).toEqual([]);
     expect(page4.hasMore).toBe(false);
     expect(page4.nextCursor).toBe(page3.nextCursor);
+  });
+
+  it('breaks ties deterministically by (server_updated_at, entity_type, entity_id) when rows share identical server_updated_at', async () => {
+    const db = new MockD1Database();
+    const env: SyncEnv = { DB: db, SYNC_TOKEN: 'secret-sync-token-123' };
+    const sharedServerTs = 5_000_000;
+    for (const [type, id] of [
+      ['sessions', 's-2'],
+      ['mistakes', 'm-1'],
+      ['sessions', 's-1'],
+      ['phrasebook', 'p-2'],
+      ['phrasebook', 'p-1'],
+    ] as const) {
+      db.rows.set(`${type}:${id}`, {
+        entity_type: type,
+        entity_id: id,
+        payload_json: JSON.stringify({ id }),
+        client_updated_at: 1000,
+        server_updated_at: sharedServerTs,
+        deleted_at: null,
+      });
+    }
+
+    const p1 = (await (
+      await handleSyncRequest(makeSyncRequest({ cursor: null, limit: 2, upserts: [] }), env)
+    ).json()) as SyncDeltaResponse;
+    expect(p1.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual([
+      'mistakes:m-1',
+      'phrasebook:p-1',
+    ]);
+
+    const p2 = (await (
+      await handleSyncRequest(
+        makeSyncRequest({ cursor: p1.nextCursor, limit: 2, upserts: [] }),
+        env,
+      )
+    ).json()) as SyncDeltaResponse;
+    expect(p2.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual([
+      'phrasebook:p-2',
+      'sessions:s-1',
+    ]);
+
+    const p3 = (await (
+      await handleSyncRequest(
+        makeSyncRequest({ cursor: p2.nextCursor, limit: 2, upserts: [] }),
+        env,
+      )
+    ).json()) as SyncDeltaResponse;
+    expect(p3.changes.map((c) => `${c.entityType}:${c.entityId}`)).toEqual(['sessions:s-2']);
   });
 
   it('allows encryptedKeyVault ciphertext containing AIzaSy/RIFF substrings (200 OK) while rejecting non-vault raw keys (400)', async () => {
@@ -624,5 +705,77 @@ describe('functions/api/sync.ts', () => {
       env,
     );
     expect(badAqSession.status).toBe(400);
+  });
+
+  it('blocks JSON unicode-escaped raw keys, escaped base64 WAV, NUL bytes via post-parse inspection, and extra keys on encryptedKeyVault', async () => {
+    const db = new MockD1Database();
+    const env: SyncEnv = { DB: db, SYNC_TOKEN: 'secret-sync-token-123' };
+
+    // \u0041Iza... bypasses raw regex on payloadJson string unless post-JSON.parse inspection runs
+    const escapedGoogleKey = {
+      cursor: null,
+      upserts: [
+        {
+          entityType: 'sessions',
+          entityId: 's-escaped-key',
+          payloadJson:
+            '{"id":"s-escaped-key","nested":{"secret":"\\u0041IzaSyTEST_ESCAPED_1234567890"}}',
+          updatedAt: 2000,
+        },
+      ],
+    };
+    const resEscapedKey = await handleSyncRequest(makeSyncRequest(escapedGoogleKey), env);
+    expect(resEscapedKey.status).toBe(400);
+    expect(await resEscapedKey.json()).toMatchObject({ code: 'FORBIDDEN_PAYLOAD_CONTENT' });
+
+    const escapedWav = {
+      cursor: null,
+      upserts: [
+        {
+          entityType: 'sessions',
+          entityId: 's-escaped-wav',
+          payloadJson: '{"id":"s-escaped-wav","clip":"\\u0055klGRgAAAAAAAAAAAAAAAA=="}',
+          updatedAt: 2001,
+        },
+      ],
+    };
+    expect((await handleSyncRequest(makeSyncRequest(escapedWav), env)).status).toBe(400);
+
+    const nulByte = {
+      cursor: null,
+      upserts: [
+        {
+          entityType: 'sessions',
+          entityId: 's-nul',
+          payloadJson: '{"id":"s-nul","text":"abc\\u0000def"}',
+          updatedAt: 2002,
+        },
+      ],
+    };
+    expect((await handleSyncRequest(makeSyncRequest(nulByte), env)).status).toBe(400);
+
+    const extraVaultProp = {
+      cursor: null,
+      upserts: [
+        {
+          entityType: 'encryptedKeyVault',
+          entityId: 'default',
+          payloadJson: JSON.stringify({
+            version: 1,
+            algorithm: 'PBKDF2-AES-GCM',
+            kdf: 'SHA-256',
+            iterations: 600_000,
+            saltBase64: 'c2FsdA==',
+            ivBase64: 'aXY=',
+            ciphertextBase64: 'Y3Q=',
+            extraSmuggledField: 'should-be-rejected',
+          }),
+          updatedAt: 2003,
+        },
+      ],
+    };
+    const resExtraProp = await handleSyncRequest(makeSyncRequest(extraVaultProp), env);
+    expect(resExtraProp.status).toBe(400);
+    expect(await resExtraProp.json()).toMatchObject({ code: 'INVALID_KEY_VAULT_ENVELOPE' });
   });
 });

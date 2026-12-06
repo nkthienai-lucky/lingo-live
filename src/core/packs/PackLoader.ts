@@ -5,12 +5,12 @@ import {
   ExamPackSchema,
   PackManifestSchema,
   ScenarioPackSchema,
+  isSafePackAssetPath,
   parseWithSchema,
 } from '../storage/schemas';
 import type { ExamPack, PackManifest, ScenarioPack } from '../storage/types';
 
 const MANIFEST_PATH = '/packs/manifest.json';
-const PACK_PATH_RE = /^\/packs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 const ScenarioPackListSchema = z.array(ScenarioPackSchema);
 
 export interface LoadedImageAsset {
@@ -28,14 +28,7 @@ export interface PackLoader {
 
 function validatePackPath(rawPath: string): string {
   const normalized = rawPath.trim();
-  if (!PACK_PATH_RE.test(normalized)) {
-    throw createAppError('LL-CNT-702', {
-      safeContext: { reason: 'invalid_pack_path' },
-    });
-  }
-
-  const segments = normalized.split('/');
-  if (segments.some((segment) => segment === '.' || segment === '..')) {
+  if (!isSafePackAssetPath(normalized)) {
     throw createAppError('LL-CNT-702', {
       safeContext: { reason: 'invalid_pack_path' },
     });
@@ -107,6 +100,18 @@ async function fetchJsonAndValidate<T>(
 
 async function fetchImageBase64(fetchFn: typeof fetch, path: string): Promise<LoadedImageAsset> {
   const response = await fetchOkResponse(fetchFn, path, 'LL-CNT-703');
+  const rawContentType = response.headers?.get?.('content-type') ?? null;
+  const headerMime = rawContentType?.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!headerMime.startsWith('image/')) {
+    throw createAppError('LL-CNT-701', {
+      safeContext: {
+        path,
+        reason: 'unexpected_content_type',
+        contentType: headerMime || 'missing',
+      },
+    });
+  }
+
   let buffer: ArrayBuffer;
   try {
     buffer = await response.arrayBuffer();
@@ -127,7 +132,7 @@ async function fetchImageBase64(fetchFn: typeof fetch, path: string): Promise<Lo
   }
 
   return {
-    mimeType: inferImageMimeType(path, response.headers?.get?.('content-type') ?? null),
+    mimeType: inferImageMimeType(path, rawContentType),
     dataBase64: bytesToBase64(bytes),
   };
 }

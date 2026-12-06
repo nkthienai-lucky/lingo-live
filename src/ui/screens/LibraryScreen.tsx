@@ -173,7 +173,6 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
       return;
     }
     setPendingImportJson(null);
-    setImportPassphrase('');
     setBackupFeedback(null);
     try {
       const rawJson = await readFileAsText(file);
@@ -190,6 +189,12 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     } catch (err) {
       setBackupFeedback({ kind: 'error', message: formatUiError(err) });
     }
+  };
+
+  const handleCancelPendingImport = () => {
+    setPendingImportJson(null);
+    setImportPassphrase('');
+    setBackupFeedback(null);
   };
 
   const handleExportDiagnostics = () => {
@@ -593,7 +598,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
               </label>
 
               {pendingImportJson && (
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -605,6 +610,13 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                     className="rounded-xl border border-[var(--state-success)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-success)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                   >
                     {t('screens.library.settingsPanel.importConfirmBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancelPendingImport}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                  >
+                    {t('components.keyVaultModal.cancelDelete')}
                   </button>
                 </div>
               )}

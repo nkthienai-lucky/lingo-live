@@ -882,13 +882,22 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(passInput.value).toBe('');
       expect(screen.getByText(/Đẩy lên: 3/i)).toBeInTheDocument();
 
-      // Test connection & custom endpoint
+      // Test connection & custom endpoint resets syncCursor and lastSyncedAt
       const endpointInput = screen.getByLabelText(/Sync Endpoint URL/i);
       fireEvent.change(endpointInput, { target: { value: 'https://custom.example/api/sync' } });
       fireEvent.blur(endpointInput);
       expect(updateSettingsMock).toHaveBeenCalledWith({
         syncEndpointUrl: 'https://custom.example/api/sync',
+        syncCursor: null,
+        lastSyncedAt: null,
       });
+
+      // Invalid remote http:// URL shows LL-SYNC-802 alert and does not call updateSettings
+      updateSettingsMock.mockClear();
+      fireEvent.change(endpointInput, { target: { value: 'http://insecure.example/api/sync' } });
+      fireEvent.blur(endpointInput);
+      expect(updateSettingsMock).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
 
       fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
       await waitFor(() => {
@@ -989,6 +998,34 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       await waitFor(() => {
         expect(screen.queryByText(/Kết nối Cloud Sync thành công/i)).not.toBeInTheDocument();
         expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
+      });
+    });
+
+    it('surfaces vaultPendingPassphrase notice and scrubs raw secrets from unexpected UI errors', async () => {
+      const runCloudSyncMock = vi
+        .fn()
+        .mockRejectedValueOnce(
+          new Error('Unexpected fetch failure for https://x?key=AIzaSyTEST_MOCK_KEY_UI_LEAK_12345'),
+        );
+      useAppStore.setState({
+        runCloudSync: runCloudSyncMock,
+        syncLastResult: {
+          pushed: 0,
+          pulled: 2,
+          lwwConflicts: 0,
+          vaultPendingPassphrase: true,
+        },
+      });
+
+      render(<CloudSyncSettingsPanel />);
+
+      expect(screen.getByText(/mật khẩu E2EE/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
+      await waitFor(() => {
+        const alert = screen.getByRole('alert');
+        expect(alert.textContent).not.toContain('AIzaSyTEST_MOCK_KEY');
+        expect(alert.textContent).toContain('[REDACTED]');
       });
     });
   });

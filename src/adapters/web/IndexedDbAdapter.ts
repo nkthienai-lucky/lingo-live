@@ -250,6 +250,82 @@ function readRawStoreAll<T>(db: IDBDatabase, storeName: CoreStoreName): Promise<
   });
 }
 
+function omitNullDeletedAt<T extends { deletedAt?: number | null }>(record: T): T {
+  if (record.deletedAt == null) {
+    const copy = { ...record };
+    delete copy.deletedAt;
+    return copy;
+  }
+  return record;
+}
+
+function stripLocalSyncFieldsFromSettings(settings: AppSettings): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...settings };
+  delete copy.syncEndpointUrl;
+  delete copy.syncCursor;
+  delete copy.lastSyncedAt;
+  delete copy.syncEnabled;
+  return copy;
+}
+
+function mergeLocalSyncFields(
+  incoming: AppSettings,
+  localBase: AppSettings,
+  resetCursorAndLastSynced = false,
+): AppSettings {
+  const merged: AppSettings = {
+    ...incoming,
+    id: 'default',
+    syncEnabled: localBase.syncEnabled,
+  };
+  if (resetCursorAndLastSynced) {
+    merged.syncCursor = null;
+    merged.lastSyncedAt = null;
+  } else {
+    if (localBase.syncCursor !== undefined) {
+      merged.syncCursor = localBase.syncCursor;
+    } else {
+      delete merged.syncCursor;
+    }
+    if (localBase.lastSyncedAt !== undefined) {
+      merged.lastSyncedAt = localBase.lastSyncedAt;
+    } else {
+      delete merged.lastSyncedAt;
+    }
+  }
+  if (localBase.syncEndpointUrl !== undefined) {
+    merged.syncEndpointUrl = localBase.syncEndpointUrl;
+  } else {
+    delete merged.syncEndpointUrl;
+  }
+  return merged;
+}
+
+function canonicalizeForComparison(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeForComparison);
+  }
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const normalized: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      const entry = record[key];
+      if (entry === undefined || (key === 'deletedAt' && entry === null)) {
+        continue;
+      }
+      normalized[key] = canonicalizeForComparison(entry);
+    }
+    return normalized;
+  }
+  return value;
+}
+
+function areRecordsEquivalent(a: unknown, b: unknown): boolean {
+  return (
+    JSON.stringify(canonicalizeForComparison(a)) === JSON.stringify(canonicalizeForComparison(b))
+  );
+}
+
 function parseSyncPayload(envelope: SyncEntityEnvelope): unknown {
   let parsed: unknown;
   try {
@@ -262,44 +338,48 @@ function parseSyncPayload(envelope: SyncEntityEnvelope): unknown {
 
   switch (envelope.entityType) {
     case 'settings': {
-      const settings = parseWithSchema(AppSettingsSchema, parsed, 'LL-SYNC-805');
+      const candidate =
+        typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+          ? { syncEnabled: false, ...(parsed as Record<string, unknown>) }
+          : parsed;
+      const settings = parseWithSchema(AppSettingsSchema, candidate, 'LL-SYNC-805');
       return { ...settings, id: 'default' as const, updatedAt: envelope.updatedAt };
     }
     case 'sessions': {
       const session = parseWithSchema(SessionRecordSchema, parsed, 'LL-SYNC-805');
-      return {
+      return omitNullDeletedAt({
         ...session,
         id: envelope.entityId,
         updatedAt: envelope.updatedAt,
-        ...(envelope.deletedAt !== undefined ? { deletedAt: envelope.deletedAt } : {}),
-      };
+        ...(envelope.deletedAt != null ? { deletedAt: envelope.deletedAt } : {}),
+      });
     }
     case 'mistakes': {
       const mistake = parseWithSchema(MistakeEntrySchema, parsed, 'LL-SYNC-805');
-      return {
+      return omitNullDeletedAt({
         ...mistake,
         id: envelope.entityId,
         updatedAt: envelope.updatedAt,
-        ...(envelope.deletedAt !== undefined ? { deletedAt: envelope.deletedAt } : {}),
-      };
+        ...(envelope.deletedAt != null ? { deletedAt: envelope.deletedAt } : {}),
+      });
     }
     case 'phrasebook': {
       const phrase = parseWithSchema(PhrasebookEntrySchema, parsed, 'LL-SYNC-805');
-      return {
+      return omitNullDeletedAt({
         ...phrase,
         id: envelope.entityId,
         updatedAt: envelope.updatedAt,
-        ...(envelope.deletedAt !== undefined ? { deletedAt: envelope.deletedAt } : {}),
-      };
+        ...(envelope.deletedAt != null ? { deletedAt: envelope.deletedAt } : {}),
+      });
     }
     case 'customScenarios': {
       const scenario = parseWithSchema(CustomScenarioRecordSchema, parsed, 'LL-SYNC-805');
-      return {
+      return omitNullDeletedAt({
         ...scenario,
         id: envelope.entityId,
         updatedAt: envelope.updatedAt,
-        ...(envelope.deletedAt !== undefined ? { deletedAt: envelope.deletedAt } : {}),
-      };
+        ...(envelope.deletedAt != null ? { deletedAt: envelope.deletedAt } : {}),
+      });
     }
     default:
       return null;
@@ -404,7 +484,20 @@ export class IndexedDbAdapter implements LocalDbAdapter {
   }
 
   private async runPreUpgradeProbe(factory: IDBFactory): Promise<void> {
-    const probeDb = await this.openRawDatabase(factory, undefined, undefined, true);
+    let probeDb: IDBDatabase | null;
+    try {
+      probeDb = await this.openRawDatabase(factory, undefined, undefined, true);
+    } catch (err) {
+      if (err instanceof LingoAppError) {
+        throw err;
+      }
+      if (isErrorWithName(err, 'QuotaExceededError')) {
+        throw createAppError('LL-DB-603');
+      }
+      throw createAppError('LL-DB-601', {
+        safeContext: { reason: 'pre_upgrade_probe_failed' },
+      });
+    }
     if (!probeDb) {
       return;
     }
@@ -436,6 +529,13 @@ export class IndexedDbAdapter implements LocalDbAdapter {
           customScenarios,
         });
       }
+    } catch (err) {
+      if (err instanceof LingoAppError) {
+        throw err;
+      }
+      throw createAppError('LL-DB-601', {
+        safeContext: { reason: 'pre_upgrade_snapshot_failed' },
+      });
     } finally {
       probeDb.close();
     }
@@ -490,10 +590,22 @@ export class IndexedDbAdapter implements LocalDbAdapter {
           if (isErrorWithName(err, 'QuotaExceededError')) {
             throw createAppError('LL-DB-603');
           }
-          throw createAppError('LL-DB-607');
+          throw createAppError('LL-DB-601', {
+            safeContext: { reason: 'open_database_failed' },
+          });
         }
 
-        const fallbackDb = await this.openRawDatabase(factory);
+        let fallbackDb: IDBDatabase | null;
+        try {
+          fallbackDb = await this.openRawDatabase(factory);
+        } catch (fallbackErr) {
+          if (fallbackErr instanceof LingoAppError) {
+            throw fallbackErr;
+          }
+          throw createAppError('LL-DB-601', {
+            safeContext: { reason: 'versionless_open_failed' },
+          });
+        }
         if (!fallbackDb) {
           throw createAppError('LL-DB-607');
         }
@@ -596,25 +708,34 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     wavBlobs: TurnAudioBlob[],
   ): Promise<{ evictedCount: number; freedBytes: number }> {
     const db = await this.ensureDb();
+    const tx = db.transaction(['settings', 'sessions', 'audioBlobs'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
     try {
-      const tx = db.transaction(['settings', 'sessions', 'audioBlobs'], 'readwrite');
       await tx.objectStore('sessions').put(session);
       const audioStore = tx.objectStore('audioBlobs');
       await Promise.all(wavBlobs.map((blob) => audioStore.put(blob)));
       const eviction = await this.runAudioFifoInTransaction(tx);
-      await tx.done;
+      await txDone;
       return eviction;
     } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
       mapWriteError(err);
     }
   }
 
   async enforceAudioFifo(): Promise<{ evictedCount: number; freedBytes: number }> {
     const db = await this.ensureDb();
+    const tx = db.transaction(['settings', 'audioBlobs'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
     try {
-      const tx = db.transaction(['settings', 'audioBlobs'], 'readwrite');
       const eviction = await this.runAudioFifoInTransaction(tx);
-      await tx.done;
+      await txDone;
       return eviction;
     } catch (err) {
       mapWriteError(err);
@@ -730,8 +851,15 @@ export class IndexedDbAdapter implements LocalDbAdapter {
       const phrasebookStore = tx.objectStore('phrasebook');
       const customScenariosStore = tx.objectStore('customScenarios');
 
+      const existingSettings = await settingsStore.get('default');
+      const restoredSettings = mergeLocalSyncFields(
+        settings,
+        existingSettings ?? cloneDefaultSettings(),
+        true,
+      );
+
       await Promise.all([
-        settingsStore.put({ ...settings, id: 'default' }),
+        settingsStore.put(restoredSettings),
         ...sessions.map((session) => sessionsStore.put(session)),
         ...mistakes.map((mistake) => mistakesStore.put(mistake)),
         ...phrasebook.map((phrase) => phrasebookStore.put(phrase)),
@@ -769,7 +897,7 @@ export class IndexedDbAdapter implements LocalDbAdapter {
       changes.push({
         entityType: 'settings',
         entityId: settingsRecord.id,
-        payloadJson: JSON.stringify(settingsRecord),
+        payloadJson: JSON.stringify(stripLocalSyncFieldsFromSettings(settingsRecord)),
         updatedAt: settingsRecord.updatedAt,
       });
     }
@@ -829,12 +957,14 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     }));
 
     const db = await this.ensureDb();
-    try {
-      const tx = db.transaction(
-        ['settings', 'sessions', 'mistakes', 'phrasebook', 'customScenarios'],
-        'readwrite',
-      );
+    const tx = db.transaction(
+      ['settings', 'sessions', 'mistakes', 'phrasebook', 'customScenarios'],
+      'readwrite',
+    );
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
 
+    try {
       let appliedCount = 0;
       let lwwConflicts = 0;
 
@@ -850,16 +980,25 @@ export class IndexedDbAdapter implements LocalDbAdapter {
         >;
         const targetId = envelope.entityType === 'settings' ? 'default' : envelope.entityId;
         const existing = (await store.get(targetId)) as
-          { updatedAt: number; deletedAt?: number | null } | undefined;
+          (Record<string, unknown> & { updatedAt: number; deletedAt?: number | null }) | undefined;
+
+        const targetRecord =
+          envelope.entityType === 'settings'
+            ? mergeLocalSyncFields(
+                record as AppSettings,
+                (existing as AppSettings | undefined) ?? cloneDefaultSettings(),
+                false,
+              )
+            : record;
 
         if (!existing) {
-          await store.put(record as never);
+          await store.put(targetRecord as never);
           appliedCount += 1;
           continue;
         }
 
         if (envelope.updatedAt > existing.updatedAt) {
-          await store.put(record as never);
+          await store.put(targetRecord as never);
           appliedCount += 1;
           continue;
         }
@@ -868,14 +1007,14 @@ export class IndexedDbAdapter implements LocalDbAdapter {
           const incomingDeleted = envelope.deletedAt != null;
           const existingDeleted = existing.deletedAt != null;
           if (incomingDeleted && !existingDeleted) {
-            await store.put(record as never);
+            await store.put(targetRecord as never);
             appliedCount += 1;
             lwwConflicts += 1;
             continue;
           }
           if (
             existingDeleted !== incomingDeleted ||
-            envelope.payloadJson !== JSON.stringify(existing)
+            !areRecordsEquivalent(existing, targetRecord)
           ) {
             lwwConflicts += 1;
           }
@@ -885,14 +1024,61 @@ export class IndexedDbAdapter implements LocalDbAdapter {
         lwwConflicts += 1;
       }
 
-      await tx.done;
+      await txDone;
       return { appliedCount, lwwConflicts };
     } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
       mapWriteError(err);
     }
   }
 
   // --- Key Vault & VaultMeta helpers sharing this single IndexedDB connection ---
+
+  private async bumpVaultRevisionInTx(
+    vaultMetaStore: IDBPObjectStore<
+      LingoLiveDbSchema,
+      ('apiKeys' | 'vaultMeta')[] | 'vaultMeta'[],
+      'vaultMeta',
+      'readwrite'
+    >,
+  ): Promise<number> {
+    const prev = await vaultMetaStore.get('vaultRevision');
+    const prevTs = prev && 'updatedAt' in prev ? prev.updatedAt : 0;
+    const nextRevision = Math.max(Date.now(), prevTs + 1);
+    await vaultMetaStore.put({ id: 'vaultRevision', updatedAt: nextRevision });
+    return nextRevision;
+  }
+
+  async getVaultRevision(): Promise<number> {
+    const db = await this.ensureDb();
+    const record = await db.get('vaultMeta', 'vaultRevision');
+    return record && 'updatedAt' in record ? record.updatedAt : 0;
+  }
+
+  async touchVaultRevision(): Promise<number> {
+    const db = await this.ensureDb();
+    const tx = db.transaction('vaultMeta', 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
+    try {
+      const next = await this.bumpVaultRevisionInTx(
+        tx.store as unknown as IDBPObjectStore<
+          LingoLiveDbSchema,
+          'vaultMeta'[],
+          'vaultMeta',
+          'readwrite'
+        >,
+      );
+      await txDone;
+      return next;
+    } catch (err) {
+      mapWriteError(err);
+    }
+  }
 
   async getVaultMeta<K extends VaultMetaRecord['id']>(
     id: K,
@@ -924,20 +1110,29 @@ export class IndexedDbAdapter implements LocalDbAdapter {
 
   async putApiKeyRecord(record: ApiKeyProfile): Promise<void> {
     const db = await this.ensureDb();
+    const tx = db.transaction(['apiKeys', 'vaultMeta'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
     try {
-      const tx = db.transaction('apiKeys', 'readwrite');
+      const apiKeysStore = tx.objectStore('apiKeys');
       if (record.isActive) {
         const now = Date.now();
-        const existing = await tx.store.getAll();
+        const existing = await apiKeysStore.getAll();
         await Promise.all(
           existing
             .filter((item) => item.id !== record.id && item.isActive)
-            .map((item) => tx.store.put({ ...item, isActive: false, updatedAt: now })),
+            .map((item) => apiKeysStore.put({ ...item, isActive: false, updatedAt: now })),
         );
       }
-      await tx.store.put(record);
-      await tx.done;
+      await apiKeysStore.put(record);
+      await this.bumpVaultRevisionInTx(tx.objectStore('vaultMeta'));
+      await txDone;
     } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
       mapWriteError(err);
     }
   }
@@ -947,34 +1142,69 @@ export class IndexedDbAdapter implements LocalDbAdapter {
       return;
     }
     const db = await this.ensureDb();
+    const tx = db.transaction(['apiKeys', 'vaultMeta'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
     try {
-      const tx = db.transaction('apiKeys', 'readwrite');
+      const apiKeysStore = tx.objectStore('apiKeys');
       const hasIncomingActive = records.some((item) => item.isActive);
       const incomingIds = new Set(records.map((item) => item.id));
       if (hasIncomingActive) {
         const now = Date.now();
-        const existing = await tx.store.getAll();
+        const existing = await apiKeysStore.getAll();
         await Promise.all(
           existing
             .filter((item) => !incomingIds.has(item.id) && item.isActive)
-            .map((item) => tx.store.put({ ...item, isActive: false, updatedAt: now })),
+            .map((item) => apiKeysStore.put({ ...item, isActive: false, updatedAt: now })),
         );
       }
-      await Promise.all(records.map((record) => tx.store.put(record)));
-      await tx.done;
+      await Promise.all(records.map((record) => apiKeysStore.put(record)));
+      await this.bumpVaultRevisionInTx(tx.objectStore('vaultMeta'));
+      await txDone;
     } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
+      mapWriteError(err);
+    }
+  }
+
+  async replaceAllApiKeyRecords(records: ApiKeyProfile[]): Promise<void> {
+    const db = await this.ensureDb();
+    const tx = db.transaction(['apiKeys', 'vaultMeta'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
+    try {
+      const apiKeysStore = tx.objectStore('apiKeys');
+      await apiKeysStore.clear();
+      if (records.length > 0) {
+        await Promise.all(records.map((record) => apiKeysStore.put(record)));
+      }
+      await this.bumpVaultRevisionInTx(tx.objectStore('vaultMeta'));
+      await txDone;
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
       mapWriteError(err);
     }
   }
 
   async setActiveApiKeyRecord(id: string): Promise<boolean> {
     const db = await this.ensureDb();
+    const tx = db.transaction(['apiKeys', 'vaultMeta'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
     try {
-      const tx = db.transaction('apiKeys', 'readwrite');
-      const all = await tx.store.getAll();
+      const apiKeysStore = tx.objectStore('apiKeys');
+      const all = await apiKeysStore.getAll();
       const targetExists = all.some((item) => item.id === id);
       if (!targetExists) {
-        await tx.done;
+        await txDone;
         return false;
       }
 
@@ -985,22 +1215,46 @@ export class IndexedDbAdapter implements LocalDbAdapter {
           if (item.isActive === nextIsActive) {
             return Promise.resolve();
           }
-          return tx.store.put({
+          return apiKeysStore.put({
             ...item,
             isActive: nextIsActive,
             updatedAt: now,
           });
         }),
       );
-      await tx.done;
+      await this.bumpVaultRevisionInTx(tx.objectStore('vaultMeta'));
+      await txDone;
       return true;
     } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
       mapWriteError(err);
     }
   }
 
   async deleteApiKeyRecord(id: string): Promise<void> {
     const db = await this.ensureDb();
-    await db.delete('apiKeys', id);
+    const tx = db.transaction(['apiKeys', 'vaultMeta'], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
+    try {
+      const apiKeysStore = tx.objectStore('apiKeys');
+      const existing = await apiKeysStore.get(id);
+      if (existing) {
+        await apiKeysStore.delete(id);
+        await this.bumpVaultRevisionInTx(tx.objectStore('vaultMeta'));
+      }
+      await txDone;
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
+      mapWriteError(err);
+    }
   }
 }

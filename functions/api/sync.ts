@@ -19,6 +19,9 @@ export interface D1PreparedStatementLike {
 
 export interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatementLike;
+  batch<T = Record<string, unknown>>(
+    statements: D1PreparedStatementLike[],
+  ): Promise<Array<{ success: boolean; meta?: { changes?: number }; results?: T[] }>>;
 }
 
 export interface SyncEnv {
@@ -178,8 +181,25 @@ function isValidEntityType(value: unknown): value is SyncEntityType {
   return typeof value === 'string' && ALLOWED_ENTITY_TYPES.has(value as SyncEntityType);
 }
 
+const ALLOWED_VAULT_KEYS = new Set([
+  'version',
+  'algorithm',
+  'kdf',
+  'iterations',
+  'saltBase64',
+  'ivBase64',
+  'ciphertextBase64',
+]);
+
 function isValidEncryptedVaultEnvelope(value: unknown): value is EncryptedVaultEnvelope {
   if (!isPlainObject(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  if (
+    keys.length !== ALLOWED_VAULT_KEYS.size ||
+    !keys.every((key) => ALLOWED_VAULT_KEYS.has(key))
+  ) {
     return false;
   }
   return (
@@ -201,8 +221,31 @@ function containsRawForbiddenContent(text: string): boolean {
     DATA_AUDIO_URI_RE.test(text) ||
     RIFF_WAVE_RE.test(text) ||
     ESCAPED_RIFF_WAVE_RE.test(text) ||
-    RAW_GOOGLE_KEY_RE.test(text)
+    RAW_GOOGLE_KEY_RE.test(text) ||
+    BASE64_WAV_PREFIX_RE.test(text) ||
+    text.includes('\u0000')
   );
+}
+
+function collectStrings(root: unknown): string[] {
+  const strings: string[] = [];
+  const stack: unknown[] = [root];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (typeof current === 'string') {
+      strings.push(current);
+    } else if (Array.isArray(current)) {
+      for (let i = 0; i < current.length; i += 1) {
+        stack.push(current[i]);
+      }
+    } else if (isPlainObject(current)) {
+      for (const [key, value] of Object.entries(current)) {
+        strings.push(key);
+        stack.push(value);
+      }
+    }
+  }
+  return strings;
 }
 
 function parseCompositeCursor(cursor: string): ParsedCursor | null {
@@ -295,14 +338,11 @@ function validateRequestPayload(parsed: unknown):
       return { ok: false, code: 'INVALID_DELETED_AT' };
     }
 
-    if (rawItem.entityType !== 'encryptedKeyVault') {
-      if (
-        containsRawForbiddenContent(rawItem.payloadJson) ||
-        BASE64_WAV_PREFIX_RE.test(rawItem.payloadJson) ||
-        rawItem.payloadJson.includes('\u0000')
-      ) {
-        return { ok: false, code: 'FORBIDDEN_PAYLOAD_CONTENT' };
-      }
+    if (
+      rawItem.entityType !== 'encryptedKeyVault' &&
+      containsRawForbiddenContent(rawItem.payloadJson)
+    ) {
+      return { ok: false, code: 'FORBIDDEN_PAYLOAD_CONTENT' };
     }
 
     let parsedInner: unknown;
@@ -310,6 +350,14 @@ function validateRequestPayload(parsed: unknown):
       parsedInner = JSON.parse(rawItem.payloadJson);
     } catch {
       return { ok: false, code: 'INVALID_PAYLOAD_JSON' };
+    }
+
+    if (rawItem.entityType !== 'encryptedKeyVault') {
+      for (const str of collectStrings(parsedInner)) {
+        if (containsRawForbiddenContent(str)) {
+          return { ok: false, code: 'FORBIDDEN_PAYLOAD_CONTENT' };
+        }
+      }
     }
 
     if (rawItem.entityType === 'encryptedKeyVault' && !isValidEncryptedVaultEnvelope(parsedInner)) {
@@ -321,7 +369,7 @@ function validateRequestPayload(parsed: unknown):
       entityId: rawItem.entityId,
       payloadJson: rawItem.payloadJson,
       updatedAt: rawItem.updatedAt,
-      deletedAt: rawItem.deletedAt ?? null,
+      ...(rawItem.deletedAt != null ? { deletedAt: rawItem.deletedAt } : {}),
     });
   }
 
@@ -344,7 +392,7 @@ function rowToEnvelope(row: SyncItemRow): SyncEntityEnvelope {
     payloadJson: row.payload_json,
     updatedAt: row.client_updated_at,
     serverUpdatedAt: row.server_updated_at,
-    deletedAt: row.deleted_at ?? null,
+    ...(row.deleted_at != null ? { deletedAt: row.deleted_at } : {}),
   };
 }
 
@@ -415,73 +463,97 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
   const maxRow = await db
     .prepare('SELECT MAX(server_updated_at) AS max_server_updated_at FROM sync_items')
     .first<{ max_server_updated_at: number | null }>();
-  const batchServerNow = Math.max(Date.now(), (maxRow?.max_server_updated_at ?? 0) + 1);
+  let nextServerAt = Math.max(Date.now(), (maxRow?.max_server_updated_at ?? 0) + 1);
 
   let appliedCount = 0;
   const conflicts: SyncDeltaResponse['conflicts'] = [];
+  const upserts = validation.data.upserts;
 
-  for (const item of validation.data.upserts) {
-    const clampedClientUpdatedAt = Math.min(
-      item.updatedAt,
-      batchServerNow + MAX_FUTURE_CLOCK_SKEW_MS,
-    );
-    const deletedAt = item.deletedAt ?? null;
-
-    const writeResult = await db
-      .prepare(
-        `INSERT INTO sync_items (
-          entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-        ON CONFLICT(entity_type, entity_id) DO UPDATE SET
-          payload_json = excluded.payload_json,
-          client_updated_at = excluded.client_updated_at,
-          server_updated_at = excluded.server_updated_at,
-          deleted_at = excluded.deleted_at
-        WHERE excluded.client_updated_at > sync_items.client_updated_at
-           OR (
-             excluded.client_updated_at = sync_items.client_updated_at
-             AND excluded.deleted_at IS NOT NULL
-             AND sync_items.deleted_at IS NULL
-           )`,
-      )
-      .bind(
-        item.entityType,
-        item.entityId,
-        item.payloadJson,
+  if (upserts.length > 0) {
+    const preparedUpserts = upserts.map((item) => {
+      const rowServerAt = nextServerAt++;
+      const clampedClientUpdatedAt = Math.min(
+        item.updatedAt,
+        rowServerAt + MAX_FUTURE_CLOCK_SKEW_MS,
+      );
+      const deletedAt = item.deletedAt ?? null;
+      return {
+        item,
         clampedClientUpdatedAt,
-        batchServerNow,
         deletedAt,
-      )
-      .run();
+        statement: db
+          .prepare(
+            `INSERT INTO sync_items (
+              entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+              payload_json = excluded.payload_json,
+              client_updated_at = excluded.client_updated_at,
+              server_updated_at = excluded.server_updated_at,
+              deleted_at = excluded.deleted_at
+            WHERE excluded.client_updated_at > sync_items.client_updated_at
+               OR (
+                 excluded.client_updated_at = sync_items.client_updated_at
+                 AND excluded.deleted_at IS NOT NULL
+                 AND sync_items.deleted_at IS NULL
+               )`,
+          )
+          .bind(
+            item.entityType,
+            item.entityId,
+            item.payloadJson,
+            clampedClientUpdatedAt,
+            rowServerAt,
+            deletedAt,
+          ),
+      };
+    });
 
-    const changes = Number(writeResult.meta?.changes ?? 0);
-    if (changes > 0) {
-      appliedCount += 1;
-      continue;
+    const writeResults = await db.batch(preparedUpserts.map((entry) => entry.statement));
+    const conflictCandidates: typeof preparedUpserts = [];
+
+    for (let i = 0; i < preparedUpserts.length; i += 1) {
+      const changes = Number(writeResults[i]?.meta?.changes ?? 0);
+      if (changes > 0) {
+        appliedCount += 1;
+      } else {
+        conflictCandidates.push(preparedUpserts[i]);
+      }
     }
 
-    const existing = await db
-      .prepare(
-        `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
-         FROM sync_items
-         WHERE entity_type = ?1 AND entity_id = ?2`,
-      )
-      .bind(item.entityType, item.entityId)
-      .first<SyncItemRow>();
+    if (conflictCandidates.length > 0) {
+      const lookupResults = await db.batch<SyncItemRow>(
+        conflictCandidates.map(({ item }) =>
+          db
+            .prepare(
+              `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+               FROM sync_items
+               WHERE entity_type = ?1 AND entity_id = ?2`,
+            )
+            .bind(item.entityType, item.entityId),
+        ),
+      );
 
-    if (
-      existing &&
-      (existing.client_updated_at > clampedClientUpdatedAt ||
-        existing.payload_json !== item.payloadJson ||
-        (existing.deleted_at ?? null) !== deletedAt)
-    ) {
-      conflicts.push({
-        entityType: item.entityType,
-        entityId: item.entityId,
-        serverRecord: rowToEnvelope(existing),
-      });
+      for (let i = 0; i < conflictCandidates.length; i += 1) {
+        const { item, clampedClientUpdatedAt, deletedAt } = conflictCandidates[i];
+        const existing = lookupResults[i]?.results?.[0] ?? null;
+        if (
+          existing &&
+          (existing.client_updated_at > clampedClientUpdatedAt ||
+            existing.payload_json !== item.payloadJson ||
+            (existing.deleted_at ?? null) !== deletedAt)
+        ) {
+          conflicts.push({
+            entityType: item.entityType,
+            entityId: item.entityId,
+            serverRecord: rowToEnvelope(existing),
+          });
+        }
+      }
     }
   }
+
+  const batchServerNow = upserts.length > 0 ? nextServerAt - 1 : nextServerAt;
 
   const fetchLimit = validation.limit + 1;
   const queryResult = validation.parsedCursor
