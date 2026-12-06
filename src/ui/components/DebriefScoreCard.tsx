@@ -18,7 +18,7 @@ import { formatExamTypeLabel } from '../../state/sessionHelpers';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
-import { formatSpeedUnit, isRubyAstLanguage } from '../utils/languageHelpers';
+import { formatSpeedUnit, getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
 import { RubyText } from './RubyText';
 
@@ -28,6 +28,7 @@ interface DebriefTurnPlaybackItemProps {
   turnNumber: number;
   language: LanguageCode;
   isRubyAst: boolean;
+  phoneticsLangAttr?: string;
   storeBlob: Blob | null;
 }
 
@@ -37,6 +38,7 @@ function DebriefTurnPlaybackItem({
   turnNumber,
   language,
   isRubyAst,
+  phoneticsLangAttr,
   storeBlob,
 }: DebriefTurnPlaybackItemProps) {
   const adapters = useAppStore((s) => s.adapters);
@@ -107,10 +109,7 @@ function DebriefTurnPlaybackItem({
       </p>
 
       {turn.phonetics && (
-        <p
-          lang={language === 'zh' ? 'zh' : language === 'ko' ? 'ko' : undefined}
-          className="text-xs text-[var(--text-secondary)]"
-        >
+        <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
           {turn.phonetics}
         </p>
       )}
@@ -212,6 +211,7 @@ export function DebriefScoreCard() {
   };
 
   const isRubyAst = isRubyAstLanguage(languageRegistry, session.language);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, session.language);
   const speedUnitDisplay = formatSpeedUnit(languageRegistry, session.language, session.speedUnit);
   const speedDisplay =
     session.speedMetric === null ? '—' : `${session.speedMetric} ${speedUnitDisplay}`;
@@ -256,7 +256,7 @@ export function DebriefScoreCard() {
             onClick={() => {
               void handleRetryAudio();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin' : ''}`}
@@ -277,7 +277,9 @@ export function DebriefScoreCard() {
             <span className="text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
               {session.language.toUpperCase()} · {session.track} · {session.mode}
             </span>
-            <h2 className="text-xl font-bold text-[var(--text-primary)]">{session.topicTitle}</h2>
+            <h2 className="text-xl font-bold text-[var(--text-primary)]">
+              {isRubyAst ? <RubyText text={session.topicTitle} /> : session.topicTitle}
+            </h2>
           </div>
 
           <div className="flex flex-col items-end gap-1 text-end">
@@ -458,6 +460,7 @@ export function DebriefScoreCard() {
                 turnNumber={idx + 1}
                 language={session.language}
                 isRubyAst={isRubyAst}
+                phoneticsLangAttr={phoneticsLangAttr}
                 storeBlob={turnAudioBlobsById[turn.id]?.blob ?? null}
               />
             ))}

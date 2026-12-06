@@ -7,7 +7,7 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatUiError } from '../utils/formatUiError';
-import { getLanguagePhoneticsMode, isRubyAstLanguage } from '../utils/languageHelpers';
+import { getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 export interface WordLookupModalProps {
@@ -39,7 +39,7 @@ export function WordLookupModal({
   const pinPhrase = useAppStore((s) => s.pinPhrase);
 
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
-  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<WordLookupResponse | null>(null);
@@ -288,16 +288,7 @@ export function WordLookupModal({
                 <span className="text-xs text-[var(--text-secondary)]">
                   {t('components.wordLookupModal.phoneticsLabel')}:{' '}
                 </span>
-                <span
-                  lang={
-                    phoneticsMode === 'pinyin_lazy'
-                      ? 'zh'
-                      : phoneticsMode === 'hangul_rr'
-                        ? 'ko'
-                        : undefined
-                  }
-                  className="font-medium text-[var(--text-primary)]"
-                >
+                <span lang={phoneticsLangAttr} className="font-medium text-[var(--text-primary)]">
                   {isRubyAst ? <RubyText text={result.phonetics} /> : result.phonetics}
                 </span>
               </div>
@@ -332,7 +323,7 @@ export function WordLookupModal({
             onClick={() => {
               void handlePin();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] disabled:opacity-80"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] disabled:opacity-80"
           >
             {isPinned ? (
               <Check className="h-4 w-4" aria-hidden="true" />

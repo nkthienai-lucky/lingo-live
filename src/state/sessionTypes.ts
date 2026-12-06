@@ -75,6 +75,8 @@ export interface PlacementRuntimeState {
   turns: PlacementTurnInput[];
   clips: TurnAudioInput[];
   activeSpeakingSec: number;
+  isRecordingTurn: boolean;
+  recordingElapsedSec: number;
   outcome: PlacementOutcome | null;
   error: LingoAppError | null;
 }
@@ -180,6 +182,8 @@ export interface SessionStoreState {
   playShadowingAbComparison: (turnIndex?: number, rate?: 0.85 | 1.0) => Promise<void>;
   stopShadowingPlayback: () => void;
   startPlacement: (language?: LanguageCode) => void;
+  startPlacementTurnRecording: () => Promise<void>;
+  stopPlacementTurnRecording: (transcript?: string) => Promise<void>;
   submitPlacementTurn: (input: PlacementTurnSubmission) => void;
   skipPlacement: () => Promise<PlacementOutcome>;
   finishPlacement: (opts?: {
@@ -217,7 +221,7 @@ export interface SessionRuntime {
   turnRecorder: TurnWavRecorder;
   activeSpeakingCalc: ActiveSpeakingCalculator;
   aiCache: AiTurnAudioCache;
-  examScorerRegistry: ExamScorerRegistry;
+  examScorerRegistry?: ExamScorerRegistry;
 
   turnSeq: number;
   activeUserTurn: ActiveUserTurnDraft | null;

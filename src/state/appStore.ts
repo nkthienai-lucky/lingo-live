@@ -1,14 +1,9 @@
 import { create } from 'zustand';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
-import { generateByoScenario, type ByoAiAttitude } from '../core/gemini/ByoGenerator';
+import type { ByoAiAttitude } from '../core/gemini/ByoGenerator';
 import { GeminiRestClient, type DiscoveredModels } from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack, LanguageRegistry } from '../core/languages/LanguageRegistry';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
-import {
-  buildBackupPayload,
-  decryptVaultPayload,
-  parseAndValidateBackup,
-} from '../core/storage/BackupCrypto';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
@@ -1020,8 +1015,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       activeKeyData?.profile.discoveredEvalModels[0] ||
       '';
 
-    let generated: Awaited<ReturnType<typeof generateByoScenario>>;
+    let generated: Awaited<
+      ReturnType<typeof import('../core/gemini/ByoGenerator').generateByoScenario>
+    >;
     try {
+      const { generateByoScenario } = await import('../core/gemini/ByoGenerator');
       generated = await generateByoScenario({
         rawText,
         language,
@@ -1134,6 +1132,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
       const rawKeys = opts.includeApiKeys ? await adapters.keyStorage.exportRawKeys() : undefined;
       const state = get();
+      const { buildBackupPayload } = await import('../core/storage/BackupCrypto');
       const payload = await buildBackupPayload(
         {
           settings: state.settings,
@@ -1164,6 +1163,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const adapters = requireAdapters(get());
     let writesAttempted = false;
     try {
+      const { decryptVaultPayload, parseAndValidateBackup } =
+        await import('../core/storage/BackupCrypto');
       const payload = parseAndValidateBackup(rawJson);
       const decryptedKeys =
         payload.includeApiKeys && payload.encryptedApiKeys

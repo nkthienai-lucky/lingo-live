@@ -16,7 +16,7 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import {
-  getLanguagePhoneticsMode,
+  getPhoneticsLangAttr,
   isRubyAstLanguage,
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
@@ -69,7 +69,7 @@ export function WarmupCard({
   }, [scenario, scenariosByKey, resolvedLanguage, settings.preferredTrack, selectedScenarioId]);
 
   const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
-  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, resolvedLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, resolvedLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, resolvedLanguage);
   const phrases: WarmupPhrase[] = (resolvedScenario?.warmupPhrases ?? []).slice(0, 8);
 
@@ -145,7 +145,7 @@ export function WarmupCard({
         </h2>
         {resolvedScenario && (
           <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-            {resolvedScenario.titleVi}
+            {isRubyAst ? <RubyText text={resolvedScenario.titleVi} /> : resolvedScenario.titleVi}
           </span>
         )}
       </div>
@@ -171,7 +171,7 @@ export function WarmupCard({
               type="button"
               data-testid="warmup-empty-key-vault-cta"
               onClick={onOpenKeyVault}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
             >
               {t('components.quickSetupBar.openKeyVault')}
             </button>
@@ -213,13 +213,7 @@ export function WarmupCard({
                     </span>
                     {item.phonetics && (
                       <span
-                        lang={
-                          phoneticsMode === 'pinyin_lazy'
-                            ? 'zh'
-                            : phoneticsMode === 'hangul_rr'
-                              ? 'ko'
-                              : undefined
-                        }
+                        lang={phoneticsLangAttr}
                         className="text-xs text-[var(--text-secondary)]"
                       >
                         {item.phonetics}
@@ -244,7 +238,7 @@ export function WarmupCard({
                     type="button"
                     aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
                     onClick={() => speakSampleWithBrowserTts(spokenPlain, bcp47)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.warmupCard.listenSample')}</span>
@@ -256,7 +250,7 @@ export function WarmupCard({
                     onClick={() => {
                       void handlePinPhrase(item);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)]"
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)]"
                   >
                     {isPinned ? (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -280,7 +274,7 @@ export function WarmupCard({
         <button
           type="button"
           onClick={handleGoHome}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
         >
           <Home className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.warmupCard.backHomeCta')}</span>
@@ -291,7 +285,7 @@ export function WarmupCard({
             type="button"
             disabled={!canStartLive}
             onClick={handleSkip}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.skipCta')}</span>
@@ -308,7 +302,7 @@ export function WarmupCard({
                   : undefined
             }
             onClick={handleStartLive}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.startLiveCta')}</span>

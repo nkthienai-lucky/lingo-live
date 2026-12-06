@@ -5,10 +5,16 @@ import { parseJaRuby } from '../../core/languages/JaRubyParser';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
-import { getLanguagePhoneticsMode, isRubyAstLanguage } from '../utils/languageHelpers';
+import {
+  getLanguagePhoneticsMode,
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+} from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 const LEVELS: ReadonlyArray<0 | 1 | 2 | 3> = [0, 1, 2, 3];
+
+type RubyLevel3Item = { kind: 'ruby'; base: string; raw: string } | { kind: 'word'; word: string };
 
 export interface TranscriptPaneProps {
   onWordClick?: (word: string, contextSentence: string) => void;
@@ -33,6 +39,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
 
   const [phoneticsByKey, setPhoneticsByKey] = useState<Record<string, string>>({});
   const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const needsLazyPhonetics = phoneticsMode === 'pinyin_lazy' || phoneticsMode === 'hangul_rr';
 
@@ -148,7 +155,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                 onClick={() => {
                   void setTranscriptLevel(lvl);
                 }}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                className={`min-h-11 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                   active
                     ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -191,10 +198,24 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
               turn.phonetics ??
               phoneticsByKey[`${activeLanguage}:${turn.id}:${turn.text}`] ??
               undefined;
+            const parsedRuby = isRubyAst ? parseJaRuby(turn.text) : null;
             const hasInlineRuby =
-              isRubyAst && parseJaRuby(turn.text).segments.some((seg) => seg.type === 'ruby');
+              parsedRuby !== null && parsedRuby.segments.some((seg) => seg.type === 'ruby');
+            const rubyLevel3Items: RubyLevel3Item[] =
+              transcriptLevel === 3 && parsedRuby
+                ? parsedRuby.segments.flatMap((seg): RubyLevel3Item[] =>
+                    seg.type === 'ruby'
+                      ? [{ kind: 'ruby', base: seg.base, raw: `{${seg.base}|${seg.rt}}` }]
+                      : segmentSentenceWords(activeLanguage, seg.text).map((word) => ({
+                          kind: 'word',
+                          word,
+                        })),
+                  )
+                : [];
             const tokens =
-              transcriptLevel === 3 ? segmentSentenceWords(activeLanguage, turn.text) : [];
+              transcriptLevel === 3 && !parsedRuby
+                ? segmentSentenceWords(activeLanguage, turn.text)
+                : [];
             const showReplayBtn = isAi && turn.id === latestAiTurnId && canReplayAiTurn;
 
             return (
@@ -222,7 +243,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                       type="button"
                       disabled={sessionState !== 'Ready'}
                       onClick={() => replayLastAiTurn()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+                      className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.transcriptPane.replayAiTurn')}</span>
@@ -230,21 +251,43 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   )}
                 </div>
 
-                {transcriptLevel === 3 && tokens.length > 0 ? (
+                {transcriptLevel === 3 && (rubyLevel3Items.length > 0 || tokens.length > 0) ? (
                   <div
                     lang={langAttr}
                     className="flex flex-wrap gap-1 text-base text-[var(--text-primary)]"
                   >
-                    {tokens.map((token, idx) => (
-                      <button
-                        key={`${turn.id}-tok-${idx}`}
-                        type="button"
-                        onClick={() => onWordClick?.(token, turn.text)}
-                        className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-                      >
-                        {token}
-                      </button>
-                    ))}
+                    {parsedRuby
+                      ? rubyLevel3Items.map((item, idx) =>
+                          item.kind === 'ruby' ? (
+                            <button
+                              key={`${turn.id}-ruby-${idx}`}
+                              type="button"
+                              onClick={() => onWordClick?.(item.base, turn.text)}
+                              className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                            >
+                              <RubyText text={item.raw} />
+                            </button>
+                          ) : (
+                            <button
+                              key={`${turn.id}-tok-${idx}`}
+                              type="button"
+                              onClick={() => onWordClick?.(item.word, turn.text)}
+                              className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                            >
+                              {item.word}
+                            </button>
+                          ),
+                        )
+                      : tokens.map((token, idx) => (
+                          <button
+                            key={`${turn.id}-tok-${idx}`}
+                            type="button"
+                            onClick={() => onWordClick?.(token, turn.text)}
+                            className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                          >
+                            {token}
+                          </button>
+                        ))}
                   </div>
                 ) : (
                   <p lang={langAttr} className="text-base text-[var(--text-primary)]">
@@ -257,16 +300,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                 )}
 
                 {transcriptLevel >= 2 && resolvedPhonetics && !hasInlineRuby && (
-                  <p
-                    lang={
-                      phoneticsMode === 'pinyin_lazy'
-                        ? 'zh'
-                        : phoneticsMode === 'hangul_rr'
-                          ? 'ko'
-                          : undefined
-                    }
-                    className="text-xs text-[var(--text-secondary)]"
-                  >
+                  <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
                     {resolvedPhonetics}
                   </p>
                 )}

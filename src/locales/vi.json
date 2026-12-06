@@ -225,7 +225,6 @@
       "infoPhase": "Đọc bảng thông tin",
       "prepPhase": "Chuẩn bị",
       "speakPhase": "Đang trả lời",
-      "pause": "Tạm dừng",
       "skipPrep": "Bỏ qua chuẩn bị",
       "submitEarly": "Nộp sớm",
       "vadLocked": "Chế độ thi tự động khóa VAD",
@@ -433,10 +432,11 @@
       "attitudeFriendly": "Thân thiện",
       "attitudeNeutral": "Trung lập",
       "attitudeStrict": "Khó tính",
-      "charLimitError": "LL-CNT-704: Nội dung vượt quá giới hạn 4,000 ký tự UTF-16.",
+      "charLimitError": "LL-CNT-704: Nội dung vượt quá giới hạn {{max}} ký tự UTF-16.",
       "emptyError": "Vui lòng nhập nội dung trước khi tạo bài.",
       "submitBtn": "Tạo bài luyện nói",
-      "submitting": "Đang tạo kịch bản..."
+      "submitting": "Đang tạo kịch bản...",
+      "closeAndOpenLessonBtn": "Đóng & Mở bài học"
     },
     "shadowingStage": {
       "title": "Luyện Shadowing (Nghe mẫu & Nhại lại)",

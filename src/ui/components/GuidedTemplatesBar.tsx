@@ -6,6 +6,7 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import {
   getLanguagePhoneticsMode,
+  getPhoneticsLangAttr,
   isRubyAstLanguage,
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
@@ -26,6 +27,7 @@ export function GuidedTemplatesBar() {
 
   const templates = activeScenario?.templates ?? [];
   const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? 'en-US';
 
@@ -103,13 +105,13 @@ export function GuidedTemplatesBar() {
                   >
                     {isRubyAst ? <RubyText text={tpl.pattern} /> : tpl.pattern}
                   </span>
+                  {isFocused && (
+                    <span className="inline-flex w-fit rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--state-ai-speaking)]">
+                      {t('components.guidedTemplatesBar.activeFocus')}
+                    </span>
+                  )}
                   {resolvedPhonetics && (
-                    <span
-                      lang={
-                        activeLanguage === 'zh' ? 'zh' : activeLanguage === 'ko' ? 'ko' : undefined
-                      }
-                      className="text-xs text-[var(--text-secondary)]"
-                    >
+                    <span lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
                       {resolvedPhonetics}
                     </span>
                   )}

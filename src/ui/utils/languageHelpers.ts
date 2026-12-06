@@ -27,6 +27,21 @@ export function isRubyAstLanguage(registry: LanguageRegistry, language: Language
   return getLanguagePhoneticsMode(registry, language) === 'ruby_ast';
 }
 
+/** Returns the HTML `lang` attribute appropriate for rendered phonetics (`zh` / `ko`), or `undefined`. */
+export function getPhoneticsLangAttr(
+  registry: LanguageRegistry,
+  language: LanguageCode,
+): string | undefined {
+  const mode = getLanguagePhoneticsMode(registry, language);
+  if (mode === 'pinyin_lazy') {
+    return 'zh';
+  }
+  if (mode === 'hangul_rr') {
+    return 'ko';
+  }
+  return undefined;
+}
+
 /** Resolves the speech pace unit (`WPM` / `SPM` / `CPM`) from `LanguageProfile` or recorded value. */
 export function formatSpeedUnit(
   registry: LanguageRegistry,

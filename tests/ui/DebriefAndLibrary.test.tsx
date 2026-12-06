@@ -912,7 +912,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       // KeyVault trigger
       fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
       // Export Backup without API keys (default unchecked)
@@ -1119,7 +1119,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       // Open global KeyVaultModal from top nav
       fireEvent.click(screen.getByRole('button', { name: /Key Vault/i }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
       // Navigate to lazy LibraryScreen

@@ -3077,10 +3077,140 @@ describe('sessionStore', () => {
     resolveDelayedEval({ recommendedLevel: 'B1+', rationaleVi: 'Good' });
     await pendingFinish;
     expect(useSessionStore.getState().placementState).toBeNull();
+    expect(axisBeforeReset).toBeDefined();
     expect({
       language: useAppStore.getState().settings.preferredLanguage,
       track: useAppStore.getState().settings.preferredTrack,
       band: useAppStore.getState().settings.preferredBand,
     }).toEqual(axisBeforeReset);
+  });
+
+  it('keeps IELTS flexible_ptt strictly PTT-gated even when micMode is hands_free (TC-29)', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+    await useAppStore.getState().bootstrap(h.adapters, {
+      packLoader: h.packLoader,
+      restClient: h.restClient,
+    });
+
+    const ieltsExam: ExamPack = {
+      id: 'ielts-handsfree-check',
+      examType: 'ielts_speaking',
+      language: 'en',
+      titleVi: 'IELTS Part 1',
+      questions: [
+        {
+          qNum: 1,
+          partId: 'part1',
+          turnControlMode: 'flexible_ptt',
+          promptSource: 'ai_live',
+          prepSeconds: 0,
+          speakSeconds: 45,
+          hasScratchpad: false,
+          promptText: 'Tell me about your neighborhood.',
+        },
+      ],
+    };
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'exam',
+      mode: 'exam_sim',
+      targetBand: 'IELTS 6.5',
+      examPack: ieltsExam,
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await vi.waitFor(() => {
+      expect(ws.sentPayloads.some((p) => 'clientContent' in p)).toBe(true);
+    });
+
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    });
+
+    // Even under hands_free setting, flexible_ptt locks mic until PTT is pressed
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+    useSessionStore.getState().setPttPressed(true);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(true);
+    useSessionStore.getState().setPttPressed(false);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+  });
+
+  it('captures real placement microphone PCM frames, enforces 0s silence A0 gate even with typed note, handles mic errors, auto-stops at rung limit, and aborts on reset (TC-37)', async () => {
+    const h = setupTestHarness();
+    await useAppStore.getState().bootstrap(h.adapters, {
+      packLoader: h.packLoader,
+      restClient: h.restClient,
+    });
+
+    // 1) Silence + manual transcript note -> 0s activeSpeakingSec -> A0 with 0 REST calls
+    useSessionStore.getState().startPlacement('en');
+    await useSessionStore.getState().startPlacementTurnRecording();
+    expect(useSessionStore.getState().placementState?.isRecordingTurn).toBe(true);
+    h.audio.emitCaptureChunk(makeQuietChunk());
+    h.audio.emitCaptureChunk(makeQuietChunk());
+    await useSessionStore.getState().stopPlacementTurnRecording('Typed note during silence');
+    expect(useSessionStore.getState().placementState?.turns[0]?.activeSpeakingSec).toBe(0);
+    const silentOutcome = await useSessionStore.getState().finishPlacement({
+      restClient: h.restClient,
+    });
+    expect(silentOutcome.recommendedLevel).toBe('A0');
+    expect(silentOutcome.usedRestCall).toBe(false);
+    expect(h.restClient.evaluateJson).not.toHaveBeenCalled();
+
+    // 2) Real non-silent speech >= 2s triggers REST evaluation cleanly
+    vi.mocked(h.restClient.evaluateJson).mockResolvedValueOnce({
+      recommendedLevel: 'A2',
+      rationaleVi: 'Nói rõ ràng ở mức A2.',
+    });
+    useSessionStore.getState().startPlacement('en');
+    await useSessionStore.getState().startPlacementTurnRecording();
+    // 100 chunks * 2048 samples @ 16kHz = 12.8s non-silent speech
+    for (let i = 0; i < 20; i += 1) {
+      h.audio.emitCaptureChunk(makeSpeechChunk());
+    }
+    await useSessionStore.getState().stopPlacementTurnRecording();
+    expect((useSessionStore.getState().placementState?.turns[0]?.activeSpeakingSec ?? 0) >= 2).toBe(
+      true,
+    );
+    const speechOutcome = await useSessionStore.getState().finishPlacement({
+      restClient: h.restClient,
+    });
+    expect(speechOutcome.recommendedLevel).toBe('A2');
+    expect(speechOutcome.usedRestCall).toBe(true);
+
+    // 3) Mic permission failure surfaces LL-AUD-302
+    vi.mocked(h.adapters.audio.startCapture).mockRejectedValueOnce(createAppError('LL-AUD-302'));
+    useSessionStore.getState().startPlacement('en');
+    await useSessionStore.getState().startPlacementTurnRecording();
+    expect(useSessionStore.getState().placementState?.isRecordingTurn).toBe(false);
+    expect(useSessionStore.getState().placementState?.error?.code).toBe('LL-AUD-302');
+
+    // 4) Auto-stop at rung durationLimitSec (20s) + cleanup on resetPlacement
+    vi.useFakeTimers();
+    try {
+      useSessionStore.getState().startPlacement('en');
+      await useSessionStore.getState().startPlacementTurnRecording();
+      expect(useSessionStore.getState().placementState?.isRecordingTurn).toBe(true);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(useSessionStore.getState().placementState?.isRecordingTurn).toBe(false);
+      expect(useSessionStore.getState().placementState?.turns).toHaveLength(1);
+
+      // Reset while recording mid-rung aborts active capture
+      await useSessionStore.getState().startPlacementTurnRecording();
+      const stopCountBefore = vi.mocked(h.adapters.audio.stopCapture).mock.calls.length;
+      useSessionStore.getState().resetPlacement();
+      expect(useSessionStore.getState().placementState).toBeNull();
+      expect(vi.mocked(h.adapters.audio.stopCapture).mock.calls.length).toBeGreaterThan(
+        stopCountBefore,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -6,10 +6,11 @@ import { t } from './locales';
 import { useAppStore, type AppScreen } from './state/appStore';
 import { useSessionStore, type SessionState } from './state/sessionStore';
 import { AppErrorBoundary } from './ui/components/AppErrorBoundary';
-import { KeyVaultModal } from './ui/components/KeyVaultModal';
 import { PwaUpdateBanner } from './ui/components/PwaUpdateBanner';
 import { HomeScreen } from './ui/screens/HomeScreen';
 import { formatUiError } from './ui/utils/formatUiError';
+
+const KeyVaultModal = lazy(() => import('./ui/components/KeyVaultModal'));
 
 declare global {
   var __LINGO_TEST_ADAPTERS__: Partial<PlatformAdapters> | undefined;
@@ -293,7 +294,11 @@ export function App() {
         </div>
       </div>
 
-      <KeyVaultModal isOpen={isKeyVaultOpen} onClose={() => setIsKeyVaultOpen(false)} />
+      <Suspense fallback={null}>
+        {isKeyVaultOpen && (
+          <KeyVaultModal isOpen={isKeyVaultOpen} onClose={() => setIsKeyVaultOpen(false)} />
+        )}
+      </Suspense>
     </div>
   );
 }

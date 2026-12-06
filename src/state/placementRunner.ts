@@ -1,3 +1,5 @@
+import type { AudioEngineAdapter } from '../core/audio/AudioEngineAdapter';
+import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
 import {
@@ -5,26 +7,107 @@ import {
   type GeminiRestClient,
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
-import {
-  evaluatePlacementResponse,
-  PLACEMENT_RUNGS,
-  type PlacementOutcome,
-  type PlacementTurnInput,
+import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
+import type {
+  PlacementOutcome,
+  PlacementRungSpec,
+  PlacementTurnInput,
 } from '../core/scoring/PlacementEvaluator';
 import type { LanguageCode } from '../core/storage/types';
 import { useAppStore } from './appStore';
-import type { PlacementRuntimeState, PlacementTurnSubmission } from './sessionTypes';
+import { toSessionAppError } from './sessionHelpers';
+import type {
+  PlacementRuntimeState,
+  PlacementTurnSubmission,
+  StoreGet,
+  StoreSet,
+} from './sessionTypes';
+
+const PLACEMENT_RUNGS_SPEC: ReadonlyArray<PlacementRungSpec> = [
+  {
+    rungIndex: 1,
+    durationLimitSec: 20,
+    labelVi: 'Nấc 1 · Chào hỏi & giới thiệu (20s)',
+    promptHintVi: 'Nói tên, nghề nghiệp hoặc nơi sống trong 1–2 câu ngắn.',
+  },
+  {
+    rungIndex: 2,
+    durationLimitSec: 30,
+    labelVi: 'Nấc 2 · Thói quen hằng ngày (30s)',
+    promptHintVi: 'Kể bạn thường làm gì vào buổi sáng hoặc cuối tuần.',
+  },
+  {
+    rungIndex: 3,
+    durationLimitSec: 45,
+    labelVi: 'Nấc 3 · Kể chuyện quá khứ (45s)',
+    promptHintVi: 'Kể ngắn một trải nghiệm hoặc chuyến đi đáng nhớ gần đây.',
+  },
+  {
+    rungIndex: 4,
+    durationLimitSec: 60,
+    labelVi: 'Nấc 4 · Ý kiến ngắn (60s)',
+    promptHintVi: 'Nêu quan điểm và 1 lý do về thói quen học hoặc làm việc từ xa.',
+  },
+];
+
+interface ActivePlacementCapture {
+  seq: number;
+  rungIndex: 1 | 2 | 3 | 4;
+  durationLimitSec: number;
+  audio: AudioEngineAdapter;
+  speakingCalc: ActiveSpeakingCalculator;
+  turnRecorder: TurnWavRecorder;
+  timer: ReturnType<typeof setInterval> | null;
+  unsubscribers: Array<() => void>;
+}
+
+let placementCaptureSeq = 0;
+let activeCapture: ActivePlacementCapture | null = null;
+
+function clearCaptureResources(capture: ActivePlacementCapture | null, stopAudio: boolean): void {
+  if (!capture) {
+    return;
+  }
+  if (capture.timer !== null) {
+    clearInterval(capture.timer);
+    capture.timer = null;
+  }
+  for (const unsub of capture.unsubscribers) {
+    try {
+      unsub();
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+  capture.unsubscribers = [];
+  capture.turnRecorder.discardTurn();
+  if (stopAudio) {
+    capture.audio.setMicGate(false);
+    void capture.audio.stopCapture().catch(() => undefined);
+  }
+  if (activeCapture === capture) {
+    activeCapture = null;
+  }
+}
+
+/** Aborts any active Quick Placement microphone capture cleanly (e.g. on modal close/skip/reset). */
+export function abortPlacementCapture(): void {
+  placementCaptureSeq += 1;
+  clearCaptureResources(activeCapture, true);
+}
 
 /** Creates an active 4-rung (`20s/30s/45s/60s`) Quick Placement session state (`TC-37`). */
 export function createInitialPlacementState(language: LanguageCode): PlacementRuntimeState {
   return {
     status: 'active',
     language,
-    rungs: PLACEMENT_RUNGS,
+    rungs: PLACEMENT_RUNGS_SPEC,
     currentRungIndex: 0,
     turns: [],
     clips: [],
     activeSpeakingSec: 0,
+    isRecordingTurn: false,
+    recordingElapsedSec: 0,
     outcome: null,
     error: null,
   };
@@ -79,7 +162,228 @@ export function appendPlacementTurn(
     turns: [...current.turns, turn],
     clips: clip ? [...current.clips, clip].slice(0, 4) : current.clips,
     activeSpeakingSec: Number((current.activeSpeakingSec + activeSec).toFixed(2)),
+    isRecordingTurn: false,
+    recordingElapsedSec: 0,
   };
+}
+
+/**
+ * Starts real microphone capture via `adapters.audio` for the active Quick Placement rung (`TC-37`).
+ * Tracks genuine non-silent active speech via `ActiveSpeakingCalculator`, records 16kHz PCM via
+ * `TurnWavRecorder`, enforces the rung duration cap (`20s/30s/45s/60s`), and surfaces `LL-AUD-*` errors.
+ */
+export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Promise<void> {
+  const state = get();
+  const placement = state.placementState;
+  if (
+    !placement ||
+    placement.status !== 'active' ||
+    placement.isRecordingTurn ||
+    placement.currentRungIndex >= placement.rungs.length
+  ) {
+    return;
+  }
+  if (
+    state.sessionState === 'Connecting' ||
+    state.sessionState === 'SetupPending' ||
+    state.sessionState === 'Ready' ||
+    state.sessionState === 'Reconnecting'
+  ) {
+    return;
+  }
+
+  const appState = useAppStore.getState();
+  if (!appState.isSecureContext) {
+    set((prev) => ({
+      placementState: prev.placementState
+        ? { ...prev.placementState, error: createAppError('LL-AUD-301'), isRecordingTurn: false }
+        : null,
+    }));
+    return;
+  }
+
+  const adapters = appState.adapters;
+  if (!adapters) {
+    set((prev) => ({
+      placementState: prev.placementState
+        ? { ...prev.placementState, error: createAppError('LL-DB-607'), isRecordingTurn: false }
+        : null,
+    }));
+    return;
+  }
+
+  abortPlacementCapture();
+  const seq = ++placementCaptureSeq;
+  const rung = placement.rungs[placement.currentRungIndex];
+  const speakingCalc = new ActiveSpeakingCalculator();
+  const turnRecorder = new TurnWavRecorder();
+  turnRecorder.startTurn(`placement-rung-${rung.rungIndex}`);
+
+  const capture: ActivePlacementCapture = {
+    seq,
+    rungIndex: rung.rungIndex,
+    durationLimitSec: rung.durationLimitSec,
+    audio: adapters.audio,
+    speakingCalc,
+    turnRecorder,
+    timer: null,
+    unsubscribers: [],
+  };
+  activeCapture = capture;
+
+  set((prev) => ({
+    placementState: prev.placementState
+      ? { ...prev.placementState, isRecordingTurn: true, recordingElapsedSec: 0, error: null }
+      : null,
+  }));
+
+  try {
+    // Must invoke initOnUserGesture synchronously inside user click turn for iOS Safari autoplay policy.
+    const initPromise = adapters.audio.initOnUserGesture();
+    await initPromise;
+    if (seq !== placementCaptureSeq || activeCapture !== capture) {
+      return;
+    }
+
+    capture.unsubscribers.push(
+      adapters.audio.onError((audioErr) => {
+        if (seq !== placementCaptureSeq || activeCapture !== capture) {
+          return;
+        }
+        clearCaptureResources(capture, true);
+        set((prev) => ({
+          placementState: prev.placementState
+            ? {
+                ...prev.placementState,
+                isRecordingTurn: false,
+                recordingElapsedSec: 0,
+                error: audioErr,
+              }
+            : null,
+        }));
+      }),
+      adapters.audio.onInterruption((type) => {
+        if (type === 'began' && seq === placementCaptureSeq && activeCapture === capture) {
+          void stopPlacementCaptureOps(set, get);
+        }
+      }),
+    );
+
+    adapters.audio.setMicGate(true);
+    await adapters.audio.startCapture((chunk) => {
+      if (seq !== placementCaptureSeq || activeCapture !== capture) {
+        return;
+      }
+      speakingCalc.pushFrame({
+        rmsEnergy: chunk.rmsEnergy,
+        isMicGateOpen: true,
+        isAiPlaying: false,
+      });
+      turnRecorder.pushChunk(chunk, {
+        isMicGateOpen: true,
+        isAiPlaying: false,
+      });
+    });
+
+    if (seq !== placementCaptureSeq || activeCapture !== capture) {
+      adapters.audio.setMicGate(false);
+      await adapters.audio.stopCapture().catch(() => undefined);
+      return;
+    }
+
+    capture.timer = setInterval(() => {
+      if (seq !== placementCaptureSeq || activeCapture !== capture) {
+        return;
+      }
+      const cur = get().placementState;
+      if (!cur || !cur.isRecordingTurn) {
+        return;
+      }
+      const nextElapsed = cur.recordingElapsedSec + 1;
+      set((prev) => ({
+        placementState: prev.placementState
+          ? { ...prev.placementState, recordingElapsedSec: nextElapsed }
+          : null,
+      }));
+      if (nextElapsed >= capture.durationLimitSec) {
+        void stopPlacementCaptureOps(set, get);
+      }
+    }, 1_000);
+  } catch (err) {
+    if (seq !== placementCaptureSeq) {
+      return;
+    }
+    clearCaptureResources(capture, true);
+    const appErr = toSessionAppError(err, 'LL-AUD-304');
+    set((prev) => ({
+      placementState: prev.placementState
+        ? {
+            ...prev.placementState,
+            isRecordingTurn: false,
+            recordingElapsedSec: 0,
+            error: appErr,
+          }
+        : null,
+    }));
+  }
+}
+
+/**
+ * Stops the active Quick Placement mic capture and records the rung's genuine `activeSpeakingSec`
+ * and buffered `pcm16k` clip. Silence with typed transcript yields `activeSpeakingSec = 0` so
+ * `PlacementEvaluator` enforces `LL-AUD-307` -> `A0` (`0` REST calls).
+ */
+export async function stopPlacementCaptureOps(
+  set: StoreSet,
+  get: StoreGet,
+  transcript = '',
+): Promise<void> {
+  const capture = activeCapture;
+  const placement = get().placementState;
+  if (!capture && !placement?.isRecordingTurn) {
+    return;
+  }
+
+  placementCaptureSeq += 1;
+  let activeSpeakingSec = 0;
+  let pcm16k: Int16Array | undefined;
+
+  if (capture) {
+    if (capture.timer !== null) {
+      clearInterval(capture.timer);
+      capture.timer = null;
+    }
+    for (const unsub of capture.unsubscribers) {
+      try {
+        unsub();
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    capture.unsubscribers = [];
+    if (activeCapture === capture) {
+      activeCapture = null;
+    }
+
+    capture.audio.setMicGate(false);
+    await capture.audio.stopCapture().catch(() => undefined);
+
+    activeSpeakingSec = Number(capture.speakingCalc.activeSpeakingSec.toFixed(2));
+    const completed = capture.turnRecorder.finishTurn();
+    if (activeSpeakingSec > 0 && completed && completed.pcm.length > 0) {
+      pcm16k = completed.pcm;
+    }
+  }
+
+  set((prev) => ({
+    placementState: prev.placementState
+      ? appendPlacementTurn(prev.placementState, {
+          transcript,
+          activeSpeakingSec,
+          ...(pcm16k ? { pcm16k } : {}),
+        })
+      : null,
+  }));
 }
 
 /**
@@ -112,6 +416,7 @@ export async function executePlacementEvaluation(params: {
       ? selectAndTrimEvaluatorClips(params.state.clips).clips
       : undefined;
 
+  const { evaluatePlacementResponse } = await import('../core/scoring/PlacementEvaluator');
   const outcome = await evaluatePlacementResponse({
     language: params.state.language,
     targetProfile,
@@ -127,6 +432,8 @@ export async function executePlacementEvaluation(params: {
   const nextState: PlacementRuntimeState = {
     ...params.state,
     status: 'completed',
+    isRecordingTurn: false,
+    recordingElapsedSec: 0,
     outcome,
     error: outcome.warningCode ? createAppError(outcome.warningCode) : null,
   };

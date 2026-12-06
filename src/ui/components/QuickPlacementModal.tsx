@@ -1,5 +1,5 @@
 import { Award, CheckCircle2, Clock, Mic, SkipForward, Square, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -14,51 +14,61 @@ export interface QuickPlacementModalProps {
 
 /**
  * Lazy-loaded 3-minute 4-rung (`20s/30s/45s/60s`) Quick Placement modal (`FR-11`, `UC-02`, `TC-37`).
- * Supports `[Bỏ qua — Xếp A0]` zero-REST short-circuit and `< 2s` automatic `A0` placement.
+ * Captures real microphone audio via `sessionStore.startPlacementTurnRecording/stopPlacementTurnRecording`,
+ * supports `[Bỏ qua — Xếp A0]` zero-REST short-circuit, and cleans up mic/state on close or unmount.
  */
 export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProps) {
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
   const placementState = useSessionStore((s) => s.placementState);
   const startPlacement = useSessionStore((s) => s.startPlacement);
-  const submitPlacementTurn = useSessionStore((s) => s.submitPlacementTurn);
+  const startPlacementTurnRecording = useSessionStore((s) => s.startPlacementTurnRecording);
+  const stopPlacementTurnRecording = useSessionStore((s) => s.stopPlacementTurnRecording);
   const skipPlacement = useSessionStore((s) => s.skipPlacement);
   const finishPlacement = useSessionStore((s) => s.finishPlacement);
   const resetPlacement = useSessionStore((s) => s.resetPlacement);
 
-  const [isRecordingTurn, setIsRecordingTurn] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const [transcriptDraft, setTranscriptDraft] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
+  const handleClose = useCallback(() => {
+    resetPlacement();
+    setTranscriptDraft('');
+    setLocalError(null);
+    onClose();
+  }, [resetPlacement, onClose]);
+
   useDialogFocus({
     isOpen,
     dialogRef,
     initialFocusRef: closeButtonRef,
-    onClose,
+    onClose: handleClose,
   });
 
   useEffect(() => {
-    if (isOpen && !placementState) {
+    if (!isOpen) {
+      return;
+    }
+    if (!placementState) {
       startPlacement(preferredLanguage);
-      setIsRecordingTurn(false);
-      setElapsedSec(0);
+      setTranscriptDraft('');
+      setLocalError(null);
+      return;
+    }
+    if (placementState.status !== 'completed' && placementState.language !== preferredLanguage) {
+      startPlacement(preferredLanguage);
       setTranscriptDraft('');
       setLocalError(null);
     }
   }, [isOpen, placementState, preferredLanguage, startPlacement]);
 
   useEffect(() => {
-    if (!isRecordingTurn) {
-      return;
-    }
-    const timer = setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1_000);
-    return () => clearInterval(timer);
-  }, [isRecordingTurn]);
+    return () => {
+      useSessionStore.getState().resetPlacement();
+    };
+  }, []);
 
   if (!isOpen || !placementState) {
     return null;
@@ -67,29 +77,25 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   const totalRungs = placementState.rungs.length;
   const activeRung = placementState.rungs[placementState.currentRungIndex] ?? null;
   const isEvaluating = placementState.status === 'evaluating';
+  const isRecordingTurn = placementState.isRecordingTurn;
   const isCompleted = placementState.status === 'completed' && placementState.outcome !== null;
 
-  const handleToggleTurnCapture = () => {
+  const handleToggleTurnCapture = async () => {
     if (!activeRung || isEvaluating) {
       return;
     }
+    setLocalError(null);
     if (!isRecordingTurn) {
-      setElapsedSec(0);
-      setIsRecordingTurn(true);
+      await startPlacementTurnRecording();
       return;
     }
-    setIsRecordingTurn(false);
-    submitPlacementTurn({
-      transcript: transcriptDraft,
-      activeSpeakingSec: Math.min(elapsedSec, activeRung.durationLimitSec),
-    });
-    setElapsedSec(0);
+    const draft = transcriptDraft;
     setTranscriptDraft('');
+    await stopPlacementTurnRecording(draft);
   };
 
   const handleSkip = async () => {
     setLocalError(null);
-    setIsRecordingTurn(false);
     try {
       await skipPlacement();
     } catch (err) {
@@ -99,25 +105,16 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
 
   const handleFinish = async () => {
     setLocalError(null);
-    if (isRecordingTurn && activeRung) {
-      setIsRecordingTurn(false);
-      submitPlacementTurn({
-        transcript: transcriptDraft,
-        activeSpeakingSec: Math.min(elapsedSec, activeRung.durationLimitSec),
-      });
-      setElapsedSec(0);
+    if (isRecordingTurn) {
+      const draft = transcriptDraft;
       setTranscriptDraft('');
+      await stopPlacementTurnRecording(draft);
     }
     try {
       await finishPlacement();
     } catch (err) {
       setLocalError(formatUiError(err));
     }
-  };
-
-  const handleApplyAndClose = () => {
-    resetPlacement();
-    onClose();
   };
 
   return (
@@ -147,7 +144,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
             ref={closeButtonRef}
             type="button"
             aria-label={t('components.quickPlacementModal.close')}
-            onClick={onClose}
+            onClick={handleClose}
             className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -192,7 +189,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
             <div className="flex justify-end pt-1">
               <button
                 type="button"
-                onClick={handleApplyAndClose}
+                onClick={handleClose}
                 className="min-h-11 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >
                 {t('components.quickPlacementModal.applyCloseBtn')}
@@ -210,7 +207,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               </span>
               <span className="tabular-nums inline-flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span aria-live="off">{formatClock(elapsedSec)}</span>
+                <span aria-live="off">{formatClock(placementState.recordingElapsedSec)}</span>
               </span>
             </div>
 
@@ -237,7 +234,9 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                 <button
                   type="button"
                   disabled={isEvaluating}
-                  onClick={handleToggleTurnCapture}
+                  onClick={() => {
+                    void handleToggleTurnCapture();
+                  }}
                   className={`min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
                     isRecordingTurn
                       ? 'bg-[var(--state-recording-btn)] text-white'

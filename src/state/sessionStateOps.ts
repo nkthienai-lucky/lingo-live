@@ -137,7 +137,7 @@ export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime
       return false;
     }
     const currentQ = state.examState.questions[state.examState.questionIndex];
-    if (currentQ?.turnControlMode === 'flexible_ptt' && state.micMode === 'push_to_talk') {
+    if (currentQ?.turnControlMode === 'flexible_ptt') {
       return state.isPttPressed;
     }
     return true;

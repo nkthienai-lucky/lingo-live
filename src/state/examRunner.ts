@@ -217,8 +217,7 @@ export function enterExamSpeakPhase(
         }
       : null,
   }));
-  const isFlexiblePttWait =
-    question.turnControlMode === 'flexible_ptt' && deps.get().micMode === 'push_to_talk';
+  const isFlexiblePttWait = question.turnControlMode === 'flexible_ptt';
   if (isFlexiblePttWait) {
     rt.examActivityOpen = false;
     rt.adapters.audio.setMicGate(false);

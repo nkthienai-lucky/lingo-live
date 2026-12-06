@@ -4,7 +4,7 @@ import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
-import { isRubyAstLanguage } from '../utils/languageHelpers';
+import { getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 type LanguageFilter = string;
@@ -136,7 +136,7 @@ export function PhrasebookPanel() {
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             {t('components.phrasebookPanel.emptyCta')}
           </button>
@@ -175,7 +175,7 @@ export function PhrasebookPanel() {
                         setDeleteError(null);
                         setConfirmDeleteId(entry.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.phrasebookPanel.deleteBtn')}</span>
@@ -191,13 +191,20 @@ export function PhrasebookPanel() {
                 </p>
 
                 {entry.phonetics && (
-                  <p className="text-xs text-[var(--text-secondary)]">{entry.phonetics}</p>
+                  <p
+                    lang={getPhoneticsLangAttr(languageRegistry, entry.language)}
+                    className="text-xs text-[var(--text-secondary)]"
+                  >
+                    {entry.phonetics}
+                  </p>
                 )}
 
                 <p className="text-sm text-[var(--text-primary)]">{entry.meaningVi}</p>
 
                 {entry.contextNote && (
-                  <p className="text-xs text-[var(--text-secondary)]">{entry.contextNote}</p>
+                  <p lang={entry.language} className="text-xs text-[var(--text-secondary)]">
+                    {isRubyAst ? <RubyText text={entry.contextNote} /> : entry.contextNote}
+                  </p>
                 )}
 
                 {isConfirming && (
@@ -216,7 +223,7 @@ export function PhrasebookPanel() {
                         onClick={() => {
                           void handleConfirmDelete(entry.id);
                         }}
-                        className="rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.phrasebookPanel.confirmDeleteBtn')}
                       </button>
@@ -228,7 +235,7 @@ export function PhrasebookPanel() {
                           setDeleteError(null);
                           setConfirmDeleteId(null);
                         }}
-                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.phrasebookPanel.cancelDeleteBtn')}
                       </button>

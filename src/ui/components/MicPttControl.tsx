@@ -1,13 +1,7 @@
 import { AlertCircle, Lock, Mic, MicOff, Pause, Play, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
-
-function vibrateLightly(): void {
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    navigator.vibrate(15);
-  }
-}
+import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
 
 /**
  * Primary microphone / Push-to-Talk control (`SPEC-UX-01` §3–§4, `TC-09`, `TC-10`, `TC-27`).
@@ -97,85 +91,16 @@ export function MicPttControl() {
     return null;
   };
 
-  const pointerHeldRef = useRef(false);
-  const activePointerIdRef = useRef<number | null>(null);
-
-  const releaseHeldPointerPtt = useCallback(() => {
-    if (!isHoldPtt) {
-      pointerHeldRef.current = false;
-      activePointerIdRef.current = null;
-      return;
-    }
-    if (pointerHeldRef.current || useSessionStore.getState().isPttPressed) {
-      pointerHeldRef.current = false;
-      activePointerIdRef.current = null;
-      setPttPressed(false);
-    }
-  }, [isHoldPtt, setPttPressed]);
-
-  useEffect(() => {
-    const handleWindowBlur = () => {
-      releaseHeldPointerPtt();
-    };
-    window.addEventListener('blur', handleWindowBlur);
-    return () => {
-      window.removeEventListener('blur', handleWindowBlur);
-      if (pointerHeldRef.current) {
-        pointerHeldRef.current = false;
-        activePointerIdRef.current = null;
-        setPttPressed(false);
-      }
-    };
-  }, [releaseHeldPointerPtt, setPttPressed]);
-
-  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (isHardDisabled || !isHoldPtt) {
-      return;
-    }
-    pointerHeldRef.current = true;
-    activePointerIdRef.current = typeof event.pointerId === 'number' ? event.pointerId : null;
-    if (typeof event.pointerId === 'number') {
-      try {
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-      } catch {
-        // Ignore synthetic pointerId capture failures in test/unsupported environments.
-      }
-    }
-    vibrateLightly();
-    setPttPressed(true);
-  };
-
-  const handlePointerRelease = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (
-      activePointerIdRef.current !== null &&
-      typeof event.pointerId === 'number' &&
-      event.pointerId !== activePointerIdRef.current
-    ) {
-      return;
-    }
-    if (typeof event.pointerId === 'number') {
-      try {
-        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-          event.currentTarget.releasePointerCapture?.(event.pointerId);
-        }
-      } catch {
-        // Ignore release errors when pointer capture was already dropped.
-      }
-    }
-    releaseHeldPointerPtt();
-  };
-
-  const handleClick = () => {
-    if (isHardDisabled || isHoldPtt) {
-      return;
-    }
-    vibrateLightly();
-    if (isTogglePtt) {
-      toggleA11yPtt();
-      return;
-    }
-    toggleHandsFreePause();
-  };
+  const { handlePointerDown, handlePointerRelease, releaseHeldPointerPtt, handleClick } =
+    useHoldPttPointer({
+      isEnabled: !isHardDisabled,
+      isHoldMode: isHoldPtt,
+      isToggleMode: isTogglePtt,
+      isPttPressed,
+      onSetPttPressed: setPttPressed,
+      onTogglePtt: toggleA11yPtt,
+      onHandsFreeToggle: toggleHandsFreePause,
+    });
 
   const isMicError = error?.code === 'LL-AUD-302' || error?.code === 'LL-AUD-303';
   const micErrorGuidance =

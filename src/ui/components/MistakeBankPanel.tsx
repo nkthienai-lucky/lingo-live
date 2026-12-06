@@ -122,7 +122,7 @@ export function MistakeBankPanel() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(value)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                  className={`min-h-11 rounded-md px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                     active
                       ? 'bg-[var(--bg-surface)] text-[var(--state-ai-speaking)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -150,7 +150,7 @@ export function MistakeBankPanel() {
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             {t('components.mistakeBankPanel.emptyCta')}
           </button>
@@ -213,7 +213,7 @@ export function MistakeBankPanel() {
                         setDeleteError(null);
                         setConfirmDeleteId(mistake.id);
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
@@ -257,7 +257,7 @@ export function MistakeBankPanel() {
                         onClick={() => {
                           void handleConfirmDelete(mistake.id);
                         }}
-                        className="rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.confirmDeleteBtn')}
                       </button>
@@ -269,7 +269,7 @@ export function MistakeBankPanel() {
                           setDeleteError(null);
                           setConfirmDeleteId(null);
                         }}
-                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.cancelDeleteBtn')}
                       </button>

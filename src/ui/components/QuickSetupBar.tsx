@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
+import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
 import type { LanguageCode, TrackId } from '../../core/storage/types';
@@ -17,6 +18,8 @@ import { t } from '../../locales';
 import { useAppStore, type M1PracticeMode } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
+import { isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 const ByoContentModal = lazy(() => import('./ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
@@ -30,6 +33,9 @@ const TOEIC_PARTS: ReadonlyArray<
 
 export interface QuickSetupBarProps {
   onOpenKeyVault?: () => void;
+  onOpenByo?: () => void;
+  onOpenPlacement?: () => void;
+  onOpenCustomLanguage?: () => void;
 }
 
 /**
@@ -37,7 +43,12 @@ export interface QuickSetupBarProps {
  * empty Key Vault CTA, headphone tip (`BR-07`), top-2 Mistake Bank preview (`BR-18`),
  * and synchronous user-gesture session launch.
  */
-export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
+export function QuickSetupBar({
+  onOpenKeyVault,
+  onOpenByo,
+  onOpenPlacement,
+  onOpenCustomLanguage,
+}: QuickSetupBarProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
   const settings = useAppStore((s) => s.settings);
   const apiKeys = useAppStore((s) => s.apiKeys);
@@ -115,8 +126,10 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     (entry) => entry.language === activeProfile.code && entry.track === settings.preferredTrack,
   );
   const hasLoadedScenariosKey = Object.prototype.hasOwnProperty.call(scenariosByKey, axisKey);
+  const hasEmptyByo = isByoTrack && scenarioList.length === 0;
   const hasNoScenariosForNonExam =
     !isExamTrack &&
+    !isByoTrack &&
     scenarioList.length === 0 &&
     (settings.preferredTrack === 'beginner' ||
       hasLoadedScenariosKey ||
@@ -127,7 +140,31 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     isInvalidBandCombo;
   const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
   const hasActiveKey = activeKey !== null;
-  const canStart = isSecureContext && hasActiveKey && !isSessionLocked && !isInvalidCombo;
+  const canStart =
+    isSecureContext && hasActiveKey && !isSessionLocked && !isInvalidCombo && !hasEmptyByo;
+  const isRubyAstActive = isRubyAstLanguage(languageRegistry, activeProfile.code);
+
+  const openPlacementDialog = () => {
+    if (onOpenPlacement) {
+      onOpenPlacement();
+    } else {
+      setIsPlacementOpen(true);
+    }
+  };
+  const openByoDialog = () => {
+    if (onOpenByo) {
+      onOpenByo();
+    } else {
+      setIsByoOpen(true);
+    }
+  };
+  const openCustomLangDialog = () => {
+    if (onOpenCustomLanguage) {
+      onOpenCustomLanguage();
+    } else {
+      setIsCustomLangOpen(true);
+    }
+  };
   const activeLiveModelLabel = settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
@@ -208,7 +245,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             type="button"
             data-testid="empty-key-vault-cta"
             onClick={onOpenKeyVault}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             {t('components.quickSetupBar.openKeyVault')}
           </button>
@@ -325,9 +362,30 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             type="button"
             aria-label={t('components.quickSetupBar.dismissBanner')}
             onClick={() => clearByoFallbackNotice()}
-            className="rounded-lg p-1 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {hasEmptyByo && (
+        <div
+          data-testid="empty-byo-notice"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-ai-speaking)]/50 bg-[var(--bg-elevated)] p-3 text-sm"
+        >
+          <span className="text-[var(--text-secondary)]">
+            {t('components.quickSetupBar.noScenarioOption')}
+          </span>
+          <button
+            type="button"
+            data-testid="quicksetup-byo-empty-cta"
+            disabled={isSessionLocked}
+            onClick={openByoDialog}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('components.quickSetupBar.byoEmptyCta')}</span>
           </button>
         </div>
       )}
@@ -410,11 +468,20 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             ) : (
               scenarioList.map((sc) => (
                 <option key={sc.id} value={sc.id}>
-                  {sc.titleVi} ({sc.minBand}–{sc.maxBand})
+                  {isRubyAstActive ? stripJaRubyAnnotations(sc.titleVi) : sc.titleVi} ({sc.minBand}–
+                  {sc.maxBand})
                 </option>
               ))
             )}
           </select>
+          {isRubyAstActive && activeScenario && (
+            <span
+              lang={activeProfile.code}
+              className="text-xs font-medium text-[var(--text-primary)]"
+            >
+              <RubyText text={activeScenario.titleVi} />
+            </span>
+          )}
         </label>
       )}
 
@@ -427,25 +494,46 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             {t('components.quickSetupBar.mistakeBankTitle', { count: topMistakes.length })}
           </p>
           <ul className="flex flex-col gap-2 text-sm">
-            {topMistakes.map((mistake) => (
-              <li key={mistake.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <span className="font-medium text-[var(--text-primary)]">
-                    {mistake.patternSummary}
-                  </span>
-                  {mistake.correctedUtterance && (
-                    <span className="ms-2 text-xs text-[var(--state-success)]">
-                      → {mistake.correctedUtterance}
+            {topMistakes.map((mistake) => {
+              const mistakeRuby = isRubyAstLanguage(languageRegistry, mistake.language);
+              return (
+                <li
+                  key={mistake.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2"
+                >
+                  <div>
+                    <span
+                      lang={mistake.language}
+                      className="font-medium text-[var(--text-primary)]"
+                    >
+                      {mistakeRuby ? (
+                        <RubyText text={mistake.patternSummary} />
+                      ) : (
+                        mistake.patternSummary
+                      )}
                     </span>
-                  )}
-                </div>
-                <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                  {t('components.quickSetupBar.mistakeOccurrences', {
-                    count: mistake.occurrences,
-                  })}
-                </span>
-              </li>
-            ))}
+                    {mistake.correctedUtterance && (
+                      <span
+                        lang={mistake.language}
+                        className="ms-2 text-xs text-[var(--state-success)]"
+                      >
+                        →{' '}
+                        {mistakeRuby ? (
+                          <RubyText text={mistake.correctedUtterance} />
+                        ) : (
+                          mistake.correctedUtterance
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+                    {t('components.quickSetupBar.mistakeOccurrences', {
+                      count: mistake.occurrences,
+                    })}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -454,7 +542,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
         <button
           type="button"
           disabled={isSessionLocked}
-          onClick={() => setIsPlacementOpen(true)}
+          onClick={openPlacementDialog}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
         >
           <Compass className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
@@ -464,7 +552,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
         <button
           type="button"
           disabled={isSessionLocked}
-          onClick={() => setIsByoOpen(true)}
+          onClick={openByoDialog}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
         >
           <FilePlus2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
@@ -474,7 +562,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
         <button
           type="button"
           disabled={isSessionLocked}
-          onClick={() => setIsCustomLangOpen(true)}
+          onClick={openCustomLangDialog}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
         >
           <Globe className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
@@ -502,7 +590,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
               type="button"
               disabled={isSessionLocked || !hasActiveKey}
               onClick={handleWarmup}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>{t('components.quickSetupBar.warmupCta')}</span>
@@ -521,18 +609,25 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
         </div>
       </div>
 
-      <Suspense fallback={null}>
-        {isByoOpen && <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />}
-        {isPlacementOpen && (
-          <QuickPlacementModal isOpen={isPlacementOpen} onClose={() => setIsPlacementOpen(false)} />
-        )}
-        {isCustomLangOpen && (
-          <CustomLanguageModal
-            isOpen={isCustomLangOpen}
-            onClose={() => setIsCustomLangOpen(false)}
-          />
-        )}
-      </Suspense>
+      {(!onOpenByo || !onOpenPlacement || !onOpenCustomLanguage) && (
+        <Suspense fallback={null}>
+          {!onOpenByo && isByoOpen && (
+            <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />
+          )}
+          {!onOpenPlacement && isPlacementOpen && (
+            <QuickPlacementModal
+              isOpen={isPlacementOpen}
+              onClose={() => setIsPlacementOpen(false)}
+            />
+          )}
+          {!onOpenCustomLanguage && isCustomLangOpen && (
+            <CustomLanguageModal
+              isOpen={isCustomLangOpen}
+              onClose={() => setIsCustomLangOpen(false)}
+            />
+          )}
+        </Suspense>
+      )}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { AlertTriangle, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BYO_MAX_INPUT_LENGTH, type ByoAiAttitude } from '../../core/gemini/ByoGenerator';
 import { t } from '../../locales';
@@ -14,8 +14,8 @@ export interface ByoContentModalProps {
 
 /**
  * Lazy-loaded Bring-Your-Own Content modal (`FR-13`, `SPEC-UX-01` §4, `TC-32`, `TC-39`).
- * Enforces `<= 4,000` UTF-16 character limit (`LL-CNT-704`), surfaces `byoFallbackNotice`
- * on `429`/offline fallback, and creates + selects the BYO scenario.
+ * Enforces `<= 4,000` UTF-16 character limit (`LL-CNT-704`), keeps fallback notice visible
+ * when `429`/offline fallback activates, and selects the created BYO scenario.
  */
 export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalProps) {
   const settings = useAppStore((s) => s.settings);
@@ -28,6 +28,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
   const [attitude, setAttitude] = useState<ByoAiAttitude>('neutral');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [fallbackCreatedId, setFallbackCreatedId] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -42,6 +43,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
   useEffect(() => {
     if (isOpen) {
       setLocalError(null);
+      setFallbackCreatedId(null);
     }
   }, [isOpen]);
 
@@ -54,6 +56,8 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
   const charCount = combinedRawText.length;
   const isOverLimit = charCount > BYO_MAX_INPUT_LENGTH;
   const isBlank = combinedRawText.trim().length === 0;
+  const maxLimitEn = BYO_MAX_INPUT_LENGTH.toLocaleString('en-US');
+  const maxLimitVi = BYO_MAX_INPUT_LENGTH.toLocaleString('vi-VN');
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +65,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
       return;
     }
     if (isOverLimit) {
-      setLocalError(t('components.byoModal.charLimitError'));
+      setLocalError(t('components.byoModal.charLimitError', { max: maxLimitVi }));
       return;
     }
     if (isBlank) {
@@ -70,6 +74,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
     }
 
     setLocalError(null);
+    setFallbackCreatedId(null);
     clearByoFallbackNotice();
     setIsSubmitting(true);
     try {
@@ -81,12 +86,21 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
       setTopicTitle('');
       setContent('');
       onCreated?.(result.scenario.id);
+      if (result.usedLocalFallback) {
+        setFallbackCreatedId(result.scenario.id);
+        return;
+      }
       onClose();
     } catch (err) {
       setLocalError(formatUiError(err));
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleCloseAfterFallback = () => {
+    setFallbackCreatedId(null);
+    onClose();
   };
 
   return (
@@ -107,7 +121,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
             ref={closeButtonRef}
             type="button"
             aria-label={t('components.byoModal.close')}
-            onClick={onClose}
+            onClick={handleCloseAfterFallback}
             className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -118,15 +132,29 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
           <div
             role="status"
             data-testid="byo-fallback-notice"
-            className="flex items-start gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--state-waiting)]"
+            className="flex flex-col gap-2.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--state-waiting)]"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div className="flex flex-col gap-0.5">
-              <span className="font-semibold">
-                {t('components.quickSetupBar.byoFallbackBanner')}
-              </span>
-              <span>{formatUiError(byoFallbackNotice)}</span>
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="flex flex-col gap-0.5">
+                <span className="font-semibold">
+                  {t('components.quickSetupBar.byoFallbackBanner')}
+                </span>
+                <span>{formatUiError(byoFallbackNotice)}</span>
+              </div>
             </div>
+            {fallbackCreatedId && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleCloseAfterFallback}
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('components.byoModal.closeAndOpenLessonBtn')}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -164,7 +192,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
                   isOverLimit ? 'text-[var(--state-recording)]' : 'text-[var(--text-secondary)]'
                 }`}
               >
-                {charCount.toLocaleString('en-US')} / 4,000
+                {charCount.toLocaleString('en-US')} / {maxLimitEn}
               </span>
             </div>
             <textarea
@@ -202,14 +230,16 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
 
           {(isOverLimit || localError) && (
             <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
-              {isOverLimit ? t('components.byoModal.charLimitError') : localError}
+              {isOverLimit
+                ? t('components.byoModal.charLimitError', { max: maxLimitVi })
+                : localError}
             </p>
           )}
 
           <div className="flex flex-wrap justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseAfterFallback}
               className="min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
             >
               {t('components.byoModal.close')}

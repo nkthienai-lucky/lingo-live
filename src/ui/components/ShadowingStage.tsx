@@ -3,13 +3,18 @@ import { useEffect, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
-import { getLanguagePhoneticsMode, isRubyAstLanguage } from '../utils/languageHelpers';
+import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
+import {
+  getLanguagePhoneticsMode,
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+} from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 /**
  * Lazy-loaded Shadowing Drill stage UI (`FR-15`, `SPEC-UX-01` §4, `TC-35`).
  * Renders `ShadowingModel -> ShadowingUser (PTT) -> ShadowingCompare` phases, sentence switcher,
- * Furigana/Romanization/Pinyin phonetics, `0.85x/1.0x` playback, PTT lock during model/A-B playback,
+ * Furigana/Romanization/Pinyin phonetics, `0.85x/1.0x` playback, shared pointer-hold PTT safety,
  * and sequential A/B comparison controls.
  */
 export function ShadowingStage() {
@@ -33,21 +38,41 @@ export function ShadowingStage() {
 
   const languageRegistry = useAppStore((s) => s.languageRegistry);
 
-  const [resolvedPhoneticsByIdx, setResolvedPhoneticsByIdx] = useState<Record<number, string>>({});
+  const [resolvedPhoneticsByKey, setResolvedPhoneticsByKey] = useState<Record<string, string>>({});
 
   const activeEntry = shadowingTurns[selectedSentenceIndex] ?? shadowingTurns[0] ?? null;
   const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const needsLazyPhonetics = phoneticsMode === 'hangul_rr' || phoneticsMode === 'pinyin_lazy';
+  const activeEntryKey = activeEntry
+    ? `${activeLanguage}:${activeEntry.index}:${activeEntry.promptText}`
+    : null;
+
+  const isReady = sessionState === 'Ready';
+  const isMicAllowed = isReady && shadowingPhase === 'ShadowingUser';
+  const isModelOrAbPlaying =
+    shadowingPhase === 'ShadowingModel' || shadowingPhase === 'ShadowingCompare';
+
+  const { handlePointerDown, handlePointerRelease, releaseHeldPointerPtt, handleClick } =
+    useHoldPttPointer({
+      isEnabled: isMicAllowed,
+      isHoldMode: !a11yTapToTogglePtt,
+      isToggleMode: a11yTapToTogglePtt,
+      isPttPressed,
+      onSetPttPressed: setPttPressed,
+      onTogglePtt: toggleA11yPtt,
+    });
 
   useEffect(() => {
-    if (
-      !activeEntry ||
-      activeEntry.phonetics ||
-      (phoneticsMode !== 'hangul_rr' && phoneticsMode !== 'pinyin_lazy')
-    ) {
+    setResolvedPhoneticsByKey({});
+  }, [activeLanguage, shadowingTurns]);
+
+  useEffect(() => {
+    if (!activeEntry || !activeEntryKey || activeEntry.phonetics || !needsLazyPhonetics) {
       return;
     }
-    if (resolvedPhoneticsByIdx[activeEntry.index]) {
+    if (resolvedPhoneticsByKey[activeEntryKey]) {
       return;
     }
     let cancelled = false;
@@ -55,22 +80,30 @@ export function ShadowingStage() {
       .getPhonetics(activeLanguage, activeEntry.promptText)
       .then((phonetics) => {
         if (!cancelled && phonetics) {
-          setResolvedPhoneticsByIdx((prev) => ({ ...prev, [activeEntry.index]: phonetics }));
+          setResolvedPhoneticsByKey((prev) =>
+            prev[activeEntryKey] === phonetics ? prev : { ...prev, [activeEntryKey]: phonetics },
+          );
         }
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [activeEntry, activeLanguage, languageRegistry, phoneticsMode, resolvedPhoneticsByIdx]);
+  }, [
+    activeEntry,
+    activeEntryKey,
+    activeLanguage,
+    languageRegistry,
+    needsLazyPhonetics,
+    resolvedPhoneticsByKey,
+  ]);
 
   if (!activeEntry) {
     return null;
   }
 
-  const isReady = sessionState === 'Ready';
-  const isMicAllowed = isReady && shadowingPhase === 'ShadowingUser';
-  const resolvedPhonetics = activeEntry.phonetics ?? resolvedPhoneticsByIdx[activeEntry.index];
+  const resolvedPhonetics =
+    activeEntry.phonetics ?? (activeEntryKey ? resolvedPhoneticsByKey[activeEntryKey] : undefined);
 
   const phases: ReadonlyArray<{
     id: 'ShadowingModel' | 'ShadowingUser' | 'ShadowingCompare';
@@ -82,7 +115,7 @@ export function ShadowingStage() {
   ];
 
   const handleModelPlay = () => {
-    if (!isReady || isPttPressed) {
+    if (!isReady || isPttPressed || isModelOrAbPlaying) {
       return;
     }
     if (activeEntry.hasModelAudio) {
@@ -176,10 +209,7 @@ export function ShadowingStage() {
           {isRubyAst ? <RubyText text={activeEntry.promptText} /> : activeEntry.promptText}
         </p>
         {resolvedPhonetics && (
-          <p
-            lang={activeLanguage === 'zh' ? 'zh' : activeLanguage === 'ko' ? 'ko' : undefined}
-            className="text-xs text-[var(--text-secondary)]"
-          >
+          <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
             {resolvedPhonetics}
           </p>
         )}
@@ -188,7 +218,7 @@ export function ShadowingStage() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={!isReady || isPttPressed}
+          disabled={!isReady || isPttPressed || isModelOrAbPlaying}
           onClick={handleModelPlay}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -201,26 +231,11 @@ export function ShadowingStage() {
           data-testid="shadowing-ptt-button"
           disabled={!isMicAllowed}
           aria-pressed={isPttPressed}
-          onPointerDown={() => {
-            if (isMicAllowed && !a11yTapToTogglePtt) {
-              setPttPressed(true);
-            }
-          }}
-          onPointerUp={() => {
-            if (!a11yTapToTogglePtt) {
-              setPttPressed(false);
-            }
-          }}
-          onPointerCancel={() => {
-            if (!a11yTapToTogglePtt) {
-              setPttPressed(false);
-            }
-          }}
-          onClick={() => {
-            if (isMicAllowed && a11yTapToTogglePtt) {
-              toggleA11yPtt();
-            }
-          }}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerRelease}
+          onPointerCancel={handlePointerRelease}
+          onLostPointerCapture={releaseHeldPointerPtt}
+          onClick={handleClick}
           className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
             isPttPressed
               ? 'bg-[var(--state-recording-btn)] text-white'
@@ -239,9 +254,7 @@ export function ShadowingStage() {
 
         <button
           type="button"
-          disabled={
-            !isReady || isPttPressed || (!activeEntry.hasModelAudio && !activeEntry.hasUserAudio)
-          }
+          disabled={!isReady || isPttPressed || isModelOrAbPlaying || !activeEntry.hasUserAudio}
           onClick={() => {
             void playShadowingAbComparison(activeEntry.index, slowModeRate);
           }}

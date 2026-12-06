@@ -26,6 +26,7 @@ import { ShadowingStage } from '../../src/ui/components/ShadowingStage';
 import { TranscriptPane } from '../../src/ui/components/TranscriptPane';
 import { WarmupCard } from '../../src/ui/components/WarmupCard';
 import { WordLookupModal } from '../../src/ui/components/WordLookupModal';
+import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
 import { StageScreen } from '../../src/ui/screens/StageScreen';
 
@@ -281,6 +282,29 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         expect(screen.getByText('gam-sa-ham-ni-da')).toBeInTheDocument();
       });
     });
+    it('preserves Japanese <ruby> tokens in TranscriptPane level 3 word lookup (TC-24, TC-31)', () => {
+      const onWordClick = vi.fn();
+      useSessionStore.setState({
+        activeLanguage: 'ja',
+        transcriptLevel: 3,
+        turns: [
+          {
+            id: 'ja-lvl3',
+            speaker: 'ai',
+            text: '{会議|かいぎ}を始めます。',
+            durationSec: 2,
+            hasAudioClip: false,
+            timestampMs: 1_000,
+          },
+        ],
+      });
+
+      const { container } = render(<TranscriptPane onWordClick={onWordClick} />);
+      expect(container.querySelector('ruby')).not.toBeNull();
+      const rubyBtn = screen.getByRole('button', { name: /会議/ });
+      fireEvent.click(rubyBtn);
+      expect(onWordClick).toHaveBeenCalledWith('会議', '{会議|かいぎ}を始めます。');
+    });
   });
 
   describe('ByoContentModal (TC-32, TC-39)', () => {
@@ -305,7 +329,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       expect(submitBtn).toBeDisabled();
     });
 
-    it('submits valid BYO content, displays byoFallbackNotice on 429 fallback, and closes cleanly', async () => {
+    it('submits valid BYO content, keeps modal open with byoFallbackNotice on 429 fallback, and closes on user action', async () => {
       const onClose = vi.fn();
       const onCreated = vi.fn();
       const createByoScenario = vi.fn(async () => {
@@ -340,8 +364,12 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         );
       });
       expect(onCreated).toHaveBeenCalledWith('ja-beg-1');
-      expect(onClose).toHaveBeenCalledTimes(1);
+      // Modal stays open when 429 fallback banner is active until user confirms
+      expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByTestId('byo-fallback-notice')).toHaveTextContent(/LL-NET-205/);
+
+      fireEvent.click(screen.getByRole('button', { name: /Đóng & Mở bài học/i }));
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -390,17 +418,26 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       const { container, rerender } = render(<ShadowingStage />);
 
-      // RubyText rendered and PTT locked during ShadowingModel
+      // RubyText rendered, PTT and A/B disabled during ShadowingModel (no user audio yet)
       expect(container.querySelector('ruby')).not.toBeNull();
       expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
-
-      fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
-      expect(startShadowingSentence).toHaveBeenCalledWith(0);
+      expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeDisabled();
 
       fireEvent.click(screen.getByRole('button', { name: /Câu 2/i }));
       expect(selectShadowingSentence).toHaveBeenCalledWith(1);
 
-      // Switch to sentence 2 in ShadowingUser -> PTT enabled, cached model + A/B compare work
+      // Switch to Ready ShadowingUser on sentence 0 (hasUserAudio: false) -> A/B stays disabled
+      act(() => {
+        useSessionStore.setState({
+          readySubState: 'ShadowingUser',
+          shadowingPhase: 'ShadowingUser',
+          selectedSentenceIndex: 0,
+        });
+      });
+      rerender(<ShadowingStage />);
+      expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeDisabled();
+
+      // Switch to sentence 2 in ShadowingUser -> PTT enabled, blur releases PTT, cached model + A/B compare work
       act(() => {
         useSessionStore.setState({
           readySubState: 'ShadowingUser',
@@ -414,6 +451,9 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       expect(pttBtn).toBeEnabled();
       fireEvent.pointerDown(pttBtn);
       expect(setPttPressed).toHaveBeenCalledWith(true);
+      fireEvent.blur(window);
+      expect(setPttPressed).toHaveBeenCalledWith(false);
+      fireEvent.pointerDown(pttBtn);
       fireEvent.pointerUp(pttBtn);
       expect(setPttPressed).toHaveBeenCalledWith(false);
 
@@ -429,7 +469,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
   });
 
   describe('QuickPlacementModal (TC-37), CustomLanguageModal (FR-08) & GuidedTemplatesBar (TC-30)', () => {
-    it('supports QuickPlacementModal skip -> A0 (0 REST calls), turn capture, and finish flow', async () => {
+    it('supports QuickPlacementModal real mic turn capture, skip -> A0 (0 REST calls), close reset, and language change reset', async () => {
       const skipPlacement = vi.fn(async () => {
         const outcome = {
           recommendedLevel: 'A0' as const,
@@ -460,37 +500,71 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         }));
         return outcome;
       });
-      const submitPlacementTurn = vi.fn((input) => {
+      const startPlacementTurnRecording = vi.fn(async () => {
+        useSessionStore.setState((prev) => ({
+          placementState: prev.placementState
+            ? { ...prev.placementState, isRecordingTurn: true, recordingElapsedSec: 0 }
+            : null,
+        }));
+      });
+      const stopPlacementTurnRecording = vi.fn(async (transcript?: string) => {
+        const turn = {
+          rungIndex: 1 as const,
+          durationLimitSec: 20 as const,
+          transcript: transcript ?? '',
+          activeSpeakingSec: 4,
+        };
         useSessionStore.setState((prev) => ({
           placementState: prev.placementState
             ? {
                 ...prev.placementState,
+                isRecordingTurn: false,
+                recordingElapsedSec: 4,
                 currentRungIndex: prev.placementState.currentRungIndex + 1,
-                turns: [
-                  ...prev.placementState.turns,
-                  {
-                    rungIndex: 1,
-                    durationLimitSec: 20,
-                    transcript: input.transcript,
-                    activeSpeakingSec: input.activeSpeakingSec,
-                  },
-                ],
+                turns: [...prev.placementState.turns, turn],
               }
             : null,
         }));
       });
-      useSessionStore.setState({ skipPlacement, finishPlacement, submitPlacementTurn });
+      const baseResetPlacement = useSessionStore.getState().resetPlacement;
+      const resetPlacement = vi.fn(() => {
+        baseResetPlacement();
+      });
+      useSessionStore.setState({
+        skipPlacement,
+        finishPlacement,
+        startPlacementTurnRecording,
+        stopPlacementTurnRecording,
+        resetPlacement,
+      });
 
-      const { rerender } = render(<QuickPlacementModal isOpen={true} onClose={vi.fn()} />);
+      const onClose = vi.fn();
+      const { rerender } = render(<QuickPlacementModal isOpen={true} onClose={onClose} />);
 
       expect(screen.getByText(/Nấc 1 · Chào hỏi/i)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Bắt đầu nói nấc này/i }));
+      await waitFor(() => {
+        expect(startPlacementTurnRecording).toHaveBeenCalledTimes(1);
+      });
       fireEvent.change(screen.getByLabelText(/Ghi chú câu trả lời/i), {
         target: { value: 'Hello I am Minh' },
       });
       fireEvent.click(screen.getByRole('button', { name: /Lưu lượt nói/i }));
-      expect(submitPlacementTurn).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(stopPlacementTurnRecording).toHaveBeenCalledWith('Hello I am Minh');
+      });
       expect(screen.getByText(/Nấc 2 · Thói quen/i)).toBeInTheDocument();
+
+      // Changing preferredLanguage resets placement runtime cleanly to the new language
+      act(() => {
+        useAppStore.setState((prev) => ({
+          settings: { ...prev.settings, preferredLanguage: 'ja' },
+        }));
+      });
+      rerender(<QuickPlacementModal isOpen={true} onClose={onClose} />);
+      await waitFor(() => {
+        expect(useSessionStore.getState().placementState?.language).toBe('ja');
+      });
 
       fireEvent.click(screen.getByRole('button', { name: /Bỏ qua — Xếp A0/i }));
 
@@ -500,11 +574,13 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         expect(screen.getByText(/0 REST call/i)).toBeInTheDocument();
       });
 
-      // Reset and test finishPlacement
-      act(() => {
-        useSessionStore.setState({ placementState: null });
-      });
-      rerender(<QuickPlacementModal isOpen={true} onClose={vi.fn()} />);
+      // Closing modal via [X] calls resetPlacement()
+      fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+      expect(resetPlacement).toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      // Reopen and test finishPlacement
+      rerender(<QuickPlacementModal isOpen={true} onClose={onClose} />);
       fireEvent.click(screen.getByRole('button', { name: /Hoàn tất đánh giá/i }));
       await waitFor(() => {
         expect(finishPlacement).toHaveBeenCalledTimes(1);
@@ -621,6 +697,36 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveTextContent(/Kiểm tra trình độ nhanh/i);
       });
+
+      // Empty BYO track renders byoEmptyCta instead of invalid-combo-notice and disables start
+      act(() => {
+        useAppStore.setState({
+          settings: {
+            ...useAppStore.getState().settings,
+            preferredLanguage: 'en',
+            preferredTrack: 'byo',
+            preferredBand: 'A2',
+          },
+          customScenarios: [],
+        });
+      });
+      expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
+      expect(screen.getByTestId('quicksetup-byo-empty-cta')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
+    });
+
+    it('masks HomeScreen <main> with inert when opening M2 modals via HomeScreen (SPEC-UX-01)', async () => {
+      const { container } = render(<HomeScreen />);
+      const main = container.querySelector('main');
+      expect(main).not.toHaveAttribute('aria-hidden', 'true');
+
+      fireEvent.click(screen.getByRole('button', { name: /Tạo bài từ nội dung của bạn/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveTextContent(/Tạo bài từ nội dung của bạn/i);
+      });
+      expect(main).toHaveAttribute('aria-hidden', 'true');
+      expect(main?.hasAttribute('inert')).toBe(true);
+      expect(main?.contains(screen.getByRole('dialog'))).toBe(false);
     });
 
     it('renders ExamControlHeader IELTS cueCardBullets, flexible_ptt [Xong câu trả lời], HSKK static_audio badge, and BJT RubyText (TC-29)', () => {
@@ -673,8 +779,20 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       const { container, rerender } = render(<ExamControlHeader onRequestEndExam={vi.fn()} />);
 
+      // flexible_ptt hides duplicate toggle button when a11yTapToTogglePtt is false
+      expect(
+        screen.queryByRole('button', { name: /Chạm để bật \/ tắt Micro/i }),
+      ).not.toBeInTheDocument();
+
       fireEvent.click(screen.getByRole('button', { name: /Xong câu trả lời/i }));
       expect(completeFlexibleExamTurn).toHaveBeenCalledTimes(1);
+
+      // Enabling a11yTapToTogglePtt reveals the inline accessible toggle
+      act(() => {
+        useSessionStore.setState({ a11yTapToTogglePtt: true });
+      });
+      rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
+      expect(screen.getByRole('button', { name: /Chạm để bật \/ tắt Micro/i })).toBeInTheDocument();
 
       // Part 2 cueCardBullets
       act(() => {

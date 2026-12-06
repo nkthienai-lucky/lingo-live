@@ -42,9 +42,12 @@ import {
   scheduleDrainTransition,
 } from './liveEventHandler';
 import {
+  abortPlacementCapture,
   appendPlacementTurn,
   createInitialPlacementState,
   executePlacementEvaluation,
+  startPlacementCaptureOps,
+  stopPlacementCaptureOps,
 } from './placementRunner';
 import {
   buildBaseSessionRecord,
@@ -249,6 +252,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async startSession(params = {}) {
+    abortPlacementCapture();
     clearRuntime(runtime);
     lastRetryContext = null;
     activeRuntimeSeq += 1;
@@ -495,7 +499,6 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         aiCache: new AiTurnAudioCache({
           maxBytes: mode === 'shadowing' ? SHADOWING_MAX_CACHE_BYTES : MAX_CACHE_BYTES,
         }),
-        examScorerRegistry: new ExamScorerRegistry(),
         turnSeq: 0,
         activeUserTurn: null,
         pendingTranscriptUserTurnId: null,
@@ -699,7 +702,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const baseSession = buildBaseSessionRecord(rt, latest);
     const evalAdapters = rt.adapters;
     const evalRestClient = rt.restClient;
-    const evalScorerRegistry = rt.examScorerRegistry;
+    let evalScorerRegistry = rt.examScorerRegistry;
     const evalInjectedMistakes = rt.injectedMistakes;
     const evalNowFn = rt.nowFn;
     const isPartialExam = resolveIsPartialExam({
@@ -742,6 +745,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       evaluatingOrigin: 'stage',
     });
 
+    evalScorerRegistry = evalScorerRegistry ?? new ExamScorerRegistry();
     await runEvaluatorAndPersist({
       set,
       get,
@@ -1203,9 +1207,18 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   startPlacement(language) {
+    abortPlacementCapture();
     placementRequestSeq += 1;
     const targetLang = language ?? useAppStore.getState().settings.preferredLanguage;
     set(() => ({ placementState: createInitialPlacementState(targetLang) }));
+  },
+
+  async startPlacementTurnRecording() {
+    await startPlacementCaptureOps(set, get);
+  },
+
+  async stopPlacementTurnRecording(transcript) {
+    await stopPlacementCaptureOps(set, get, transcript);
   },
 
   submitPlacementTurn(input) {
@@ -1215,14 +1228,19 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async skipPlacement() {
+    abortPlacementCapture();
     return runPlacementWithGuard(set, get, true);
   },
 
   async finishPlacement(opts) {
+    if (get().placementState?.isRecordingTurn) {
+      await stopPlacementCaptureOps(set, get);
+    }
     return runPlacementWithGuard(set, get, false, opts?.restClient);
   },
 
   resetPlacement() {
+    abortPlacementCapture();
     placementRequestSeq += 1;
     set(() => ({ placementState: null }));
   },
@@ -1322,6 +1340,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
 /** Resets `useSessionStore` and tears down any active runtime/timers for deterministic testing. */
 export function resetSessionStoreForTesting(): void {
+  abortPlacementCapture();
   clearRuntime(runtime);
   lastRetryContext = null;
   activeRuntimeSeq += 1;

@@ -18,7 +18,8 @@ describe('i18n (vi.json & translator)', () => {
     expect(t('components.waveformStage.connecting')).toBeTruthy();
     expect(t('components.micPttControl.holdToTalk')).toBeTruthy();
     expect(t('components.transcriptPane.empty')).toBeTruthy();
-    expect(t('components.examControlHeader.pause')).toBeTruthy();
+    expect(t('components.examControlHeader.finishAnswerBtn')).toBeTruthy();
+    expect(t('components.guidedTemplatesBar.activeFocus')).toBeTruthy();
     expect(t('components.scratchpad.placeholder')).toBeTruthy();
     expect(t('components.tpmGuardMeter.warning')).toBeTruthy();
     expect(t('components.silenceNudgeBanner.nudgeAi')).toBeTruthy();

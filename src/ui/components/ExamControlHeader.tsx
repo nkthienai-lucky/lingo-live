@@ -2,18 +2,12 @@ import { CheckCircle2, Clock, Flag, Lock, Mic, SkipForward, Volume2 } from 'luci
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { formatClock } from '../utils/formatClock';
 import { isRubyAstLanguage } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 export interface ExamControlHeaderProps {
   onRequestEndExam: () => void;
-}
-
-function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 /**
@@ -27,6 +21,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const examState = useSessionStore((s) => s.examState);
   const isPttPressed = useSessionStore((s) => s.isPttPressed);
+  const a11yTapToTogglePtt = useSessionStore((s) => s.a11yTapToTogglePtt);
   const skipExamPrep = useSessionStore((s) => s.skipExamPrep);
   const completeFlexibleExamTurn = useSessionStore((s) => s.completeFlexibleExamTurn);
   const toggleA11yPtt = useSessionStore((s) => s.toggleA11yPtt);
@@ -247,23 +242,25 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {isFlexibleSpeakActive && (
           <>
-            <button
-              type="button"
-              aria-pressed={isPttPressed}
-              onClick={() => toggleA11yPtt()}
-              className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
-                isPttPressed
-                  ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white'
-                  : 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
-              }`}
-            >
-              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {isPttPressed
-                  ? t('components.micPttControl.tapActiveStop')
-                  : t('components.micPttControl.tapToToggle')}
-              </span>
-            </button>
+            {a11yTapToTogglePtt && (
+              <button
+                type="button"
+                aria-pressed={isPttPressed}
+                onClick={() => toggleA11yPtt()}
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                  isPttPressed
+                    ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white'
+                    : 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isPttPressed
+                    ? t('components.micPttControl.tapActiveStop')
+                    : t('components.micPttControl.tapToToggle')}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -280,7 +277,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
           <button
             type="button"
             onClick={() => skipExamPrep()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.examControlHeader.skipPrep')}</span>
@@ -290,7 +287,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
         <button
           type="button"
           onClick={onRequestEndExam}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
         >
           <Flag className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.examControlHeader.submitEarly')}</span>
