@@ -306,13 +306,87 @@ function syncCustomProfilesIntoRegistry(
   const valid: LanguageProfile[] = [];
   for (const profile of profiles ?? []) {
     try {
-      registry.register(profile);
-      valid.push(profile);
+      const registered = registry.registerCustomProfile(profile);
+      valid.push(registered);
     } catch {
-      // Skip malformed custom profile entries without breaking bootstrap/sync.
+      // Skip invalid, built-in-colliding, or prototype-polluting entries cleanly.
     }
   }
   return valid;
+}
+
+async function reconcileSnapshotState(params: {
+  snapshot: Awaited<ReturnType<typeof loadDomainSnapshot>>;
+  languageRegistry: LanguageRegistry;
+  packLoader: PackLoader;
+  manifest: PackManifest | null;
+  scenariosByKey: Record<string, ScenarioPack[]>;
+  examPacksById: Record<string, ExamPack>;
+  selectedScenarioId: string | null;
+  selectedExamId: string;
+  selectedMode: M1PracticeMode;
+}) {
+  const customLanguageProfiles = syncCustomProfilesIntoRegistry(
+    params.languageRegistry,
+    params.snapshot.settings.customLanguageProfiles,
+  );
+  const clamped = clampLanguageAxis(
+    params.languageRegistry,
+    params.snapshot.settings.preferredLanguage,
+    params.snapshot.settings.preferredTrack,
+    params.snapshot.settings.preferredBand,
+    params.manifest,
+    params.selectedExamId,
+  );
+  const normalizedSettings: AppSettings = {
+    ...params.snapshot.settings,
+    ...(params.snapshot.settings.customLanguageProfiles !== undefined
+      ? { customLanguageProfiles }
+      : {}),
+    preferredLanguage: clamped.language,
+    preferredTrack: clamped.track,
+    preferredBand: clamped.band,
+  };
+  const selectedMode = resolvePracticeMode(clamped.track, params.selectedMode);
+
+  let scenariosByKey = params.scenariosByKey;
+  let examPacksById = params.examPacksById;
+  let selectedScenarioId = params.selectedScenarioId;
+  let selectedExamId = params.selectedExamId;
+  let packError: LingoAppError | null = null;
+
+  if (params.manifest) {
+    try {
+      const loaded = await loadPacksForAxis({
+        manifest: params.manifest,
+        packLoader: params.packLoader,
+        scenariosByKey,
+        examPacksById,
+        customScenarios: params.snapshot.customScenarios,
+        language: clamped.language,
+        track: clamped.track,
+        requestedScenarioId: selectedScenarioId,
+        requestedExamId: selectedExamId,
+      });
+      scenariosByKey = loaded.scenariosByKey;
+      examPacksById = loaded.examPacksById;
+      selectedScenarioId = loaded.selectedScenarioId;
+      selectedExamId = loaded.selectedExamId;
+    } catch (err) {
+      packError = toAppError(err, 'LL-CNT-701');
+    }
+  }
+
+  return {
+    customLanguageProfiles,
+    settings: normalizedSettings,
+    selectedMode,
+    scenariosByKey,
+    examPacksById,
+    selectedScenarioId,
+    selectedExamId,
+    packError,
+  };
 }
 
 async function loadDomainSnapshot(adapters: PlatformAdapters) {
@@ -511,15 +585,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
 
     const snapshot = await loadDomainSnapshot(adapters);
-    const customLanguageProfiles = syncCustomProfilesIntoRegistry(
-      languageRegistry,
-      snapshot.settings.customLanguageProfiles,
-    );
     let manifest = get().manifest;
-    let scenariosByKey = get().scenariosByKey;
-    let examPacksById = get().examPacksById;
-    let selectedScenarioId = get().selectedScenarioId;
-    let selectedExamId = get().selectedExamId;
     let lastAppError: LingoAppError | null =
       mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
 
@@ -529,44 +595,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       lastAppError = toAppError(err, 'LL-CNT-701');
     }
 
-    const clamped = clampLanguageAxis(
+    const reconciled = await reconcileSnapshotState({
+      snapshot,
       languageRegistry,
-      snapshot.settings.preferredLanguage,
-      snapshot.settings.preferredTrack,
-      snapshot.settings.preferredBand,
+      packLoader,
       manifest,
-      selectedExamId,
-    );
-
-    const normalizedSettings: AppSettings = {
-      ...snapshot.settings,
-      preferredLanguage: clamped.language,
-      preferredTrack: clamped.track,
-      preferredBand: clamped.band,
-    };
-
-    const nextMode = resolvePracticeMode(clamped.track, get().selectedMode);
-
-    if (manifest) {
-      try {
-        const loaded = await loadPacksForAxis({
-          manifest,
-          packLoader,
-          scenariosByKey,
-          examPacksById,
-          customScenarios: snapshot.customScenarios,
-          language: clamped.language,
-          track: clamped.track,
-          requestedScenarioId: selectedScenarioId,
-          requestedExamId: selectedExamId,
-        });
-        scenariosByKey = loaded.scenariosByKey;
-        examPacksById = loaded.examPacksById;
-        selectedScenarioId = loaded.selectedScenarioId;
-        selectedExamId = loaded.selectedExamId;
-      } catch (err) {
-        lastAppError = toAppError(err, 'LL-CNT-701');
-      }
+      scenariosByKey: get().scenariosByKey,
+      examPacksById: get().examPacksById,
+      selectedScenarioId: get().selectedScenarioId,
+      selectedExamId: get().selectedExamId,
+      selectedMode: get().selectedMode,
+    });
+    if (reconciled.packError) {
+      lastAppError = reconciled.packError;
     }
 
     set({
@@ -579,16 +620,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       restClient,
       languageRegistry,
       ...snapshot,
-      customLanguageProfiles,
+      customLanguageProfiles: reconciled.customLanguageProfiles,
       byoFallbackNotice: null,
-      theme: normalizedSettings.theme ?? 'system',
-      settings: normalizedSettings,
-      selectedMode: nextMode,
+      theme: reconciled.settings.theme ?? 'system',
+      settings: reconciled.settings,
+      selectedMode: reconciled.selectedMode,
       manifest,
-      scenariosByKey,
-      examPacksById,
-      selectedScenarioId,
-      selectedExamId,
+      scenariosByKey: reconciled.scenariosByKey,
+      examPacksById: reconciled.examPacksById,
+      selectedScenarioId: reconciled.selectedScenarioId,
+      selectedExamId: reconciled.selectedExamId,
       lastAppError,
     });
   },
@@ -1145,14 +1186,28 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       const snapshot = await loadDomainSnapshot(adapters);
-      const customLanguageProfiles = syncCustomProfilesIntoRegistry(
-        get().languageRegistry,
-        snapshot.settings.customLanguageProfiles,
-      );
+      const curState = get();
+      const reconciled = await reconcileSnapshotState({
+        snapshot,
+        languageRegistry: curState.languageRegistry,
+        packLoader: curState.packLoader,
+        manifest: curState.manifest,
+        scenariosByKey: curState.scenariosByKey,
+        examPacksById: curState.examPacksById,
+        selectedScenarioId: curState.selectedScenarioId,
+        selectedExamId: curState.selectedExamId,
+        selectedMode: curState.selectedMode,
+      });
       set({
         ...snapshot,
-        customLanguageProfiles,
-        theme: snapshot.settings.theme ?? get().theme,
+        customLanguageProfiles: reconciled.customLanguageProfiles,
+        settings: reconciled.settings,
+        selectedMode: reconciled.selectedMode,
+        scenariosByKey: reconciled.scenariosByKey,
+        examPacksById: reconciled.examPacksById,
+        selectedScenarioId: reconciled.selectedScenarioId,
+        selectedExamId: reconciled.selectedExamId,
+        theme: reconciled.settings.theme ?? curState.theme,
         lastAppError: null,
       });
     } catch (err) {
@@ -1160,11 +1215,29 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       if (writesAttempted) {
         try {
           const snapshot = await loadDomainSnapshot(adapters);
-          const customLanguageProfiles = syncCustomProfilesIntoRegistry(
-            get().languageRegistry,
-            snapshot.settings.customLanguageProfiles,
-          );
-          set({ ...snapshot, customLanguageProfiles, lastAppError: appErr });
+          const curState = get();
+          const reconciled = await reconcileSnapshotState({
+            snapshot,
+            languageRegistry: curState.languageRegistry,
+            packLoader: curState.packLoader,
+            manifest: curState.manifest,
+            scenariosByKey: curState.scenariosByKey,
+            examPacksById: curState.examPacksById,
+            selectedScenarioId: curState.selectedScenarioId,
+            selectedExamId: curState.selectedExamId,
+            selectedMode: curState.selectedMode,
+          });
+          set({
+            ...snapshot,
+            customLanguageProfiles: reconciled.customLanguageProfiles,
+            settings: reconciled.settings,
+            selectedMode: reconciled.selectedMode,
+            scenariosByKey: reconciled.scenariosByKey,
+            examPacksById: reconciled.examPacksById,
+            selectedScenarioId: reconciled.selectedScenarioId,
+            selectedExamId: reconciled.selectedExamId,
+            lastAppError: appErr,
+          });
         } catch {
           set({ lastAppError: appErr });
         }
@@ -1247,14 +1320,28 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         passphrase !== undefined ? { passphrase } : undefined,
       );
       const snapshot = await loadDomainSnapshot(adapters);
-      const customLanguageProfiles = syncCustomProfilesIntoRegistry(
-        get().languageRegistry,
-        snapshot.settings.customLanguageProfiles,
-      );
+      const curState = get();
+      const reconciled = await reconcileSnapshotState({
+        snapshot,
+        languageRegistry: curState.languageRegistry,
+        packLoader: curState.packLoader,
+        manifest: curState.manifest,
+        scenariosByKey: curState.scenariosByKey,
+        examPacksById: curState.examPacksById,
+        selectedScenarioId: curState.selectedScenarioId,
+        selectedExamId: curState.selectedExamId,
+        selectedMode: curState.selectedMode,
+      });
       set({
         ...snapshot,
-        customLanguageProfiles,
-        theme: snapshot.settings.theme ?? get().theme,
+        customLanguageProfiles: reconciled.customLanguageProfiles,
+        settings: reconciled.settings,
+        selectedMode: reconciled.selectedMode,
+        scenariosByKey: reconciled.scenariosByKey,
+        examPacksById: reconciled.examPacksById,
+        selectedScenarioId: reconciled.selectedScenarioId,
+        selectedExamId: reconciled.selectedExamId,
+        theme: reconciled.settings.theme ?? curState.theme,
         syncLastResult: result,
         lastAppError: null,
       });

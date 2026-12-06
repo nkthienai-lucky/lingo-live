@@ -1,6 +1,11 @@
 import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
-import { readBlobBytes } from './sessionHelpers';
-import { syncMicGate, transitionReadySubState } from './sessionStateOps';
+import { readBlobBytes, toSessionAppError } from './sessionHelpers';
+import {
+  clearTimer,
+  recordDiagnostic,
+  syncMicGate,
+  transitionReadySubState,
+} from './sessionStateOps';
 import type {
   SessionRuntime,
   SessionRuntimeDeps,
@@ -8,7 +13,10 @@ import type {
   ShadowingTurnEntry,
 } from './sessionTypes';
 
-function resolveRestoredShadowingPhase(entry: ShadowingTurnEntry | undefined): ShadowingPhase {
+/** Resolves the clean non-playing Shadowing phase for a sentence entry. */
+export function resolveRestoredShadowingPhase(
+  entry: ShadowingTurnEntry | undefined,
+): ShadowingPhase {
   if (!entry) {
     return 'ShadowingUser';
   }
@@ -19,6 +27,19 @@ function resolveRestoredShadowingPhase(entry: ShadowingTurnEntry | undefined): S
     return 'ShadowingUser';
   }
   return 'ShadowingModel';
+}
+
+function resetShadowingTurnTransport(rt: SessionRuntime): void {
+  rt.shadowingPlaybackToken += 1;
+  rt.drainTimer = clearTimer(rt.drainTimer);
+  rt.replayingAi = false;
+  rt.aiTurnActive = false;
+  rt.aiAudioLock = false;
+  rt.pendingTurnComplete = false;
+  rt.awaitingShadowingModelPrompt = false;
+  rt.adapters.audio.setMicGate(false);
+  rt.adapters.audio.flushPlayback();
+  rt.aiCache.discardCurrentTurn();
 }
 
 /** Sends the active sentence wrapped in `<read_aloud>` via `clientContent` with mic locked (`TC-35`). */
@@ -37,16 +58,9 @@ export function sendShadowingSentencePrompt(
     return;
   }
 
-  rt.shadowingPlaybackToken += 1;
-  rt.replayingAi = false;
-  rt.aiAudioLock = false;
-  rt.pendingTurnComplete = false;
-  rt.aiTurnActive = false;
+  resetShadowingTurnTransport(rt);
+  rt.awaitingShadowingModelPrompt = true;
   rt.activeShadowingIndex = targetIndex;
-
-  rt.adapters.audio.setMicGate(false);
-  rt.adapters.audio.flushPlayback();
-  rt.aiCache.discardCurrentTurn();
 
   transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingModel', {
     selectedSentenceIndex: targetIndex,
@@ -74,9 +88,7 @@ export function stopShadowingPlaybackOps(deps: SessionRuntimeDeps, rt: SessionRu
   if (state.sessionState !== 'Ready' || state.activeMode !== 'shadowing') {
     return;
   }
-  rt.shadowingPlaybackToken += 1;
-  rt.replayingAi = false;
-  rt.adapters.audio.flushPlayback();
+  resetShadowingTurnTransport(rt);
 
   const restored = resolveRestoredShadowingPhase(state.shadowingTurns[state.selectedSentenceIndex]);
   transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
@@ -85,7 +97,7 @@ export function stopShadowingPlaybackOps(deps: SessionRuntimeDeps, rt: SessionRu
   syncMicGate(deps.get, rt);
 }
 
-/** Switches the active Shadowing sentence, aborting any in-flight playback safely. */
+/** Switches the active Shadowing sentence, aborting any in-flight playback or pending drain safely. */
 export function selectShadowingSentenceOps(
   deps: SessionRuntimeDeps,
   rt: SessionRuntime,
@@ -100,9 +112,7 @@ export function selectShadowingSentenceOps(
     return;
   }
 
-  rt.shadowingPlaybackToken += 1;
-  rt.replayingAi = false;
-  rt.adapters.audio.flushPlayback();
+  resetShadowingTurnTransport(rt);
 
   const nextPhase = resolveRestoredShadowingPhase(entry);
   transitionReadySubState(deps.set, deps.get, rt.nowFn, nextPhase, {
@@ -136,6 +146,15 @@ export async function playShadowingSample(
   const entry = state.shadowingTurns[targetIndex];
   const cacheTurnId = opts.turnId ?? entry?.modelCacheTurnId ?? null;
   const modelChunks = cacheTurnId ? rt.aiCache.getTurnChunks(cacheTurnId) : null;
+
+  if (entry?.modelCacheTurnId && rt.aiCache.getTurnChunks(entry.modelCacheTurnId) === null) {
+    deps.set((prev) => ({
+      shadowingTurns: prev.shadowingTurns.map((item, idx) =>
+        idx === targetIndex ? { ...item, modelCacheTurnId: null, hasModelAudio: false } : item,
+      ),
+    }));
+  }
+
   const userBlob =
     opts.mode === 'ab' && entry?.userTurnId
       ? deps.get().turnAudioBlobsById[entry.userTurnId]
@@ -153,6 +172,7 @@ export async function playShadowingSample(
     rt.isEnding ||
     rt.intentionalDisconnect;
 
+  rt.drainTimer = clearTimer(rt.drainTimer);
   rt.adapters.audio.flushPlayback();
   rt.adapters.audio.setMicGate(false);
   rt.replayingAi = true;
@@ -180,6 +200,16 @@ export async function playShadowingSample(
         return;
       }
       await rt.adapters.audio.playWavBytes(wavBytes, { rate: 1.0 });
+    }
+  } catch (err) {
+    if (!isStale()) {
+      const appErr = toSessionAppError(err, 'LL-AUD-304');
+      deps.set(() => ({ error: appErr }));
+      recordDiagnostic(deps.set, rt.nowFn, {
+        fromState: `Ready:${activePhase}`,
+        toState: `Ready:${activePhase}`,
+        errorCode: appErr.code,
+      });
     }
   } finally {
     if (!isStale()) {

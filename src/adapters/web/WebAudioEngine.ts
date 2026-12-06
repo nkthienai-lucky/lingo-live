@@ -412,15 +412,14 @@ export class WebAudioEngine implements AudioEngineAdapter {
   }
 
   async playStaticAudioUrl(url: string, opts?: AudioPlaybackOptions): Promise<void> {
+    this.flushPlayback();
     const genAtStart = this.playbackGeneration;
     const ctx = this.resolveReadyAudioContext();
     if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {
-        this.emitError(createAppError('LL-AUD-304'));
-      });
-    }
-    if (genAtStart !== this.playbackGeneration) {
-      return;
+      await this.resumeContextIfSuspended(ctx);
+      if (genAtStart !== this.playbackGeneration) {
+        return;
+      }
     }
 
     let arrayBuf: ArrayBuffer;
@@ -488,12 +487,10 @@ export class WebAudioEngine implements AudioEngineAdapter {
     const genAtStart = this.playbackGeneration;
     const ctx = this.resolveReadyAudioContext();
     if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {
-        this.emitError(createAppError('LL-AUD-304'));
-      });
-    }
-    if (genAtStart !== this.playbackGeneration) {
-      return;
+      await this.resumeContextIfSuspended(ctx);
+      if (genAtStart !== this.playbackGeneration) {
+        return;
+      }
     }
 
     let buffer: AudioBuffer | null = null;
@@ -533,12 +530,10 @@ export class WebAudioEngine implements AudioEngineAdapter {
     const genAtStart = this.playbackGeneration;
     const ctx = this.resolveReadyAudioContext();
     if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {
-        this.emitError(createAppError('LL-AUD-304'));
-      });
-    }
-    if (genAtStart !== this.playbackGeneration) {
-      return;
+      await this.resumeContextIfSuspended(ctx);
+      if (genAtStart !== this.playbackGeneration) {
+        return;
+      }
     }
 
     const buffers: AudioBuffer[] = [];
@@ -557,6 +552,14 @@ export class WebAudioEngine implements AudioEngineAdapter {
     }
 
     await this.awaitBufferPlayback(ctx, buffers, opts?.rate ?? this.playbackRate, genAtStart);
+  }
+
+  private async resumeContextIfSuspended(ctx: AudioContext): Promise<void> {
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {
+        this.emitError(createAppError('LL-AUD-304'));
+      });
+    }
   }
 
   flushPlayback(): void {

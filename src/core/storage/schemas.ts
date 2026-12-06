@@ -5,7 +5,8 @@ import { createAppError, type LingoErrorCode } from '../errors/AppError';
 z.config({ jitless: true });
 
 export const PACK_PATH_RE = /^\/packs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
-const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+export const BUILTIN_LANGUAGE_CODES = new Set(['en', 'zh', 'ja', 'ko']);
 
 /** Validates that a pack or asset path starts with `/packs/` and contains no traversal segments or whitespace. */
 export function isSafePackAssetPath(rawPath: string): boolean {
@@ -236,7 +237,8 @@ export const LanguageProfileSchema: z.ZodType<LanguageProfile> = z.object({
     .refine(
       (val) => val === val.trim() && !/\s/.test(val),
       'Language code must not contain whitespace',
-    ),
+    )
+    .refine((val) => !FORBIDDEN_RECORD_KEYS.has(val), 'Forbidden prototype key'),
   nameVi: z.string().min(1),
   bcp47: z.string().min(1),
   speedUnit: z.enum(['wpm', 'spm', 'cpm']),
@@ -245,6 +247,12 @@ export const LanguageProfileSchema: z.ZodType<LanguageProfile> = z.object({
   bandOptions: z.array(z.string().min(1)).min(1),
   availableTracks: z.array(TrackIdSchema).min(1),
 });
+
+/** Zod runtime schema validating custom `LanguageProfile` entries (rejects built-in & prototype codes). */
+export const CustomLanguageProfileSchema: z.ZodType<LanguageProfile> = LanguageProfileSchema.refine(
+  (profile) => !BUILTIN_LANGUAGE_CODES.has(profile.code.toLowerCase()),
+  'Custom language code cannot overwrite built-in languages',
+);
 
 /** Zod runtime schema validating `public/packs/manifest.json`. */
 export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
@@ -323,7 +331,7 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
       updatedAt: z.number(),
     }),
   ).optional(),
-  customLanguageProfiles: z.array(LanguageProfileSchema).optional(),
+  customLanguageProfiles: z.array(CustomLanguageProfileSchema).optional(),
   updatedAt: z.number(),
 });
 

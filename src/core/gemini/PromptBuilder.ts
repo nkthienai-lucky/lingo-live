@@ -89,7 +89,7 @@ const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
   exam_sim:
     'Mode Exam Sim: Act as a strict official examiner. Read each exam prompt verbatim as instructed. Give NO praise, NO hints, NO error corrections, and NO mid-test feedback.',
   shadowing:
-    'Mode Shadowing: Read verbatim only the exact sample sentence provided via clientContent. Do NOT improvise or switch into free conversation.',
+    'Mode Shadowing: Read verbatim only the exact sample sentence inside <read_aloud>...</read_aloud> provided via clientContent. Do NOT improvise, switch into free conversation, or reply after user imitation turns.',
   interpret:
     'Mode Live Interpret: Translate utterances accurately and concisely between Vietnamese and the target language without adding commentary.',
   placement:

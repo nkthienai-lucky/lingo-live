@@ -30,7 +30,7 @@ import {
   transitionReadySubState,
   transitionSessionState,
 } from './sessionStateOps';
-import { sendShadowingSentencePrompt } from './shadowingRunner';
+import { resolveRestoredShadowingPhase, sendShadowingSentencePrompt } from './shadowingRunner';
 import type { ReadySubState, SessionRuntime, SessionRuntimeDeps } from './sessionTypes';
 
 const PLAYBACK_DRAIN_GUARD_MS = 150;
@@ -133,9 +133,21 @@ export function scheduleDrainTransition(deps: SessionRuntimeDeps, rt: SessionRun
     }
 
     if (state.activeMode === 'shadowing') {
-      transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingUser', {
-        shadowingPhase: 'ShadowingUser',
-      });
+      const entry = state.shadowingTurns[state.selectedSentenceIndex];
+      if (
+        state.shadowingPhase === 'ShadowingModel' &&
+        state.selectedSentenceIndex === rt.activeShadowingIndex &&
+        entry?.hasModelAudio
+      ) {
+        transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingUser', {
+          shadowingPhase: 'ShadowingUser',
+        });
+      } else if (state.shadowingPhase !== 'ShadowingCompare') {
+        const restored = resolveRestoredShadowingPhase(entry);
+        transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
+          shadowingPhase: restored,
+        });
+      }
       syncMicGate(deps.get, rt);
       return;
     }
@@ -418,6 +430,10 @@ export function handleLiveWsEvent(
     }
 
     case 'audio_24k': {
+      const curState = deps.get();
+      if (curState.activeMode === 'shadowing' && !rt.awaitingShadowingModelPrompt) {
+        return;
+      }
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
       rt.drainTimer = clearTimer(rt.drainTimer);
@@ -435,7 +451,6 @@ export function handleLiveWsEvent(
         finalizeActiveUserTurn(deps, rt);
         rt.turnSeq += 1;
         rt.aiCache.beginTurn(`ai-turn-${rt.turnSeq}`);
-        const curState = deps.get();
         if (curState.examState?.phase !== 'reading' && curState.activeMode !== 'shadowing') {
           transitionReadySubState(deps.set, deps.get, rt.nowFn, 'AiSpeaking');
         }
@@ -530,6 +545,9 @@ export function handleLiveWsEvent(
     }
 
     case 'output_transcript': {
+      if (deps.get().activeMode === 'shadowing' && !rt.awaitingShadowingModelPrompt) {
+        return;
+      }
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
       if (rt.activeAiStartedAtMs === null) {
         rt.activeAiStartedAtMs = rt.nowFn();
@@ -553,13 +571,11 @@ export function handleLiveWsEvent(
           clearReadingWatchdog(rt);
           advanceExamAfterReading(deps, rt);
         } else if (state.activeMode === 'shadowing') {
+          rt.awaitingShadowingModelPrompt = false;
           rt.shadowingPlaybackToken += 1;
-          const entry = state.shadowingTurns[state.selectedSentenceIndex];
-          const nextPhase = entry?.hasUserAudio
-            ? 'ShadowingCompare'
-            : entry?.hasModelAudio
-              ? 'ShadowingUser'
-              : 'ShadowingModel';
+          const nextPhase = resolveRestoredShadowingPhase(
+            state.shadowingTurns[state.selectedSentenceIndex],
+          );
           transitionReadySubState(deps.set, deps.get, rt.nowFn, nextPhase, {
             shadowingPhase: nextPhase,
           });
@@ -577,15 +593,26 @@ export function handleLiveWsEvent(
     case 'turn_complete': {
       rt.aiTurnActive = false;
       clearReadingWatchdog(rt);
+      const curState = deps.get();
+      if (curState.activeMode === 'shadowing' && !rt.awaitingShadowingModelPrompt) {
+        rt.aiAudioLock = false;
+        rt.pendingTurnComplete = false;
+        rt.aiCache.discardCurrentTurn();
+        deps.set(() => ({ aiDraftText: '' }));
+        break;
+      }
+
       const completedCacheTurnId = rt.aiCache.getCurrentTurnId();
       rt.aiCache.completeTurn();
       const canReplay = Boolean(rt.aiCache.getLastCompletedTurnChunks()?.length);
       commitAiDraftTurn(deps, rt);
 
-      const curState = deps.get();
-      if (curState.activeMode === 'shadowing' && completedCacheTurnId) {
-        const hasModelChunks = Boolean(rt.aiCache.getTurnChunks(completedCacheTurnId)?.length);
-        if (hasModelChunks) {
+      if (curState.activeMode === 'shadowing') {
+        rt.awaitingShadowingModelPrompt = false;
+        const hasModelChunks = Boolean(
+          completedCacheTurnId && rt.aiCache.getTurnChunks(completedCacheTurnId)?.length,
+        );
+        if (completedCacheTurnId && hasModelChunks) {
           deps.set((prev) => ({
             canReplayAiTurn: canReplay,
             shadowingTurns: prev.shadowingTurns.map((entry, idx) =>

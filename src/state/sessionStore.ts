@@ -72,6 +72,7 @@ import {
 } from './sessionStateOps';
 import {
   playShadowingSample,
+  resolveRestoredShadowingPhase,
   selectShadowingSentenceOps,
   sendShadowingSentencePrompt,
   stopShadowingPlaybackOps,
@@ -117,6 +118,7 @@ interface LastRetryContext {
 }
 
 let activeRuntimeSeq = 0;
+let placementRequestSeq = 0;
 let runtime: SessionRuntime | null = null;
 let lastRetryContext: LastRetryContext | null = null;
 
@@ -127,6 +129,41 @@ function clearRuntime(target: SessionRuntime | null, stopAudio = true): void {
   teardownRuntime(target, stopAudio);
   if (runtime === target) {
     runtime = null;
+  }
+}
+
+async function runPlacementWithGuard(
+  set: StoreSet,
+  get: StoreGet,
+  skipped: boolean,
+  restClient?: Pick<GeminiRestClient, 'evaluateJson'>,
+) {
+  const reqSeq = ++placementRequestSeq;
+  const current =
+    get().placementState ??
+    createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
+  set(() => ({ placementState: { ...current, status: 'evaluating', error: null } }));
+  try {
+    const { outcome, nextState } = await executePlacementEvaluation({
+      state: current,
+      skipped,
+      restClient,
+    });
+    if (reqSeq !== placementRequestSeq) {
+      return outcome;
+    }
+    set(() => ({ placementState: nextState }));
+    return outcome;
+  } catch (err) {
+    if (reqSeq === placementRequestSeq) {
+      const appErr = toSessionAppError(err, 'LL-EVAL-506');
+      set((prev) => ({
+        placementState: prev.placementState
+          ? { ...prev.placementState, status: 'active', error: appErr }
+          : null,
+      }));
+    }
+    throw err;
   }
 }
 
@@ -468,6 +505,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         examActivityOpen: false,
         activeShadowingIndex: 0,
         shadowingPlaybackToken: 0,
+        awaitingShadowingModelPrompt: false,
+        lastAudioErrorCode: null,
         lastFatalCloseError: null,
         lastStartParams: params,
         silenceNudgeTimer: null,
@@ -491,7 +530,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           if (nextRuntime.seq !== activeRuntimeSeq) {
             return;
           }
-          if (nextRuntime.replayingAi) {
+          if (nextRuntime.replayingAi && get().activeMode !== 'shadowing') {
             nextRuntime.replayingAi = false;
             syncMicGate(get, nextRuntime);
           }
@@ -529,13 +568,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
                 clearReadingWatchdog(nextRuntime);
                 advanceExamAfterReading(deps, nextRuntime);
               } else if (cur.activeMode === 'shadowing') {
+                nextRuntime.awaitingShadowingModelPrompt = false;
                 nextRuntime.shadowingPlaybackToken += 1;
-                const entry = cur.shadowingTurns[cur.selectedSentenceIndex];
-                const restoredPhase: ShadowingPhase = entry?.hasUserAudio
-                  ? 'ShadowingCompare'
-                  : entry?.hasModelAudio
-                    ? 'ShadowingUser'
-                    : 'ShadowingModel';
+                const restoredPhase = resolveRestoredShadowingPhase(
+                  cur.shadowingTurns[cur.selectedSentenceIndex],
+                );
                 transitionReadySubState(set, get, nowFn, restoredPhase, {
                   shadowingPhase: restoredPhase,
                 });
@@ -562,6 +599,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           if (nextRuntime.seq !== activeRuntimeSeq) {
             return;
           }
+          nextRuntime.lastAudioErrorCode = audioErr.code;
           recordDiagnostic(set, nowFn, {
             fromState: get().sessionState,
             toState: get().sessionState,
@@ -909,6 +947,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       !rt ||
       state.sessionState !== 'Ready' ||
       state.micMode !== 'hands_free' ||
+      state.activeMode === 'exam_sim' ||
       state.activeMode === 'shadowing'
     ) {
       return;
@@ -998,7 +1037,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
     if (state.activeMode === 'shadowing') {
-      void get().playShadowingModel(undefined, 0.85);
+      void get()
+        .playShadowingModel(undefined, 0.85)
+        .catch(() => undefined);
       return;
     }
     const isIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
@@ -1154,6 +1195,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   startPlacement(language) {
+    placementRequestSeq += 1;
     const targetLang = language ?? useAppStore.getState().settings.preferredLanguage;
     set(() => ({ placementState: createInitialPlacementState(targetLang) }));
   },
@@ -1165,33 +1207,15 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async skipPlacement() {
-    const current =
-      get().placementState ??
-      createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
-    set(() => ({ placementState: { ...current, status: 'evaluating' } }));
-    const { outcome, nextState } = await executePlacementEvaluation({
-      state: current,
-      skipped: true,
-    });
-    set(() => ({ placementState: nextState }));
-    return outcome;
+    return runPlacementWithGuard(set, get, true);
   },
 
   async finishPlacement(opts) {
-    const current =
-      get().placementState ??
-      createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
-    set(() => ({ placementState: { ...current, status: 'evaluating' } }));
-    const { outcome, nextState } = await executePlacementEvaluation({
-      state: current,
-      skipped: false,
-      restClient: opts?.restClient,
-    });
-    set(() => ({ placementState: nextState }));
-    return outcome;
+    return runPlacementWithGuard(set, get, false, opts?.restClient);
   },
 
   resetPlacement() {
+    placementRequestSeq += 1;
     set(() => ({ placementState: null }));
   },
 
@@ -1293,5 +1317,6 @@ export function resetSessionStoreForTesting(): void {
   clearRuntime(runtime);
   lastRetryContext = null;
   activeRuntimeSeq += 1;
+  placementRequestSeq += 1;
   useSessionStore.setState(useSessionStore.getInitialState());
 }

@@ -1,5 +1,11 @@
 import { createAppError } from '../errors/AppError';
-import { LanguageProfileSchema, parseWithSchema } from '../storage/schemas';
+import {
+  BUILTIN_LANGUAGE_CODES,
+  CustomLanguageProfileSchema,
+  FORBIDDEN_RECORD_KEYS,
+  LanguageProfileSchema,
+  parseWithSchema,
+} from '../storage/schemas';
 import type { ExamPack, LanguageCode, LanguageProfile, TrackId } from '../storage/types';
 import {
   JaRubyPhoneticsProvider,
@@ -25,8 +31,6 @@ const EXAM_ONLY_BANDS = new Set([
 const TOEIC_BANDS = new Set(['B1', 'B2', 'C1', 'TOEIC 140+']);
 const IELTS_BANDS = new Set(['B1', 'B2', 'C1', 'IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5']);
 const BJT_BANDS = new Set(['J5', 'J4', 'J3', 'J2', 'J1', 'J1+']);
-const BUILTIN_LANGUAGE_CODES = new Set<LanguageCode>(['en', 'zh', 'ja', 'ko']);
-const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /**
  * Returns the valid target band options for a `(LanguageProfile, TrackId, examType?)` combination,
@@ -150,7 +154,7 @@ export class LanguageRegistry {
       validated.code.length === 0 ||
       validated.code !== validated.code.trim() ||
       /\s/.test(validated.code) ||
-      FORBIDDEN_JSON_KEYS.has(validated.code)
+      FORBIDDEN_RECORD_KEYS.has(validated.code)
     ) {
       throw createAppError('LL-CNT-702', {
         safeContext: { firstPath: 'code' },
@@ -170,8 +174,15 @@ export class LanguageRegistry {
     this.registerValidated(validated, provider);
   }
 
+  /** Validates via `CustomLanguageProfileSchema` (`LL-CNT-702`), rejecting built-ins & prototype keys. */
+  registerCustomProfile(profile: LanguageProfile, provider?: PhoneticsProvider): LanguageProfile {
+    const validated = parseWithSchema(CustomLanguageProfileSchema, profile, 'LL-CNT-702');
+    this.registerValidated(validated, provider);
+    return validated;
+  }
+
   /**
-   * Parses and validates a custom `LanguageProfile` JSON string via `LanguageProfileSchema` (`LL-CNT-702`),
+   * Parses and validates a custom `LanguageProfile` JSON string via `CustomLanguageProfileSchema` (`LL-CNT-702`),
    * then registers it in the registry (`FR-08`). Rejects reserved built-in language codes (`en`, `zh`, `ja`, `ko`).
    */
   registerCustomProfileJson(rawJson: string): LanguageProfile {
@@ -189,18 +200,13 @@ export class LanguageRegistry {
       });
     }
     for (const key of Object.keys(parsed)) {
-      if (FORBIDDEN_JSON_KEYS.has(key)) {
+      if (FORBIDDEN_RECORD_KEYS.has(key)) {
         throw createAppError('LL-CNT-702', {
           safeContext: { firstPath: key },
         });
       }
     }
-    const validated = parseWithSchema(LanguageProfileSchema, parsed, 'LL-CNT-702');
-    if (BUILTIN_LANGUAGE_CODES.has(validated.code)) {
-      throw createAppError('LL-CNT-702', {
-        safeContext: { firstPath: 'code', reason: 'reserved_builtin_code' },
-      });
-    }
+    const validated = parseWithSchema(CustomLanguageProfileSchema, parsed, 'LL-CNT-702');
     this.registerValidated(validated);
     return validated;
   }

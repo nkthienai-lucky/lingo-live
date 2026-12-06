@@ -236,6 +236,8 @@ export interface SessionRuntime {
   examActivityOpen: boolean;
   activeShadowingIndex: number;
   shadowingPlaybackToken: number;
+  awaitingShadowingModelPrompt: boolean;
+  lastAudioErrorCode: LingoErrorCode | null;
   lastFatalCloseError: LingoAppError | null;
   lastStartParams?: StartSessionParams;
 

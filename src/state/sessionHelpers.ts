@@ -91,7 +91,7 @@ export function buildExamPromptText(question: ExamQuestionItem): string {
     const rowsText = question.infoCard.rows
       .map((r) =>
         [
-          r.time,
+          r.time ? stripJaRubyAnnotations(r.time) : undefined,
           r.label ? stripJaRubyAnnotations(r.label) : undefined,
           r.note ? stripJaRubyAnnotations(r.note) : undefined,
         ]
@@ -472,11 +472,10 @@ export function resolveScenarioFromApp(
   }
   const selectedId = appState.selectedScenarioId;
   if (track === 'byo') {
-    const byo = appState.customScenarios.find(
-      (c) =>
-        !c.deletedAt && c.pack.language === language && (!selectedId || c.pack.id === selectedId),
+    const byos = appState.customScenarios.filter(
+      (c) => !c.deletedAt && c.pack.language === language,
     );
-    return byo?.pack ?? null;
+    return byos.find((c) => c.pack.id === selectedId)?.pack ?? byos[0]?.pack ?? null;
   }
   const list = appState.scenariosByKey[`${language}:${track}`] ?? [];
   return list.find((s) => s.id === selectedId) ?? list[0] ?? null;

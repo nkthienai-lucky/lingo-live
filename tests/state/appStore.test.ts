@@ -1143,4 +1143,85 @@ describe('appStore', () => {
       false,
     );
   });
+
+  it('prevents built-in overwrite and prototype keys in custom profiles and reconciles axis/packs on importBackup & runCloudSync', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await db.open();
+    // Seed corrupted/crafted customLanguageProfiles attempting to overwrite 'en' (case-insensitive) and prototype keys
+    await db.saveSettings({
+      ...useAppStore.getState().settings,
+      customLanguageProfiles: [
+        {
+          code: 'EN',
+          nameVi: 'Hijack',
+          bcp47: 'xx-XX',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'BadVoice',
+          bandOptions: ['Z9'],
+          availableTracks: ['everyday'],
+        },
+        {
+          code: 'constructor',
+          nameVi: 'Proto',
+          bcp47: 'xx-XX',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'BadVoice',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        },
+      ],
+      updatedAt: 500,
+    });
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().customLanguageProfiles).toHaveLength(0);
+    expect(useAppStore.getState().languageRegistry.requireProfile('en').defaultVoiceName).toBe(
+      'Aoede',
+    );
+
+    // Reject uppercase 'EN' and prototype key via registerCustomLanguageProfile
+    await expect(
+      useAppStore.getState().registerCustomLanguageProfile(
+        JSON.stringify({
+          code: 'EN',
+          nameVi: 'Bad',
+          bcp47: 'en-US',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'LL-CNT-702' });
+    await expect(
+      useAppStore.getState().registerCustomLanguageProfile(
+        JSON.stringify({
+          code: 'prototype',
+          nameVi: 'Bad',
+          bcp47: 'fr-FR',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['B1'],
+          availableTracks: ['everyday'],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'LL-CNT-702' });
+
+    // importBackup clamps invalid settings & reloads packs for restored axis
+    const backup = await useAppStore.getState().exportBackup({ includeApiKeys: false });
+    backup.payload.settings.preferredLanguage = 'zh';
+    backup.payload.settings.preferredTrack = 'workplace';
+    backup.payload.settings.preferredBand = 'INVALID_BAND';
+    await useAppStore.getState().importBackup(JSON.stringify(backup.payload));
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('zh');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('workplace');
+    expect(useAppStore.getState().settings.preferredBand).toBe('HSK 3');
+    expect(useAppStore.getState().selectedScenarioId).toBe('zh-wp-1');
+  });
 });

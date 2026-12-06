@@ -168,7 +168,7 @@ describe('sessionHelpers M2 exam dimensions & scoring', () => {
         subtitle: '10{月|がつ}18{日|にち}',
         rows: [
           {
-            time: '13:30',
+            time: '13:30 {午後|ごご}',
             label: '{要件|ようけん}{確認|かくにん}',
             note: '{第|だい}1{会議室|かいぎしつ}',
           },
@@ -180,6 +180,6 @@ describe('sessionHelpers M2 exam dimensions & scoring', () => {
     expect(prompt).not.toContain('|');
     expect(prompt).toContain('下記の会議スケジュールを確認してください。');
     expect(prompt).toContain('新規システム打合わせ (10月18日)');
-    expect(prompt).toContain('13:30 — 要件確認 — 第1会議室');
+    expect(prompt).toContain('13:30 午後 — 要件確認 — 第1会議室');
   });
 });

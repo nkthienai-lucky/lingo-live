@@ -118,6 +118,7 @@ function armReadingWatchdog(
       armReadingWatchdog(deps, rt, questionToken);
       return;
     }
+    rt.adapters.audio.flushPlayback();
     rt.aiTurnActive = false;
     rt.aiAudioLock = false;
     rt.pendingTurnComplete = false;
@@ -492,6 +493,7 @@ export async function startExamQuestion(
 
     rt.aiAudioLock = true;
     rt.pendingTurnComplete = true;
+    rt.lastAudioErrorCode = null;
     armReadingWatchdog(deps, rt, questionToken);
 
     void rt.adapters.audio
@@ -525,11 +527,14 @@ export async function startExamQuestion(
         rt.aiAudioLock = false;
         clearReadingWatchdog(rt);
         const appErr = err instanceof LingoAppError ? err : createAppError('LL-CNT-703');
-        recordDiagnostic(deps.set, rt.nowFn, {
-          fromState: 'Ready:ReadingPrompt',
-          toState: 'Ready:ReadingPrompt',
-          errorCode: appErr.code,
-        });
+        if (rt.lastAudioErrorCode !== appErr.code) {
+          recordDiagnostic(deps.set, rt.nowFn, {
+            fromState: 'Ready:ReadingPrompt',
+            toState: 'Ready:ReadingPrompt',
+            errorCode: appErr.code,
+          });
+        }
+        rt.lastAudioErrorCode = null;
         advanceExamAfterReading(deps, rt);
       });
     return;

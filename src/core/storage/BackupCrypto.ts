@@ -5,6 +5,7 @@ import {
   ApiKeyProfileSchema,
   BackupExportPayloadSchema,
   EncryptedVaultEnvelopeSchema,
+  FORBIDDEN_RECORD_KEYS,
   parseWithSchema,
 } from './schemas';
 import type {
@@ -94,8 +95,6 @@ async function deriveAesGcmKey(
   );
 }
 
-const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
 function setSafeOwnProperty<T>(target: Record<string, T>, key: string, value: T): void {
   if (FORBIDDEN_RECORD_KEYS.has(key)) {
     return;
@@ -170,7 +169,12 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   }
   if (Array.isArray(settings.customLanguageProfiles)) {
     sanitized.customLanguageProfiles = settings.customLanguageProfiles.map((profile) => ({
-      ...profile,
+      code: profile.code,
+      nameVi: profile.nameVi,
+      bcp47: profile.bcp47,
+      speedUnit: profile.speedUnit,
+      phoneticsMode: profile.phoneticsMode,
+      defaultVoiceName: profile.defaultVoiceName,
       bandOptions: [...profile.bandOptions],
       availableTracks: [...profile.availableTracks],
     }));
