@@ -3,7 +3,21 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-- Chuẩn bị khởi động **Phase 2 (`M2`)**: `SPEC-P2-M2` đã chuyển `APPROVED` (4 ngôn ngữ `EN/ZH/JA/KO`, Beginner `A0→A1`, Full Exams `IELTS/HSKK/TOPIK/BJT`, `BYO`, `Shadowing`).
+- Chuẩn bị khởi động **Phase 3 (`M3`)**: `SPEC-P3-M3` (Native Mobile Capacitor, Tauri Desktop, D1 Parity & Advanced Drills `Diary`/`4-3-2`/`Debate`/`Live Interpret`/`Study Path`).
+
+## [0.3.0-m2] - 2026-12-06
+### Phase 2 (`M2`) Full 4-Language, Beginner `A0→A1`, Exam Suite (`IELTS`/`HSKK`/`TOPIK`/`BJT`), `BYO Content` & `Shadowing Drill` (`M2 = COMPLETED`)
+- **4 Ngôn ngữ & Ngữ âm CJK siêu nhẹ (`FR-08`, `TC-24`, `TC-25`)**:
+  - Triển khai `JaRubyParser` + pure-React `<RubyText>` (`{kanji|kana}` an toàn XSS, zero `dangerouslySetInnerHTML`, `<rt className="text-[0.7em]">`), `KoRomanizer` (Revised Romanization JS thuần `<= 2KB` hỗ trợ `연음`/`비음화`/`유음화`/`거센소리되기`), `PhoneticsProvider`, `LanguageRegistry` hỗ trợ đăng ký/xóa Custom `LanguageProfile` JSON (`LL-CNT-702` chặn ghi đè `en`/`zh`/`ja`/`ko`), cùng tốc độ `CPM` (`ja`) / `SPM` (`zh`/`ko`) / `WPM` (`en`).
+- **Track Mất gốc `A0→A1` & Quick Placement (`FR-11`, `TC-30`, `TC-37`)**:
+  - Triển khai `PlacementEvaluator` + `placementRunner` + lazy `QuickPlacementModal` (4 nấc `20s/30s/45s/60s` thu âm PCM thật, `[Bỏ qua — Xếp A0]` và `< 2s` `LL-AUD-307` xếp `A0` với `0` REST calls) và `GuidedTemplatesBar` (mẫu câu tiếng Việt cho người mới `A0→A1` + anti-accent-bleed).
+- **Bộ 5 Kỳ thi Chuẩn (`FR-09`, `FR-10`, `TC-29`)**:
+  - Bổ sung `IeltsScaler`, `HskkScaler` (`60/100`), `TopikScaler` (`0–200`, Cấp 1–6, trừ tối thiểu `-15%` khi dùng `반말` trong ngữ cảnh trang trọng), `BjtScaler` (`0–800`, `J5–J1+`), ngân sách stratified `<= 5.5MB` Base64 trong `selectAndTrimEvaluatorClips()`, `IELTS` `flexible_ptt` + `cueCardBullets` + `60s` prep, và `HSKK` `static_audio` `.m4a` (`<= 40KB`, `WebAudioEngine.playStaticAudioUrl`).
+- **BYO Content & Shadowing Drill (`FR-13`, `FR-15`, `TC-32`, `TC-35`, `TC-39`)**:
+  - Triển khai `ByoGenerator` + lazy `ByoContentModal` (chặn `> 4,000` ký tự UTF-16 `LL-CNT-704`, bọc `<untrusted_user_content>`, fallback cục bộ khi `429` `LL-EVAL-503`).
+  - Triển khai `ShadowingStage` + `shadowingRunner` + `AiTurnAudioCache` `10MB` (`ShadowingModel -> ShadowingUser (PTT) -> ShadowingCompare` đối chiếu A/B tuần tự, tốc độ `0.85x`/`1.0x`).
+- **Starter Packs & Gate `M2` Verification**:
+  - Hoàn thiện 12 Scenario Packs (4 ngôn ngữ × `beginner`/`everyday`/`workplace`), 7 Exam Packs, 3 clip `.m4a` (`<= 40KB`) + ảnh `.webp` (`<= 50KB`), `src/core/storage/packValidation.ts` (`validate:packs`), và bộ E2E Playwright `tests/e2e/m2-full-flows.spec.ts` (`Gate M2` PASS).
 
 ## [0.2.0-m1] - 2026-12-06
 ### Phase 1 (`M1`) Closeout Audit & Production Hardening (`M1 = COMPLETED` tại `https://lingo-live-ea1.pages.dev`)

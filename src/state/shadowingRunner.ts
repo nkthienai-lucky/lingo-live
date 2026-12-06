@@ -65,6 +65,7 @@ export function sendShadowingSentencePrompt(
   transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingModel', {
     selectedSentenceIndex: targetIndex,
     shadowingPhase: 'ShadowingModel',
+    isShadowingPlaying: true,
     isPttPressed: false,
   });
 
@@ -93,6 +94,7 @@ export function stopShadowingPlaybackOps(deps: SessionRuntimeDeps, rt: SessionRu
   const restored = resolveRestoredShadowingPhase(state.shadowingTurns[state.selectedSentenceIndex]);
   transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
     shadowingPhase: restored,
+    isShadowingPlaying: false,
   });
   syncMicGate(deps.get, rt);
 }
@@ -118,6 +120,7 @@ export function selectShadowingSentenceOps(
   transitionReadySubState(deps.set, deps.get, rt.nowFn, nextPhase, {
     selectedSentenceIndex: sentenceIndex,
     shadowingPhase: nextPhase,
+    isShadowingPlaying: false,
     isPttPressed: false,
   });
   syncMicGate(deps.get, rt);
@@ -193,6 +196,7 @@ export async function playShadowingSample(
   transitionReadySubState(deps.set, deps.get, rt.nowFn, activePhase, {
     selectedSentenceIndex: targetIndex,
     shadowingPhase: activePhase,
+    isShadowingPlaying: true,
     isPttPressed: false,
   });
 
@@ -230,6 +234,7 @@ export async function playShadowingSample(
       const restored = resolveRestoredShadowingPhase(latestEntry);
       transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
         shadowingPhase: restored,
+        isShadowingPlaying: false,
       });
       syncMicGate(deps.get, rt);
     }

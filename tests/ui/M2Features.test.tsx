@@ -465,6 +465,27 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /Dừng/i }));
       expect(stopShadowingPlayback).toHaveBeenCalledTimes(1);
+
+      // In resting ShadowingCompare (after user PTT finishes), A/B Compare & Play Model stay enabled until isShadowingPlaying is true
+      act(() => {
+        useSessionStore.setState({
+          readySubState: 'ShadowingCompare',
+          shadowingPhase: 'ShadowingCompare',
+          isShadowingPlaying: false,
+          selectedSentenceIndex: 1,
+        });
+      });
+      rerender(<ShadowingStage />);
+      expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeEnabled();
+      expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
+
+      act(() => {
+        useSessionStore.setState({ isShadowingPlaying: true });
+      });
+      rerender(<ShadowingStage />);
+      expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeDisabled();
     });
   });
 

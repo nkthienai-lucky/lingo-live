@@ -124,6 +124,7 @@ export interface SessionStoreState {
   sessionState: SessionState;
   readySubState: ReadySubState;
   shadowingPhase: ShadowingPhase | null;
+  isShadowingPlaying: boolean;
   shadowingTurns: ShadowingTurnEntry[];
   selectedSentenceIndex: number;
   placementState: PlacementRuntimeState | null;
@@ -275,6 +276,7 @@ export function buildInitialSessionState() {
     sessionState: 'Idle' as SessionState,
     readySubState: 'Listening' as ReadySubState,
     shadowingPhase: null as ShadowingPhase | null,
+    isShadowingPlaying: false,
     shadowingTurns: [] as ShadowingTurnEntry[],
     selectedSentenceIndex: 0,
     placementState: null as PlacementRuntimeState | null,

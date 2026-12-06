@@ -143,12 +143,16 @@ export function scheduleDrainTransition(deps: SessionRuntimeDeps, rt: SessionRun
       ) {
         transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingUser', {
           shadowingPhase: 'ShadowingUser',
+          isShadowingPlaying: false,
         });
       } else if (state.shadowingPhase !== 'ShadowingCompare') {
         const restored = resolveRestoredShadowingPhase(entry);
         transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
           shadowingPhase: restored,
+          isShadowingPlaying: false,
         });
+      } else if (state.isShadowingPlaying) {
+        deps.set(() => ({ isShadowingPlaying: false }));
       }
       syncMicGate(deps.get, rt);
       return;
@@ -592,6 +596,7 @@ export function handleLiveWsEvent(
           );
           transitionReadySubState(deps.set, deps.get, rt.nowFn, nextPhase, {
             shadowingPhase: nextPhase,
+            isShadowingPlaying: false,
           });
           syncMicGate(deps.get, rt);
         } else if (state.activeMode !== 'exam_sim') {

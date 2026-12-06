@@ -979,7 +979,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(exportDiagnosticsSpy).toHaveBeenCalledWith([
         { timestamp: 1000, fromState: 'Idle', toState: 'Connecting' },
       ]);
-      expect(screen.getByText(/v0\.2\.0 \(/)).toBeInTheDocument();
+      expect(screen.getByText(/v0\.3\.0 \(/)).toBeInTheDocument();
     });
 
     it('surfaces role="alert" when viewPastSession or updateSettings fails and clears stale pendingImportJson on new file selection', async () => {

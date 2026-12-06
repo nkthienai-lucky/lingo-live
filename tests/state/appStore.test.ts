@@ -350,13 +350,13 @@ describe('appStore', () => {
     expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
   });
 
-  it('auto-promotes remaining key and defaults appVersion to 0.2.0', async () => {
+  it('auto-promotes remaining key and defaults appVersion to 0.3.0', async () => {
     const restClient = makeMockRestClient();
     const { db, adapters, packLoader } = await createTestHarness({ restClient });
     openDbs.push(db);
 
     await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
-    expect(useAppStore.getState().appVersion).toMatch(/^0\.2\.0 \(/);
+    expect(useAppStore.getState().appVersion).toMatch(/^0\.3\.0 \(/);
 
     const first = await useAppStore
       .getState()

@@ -383,6 +383,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
               ? 'ReadingPrompt'
               : 'Listening',
         shadowingPhase: mode === 'shadowing' ? 'ShadowingModel' : null,
+        isShadowingPlaying: false,
         shadowingTurns,
         selectedSentenceIndex: 0,
         turns: [],

@@ -58,4 +58,4 @@
 
 ---
 
-> **Trạng thái hiện tại**: **Phase 1 (M1) — `COMPLETED`** (`v0.2.0-m1`, live tại [https://lingo-live-ea1.pages.dev](https://lingo-live-ea1.pages.dev); Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180 KiB` + Lighthouse `>= 0.90` PASS). **Phase 2 (M2) — `IN_PROGRESS`** (`SPEC-P2-M2 = APPROVED`).
+> **Trạng thái hiện tại**: **Phase 1 (M1) — `COMPLETED`** (`v0.2.0-m1`, live tại [https://lingo-live-ea1.pages.dev](https://lingo-live-ea1.pages.dev)) · **Phase 2 (M2) — `COMPLETED`** (`v0.3.0-m2`: đủ 4 ngôn ngữ `EN/ZH/JA/KO`, Beginner `A0→A1`, `IELTS`/`HSKK`/`TOPIK`/`BJT`, `BYO Content`, `Shadowing Drill`, Custom `LanguageProfile`, `Gate M2` Automated Unit/Contract + Chromium E2E + Bundle `< 180 KiB` + `validate:packs` PASS). Bước tiếp theo: **Phase 3 (`M3`)** (`SPEC-P3-M3`).

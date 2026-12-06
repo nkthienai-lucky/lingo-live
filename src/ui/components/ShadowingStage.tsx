@@ -20,6 +20,7 @@ import { RubyText } from './RubyText';
 export function ShadowingStage() {
   const sessionState = useSessionStore((s) => s.sessionState);
   const shadowingPhase = useSessionStore((s) => s.shadowingPhase);
+  const isShadowingPlaying = useSessionStore((s) => s.isShadowingPlaying);
   const shadowingTurns = useSessionStore((s) => s.shadowingTurns);
   const selectedSentenceIndex = useSessionStore((s) => s.selectedSentenceIndex);
   const slowModeRate = useSessionStore((s) => s.slowModeRate);
@@ -51,8 +52,7 @@ export function ShadowingStage() {
 
   const isReady = sessionState === 'Ready';
   const isMicAllowed = isReady && shadowingPhase === 'ShadowingUser';
-  const isModelOrAbPlaying =
-    shadowingPhase === 'ShadowingModel' || shadowingPhase === 'ShadowingCompare';
+  const isModelOrAbPlaying = shadowingPhase === 'ShadowingModel' || isShadowingPlaying;
 
   const { handlePointerDown, handlePointerRelease, releaseHeldPointerPtt, handleClick } =
     useHoldPttPointer({
