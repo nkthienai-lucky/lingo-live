@@ -7,13 +7,12 @@ z.config({ jitless: true });
 export const PACK_PATH_RE = /^\/packs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+$/;
 const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-/** Validates that a pack or asset path starts with `/packs/` and contains no traversal segments. */
+/** Validates that a pack or asset path starts with `/packs/` and contains no traversal segments or whitespace. */
 export function isSafePackAssetPath(rawPath: string): boolean {
-  const normalized = rawPath.trim();
-  if (!PACK_PATH_RE.test(normalized)) {
+  if (!PACK_PATH_RE.test(rawPath)) {
     return false;
   }
-  const segments = normalized.split('/');
+  const segments = rawPath.split('/');
   return !segments.some((segment) => segment === '.' || segment === '..');
 }
 

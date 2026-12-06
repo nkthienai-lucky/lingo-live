@@ -15,10 +15,10 @@
     ],
     "warmupPhrases": [
       {
-        "phrase": "{お兄|おにい}さん",
+        "phrase": "お{兄|にい}さん",
         "phonetics": "o-ni-i-san (4 mora)",
         "meaningVi": "anh trai (trường âm ii kéo dài 2 nhịp)",
-        "example": "{お兄|おにい}さんは{学生|がくせい}です。"
+        "example": "お{兄|にい}さんは{学生|がくせい}です。"
       },
       {
         "phrase": "{切手|きって}",
@@ -45,7 +45,7 @@
         "example": "もう{一度|いちど}ゆっくりお{願|ねが}いします。"
       },
       {
-        "phrase": "{ありがとう|ありがとう}",
+        "phrase": "ありがとう",
         "phonetics": "a-ri-ga-to-u (5 mora)",
         "meaningVi": "cảm ơn",
         "example": "{教|おし}えてくれてありがとうございます。"
@@ -58,7 +58,7 @@
         "hintVi": "Luyện trường âm và trợ từ を (o) + đuôi ます"
       },
       {
-        "pattern": "[駅|えき]で[{切符|きっぷ} / {切手|きって}]を{買|か}いました。",
+        "pattern": "{駅|えき}で[{切符|きっぷ} / {切手|きって}]を{買|か}いました。",
         "phonetics": "Eki de [...] wo kaimashita.",
         "hintVi": "Luyện âm ngắt っ (kippu / kitte) dứt khoát"
       },
@@ -96,7 +96,7 @@
         "example": "はじめまして、ミンと{申|もう}します。"
       },
       {
-        "phrase": "{ベトナム|べとなむ}{人|じん}",
+        "phrase": "ベトナム{人|じん}",
         "phonetics": "be-to-na-mu-ji-n",
         "meaningVi": "người Việt Nam",
         "example": "{私|わたし}はベトナム{人|じん}です。"

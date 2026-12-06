@@ -53,7 +53,7 @@
     ],
     "templates": [
       {
-        "pattern": "[醤油|しょうゆ]ラーメンを{一|ひと}つ、ネギ{抜|ぬ}きでお{願|ねが}いします。",
+        "pattern": "[{醤油|しょうゆ} / {味噌|みそ}]ラーメンを{一|ひと}つ、ネギ{抜|ぬ}きでお{願|ねが}いします。",
         "phonetics": "[...] wo hitotsu, [...] nuki de onegaishimasu.",
         "hintVi": "Gọi món kèm yêu cầu bỏ bớt gia vị"
       },
@@ -69,7 +69,7 @@
       }
     ],
     "staticHints": [
-      "Khi từ chối túi hoặc thìa đũa ở Nhật, dùng '大丈夫です' (daijoubu desu) hoặc 'いりません' nghe rất tự nhiên.",
+      "Khi từ chối túi hoặc thìa đũa ở Nhật, dùng '{大丈夫|だいじょうぶ}です' (daijoubu desu) hoặc 'いりません' nghe rất tự nhiên.",
       "Nhớ đếm món theo hệ ひとつ・ふたつ・みっつ (1–2–3 phần).",
       "Dùng thể lịch sự ます・です khi nói chuyện với nhân viên cửa hàng."
     ]
@@ -134,8 +134,8 @@
     ],
     "staticHints": [
       "Mở đầu câu hỏi người lạ bằng 'すみません、ちょっとお{聞|き}きしたいんですが…' để thật lịch sự.",
-      "Phân biệt 乗る (lên tàu), 降りる (xuống tàu), 乗り換える (chuyển tuyến).",
-      "Nhớ xác nhận tên cửa ra (〜口: 東口 cửa Đông, 西口 cửa Tây) ở các ga lớn."
+      "Phân biệt {乗|の}る (lên tàu), {降|お}りる (xuống tàu), {乗|の}り{換|か}える (chuyển tuyến).",
+      "Nhớ xác nhận tên cửa ra (〜{口|ぐち}: {東口|ひがしぐち} cửa Đông, {西口|にしぐち} cửa Tây) ở các ga lớn."
     ]
   }
 ]

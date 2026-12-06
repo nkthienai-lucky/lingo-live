@@ -10,6 +10,7 @@ import {
   BackupExportPayloadSchema,
   SyncDeltaRequestSchema,
   WordLookupResultSchema,
+  isSafePackAssetPath,
   isValidSyncEndpointUrl,
   parseWithSchema,
 } from '../../../src/core/storage/schemas';
@@ -455,6 +456,28 @@ describe('storage schemas', () => {
               imageAssetPath: 'https://evil.example/a.webp',
             },
           ],
+        },
+        'LL-CNT-702',
+      ),
+    ).toThrowError(LingoAppError);
+
+    expect(isSafePackAssetPath('/packs/images/toeic-q3.webp')).toBe(true);
+    expect(isSafePackAssetPath(' /packs/images/toeic-q3.webp')).toBe(false);
+    expect(isSafePackAssetPath('/packs/images/toeic-q3.webp ')).toBe(false);
+    expect(() =>
+      parseWithSchema(
+        PackManifestSchema,
+        {
+          version: 1,
+          scenarios: [
+            {
+              id: 'untrimmed',
+              language: 'en',
+              track: 'everyday',
+              path: ' /packs/scenarios/en-everyday.json',
+            },
+          ],
+          exams: [],
         },
         'LL-CNT-702',
       ),

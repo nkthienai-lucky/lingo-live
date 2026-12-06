@@ -5,12 +5,12 @@
     "track": "workplace",
     "minBand": "N3",
     "maxBand": "N1",
-    "titleVi": "Báo cáo tiến độ công việc theo nguyên tắc 報連相 (N3–N1)",
+    "titleVi": "Báo cáo tiến độ công việc theo nguyên tắc Hou-Ren-Sou (N3–N1)",
     "aiPersona": "Attentive Japanese Engineering Manager checking sprint progress and risks during morning sync",
     "openingPrompt": "おはようございます。{今週|こんしゅう}のタスクの{進捗|しんちょく}はどうですか？{課題|かだい}があれば{共有|きょうゆう}してください。",
     "objectiveChecklist": [
-      "Report progress starting with the conclusion (結論ファースト)",
-      "Escalate a schedule risk early using 報連相",
+      "Report progress starting with the conclusion ({結論|けつろん}ファースト)",
+      "Escalate a schedule risk early using {報連相|ほうれんそう}",
       "Confirm next action items in polite Desu/Masu or Keigo"
     ],
     "warmupPhrases": [
@@ -64,7 +64,7 @@
       }
     ],
     "staticHints": [
-      "Công sở Nhật rất coi trọng '結論ファースト' (nêu kết luận trước, lý do sau).",
+      "Công sở Nhật rất coi trọng '{結論|けつろん}ファースト' (nêu kết luận trước, lý do sau).",
       "Tránh dùng thể ngắn (Plain/Tameguchi) với quản lý; tối thiểu dùng です・ます và kèm いたします・おります.",
       "Đừng chỉ báo 'không kịp'; luôn kèm theo phương án xử lý hoặc mốc thời gian cụ thể."
     ]
@@ -79,7 +79,7 @@
     "aiPersona": "Formal Japanese enterprise client expecting proper Sonkeigo and Kenjougo business etiquette",
     "openingPrompt": "お{世話|せわ}になっております。{株式会社|かぶしきがいしゃ}{桜|さくら}の{佐藤|さとう}と{申|もう}します。{本日|ほんじつ}はお{時間|じかん}をいただきありがとうございます。",
     "objectiveChecklist": [
-      "Use standard business greetings (お世話になっております)",
+      "Use standard business greetings (お{世話|せわ}になっております)",
       "Apply Sonkeigo for the client and Kenjougo for yourself",
       "Propose and confirm a follow-up meeting slot politely"
     ],
@@ -93,7 +93,7 @@
       {
         "phrase": "{拝見|はいけん}いたしました",
         "phonetics": "ha-i-ke-n i-ta-shi-ma-shi-ta",
-        "meaningVi": "tôi đã xem (khiêm nhường ngữ của 見る)",
+        "meaningVi": "tôi đã xem (khiêm nhường ngữ của {見|み}る)",
         "example": "お{送|おく}りいただいた{資料|しりょう}を{拝見|はいけん}いたしました。"
       },
       {
@@ -128,9 +128,9 @@
       }
     ],
     "staticHints": [
-      "Phân biệt rạch ròi: hành động của khách hàng dùng Tôn kính ngữ (ご覧になる, いらっしゃる), hành động của mình dùng Khiêm nhường ngữ (拝見する, 伺う).",
-      "Mở đầu lời nhờ vả hoặc điều chỉnh lịch bằng '恐れ入りますが' giúp giảm cảm giác đột ngột.",
-      "Tránh dùng 'わかりますか' với khách — thay bằng 'ご確認いただけますでしょうか'."
+      "Phân biệt rạch ròi: hành động của khách hàng dùng Tôn kính ngữ (ご{覧|らん}になる, いらっしゃる), hành động của mình dùng Khiêm nhường ngữ ({拝見|はいけん}する, {伺|うかが}う).",
+      "Mở đầu lời nhờ vả hoặc điều chỉnh lịch bằng '{恐|おそ}れ{入|い}りますが' giúp giảm cảm giác đột ngột.",
+      "Tránh dùng 'わかりますか' với khách — thay bằng 'ご{確認|かくにん}いただけますでしょうか'."
     ]
   }
 ]
