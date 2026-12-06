@@ -1,11 +1,7 @@
 import type { TrainingMode } from '../storage/types';
-import type { LiveSetupOptions } from './LiveWsClient';
+import type { LiveSetupOptions, TranslationConfig } from './LiveWsClient';
 
-/** Translation configuration extension used by `Live Interpret` (`BR-30`). */
-export interface TranslationConfig {
-  targetLanguageCode: string;
-  echoTargetLanguage: boolean;
-}
+export type { TranslationConfig };
 
 /** Setup options patch produced by a mode strategy for `LiveWsClient`. */
 export type ModeSetupPatch = Partial<LiveSetupOptions> & {
@@ -19,6 +15,7 @@ export interface ModeStrategy {
   readonly allowClientContent: boolean;
   readonly disableAutoVadDefault: boolean;
   buildSetupPatch(opts?: { targetBcp47?: string }): ModeSetupPatch;
+  onTurnComplete?: () => void;
 }
 
 interface ModeRule {

@@ -1,5 +1,5 @@
 import { bytesToBase64, encodePcm16kToWav } from '../audio/wavEncoder';
-import { createAppError, LingoAppError, type LingoErrorCode } from '../errors/AppError';
+import { createAppError, LingoAppError } from '../errors/AppError';
 
 export const MAX_AUDIO_BASE64_BYTES = 5_500_000;
 export const MAX_SINGLE_CLIP_RAW_WAV_BYTES = 4_125_000;
@@ -274,7 +274,12 @@ function pickRecommendedEvalModel(evalModels: string[]): string | null {
 }
 
 function isAbortError(err: unknown): boolean {
-  return err instanceof Error && err.name === 'AbortError';
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    (err as { name?: unknown }).name === 'AbortError'
+  );
 }
 
 function delay(ms: number): Promise<void> {
@@ -519,35 +524,53 @@ export class GeminiRestClient {
     });
 
     const sendAttempt = async (): Promise<Response> => {
-      try {
-        return await this.fetchWithTimeout(
-          url,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': params.apiKey,
-            },
-            body: requestBody,
+      return await this.fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': params.apiKey,
           },
-          timeoutMs,
-        );
+          body: requestBody,
+        },
+        timeoutMs,
+      );
+    };
+
+    let response: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        response = await sendAttempt();
+        if (response.status === 503 && attempt === 0) {
+          await delay(this.retryDelayMs);
+          continue;
+        }
+        break;
       } catch (err) {
-        const code: LingoErrorCode = 'LL-EVAL-506';
-        throw createAppError(code, {
+        const timedOut = isAbortError(err);
+        if (timedOut && attempt === 0) {
+          await delay(this.retryDelayMs);
+          continue;
+        }
+        throw createAppError('LL-EVAL-506', {
           safeContext: {
             operation: 'evaluateJson',
-            reason: isAbortError(err) ? 'timeout' : 'network_error',
+            reason: timedOut ? 'timeout' : 'network_error',
             timeoutMs,
           },
         });
       }
-    };
+    }
 
-    let response = await sendAttempt();
-    if (response.status === 503) {
-      await delay(this.retryDelayMs);
-      response = await sendAttempt();
+    if (!response) {
+      throw createAppError('LL-EVAL-506', {
+        safeContext: {
+          operation: 'evaluateJson',
+          reason: 'timeout',
+          timeoutMs,
+        },
+      });
     }
 
     if (!response.ok) {

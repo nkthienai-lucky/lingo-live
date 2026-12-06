@@ -25,6 +25,7 @@ interface WorkletPcmMessage {
   type?: string;
   pcmBuffer?: ArrayBuffer;
   rmsEnergy?: number;
+  isTailFlush?: boolean;
 }
 
 type AudioContextConstructor = typeof AudioContext;
@@ -189,6 +190,18 @@ export class WebAudioEngine implements AudioEngineAdapter {
       return;
     }
 
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        this.emitError(createAppError('LL-AUD-304'));
+      }
+      if (captureGen !== this.captureGeneration) {
+        stopStreamTracks(stream);
+        return;
+      }
+    }
+
     this.mediaStream = stream;
 
     try {
@@ -231,11 +244,30 @@ export class WebAudioEngine implements AudioEngineAdapter {
       const WorkletNodeCtor = window.AudioWorkletNode;
       const sourceNode = ctx.createMediaStreamSource(stream);
       this.sourceNode = sourceNode;
-      const workletNode = new WorkletNodeCtor(ctx, WORKLET_PROCESSOR_NAME, {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        channelCount: 1,
-      });
+      let workletNode: AudioWorkletNode;
+      try {
+        workletNode = new WorkletNodeCtor(ctx, WORKLET_PROCESSOR_NAME, {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          channelCount: 1,
+          channelCountMode: 'explicit',
+        });
+      } catch (nodeErr) {
+        const isUnsupportedMode =
+          typeof nodeErr === 'object' &&
+          nodeErr !== null &&
+          'name' in nodeErr &&
+          ((nodeErr as { name?: unknown }).name === 'NotSupportedError' ||
+            (nodeErr as { name?: unknown }).name === 'TypeError');
+        if (!isUnsupportedMode) {
+          throw nodeErr;
+        }
+        workletNode = new WorkletNodeCtor(ctx, WORKLET_PROCESSOR_NAME, {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          channelCount: 1,
+        });
+      }
 
       this.workletNode = workletNode;
       this.capturing = true;
@@ -251,10 +283,10 @@ export class WebAudioEngine implements AudioEngineAdapter {
 
       workletNode.port.postMessage({ type: 'SET_MIC_GATE', open: this.micGateOpen });
       workletNode.port.onmessage = (event: MessageEvent<WorkletPcmMessage>) => {
-        if (!this.capturing || !this.micGateOpen) {
+        const payload = event.data;
+        if (!this.capturing || (!this.micGateOpen && !payload?.isTailFlush)) {
           return;
         }
-        const payload = event.data;
         if (payload?.type !== 'PCM_CHUNK' || !(payload.pcmBuffer instanceof ArrayBuffer)) {
           return;
         }
@@ -267,6 +299,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
       for (const track of stream.getAudioTracks()) {
         track.onended = () => {
           if (this.capturing) {
+            this.teardownCaptureNodes();
             this.emitInterruption('began');
             this.emitError(createAppError('LL-AUD-306'));
           }
@@ -398,7 +431,21 @@ export class WebAudioEngine implements AudioEngineAdapter {
       }
     };
 
-    source.start(startTime);
+    try {
+      source.start(startTime);
+    } catch {
+      this.activeSources.delete(source);
+      source.onended = null;
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect error on failed source node
+      }
+      if (this.activeSources.size === 0) {
+        this.nextPlayTime = 0;
+      }
+      this.emitError(createAppError('LL-AUD-304'));
+    }
   }
 
   flushPlayback(): void {

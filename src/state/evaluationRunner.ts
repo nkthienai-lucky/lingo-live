@@ -82,6 +82,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
 
   let evaluation: EvaluationResult;
   let evaluationMode: SessionRecord['evaluationMode'];
+  let evaluationNotice: 'multimodal_audio' | 'text_only_success' | 'text_fallback';
   let maxRawScore: number | undefined;
   let evalError: LingoAppError | null = null;
 
@@ -124,12 +125,14 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     evaluation = scored.evaluation;
     maxRawScore = scored.maxRawScore;
     evaluationMode = clips.length > 0 ? 'multimodal_audio' : 'text_fallback';
+    evaluationNotice = clips.length > 0 ? 'multimodal_audio' : 'text_only_success';
   } catch (err) {
     if (isStale()) {
       return;
     }
     evalError = toSessionAppError(err, 'LL-EVAL-506');
     evaluationMode = 'text_fallback';
+    evaluationNotice = 'text_fallback';
     evaluation = buildTextFallbackEvaluation({
       language: baseSession.language,
       track: baseSession.track,
@@ -183,7 +186,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     if (isStale()) {
       return;
     }
-    evalError = evalError ?? toSessionAppError(err, 'LL-EVAL-506');
+    evalError = evalError ?? toSessionAppError(err, 'LL-DB-603');
   }
 
   if (isStale()) {
@@ -198,6 +201,8 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     {
       activeSessionRecord: finalSession,
       error: evalError,
+      evaluatingOrigin: null,
+      evaluationNotice,
     },
     evalError
       ? {

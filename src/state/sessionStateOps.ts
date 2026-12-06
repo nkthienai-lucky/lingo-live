@@ -23,11 +23,13 @@ export function clearTimer(id: ReturnType<typeof setTimeout> | null): null {
   return null;
 }
 
-/** Clears all session-scoped timers (nudge, VAD silence, playback drain, exam countdown). */
+/** Clears all session-scoped timers (nudge, VAD silence, playback drain, reconnect, reading watchdog, exam countdown). */
 export function clearAllTimers(rt: SessionRuntime): void {
   rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
   rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
   rt.drainTimer = clearTimer(rt.drainTimer);
+  rt.reconnectTimer = clearTimer(rt.reconnectTimer);
+  rt.readingWatchdogTimer = clearTimer(rt.readingWatchdogTimer);
   if (rt.examTimer !== null) {
     clearInterval(rt.examTimer);
     rt.examTimer = null;
@@ -149,6 +151,7 @@ export function ensureActiveUserTurn(get: StoreGet, rt: SessionRuntime): ActiveU
   if (rt.activeUserTurn) {
     return rt.activeUserTurn;
   }
+  rt.pendingTranscriptUserTurnId = null;
   const state = get();
   rt.turnSeq += 1;
   const currentQ = state.examState && state.examState.questions[state.examState.questionIndex];
@@ -205,9 +208,12 @@ export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRunt
   const hasAudioClip = Boolean(completedWav && completedWav.pcm.length > 0);
 
   if (!hasAudioClip && trimmedText.length === 0) {
+    rt.pendingTranscriptUserTurnId = null;
     deps.set(() => ({ interimUserText: '' }));
     return;
   }
+
+  rt.pendingTranscriptUserTurnId = trimmedText.length === 0 ? turnId : null;
 
   const now = rt.nowFn();
   const durationSec = completedWav
