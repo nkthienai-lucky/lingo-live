@@ -1,6 +1,6 @@
 /* global console */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
@@ -27,6 +27,8 @@ const PUBLIC_DIR = resolve(REPO_ROOT, 'public');
 const PACKS_DIR = resolve(PUBLIC_DIR, 'packs');
 const MANIFEST_PATH = resolve(PACKS_DIR, 'manifest.json');
 
+const EXPECTED_SCENARIO_PACK_COUNT = 12;
+const EXPECTED_EXAM_PACK_COUNT = 7;
 const MAX_WEBP_BYTES = 51_200;
 const MAX_TOTAL_IMAGE_BYTES = 307_200;
 const MAX_WEBP_WIDTH_PX = 720;
@@ -143,6 +145,22 @@ function resolvePackPath(packRelativeOrUrlPath) {
   return resolved;
 }
 
+function walkFilesRecursive(dir) {
+  if (!existsSync(dir)) {
+    return [];
+  }
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...walkFilesRecursive(full));
+    } else if (entry.isFile()) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
 function readJsonFile(filePath) {
   if (!existsSync(filePath)) {
     throw new Error(`Missing JSON file: ${relative(REPO_ROOT, filePath)}`);
@@ -152,6 +170,127 @@ function readJsonFile(filePath) {
 
 function countWords(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Mirrors `parseJaRuby()` in `src/core/languages/JaRubyParser.ts` so Node ESM
+ * pack validation detects every `LL-CNT-705` malformed `{kanji|kana}` issue cleanly.
+ */
+function parseJaRubyForValidation(input) {
+  const warnings = [];
+  const strippedParts = [];
+  let textStart = 0;
+  let i = 0;
+
+  while (i < input.length) {
+    const ch = input[i];
+    if (ch === '}') {
+      strippedParts.push(input.slice(textStart, i + 1));
+      warnings.push({ reason: 'stray_close_brace', index: i });
+      i += 1;
+      textStart = i;
+      continue;
+    }
+    if (ch !== '{') {
+      i += 1;
+      continue;
+    }
+
+    strippedParts.push(input.slice(textStart, i));
+    let depth = 1;
+    let sawNested = false;
+    let closeIndex = -1;
+    for (let j = i + 1; j < input.length; j += 1) {
+      if (input[j] === '{') {
+        depth += 1;
+        sawNested = true;
+      } else if (input[j] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          closeIndex = j;
+          break;
+        }
+      }
+    }
+
+    if (closeIndex === -1) {
+      warnings.push({ reason: 'unclosed_brace', index: i });
+      strippedParts.push(input.slice(i));
+      textStart = input.length;
+      break;
+    }
+
+    const rawToken = input.slice(i, closeIndex + 1);
+    if (sawNested) {
+      warnings.push({ reason: 'nested_brace', index: i });
+      strippedParts.push(rawToken);
+    } else {
+      const parts = input.slice(i + 1, closeIndex).split('|');
+      if (parts.length < 2) {
+        warnings.push({ reason: 'missing_pipe', index: i });
+        strippedParts.push(rawToken);
+      } else if (parts.length > 2) {
+        warnings.push({ reason: 'extra_pipe', index: i });
+        strippedParts.push(rawToken);
+      } else if (parts[0].trim().length === 0 || parts[1].trim().length === 0) {
+        warnings.push({ reason: 'empty_part', index: i });
+        strippedParts.push(rawToken);
+      } else {
+        strippedParts.push(parts[0]);
+      }
+    }
+
+    i = closeIndex + 1;
+    textStart = i;
+  }
+
+  if (textStart < input.length) {
+    strippedParts.push(input.slice(textStart));
+  }
+
+  return { stripped: strippedParts.join(''), warnings };
+}
+
+function assertValidJaRubyText(text, contextLabel) {
+  const { warnings } = parseJaRubyForValidation(text);
+  if (warnings.length > 0) {
+    const first = warnings[0];
+    throw new Error(
+      `[LL-CNT-705] Malformed {kanji|kana} syntax in ${contextLabel} (${first.reason} at ${first.index}): "${text}"`,
+    );
+  }
+}
+
+function assertValidJaScenarioRuby(scenario) {
+  assertValidJaRubyText(scenario.openingPrompt, `${scenario.id}.openingPrompt`);
+  for (const [idx, item] of scenario.warmupPhrases.entries()) {
+    assertValidJaRubyText(item.phrase, `${scenario.id}.warmupPhrases[${idx}].phrase`);
+    assertValidJaRubyText(item.example, `${scenario.id}.warmupPhrases[${idx}].example`);
+  }
+  for (const [idx, tpl] of scenario.templates.entries()) {
+    assertValidJaRubyText(tpl.pattern, `${scenario.id}.templates[${idx}].pattern`);
+  }
+}
+
+function assertValidJaExamRuby(exam) {
+  for (const q of exam.questions) {
+    assertValidJaRubyText(q.promptText, `${exam.id}.Q${q.qNum}.promptText`);
+    for (const bullet of q.cueCardBullets ?? []) {
+      assertValidJaRubyText(bullet, `${exam.id}.Q${q.qNum}.cueCardBullet`);
+    }
+    if (q.infoCard) {
+      assertValidJaRubyText(q.infoCard.title, `${exam.id}.Q${q.qNum}.infoCard.title`);
+      if (q.infoCard.subtitle) {
+        assertValidJaRubyText(q.infoCard.subtitle, `${exam.id}.Q${q.qNum}.infoCard.subtitle`);
+      }
+      for (const row of q.infoCard.rows) {
+        assertValidJaRubyText(row.label, `${exam.id}.Q${q.qNum}.infoCard.row.label`);
+        if (row.note) {
+          assertValidJaRubyText(row.note, `${exam.id}.Q${q.qNum}.infoCard.row.note`);
+        }
+      }
+    }
+  }
 }
 
 function parseWebpDimensions(bytes, fileLabel) {
@@ -206,9 +345,16 @@ function validateM4aFile(filePath) {
     throw new Error(`Missing M4A asset: ${relative(REPO_ROOT, filePath)}`);
   }
   const label = relative(REPO_ROOT, filePath);
+  if (!filePath.toLowerCase().endsWith('.m4a')) {
+    throw new Error(`Audio asset must use iOS-safe .m4a format: ${label}`);
+  }
   const size = statSync(filePath).size;
   if (size <= 0 || size > MAX_M4A_BYTES) {
     throw new Error(`M4A size ${size} B exceeds ${MAX_M4A_BYTES} B limit: ${label}`);
+  }
+  const bytes = readFileSync(filePath);
+  if (bytes.length < 12 || bytes.subarray(4, 8).toString('ascii') !== 'ftyp') {
+    throw new Error(`Invalid MP4/M4A ftyp header in ${label}`);
   }
   return size;
 }
@@ -233,23 +379,68 @@ function validateScenarioDensity(scenario, fileLabel) {
       if (countWords(item.example) > 18) {
         throw new Error(`Scenario ${scenario.id} example exceeds 18 words: "${item.example}"`);
       }
-    } else if (Array.from(item.example).length > 28) {
-      throw new Error(`Scenario ${scenario.id} example exceeds 28 chars: "${item.example}"`);
+    } else {
+      const plain =
+        scenario.language === 'ja' ? parseJaRubyForValidation(item.example).stripped : item.example;
+      if (Array.from(plain).length > 28) {
+        throw new Error(`Scenario ${scenario.id} example exceeds 28 chars: "${item.example}"`);
+      }
+    }
+  }
+}
+
+function validatePackTreeHygiene(referencedScenarioFiles, referencedExamFiles) {
+  const allPackFiles = walkFilesRecursive(PACKS_DIR);
+  for (const filePath of allPackFiles) {
+    const lower = filePath.toLowerCase();
+    if (lower.endsWith('.ogg') || lower.endsWith('.opus')) {
+      throw new Error(
+        `Forbidden Ogg/Opus audio file under public/packs/: ${relative(REPO_ROOT, filePath)}`,
+      );
+    }
+    if (lower.endsWith('.m4a')) {
+      validateM4aFile(filePath);
+    }
+  }
+
+  for (const filePath of walkFilesRecursive(resolve(PACKS_DIR, 'scenarios'))) {
+    if (filePath.endsWith('.json') && !referencedScenarioFiles.has(filePath)) {
+      throw new Error(`Unindexed scenario pack file: ${relative(REPO_ROOT, filePath)}`);
+    }
+  }
+  for (const filePath of walkFilesRecursive(resolve(PACKS_DIR, 'exams'))) {
+    if (filePath.endsWith('.json') && !referencedExamFiles.has(filePath)) {
+      throw new Error(`Unindexed exam pack file: ${relative(REPO_ROOT, filePath)}`);
     }
   }
 }
 
 function validateAllPacks() {
   const manifest = PackManifestSchema.parse(readJsonFile(MANIFEST_PATH));
+  if (manifest.scenarios.length !== EXPECTED_SCENARIO_PACK_COUNT) {
+    throw new Error(
+      `Manifest scenarios length must be ${EXPECTED_SCENARIO_PACK_COUNT}, got ${manifest.scenarios.length}`,
+    );
+  }
+  if (manifest.exams.length !== EXPECTED_EXAM_PACK_COUNT) {
+    throw new Error(
+      `Manifest exams length must be ${EXPECTED_EXAM_PACK_COUNT}, got ${manifest.exams.length}`,
+    );
+  }
+
   const seenScenarioIds = new Set();
   const seenExamIds = new Set();
+  const referencedScenarioFiles = new Set();
+  const referencedExamFiles = new Set();
   const referencedImages = new Set();
+  const referencedAudio = new Set();
 
   let scenarioCount = 0;
   for (const entry of manifest.scenarios) {
     const filePath = resolvePackPath(entry.path);
+    referencedScenarioFiles.add(filePath);
     const label = relative(REPO_ROOT, filePath);
-    const items = z.array(ScenarioPackSchema).min(1).parse(readJsonFile(filePath));
+    const items = z.array(ScenarioPackSchema).min(2).parse(readJsonFile(filePath));
 
     if (entry.count !== undefined && items.length !== entry.count) {
       throw new Error(
@@ -268,6 +459,9 @@ function validateAllPacks() {
       }
       seenScenarioIds.add(scenario.id);
       validateScenarioDensity(scenario, label);
+      if (scenario.language === 'ja') {
+        assertValidJaScenarioRuby(scenario);
+      }
       scenarioCount += 1;
     }
   }
@@ -280,6 +474,7 @@ function validateAllPacks() {
     seenExamIds.add(entry.id);
 
     const filePath = resolvePackPath(entry.path);
+    referencedExamFiles.add(filePath);
     const exam = ExamPackSchema.parse(readJsonFile(filePath));
     if (
       exam.id !== entry.id ||
@@ -287,6 +482,9 @@ function validateAllPacks() {
       exam.language !== entry.language
     ) {
       throw new Error(`Exam ${exam.id} metadata mismatches manifest entry ${entry.id}`);
+    }
+    if (exam.language === 'ja') {
+      assertValidJaExamRuby(exam);
     }
 
     const seenQNums = new Set();
@@ -296,6 +494,11 @@ function validateAllPacks() {
       }
       seenQNums.add(question.qNum);
 
+      if (question.promptSource === 'static_audio' && !question.audioAssetPath) {
+        throw new Error(
+          `Exam ${exam.id} Q${question.qNum} uses promptSource=static_audio without audioAssetPath`,
+        );
+      }
       if (question.imageAssetPath) {
         const imagePath = resolvePackPath(question.imageAssetPath);
         validateWebpFile(imagePath);
@@ -304,19 +507,38 @@ function validateAllPacks() {
       if (question.audioAssetPath) {
         const audioPath = resolvePackPath(question.audioAssetPath);
         validateM4aFile(audioPath);
+        referencedAudio.add(audioPath);
       }
       examQuestionCount += 1;
     }
   }
 
+  validatePackTreeHygiene(referencedScenarioFiles, referencedExamFiles);
+
   let totalStarterImageBytes = 0;
   const imagesDir = resolve(PACKS_DIR, 'images');
   if (existsSync(imagesDir)) {
-    for (const name of readdirSync(imagesDir)) {
-      if (!name.endsWith('.webp')) {
-        throw new Error(`Unsupported non-webp file in public/packs/images/: ${name}`);
+    for (const filePath of walkFilesRecursive(imagesDir)) {
+      if (!filePath.endsWith('.webp')) {
+        throw new Error(
+          `Unsupported non-webp file in public/packs/images/: ${relative(REPO_ROOT, filePath)}`,
+        );
       }
-      totalStarterImageBytes += validateWebpFile(resolve(imagesDir, name));
+      if (!referencedImages.has(filePath)) {
+        throw new Error(`Unreferenced image asset: ${relative(REPO_ROOT, filePath)}`);
+      }
+      totalStarterImageBytes += validateWebpFile(filePath);
+    }
+  }
+
+  let totalAudioBytes = 0;
+  const audioDir = resolve(PACKS_DIR, 'audio');
+  if (existsSync(audioDir)) {
+    for (const filePath of walkFilesRecursive(audioDir)) {
+      if (!referencedAudio.has(filePath)) {
+        throw new Error(`Unreferenced audio asset: ${relative(REPO_ROOT, filePath)}`);
+      }
+      totalAudioBytes += validateM4aFile(filePath);
     }
   }
 
@@ -327,7 +549,7 @@ function validateAllPacks() {
   }
 
   console.log(
-    `[validate-packs] OK: ${manifest.scenarios.length} scenario packs (${scenarioCount} scenarios), ${manifest.exams.length} exam packs (${examQuestionCount} questions), ${referencedImages.size} referenced WebP images (${totalStarterImageBytes} B total).`,
+    `[validate-packs] OK: ${manifest.scenarios.length} scenario packs (${scenarioCount} scenarios), ${manifest.exams.length} exam packs (${examQuestionCount} questions), ${referencedImages.size} WebP images (${totalStarterImageBytes} B total), ${referencedAudio.size} M4A clips (${totalAudioBytes} B total).`,
   );
 }
 

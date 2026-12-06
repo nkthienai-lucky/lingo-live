@@ -1,0 +1,141 @@
+[
+  {
+    "id": "ko-everyday-cafe-order",
+    "language": "ko",
+    "track": "everyday",
+    "minBand": "TOPIK 2",
+    "maxBand": "TOPIK 4",
+    "titleVi": "Gọi đồ uống tại quán cà phê & hỏi đường tàu điện ngầm",
+    "aiPersona": "Friendly cafe barista in Hongdae helping with drink options and nearby subway directions",
+    "openingPrompt": "어서 오세요! 주문하시겠어요? 드시고 가세요, 아니면 가지고 가세요?",
+    "objectiveChecklist": [
+      "Order a hot or iced drink with size or sweetness preference",
+      "Specify dine-in vs takeout clearly",
+      "Ask for directions to the nearest subway exit"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "아이스 아메리카노",
+        "phonetics": "a-i-seu a-me-ri-ka-no",
+        "meaningVi": "cà phê Americano đá",
+        "example": "아이스 아메리카노 한 잔 주세요."
+      },
+      {
+        "phrase": "덜 달게",
+        "phonetics": "deol dal-ge",
+        "meaningVi": "ít ngọt hơn",
+        "example": "시럽은 빼고 덜 달게 해 주세요."
+      },
+      {
+        "phrase": "포장해 주세요",
+        "phonetics": "po-jang-hae ju-se-yo",
+        "meaningVi": "làm ơn gói mang đi giúp tôi",
+        "example": "여기서 안 먹고 포장해 주세요."
+      },
+      {
+        "phrase": "카드 결제",
+        "phonetics": "ka-deu gyeol-je",
+        "meaningVi": "thanh toán bằng thẻ",
+        "example": "카드 결제로 부탁드립니다."
+      },
+      {
+        "phrase": "지하철역",
+        "phonetics": "ji-ha-cheol-lyeok",
+        "meaningVi": "ga tàu điện ngầm",
+        "example": "가장 가까운 지하철역이 어디예요?"
+      },
+      {
+        "phrase": "몇 번 출구",
+        "phonetics": "myeot beon chul-gu",
+        "meaningVi": "cửa ra số mấy",
+        "example": "홍대입구역 몇 번 출구로 나가요?"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "[아이스 라떼 / 녹차] 한 잔에 [얼음 적게 / 덜 달게] 해 주세요.",
+        "phonetics": "[...] han ja-ne [...] hae ju-se-yo.",
+        "hintVi": "Gọi món và dặn dò lượng đá hoặc độ ngọt"
+      },
+      {
+        "pattern": "여기서 먹고 갈게요. 혹시 [영수증] 주실 수 있어요?",
+        "phonetics": "yeo-gi-seo meok-go gal-ge-yo. hok-si [...] ju-sil su i-sseo-yo?",
+        "hintVi": "Báo uống tại quán và xin thêm hóa đơn / đồ dùng"
+      },
+      {
+        "pattern": "저기요, [2호선] 타려면 몇 번 출구로 가야 돼요?",
+        "phonetics": "jeo-gi-yo, [...] ta-ryeo-myeon myeot beon chul-gu-ro ga-ya dwae-yo?",
+        "hintVi": "Hỏi tuyến tàu điện ngầm và số cửa ra gần nhất"
+      }
+    ],
+    "staticHints": [
+      "Nhân viên quán Hàn luôn hỏi '드시고 가세요?' (uống tại quán?) hay '가지고 가세요?' (mang đi?).",
+      "Chú ý phát âm rõ tiểu từ '-에서' (tại địa điểm làm gì) và '-으로' (hướng về đâu).",
+      "Nếu quên từ, dùng '이거' (cái này) kèm mô tả ngắn rồi bấm Hint xem từ vựng."
+    ]
+  },
+  {
+    "id": "ko-everyday-weekend-plans",
+    "language": "ko",
+    "track": "everyday",
+    "minBand": "TOPIK 2",
+    "maxBand": "TOPIK 4",
+    "titleVi": "Kể chuyện cuối tuần & từ chối lời mời khéo léo",
+    "aiPersona": "Warm Korean friend chatting over coffee about weekend plans and inviting you to an event",
+    "openingPrompt": "주말 잘 보냈어요? 이번 토요일에 전시회 보러 갈 건데 같이 갈래요?",
+    "objectiveChecklist": [
+      "Share one activity you did last weekend",
+      "Politely decline an invitation with a natural reason",
+      "Suggest an alternative day next week"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "전시회",
+        "phonetics": "jeon-si-hoe",
+        "meaningVi": "triển lãm",
+        "example": "주말에 친구와 전시회에 갔어요."
+      },
+      {
+        "phrase": "선약이 있어요",
+        "phonetics": "seo-nya-gi i-sseo-yo",
+        "meaningVi": "tôi có hẹn trước rồi",
+        "example": "죄송하지만 토요일에 선약이 있어요."
+      },
+      {
+        "phrase": "아쉽지만",
+        "phonetics": "a-swip-ji-man",
+        "meaningVi": "tiếc quá nhưng mà...",
+        "example": "정말 아쉽지만 이번에는 어려워요."
+      },
+      {
+        "phrase": "다음 기회에",
+        "phonetics": "da-eum gi-hoe-e",
+        "meaningVi": "để dịp sau nhé",
+        "example": "다음 기회에 꼭 같이 가요!"
+      },
+      {
+        "phrase": "시간이 괜찮아요",
+        "phonetics": "si-ga-ni gwaen-cha-na-yo",
+        "meaningVi": "thời gian ổn / rảnh lúc đó",
+        "example": "다음 주 일요일은 시간이 괜찮아요."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "지난 주말에는 [집에서 쉬거나 / 영화를 봤어요].",
+        "phonetics": "ji-nan ju-ma-re-neun [...].",
+        "hintVi": "Kể lại hoạt động cuối tuần vừa rồi"
+      },
+      {
+        "pattern": "가고 싶은데 그날은 [가족 모임]이 있어서 조금 어려울 것 같아요.",
+        "phonetics": "ga-go si-peun-de geu-na-reun [...]i i-sseo-seo jo-geum eo-ryeo-ul geot ga-ta-yo.",
+        "hintVi": "Từ chối khéo léo bằng cấu trúc '-(으)ㄹ 것 같아요'"
+      }
+    ],
+    "staticHints": [
+      "Trong văn hóa Hàn, ít khi nói thẳng '싫어요/안 돼요' — hãy dùng '조금 어려울 것 같아요' (chắc hơi khó một chút).",
+      "Luôn đề xuất lịch thay thế ('다음 주에...') để giữ thiện chí sau khi từ chối.",
+      "Dùng đuôi lịch sự '-아요/-어요' cho bạn bè xã giao, tránh chuyển sang 반말 nếu chưa thân."
+    ]
+  }
+]

@@ -1,0 +1,136 @@
+[
+  {
+    "id": "ja-workplace-hourensou",
+    "language": "ja",
+    "track": "workplace",
+    "minBand": "N3",
+    "maxBand": "N1",
+    "titleVi": "Báo cáo tiến độ công việc theo nguyên tắc 報連相 (N3–N1)",
+    "aiPersona": "Attentive Japanese Engineering Manager checking sprint progress and risks during morning sync",
+    "openingPrompt": "おはようございます。{今週|こんしゅう}のタスクの{進捗|しんちょく}はどうですか？{課題|かだい}があれば{共有|きょうゆう}してください。",
+    "objectiveChecklist": [
+      "Report progress starting with the conclusion (結論ファースト)",
+      "Escalate a schedule risk early using 報連相",
+      "Confirm next action items in polite Desu/Masu or Keigo"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "{進捗|しんちょく}{状況|じょうきょう}",
+        "phonetics": "shi-n-cho-ku jo-u-kyo-u",
+        "meaningVi": "tình hình tiến độ công việc",
+        "example": "{進捗|しんちょく}{状況|じょうきょう}をご{報告|ほうこく}いたします。"
+      },
+      {
+        "phrase": "{確認|かくにん}いたします",
+        "phonetics": "ka-ku-ni-n i-ta-shi-ma-su",
+        "meaningVi": "tôi sẽ kiểm tra / xác nhận ngay (khiêm nhường ngữ)",
+        "example": "{詳細|しょうさい}を{確認|かくにん}いたします。"
+      },
+      {
+        "phrase": "{見込|みこ}み",
+        "phonetics": "mi-ko-mi",
+        "meaningVi": "dự kiến / khả năng hoàn thành",
+        "example": "{金曜日|きんようび}までに{完了|かんりょう}する{見込|みこ}みです。"
+      },
+      {
+        "phrase": "{相談|そうだん}させていただきたい",
+        "phonetics": "so-u-da-n sa-se-te i-ta-da-ki-ta-i",
+        "meaningVi": "xin phép được trao đổi / xin ý kiến",
+        "example": "スケジュールについてご{相談|そうだん}があります。"
+      },
+      {
+        "phrase": "{手配|てはい}",
+        "phonetics": "te-ha-i",
+        "meaningVi": "thu xếp / chuẩn bị tài nguyên",
+        "example": "テスト{環境|かんきょう}を{手配|てはい}しました。"
+      },
+      {
+        "phrase": "{念|ねん}のため",
+        "phonetics": "ne-n no ta-me",
+        "meaningVi": "để cho chắc chắn",
+        "example": "{念|ねん}のため{再|さい}テストを{行|おこな}います。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "{結論|けつろん}から{申|もう}しますと、[A{機能|きのう}]は{予定通|よていどお}り{進|すす}んでおります。",
+        "phonetics": "Ketsuron kara moushimasu to, [...] wa yotei doori susunde orimasu.",
+        "hintVi": "Báo cáo đi thẳng từ kết luận theo văn phong công sở Nhật"
+      },
+      {
+        "pattern": "{一点|いってん}ご{相談|そうだん}がございます。[Vấn đề]のため、{納期|のうき}を{調整|ちょうせい}できますか？",
+        "phonetics": "Itten gosoudan ga gozaimasu. [...] no tame, nouki wo chousei dekimasu ka?",
+        "hintVi": "Nêu một điểm cần xin ý kiến sếp sớm để tránh trễ hạn"
+      }
+    ],
+    "staticHints": [
+      "Công sở Nhật rất coi trọng '結論ファースト' (nêu kết luận trước, lý do sau).",
+      "Tránh dùng thể ngắn (Plain/Tameguchi) với quản lý; tối thiểu dùng です・ます và kèm いたします・おります.",
+      "Đừng chỉ báo 'không kịp'; luôn kèm theo phương án xử lý hoặc mốc thời gian cụ thể."
+    ]
+  },
+  {
+    "id": "ja-workplace-keigo-client",
+    "language": "ja",
+    "track": "workplace",
+    "minBand": "N2",
+    "maxBand": "N1",
+    "titleVi": "Tiếp khách hàng & điều chỉnh lịch họp bằng Kính ngữ Keigo (N2–N1)",
+    "aiPersona": "Formal Japanese enterprise client expecting proper Sonkeigo and Kenjougo business etiquette",
+    "openingPrompt": "お{世話|せわ}になっております。{株式会社|かぶしきがいしゃ}{桜|さくら}の{佐藤|さとう}と{申|もう}します。{本日|ほんじつ}はお{時間|じかん}をいただきありがとうございます。",
+    "objectiveChecklist": [
+      "Use standard business greetings (お世話になっております)",
+      "Apply Sonkeigo for the client and Kenjougo for yourself",
+      "Propose and confirm a follow-up meeting slot politely"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "お{世話|せわ}になっております",
+        "phonetics": "o-se-wa ni na-t-te o-ri-ma-su",
+        "meaningVi": "cảm ơn quý công ty đã luôn hỗ trợ",
+        "example": "いつもお{世話|せわ}になっております。"
+      },
+      {
+        "phrase": "{拝見|はいけん}いたしました",
+        "phonetics": "ha-i-ke-n i-ta-shi-ma-shi-ta",
+        "meaningVi": "tôi đã xem (khiêm nhường ngữ của 見る)",
+        "example": "お{送|おく}りいただいた{資料|しりょう}を{拝見|はいけん}いたしました。"
+      },
+      {
+        "phrase": "ご{確認|かくにん}いただけますか",
+        "phonetics": "go-ka-ku-ni-n i-ta-da-ke-ma-su-ka",
+        "meaningVi": "quý khách vui lòng xác nhận giúp được không",
+        "example": "{日程|にってい}をご{確認|かくにん}いただけますでしょうか？"
+      },
+      {
+        "phrase": "{伺|うかが}います",
+        "phonetics": "u-ka-ga-i-ma-su",
+        "meaningVi": "tôi xin phép đến thăm / xin hỏi (khiêm nhường ngữ)",
+        "example": "{来週|らいしゅう}の{火曜日|かようび}にお{伺|うかが}いします。"
+      },
+      {
+        "phrase": "{恐|おそ}れ{入|い}りますが",
+        "phonetics": "o-so-re-i-ri-ma-su-ga",
+        "meaningVi": "thật thất lễ nhưng mà... (mở đầu lời nhờ vả/từ chối)",
+        "example": "{恐|おそ}れ{入|い}りますが、{別日|べつじつ}でもよろしいですか？"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "いつもお{世話|せわ}になっております。[Công ty]の[Tên]と{申|もう}します。",
+        "phonetics": "Itsumo osewa ni natte orimasu. [...] no [...] to moushimasu.",
+        "hintVi": "Câu chào mở đầu chuẩn mực với đối tác doanh nghiệp"
+      },
+      {
+        "pattern": "{恐|おそ}れ{入|い}りますが、[Ngày]の[Giờ]ではご{都合|つごう}いかがでしょうか？",
+        "phonetics": "Osoreirimasu ga, [...] no [...] de wa gotsugou ikaga deshou ka?",
+        "hintVi": "Đề xuất lại lịch hẹn thật nhã nhặn với khách hàng"
+      }
+    ],
+    "staticHints": [
+      "Phân biệt rạch ròi: hành động của khách hàng dùng Tôn kính ngữ (ご覧になる, いらっしゃる), hành động của mình dùng Khiêm nhường ngữ (拝見する, 伺う).",
+      "Mở đầu lời nhờ vả hoặc điều chỉnh lịch bằng '恐れ入りますが' giúp giảm cảm giác đột ngột.",
+      "Tránh dùng 'わかりますか' với khách — thay bằng 'ご確認いただけますでしょうか'."
+    ]
+  }
+]

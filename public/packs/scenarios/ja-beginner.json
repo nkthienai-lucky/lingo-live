@@ -1,0 +1,141 @@
+[
+  {
+    "id": "ja-beginner-mora-bootcamp",
+    "language": "ja",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "N5",
+    "titleVi": "Mora Bootcamp: Trường âm, âm ngắt (っ) & âm mũi (ん)",
+    "aiPersona": "Patient Japanese pronunciation coach speaking slowly with clear mora timing for A0-N5 learners",
+    "openingPrompt": "こんにちは！{今日|きょう}は{長音|ちょうおん}と「っ」を{練習|れんしゅう}しましょう。「おじいさん」と{言|い}ってみてください。",
+    "objectiveChecklist": [
+      "Hold long vowels for a full two-mora beat",
+      "Pause cleanly on small tsu (っ) consonant stops",
+      "Keep particle は (wa) and です polite endings clear"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "{お兄|おにい}さん",
+        "phonetics": "o-ni-i-san (4 mora)",
+        "meaningVi": "anh trai (trường âm ii kéo dài 2 nhịp)",
+        "example": "{お兄|おにい}さんは{学生|がくせい}です。"
+      },
+      {
+        "phrase": "{切手|きって}",
+        "phonetics": "ki-t-te (3 mora)",
+        "meaningVi": "tem thư (âm ngắt っ dừng 1 nhịp trước 'te')",
+        "example": "{郵便局|ゆうびんきょく}で{切手|きって}を{買|か}います。"
+      },
+      {
+        "phrase": "{コーヒー|こーひー}",
+        "phonetics": "ko-o-hi-i (4 mora)",
+        "meaningVi": "cà phê (kéo dài đủ 2 trường âm)",
+        "example": "{毎朝|まいあさ}{コーヒー|こーひー}を{飲|の}みます。"
+      },
+      {
+        "phrase": "{日本|にほん}",
+        "phonetics": "ni-ho-n (3 mora)",
+        "meaningVi": "Nhật Bản (âm mũi ん chiếm 1 nhịp trọn vẹn)",
+        "example": "{来年|らいねん}{日本|にほん}へ{行|い}きます。"
+      },
+      {
+        "phrase": "もう{一度|いちど}",
+        "phonetics": "mo-u i-chi-do",
+        "meaningVi": "một lần nữa",
+        "example": "もう{一度|いちど}ゆっくりお{願|ねが}いします。"
+      },
+      {
+        "phrase": "{ありがとう|ありがとう}",
+        "phonetics": "a-ri-ga-to-u (5 mora)",
+        "meaningVi": "cảm ơn",
+        "example": "{教|おし}えてくれてありがとうございます。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "{私|わたし}は[コーヒー / お{茶|ちゃ}]を{飲|の}みます。",
+        "phonetics": "Watashi wa [...] wo nomimasu.",
+        "hintVi": "Luyện trường âm và trợ từ を (o) + đuôi ます"
+      },
+      {
+        "pattern": "[駅|えき]で[{切符|きっぷ} / {切手|きって}]を{買|か}いました。",
+        "phonetics": "Eki de [...] wo kaimashita.",
+        "hintVi": "Luyện âm ngắt っ (kippu / kitte) dứt khoát"
+      },
+      {
+        "pattern": "すみません、もう{一度|いちど}{言|い}ってください。",
+        "phonetics": "Sumimasen, mou ichido itte kudasai.",
+        "hintVi": "Xin nhắc lại chậm rãi khi nghe chưa kịp"
+      }
+    ],
+    "staticHints": [
+      "Mỗi ký tự Kana, trường âm (ー), âm ngắt (っ) và ん đều dài đúng 1 nhịp đều nhau.",
+      "Đừng rút ngắn 'おじいさん' (ông) thành 'おじさん' (chú) — sai độ dài trường âm sẽ đổi nghĩa.",
+      "Với người mới A0, bật Furigana trên thẻ để đọc chuẩn Kanji ngay từ đầu."
+    ]
+  },
+  {
+    "id": "ja-beginner-self-intro",
+    "language": "ja",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "N5",
+    "titleVi": "Chào hỏi & tự giới thiệu bản thân thể です・ます (A0–N5)",
+    "aiPersona": "Warm Japanese tutor guiding an A0-N5 beginner through polite self-introduction",
+    "openingPrompt": "はじめまして！{私|わたし}は{田中|たなか}です。お{名前|なまえ}とご{出身|しゅっしん}を{教|おし}えてください。",
+    "objectiveChecklist": [
+      "Greet politely with はじめまして and state your name",
+      "Share your hometown or occupation using です",
+      "Close naturally with よろしくお{願|ねが}いします"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "はじめまして",
+        "phonetics": "ha-ji-me-ma-shi-te",
+        "meaningVi": "rất hân hạnh được làm quen lần đầu",
+        "example": "はじめまして、ミンと{申|もう}します。"
+      },
+      {
+        "phrase": "{ベトナム|べとなむ}{人|じん}",
+        "phonetics": "be-to-na-mu-ji-n",
+        "meaningVi": "người Việt Nam",
+        "example": "{私|わたし}はベトナム{人|じん}です。"
+      },
+      {
+        "phrase": "{会社員|かいしゃいん}",
+        "phonetics": "ka-i-sha-i-n",
+        "meaningVi": "nhân viên công ty",
+        "example": "{東京|とうきょう}の{会社員|かいしゃいん}です。"
+      },
+      {
+        "phrase": "{趣味|しゅみ}",
+        "phonetics": "shu-mi",
+        "meaningVi": "sở thích",
+        "example": "{趣味|しゅみ}は{音楽|おんがく}を{聴|き}くことです。"
+      },
+      {
+        "phrase": "よろしくお{願|ねが}いします",
+        "phonetics": "yo-ro-shi-ku o-ne-ga-i-shi-ma-su",
+        "meaningVi": "rất mong được giúp đỡ",
+        "example": "これからよろしくお{願|ねが}いします。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "はじめまして。{私|わたし}は[Tên]です。ベトナムから{来|き}ました。",
+        "phonetics": "Hajimemashite. Watashi wa [Tên] desu. Betonamu kara kimashita.",
+        "hintVi": "Chào lần đầu, giới thiệu tên và quê quán"
+      },
+      {
+        "pattern": "{仕事|しごと}は[エンジニア / {学生|がくせい}]です。{趣味|しゅみ}は[{料理|りょうり} / {旅行|りょこう}]です。",
+        "phonetics": "Shigoto wa [...] desu. Shumi wa [...] desu.",
+        "hintVi": "Nói nghề nghiệp và sở thích bằng mẫu câu です"
+      }
+    ],
+    "staticHints": [
+      "Trợ từ は viết là 'ha' nhưng luôn đọc là 'wa' (ví dụ: わたしは → watashi wa).",
+      "Giữ đuôi câu lịch sự です (desu) và ます (masu) xuyên suốt buổi làm quen.",
+      "Nếu bí từ, hãy nhìn thanh gợi ý mẫu câu ngay bên dưới để ghép từ vào khung."
+    ]
+  }
+]

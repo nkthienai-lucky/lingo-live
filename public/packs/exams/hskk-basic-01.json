@@ -1,0 +1,69 @@
+{
+  "id": "hskk-basic-01",
+  "examType": "hskk_basic",
+  "language": "zh",
+  "titleVi": "Đề thi thử HSKK Sơ cấp 01 (Nghe nhắc lại, Trả lời nhanh & Câu mở)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "static_audio",
+      "audioAssetPath": "/packs/audio/hskk-basic-q1.m4a",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "今天天气真好，我们去公园散步吧。"
+    },
+    {
+      "qNum": 2,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "每天早上我都喝一杯热茶，然后去上班。"
+    },
+    {
+      "qNum": 3,
+      "partId": "quick_answer",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "你每天早上几点起床？"
+    },
+    {
+      "qNum": 4,
+      "partId": "quick_answer",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "你最喜欢吃什么菜？为什么？"
+    },
+    {
+      "qNum": 5,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 90,
+      "hasScratchpad": true,
+      "promptText": "请介绍一下你的一位好朋友，说说你们常一起做什么。"
+    },
+    {
+      "qNum": 6,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 90,
+      "hasScratchpad": true,
+      "promptText": "周末的时候，你通常怎么安排时间？"
+    }
+  ]
+}

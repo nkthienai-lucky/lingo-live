@@ -1,0 +1,152 @@
+[
+  {
+    "id": "en-beginner-sound-bootcamp",
+    "language": "en",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "A2",
+    "titleVi": "Sound Bootcamp: Bật âm cuối (-s / -ed) & cặp âm /θ/ - /ð/",
+    "aiPersona": "Patient, encouraging English pronunciation coach speaking slowly in 3-5 word chunks",
+    "openingPrompt": "Hi there! Today we practice ending sounds slowly. Repeat after me: I like books.",
+    "objectiveChecklist": [
+      "Pronounce clear final /s/ and /t/ ending sounds",
+      "Distinguish /θ/ in 'think' from /ð/ in 'this'",
+      "Repeat 3 short sentences at a steady pace"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "books",
+        "phonetics": "/bʊks/",
+        "meaningVi": "những quyển sách (bật rõ âm cuối -s)",
+        "example": "I read two books every week."
+      },
+      {
+        "phrase": "worked",
+        "phonetics": "/wɜːrkt/",
+        "meaningVi": "đã làm việc (đuôi -ed đọc là /t/)",
+        "example": "She worked at home yesterday."
+      },
+      {
+        "phrase": "thank you",
+        "phonetics": "/θæŋk juː/",
+        "meaningVi": "cảm ơn bạn (đặt đầu lưỡi giữa hai hàm răng)",
+        "example": "Thank you for helping me today."
+      },
+      {
+        "phrase": "this morning",
+        "phonetics": "/ðɪs ˈmɔːrnɪŋ/",
+        "meaningVi": "sáng nay (âm /ð/ rung cổ họng)",
+        "example": "I drank coffee this morning."
+      },
+      {
+        "phrase": "stop",
+        "phonetics": "/stɑːp/",
+        "meaningVi": "dừng lại (bật nhẹ âm môi /p/)",
+        "example": "Please stop at the next corner."
+      },
+      {
+        "phrase": "light",
+        "phonetics": "/laɪt/",
+        "meaningVi": "nhẹ / ánh sáng (phân biệt /l/ với /n/)",
+        "example": "Turn on the light in the room."
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "I [like / need] [two books / three cups].",
+        "phonetics": "/aɪ laɪk tuː bʊks/",
+        "hintVi": "Luyện bật âm cuối -s ở danh từ số nhiều"
+      },
+      {
+        "pattern": "Yesterday I [walked / worked / cooked] at [home].",
+        "phonetics": "/ˈjɛstərdeɪ aɪ wɜːrkt æt hoʊm/",
+        "hintVi": "Luyện đuôi quá khứ -ed đọc thành âm /t/"
+      },
+      {
+        "pattern": "I think [this / that] is [good / nice].",
+        "phonetics": "/aɪ θɪŋk ðɪs ɪz ɡʊd/",
+        "hintVi": "Ghép hai âm /θ/ và /ð/ trong cùng một câu ngắn"
+      }
+    ],
+    "staticHints": [
+      "Đừng nuốt âm cuối /s/, /t/, /p/, /k/: chỉ cần bật hơi nhẹ ở cuối từ là AI nghe rất rõ.",
+      "Với âm 'th' (/θ/ và /ð/), đặt nhẹ đầu lưỡi chạm mép răng trên rồi thổi hơi.",
+      "Nói chậm từng cụm 3–4 từ, có thể bấm 'Nghe lại' hoặc bật tốc độ 0.85x bất cứ lúc nào."
+    ]
+  },
+  {
+    "id": "en-beginner-self-intro",
+    "language": "en",
+    "track": "beginner",
+    "minBand": "A0",
+    "maxBand": "A2",
+    "titleVi": "Tự giới thiệu bản thân & sở thích đơn giản (A0)",
+    "aiPersona": "Warm English tutor guiding an A0 beginner step-by-step with short, clear questions",
+    "openingPrompt": "Hello! Nice to meet you. What is your name, and where do you live?",
+    "objectiveChecklist": [
+      "Introduce your name and city using a guided template",
+      "Share one simple daily hobby or favorite food",
+      "Ask the tutor one short return question"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "My name is",
+        "phonetics": "/maɪ neɪm ɪz/",
+        "meaningVi": "Tên tôi là",
+        "example": "My name is Linh, nice to meet you."
+      },
+      {
+        "phrase": "I live in",
+        "phonetics": "/aɪ lɪv ɪn/",
+        "meaningVi": "Tôi sống ở",
+        "example": "I live in Ho Chi Minh City."
+      },
+      {
+        "phrase": "I work as",
+        "phonetics": "/aɪ wɜːrk æz/",
+        "meaningVi": "Tôi làm nghề",
+        "example": "I work as an office clerk."
+      },
+      {
+        "phrase": "In my free time",
+        "phonetics": "/ɪn maɪ friː taɪm/",
+        "meaningVi": "Vào thời gian rảnh",
+        "example": "In my free time, I listen to music."
+      },
+      {
+        "phrase": "favorite food",
+        "phonetics": "/ˈfeɪvərɪt fuːd/",
+        "meaningVi": "món ăn yêu thích",
+        "example": "My favorite food is beef noodle soup."
+      },
+      {
+        "phrase": "How about you?",
+        "phonetics": "/haʊ əˈbaʊt juː/",
+        "meaningVi": "Còn bạn thì sao?",
+        "example": "I like tea. How about you?"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "Hi, my name is [tên]. I live in [thành phố].",
+        "phonetics": "/haɪ maɪ neɪm ɪz ... aɪ lɪv ɪn .../",
+        "hintVi": "Giới thiệu tên và nơi ở bằng 2 câu đơn giản"
+      },
+      {
+        "pattern": "In my free time, I usually [watch movies / cook / walk].",
+        "phonetics": "/ɪn maɪ friː taɪm aɪ ˈjuːʒuəli .../",
+        "hintVi": "Kể một thói quen giải trí khi rảnh"
+      },
+      {
+        "pattern": "I really like [cà phê / nhạc / bóng đá]. How about you?",
+        "phonetics": "/aɪ ˈrɪli laɪk ... haʊ əˈbaʊt juː/",
+        "hintVi": "Nêu sở thích rồi hỏi lại AI để giữ hội thoại"
+      }
+    ],
+    "staticHints": [
+      "Chỉ cần trả lời từng câu 4–6 từ, không cần nói câu dài ngay từ đầu.",
+      "Nếu quên từ tiếng Anh, bấm nút 'Gợi ý / Cứu nguy' để xem câu mẫu tiếng Việt → Anh.",
+      "Cuối lượt nói, thử hỏi thêm 'How about you?' để luyện phản xạ hỏi đáp."
+    ]
+  }
+]

@@ -1,0 +1,141 @@
+[
+  {
+    "id": "ja-everyday-konbini-ramen",
+    "language": "ja",
+    "track": "everyday",
+    "minBand": "N5",
+    "maxBand": "N3",
+    "titleVi": "Gọi món tại quán ăn & thanh toán ở Konbini (N5–N3)",
+    "aiPersona": "Polite Tokyo ramen shop and convenience store clerk speaking clear Desu/Masu Japanese",
+    "openingPrompt": "いらっしゃいませ！{何名様|なんめいさま}でしょうか？ご{注文|ちゅうもん}がお{決|き}まりでしたらお{伺|うかが}いします。",
+    "objectiveChecklist": [
+      "State party size and order a dish with a customization",
+      "Ask about payment method and takeout bag",
+      "Respond naturally to clerk confirmation questions"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "{一人|ひとり}です",
+        "phonetics": "hi-to-ri de-su",
+        "meaningVi": "tôi đi một mình",
+        "example": "{一人|ひとり}ですが、カウンターでいいです。"
+      },
+      {
+        "phrase": "お{会計|かいけい}",
+        "phonetics": "o-ka-i-ke-i",
+        "meaningVi": "tính tiền / thanh toán",
+        "example": "すみません、お{会計|かいけい}をお{願|ねが}いします。"
+      },
+      {
+        "phrase": "レジ{袋|ぶくろ}",
+        "phonetics": "re-ji-bu-ku-ro",
+        "meaningVi": "túi ni-lông tính tiền",
+        "example": "レジ{袋|ぶくろ}は{大丈夫|だいじょうぶ}です。"
+      },
+      {
+        "phrase": "{温|あたた}めますか",
+        "phonetics": "a-ta-ta-me-ma-su-ka",
+        "meaningVi": "quý khách có muốn hâm nóng không",
+        "example": "はい、お{弁当|べんとう}を{温|あたた}めてください。"
+      },
+      {
+        "phrase": "ICカード",
+        "phonetics": "ai-shi-i ka-a-do",
+        "meaningVi": "thẻ tàu điện / thanh toán chạm (Suica/PASMO)",
+        "example": "Suicaで{支払|しはら}えますか？"
+      },
+      {
+        "phrase": "{抜|ぬ}きで",
+        "phonetics": "nu-ki de",
+        "meaningVi": "bỏ ra / không cho nguyên liệu gì đó",
+        "example": "ネギ{抜|ぬ}きでお{願|ねが}いできますか？"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "[醤油|しょうゆ]ラーメンを{一|ひと}つ、ネギ{抜|ぬ}きでお{願|ねが}いします。",
+        "phonetics": "[...] wo hitotsu, [...] nuki de onegaishimasu.",
+        "hintVi": "Gọi món kèm yêu cầu bỏ bớt gia vị"
+      },
+      {
+        "pattern": "ここで{食|た}べます。お{会計|かいけい}はカードでいいですか？",
+        "phonetics": "Koko de tabemasu. Okaikei wa kaado de ii desu ka?",
+        "hintVi": "Báo ăn tại quán và hỏi thanh toán bằng thẻ"
+      },
+      {
+        "pattern": "{袋|ふくろ}はいりません。レシートをください。",
+        "phonetics": "Fukuro wa irimasen. Reshiito wo kudasai.",
+        "hintVi": "Từ chối túi và xin hóa đơn tại Konbini"
+      }
+    ],
+    "staticHints": [
+      "Khi từ chối túi hoặc thìa đũa ở Nhật, dùng '大丈夫です' (daijoubu desu) hoặc 'いりません' nghe rất tự nhiên.",
+      "Nhớ đếm món theo hệ ひとつ・ふたつ・みっつ (1–2–3 phần).",
+      "Dùng thể lịch sự ます・です khi nói chuyện với nhân viên cửa hàng."
+    ]
+  },
+  {
+    "id": "ja-everyday-station-directions",
+    "language": "ja",
+    "track": "everyday",
+    "minBand": "N4",
+    "maxBand": "N2",
+    "titleVi": "Hỏi đường đi tàu điện & hẹn bạn cuối tuần (N4–N2)",
+    "aiPersona": "Helpful Japanese commuter at Shinjuku station answering route and transfer questions",
+    "openingPrompt": "どうしましたか？どちらの{駅|えき}まで{行|い}きたいですか？",
+    "objectiveChecklist": [
+      "Ask which train line and platform to take",
+      "Confirm transfer count and travel duration",
+      "Express thanks and double-check the exit name"
+    ],
+    "warmupPhrases": [
+      {
+        "phrase": "{乗|の}り{換|か}え",
+        "phonetics": "no-ri-ka-e",
+        "meaningVi": "chuyển tuyến tàu",
+        "example": "{渋谷|しぶや}{駅|えき}で{乗|の}り{換|か}えがありますか？"
+      },
+      {
+        "phrase": "{番線|ばんせん}",
+        "phonetics": "ba-n-se-n",
+        "meaningVi": "sân ga số mấy",
+        "example": "{山手線|やまのてせん}は{何番線|なんばんせん}ですか？"
+      },
+      {
+        "phrase": "{出口|でぐち}",
+        "phonetics": "de-gu-chi",
+        "meaningVi": "cửa ra (ga tàu)",
+        "example": "{東口|ひがしぐち}と{西口|にしぐち}、どちらが{近|ちか}いですか？"
+      },
+      {
+        "phrase": "どのくらいかかりますか",
+        "phonetics": "do-no-ku-ra-i ka-ka-ri-ma-su-ka",
+        "meaningVi": "mất khoảng bao lâu",
+        "example": "ここから{空港|くうこう}までどのくらいかかりますか？"
+      },
+      {
+        "phrase": "{改札|かいさつ}",
+        "phonetics": "ka-i-sa-tsu",
+        "meaningVi": "cổng soát vé",
+        "example": "{南|みなみ}{改札|かいさつ}を{出|で}てすぐです。"
+      }
+    ],
+    "templates": [
+      {
+        "pattern": "すみません、[{東京|とうきょう}{駅|えき}]へはどの{線|せん}に{乗|の}ればいいですか？",
+        "phonetics": "Sumimasen, [...] e wa dono sen ni noreba ii desu ka?",
+        "hintVi": "Hỏi nên đi tuyến tàu nào để tới điểm đến"
+      },
+      {
+        "pattern": "{乗|の}り{換|か}えなしで、{大体|だいたい}{何分|なんぷん}くらいかかりますか？",
+        "phonetics": "Norikae nashi de, daitai nanpun kurai kakarimasu ka?",
+        "hintVi": "Hỏi xem có đi thẳng không và mất bao nhiêu phút"
+      }
+    ],
+    "staticHints": [
+      "Mở đầu câu hỏi người lạ bằng 'すみません、ちょっとお{聞|き}きしたいんですが…' để thật lịch sự.",
+      "Phân biệt 乗る (lên tàu), 降りる (xuống tàu), 乗り換える (chuyển tuyến).",
+      "Nhớ xác nhận tên cửa ra (〜口: 東口 cửa Đông, 西口 cửa Tây) ở các ga lớn."
+    ]
+  }
+]

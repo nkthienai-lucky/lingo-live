@@ -1,0 +1,94 @@
+{
+  "id": "ielts-speaking-01",
+  "examType": "ielts_speaking",
+  "language": "en",
+  "titleVi": "Đề thi thử IELTS Speaking 01 (Parts 1–3 chuẩn Cambridge)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Let's talk about your hometown or the city where you currently live. What do you enjoy most about living there?"
+    },
+    {
+      "qNum": 2,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Has your neighborhood changed much over the past few years, and if so, how?"
+    },
+    {
+      "qNum": 3,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Now let's move on to daily routines. Do you prefer studying or working early in the morning or late at night?"
+    },
+    {
+      "qNum": 4,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "What is one small habit that helps you stay organized during a busy week?"
+    },
+    {
+      "qNum": 5,
+      "partId": "part2",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 60,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "Describe a useful skill you learned from a colleague, friend, or family member.",
+      "cueCardBullets": [
+        "What the skill is and when you learned it",
+        "Who taught you and how they explained it",
+        "What difficulties you faced at the beginning",
+        "And explain why this skill has been valuable in your daily life or work"
+      ]
+    },
+    {
+      "qNum": 6,
+      "partId": "part3",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 60,
+      "hasScratchpad": false,
+      "promptText": "Let's discuss learning practical skills. Why do some people learn faster through hands-on practice than by reading manuals or watching lectures?"
+    },
+    {
+      "qNum": 7,
+      "partId": "part3",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 60,
+      "hasScratchpad": false,
+      "promptText": "In your opinion, should schools place more emphasis on practical life skills alongside traditional academic subjects?"
+    },
+    {
+      "qNum": 8,
+      "partId": "part3",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 60,
+      "hasScratchpad": false,
+      "promptText": "How has artificial intelligence or online video changed the way adults pick up new career skills today?"
+    }
+  ]
+}
