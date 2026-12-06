@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAppError } from '../../../src/core/errors/AppError';
+import { createAppError, LingoAppError } from '../../../src/core/errors/AppError';
 import type { GeminiRestClient } from '../../../src/core/gemini/RestClient';
 import {
   evaluatePlacementResponse,
   PLACEMENT_RUNGS,
   type PlacementTurnInput,
 } from '../../../src/core/scoring/PlacementEvaluator';
+import type { LanguageProfile } from '../../../src/core/storage/types';
 
 function makeValidTurns(): PlacementTurnInput[] {
   return [
@@ -99,6 +100,44 @@ describe('PlacementEvaluator (FR-11, TC-37)', () => {
     expect(silentSteps12.usedRestCall).toBe(false);
     expect(silentSteps12.recommendedLevel).toBe('A0');
     expect(silentSteps12.warningCode).toBe('LL-AUD-307');
+
+    // Case 3: Regression - Rungs 1-2 < 2s even when hasAudioClip is true and Rung 3 >= 2s
+    const briefWithClip = await evaluatePlacementResponse({
+      language: 'en',
+      turns: [
+        {
+          rungIndex: 1,
+          durationLimitSec: 20,
+          transcript: '',
+          activeSpeakingSec: 0.7,
+          hasAudioClip: true,
+        },
+        {
+          rungIndex: 2,
+          durationLimitSec: 30,
+          transcript: '',
+          activeSpeakingSec: 0.8,
+          hasAudioClip: true,
+        },
+        {
+          rungIndex: 3,
+          durationLimitSec: 45,
+          transcript: 'Yesterday I visited my friend.',
+          activeSpeakingSec: 4.5,
+          hasAudioClip: true,
+        },
+      ],
+      skipped: false,
+      activeSpeakingSec: 6.0,
+      apiKey: 'AIzaTestKey',
+      modelId: 'gemini-2.5-flash',
+      restClient,
+    });
+
+    expect(evaluateJson).not.toHaveBeenCalled();
+    expect(briefWithClip.usedRestCall).toBe(false);
+    expect(briefWithClip.recommendedLevel).toBe('A0');
+    expect(briefWithClip.warningCode).toBe('LL-AUD-307');
   });
 
   it('evaluates via REST structured output and maps recommendedLevel to language-specific track and band', async () => {
@@ -147,5 +186,66 @@ describe('PlacementEvaluator (FR-11, TC-37)', () => {
     expect(outcome.fallbackUsed).toBe(true);
     expect(['A1', 'A2', 'B1+']).toContain(outcome.recommendedLevel);
     expect(outcome.recommendedBand.length).toBeGreaterThan(0);
+  });
+
+  it('rethrows LL-AUTH-102, normalizes language casing, and respects custom targetProfile availableTracks', async () => {
+    const authFailClient = {
+      evaluateJson: vi.fn().mockRejectedValue(createAppError('LL-AUTH-102', { httpStatus: 401 })),
+    } as unknown as Pick<GeminiRestClient, 'evaluateJson'>;
+
+    await expect(
+      evaluatePlacementResponse({
+        language: ' EN ',
+        turns: makeValidTurns(),
+        skipped: false,
+        activeSpeakingSec: 12,
+        apiKey: 'bad-key',
+        modelId: 'gemini-2.5-flash',
+        restClient: authFailClient,
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof LingoAppError && err.code === 'LL-AUTH-102',
+    );
+
+    const customProfile: LanguageProfile = {
+      code: 'fr',
+      nameVi: 'Tiếng Pháp',
+      bcp47: 'fr-FR',
+      speedUnit: 'wpm',
+      phoneticsMode: 'none',
+      defaultVoiceName: 'Aoede',
+      bandOptions: ['A0', 'A1', 'A2', 'B1'],
+      availableTracks: ['workplace'],
+    };
+
+    const skippedCustom = await evaluatePlacementResponse({
+      language: 'fr',
+      targetProfile: customProfile,
+      turns: [],
+      skipped: true,
+      activeSpeakingSec: 0,
+    });
+    expect(skippedCustom.recommendedTrack).toBe('workplace');
+    expect(skippedCustom.recommendedBand).toBe('A0');
+
+    const restClient = {
+      evaluateJson: vi.fn().mockResolvedValue({
+        recommendedLevel: 'A2',
+        rationaleVi: 'Giao tiếp khá ổn.',
+      }),
+    } as unknown as Pick<GeminiRestClient, 'evaluateJson'>;
+
+    const okCustom = await evaluatePlacementResponse({
+      language: 'fr',
+      targetProfile: customProfile,
+      turns: makeValidTurns(),
+      skipped: false,
+      activeSpeakingSec: 10,
+      apiKey: 'AIzaTestKey',
+      modelId: 'gemini-2.5-flash',
+      restClient,
+    });
+    expect(okCustom.recommendedTrack).toBe('workplace');
+    expect(okCustom.recommendedBand).toBe('A2');
   });
 });

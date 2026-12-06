@@ -77,7 +77,7 @@ const EXAM_RUBRIC_INSTRUCTIONS: Record<NonNullable<ExamPack['examType']>, string
   hskk_adv:
     'Rubric: HSKK Advanced (0-100, pass >= 60): tone_pronunciation (35%), fluency (25%), grammar_vocab (25%), task_completion (15%). Each dimension maxScore 100.',
   topik_speaking:
-    'Rubric: TOPIK Speaking (0-200 -> Level 1-6): 4 equal criteria (25% each): honorifics_register (높임말), grammar_particles, pronunciation_batchim, fluency_task. Penalize inappropriate 반말 in formal contexts.',
+    'Rubric: TOPIK Speaking (0-200 -> Level 1-6): 4 equal criteria (25% each): honorifics_register (높임말), grammar_particles, pronunciation_batchim, fluency_task. Score honorifics_register on overall speech quality BEFORE applying the -15% formal 반말 deduction; set inappropriateBanmal=true ONLY if formal contexts used inappropriate casual/반말 speech (and honorificPenaltyApplied=false so the client scaler applies the -15% deduction once).',
   bjt: 'Rubric: BJT Business Japanese (0-800 -> J5..J1+): evaluate Keigo accuracy, business appropriateness, fluency, and pronunciation.',
 };
 
@@ -124,6 +124,8 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
     },
     audioPronunciationNotesVi: { type: 'STRING' },
     contextualFillerCount: { type: 'INTEGER' },
+    inappropriateBanmal: { type: 'BOOLEAN' },
+    honorificPenaltyApplied: { type: 'BOOLEAN' },
     upgradeLadder: {
       type: 'ARRAY',
       items: {

@@ -95,4 +95,17 @@ describe('HskkScaler (SPEC-SCORE-01 §1.3)', () => {
       scorer.score([{ key: 'tone_pronunciation', labelVi: 'Tone', score: 80, maxScore: 100 }]),
     ).toThrow(LingoAppError);
   });
+
+  it('assigns partial alias matches uniquely and fills remaining slots in order', () => {
+    // Only fluency (80) and task (60) use canonical aliases out of order;
+    // remaining 2 custom slots (tone=100, grammar=40) fill slots 0 and 2 in order:
+    // 0.35*100 + 0.25*80 + 0.25*40 + 0.15*60 = 35 + 20 + 10 + 9 = 74
+    const mixedDims: EvaluationDimensionScore[] = [
+      { key: 'custom_slot_a', labelVi: 'Phát âm', score: 100, maxScore: 100 },
+      { key: 'task', labelVi: 'Nhiệm vụ', score: 60, maxScore: 100 },
+      { key: 'custom_slot_b', labelVi: 'Ngữ pháp', score: 40, maxScore: 100 },
+      { key: 'fluency', labelVi: 'Lưu loát', score: 80, maxScore: 100 },
+    ];
+    expect(scaleHskkScore('hskk_basic', mixedDims).scaledScore).toBe(74);
+  });
 });

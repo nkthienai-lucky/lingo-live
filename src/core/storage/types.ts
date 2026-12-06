@@ -97,6 +97,8 @@ export interface EvaluationResult {
   audioPronunciationNotesVi: string;
   contextualFillerCount?: number;
   partialSampleWarning?: boolean;
+  inappropriateBanmal?: boolean;
+  honorificPenaltyApplied?: boolean;
   upgradeLadder: Array<{
     userSaid: string;
     naturalTargetBand: string;

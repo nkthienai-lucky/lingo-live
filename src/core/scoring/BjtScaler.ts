@@ -1,7 +1,7 @@
 import { createAppError } from '../errors/AppError';
 import type { EvaluationDimensionScore } from '../storage/types';
 import type { ExamScorer, ExamScoreSummary } from './ExamScorer';
-import { clampFinite } from './scoringUtils';
+import { sumClampedRawScores } from './scoringUtils';
 
 export const BJT_MAX_SCORE = 800;
 
@@ -49,14 +49,7 @@ export function scaleBjtScore(dimensions: EvaluationDimensionScore[]): BjtScoreR
     });
   }
 
-  let rawTotal = 0;
-  let maxRawScore = 0;
-  for (const dim of dimensions) {
-    const dimMax = Number.isFinite(dim.maxScore) && dim.maxScore > 0 ? dim.maxScore : 0;
-    const dimScore = dimMax > 0 ? clampFinite(dim.score, 0, dimMax) : 0;
-    rawTotal += dimScore;
-    maxRawScore += dimMax;
-  }
+  const { rawTotal, maxRawScore } = sumClampedRawScores(dimensions);
 
   const scaledScore =
     maxRawScore > 0

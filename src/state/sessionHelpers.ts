@@ -1,5 +1,6 @@
 import { createAppError, LingoAppError } from '../core/errors/AppError';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import { hasPositiveBanmalEvidence } from '../core/scoring/TopikScaler';
 import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
 import { scrubObject } from '../core/storage/DiagnosticsScrubber';
 import { t } from '../locales';
@@ -248,15 +249,37 @@ export function buildTextFallbackEvaluation(params: {
   };
 }
 
-function detectTopikBanmalViolation(evalResult: EvaluationResult): boolean {
-  const banmalRe = /반말|banmal/i;
-  if (banmalRe.test(evalResult.audioPronunciationNotesVi)) {
+const FOUR_CRITERION_EXAMS = new Set<ExamPack['examType']>([
+  'ielts_speaking',
+  'hskk_basic',
+  'hskk_inter',
+  'hskk_adv',
+  'topik_speaking',
+]);
+
+function hasPositiveCasualHonorificEvidence(text: string): boolean {
+  if (hasPositiveBanmalEvidence(text)) {
+    return true;
+  }
+  return (
+    /\bcasual\b/i.test(text) &&
+    !/\b(?:no|not|never|avoid(?:ed|ing)?|without)\s+casual\b/i.test(text)
+  );
+}
+
+/** Resolves whether a TOPIK Speaking evaluation reports inappropriate formal-context `반말`. */
+export function detectTopikBanmalViolation(evalResult: EvaluationResult): boolean {
+  if (evalResult.inappropriateBanmal !== undefined) {
+    return evalResult.inappropriateBanmal;
+  }
+  if (hasPositiveBanmalEvidence(evalResult.audioPronunciationNotesVi)) {
     return true;
   }
   return evalResult.extractedMistakes.some(
     (m) =>
       m.category === 'honorifics' &&
-      (banmalRe.test(m.patternSummary) || banmalRe.test(m.explanationVi)),
+      (hasPositiveCasualHonorificEvidence(m.patternSummary) ||
+        hasPositiveCasualHonorificEvidence(m.explanationVi)),
   );
 }
 
@@ -270,29 +293,48 @@ export function applyExamScoring(
   if (!examType || !examScorerRegistry.has(examType)) {
     return { evaluation: evalResult };
   }
-  if (examType === 'ielts_speaking' && evalResult.dimensions.length < 4) {
+  if (evalResult.dimensions.length === 0) {
     return { evaluation: evalResult };
   }
-  if (evalResult.dimensions.length === 0) {
+  if (FOUR_CRITERION_EXAMS.has(examType) && evalResult.dimensions.length < 4) {
     return { evaluation: evalResult };
   }
 
   const inappropriateBanmal =
-    examType === 'topik_speaking' ? detectTopikBanmalViolation(evalResult) : false;
+    examType === 'topik_speaking' ? detectTopikBanmalViolation(evalResult) : undefined;
 
   try {
     const scored = examScorerRegistry.score(examType, evalResult.dimensions, {
       isPartialPart,
-      ...(inappropriateBanmal ? { formalContext: true, inappropriateBanmal: true } : {}),
+      ...(examType === 'topik_speaking'
+        ? {
+            formalContext: true,
+            inappropriateBanmal,
+            ...(evalResult.honorificPenaltyApplied !== undefined
+              ? { honorificPenaltyApplied: evalResult.honorificPenaltyApplied }
+              : {}),
+          }
+        : {}),
     });
+    const adjustedDim = scored.adjustedDimensionScore;
+    const updatedDimensions = adjustedDim
+      ? evalResult.dimensions.map((d) =>
+          d.key === adjustedDim.key ? { ...d, score: adjustedDim.score } : d,
+        )
+      : evalResult.dimensions;
+
     return {
       evaluation: {
         ...evalResult,
+        dimensions: updatedDimensions,
         overallBand: scored.overallBand,
         scaledNumericScore: scored.scaledNumericScore,
         cefrEquivalent: scored.cefrEquivalent,
         ...(scored.partialSampleWarning !== undefined
           ? { partialSampleWarning: scored.partialSampleWarning }
+          : {}),
+        ...(scored.honorificPenaltyApplied !== undefined
+          ? { honorificPenaltyApplied: scored.honorificPenaltyApplied }
           : {}),
       },
       maxRawScore: scored.maxRawScore,

@@ -157,14 +157,20 @@ export const ExamTypeSchema = z.enum([
 
 export const WarmupPhraseSchema = z.object({
   phrase: z.string().min(1),
-  phonetics: z.string().optional(),
+  phonetics: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   meaningVi: z.string().min(1),
   example: z.string().min(1),
 });
 
 export const GuidedTemplateSchema = z.object({
   pattern: z.string().min(1),
-  phonetics: z.string().optional(),
+  phonetics: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   hintVi: z.string().min(1),
 });
 
@@ -357,6 +363,14 @@ export const EvaluationResultSchema = z.object({
     .nullish()
     .transform((v) => v ?? undefined),
   partialSampleWarning: z.boolean().optional(),
+  inappropriateBanmal: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  honorificPenaltyApplied: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
   upgradeLadder: z.array(
     z.object({
       userSaid: z.string(),

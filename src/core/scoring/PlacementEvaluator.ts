@@ -116,24 +116,43 @@ const BAND_MAPPING_BY_LANGUAGE: Record<
   },
 };
 
+function coerceAllowedTrack(preferredTrack: TrackId, targetProfile?: LanguageProfile): TrackId {
+  if (!targetProfile || targetProfile.availableTracks.length === 0) {
+    return preferredTrack;
+  }
+  if (targetProfile.availableTracks.includes(preferredTrack)) {
+    return preferredTrack;
+  }
+  return targetProfile.availableTracks[0];
+}
+
 function resolveTrackAndBand(
   language: LanguageCode,
   level: PlacementLevel,
   targetProfile?: LanguageProfile,
 ): { track: TrackId; band: string } {
-  const builtin = BAND_MAPPING_BY_LANGUAGE[language];
+  const normalizedLanguage = language.trim().toLowerCase();
+  const builtin = BAND_MAPPING_BY_LANGUAGE[normalizedLanguage];
   if (builtin) {
-    return builtin[level];
+    const mapped = builtin[level];
+    return {
+      track: coerceAllowedTrack(mapped.track, targetProfile),
+      band: mapped.band,
+    };
   }
   if (level === 'A0') {
     return {
-      track: targetProfile?.availableTracks.includes('beginner') ? 'beginner' : 'everyday',
+      track: coerceAllowedTrack('beginner', targetProfile),
       band: targetProfile?.bandOptions[0] ?? 'A0',
     };
   }
-  const track: TrackId = targetProfile?.availableTracks.includes('everyday')
-    ? 'everyday'
-    : (targetProfile?.availableTracks[0] ?? 'everyday');
+  const preferredTrack: TrackId =
+    level === 'A1' &&
+    targetProfile?.availableTracks.includes('beginner') &&
+    !targetProfile.availableTracks.includes('everyday')
+      ? 'beginner'
+      : 'everyday';
+  const track = coerceAllowedTrack(preferredTrack, targetProfile);
   const options = targetProfile?.bandOptions ?? ['A0', 'A1', 'A2', 'B1'];
   const idx =
     level === 'A1'
@@ -156,7 +175,7 @@ function areEarlyStepsInsufficient(turns: PlacementTurnInput[]): boolean {
   const earlyHasSpeechContent = earlyTurns.some(
     (t) => t.transcript.trim().length > 0 || Boolean(t.hasAudioClip),
   );
-  return earlyActiveSec < 2 && !earlyHasSpeechContent;
+  return earlyActiveSec < 2 || !earlyHasSpeechContent;
 }
 
 function buildShortCircuitOutcome(

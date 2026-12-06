@@ -1,5 +1,6 @@
 import type { EvaluationDimensionScore } from '../storage/types';
 import type { ExamScoreOptions, ExamScorer, ExamScoreSummary } from './ExamScorer';
+import { sumClampedRawScores } from './scoringUtils';
 
 export const TOEIC_FULL_MAX_RAW = 35;
 export const TOEIC_PARTIAL_SAMPLE_MAX_RAW = 9;
@@ -42,15 +43,7 @@ export function scaleToeicScore(
   dimensions: EvaluationDimensionScore[],
   isPartialPart?: boolean,
 ): ToeicScoreResult {
-  let rawTotal = 0;
-  let maxRawScore = 0;
-
-  for (const dim of dimensions) {
-    const dimMax = Number.isFinite(dim.maxScore) && dim.maxScore > 0 ? dim.maxScore : 0;
-    const dimScore = Number.isFinite(dim.score) ? Math.min(dimMax, Math.max(0, dim.score)) : 0;
-    rawTotal += dimScore;
-    maxRawScore += dimMax;
-  }
+  const { rawTotal, maxRawScore } = sumClampedRawScores(dimensions);
 
   const scaledScore =
     maxRawScore > 0

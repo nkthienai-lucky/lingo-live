@@ -13,6 +13,8 @@ export interface ExamScoreSummary {
   scaledNumericScore: number;
   cefrEquivalent: string;
   partialSampleWarning?: boolean;
+  honorificPenaltyApplied?: boolean;
+  adjustedDimensionScore?: { key: string; score: number };
   levelLabel?: string;
   rawTotal?: number;
   maxRawScore?: number;
@@ -23,6 +25,7 @@ export interface ExamScoreOptions {
   isPartialPart?: boolean;
   formalContext?: boolean;
   inappropriateBanmal?: boolean;
+  honorificPenaltyApplied?: boolean;
   honorificPenaltyRate?: number;
 }
 

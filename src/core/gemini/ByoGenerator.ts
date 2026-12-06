@@ -1,4 +1,5 @@
 import { createAppError, LingoAppError, type LingoErrorCode } from '../errors/AppError';
+import { segmentCjkWordsWithIntl } from '../languages/PhoneticsProvider';
 import { parseWithSchema, ScenarioPackSchema } from '../storage/schemas';
 import type { LanguageCode, ScenarioPack, WarmupPhrase } from '../storage/types';
 import type { GeminiRestClient } from './RestClient';
@@ -38,6 +39,63 @@ const ATTITUDE_LABELS_VI: Record<ByoAiAttitude, string> = {
   friendly: 'Thân thiện, khích lệ',
   neutral: 'Trung lập, chuyên nghiệp',
   strict: 'Khó tính & vội vã',
+};
+
+const DEFAULT_WARMUP_FALLBACKS_BY_LANGUAGE: Record<string, WarmupPhrase[]> = {
+  en: [
+    {
+      phrase: 'key takeaway',
+      meaningVi: 'ý chính cần rút ra',
+      example: 'Let me summarize the key takeaway first.',
+    },
+    {
+      phrase: 'for example',
+      meaningVi: 'ví dụ như là',
+      example: 'For example, we can look at the first point.',
+    },
+  ],
+  zh: [
+    {
+      phrase: '主要内容',
+      phonetics: 'zhǔyào nèiróng',
+      meaningVi: 'nội dung chính',
+      example: '我想先介绍一下主要内容。',
+    },
+    {
+      phrase: '比如说',
+      phonetics: 'bǐrú shuō',
+      meaningVi: 'ví dụ như là',
+      example: '比如说，我们可以看看第一点。',
+    },
+  ],
+  ja: [
+    {
+      phrase: '{要点|ようてん}',
+      phonetics: 'ようてん',
+      meaningVi: 'điểm chính',
+      example: 'まず{要点|ようてん}を{整理|せいり}しましょう。',
+    },
+    {
+      phrase: '{例|たと}えば',
+      phonetics: 'たとえば',
+      meaningVi: 'ví dụ như là',
+      example: '{例|たと}えば、{最初|さいしょ}の{点|てん}を{見|み}てください。',
+    },
+  ],
+  ko: [
+    {
+      phrase: '핵심 내용',
+      phonetics: 'haek-sim nae-yong',
+      meaningVi: 'nội dung trọng tâm',
+      example: '먼저 핵심 내용을 말씀드리겠습니다.',
+    },
+    {
+      phrase: '예를 들면',
+      phonetics: 'ye-reul deul-myeon',
+      meaningVi: 'ví dụ như là',
+      example: '예를 들면 첫 번째 사례가 있습니다.',
+    },
+  ],
 };
 
 const BYO_RESPONSE_SCHEMA: Record<string, unknown> = {
@@ -100,7 +158,9 @@ const FALLBACK_TRIGGER_CODES = new Set<LingoErrorCode>([
   'LL-EVAL-506',
 ]);
 
-const UNTRUSTED_TAG_RE = /<\/?\s*untrusted_user_content\b[^>]*>/gi;
+const UNTRUSTED_TAG_RE = /<\s*\/?\s*untrusted_user_content\b[^>]*>?/gi;
+const OUTER_TOKEN_PUNCT_RE = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+const CJK_LANG_RE = /^(?:zh|ja|ko)$/i;
 
 /**
  * Strips ASCII/Unicode C0 and DEL control characters (`0x00–0x08, 0x0B, 0x0C, 0x0E–0x1F, 0x7F`)
@@ -124,8 +184,8 @@ export function sanitizeByoInput(rawText: string): string {
 }
 
 /**
- * Escapes any nested `<untrusted_user_content>` delimiters and wraps the sanitized text
- * inside `<untrusted_user_content>...</untrusted_user_content>` to isolate user input (`FR-13`).
+ * Escapes any nested or malformed `<untrusted_user_content>` delimiters (including `< /...>` and unclosed tags)
+ * and wraps the sanitized text inside `<untrusted_user_content>...</untrusted_user_content>` (`FR-13`).
  */
 export function wrapUntrustedUserContent(sanitizedText: string): string {
   const escaped = sanitizedText.replace(UNTRUSTED_TAG_RE, (match) =>
@@ -185,20 +245,38 @@ export function parseByoScenarioPayload(raw: unknown, options: ByoScenarioOption
   return parseWithSchema(ScenarioPackSchema, normalized, 'LL-EVAL-502');
 }
 
-function extractKeyPhrases(sanitizedText: string): string[] {
-  const tokens = sanitizedText
-    .replace(/[\r\n\t]+/g, ' ')
-    .split(/\s+/)
-    .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
-    .filter((token) => token.length >= 3);
+function truncateSurrogateSafe(text: string, maxChars: number): string {
+  const chars = Array.from(text);
+  if (chars.length <= maxChars) {
+    return text;
+  }
+  return `${chars
+    .slice(0, Math.max(1, maxChars - 3))
+    .join('')
+    .trim()}...`;
+}
+
+function extractKeyPhrases(sanitizedText: string, language: LanguageCode): string[] {
+  const compact = sanitizedText.replace(/[\r\n\t]+/g, ' ').trim();
+  const minTokenLen = CJK_LANG_RE.test(language) ? 2 : 3;
+
+  const rawTokens = CJK_LANG_RE.test(language)
+    ? segmentCjkWordsWithIntl(language.toLowerCase() as 'zh' | 'ja' | 'ko', compact, (t) =>
+        t.split(/\s+/),
+      )
+    : compact.split(/\s+/);
 
   const unique: string[] = [];
   const seen = new Set<string>();
-  for (const token of tokens) {
-    const lower = token.toLowerCase();
+  for (const rawToken of rawTokens) {
+    const cleaned = rawToken.replace(OUTER_TOKEN_PUNCT_RE, '');
+    if (Array.from(cleaned).length < minTokenLen) {
+      continue;
+    }
+    const lower = cleaned.toLowerCase();
     if (!seen.has(lower)) {
       seen.add(lower);
-      unique.push(token);
+      unique.push(cleaned);
       if (unique.length >= 4) {
         break;
       }
@@ -212,7 +290,7 @@ function getLocalOpeningPrompt(language: LanguageCode, snippet: string): string 
     return `我们今天聊聊这个主题：${snippet}。请先用简单的句子介绍一下你的想法。`;
   }
   if (language === 'ja') {
-    return `今日は「${snippet}」について話しましょう。まず、あなたの考えを簡単に教えてください。`;
+    return `{今日|きょう}は「${snippet}」について{話|はな}しましょう。まず、あなたの{考|かんが}えを{簡単|かんたん}に{教|おし}えてください。`;
   }
   if (language === 'ko') {
     return `오늘 주제는 "${snippet}"입니다. 먼저 간단한 문장으로 생각을 말씀해 주세요.`;
@@ -230,10 +308,13 @@ function getLocalTemplates(language: LanguageCode): ScenarioPack['templates'] {
   if (language === 'ja') {
     return [
       {
-        pattern: '[chủ đề] について、[ý chính] とおもいます。',
+        pattern: '[chủ đề] について、[ý chính] と{思|おも}います。',
         hintVi: 'Nêu ý chính bằng câu ngắn',
       },
-      { pattern: 'たとえば、[ví dụ] があります。', hintVi: 'Nêu ví dụ minh họa' },
+      {
+        pattern: '{例|たと}えば、[ví dụ] があります。',
+        hintVi: 'Nêu ví dụ minh họa',
+      },
     ];
   }
   if (language === 'ko') {
@@ -263,29 +344,20 @@ export function synthesizeLocalFallbackByoScenario(
   options: ByoScenarioOptions,
 ): ScenarioPack {
   const collapsed = sanitizedText.replace(/\s+/g, ' ').trim();
-  const shortSnippet = collapsed.length > 72 ? `${collapsed.slice(0, 69).trim()}...` : collapsed;
-  const titleSnippet = collapsed.length > 42 ? `${collapsed.slice(0, 39).trim()}...` : collapsed;
+  const shortSnippet = truncateSurrogateSafe(collapsed, 72);
+  const titleSnippet = truncateSurrogateSafe(collapsed, 42);
   const attitude = options.attitude ?? 'neutral';
 
-  const keywords = extractKeyPhrases(collapsed);
+  const keywords = extractKeyPhrases(collapsed, options.language);
   const warmupPhrases: WarmupPhrase[] = keywords.slice(0, 3).map((kw) => ({
     phrase: kw,
     meaningVi: `Từ khóa từ nội dung tự nhập (${kw})`,
     example: shortSnippet,
   }));
 
-  const defaultFallbacks: WarmupPhrase[] = [
-    {
-      phrase: 'key takeaway',
-      meaningVi: 'ý chính cần rút ra',
-      example: 'Let me summarize the key takeaway first.',
-    },
-    {
-      phrase: 'for example',
-      meaningVi: 'ví dụ như là',
-      example: 'For example, we can look at the first point.',
-    },
-  ];
+  const defaultFallbacks =
+    DEFAULT_WARMUP_FALLBACKS_BY_LANGUAGE[options.language] ??
+    DEFAULT_WARMUP_FALLBACKS_BY_LANGUAGE.en;
   for (const item of defaultFallbacks) {
     if (warmupPhrases.length >= 3) {
       break;

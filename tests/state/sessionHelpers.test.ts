@@ -101,6 +101,47 @@ describe('sessionHelpers M2 exam dimensions & scoring', () => {
     const scored = applyExamScoring(baseEval, 'topik_speaking', registry, false);
     expect(scored.evaluation.scaledNumericScore).toBe(154);
     expect(scored.evaluation.overallBand).toBe('154 (Cấp 5)');
+    expect(scored.evaluation.honorificPenaltyApplied).toBe(true);
+    expect(scored.evaluation.dimensions[0].score).toBe(34);
+
+    // Calling applyExamScoring again on scored.evaluation is idempotent (no double deduction)
+    const rescored = applyExamScoring(scored.evaluation, 'topik_speaking', registry, false);
+    expect(rescored.evaluation.scaledNumericScore).toBe(154);
+    expect(rescored.evaluation.honorificPenaltyApplied).toBe(true);
+
+    // Pre-penalized LLM output (honorificPenaltyApplied: true + inappropriateBanmal: true) is also not double-deducted
+    const prePenalizedLlmEval: EvaluationResult = {
+      ...baseEval,
+      dimensions: [
+        { key: 'honorifics_register', labelVi: 'Kính ngữ', score: 34, maxScore: 50 },
+        ...baseEval.dimensions.slice(1),
+      ],
+      inappropriateBanmal: true,
+      honorificPenaltyApplied: true,
+    };
+    const llmScored = applyExamScoring(prePenalizedLlmEval, 'topik_speaking', registry, false);
+    expect(llmScored.evaluation.scaledNumericScore).toBe(154);
+    expect(llmScored.evaluation.honorificPenaltyApplied).toBe(true);
+
+    // Explicit inappropriateBanmal: false + negation note never triggers false penalty
+    const cleanEval: EvaluationResult = {
+      ...baseEval,
+      inappropriateBanmal: false,
+      audioPronunciationNotesVi: 'Thí sinh sử dụng kính ngữ tốt, tránh 반말 trong phần thi.',
+      extractedMistakes: [],
+    };
+    const cleanScored = applyExamScoring(cleanEval, 'topik_speaking', registry, false);
+    expect(cleanScored.evaluation.scaledNumericScore).toBe(160);
+    expect(cleanScored.evaluation.honorificPenaltyApplied).toBe(false);
+
+    // Without explicit boolean flag, negation phrase in notes still prevents false penalty
+    const negatedNotesEval: EvaluationResult = {
+      ...baseEval,
+      audioPronunciationNotesVi: 'Không dùng 반말, ngữ điệu tự nhiên.',
+      extractedMistakes: [],
+    };
+    const negatedScored = applyExamScoring(negatedNotesEval, 'topik_speaking', registry, false);
+    expect(negatedScored.evaluation.scaledNumericScore).toBe(160);
   });
 
   it('formats labels for all 7 exam types', () => {

@@ -10,6 +10,26 @@ export function clampFinite(value: number, min: number, max: number): number {
 }
 
 /**
+ * Sums clamped dimension scores and positive `maxScore` ceilings across an evaluation dimension list.
+ */
+export function sumClampedRawScores(dimensions: EvaluationDimensionScore[]): {
+  rawTotal: number;
+  maxRawScore: number;
+} {
+  let rawTotal = 0;
+  let maxRawScore = 0;
+
+  for (const dim of dimensions) {
+    const dimMax = Number.isFinite(dim.maxScore) && dim.maxScore > 0 ? dim.maxScore : 0;
+    const dimScore = dimMax > 0 ? clampFinite(dim.score, 0, dimMax) : 0;
+    rawTotal += dimScore;
+    maxRawScore += dimMax;
+  }
+
+  return { rawTotal, maxRawScore };
+}
+
+/**
  * Normalizes a dimension score to a `[0, 100]` percentage based on its `maxScore`,
  * guarding against invalid/non-positive `maxScore` or non-finite inputs.
  */
@@ -22,8 +42,8 @@ export function normalizeDimensionToHundred(dim: EvaluationDimensionScore): numb
 }
 
 /**
- * Selects 4 dimensions matching canonical alias groups (case-insensitive), falling back
- * to positional order when all 4 canonical groups are not explicitly keyed.
+ * Selects 4 dimensions matching canonical alias groups uniquely first (case-insensitive),
+ * then fills any remaining unmatched slots from unused dimensions in order.
  * Throws `LL-EVAL-502` when fewer than 4 dimensions are provided.
  */
 export function selectFourDimensions(
@@ -47,24 +67,41 @@ export function selectFourDimensions(
     });
   }
 
-  const byKey = new Map<string, EvaluationDimensionScore>();
-  for (const dim of dimensions) {
-    byKey.set(dim.key.trim().toLowerCase(), dim);
+  const indexedByKey = new Map<string, number>();
+  for (let i = 0; i < dimensions.length; i += 1) {
+    const normalizedKey = dimensions[i].key.trim().toLowerCase();
+    if (!indexedByKey.has(normalizedKey)) {
+      indexedByKey.set(normalizedKey, i);
+    }
   }
 
-  const matched = aliasGroups.map((aliases) => {
-    for (const alias of aliases) {
-      const found = byKey.get(alias);
-      if (found) {
-        return found;
+  const usedIndices = new Set<number>();
+  const slots: Array<EvaluationDimensionScore | undefined> = [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ];
+
+  for (let slotIdx = 0; slotIdx < 4; slotIdx += 1) {
+    for (const alias of aliasGroups[slotIdx]) {
+      const dimIdx = indexedByKey.get(alias);
+      if (dimIdx !== undefined && !usedIndices.has(dimIdx)) {
+        slots[slotIdx] = dimensions[dimIdx];
+        usedIndices.add(dimIdx);
+        break;
       }
     }
-    return undefined;
-  });
-
-  if (matched.every((item): item is EvaluationDimensionScore => item !== undefined)) {
-    return [matched[0], matched[1], matched[2], matched[3]];
   }
 
-  return [dimensions[0], dimensions[1], dimensions[2], dimensions[3]];
+  const remaining = dimensions.filter((_, idx) => !usedIndices.has(idx));
+  let remCursor = 0;
+  for (let slotIdx = 0; slotIdx < 4; slotIdx += 1) {
+    if (!slots[slotIdx]) {
+      slots[slotIdx] = remaining[remCursor];
+      remCursor += 1;
+    }
+  }
+
+  return [slots[0]!, slots[1]!, slots[2]!, slots[3]!];
 }

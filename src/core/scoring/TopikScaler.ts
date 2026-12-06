@@ -27,6 +27,30 @@ const TOPIK_LEVEL_BANDS: ReadonlyArray<{
   { minScore: 0, level: 0, levelLabel: 'Dưới Cấp 1', cefr: 'A0' },
 ];
 
+const BANMAL_TERM_RE = /반말|banmal|해체|suồng\s*sã/i;
+const NEGATED_BANMAL_CLAUSE_RE =
+  /(?:không(?:\s+dùng|\s+sử\s+dụng)?|tránh|chưa\s+thấy|đã\s+tránh|no|not|never|avoid(?:ed|ing)?|without|vs\.?|versus|thay\s+vì)\s+(?:[^,]{0,24}\s+)?(?:반말|banmal|해체|suồng\s*sã)/i;
+
+/**
+ * Checks clause-by-clause whether text positively reports inappropriate `반말` / casual speech,
+ * guarding against negation or contrast phrasing (e.g., `"tránh 반말"`, `"no banmal"`, `"높임말 vs 반말"`).
+ */
+export function hasPositiveBanmalEvidence(text: string): boolean {
+  if (!text) {
+    return false;
+  }
+  const clauses = text.split(/[.!?;()\n]+/);
+  for (const clause of clauses) {
+    if (!BANMAL_TERM_RE.test(clause)) {
+      continue;
+    }
+    if (!NEGATED_BANMAL_CLAUSE_RE.test(clause)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Scaled TOPIK Speaking result (`0–200`, Levels `1–6` or Below Level 1). */
 export interface TopikScoreResult {
   scaledScore: number;
@@ -34,6 +58,7 @@ export interface TopikScoreResult {
   levelLabel: string;
   cefrEquivalent: string;
   honorificPenaltyApplied: boolean;
+  adjustedDimensionScore?: { key: string; score: number };
 }
 
 function getTopikBand(scaledScore: number): {
@@ -51,7 +76,8 @@ function getTopikBand(scaledScore: number): {
 
 /**
  * Scales 4 equally weighted TOPIK Speaking criteria onto `0–200` (`SPEC-SCORE-01` §1.4),
- * enforcing at least a `15%` deduction on honorifics when inappropriate `반말` occurs in formal contexts.
+ * enforcing a single minimum `-15%` deduction on honorifics when inappropriate `반말` occurs
+ * in formal contexts without double-deducting if `honorificPenaltyApplied` is already `true`.
  */
 export function scaleTopikScore(
   dimensions: EvaluationDimensionScore[],
@@ -64,15 +90,24 @@ export function scaleTopikScore(
   );
 
   let honorificsPct = normalizeDimensionToHundred(honorificsDim);
-  const honorificsDimEvidence =
-    options?.formalContext !== false && /반말|banmal/i.test(honorificsDim.labelVi);
-  const shouldPenalize =
-    (Boolean(options?.inappropriateBanmal) && options?.formalContext !== false) ||
-    honorificsDimEvidence;
-  if (shouldPenalize) {
+  const alreadyApplied = options?.honorificPenaltyApplied === true;
+  const formalAllowed = options?.formalContext !== false;
+  const explicitBanmal = options?.inappropriateBanmal;
+  const dimEvidence =
+    explicitBanmal === undefined && hasPositiveBanmalEvidence(honorificsDim.labelVi);
+  const shouldDeductNow =
+    !alreadyApplied && formalAllowed && (explicitBanmal === true || dimEvidence);
+
+  let adjustedDimensionScore: { key: string; score: number } | undefined;
+  if (shouldDeductNow) {
     const requestedRate = options?.honorificPenaltyRate ?? TOPIK_MIN_BANMAL_PENALTY_RATE;
     const effectiveRate = clampFinite(requestedRate, TOPIK_MIN_BANMAL_PENALTY_RATE, 1);
     honorificsPct = honorificsPct * (1 - effectiveRate);
+    const baseScore = clampFinite(honorificsDim.score, 0, honorificsDim.maxScore);
+    adjustedDimensionScore = {
+      key: honorificsDim.key,
+      score: Number((baseScore * (1 - effectiveRate)).toFixed(2)),
+    };
   }
 
   const avgPct =
@@ -93,7 +128,8 @@ export function scaleTopikScore(
     level: band.level,
     levelLabel: band.levelLabel,
     cefrEquivalent: band.cefr,
-    honorificPenaltyApplied: shouldPenalize,
+    honorificPenaltyApplied: alreadyApplied || shouldDeductNow,
+    ...(adjustedDimensionScore ? { adjustedDimensionScore } : {}),
   };
 }
 
@@ -109,6 +145,10 @@ export class TopikExamScorer implements ExamScorer {
       scaledNumericScore: result.scaledScore,
       cefrEquivalent: result.cefrEquivalent,
       levelLabel: result.levelLabel,
+      honorificPenaltyApplied: result.honorificPenaltyApplied,
+      ...(result.adjustedDimensionScore
+        ? { adjustedDimensionScore: result.adjustedDimensionScore }
+        : {}),
       maxRawScore: TOPIK_MAX_SCORE,
     };
   }

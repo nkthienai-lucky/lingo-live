@@ -80,6 +80,34 @@ describe('TopikScaler (SPEC-SCORE-01 §1.4)', () => {
     const withDimEvidence = scaleTopikScore(dimEvidenceDims);
     expect(withDimEvidence.honorificPenaltyApplied).toBe(true);
     expect(withDimEvidence.scaledScore).toBe(154);
+
+    // Explicit inappropriateBanmal: false cannot be overridden by dimension label
+    const explicitFalse = scaleTopikScore(dimEvidenceDims, { inappropriateBanmal: false });
+    expect(explicitFalse.honorificPenaltyApplied).toBe(false);
+    expect(explicitFalse.scaledScore).toBe(160);
+
+    // Negation / contrast labels never trigger false deduction
+    for (const safeLabel of [
+      'Kính ngữ (tránh 반말)',
+      'Kính ngữ (không dùng 반말)',
+      '높임말 vs 반말',
+      'Honorifics (no banmal)',
+    ]) {
+      const safeDims = makeTopikDimensions(40, 40, 40, 40);
+      safeDims[0] = { ...safeDims[0], labelVi: safeLabel };
+      const safeRes = scaleTopikScore(safeDims);
+      expect(safeRes.honorificPenaltyApplied).toBe(false);
+      expect(safeRes.scaledScore).toBe(160);
+    }
+
+    // honorificPenaltyApplied: true prevents double deduction
+    const alreadyPenalizedDims = makeTopikDimensions(34, 40, 40, 40); // already 154
+    const noDoubleDeduct = scaleTopikScore(alreadyPenalizedDims, {
+      inappropriateBanmal: true,
+      honorificPenaltyApplied: true,
+    });
+    expect(noDoubleDeduct.honorificPenaltyApplied).toBe(true);
+    expect(noDoubleDeduct.scaledScore).toBe(154);
   });
 
   it('supports 0–100 dimension scales, outputs ExamScoreSummary, and rejects < 4 dimensions', () => {
