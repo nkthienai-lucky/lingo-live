@@ -14,6 +14,7 @@ import type {
   PackManifest,
   ScenarioPack,
   SessionRecord,
+  TrackId,
 } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 
@@ -234,7 +235,7 @@ describe('appStore', () => {
 
     await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
 
-    // Switch to ZH + invalid track ('beginner') + invalid band ('IELTS 7.5') -> clamps track to 'everyday' and band to 'HSK 3'
+    // Switch to ZH + beginner track + invalid band ('IELTS 7.5') -> keeps beginner and clamps band to 'A0'
     await useAppStore.getState().selectSetupAxis({
       language: 'zh',
       track: 'beginner',
@@ -242,6 +243,18 @@ describe('appStore', () => {
     });
 
     let state = useAppStore.getState();
+    expect(state.settings.preferredLanguage).toBe('zh');
+    expect(state.settings.preferredTrack).toBe('beginner');
+    expect(state.settings.preferredBand).toBe('A0');
+
+    // Switch to ZH + actually invalid track + invalid band ('IELTS 7.5') -> clamps track to 'everyday' and band to 'HSK 3'
+    await useAppStore.getState().selectSetupAxis({
+      language: 'zh',
+      track: 'invalid_track' as TrackId,
+      band: 'IELTS 7.5',
+    });
+
+    state = useAppStore.getState();
     expect(state.settings.preferredLanguage).toBe('zh');
     expect(state.settings.preferredTrack).toBe('everyday');
     expect(state.settings.preferredBand).toBe('HSK 3');

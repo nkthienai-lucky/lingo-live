@@ -225,7 +225,13 @@ export const ExamPackSchema: z.ZodType<ExamPack> = z.object({
 
 /** Zod runtime schema validating `LanguageProfile` metadata. */
 export const LanguageProfileSchema: z.ZodType<LanguageProfile> = z.object({
-  code: z.string().min(1),
+  code: z
+    .string()
+    .min(1)
+    .refine(
+      (val) => val === val.trim() && !/\s/.test(val),
+      'Language code must not contain whitespace',
+    ),
   nameVi: z.string().min(1),
   bcp47: z.string().min(1),
   speedUnit: z.enum(['wpm', 'spm', 'cpm']),

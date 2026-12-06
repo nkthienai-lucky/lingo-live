@@ -133,7 +133,12 @@ function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
 
   // 2b. Aspiration (거센소리되기): coda stop + onset ㅎ (lead === 18)
   if (l === 18) {
-    if (t === 9 || t === 5 || t === 11) {
+    if (next[1] === 20 && (t === 7 || t === 25)) {
+      cur[2] = 0;
+      next[0] = 14; // ㄷ/ㅌ + 히 -> 치 (e.g., 닫히다 -> da-chi-da)
+      return;
+    }
+    if (t === 9 || t === 5 || t === 11 || t === 14) {
       const split = DOUBLE_SPLIT[t];
       cur[2] = split[0];
       next[0] = t === 9 ? 15 : t === 5 ? 14 : 17;

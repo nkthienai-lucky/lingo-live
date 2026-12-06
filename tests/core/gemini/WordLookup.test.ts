@@ -53,6 +53,9 @@ describe('WordLookup', () => {
       expect(jaWords).not.toContain('。');
       expect(jaWords.join('')).toBe('明日の会議は十時です');
 
+      const jaRubyWords = segmentSentenceWords('ja', '{明日|あした}の{会議|かいぎ}です。');
+      expect(jaRubyWords.join('')).toBe('明日の会議です');
+
       const koWords = segmentSentenceWords('ko', '안녕하세요, 한국어 공부가 재미있어요!');
       expect(koWords).toEqual(['안녕하세요', '한국어', '공부가', '재미있어요']);
 
@@ -262,7 +265,7 @@ describe('WordLookup', () => {
 
       const restResult = await lookupWordPhrase({
         language: 'ja',
-        phrase: '会議',
+        phrase: '{会議|かいぎ}。',
         contextSentence: '明日の会議は十時です。',
         apiKey: 'test-key',
         modelId: 'gemini-3.8-flash',
@@ -272,6 +275,7 @@ describe('WordLookup', () => {
       expect(evaluateJson).toHaveBeenCalledTimes(1);
       const sentPrompt = evaluateJson.mock.calls[0][0].promptText as string;
       expect(sentPrompt).toContain('{kanji|kana}');
+      expect(sentPrompt).toContain('"会議"');
       expect(restResult.source).toBe('rest');
       expect(restResult.phrase).toBe('{会議|かいぎ}');
 

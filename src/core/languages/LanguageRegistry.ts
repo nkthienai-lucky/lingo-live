@@ -49,7 +49,7 @@ export function getAllowedBandsForTrack(
       } else {
         filtered = profile.bandOptions.filter((b) => b !== 'A0' && b !== 'A2');
       }
-    } else if (profile.code === 'ja' && examType === 'bjt') {
+    } else if (profile.code === 'ja' && (!examType || examType === 'bjt')) {
       filtered = profile.bandOptions.filter((b) => BJT_BANDS.has(b));
     } else {
       filtered = profile.bandOptions.filter((b) => b !== 'A0');
@@ -145,10 +145,13 @@ export class LanguageRegistry {
     }
   }
 
-  /** Validates via Zod (`LL-CNT-702`) and registers a language profile and optional phonetics provider. */
-  register(profile: LanguageProfile, provider?: PhoneticsProvider): void {
-    const validated = parseWithSchema(LanguageProfileSchema, profile, 'LL-CNT-702');
-    if (validated.code.trim().length === 0 || FORBIDDEN_JSON_KEYS.has(validated.code)) {
+  private registerValidated(validated: LanguageProfile, provider?: PhoneticsProvider): void {
+    if (
+      validated.code.length === 0 ||
+      validated.code !== validated.code.trim() ||
+      /\s/.test(validated.code) ||
+      FORBIDDEN_JSON_KEYS.has(validated.code)
+    ) {
       throw createAppError('LL-CNT-702', {
         safeContext: { firstPath: 'code' },
       });
@@ -161,9 +164,15 @@ export class LanguageRegistry {
     this.providers.set(validated.code, provider ?? resolveDefaultProvider(validated.phoneticsMode));
   }
 
+  /** Validates via Zod (`LL-CNT-702`) and registers a language profile and optional phonetics provider. */
+  register(profile: LanguageProfile, provider?: PhoneticsProvider): void {
+    const validated = parseWithSchema(LanguageProfileSchema, profile, 'LL-CNT-702');
+    this.registerValidated(validated, provider);
+  }
+
   /**
    * Parses and validates a custom `LanguageProfile` JSON string via `LanguageProfileSchema` (`LL-CNT-702`),
-   * then registers it in the registry (`FR-08`).
+   * then registers it in the registry (`FR-08`). Rejects reserved built-in language codes (`en`, `zh`, `ja`, `ko`).
    */
   registerCustomProfileJson(rawJson: string): LanguageProfile {
     let parsed: unknown;
@@ -187,8 +196,12 @@ export class LanguageRegistry {
       }
     }
     const validated = parseWithSchema(LanguageProfileSchema, parsed, 'LL-CNT-702');
-    this.register(validated);
-    this.customCodes.add(validated.code);
+    if (BUILTIN_LANGUAGE_CODES.has(validated.code)) {
+      throw createAppError('LL-CNT-702', {
+        safeContext: { firstPath: 'code', reason: 'reserved_builtin_code' },
+      });
+    }
+    this.registerValidated(validated);
     return validated;
   }
 

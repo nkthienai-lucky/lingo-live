@@ -31,11 +31,14 @@ describe('KoRomanizer (TC-25, FR-08)', () => {
     { ko: '연락 주세요', rr: 'yeol-lak ju-se-yo', rule: 'liquid-assimilation' },
     { ko: '칼날', rr: 'kal-lal', rule: 'liquid-assimilation' },
 
-    // Rule 4: Aspiration (거센소리되기) + ㅎ deletion before vowel
+    // Rule 4: Aspiration (거센소리되기) + ㅎ deletion before vowel + ㄷ/ㅌ+히 palatalization
     { ko: '좋다', rr: 'jo-ta', rule: 'aspiration' },
     { ko: '축하합니다', rr: 'chu-ka-ham-ni-da', rule: 'aspiration+nasalization' },
     { ko: '어떻게 지내세요?', rr: 'eo-tteo-ke ji-nae-se-yo?', rule: 'aspiration' },
     { ko: '사람이 많다', rr: 'sa-ra-mi man-ta', rule: 'double-batchim-aspiration' },
+    { ko: '닫히다', rr: 'da-chi-da', rule: 'd-hi-palatalization' },
+    { ko: '굳히다', rr: 'gu-chi-da', rule: 'd-hi-palatalization' },
+    { ko: '읊히다', rr: 'eul-pi-da', rule: 'lp-h-aspiration' },
     { ko: '좋아요! Seoul 2026', rr: 'jo-a-yo! Seoul 2026', rule: 'h-drop+non-hangul' },
   ];
 

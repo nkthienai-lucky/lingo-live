@@ -195,7 +195,9 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
     upper.includes('A1') ||
     upper.includes('A2') ||
     upper.includes('HSK 1') ||
-    upper.includes('HSK 2')
+    upper.includes('HSK 2') ||
+    upper.includes('N5') ||
+    upper.includes('TOPIK 1')
   ) {
     return 'Use short, simple sentences at a clear, measured pace with everyday vocabulary.';
   }
@@ -203,6 +205,9 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
     upper.includes('C1') ||
     upper.includes('C2') ||
     upper.includes('HSK 6') ||
+    upper.includes('N1') ||
+    upper.includes('J1+') ||
+    upper.includes('TOPIK 6') ||
     upper.includes('7.5') ||
     upper.includes('8.')
   ) {
@@ -211,6 +216,10 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
   if (
     upper.includes('B2') ||
     upper.includes('HSK 5') ||
+    upper.includes('N2') ||
+    upper.includes('J2') ||
+    upper.includes('TOPIK 4') ||
+    upper.includes('TOPIK 5') ||
     upper.includes('6.5') ||
     upper.includes('7.0')
   ) {

@@ -190,6 +190,14 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
         'N2',
         'N1',
       ]);
+      expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'exam')).toEqual([
+        'J5',
+        'J4',
+        'J3',
+        'J2',
+        'J1',
+        'J1+',
+      ]);
       expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'exam', 'bjt')).toEqual([
         'J5',
         'J4',
@@ -268,6 +276,35 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
       } catch (err) {
         expect((err as LingoAppError).code).toBe('LL-CNT-702');
       }
+
+      // Rejects reserved built-in language codes and untrimmed/whitespace codes
+      for (const badCode of ['ja', 'en', ' fr ', 'fr en']) {
+        const badJson = JSON.stringify({
+          code: badCode,
+          nameVi: 'Bad',
+          bcp47: 'xx-XX',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['A1'],
+          availableTracks: ['everyday'],
+        });
+        expect(() => registry.registerCustomProfileJson(badJson)).toThrow(LingoAppError);
+      }
+
+      expect(() =>
+        registry.register({
+          code: ' fr ',
+          nameVi: 'Untrimmed',
+          bcp47: 'fr-FR',
+          speedUnit: 'wpm',
+          phoneticsMode: 'none',
+          defaultVoiceName: 'Aoede',
+          bandOptions: ['A1'],
+          availableTracks: ['everyday'],
+        }),
+      ).toThrow(LingoAppError);
+      expect(registry.listCustomProfiles()).toEqual([registered]);
     });
   });
 });

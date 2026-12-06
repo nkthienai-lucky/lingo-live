@@ -1,5 +1,6 @@
 import { createAppError } from '../errors/AppError';
 import { stripJaRubyAnnotations } from '../languages/JaRubyParser';
+import { segmentCjkWordsWithIntl } from '../languages/PhoneticsProvider';
 import { WordLookupResultSchema, parseWithSchema } from '../storage/schemas';
 import type {
   LanguageCode,
@@ -68,20 +69,8 @@ export function segmentSentenceWords(language: LanguageCode, text: string): stri
   }
 
   if (language === 'zh' || language === 'ja' || language === 'ko') {
-    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-      const segmenter = new Intl.Segmenter(language, { granularity: 'word' });
-      const words: string[] = [];
-      for (const part of segmenter.segment(trimmed)) {
-        const segment = part.segment.trim();
-        if (segment.length > 0 && part.isWordLike !== false) {
-          words.push(segment);
-        }
-      }
-      if (words.length > 0) {
-        return words;
-      }
-    }
-    return whitespaceSegment(trimmed);
+    const input = language === 'ja' ? stripJaRubyAnnotations(trimmed) : trimmed;
+    return segmentCjkWordsWithIntl(language, input, whitespaceSegment);
   }
 
   return whitespaceSegment(trimmed);
@@ -159,7 +148,9 @@ export async function lookupWordPhrase(params: WordLookupParams): Promise<WordLo
     });
   }
 
-  const cleanPhrase = stripOuterPunctuation(params.phrase).trim() || params.phrase.trim();
+  const phraseWithoutRuby =
+    params.language === 'ja' ? stripJaRubyAnnotations(params.phrase) : params.phrase;
+  const cleanPhrase = stripOuterPunctuation(phraseWithoutRuby).trim() || phraseWithoutRuby.trim();
 
   const warmupMatch = findLocalWarmupMatch(normalizedKey, params.warmupPhrases ?? []);
   if (warmupMatch) {

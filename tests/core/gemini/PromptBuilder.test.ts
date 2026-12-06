@@ -170,6 +170,38 @@ describe('PromptBuilder', () => {
       expect(jaInstruction).toContain('Japanese');
       expect(jaInstruction).toContain('PURE Japanese');
     });
+
+    it('calibrates JA and KO band anchors for foundational, upper-intermediate, and advanced bands', () => {
+      for (const band of ['N5', 'TOPIK 1']) {
+        const res = compileLiveSystemInstruction({
+          language: band === 'N5' ? 'ja' : 'ko',
+          track: 'everyday',
+          targetBand: band,
+          mode: 'roleplay',
+        });
+        expect(res).toContain('short, simple sentences');
+      }
+
+      for (const band of ['N2', 'J2', 'TOPIK 4', 'TOPIK 5']) {
+        const res = compileLiveSystemInstruction({
+          language: band.startsWith('TOPIK') ? 'ko' : 'ja',
+          track: 'workplace',
+          targetBand: band,
+          mode: 'roleplay',
+        });
+        expect(res).toContain('varied sentence structures');
+      }
+
+      for (const band of ['N1', 'J1+', 'TOPIK 6']) {
+        const res = compileLiveSystemInstruction({
+          language: band.startsWith('TOPIK') ? 'ko' : 'ja',
+          track: 'exam',
+          targetBand: band,
+          mode: 'exam_sim',
+        });
+        expect(res).toMatch(/idioms, collocations/i);
+      }
+    });
   });
 
   describe('EVALUATOR_RESPONSE_SCHEMA & buildEvaluatorRequest', () => {

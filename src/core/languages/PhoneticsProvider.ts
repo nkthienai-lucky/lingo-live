@@ -27,7 +27,7 @@ function defaultWhitespaceSegment(text: string): string[] {
   return trimmed.split(/\s+/);
 }
 
-function segmentWithIntl(
+export function segmentCjkWordsWithIntl(
   locale: 'zh' | 'ja' | 'ko',
   trimmed: string,
   fallback: (text: string) => string[],
@@ -105,7 +105,7 @@ export class LazyZhPinyinProvider implements PhoneticsProvider {
       return [];
     }
 
-    return segmentWithIntl('zh', trimmed, (t) =>
+    return segmentCjkWordsWithIntl('zh', trimmed, (t) =>
       Array.from(t).filter((ch) => ch.trim().length > 0),
     );
   }
@@ -141,7 +141,7 @@ export class JaRubyPhoneticsProvider implements PhoneticsProvider {
       return [];
     }
     const plain = stripJaRubyAnnotations(trimmed);
-    return segmentWithIntl('ja', plain, defaultWhitespaceSegment);
+    return segmentCjkWordsWithIntl('ja', plain, defaultWhitespaceSegment);
   }
 }
 
@@ -166,6 +166,6 @@ export class KoRomanizerProvider implements PhoneticsProvider {
     if (trimmed.length === 0) {
       return [];
     }
-    return segmentWithIntl('ko', trimmed, defaultWhitespaceSegment);
+    return segmentCjkWordsWithIntl('ko', trimmed, defaultWhitespaceSegment);
   }
 }
