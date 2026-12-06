@@ -1,4 +1,5 @@
 import { createAppError, LingoAppError } from '../core/errors/AppError';
+import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { hasPositiveBanmalEvidence } from '../core/scoring/TopikScaler';
 import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
@@ -17,7 +18,12 @@ import type {
   TurnRecord,
 } from '../core/storage/types';
 import type { useAppStore } from './appStore';
-import type { DiagnosticEvent, SessionRuntime, SessionStoreState } from './sessionTypes';
+import type {
+  DiagnosticEvent,
+  SessionRuntime,
+  SessionStoreState,
+  ShadowingTurnEntry,
+} from './sessionTypes';
 
 export const DIAGNOSTIC_RING_LIMIT = 50;
 const TOEIC_FULL_QUESTION_COUNT = 11;
@@ -80,18 +86,108 @@ export function formatMilestoneAnnouncement(remainingSec: number): string | null
 
 /** Builds the `clientContent` instruction sent to Gemini Live for an Exam Sim question. */
 export function buildExamPromptText(question: ExamQuestionItem): string {
+  const spokenPrompt = stripJaRubyAnnotations(question.promptText);
   if (question.infoCard) {
     const rowsText = question.infoCard.rows
-      .map((r) => [r.time, r.label, r.note].filter(Boolean).join(' — '))
+      .map((r) =>
+        [
+          r.time,
+          r.label ? stripJaRubyAnnotations(r.label) : undefined,
+          r.note ? stripJaRubyAnnotations(r.note) : undefined,
+        ]
+          .filter(Boolean)
+          .join(' — '),
+      )
       .join('; ');
+    const title = stripJaRubyAnnotations(question.infoCard.title);
+    const subtitle = question.infoCard.subtitle
+      ? stripJaRubyAnnotations(question.infoCard.subtitle)
+      : '';
     return (
-      `Exam Question ${question.qNum}. Reference info: ${question.infoCard.title}` +
-      `${question.infoCard.subtitle ? ` (${question.infoCard.subtitle})` : ''}: ${rowsText}. ` +
-      `Read the following prompt aloud clearly and concisely without extra commentary: "${question.promptText}"`
+      `Exam Question ${question.qNum}. Reference info: ${title}` +
+      `${subtitle ? ` (${subtitle})` : ''}: ${rowsText}. ` +
+      `Read the following prompt aloud clearly and concisely without extra commentary: "${spokenPrompt}"`
     );
   }
 
-  return `Exam Question ${question.qNum}. Read the following prompt aloud clearly and concisely without extra commentary: "${question.promptText}"`;
+  return `Exam Question ${question.qNum}. Read the following prompt aloud clearly and concisely without extra commentary: "${spokenPrompt}"`;
+}
+
+/** Builds ordered Shadowing sample sentence entries from custom sentences, scenario warmup phrases, or defaults. */
+export function buildShadowingTurns(
+  scenario: ScenarioPack | null,
+  language: LanguageCode,
+  customSentences?: string[],
+): ShadowingTurnEntry[] {
+  if (customSentences && customSentences.length > 0) {
+    return customSentences
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((promptText, index) => ({
+        index,
+        promptText,
+        modelCacheTurnId: null,
+        userTurnId: null,
+        hasModelAudio: false,
+        hasUserAudio: false,
+      }));
+  }
+
+  if (scenario && scenario.warmupPhrases.length > 0) {
+    return scenario.warmupPhrases.map((wp, index) => ({
+      index,
+      promptText: wp.example.trim() || wp.phrase.trim(),
+      ...(wp.phonetics ? { phonetics: wp.phonetics } : {}),
+      modelCacheTurnId: null,
+      userTurnId: null,
+      hasModelAudio: false,
+      hasUserAudio: false,
+    }));
+  }
+
+  const fallbackPrompt =
+    scenario?.openingPrompt?.trim() ||
+    (language === 'zh'
+      ? '你好，很高兴认识你。'
+      : language === 'ja'
+        ? 'はじめまして、よろしくお{願|ねが}いします。'
+        : language === 'ko'
+          ? '안녕하세요, 만나서 반갑습니다.'
+          : 'Hello, nice to meet you today.');
+
+  return [
+    {
+      index: 0,
+      promptText: fallbackPrompt,
+      modelCacheTurnId: null,
+      userTurnId: null,
+      hasModelAudio: false,
+      hasUserAudio: false,
+    },
+  ];
+}
+
+/** Reads raw bytes from a `Blob` with Safari/JSDOM fallbacks. */
+export async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  if (typeof FileReader !== 'undefined') {
+    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to read Blob as ArrayBuffer'));
+        }
+      };
+      reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
+      reader.readAsArrayBuffer(blob);
+    });
+    return new Uint8Array(buffer);
+  }
+  return new Uint8Array(await new Response(blob).arrayBuffer());
 }
 
 /** Checks whether the session contains at least one valid user turn (text or audio clip). */

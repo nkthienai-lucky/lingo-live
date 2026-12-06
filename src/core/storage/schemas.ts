@@ -323,6 +323,7 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
       updatedAt: z.number(),
     }),
   ).optional(),
+  customLanguageProfiles: z.array(LanguageProfileSchema).optional(),
   updatedAt: z.number(),
 });
 

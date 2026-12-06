@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
+import { generateByoScenario, type ByoAiAttitude } from '../core/gemini/ByoGenerator';
 import { GeminiRestClient, type DiscoveredModels } from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack, LanguageRegistry } from '../core/languages/LanguageRegistry';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
@@ -21,6 +22,7 @@ import type {
   CustomScenarioRecord,
   ExamPack,
   LanguageCode,
+  LanguageProfile,
   MistakeEntry,
   PackManifest,
   PhrasebookEntry,
@@ -31,7 +33,20 @@ import type {
 
 export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
 export type AppTheme = 'system' | 'dark' | 'light';
-export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim';
+export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim' | 'shadowing';
+
+export interface CreateByoScenarioOptions {
+  language?: LanguageCode;
+  targetBand?: string;
+  attitude?: ByoAiAttitude;
+}
+
+export interface CreateByoScenarioResult {
+  record: CustomScenarioRecord;
+  scenario: ScenarioPack;
+  usedLocalFallback: boolean;
+  fallbackReasonCode?: LingoErrorCode;
+}
 
 export interface BootstrapOptions {
   packLoader?: PackLoader;
@@ -93,6 +108,8 @@ export interface AppStoreState {
   phrasebook: PhrasebookEntry[];
   sessions: SessionRecord[];
   customScenarios: CustomScenarioRecord[];
+  customLanguageProfiles: LanguageProfile[];
+  byoFallbackNotice: LingoAppError | null;
 
   manifest: PackManifest | null;
   scenariosByKey: Record<string, ScenarioPack[]>;
@@ -132,6 +149,14 @@ export interface AppStoreState {
   pinPhrase: (input: PinPhraseInput) => Promise<PhrasebookEntry>;
   deletePhrase: (id: string) => Promise<void>;
   deleteMistake: (id: string) => Promise<void>;
+  registerCustomLanguageProfile: (rawJson: string) => Promise<LanguageProfile>;
+  removeCustomLanguageProfile: (code: LanguageCode) => Promise<void>;
+  createByoScenario: (
+    rawText: string,
+    options?: CreateByoScenarioOptions,
+  ) => Promise<CreateByoScenarioResult>;
+  deleteCustomScenario: (id: string) => Promise<void>;
+  clearByoFallbackNotice: () => void;
   recordCompletedSession: (session: SessionRecord, updatedMistakes: MistakeEntry[]) => void;
   exportBackup: (opts: {
     includeApiKeys: boolean;
@@ -271,6 +296,23 @@ function sortMistakesActive(mistakes: MistakeEntry[]): MistakeEntry[] {
   return [...mistakes]
     .filter((m) => m.deletedAt == null)
     .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+}
+
+function syncCustomProfilesIntoRegistry(
+  registry: LanguageRegistry,
+  profiles: LanguageProfile[] | undefined,
+): LanguageProfile[] {
+  registry.clearCustomProfiles();
+  const valid: LanguageProfile[] = [];
+  for (const profile of profiles ?? []) {
+    try {
+      registry.register(profile);
+      valid.push(profile);
+    } catch {
+      // Skip malformed custom profile entries without breaking bootstrap/sync.
+    }
+  }
+  return valid;
 }
 
 async function loadDomainSnapshot(adapters: PlatformAdapters) {
@@ -422,6 +464,8 @@ function buildInitialDataState() {
     phrasebook: [] as PhrasebookEntry[],
     sessions: [] as SessionRecord[],
     customScenarios: [] as CustomScenarioRecord[],
+    customLanguageProfiles: [] as LanguageProfile[],
+    byoFallbackNotice: null as LingoAppError | null,
 
     manifest: null as PackManifest | null,
     scenariosByKey: {} as Record<string, ScenarioPack[]>,
@@ -467,6 +511,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
 
     const snapshot = await loadDomainSnapshot(adapters);
+    const customLanguageProfiles = syncCustomProfilesIntoRegistry(
+      languageRegistry,
+      snapshot.settings.customLanguageProfiles,
+    );
     let manifest = get().manifest;
     let scenariosByKey = get().scenariosByKey;
     let examPacksById = get().examPacksById;
@@ -531,6 +579,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       restClient,
       languageRegistry,
       ...snapshot,
+      customLanguageProfiles,
+      byoFallbackNotice: null,
       theme: normalizedSettings.theme ?? 'system',
       settings: normalizedSettings,
       selectedMode: nextMode,
@@ -876,6 +926,150 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }));
   },
 
+  async registerCustomLanguageProfile(rawJson) {
+    const state = get();
+    const prevProfiles = state.customLanguageProfiles;
+    let registered: LanguageProfile;
+    try {
+      registered = state.languageRegistry.registerCustomProfileJson(rawJson);
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-702');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+
+    const nextProfiles = [...prevProfiles.filter((p) => p.code !== registered.code), registered];
+    try {
+      await get().updateSettings({ customLanguageProfiles: nextProfiles });
+      set({ customLanguageProfiles: nextProfiles, lastAppError: null });
+      return registered;
+    } catch (err) {
+      syncCustomProfilesIntoRegistry(state.languageRegistry, prevProfiles);
+      throw err;
+    }
+  },
+
+  async removeCustomLanguageProfile(code) {
+    const state = get();
+    const prevProfiles = state.customLanguageProfiles;
+    const nextProfiles = prevProfiles.filter((p) => p.code !== code);
+    state.languageRegistry.unregisterCustomProfile(code);
+
+    try {
+      await get().updateSettings({ customLanguageProfiles: nextProfiles });
+      set({ customLanguageProfiles: nextProfiles, lastAppError: null });
+      if (get().settings.preferredLanguage === code) {
+        await get().selectSetupAxis({ language: 'en' });
+      }
+    } catch (err) {
+      syncCustomProfilesIntoRegistry(state.languageRegistry, prevProfiles);
+      throw err;
+    }
+  },
+
+  async createByoScenario(rawText, options = {}) {
+    const adapters = requireAdapters(get());
+    const state = get();
+    const language = options.language ?? state.settings.preferredLanguage;
+    const targetBand = options.targetBand ?? state.settings.preferredBand;
+
+    const activeKeyData = await adapters.keyStorage.getActiveKey().catch(() => null);
+    const modelId =
+      state.settings.evaluatorModelId.trim() ||
+      activeKeyData?.profile.discoveredEvalModels[0] ||
+      '';
+
+    let generated: Awaited<ReturnType<typeof generateByoScenario>>;
+    try {
+      generated = await generateByoScenario({
+        rawText,
+        language,
+        targetBand,
+        attitude: options.attitude,
+        apiKey: activeKeyData?.rawApiKey,
+        modelId,
+        restClient: state.restClient,
+      });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-702');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+
+    const now = Date.now();
+    const record: CustomScenarioRecord = {
+      id: generated.scenario.id,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      pack: generated.scenario,
+    };
+
+    try {
+      await adapters.localDb.saveCustomScenario(record);
+      const reloaded = await adapters.localDb.listCustomScenarios();
+      const activeCustom = reloaded.filter((c) => c.deletedAt == null);
+      const fallbackNotice =
+        generated.usedLocalFallback && generated.fallbackReasonCode
+          ? createAppError(generated.fallbackReasonCode)
+          : null;
+      set({
+        customScenarios: activeCustom,
+        byoFallbackNotice: fallbackNotice,
+        lastAppError: null,
+      });
+      await get().selectSetupAxis({
+        language,
+        track: 'byo',
+        band: targetBand,
+        scenarioId: generated.scenario.id,
+      });
+      return {
+        record,
+        scenario: generated.scenario,
+        usedLocalFallback: generated.usedLocalFallback,
+        ...(generated.fallbackReasonCode
+          ? { fallbackReasonCode: generated.fallbackReasonCode }
+          : {}),
+      };
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-DB-603');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async deleteCustomScenario(id) {
+    const adapters = requireAdapters(get());
+    const target = get().customScenarios.find((entry) => entry.id === id);
+    if (!target) {
+      return;
+    }
+    const now = Date.now();
+    const tombstone: CustomScenarioRecord = {
+      ...target,
+      deletedAt: now,
+      updatedAt: now,
+    };
+    await adapters.localDb.saveCustomScenario(tombstone);
+    set((state) => {
+      const remaining = state.customScenarios.filter((entry) => entry.id !== id);
+      const nextSelected =
+        state.selectedScenarioId === id
+          ? (remaining.find((c) => c.pack.language === state.settings.preferredLanguage)?.pack.id ??
+            null)
+          : state.selectedScenarioId;
+      return {
+        customScenarios: remaining,
+        selectedScenarioId: nextSelected,
+      };
+    });
+  },
+
+  clearByoFallbackNotice() {
+    set({ byoFallbackNotice: null });
+  },
+
   recordCompletedSession(session, updatedMistakes) {
     set((state) => {
       const remaining = state.sessions.filter((item) => item.id !== session.id);
@@ -951,8 +1145,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       const snapshot = await loadDomainSnapshot(adapters);
+      const customLanguageProfiles = syncCustomProfilesIntoRegistry(
+        get().languageRegistry,
+        snapshot.settings.customLanguageProfiles,
+      );
       set({
         ...snapshot,
+        customLanguageProfiles,
         theme: snapshot.settings.theme ?? get().theme,
         lastAppError: null,
       });
@@ -961,7 +1160,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       if (writesAttempted) {
         try {
           const snapshot = await loadDomainSnapshot(adapters);
-          set({ ...snapshot, lastAppError: appErr });
+          const customLanguageProfiles = syncCustomProfilesIntoRegistry(
+            get().languageRegistry,
+            snapshot.settings.customLanguageProfiles,
+          );
+          set({ ...snapshot, customLanguageProfiles, lastAppError: appErr });
         } catch {
           set({ lastAppError: appErr });
         }
@@ -1044,8 +1247,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         passphrase !== undefined ? { passphrase } : undefined,
       );
       const snapshot = await loadDomainSnapshot(adapters);
+      const customLanguageProfiles = syncCustomProfilesIntoRegistry(
+        get().languageRegistry,
+        snapshot.settings.customLanguageProfiles,
+      );
       set({
         ...snapshot,
+        customLanguageProfiles,
         theme: snapshot.settings.theme ?? get().theme,
         syncLastResult: result,
         lastAppError: null,

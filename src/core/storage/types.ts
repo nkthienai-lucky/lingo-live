@@ -63,6 +63,7 @@ export interface AppSettings {
   syncCursor?: string | null;
   lastSyncedAt?: number | null;
   studyPathProgress?: Record<string, { completedLessonIds: string[]; updatedAt: number }>;
+  customLanguageProfiles?: LanguageProfile[];
   updatedAt: number;
 }
 

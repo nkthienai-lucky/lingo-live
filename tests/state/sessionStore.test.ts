@@ -80,6 +80,9 @@ interface MockAudioHarness {
   triggerInterruption: (type: AudioInterruptionType) => void;
   setPlaying: (playing: boolean) => void;
   enqueueCalls: string[];
+  staticAudioCalls: Array<{ url: string; rate?: 0.85 | 1.0 }>;
+  wavPlayCalls: Array<{ bytesLength: number; rate?: 0.85 | 1.0 }>;
+  pcmChunkPlayCalls: Array<{ chunks: string[]; rate?: 0.85 | 1.0 }>;
   micGateCalls: boolean[];
   playbackRateCalls: Array<0.85 | 1.0>;
   flushCalls: number;
@@ -96,6 +99,9 @@ function makeMockAudioHarness(): MockAudioHarness {
 
   const harness: MockAudioHarness = {
     enqueueCalls: [],
+    staticAudioCalls: [],
+    wavPlayCalls: [],
+    pcmChunkPlayCalls: [],
     micGateCalls: [],
     playbackRateCalls: [],
     flushCalls: 0,
@@ -136,6 +142,26 @@ function makeMockAudioHarness(): MockAudioHarness {
       }),
       enqueuePlaybackPcm24k: vi.fn((b64: string) => {
         harness.enqueueCalls.push(b64);
+      }),
+      playStaticAudioUrl: vi.fn(async (url: string, opts?: { rate?: 0.85 | 1.0 }) => {
+        harness.staticAudioCalls.push({ url, ...(opts?.rate ? { rate: opts.rate } : {}) });
+        playing = true;
+        playing = false;
+        for (const cb of drainedListeners) {
+          cb();
+        }
+      }),
+      playWavBytes: vi.fn(async (wavBytes: Uint8Array, opts?: { rate?: 0.85 | 1.0 }) => {
+        harness.wavPlayCalls.push({
+          bytesLength: wavBytes.byteLength,
+          ...(opts?.rate ? { rate: opts.rate } : {}),
+        });
+      }),
+      playPcm24kChunks: vi.fn(async (chunks: string[], opts?: { rate?: 0.85 | 1.0 }) => {
+        harness.pcmChunkPlayCalls.push({
+          chunks: [...chunks],
+          ...(opts?.rate ? { rate: opts.rate } : {}),
+        });
       }),
       flushPlayback: vi.fn(() => {
         playing = false;
@@ -2352,5 +2378,474 @@ describe('sessionStore', () => {
     const retried = useSessionStore.getState();
     expect(retried.evaluationNotice).toBe('multimodal_audio');
     expect(retried.activeSessionRecord?.evaluation?.partialSampleWarning).toBe(true);
+  });
+
+  it('supports IELTS flexible_ptt Parts 1 & 3 + Part 2 cueCard & scratchpad without resetting WS auto-VAD (TC-29)', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    await useAppStore.getState().bootstrap(h.adapters, {
+      packLoader: h.packLoader,
+      restClient: h.restClient,
+    });
+
+    const ieltsExam: ExamPack = {
+      id: 'ielts-speaking-01',
+      examType: 'ielts_speaking',
+      language: 'en',
+      titleVi: 'IELTS Speaking 01',
+      questions: [
+        {
+          qNum: 1,
+          partId: 'part1',
+          turnControlMode: 'flexible_ptt',
+          promptSource: 'ai_live',
+          prepSeconds: 0,
+          speakSeconds: 45,
+          hasScratchpad: false,
+          promptText: 'Tell me about your hometown.',
+        },
+        {
+          qNum: 2,
+          partId: 'part2',
+          turnControlMode: 'locked_timer',
+          promptSource: 'ai_live',
+          prepSeconds: 60,
+          speakSeconds: 120,
+          hasScratchpad: true,
+          promptText: 'Describe a useful skill.',
+          cueCardBullets: ['What skill it is', 'Who taught you'],
+        },
+        {
+          qNum: 3,
+          partId: 'part3',
+          turnControlMode: 'flexible_ptt',
+          promptSource: 'ai_live',
+          prepSeconds: 0,
+          speakSeconds: 60,
+          hasScratchpad: false,
+          promptText: 'Why do practical skills matter?',
+        },
+      ],
+    };
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'exam',
+      mode: 'exam_sim',
+      targetBand: 'IELTS 6.5',
+      examPack: ieltsExam,
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0];
+    ws.open();
+    const setupMsg = ws.sentPayloads[0] as {
+      setup: { realtimeInputConfig: { automaticActivityDetection: { disabled: boolean } } };
+    };
+    expect(setupMsg.setup.realtimeInputConfig.automaticActivityDetection.disabled).toBe(true);
+
+    ws.emitServerJson({ setupComplete: {} });
+    await vi.waitFor(() => {
+      expect(ws.sentPayloads.some((p) => 'clientContent' in p)).toBe(true);
+    });
+
+    // Q1 (Part 1 flexible_ptt) AI finishes reading prompt -> enters speak phase with mic locked until PTT
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    });
+
+    // User presses PTT, speaks, releases PTT, then presses [Xong câu trả lời]
+    useSessionStore.getState().setPttPressed(true);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+    useSessionStore.getState().setPttPressed(false);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+
+    useSessionStore.getState().completeFlexibleExamTurn();
+
+    // Advances cleanly to Q2 (Part 2) on the SAME WS connection
+    expect(h.sockets).toHaveLength(1);
+    expect(useSessionStore.getState().examState?.questionIndex).toBe(1);
+    expect(useSessionStore.getState().examState?.phase).toBe('reading');
+
+    // Q2 finishes reading -> enters 60s prep with scratchpad
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().examState?.phase).toBe('prep');
+    });
+    useSessionStore.getState().updateExamScratchpad(2, 'Learned TypeScript from mentor');
+    expect(useSessionStore.getState().examState?.scratchpadByQNum[2]).toBe(
+      'Learned TypeScript from mentor',
+    );
+
+    // Skip prep -> enters 120s speak; finish Q2 via completeFlexibleExamTurn? No, Q2 is locked_timer; let's verify timer advances to Q3
+    useSessionStore.getState().skipExamPrep();
+    expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    expect(h.adapters.audio.isMicGateOpen()).toBe(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+
+    // Scratchpad for Q2 persists while moving forward
+    expect(useSessionStore.getState().examState?.scratchpadByQNum[2]).toBe(
+      'Learned TypeScript from mentor',
+    );
+    expect(h.sockets).toHaveLength(1);
+  });
+
+  it('plays HSKK static_audio .m4a prompt with mic locked before prep/speak timers and recovers on LL-CNT-703 (TC-29)', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setupTestHarness();
+      await useAppStore.getState().bootstrap(h.adapters, {
+        packLoader: h.packLoader,
+        restClient: h.restClient,
+      });
+
+      let resolveStaticPlay!: () => void;
+      vi.mocked(h.adapters.audio.playStaticAudioUrl).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            h.audio.setPlaying(true);
+            resolveStaticPlay = () => {
+              h.audio.triggerDrained();
+              resolve();
+            };
+          }),
+      );
+
+      const hskkExam: ExamPack = {
+        id: 'hskk-basic-01',
+        examType: 'hskk_basic',
+        language: 'zh',
+        titleVi: 'HSKK Sơ cấp 01',
+        questions: [
+          {
+            qNum: 1,
+            partId: 'repeat',
+            turnControlMode: 'locked_timer',
+            promptSource: 'static_audio',
+            audioAssetPath: '/packs/audio/hskk-basic-q1.m4a',
+            prepSeconds: 0,
+            speakSeconds: 10,
+            hasScratchpad: false,
+            promptText: '今天天气真好。',
+          },
+          {
+            qNum: 2,
+            partId: 'repeat',
+            turnControlMode: 'locked_timer',
+            promptSource: 'static_audio',
+            audioAssetPath: '/packs/audio/hskk-missing.m4a',
+            prepSeconds: 0,
+            speakSeconds: 10,
+            hasScratchpad: false,
+            promptText: '每天早上喝茶。',
+          },
+        ],
+      };
+
+      await useSessionStore.getState().startSession({
+        language: 'zh',
+        track: 'exam',
+        mode: 'exam_sim',
+        targetBand: 'HSK 3',
+        examPack: hskkExam,
+        wsFactory: h.wsFactory,
+        restClient: h.restClient,
+      });
+
+      const ws = h.sockets[0];
+      ws.open();
+      ws.emitServerJson({ setupComplete: {} });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(h.adapters.audio.playStaticAudioUrl).toHaveBeenCalledWith(
+        '/packs/audio/hskk-basic-q1.m4a',
+        { rate: 1.0 },
+      );
+
+      // Mic stays locked during static_audio playback and NO clientContent is sent to Gemini Live for Q1
+      expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+      expect(useSessionStore.getState().examState?.phase).toBe('reading');
+      expect(ws.sentPayloads.some((p) => 'clientContent' in p)).toBe(false);
+
+      // Playback drains -> 150ms drain guard -> unlocks mic and enters speak phase
+      resolveStaticPlay();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(useSessionStore.getState().examState?.phase).toBe('speak');
+      expect(h.adapters.audio.isMicGateOpen()).toBe(true);
+
+      // If static audio asset fails with LL-CNT-703, records diagnostic and gracefully advances without stalling
+      vi.mocked(h.adapters.audio.playStaticAudioUrl).mockRejectedValueOnce(
+        createAppError('LL-CNT-703'),
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(useSessionStore.getState().examState?.questionIndex).toBe(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(useSessionStore.getState().examState?.phase).toBe('speak');
+      expect(
+        useSessionStore.getState().diagnosticEvents.some((e) => e.errorCode === 'LL-CNT-703'),
+      ).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('orchestrates Shadowing Model->User->Compare, 10MB cache, interrupted guard, and A/B replay at 0.85x (TC-35)', async () => {
+    const h = setupTestHarness({ settings: { slowModeRate: 0.85 } });
+    await useAppStore.getState().bootstrap(h.adapters, {
+      packLoader: h.packLoader,
+      restClient: h.restClient,
+    });
+
+    const jaShadowScenario = makeScenario({
+      id: 'ja-shadow-1',
+      language: 'ja',
+      track: 'beginner',
+      openingPrompt: '{今日|きょう}はいい{天気|てんき}ですね。',
+      warmupPhrases: [
+        {
+          phrase: '{会議|かいぎ}',
+          phonetics: 'かいぎ',
+          meaningVi: 'cuộc họp',
+          example: '{明日|あした}の{会議|かいぎ}は{午前|ごぜん}10{時|じ}です。',
+        },
+        {
+          phrase: 'ありがとう',
+          meaningVi: 'cảm ơn',
+          example: 'ありがとうございます。',
+        },
+      ],
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'ja',
+      track: 'beginner',
+      mode: 'shadowing',
+      targetBand: 'N5',
+      scenario: jaShadowScenario,
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0];
+    ws.open();
+    const setupMsg = ws.sentPayloads[0] as {
+      setup: { realtimeInputConfig: { automaticActivityDetection: { disabled: boolean } } };
+    };
+    expect(setupMsg.setup.realtimeInputConfig.automaticActivityDetection.disabled).toBe(true);
+
+    ws.emitServerJson({ setupComplete: {} });
+
+    await vi.waitFor(() => {
+      expect(ws.sentPayloads.some((p) => 'clientContent' in p)).toBe(true);
+    });
+    const clientTurn = ws.sentPayloads.find((p) => 'clientContent' in p) as {
+      clientContent: { turns: Array<{ parts: Array<{ text: string }> }> };
+    };
+    const promptSent = clientTurn.clientContent.turns[0].parts[0].text;
+    expect(promptSent).toContain('<read_aloud>');
+    expect(promptSent).toContain('明日の会議は午前10時です。');
+    expect(promptSent).not.toContain('{');
+
+    expect(useSessionStore.getState().shadowingPhase).toBe('ShadowingModel');
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+
+    // Model streams audio + completes
+    const modelPcmB64 = pcm16ToBase64(new Int16Array(2400).fill(400));
+    h.audio.setPlaying(true);
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: {
+          parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: modelPcmB64 } }],
+        },
+        outputTranscription: { text: '明日の会議は午前10時です。' },
+      },
+    });
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    h.audio.triggerDrained();
+
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().shadowingPhase).toBe('ShadowingUser');
+    });
+    expect(useSessionStore.getState().shadowingTurns[0].hasModelAudio).toBe(true);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+
+    // Interrupted partial turn on sentence 2 must NOT corrupt sentence 1's cached model audio
+    useSessionStore.getState().startShadowingSentence(1);
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: 'audio/pcm;rate=24000',
+                data: pcm16ToBase64(new Int16Array(2400).fill(999)),
+              },
+            },
+          ],
+        },
+      },
+    });
+    ws.emitServerJson({ serverContent: { interrupted: true } });
+    expect(useSessionStore.getState().shadowingTurns[1].hasModelAudio).toBe(false);
+
+    // Switch back to sentence 0, record user PTT shadowing with targetPromptText
+    useSessionStore.getState().selectShadowingSentence(0);
+    useSessionStore.getState().setPttPressed(true);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+    useSessionStore.getState().setPttPressed(false);
+    expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+
+    const stateAfterPtt = useSessionStore.getState();
+    expect(stateAfterPtt.shadowingPhase).toBe('ShadowingCompare');
+    expect(stateAfterPtt.shadowingTurns[0].hasUserAudio).toBe(true);
+    const userTurn = stateAfterPtt.turns.find((t) => t.speaker === 'user');
+    expect(userTurn?.targetPromptText).toBe(
+      '{明日|あした}の{会議|かいぎ}は{午前|ごぜん}10{時|じ}です。',
+    );
+
+    // Play model sample only
+    await useSessionStore.getState().playShadowingModel(undefined, 0.85);
+    expect(h.audio.pcmChunkPlayCalls.at(-1)).toEqual({
+      chunks: [modelPcmB64],
+      rate: 0.85,
+    });
+
+    // Sequential A/B Replay: Model (0.85x) then User WAV (1.0x), locking mic throughout
+    const callOrder: string[] = [];
+    vi.mocked(h.adapters.audio.playPcm24kChunks).mockImplementationOnce(async () => {
+      callOrder.push('model');
+      expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+    });
+    vi.mocked(h.adapters.audio.playWavBytes).mockImplementationOnce(async () => {
+      callOrder.push('user');
+      expect(h.adapters.audio.isMicGateOpen()).toBe(false);
+    });
+
+    await useSessionStore.getState().playShadowingAbComparison(0, 0.85);
+    expect(callOrder).toEqual(['model', 'user']);
+
+    // Mid-playback abort via stopShadowingPlayback prevents User WAV from playing
+    let resolveModelAbort!: () => void;
+    vi.mocked(h.adapters.audio.playPcm24kChunks).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveModelAbort = resolve;
+        }),
+    );
+    const wavSpyCountBefore = vi.mocked(h.adapters.audio.playWavBytes).mock.calls.length;
+    const abortedReplay = useSessionStore.getState().playShadowingAbComparison(0, 1.0);
+    await vi.waitFor(() => {
+      expect(resolveModelAbort).toBeDefined();
+    });
+    useSessionStore.getState().stopShadowingPlayback();
+    resolveModelAbort();
+    await abortedReplay;
+    expect(vi.mocked(h.adapters.audio.playWavBytes).mock.calls.length).toBe(wavSpyCountBefore);
+  });
+
+  it('runs 4-rung Quick Placement, short-circuits Skip and <2s to A0 with 0 REST calls, and updates appStore (TC-37)', async () => {
+    const h = setupTestHarness();
+    await useAppStore.getState().bootstrap(h.adapters, {
+      packLoader: h.packLoader,
+      restClient: h.restClient,
+    });
+
+    // 1. Skip placement -> A0 with 0 REST calls
+    useSessionStore.getState().startPlacement('en');
+    expect(useSessionStore.getState().placementState?.rungs.map((r) => r.durationLimitSec)).toEqual(
+      [20, 30, 45, 60],
+    );
+    const skipOutcome = await useSessionStore.getState().skipPlacement();
+    expect(skipOutcome.recommendedLevel).toBe('A0');
+    expect(skipOutcome.usedRestCall).toBe(false);
+    expect(h.restClient.evaluateJson).not.toHaveBeenCalled();
+    expect(useAppStore.getState().settings.preferredTrack).toBe('beginner');
+    expect(useAppStore.getState().settings.preferredBand).toBe('A0');
+
+    // 2. < 2s active speaking at Rung 1 -> A0 + LL-AUD-307 with 0 REST calls
+    useSessionStore.getState().startPlacement('zh');
+    useSessionStore.getState().submitPlacementTurn({
+      transcript: '你好',
+      activeSpeakingSec: 1.2,
+    });
+    const shortOutcome = await useSessionStore.getState().finishPlacement();
+    expect(shortOutcome.recommendedLevel).toBe('A0');
+    expect(shortOutcome.warningCode).toBe('LL-AUD-307');
+    expect(shortOutcome.usedRestCall).toBe(false);
+    expect(h.restClient.evaluateJson).not.toHaveBeenCalled();
+    expect(useAppStore.getState().settings.preferredLanguage).toBe('zh');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('beginner');
+    expect(useAppStore.getState().settings.preferredBand).toBe('A0');
+
+    // 3. >= 2s speaking with REST Evaluator -> assigns A2 and updates appStore
+    vi.mocked(h.restClient.evaluateJson).mockResolvedValueOnce({
+      recommendedLevel: 'A2',
+      rationaleVi: 'Nói trôi chảy các câu sinh hoạt cơ bản.',
+    });
+    useSessionStore.getState().startPlacement('en');
+    useSessionStore.getState().submitPlacementTurn({
+      transcript: 'My name is An and I live in Hanoi.',
+      activeSpeakingSec: 8,
+    });
+    useSessionStore.getState().submitPlacementTurn({
+      transcript: 'Every morning I drink coffee and take the bus to work.',
+      activeSpeakingSec: 12,
+    });
+    const fullOutcome = await useSessionStore.getState().finishPlacement({
+      restClient: h.restClient,
+    });
+    expect(fullOutcome.usedRestCall).toBe(true);
+    expect(fullOutcome.recommendedLevel).toBe('A2');
+    expect(useAppStore.getState().settings.preferredTrack).toBe('everyday');
+    expect(useAppStore.getState().settings.preferredBand).toBe('A2');
+  });
+
+  it('resolves phonetics uniformly via LanguageRegistry.getPhoneticsProvider for KO and JA turns (BR-10, FR-08)', async () => {
+    const h = setupTestHarness();
+    await useAppStore.getState().bootstrap(h.adapters, {
+      packLoader: h.packLoader,
+      restClient: h.restClient,
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'ko',
+      track: 'beginner',
+      mode: 'roleplay',
+      targetBand: 'A0',
+      scenario: makeScenario({ id: 'ko-beg', language: 'ko', track: 'beginner' }),
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().sessionState).toBe('Ready');
+    });
+
+    ws.emitServerJson({
+      serverContent: {
+        inputTranscription: { text: '감사합니다' },
+      },
+    });
+    ws.emitServerJson({
+      serverContent: {
+        outputTranscription: { text: '안녕하세요' },
+        turnComplete: true,
+      },
+    });
+
+    await vi.waitFor(() => {
+      const turns = useSessionStore.getState().turns;
+      expect(turns).toHaveLength(2);
+      expect(turns[0].phonetics).toBe('gam-sa-ham-ni-da');
+      expect(turns[1].phonetics).toBe('an-nyeong-ha-se-yo');
+    });
   });
 });

@@ -3,6 +3,7 @@ import { ExamScorerRegistry } from '../../src/core/scoring/ExamScorer';
 import type { EvaluationResult } from '../../src/core/storage/types';
 import {
   applyExamScoring,
+  buildExamPromptText,
   buildFallbackDimensions,
   buildTextFallbackEvaluation,
   formatExamTypeLabel,
@@ -152,5 +153,33 @@ describe('sessionHelpers M2 exam dimensions & scoring', () => {
     expect(formatExamTypeLabel('hskk_adv')).toBe('HSKK Cao cấp');
     expect(formatExamTypeLabel('topik_speaking')).toBe('TOPIK Speaking');
     expect(formatExamTypeLabel('bjt')).toBe('BJT Business Japanese');
+  });
+
+  it('strips {kanji|kana} ruby annotations in buildExamPromptText so Gemini Live never reads braces aloud', () => {
+    const prompt = buildExamPromptText({
+      qNum: 2,
+      partId: 'schedule_info',
+      prepSeconds: 30,
+      speakSeconds: 45,
+      hasScratchpad: true,
+      promptText: '{下記|かき}の{会議|かいぎ}スケジュールを{確認|かくにん}してください。',
+      infoCard: {
+        title: '{新規|しんき}システム{打合|うちあ}わせ',
+        subtitle: '10{月|がつ}18{日|にち}',
+        rows: [
+          {
+            time: '13:30',
+            label: '{要件|ようけん}{確認|かくにん}',
+            note: '{第|だい}1{会議室|かいぎしつ}',
+          },
+        ],
+      },
+    });
+    expect(prompt).not.toContain('{');
+    expect(prompt).not.toContain('}');
+    expect(prompt).not.toContain('|');
+    expect(prompt).toContain('下記の会議スケジュールを確認してください。');
+    expect(prompt).toContain('新規システム打合わせ (10月18日)');
+    expect(prompt).toContain('13:30 — 要件確認 — 第1会議室');
   });
 });

@@ -217,6 +217,26 @@ export class LanguageRegistry {
     return custom;
   }
 
+  /** Unregisters a previously registered custom language profile (built-ins cannot be removed). */
+  unregisterCustomProfile(code: LanguageCode): boolean {
+    if (BUILTIN_LANGUAGE_CODES.has(code) || !this.customCodes.has(code)) {
+      return false;
+    }
+    this.customCodes.delete(code);
+    this.profiles.delete(code);
+    this.providers.delete(code);
+    return true;
+  }
+
+  /** Clears all non-built-in custom language profiles from the registry. */
+  clearCustomProfiles(): void {
+    for (const code of Array.from(this.customCodes)) {
+      this.customCodes.delete(code);
+      this.profiles.delete(code);
+      this.providers.delete(code);
+    }
+  }
+
   /** Returns true if a language profile is registered for `code`. */
   has(code: LanguageCode): boolean {
     return this.profiles.has(code);

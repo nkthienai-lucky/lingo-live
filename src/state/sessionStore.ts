@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { AiTurnAudioCache } from '../core/audio/AiTurnAudioCache';
+import {
+  AiTurnAudioCache,
+  MAX_CACHE_BYTES,
+  SHADOWING_MAX_CACHE_BYTES,
+} from '../core/audio/AiTurnAudioCache';
 import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
@@ -24,9 +28,12 @@ import {
   buildInitialExamSetup,
   clearExamTimer,
   clearReadingWatchdog,
+  closeExamActivity,
+  completeFlexibleExamTurn as runCompleteFlexibleExamTurn,
   enterExamSpeakPhase,
   getExamScratchpadKey,
   isExamMicLocked,
+  isFlexibleExamSpeakActive,
   readExamScratchpad,
 } from './examRunner';
 import {
@@ -35,9 +42,16 @@ import {
   scheduleDrainTransition,
 } from './liveEventHandler';
 import {
+  appendPlacementTurn,
+  createInitialPlacementState,
+  executePlacementEvaluation,
+} from './placementRunner';
+import {
   buildBaseSessionRecord,
+  buildShadowingTurns,
   generateSessionId,
   hasValidUserContent,
+  readBlobBytes,
   resolveExamFromApp,
   resolveIsPartialExam,
   resolveScenarioFromApp,
@@ -57,14 +71,24 @@ import {
   transitionSessionState,
 } from './sessionStateOps';
 import {
+  playShadowingSample,
+  selectShadowingSentenceOps,
+  sendShadowingSentencePrompt,
+  stopShadowingPlaybackOps,
+} from './shadowingRunner';
+import {
   buildInitialSessionState,
   type DiagnosticEvent,
   type ExamRuntimeState,
+  type PlacementRuntimeState,
+  type PlacementTurnSubmission,
   type ReadySubState,
   type SessionRuntime,
   type SessionRuntimeDeps,
   type SessionState,
   type SessionStoreState,
+  type ShadowingPhase,
+  type ShadowingTurnEntry,
   type StartSessionParams,
   type StoreGet,
   type StoreSet,
@@ -73,9 +97,13 @@ import {
 export type {
   DiagnosticEvent,
   ExamRuntimeState,
+  PlacementRuntimeState,
+  PlacementTurnSubmission,
   ReadySubState,
   SessionState,
   SessionStoreState,
+  ShadowingPhase,
+  ShadowingTurnEntry,
   StartSessionParams,
 };
 export { getExamScratchpadKey, readExamScratchpad };
@@ -114,28 +142,6 @@ function createDeps(set: StoreSet, get: StoreGet): SessionRuntimeDeps {
     endSession: () => get().endSession(),
     clearRuntime: (target) => clearRuntime(target),
   };
-}
-
-async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === 'function') {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  if (typeof FileReader !== 'undefined') {
-    const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (reader.result instanceof ArrayBuffer) {
-          resolve(reader.result);
-        } else {
-          reject(new Error('Failed to read Blob as ArrayBuffer'));
-        }
-      };
-      reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
-      reader.readAsArrayBuffer(blob);
-    });
-    return new Uint8Array(buffer);
-  }
-  return new Uint8Array(await new Response(blob).arrayBuffer());
 }
 
 async function hydratePendingTurnClipsFromBlobs(
@@ -279,6 +285,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const modePatch = strategy.buildSetupPatch({ targetBcp47: profile?.bcp47 });
     const micMode = appState.settings.micMode;
     const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
+    const shadowingTurns =
+      mode === 'shadowing'
+        ? buildShadowingTurns(activeScenario, language, params.shadowingSentences)
+        : [];
 
     try {
       // Must run synchronously in user-gesture turn before any await (iOS Safari autoplay rule)
@@ -292,7 +302,15 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       adapters.audio.setMicGate(false);
 
       transitionSessionState(set, get, nowFn, 'Connecting', {
-        readySubState: mode === 'exam_sim' ? 'ReadingPrompt' : 'Listening',
+        readySubState:
+          mode === 'shadowing'
+            ? 'ShadowingModel'
+            : mode === 'exam_sim'
+              ? 'ReadingPrompt'
+              : 'Listening',
+        shadowingPhase: mode === 'shadowing' ? 'ShadowingModel' : null,
+        shadowingTurns,
+        selectedSentenceIndex: 0,
         turns: [],
         interimUserText: '',
         aiDraftText: '',
@@ -429,7 +447,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         injectedMistakes,
         turnRecorder: new TurnWavRecorder(),
         activeSpeakingCalc: new ActiveSpeakingCalculator(),
-        aiCache: new AiTurnAudioCache(),
+        aiCache: new AiTurnAudioCache({
+          maxBytes: mode === 'shadowing' ? SHADOWING_MAX_CACHE_BYTES : MAX_CACHE_BYTES,
+        }),
         examScorerRegistry: new ExamScorerRegistry(),
         turnSeq: 0,
         activeUserTurn: null,
@@ -445,6 +465,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         reconnectAttempts: 0,
         isEnding: false,
         examQuestionToken: 0,
+        examActivityOpen: false,
+        activeShadowingIndex: 0,
+        shadowingPlaybackToken: 0,
         lastFatalCloseError: null,
         lastStartParams: params,
         silenceNudgeTimer: null,
@@ -457,8 +480,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       };
       runtime = nextRuntime;
 
-      if (language === 'zh') {
-        void appState.languageRegistry.getPhonetics('zh', '你好').catch(() => undefined);
+      if (profile?.phoneticsMode === 'pinyin_lazy') {
+        void appState.languageRegistry.getPhonetics(language, '你好').catch(() => undefined);
       }
 
       const deps = createDeps(set, get);
@@ -505,6 +528,17 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
               if (cur.activeMode === 'exam_sim' && cur.examState?.phase === 'reading') {
                 clearReadingWatchdog(nextRuntime);
                 advanceExamAfterReading(deps, nextRuntime);
+              } else if (cur.activeMode === 'shadowing') {
+                nextRuntime.shadowingPlaybackToken += 1;
+                const entry = cur.shadowingTurns[cur.selectedSentenceIndex];
+                const restoredPhase: ShadowingPhase = entry?.hasUserAudio
+                  ? 'ShadowingCompare'
+                  : entry?.hasModelAudio
+                    ? 'ShadowingUser'
+                    : 'ShadowingModel';
+                transitionReadySubState(set, get, nowFn, restoredPhase, {
+                  shadowingPhase: restoredPhase,
+                });
               } else if (wasWaitingForAiDrain) {
                 const nextSub: ReadySubState =
                   cur.micMode === 'push_to_talk' && cur.isPttPressed ? 'UserSpeaking' : 'Listening';
@@ -587,9 +621,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const deps = createDeps(set, get);
 
     rt.isEnding = true;
+    rt.shadowingPlaybackToken += 1;
     clearAllTimers(rt);
     rt.intentionalDisconnect = true;
     rt.adapters.audio.setMicGate(false);
+    closeExamActivity(rt);
     finalizeActiveUserTurn(deps, rt);
     commitAiDraftTurn(deps, rt);
 
@@ -783,6 +819,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   setPttPressed(pressed) {
     const rt = runtime;
     const state = get();
+    const isFlexibleExam = isFlexibleExamSpeakActive(state);
+    const isShadowing = state.activeMode === 'shadowing';
+    const supportsPtt =
+      state.micMode === 'push_to_talk' ||
+      isFlexibleExam ||
+      (isShadowing && state.shadowingPhase === 'ShadowingUser');
+
     if (!pressed) {
       if (state.sessionState !== 'Ready') {
         if (state.isPttPressed) {
@@ -794,12 +837,23 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         }
         return;
       }
-      if (!rt || state.micMode !== 'push_to_talk' || !state.isPttPressed) {
+      if (!rt || !state.isPttPressed || (!supportsPtt && !isShadowing)) {
         return;
       }
       const deps = createDeps(set, get);
       set(() => ({ isPttPressed: false }));
       rt.adapters.audio.setMicGate(false);
+      if (isFlexibleExam) {
+        closeExamActivity(rt);
+        finalizeActiveUserTurn(deps, rt);
+        transitionReadySubState(set, get, rt.nowFn, 'Listening');
+        return;
+      }
+      if (isShadowing) {
+        rt.wsClient.sendActivityEnd();
+        finalizeActiveUserTurn(deps, rt);
+        return;
+      }
       rt.wsClient.sendActivityEnd();
       finalizeActiveUserTurn(deps, rt);
       transitionReadySubState(set, get, rt.nowFn, 'WaitingAI');
@@ -807,13 +861,20 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
 
-    if (!rt || state.sessionState !== 'Ready' || state.micMode !== 'push_to_talk') {
+    if (!rt || state.sessionState !== 'Ready' || !supportsPtt) {
       return;
     }
     if (isExamMicLocked(state) || state.isPttPressed) {
       return;
     }
+    if (state.activeMode === 'exam_sim' && !isFlexibleExam) {
+      return;
+    }
+    if (isShadowing && state.shadowingPhase !== 'ShadowingUser') {
+      return;
+    }
 
+    rt.shadowingPlaybackToken += 1;
     rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
     rt.drainTimer = clearTimer(rt.drainTimer);
     rt.aiAudioLock = false;
@@ -823,12 +884,19 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     set(() => ({ isPttPressed: true }));
     rt.adapters.audio.setMicGate(true);
     rt.wsClient.sendActivityStart();
-    transitionReadySubState(set, get, rt.nowFn, 'UserSpeaking');
+    if (isFlexibleExam) {
+      rt.examActivityOpen = true;
+    }
+    transitionReadySubState(set, get, rt.nowFn, isShadowing ? 'ShadowingUser' : 'UserSpeaking');
   },
 
   toggleA11yPtt() {
     const state = get();
-    if (state.micMode !== 'push_to_talk') {
+    const canToggle =
+      state.micMode === 'push_to_talk' ||
+      isFlexibleExamSpeakActive(state) ||
+      (state.activeMode === 'shadowing' && state.shadowingPhase === 'ShadowingUser');
+    if (!canToggle) {
       return;
     }
     get().setPttPressed(!state.isPttPressed);
@@ -837,7 +905,12 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   toggleHandsFreePause() {
     const rt = runtime;
     const state = get();
-    if (!rt || state.sessionState !== 'Ready' || state.micMode !== 'hands_free') {
+    if (
+      !rt ||
+      state.sessionState !== 'Ready' ||
+      state.micMode !== 'hands_free' ||
+      state.activeMode === 'shadowing'
+    ) {
       return;
     }
     if (isExamMicLocked(state)) {
@@ -871,6 +944,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       !rt ||
       state.sessionState !== 'Ready' ||
       state.activeMode === 'exam_sim' ||
+      state.activeMode === 'shadowing' ||
       !rt.strategy.allowClientContent
     ) {
       return;
@@ -921,6 +995,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const rt = runtime;
     const state = get();
     if (!rt || state.sessionState !== 'Ready' || state.activeMode === 'exam_sim') {
+      return;
+    }
+    if (state.activeMode === 'shadowing') {
+      void get().playShadowingModel(undefined, 0.85);
       return;
     }
     const isIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
@@ -1023,8 +1101,98 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     enterExamSpeakPhase(createDeps(set, get), rt, question);
   },
 
+  completeFlexibleExamTurn() {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    runCompleteFlexibleExamTurn(createDeps(set, get), rt);
+  },
+
   async submitExamEarly() {
     await get().endSession();
+  },
+
+  startShadowingSentence(sentenceIndex) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    sendShadowingSentencePrompt(createDeps(set, get), rt, sentenceIndex);
+  },
+
+  selectShadowingSentence(sentenceIndex) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    selectShadowingSentenceOps(createDeps(set, get), rt, sentenceIndex);
+  },
+
+  async playShadowingModel(turnId, rate) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    await playShadowingSample(createDeps(set, get), rt, { mode: 'model', turnId, rate });
+  },
+
+  async playShadowingAbComparison(turnIndex, rate) {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    await playShadowingSample(createDeps(set, get), rt, { mode: 'ab', turnIndex, rate });
+  },
+
+  stopShadowingPlayback() {
+    const rt = runtime;
+    if (!rt) {
+      return;
+    }
+    stopShadowingPlaybackOps(createDeps(set, get), rt);
+  },
+
+  startPlacement(language) {
+    const targetLang = language ?? useAppStore.getState().settings.preferredLanguage;
+    set(() => ({ placementState: createInitialPlacementState(targetLang) }));
+  },
+
+  submitPlacementTurn(input) {
+    set((prev) => ({
+      placementState: prev.placementState ? appendPlacementTurn(prev.placementState, input) : null,
+    }));
+  },
+
+  async skipPlacement() {
+    const current =
+      get().placementState ??
+      createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
+    set(() => ({ placementState: { ...current, status: 'evaluating' } }));
+    const { outcome, nextState } = await executePlacementEvaluation({
+      state: current,
+      skipped: true,
+    });
+    set(() => ({ placementState: nextState }));
+    return outcome;
+  },
+
+  async finishPlacement(opts) {
+    const current =
+      get().placementState ??
+      createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
+    set(() => ({ placementState: { ...current, status: 'evaluating' } }));
+    const { outcome, nextState } = await executePlacementEvaluation({
+      state: current,
+      skipped: false,
+      restClient: opts?.restClient,
+    });
+    set(() => ({ placementState: nextState }));
+    return outcome;
+  },
+
+  resetPlacement() {
+    set(() => ({ placementState: null }));
   },
 
   async viewPastSession(session: SessionRecord) {

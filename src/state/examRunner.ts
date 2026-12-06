@@ -47,6 +47,41 @@ export function isExamMicLocked(state: SessionStoreState): boolean {
   );
 }
 
+/** Returns `true` when Exam Sim is actively in a `flexible_ptt` speaking phase (e.g. IELTS P1/P3). */
+export function isFlexibleExamSpeakActive(state: SessionStoreState): boolean {
+  if (
+    state.sessionState !== 'Ready' ||
+    state.activeMode !== 'exam_sim' ||
+    state.examState?.phase !== 'speak'
+  ) {
+    return false;
+  }
+  const currentQ = state.examState.questions[state.examState.questionIndex];
+  return currentQ?.turnControlMode === 'flexible_ptt';
+}
+
+/** Ends the active Gemini Live exam activity stream only if one is currently open. */
+export function closeExamActivity(rt: SessionRuntime): void {
+  if (rt.examActivityOpen) {
+    rt.examActivityOpen = false;
+    rt.wsClient.sendActivityEnd();
+  }
+}
+
+function advanceToNextExamQuestionOrEnd(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  currentIndex: number,
+): void {
+  const latestExam = deps.get().examState;
+  const nextIndex = currentIndex + 1;
+  if (latestExam && nextIndex < latestExam.questions.length) {
+    void startExamQuestion(deps, rt, nextIndex, true);
+  } else {
+    void deps.endSession();
+  }
+}
+
 /** Clears any active Exam Sim 1-second interval timer. */
 export function clearExamTimer(rt: SessionRuntime): void {
   if (rt.examTimer !== null) {
@@ -181,11 +216,19 @@ export function enterExamSpeakPhase(
         }
       : null,
   }));
-  transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking');
-
-  ensureActiveUserTurn(deps.get, rt);
-  rt.adapters.audio.setMicGate(true);
-  rt.wsClient.sendActivityStart();
+  const isFlexiblePttWait =
+    question.turnControlMode === 'flexible_ptt' && deps.get().micMode === 'push_to_talk';
+  if (isFlexiblePttWait) {
+    rt.examActivityOpen = false;
+    rt.adapters.audio.setMicGate(false);
+    transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');
+  } else {
+    transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking');
+    ensureActiveUserTurn(deps.get, rt);
+    rt.adapters.audio.setMicGate(true);
+    rt.wsClient.sendActivityStart();
+    rt.examActivityOpen = true;
+  }
 
   rt.examTimer = setInterval(() => {
     if (rt.seq !== deps.getActiveSeq()) {
@@ -214,18 +257,27 @@ export function enterExamSpeakPhase(
     if (nextSec <= 0) {
       clearExamTimer(rt);
       rt.adapters.audio.setMicGate(false);
-      rt.wsClient.sendActivityEnd();
+      closeExamActivity(rt);
+      deps.set(() => ({ isPttPressed: false }));
       finalizeActiveUserTurn(deps, rt);
-
-      const latestExam = deps.get().examState;
-      const nextIndex = (latestExam?.questionIndex ?? 0) + 1;
-      if (latestExam && nextIndex < latestExam.questions.length) {
-        void startExamQuestion(deps, rt, nextIndex, true);
-      } else {
-        void deps.endSession();
-      }
+      advanceToNextExamQuestionOrEnd(deps, rt, current.questionIndex);
     }
   }, 1_000);
+}
+
+/** Finishes an IELTS P1/P3 `flexible_ptt` answer (`[Xong câu trả lời]`) and advances to the next question. */
+export function completeFlexibleExamTurn(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  const state = deps.get();
+  if (!isFlexibleExamSpeakActive(state) || !state.examState) {
+    return;
+  }
+  const currentIndex = state.examState.questionIndex;
+  clearExamTimer(rt);
+  rt.adapters.audio.setMicGate(false);
+  closeExamActivity(rt);
+  deps.set(() => ({ isPttPressed: false }));
+  finalizeActiveUserTurn(deps, rt);
+  advanceToNextExamQuestionOrEnd(deps, rt, currentIndex);
 }
 
 /** Runs a timed `info` or `prep` Exam Sim countdown with mic locked and 30s/10s/0s announcements. */
@@ -396,6 +448,7 @@ export async function startExamQuestion(
   clearExamTimer(rt);
   clearReadingWatchdog(rt);
   rt.drainTimer = clearTimer(rt.drainTimer);
+  rt.examActivityOpen = false;
   rt.adapters.audio.setMicGate(false);
   rt.adapters.audio.flushPlayback();
   rt.aiTurnActive = false;
@@ -423,6 +476,62 @@ export async function startExamQuestion(
 
   if (question.promptSource === 'text_only') {
     advanceExamAfterReading(deps, rt);
+    return;
+  }
+
+  if (question.promptSource === 'static_audio') {
+    if (!question.audioAssetPath) {
+      recordDiagnostic(deps.set, rt.nowFn, {
+        fromState: 'Ready:ReadingPrompt',
+        toState: 'Ready:ReadingPrompt',
+        errorCode: 'LL-CNT-703',
+      });
+      advanceExamAfterReading(deps, rt);
+      return;
+    }
+
+    rt.aiAudioLock = true;
+    rt.pendingTurnComplete = true;
+    armReadingWatchdog(deps, rt, questionToken);
+
+    void rt.adapters.audio
+      .playStaticAudioUrl(question.audioAssetPath, { rate: 1.0 })
+      .then(() => {
+        if (
+          rt.seq !== deps.getActiveSeq() ||
+          rt.examQuestionToken !== questionToken ||
+          rt.isEnding ||
+          rt.intentionalDisconnect
+        ) {
+          return;
+        }
+        if (rt.pendingTurnComplete && !rt.adapters.audio.isPlaying()) {
+          rt.pendingTurnComplete = false;
+          rt.aiAudioLock = false;
+          clearReadingWatchdog(rt);
+          advanceExamAfterReading(deps, rt);
+        }
+      })
+      .catch((err) => {
+        if (
+          rt.seq !== deps.getActiveSeq() ||
+          rt.examQuestionToken !== questionToken ||
+          rt.isEnding ||
+          rt.intentionalDisconnect
+        ) {
+          return;
+        }
+        rt.pendingTurnComplete = false;
+        rt.aiAudioLock = false;
+        clearReadingWatchdog(rt);
+        const appErr = err instanceof LingoAppError ? err : createAppError('LL-CNT-703');
+        recordDiagnostic(deps.set, rt.nowFn, {
+          fromState: 'Ready:ReadingPrompt',
+          toState: 'Ready:ReadingPrompt',
+          errorCode: appErr.code,
+        });
+        advanceExamAfterReading(deps, rt);
+      });
     return;
   }
 

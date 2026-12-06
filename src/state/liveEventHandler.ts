@@ -25,11 +25,12 @@ import {
   ensureActiveUserTurn,
   finalizeActiveUserTurn,
   recordDiagnostic,
-  scheduleZhPhoneticsPatch,
+  scheduleTurnPhoneticsPatch,
   syncMicGate,
   transitionReadySubState,
   transitionSessionState,
 } from './sessionStateOps';
+import { sendShadowingSentencePrompt } from './shadowingRunner';
 import type { ReadySubState, SessionRuntime, SessionRuntimeDeps } from './sessionTypes';
 
 const PLAYBACK_DRAIN_GUARD_MS = 150;
@@ -128,6 +129,14 @@ export function scheduleDrainTransition(deps: SessionRuntimeDeps, rt: SessionRun
 
     if (state.activeMode === 'exam_sim' && state.examState?.phase === 'reading') {
       advanceExamAfterReading(deps, rt);
+      return;
+    }
+
+    if (state.activeMode === 'shadowing') {
+      transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingUser', {
+        shadowingPhase: 'ShadowingUser',
+      });
+      syncMicGate(deps.get, rt);
       return;
     }
 
@@ -270,7 +279,11 @@ export function handleCaptureChunk(
     return;
   }
 
-  if (state.micMode === 'hands_free' && state.activeMode !== 'exam_sim') {
+  if (
+    state.micMode === 'hands_free' &&
+    state.activeMode !== 'exam_sim' &&
+    state.activeMode !== 'shadowing'
+  ) {
     if (frameActive) {
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
       if (
@@ -294,7 +307,8 @@ export function handleCaptureChunk(
           latest.sessionState === 'Ready' &&
           latest.readySubState === 'UserSpeaking' &&
           latest.micMode === 'hands_free' &&
-          latest.activeMode !== 'exam_sim'
+          latest.activeMode !== 'exam_sim' &&
+          latest.activeMode !== 'shadowing'
         ) {
           finalizeActiveUserTurn(deps, rt);
           transitionReadySubState(deps.set, deps.get, rt.nowFn, 'WaitingAI');
@@ -357,12 +371,16 @@ export function handleLiveWsEvent(
         return;
       }
 
+      const currentMode = deps.get().activeMode;
       const initialSubState: ReadySubState =
-        deps.get().activeMode === 'exam_sim' && deps.get().examState
-          ? 'ReadingPrompt'
-          : 'Listening';
+        currentMode === 'shadowing'
+          ? 'ShadowingModel'
+          : currentMode === 'exam_sim' && deps.get().examState
+            ? 'ReadingPrompt'
+            : 'Listening';
       transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready', {
         readySubState: initialSubState,
+        ...(currentMode === 'shadowing' ? { shadowingPhase: 'ShadowingModel' as const } : {}),
       });
       syncMicGate(deps.get, rt);
 
@@ -377,6 +395,8 @@ export function handleLiveWsEvent(
           syncMicGate(deps.get, rt);
           if (deps.get().activeMode === 'exam_sim' && deps.get().examState) {
             void startExamQuestion(deps, rt, 0);
+          } else if (deps.get().activeMode === 'shadowing') {
+            sendShadowingSentencePrompt(deps, rt, 0);
           }
         })
         .catch((err) => {
@@ -415,7 +435,8 @@ export function handleLiveWsEvent(
         finalizeActiveUserTurn(deps, rt);
         rt.turnSeq += 1;
         rt.aiCache.beginTurn(`ai-turn-${rt.turnSeq}`);
-        if (deps.get().examState?.phase !== 'reading') {
+        const curState = deps.get();
+        if (curState.examState?.phase !== 'reading' && curState.activeMode !== 'shadowing') {
           transitionReadySubState(deps.set, deps.get, rt.nowFn, 'AiSpeaking');
         }
       }
@@ -471,7 +492,7 @@ export function handleLiveWsEvent(
             interimUserText: '',
             turns: prev.turns.map((t) => (t.id === pendingId ? { ...t, text: merged } : t)),
           }));
-          scheduleZhPhoneticsPatch(deps, rt, pendingId, merged, state.activeLanguage);
+          scheduleTurnPhoneticsPatch(deps, rt, pendingId, merged, state.activeLanguage);
           return;
         }
         rt.pendingTranscriptUserTurnId = null;
@@ -486,7 +507,7 @@ export function handleLiveWsEvent(
             idx === prev.turns.length - 1 ? { ...t, text: merged } : t,
           ),
         }));
-        scheduleZhPhoneticsPatch(deps, rt, lastTurn.id, merged, state.activeLanguage);
+        scheduleTurnPhoneticsPatch(deps, rt, lastTurn.id, merged, state.activeLanguage);
         return;
       }
 
@@ -504,7 +525,7 @@ export function handleLiveWsEvent(
         interimUserText: '',
         turns: [...prev.turns, record],
       }));
-      scheduleZhPhoneticsPatch(deps, rt, turnId, trimmed, state.activeLanguage);
+      scheduleTurnPhoneticsPatch(deps, rt, turnId, trimmed, state.activeLanguage);
       break;
     }
 
@@ -531,6 +552,18 @@ export function handleLiveWsEvent(
         if (state.activeMode === 'exam_sim' && state.examState?.phase === 'reading') {
           clearReadingWatchdog(rt);
           advanceExamAfterReading(deps, rt);
+        } else if (state.activeMode === 'shadowing') {
+          rt.shadowingPlaybackToken += 1;
+          const entry = state.shadowingTurns[state.selectedSentenceIndex];
+          const nextPhase = entry?.hasUserAudio
+            ? 'ShadowingCompare'
+            : entry?.hasModelAudio
+              ? 'ShadowingUser'
+              : 'ShadowingModel';
+          transitionReadySubState(deps.set, deps.get, rt.nowFn, nextPhase, {
+            shadowingPhase: nextPhase,
+          });
+          syncMicGate(deps.get, rt);
         } else if (state.activeMode !== 'exam_sim') {
           const nextSub: ReadySubState =
             state.micMode === 'push_to_talk' && state.isPttPressed ? 'UserSpeaking' : 'Listening';
@@ -544,10 +577,33 @@ export function handleLiveWsEvent(
     case 'turn_complete': {
       rt.aiTurnActive = false;
       clearReadingWatchdog(rt);
+      const completedCacheTurnId = rt.aiCache.getCurrentTurnId();
       rt.aiCache.completeTurn();
       const canReplay = Boolean(rt.aiCache.getLastCompletedTurnChunks()?.length);
       commitAiDraftTurn(deps, rt);
-      deps.set(() => ({ canReplayAiTurn: canReplay }));
+
+      const curState = deps.get();
+      if (curState.activeMode === 'shadowing' && completedCacheTurnId) {
+        const hasModelChunks = Boolean(rt.aiCache.getTurnChunks(completedCacheTurnId)?.length);
+        if (hasModelChunks) {
+          deps.set((prev) => ({
+            canReplayAiTurn: canReplay,
+            shadowingTurns: prev.shadowingTurns.map((entry, idx) =>
+              idx === rt.activeShadowingIndex
+                ? {
+                    ...entry,
+                    modelCacheTurnId: completedCacheTurnId,
+                    hasModelAudio: true,
+                  }
+                : entry,
+            ),
+          }));
+        } else {
+          deps.set(() => ({ canReplayAiTurn: canReplay }));
+        }
+      } else {
+        deps.set(() => ({ canReplayAiTurn: canReplay }));
+      }
       rt.strategy.onTurnComplete?.();
 
       if (!rt.adapters.audio.isPlaying()) {

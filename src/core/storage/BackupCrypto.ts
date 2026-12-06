@@ -168,6 +168,13 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
     }
     sanitized.studyPathProgress = progressCopy;
   }
+  if (Array.isArray(settings.customLanguageProfiles)) {
+    sanitized.customLanguageProfiles = settings.customLanguageProfiles.map((profile) => ({
+      ...profile,
+      bandOptions: [...profile.bandOptions],
+      availableTracks: [...profile.availableTracks],
+    }));
+  }
 
   return sanitized;
 }

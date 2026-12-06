@@ -133,7 +133,17 @@ export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime
     return false;
   }
   if (state.activeMode === 'exam_sim') {
-    return state.examState?.phase === 'speak';
+    if (state.examState?.phase !== 'speak') {
+      return false;
+    }
+    const currentQ = state.examState.questions[state.examState.questionIndex];
+    if (currentQ?.turnControlMode === 'flexible_ptt' && state.micMode === 'push_to_talk') {
+      return state.isPttPressed;
+    }
+    return true;
+  }
+  if (state.activeMode === 'shadowing') {
+    return state.shadowingPhase === 'ShadowingUser' && state.isPttPressed;
   }
   if (state.micMode === 'push_to_talk') {
     return state.isPttPressed;
@@ -155,31 +165,48 @@ export function ensureActiveUserTurn(get: StoreGet, rt: SessionRuntime): ActiveU
   const state = get();
   rt.turnSeq += 1;
   const currentQ = state.examState && state.examState.questions[state.examState.questionIndex];
+  const shadowEntry =
+    state.activeMode === 'shadowing' ? state.shadowingTurns[state.selectedSentenceIndex] : null;
   const draft: ActiveUserTurnDraft = {
     id: `turn-user-${rt.turnSeq}`,
     text: '',
     startedAtMs: rt.nowFn(),
-    ...(currentQ ? { examQuestionNum: currentQ.qNum, targetPromptText: currentQ.promptText } : {}),
+    ...(currentQ
+      ? { examQuestionNum: currentQ.qNum, targetPromptText: currentQ.promptText }
+      : shadowEntry
+        ? { targetPromptText: shadowEntry.promptText }
+        : {}),
   };
   rt.activeUserTurn = draft;
   rt.turnRecorder.startTurn(draft.id);
   return draft;
 }
 
-/** Lazily computes and attaches Mandarin Pinyin phonetics for `zh` turns while runtime is active. */
-export function scheduleZhPhoneticsPatch(
+/**
+ * Lazily resolves and attaches phonetics/romanization (`zh` Pinyin, `ko` Revised Romanization,
+ * `ja` ruby readings, or custom `LanguageProfile` providers) via `LanguageRegistry`.
+ */
+export function scheduleTurnPhoneticsPatch(
   deps: Pick<SessionRuntimeDeps, 'set' | 'getActiveSeq'>,
   rt: SessionRuntime,
   turnId: string,
   text: string,
   language: LanguageCode,
 ): void {
-  if (language !== 'zh' || !text.trim()) {
+  const trimmed = text.trim();
+  if (!trimmed) {
     return;
   }
-  void useAppStore
-    .getState()
-    .languageRegistry.getPhonetics('zh', text)
+  const registry = useAppStore.getState().languageRegistry;
+  if (!registry.has(language)) {
+    return;
+  }
+  const provider = registry.getPhoneticsProvider(language);
+  if (provider.mode === 'none') {
+    return;
+  }
+  void provider
+    .getPhonetics(trimmed)
     .then((phonetics) => {
       if (!phonetics || rt.seq !== deps.getActiveSeq()) {
         return;
@@ -190,6 +217,9 @@ export function scheduleZhPhoneticsPatch(
     })
     .catch(() => undefined);
 }
+
+/** Backward-compatible alias for `scheduleTurnPhoneticsPatch`. */
+export const scheduleZhPhoneticsPatch = scheduleTurnPhoneticsPatch;
 
 /** Finalizes the active user turn and persists its WAV clip/blob in session store state. */
 export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
@@ -256,20 +286,42 @@ export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRunt
         }
       : null;
 
-  deps.set((prev) => ({
-    turns: [...prev.turns, record],
-    interimUserText: '',
-    ...(newClip ? { pendingTurnClips: [...prev.pendingTurnClips, newClip] } : {}),
-    ...(newBlob
-      ? {
-          savedTurnAudioBlobs: [...prev.savedTurnAudioBlobs, newBlob],
-          turnAudioBlobsById: { ...prev.turnAudioBlobsById, [turnId]: newBlob },
-        }
-      : {}),
-  }));
+  deps.set((prev) => {
+    const isShadowing = prev.activeMode === 'shadowing';
+    const nextShadowingTurns = isShadowing
+      ? prev.shadowingTurns.map((entry, idx) =>
+          idx === prev.selectedSentenceIndex
+            ? {
+                ...entry,
+                userTurnId: record.id,
+                hasUserAudio: hasAudioClip || entry.hasUserAudio,
+              }
+            : entry,
+        )
+      : prev.shadowingTurns;
+
+    return {
+      turns: [...prev.turns, record],
+      interimUserText: '',
+      ...(newClip ? { pendingTurnClips: [...prev.pendingTurnClips, newClip] } : {}),
+      ...(newBlob
+        ? {
+            savedTurnAudioBlobs: [...prev.savedTurnAudioBlobs, newBlob],
+            turnAudioBlobsById: { ...prev.turnAudioBlobsById, [turnId]: newBlob },
+          }
+        : {}),
+      ...(isShadowing ? { shadowingTurns: nextShadowingTurns } : {}),
+    };
+  });
+
+  if (state.activeMode === 'shadowing' && hasAudioClip && state.sessionState === 'Ready') {
+    transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ShadowingCompare', {
+      shadowingPhase: 'ShadowingCompare',
+    });
+  }
 
   if (trimmedText) {
-    scheduleZhPhoneticsPatch(deps, rt, turnId, trimmedText, state.activeLanguage);
+    scheduleTurnPhoneticsPatch(deps, rt, turnId, trimmedText, state.activeLanguage);
   }
 }
 
@@ -305,7 +357,7 @@ export function commitAiDraftTurn(deps: SessionRuntimeDeps, rt: SessionRuntime):
     aiDraftText: '',
   }));
 
-  scheduleZhPhoneticsPatch(deps, rt, turnId, text, state.activeLanguage);
+  scheduleTurnPhoneticsPatch(deps, rt, turnId, text, state.activeLanguage);
 }
 
 /** Arms the 4.5s SilenceNudge timer while waiting for AI response in non-exam modes. */

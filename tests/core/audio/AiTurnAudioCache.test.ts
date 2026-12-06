@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { AiTurnAudioCache, MAX_CACHE_SECONDS } from '../../../src/core/audio/AiTurnAudioCache';
+import {
+  AiTurnAudioCache,
+  MAX_CACHE_SECONDS,
+  SHADOWING_MAX_CACHE_BYTES,
+} from '../../../src/core/audio/AiTurnAudioCache';
 
 function makeBase64OfByteLength(byteLength: number): string {
   const bytes = new Uint8Array(byteLength);
@@ -107,5 +111,62 @@ describe('AiTurnAudioCache', () => {
 
     cache.clear();
     expect(cache.getLastCompletedTurnChunks()).toBeNull();
+  });
+
+  it('supports configurable 10MB maxBytes, multi-turn store/getTurnChunks, FIFO eviction, and interrupted preservation (TC-35)', () => {
+    expect(SHADOWING_MAX_CACHE_BYTES).toBe(10_485_760);
+
+    const cache = new AiTurnAudioCache({ maxBytes: 100 });
+    expect(cache.maxBytes).toBe(100);
+
+    const c40 = makeBase64OfByteLength(40);
+    const c50 = makeBase64OfByteLength(50);
+    const c30 = makeBase64OfByteLength(30);
+
+    cache.beginTurn('s-1');
+    cache.appendBase64Pcm24k(c40);
+    expect(cache.getCurrentTurnId()).toBe('s-1');
+    cache.completeTurn();
+    expect(cache.getCurrentTurnId()).toBeNull();
+
+    expect(cache.storeTurnChunks('s-2', [c50])).toBe(true);
+    expect(cache.getTurnChunks('s-1')).toEqual([c40]);
+    expect(cache.getTurnChunks('s-2')).toEqual([c50]);
+    expect(cache.getTotalCachedBytes()).toBe(90);
+
+    // Interrupted turn does not corrupt s-1 or s-2
+    cache.beginTurn('s-interrupted');
+    cache.appendBase64Pcm24k(c30);
+    cache.discardCurrentTurn();
+    expect(cache.getTurnChunks('s-interrupted')).toBeNull();
+    expect(cache.getTurnChunks('s-1')).toEqual([c40]);
+    expect(cache.getTurnChunks('s-2')).toEqual([c50]);
+
+    // Adding 30 bytes exceeds 100 -> evicts oldest ('s-1') FIFO, keeps 's-2' + 's-3' (80 bytes)
+    cache.beginTurn('s-3');
+    cache.appendBase64Pcm24k(c30);
+    cache.completeTurn();
+    expect(cache.getTurnChunks('s-1')).toBeNull();
+    expect(cache.getTurnChunks('s-2')).toEqual([c50]);
+    expect(cache.getTurnChunks('s-3')).toEqual([c30]);
+    expect(cache.getTotalCachedBytes()).toBe(80);
+    expect(cache.getLastCompletedTurnChunks()).toEqual([c30]);
+
+    // Oversized single storeTurnChunks (> maxBytes) returns false and does not wipe existing cache
+    expect(cache.storeTurnChunks('too-big', [makeBase64OfByteLength(101)])).toBe(false);
+    expect(cache.getTurnChunks('s-2')).toEqual([c50]);
+
+    cache.clear();
+    expect(cache.getTurnChunks('s-2')).toBeNull();
+    expect(cache.getTotalCachedBytes()).toBe(0);
+
+    // Verify 10MB Shadowing cache accepts > 5.76MB within 10MB
+    const shadowingCache = new AiTurnAudioCache({ maxBytes: SHADOWING_MAX_CACHE_BYTES });
+    expect(shadowingCache.maxBytes).toBe(10_485_760);
+    const sixMb = makeBase64OfByteLength(6_000_000);
+    shadowingCache.beginTurn('shadow-long');
+    shadowingCache.appendBase64Pcm24k(sixMb);
+    shadowingCache.completeTurn();
+    expect(shadowingCache.getTurnChunks('shadow-long')).toEqual([sixMb]);
   });
 });

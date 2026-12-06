@@ -150,6 +150,31 @@ async function installWebKitAudioMockIfNeeded(page: Page, browserName: string): 
             }
           }, durationMs);
         },
+        async playStaticAudioUrl() {
+          playing = true;
+          await new Promise((r) => setTimeout(r, 40));
+          playing = false;
+          for (const cb of [...drainedListeners]) {
+            cb();
+          }
+        },
+        async playWavBytes() {
+          playing = true;
+          await new Promise((r) => setTimeout(r, 40));
+          playing = false;
+          for (const cb of [...drainedListeners]) {
+            cb();
+          }
+        },
+        async playPcm24kChunks(chunks) {
+          if (!chunks || chunks.length === 0) return;
+          playing = true;
+          await new Promise((r) => setTimeout(r, 40));
+          playing = false;
+          for (const cb of [...drainedListeners]) {
+            cb();
+          }
+        },
         flushPlayback() {
           if (drainTimer !== null) {
             clearTimeout(drainTimer);

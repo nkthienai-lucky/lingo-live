@@ -2,9 +2,10 @@ import type {
   AudioCaptureChunk,
   AudioEngineAdapter,
   AudioInterruptionType,
+  AudioPlaybackOptions,
   AudioRoute,
 } from '../../core/audio/AudioEngineAdapter';
-import { base64ToPcm16, pcm16ToBase64 } from '../../core/audio/wavEncoder';
+import { base64ToPcm16, decodeWavPcm16, pcm16ToBase64 } from '../../core/audio/wavEncoder';
 import { createAppError, LingoAppError } from '../../core/errors/AppError';
 
 const WORKLET_PROCESSOR_NAME = 'pcm-processor';
@@ -65,6 +66,17 @@ function stopStreamTracks(stream: MediaStream): void {
   }
 }
 
+function readWavSampleRate(wavBytes: Uint8Array): number {
+  if (wavBytes.byteLength >= 28) {
+    const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+    const rate = view.getUint32(24, true);
+    if (Number.isFinite(rate) && rate >= 8000 && rate <= 96000) {
+      return rate;
+    }
+  }
+  return 16000;
+}
+
 /**
  * Web / PWA AudioEngineAdapter backed by AudioContext, a static 'self'
  * AudioWorklet (/worklets/pcm-processor.js), and a Set-tracked 24kHz playback queue.
@@ -82,9 +94,11 @@ export class WebAudioEngine implements AudioEngineAdapter {
   private captureGeneration = 0;
   private interrupted = false;
   private playbackRate: 0.85 | 1.0 = 1.0;
+  private playbackGeneration = 0;
   private nextPlayTime = 0;
 
   private readonly activeSources = new Set<AudioBufferSourceNode>();
+  private readonly playbackAbortResolvers = new Set<() => void>();
   private readonly playbackDrainedListeners = new Set<() => void>();
   private readonly interruptionListeners = new Set<(type: AudioInterruptionType) => void>();
   private readonly routeChangeListeners = new Set<(route: AudioRoute) => void>();
@@ -393,62 +407,160 @@ export class WebAudioEngine implements AudioEngineAdapter {
       });
     }
 
-    const buffer = ctx.createBuffer(1, pcm.length, PLAYBACK_SAMPLE_RATE);
-    const channelData = buffer.getChannelData(0);
-    for (let i = 0; i < pcm.length; i += 1) {
-      channelData[i] = pcm[i] / 32768;
+    const buffer = this.createPcmBuffer(ctx, pcm, PLAYBACK_SAMPLE_RATE);
+    this.scheduleBufferSource(ctx, buffer, this.playbackRate);
+  }
+
+  async playStaticAudioUrl(url: string, opts?: AudioPlaybackOptions): Promise<void> {
+    const genAtStart = this.playbackGeneration;
+    const ctx = this.resolveReadyAudioContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {
+        this.emitError(createAppError('LL-AUD-304'));
+      });
+    }
+    if (genAtStart !== this.playbackGeneration) {
+      return;
     }
 
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = this.playbackRate;
-    source.connect(ctx.destination);
-
-    const now = ctx.currentTime;
-    const startTime =
-      this.activeSources.size === 0 || this.nextPlayTime <= now
-        ? now + PLAYBACK_PREROLL_SEC
-        : this.nextPlayTime;
-    const rawDuration =
-      typeof buffer.duration === 'number' && buffer.duration > 0
-        ? buffer.duration
-        : pcm.length / PLAYBACK_SAMPLE_RATE;
-    this.nextPlayTime = startTime + rawDuration / this.playbackRate;
-
-    this.activeSources.add(source);
-    source.onended = () => {
-      if (!this.activeSources.delete(source)) {
+    let arrayBuf: ArrayBuffer;
+    try {
+      const response = await fetch(url);
+      if (genAtStart !== this.playbackGeneration) {
         return;
       }
-      try {
-        source.disconnect();
-      } catch {
-        // Ignore disconnect error on ended node
+      if (!response.ok) {
+        throw createAppError('LL-CNT-703', {
+          httpStatus: response.status,
+          safeContext: { reason: 'static_audio_http_error' },
+        });
       }
-      if (this.activeSources.size === 0) {
-        this.nextPlayTime = 0;
-        this.emitPlaybackDrained();
+      arrayBuf = await response.arrayBuffer();
+      if (genAtStart !== this.playbackGeneration) {
+        return;
       }
-    };
-
-    try {
-      source.start(startTime);
-    } catch {
-      this.activeSources.delete(source);
-      source.onended = null;
-      try {
-        source.disconnect();
-      } catch {
-        // Ignore disconnect error on failed source node
+      if (arrayBuf.byteLength === 0) {
+        throw createAppError('LL-CNT-703', {
+          safeContext: { reason: 'static_audio_empty' },
+        });
       }
-      if (this.activeSources.size === 0) {
-        this.nextPlayTime = 0;
+    } catch (err) {
+      if (genAtStart !== this.playbackGeneration) {
+        return;
       }
-      this.emitError(createAppError('LL-AUD-304'));
+      const appErr =
+        err instanceof LingoAppError
+          ? err
+          : createAppError('LL-CNT-703', { safeContext: { reason: 'static_audio_fetch_failed' } });
+      this.emitError(appErr);
+      throw appErr;
     }
+
+    let decodedBuffer: AudioBuffer;
+    try {
+      decodedBuffer = await ctx.decodeAudioData(arrayBuf);
+      if (genAtStart !== this.playbackGeneration) {
+        return;
+      }
+    } catch {
+      if (genAtStart !== this.playbackGeneration) {
+        return;
+      }
+      const appErr = createAppError('LL-CNT-703', {
+        safeContext: { reason: 'static_audio_decode_failed' },
+      });
+      this.emitError(appErr);
+      throw appErr;
+    }
+
+    await this.awaitBufferPlayback(
+      ctx,
+      [decodedBuffer],
+      opts?.rate ?? this.playbackRate,
+      genAtStart,
+    );
+  }
+
+  async playWavBytes(wavBytes: Uint8Array, opts?: AudioPlaybackOptions): Promise<void> {
+    if (wavBytes.byteLength === 0) {
+      return;
+    }
+    const genAtStart = this.playbackGeneration;
+    const ctx = this.resolveReadyAudioContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {
+        this.emitError(createAppError('LL-AUD-304'));
+      });
+    }
+    if (genAtStart !== this.playbackGeneration) {
+      return;
+    }
+
+    let buffer: AudioBuffer | null = null;
+    const pcm = decodeWavPcm16(wavBytes);
+    if (pcm.length > 0) {
+      const wavSampleRate = readWavSampleRate(wavBytes);
+      buffer = this.createPcmBuffer(ctx, pcm, wavSampleRate);
+    } else if (typeof ctx.decodeAudioData === 'function') {
+      try {
+        const copy = new ArrayBuffer(wavBytes.byteLength);
+        new Uint8Array(copy).set(wavBytes);
+        buffer = await ctx.decodeAudioData(copy);
+        if (genAtStart !== this.playbackGeneration) {
+          return;
+        }
+      } catch {
+        if (genAtStart !== this.playbackGeneration) {
+          return;
+        }
+        const appErr = createAppError('LL-AUD-304');
+        this.emitError(appErr);
+        throw appErr;
+      }
+    }
+
+    if (!buffer) {
+      return;
+    }
+
+    await this.awaitBufferPlayback(ctx, [buffer], opts?.rate ?? this.playbackRate, genAtStart);
+  }
+
+  async playPcm24kChunks(chunks: string[], opts?: AudioPlaybackOptions): Promise<void> {
+    if (chunks.length === 0) {
+      return;
+    }
+    const genAtStart = this.playbackGeneration;
+    const ctx = this.resolveReadyAudioContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {
+        this.emitError(createAppError('LL-AUD-304'));
+      });
+    }
+    if (genAtStart !== this.playbackGeneration) {
+      return;
+    }
+
+    const buffers: AudioBuffer[] = [];
+    for (const chunk of chunks) {
+      if (!chunk) {
+        continue;
+      }
+      const pcm = base64ToPcm16(chunk);
+      if (pcm.length > 0) {
+        buffers.push(this.createPcmBuffer(ctx, pcm, PLAYBACK_SAMPLE_RATE));
+      }
+    }
+
+    if (buffers.length === 0) {
+      return;
+    }
+
+    await this.awaitBufferPlayback(ctx, buffers, opts?.rate ?? this.playbackRate, genAtStart);
   }
 
   flushPlayback(): void {
+    this.playbackGeneration += 1;
     const sources = Array.from(this.activeSources);
     this.activeSources.clear();
     this.nextPlayTime = 0;
@@ -466,6 +578,125 @@ export class WebAudioEngine implements AudioEngineAdapter {
         // Ignore disconnect errors
       }
     }
+
+    const abortResolvers = Array.from(this.playbackAbortResolvers);
+    this.playbackAbortResolvers.clear();
+    for (const resolveAbort of abortResolvers) {
+      resolveAbort();
+    }
+  }
+
+  private resolveReadyAudioContext(): AudioContext {
+    if (this.audioContext && this.audioContext.state !== 'closed') {
+      return this.audioContext;
+    }
+    return this.ensureAudioContext();
+  }
+
+  private createPcmBuffer(ctx: AudioContext, pcm: Int16Array, sampleRate: number): AudioBuffer {
+    const buffer = ctx.createBuffer(1, pcm.length, sampleRate);
+    const channelData = buffer.getChannelData(0);
+    for (let i = 0; i < pcm.length; i += 1) {
+      channelData[i] = pcm[i] / 32768;
+    }
+    return buffer;
+  }
+
+  private scheduleBufferSource(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    rate: 0.85 | 1.0,
+    onFinished?: () => void,
+  ): boolean {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    source.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    const startTime =
+      this.activeSources.size === 0 || this.nextPlayTime <= now
+        ? now + PLAYBACK_PREROLL_SEC
+        : this.nextPlayTime;
+    const rawDuration =
+      typeof buffer.duration === 'number' && buffer.duration > 0
+        ? buffer.duration
+        : buffer.length / (buffer.sampleRate || PLAYBACK_SAMPLE_RATE);
+    this.nextPlayTime = startTime + rawDuration / rate;
+
+    this.activeSources.add(source);
+    source.onended = () => {
+      if (!this.activeSources.delete(source)) {
+        return;
+      }
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect error on ended node
+      }
+      if (this.activeSources.size === 0) {
+        this.nextPlayTime = 0;
+        this.emitPlaybackDrained();
+      }
+      onFinished?.();
+    };
+
+    try {
+      source.start(startTime);
+      return true;
+    } catch {
+      this.activeSources.delete(source);
+      source.onended = null;
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect error on failed source node
+      }
+      if (this.activeSources.size === 0) {
+        this.nextPlayTime = 0;
+      }
+      this.emitError(createAppError('LL-AUD-304'));
+      return false;
+    }
+  }
+
+  private awaitBufferPlayback(
+    ctx: AudioContext,
+    buffers: AudioBuffer[],
+    rate: 0.85 | 1.0,
+    genAtStart: number,
+  ): Promise<void> {
+    if (buffers.length === 0 || genAtStart !== this.playbackGeneration) {
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const settle = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        this.playbackAbortResolvers.delete(settle);
+        resolve();
+      };
+
+      this.playbackAbortResolvers.add(settle);
+
+      for (let i = 0; i < buffers.length; i += 1) {
+        const isLast = i === buffers.length - 1;
+        const started = this.scheduleBufferSource(
+          ctx,
+          buffers[i],
+          rate,
+          isLast ? settle : undefined,
+        );
+        if (!started) {
+          settle();
+          return;
+        }
+      }
+    });
   }
 
   isPlaying(): boolean {
