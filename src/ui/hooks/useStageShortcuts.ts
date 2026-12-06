@@ -37,11 +37,28 @@ function isInteractiveNonMicElement(el: Element | null): boolean {
 
 function isExamAutoMicMode(): boolean {
   const state = useSessionStore.getState();
+  if (state.readySubState === 'ReadingPrompt' || state.readySubState === 'ExamPrep') {
+    return true;
+  }
+  if (state.activeMode === 'exam_sim' || state.examState !== null) {
+    const currentQ = state.examState?.questions[state.examState.questionIndex];
+    return !(state.examState?.phase === 'speak' && currentQ?.turnControlMode === 'flexible_ptt');
+  }
+  if (state.activeMode === 'shadowing') {
+    return state.shadowingPhase !== 'ShadowingUser';
+  }
+  return false;
+}
+
+function usesSpacePttControl(state: ReturnType<typeof useSessionStore.getState>): boolean {
+  if (state.micMode === 'push_to_talk' || state.activeMode === 'shadowing') {
+    return true;
+  }
+  const currentQ = state.examState?.questions[state.examState.questionIndex];
   return (
-    state.activeMode === 'exam_sim' ||
-    state.examState !== null ||
-    state.readySubState === 'ReadingPrompt' ||
-    state.readySubState === 'ExamPrep'
+    state.activeMode === 'exam_sim' &&
+    state.examState?.phase === 'speak' &&
+    currentQ?.turnControlMode === 'flexible_ptt'
   );
 }
 
@@ -82,7 +99,7 @@ export function useStageShortcuts({
 
     const releasePttIfNeeded = () => {
       const state = useSessionStore.getState();
-      if (state.micMode === 'push_to_talk') {
+      if (usesSpacePttControl(state)) {
         state.setPttPressed(false);
       }
     };
@@ -128,7 +145,7 @@ export function useStageShortcuts({
         if (state.sessionState !== 'Ready' || isExamAutoMicMode()) {
           return;
         }
-        if (state.micMode === 'push_to_talk') {
+        if (usesSpacePttControl(state)) {
           if (state.a11yTapToTogglePtt) {
             state.toggleA11yPtt();
           } else {
@@ -171,7 +188,7 @@ export function useStageShortcuts({
         return;
       }
       const state = useSessionStore.getState();
-      if (state.micMode !== 'push_to_talk' || state.a11yTapToTogglePtt) {
+      if (!usesSpacePttControl(state) || state.a11yTapToTogglePtt) {
         return;
       }
 

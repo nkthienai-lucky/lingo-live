@@ -7,6 +7,8 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatUiError } from '../utils/formatUiError';
+import { getLanguagePhoneticsMode, isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 export interface WordLookupModalProps {
   isOpen: boolean;
@@ -33,7 +35,11 @@ export function WordLookupModal({
   const settings = useAppStore((s) => s.settings);
   const phrasebook = useAppStore((s) => s.phrasebook);
   const restClient = useAppStore((s) => s.restClient);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
   const pinPhrase = useAppStore((s) => s.pinPhrase);
+
+  const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<WordLookupResponse | null>(null);
@@ -247,7 +253,7 @@ export function WordLookupModal({
 
         <div className="flex items-baseline justify-between gap-2">
           <span lang={activeLanguage} className="text-xl font-bold text-[var(--text-primary)]">
-            {result?.phrase ?? phrase}
+            {isRubyAst ? <RubyText text={result?.phrase ?? phrase} /> : (result?.phrase ?? phrase)}
           </span>
           {result && (
             <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
@@ -283,10 +289,16 @@ export function WordLookupModal({
                   {t('components.wordLookupModal.phoneticsLabel')}:{' '}
                 </span>
                 <span
-                  lang={activeLanguage === 'zh' ? 'zh' : undefined}
+                  lang={
+                    phoneticsMode === 'pinyin_lazy'
+                      ? 'zh'
+                      : phoneticsMode === 'hangul_rr'
+                        ? 'ko'
+                        : undefined
+                  }
                   className="font-medium text-[var(--text-primary)]"
                 >
-                  {result.phonetics}
+                  {isRubyAst ? <RubyText text={result.phonetics} /> : result.phonetics}
                 </span>
               </div>
             )}
@@ -306,7 +318,7 @@ export function WordLookupModal({
                   {t('components.wordLookupModal.exampleLabel')}:{' '}
                 </span>
                 <span lang={activeLanguage} className="italic text-[var(--text-primary)]">
-                  {result.example}
+                  {isRubyAst ? <RubyText text={result.example} /> : result.example}
                 </span>
               </div>
             )}

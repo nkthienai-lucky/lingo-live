@@ -1,0 +1,882 @@
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAppError } from '../../src/core/errors/AppError';
+import { LanguageRegistry } from '../../src/core/languages/LanguageRegistry';
+import type {
+  CustomScenarioRecord,
+  ExamPack,
+  LanguageProfile,
+  PackManifest,
+  ScenarioPack,
+  SessionRecord,
+} from '../../src/core/storage/types';
+import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+import { ByoContentModal } from '../../src/ui/components/ByoContentModal';
+import { CustomLanguageModal } from '../../src/ui/components/CustomLanguageModal';
+import { DebriefScoreCard } from '../../src/ui/components/DebriefScoreCard';
+import { ExamControlHeader } from '../../src/ui/components/ExamControlHeader';
+import { GuidedTemplatesBar } from '../../src/ui/components/GuidedTemplatesBar';
+import { HintRescueSheet } from '../../src/ui/components/HintRescueSheet';
+import { QuickPlacementModal } from '../../src/ui/components/QuickPlacementModal';
+import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
+import { RubyText } from '../../src/ui/components/RubyText';
+import { ShadowingStage } from '../../src/ui/components/ShadowingStage';
+import { TranscriptPane } from '../../src/ui/components/TranscriptPane';
+import { WarmupCard } from '../../src/ui/components/WarmupCard';
+import { WordLookupModal } from '../../src/ui/components/WordLookupModal';
+import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
+import { StageScreen } from '../../src/ui/screens/StageScreen';
+
+function makeFullM2Manifest(): PackManifest {
+  return {
+    version: 1,
+    scenarios: [
+      {
+        id: 'en-beginner',
+        language: 'en',
+        track: 'beginner',
+        path: '/packs/scenarios/en-beginner.json',
+        count: 2,
+      },
+      {
+        id: 'ja-beginner',
+        language: 'ja',
+        track: 'beginner',
+        path: '/packs/scenarios/ja-beginner.json',
+        count: 2,
+      },
+      {
+        id: 'ko-beginner',
+        language: 'ko',
+        track: 'beginner',
+        path: '/packs/scenarios/ko-beginner.json',
+        count: 2,
+      },
+    ],
+    exams: [
+      {
+        id: 'toeic-speaking-01',
+        examType: 'toeic_speaking',
+        language: 'en',
+        titleVi: 'TOEIC Speaking 01',
+        path: '/packs/exams/toeic-speaking-01.json',
+      },
+      {
+        id: 'ielts-speaking-01',
+        examType: 'ielts_speaking',
+        language: 'en',
+        titleVi: 'IELTS Speaking 01',
+        path: '/packs/exams/ielts-speaking-01.json',
+      },
+      {
+        id: 'hskk-basic-01',
+        examType: 'hskk_basic',
+        language: 'zh',
+        titleVi: 'HSKK Sơ cấp 01',
+        path: '/packs/exams/hskk-basic-01.json',
+      },
+      {
+        id: 'hskk-inter-01',
+        examType: 'hskk_inter',
+        language: 'zh',
+        titleVi: 'HSKK Trung cấp 01',
+        path: '/packs/exams/hskk-inter-01.json',
+      },
+      {
+        id: 'hskk-adv-01',
+        examType: 'hskk_adv',
+        language: 'zh',
+        titleVi: 'HSKK Cao cấp 01',
+        path: '/packs/exams/hskk-adv-01.json',
+      },
+      {
+        id: 'topik-speaking-01',
+        examType: 'topik_speaking',
+        language: 'ko',
+        titleVi: 'TOPIK Speaking 01',
+        path: '/packs/exams/topik-speaking-01.json',
+      },
+      {
+        id: 'bjt-01',
+        examType: 'bjt',
+        language: 'ja',
+        titleVi: 'BJT Business Japanese 01',
+        path: '/packs/exams/bjt-01.json',
+      },
+    ],
+  };
+}
+
+function makeJaScenario(): ScenarioPack {
+  return {
+    id: 'ja-beg-1',
+    language: 'ja',
+    track: 'beginner',
+    minBand: 'A0',
+    maxBand: 'N5',
+    titleVi: 'Giới thiệu bản thân tiếng Nhật',
+    aiPersona: 'Patient Japanese tutor',
+    openingPrompt: '{今日|きょう}は{会議|かいぎ}があります。',
+    objectiveChecklist: ['Giới thiệu tên'],
+    warmupPhrases: [
+      {
+        phrase: '{会議|かいぎ}',
+        phonetics: 'ka-i-gi',
+        meaningVi: 'cuộc họp',
+        example: '{明日|あした}の{会議|かいぎ}に{参加|さんか}します。',
+      },
+    ],
+    templates: [
+      {
+        pattern: '{私|わたし}は[Tên]です。',
+        phonetics: 'Watashi wa [Tên] desu.',
+        hintVi: 'Giới thiệu tên lịch sự với です',
+      },
+    ],
+    staticHints: ['Dùng {丁寧|ていねい}な{言葉|ことば}'],
+  };
+}
+
+function makeBaseSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
+  return {
+    id: 'sess-m2-1',
+    createdAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_100_000,
+    deletedAt: null,
+    language: 'ja',
+    track: 'exam',
+    mode: 'exam_sim',
+    targetBand: 'J2',
+    modelUsed: 'gemini-2.5-flash',
+    scenarioId: 'bjt-01',
+    topicTitle: 'BJT Business Japanese 01',
+    activeSpeakingSec: 45,
+    totalWordCount: 150,
+    speedMetric: 200,
+    speedUnit: 'cpm',
+    fillerCount: 1,
+    injectedMistakeIds: [],
+    turns: [
+      {
+        id: 'turn-u-1',
+        speaker: 'user',
+        text: '{会議|かいぎ}の{準備|じゅんび}をしました。',
+        durationSec: 6,
+        hasAudioClip: false,
+        timestampMs: 1_700_000_010_000,
+      },
+    ],
+    evaluationMode: 'multimodal_audio',
+    ...overrides,
+  };
+}
+
+describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
+  beforeEach(() => {
+    resetAppStoreForTesting();
+    resetSessionStoreForTesting();
+    useAppStore.setState({
+      isSecureContext: true,
+      manifest: makeFullM2Manifest(),
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  describe('RubyText XSS safety & M2 wiring (TC-24, TC-25)', () => {
+    it('renders {kanji|kana} as React <ruby>/<rt> with >= 0.6875em and neutralizes XSS HTML tags as escaped text', () => {
+      const xssPayload = '{会議|かいぎ}<img src=x onerror=alert(1)>';
+      const { container, rerender } = render(<RubyText text={xssPayload} lang="ja" />);
+
+      const rubyEl = container.querySelector('ruby');
+      const rtEl = container.querySelector('rt');
+      expect(rubyEl).not.toBeNull();
+      expect(rtEl).not.toBeNull();
+      expect(rtEl).toHaveTextContent('かいぎ');
+      expect(rtEl?.className).toContain('text-[0.7em]');
+      expect(container.querySelector('img')).toBeNull();
+      expect(container).toHaveTextContent('会議かいぎ<img src=x onerror=alert(1)>');
+
+      // showRuby={false} strips annotations cleanly
+      rerender(<RubyText text="{会議|かいぎ}です" showRuby={false} />);
+      expect(container.querySelector('ruby')).toBeNull();
+      expect(container).toHaveTextContent('会議です');
+
+      // Malformed syntax falls back safely without throwing
+      rerender(<RubyText text="{broken" />);
+      expect(container).toHaveTextContent('{broken');
+    });
+
+    it('wires RubyText into TranscriptPane, WarmupCard, WordLookupModal, HintRescueSheet, and renders KO Revised Romanization', async () => {
+      const jaScenario = makeJaScenario();
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        activeLanguage: 'ja',
+        activeScenario: jaScenario,
+        transcriptLevel: 2,
+        turns: [
+          {
+            id: 'ja-t1',
+            speaker: 'ai',
+            text: '{会議|かいぎ}を始めましょう。',
+            durationSec: 2,
+            hasAudioClip: false,
+            timestampMs: 1_000,
+          },
+        ],
+      });
+
+      const { container, rerender } = render(
+        <div>
+          <TranscriptPane />
+          <WarmupCard scenario={jaScenario} language="ja" />
+          <HintRescueSheet isOpen={true} onToggle={vi.fn()} />
+          <WordLookupModal
+            isOpen={true}
+            phrase="{会議|かいぎ}"
+            contextSentence="{会議|かいぎ}を始めましょう。"
+            onClose={vi.fn()}
+          />
+        </div>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('cuộc họp')).toBeInTheDocument();
+      });
+
+      // Ruby elements rendered across all wired components
+      expect(container.querySelectorAll('ruby').length).toBeGreaterThanOrEqual(4);
+
+      // Level 1 hides ruby annotations in TranscriptPane
+      act(() => {
+        useSessionStore.setState({ transcriptLevel: 1 });
+      });
+      rerender(<TranscriptPane />);
+      expect(screen.getByText('会議を始めましょう。')).toBeInTheDocument();
+
+      // Korean Revised Romanization auto-resolves via LanguageRegistry when transcriptLevel >= 2
+      act(() => {
+        useSessionStore.setState({
+          activeLanguage: 'ko',
+          transcriptLevel: 2,
+          turns: [
+            {
+              id: 'ko-t1',
+              speaker: 'ai',
+              text: '감사합니다',
+              durationSec: 2,
+              hasAudioClip: false,
+              timestampMs: 2_000,
+            },
+          ],
+        });
+      });
+      rerender(<TranscriptPane />);
+      await waitFor(() => {
+        expect(screen.getByText('gam-sa-ham-ni-da')).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('ByoContentModal (TC-32, TC-39)', () => {
+    it('blocks submit and displays LL-CNT-704 when UTF-16 length exceeds 4,000 and handles blank input', () => {
+      const createByoScenario = vi.fn();
+      useAppStore.setState({ createByoScenario });
+
+      render(<ByoContentModal isOpen={true} onClose={vi.fn()} />);
+
+      const textarea = screen.getByLabelText(/Nội dung bài đọc/i);
+      const submitBtn = screen.getByRole('button', { name: /Tạo bài luyện nói/i });
+
+      // Blank input feedback
+      fireEvent.click(submitBtn);
+      expect(screen.getByRole('alert')).toHaveTextContent(/Vui lòng nhập nội dung/i);
+      expect(createByoScenario).not.toHaveBeenCalled();
+
+      // 4001 UTF-16 chars triggers LL-CNT-704 and blocks submit
+      fireEvent.change(textarea, { target: { value: 'a'.repeat(4001) } });
+      expect(screen.getByTestId('byo-char-counter')).toHaveTextContent('4,001 / 4,000');
+      expect(screen.getByRole('alert')).toHaveTextContent(/LL-CNT-704/);
+      expect(submitBtn).toBeDisabled();
+    });
+
+    it('submits valid BYO content, displays byoFallbackNotice on 429 fallback, and closes cleanly', async () => {
+      const onClose = vi.fn();
+      const onCreated = vi.fn();
+      const createByoScenario = vi.fn(async () => {
+        useAppStore.setState({ byoFallbackNotice: createAppError('LL-NET-205') });
+        return {
+          record: {
+            id: 'byo-1',
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: null,
+            pack: makeJaScenario(),
+          },
+          scenario: makeJaScenario(),
+          usedLocalFallback: true,
+          fallbackReasonCode: 'LL-NET-205' as const,
+        };
+      });
+      useAppStore.setState({ createByoScenario });
+
+      render(<ByoContentModal isOpen={true} onClose={onClose} onCreated={onCreated} />);
+
+      fireEvent.change(screen.getByLabelText(/Chủ đề/i), { target: { value: 'Sprint Review' } });
+      fireEvent.change(screen.getByLabelText(/Nội dung bài đọc/i), {
+        target: { value: 'Discuss release velocity and blockers.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Tạo bài luyện nói/i }));
+
+      await waitFor(() => {
+        expect(createByoScenario).toHaveBeenCalledWith(
+          'Sprint Review\n\nDiscuss release velocity and blockers.',
+          expect.objectContaining({ attitude: 'neutral' }),
+        );
+      });
+      expect(onCreated).toHaveBeenCalledWith('ja-beg-1');
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('byo-fallback-notice')).toHaveTextContent(/LL-NET-205/);
+    });
+  });
+
+  describe('ShadowingStage (TC-35)', () => {
+    it('renders Model -> User (PTT) -> Compare phases, enforces mic lock during Model, and triggers A/B & Stop', () => {
+      const startShadowingSentence = vi.fn();
+      const selectShadowingSentence = vi.fn();
+      const playShadowingModel = vi.fn(async () => undefined);
+      const playShadowingAbComparison = vi.fn(async () => undefined);
+      const stopShadowingPlayback = vi.fn();
+      const setPttPressed = vi.fn();
+
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        readySubState: 'ShadowingModel',
+        activeMode: 'shadowing',
+        activeLanguage: 'ja',
+        shadowingPhase: 'ShadowingModel',
+        selectedSentenceIndex: 0,
+        slowModeRate: 0.85,
+        shadowingTurns: [
+          {
+            index: 0,
+            promptText: '{会議|かいぎ}を始めます。',
+            modelCacheTurnId: null,
+            userTurnId: null,
+            hasModelAudio: false,
+            hasUserAudio: false,
+          },
+          {
+            index: 1,
+            promptText: 'よろしくお{願|ねが}いします。',
+            modelCacheTurnId: 'm-2',
+            userTurnId: 'u-2',
+            hasModelAudio: true,
+            hasUserAudio: true,
+          },
+        ],
+        startShadowingSentence,
+        selectShadowingSentence,
+        playShadowingModel,
+        playShadowingAbComparison,
+        stopShadowingPlayback,
+        setPttPressed,
+      });
+
+      const { container, rerender } = render(<ShadowingStage />);
+
+      // RubyText rendered and PTT locked during ShadowingModel
+      expect(container.querySelector('ruby')).not.toBeNull();
+      expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
+      expect(startShadowingSentence).toHaveBeenCalledWith(0);
+
+      fireEvent.click(screen.getByRole('button', { name: /Câu 2/i }));
+      expect(selectShadowingSentence).toHaveBeenCalledWith(1);
+
+      // Switch to sentence 2 in ShadowingUser -> PTT enabled, cached model + A/B compare work
+      act(() => {
+        useSessionStore.setState({
+          readySubState: 'ShadowingUser',
+          shadowingPhase: 'ShadowingUser',
+          selectedSentenceIndex: 1,
+        });
+      });
+      rerender(<ShadowingStage />);
+
+      const pttBtn = screen.getByTestId('shadowing-ptt-button');
+      expect(pttBtn).toBeEnabled();
+      fireEvent.pointerDown(pttBtn);
+      expect(setPttPressed).toHaveBeenCalledWith(true);
+      fireEvent.pointerUp(pttBtn);
+      expect(setPttPressed).toHaveBeenCalledWith(false);
+
+      fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
+      expect(playShadowingModel).toHaveBeenCalledWith('m-2', 0.85);
+
+      fireEvent.click(screen.getByRole('button', { name: /So sánh A\/B/i }));
+      expect(playShadowingAbComparison).toHaveBeenCalledWith(1, 0.85);
+
+      fireEvent.click(screen.getByRole('button', { name: /Dừng/i }));
+      expect(stopShadowingPlayback).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('QuickPlacementModal (TC-37), CustomLanguageModal (FR-08) & GuidedTemplatesBar (TC-30)', () => {
+    it('supports QuickPlacementModal skip -> A0 (0 REST calls), turn capture, and finish flow', async () => {
+      const skipPlacement = vi.fn(async () => {
+        const outcome = {
+          recommendedLevel: 'A0' as const,
+          recommendedTrack: 'beginner' as const,
+          recommendedBand: 'A0',
+          rationaleVi: 'Bỏ qua kiểm tra nhanh — xếp A0.',
+          usedRestCall: false,
+        };
+        useSessionStore.setState((prev) => ({
+          placementState: prev.placementState
+            ? { ...prev.placementState, status: 'completed', outcome }
+            : null,
+        }));
+        return outcome;
+      });
+      const finishPlacement = vi.fn(async () => {
+        const outcome = {
+          recommendedLevel: 'A2' as const,
+          recommendedTrack: 'everyday' as const,
+          recommendedBand: 'A2',
+          rationaleVi: 'Nói trôi chảy ở mức cơ bản.',
+          usedRestCall: true,
+        };
+        useSessionStore.setState((prev) => ({
+          placementState: prev.placementState
+            ? { ...prev.placementState, status: 'completed', outcome }
+            : null,
+        }));
+        return outcome;
+      });
+      const submitPlacementTurn = vi.fn((input) => {
+        useSessionStore.setState((prev) => ({
+          placementState: prev.placementState
+            ? {
+                ...prev.placementState,
+                currentRungIndex: prev.placementState.currentRungIndex + 1,
+                turns: [
+                  ...prev.placementState.turns,
+                  {
+                    rungIndex: 1,
+                    durationLimitSec: 20,
+                    transcript: input.transcript,
+                    activeSpeakingSec: input.activeSpeakingSec,
+                  },
+                ],
+              }
+            : null,
+        }));
+      });
+      useSessionStore.setState({ skipPlacement, finishPlacement, submitPlacementTurn });
+
+      const { rerender } = render(<QuickPlacementModal isOpen={true} onClose={vi.fn()} />);
+
+      expect(screen.getByText(/Nấc 1 · Chào hỏi/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Bắt đầu nói nấc này/i }));
+      fireEvent.change(screen.getByLabelText(/Ghi chú câu trả lời/i), {
+        target: { value: 'Hello I am Minh' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Lưu lượt nói/i }));
+      expect(submitPlacementTurn).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Nấc 2 · Thói quen/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Bỏ qua — Xếp A0/i }));
+
+      await waitFor(() => {
+        expect(skipPlacement).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/Trình độ đề xuất: A0/i)).toBeInTheDocument();
+        expect(screen.getByText(/0 REST call/i)).toBeInTheDocument();
+      });
+
+      // Reset and test finishPlacement
+      act(() => {
+        useSessionStore.setState({ placementState: null });
+      });
+      rerender(<QuickPlacementModal isOpen={true} onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: /Hoàn tất đánh giá/i }));
+      await waitFor(() => {
+        expect(finishPlacement).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/Trình độ đề xuất: A2/i)).toBeInTheDocument();
+      });
+    });
+
+    it('registers and deletes custom LanguageProfile JSON in CustomLanguageModal (FR-08)', async () => {
+      const customProfile: LanguageProfile = {
+        code: 'fr',
+        nameVi: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        speedUnit: 'wpm',
+        phoneticsMode: 'none',
+        defaultVoiceName: 'Aoede',
+        bandOptions: ['A0', 'A2', 'B1'],
+        availableTracks: ['beginner', 'everyday'],
+      };
+      const registerCustomLanguageProfile = vi.fn(async () => {
+        useAppStore.setState({ customLanguageProfiles: [customProfile] });
+        return customProfile;
+      });
+      const removeCustomLanguageProfile = vi.fn(async () => {
+        useAppStore.setState({ customLanguageProfiles: [] });
+      });
+
+      useAppStore.setState({
+        registerCustomLanguageProfile,
+        removeCustomLanguageProfile,
+      });
+
+      render(<CustomLanguageModal isOpen={true} onClose={vi.fn()} />);
+
+      const jsonInput = screen.getByLabelText(/Dán JSON LanguageProfile/i);
+      fireEvent.change(jsonInput, { target: { value: JSON.stringify(customProfile) } });
+      fireEvent.click(screen.getByRole('button', { name: /Đăng ký ngôn ngữ/i }));
+
+      await waitFor(() => {
+        expect(registerCustomLanguageProfile).toHaveBeenCalledTimes(1);
+        expect(screen.getByText(/Đã đăng ký ngôn ngữ Tiếng Pháp \(fr\)/i)).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+      await waitFor(() => {
+        expect(removeCustomLanguageProfile).toHaveBeenCalledWith('fr');
+      });
+    });
+
+    it('renders GuidedTemplatesBar with Japanese RubyText & Vietnamese hintVi (TC-30)', () => {
+      useSessionStore.setState({
+        activeLanguage: 'ja',
+        activeTrack: 'beginner',
+        activeScenario: makeJaScenario(),
+      });
+
+      const { container } = render(<GuidedTemplatesBar />);
+
+      expect(screen.getByText(/Khung câu gợi ý/i)).toBeInTheDocument();
+      expect(screen.getByText(/Giới thiệu tên lịch sự với です/i)).toBeInTheDocument();
+      expect(container.querySelector('ruby')).not.toBeNull();
+    });
+  });
+
+  describe('QuickSetupBar, ExamControlHeader, DebriefScoreCard & LibraryScreen (M2 Full Coverage)', () => {
+    it('renders all 4 built-in + custom languages, 5 tracks, 7 exams, shadowing mode, and lazy modal triggers', async () => {
+      const registry = new LanguageRegistry();
+      const frProfile: LanguageProfile = {
+        code: 'fr',
+        nameVi: 'Tiếng Pháp',
+        bcp47: 'fr-FR',
+        speedUnit: 'wpm',
+        phoneticsMode: 'none',
+        defaultVoiceName: 'Aoede',
+        bandOptions: ['A0', 'B1'],
+        availableTracks: ['beginner', 'everyday'],
+      };
+      registry.registerCustomProfile(frProfile);
+
+      useAppStore.setState({
+        languageRegistry: registry,
+        customLanguageProfiles: [frProfile],
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'zh',
+          preferredTrack: 'exam',
+        },
+        selectedExamId: 'hskk-basic-01',
+      });
+
+      render(<QuickSetupBar />);
+
+      const langSelect = screen.getByLabelText(/Ngôn ngữ/i);
+      expect(within(langSelect).getByRole('option', { name: /EN/i })).toBeInTheDocument();
+      expect(within(langSelect).getByRole('option', { name: /ZH/i })).toBeInTheDocument();
+      expect(within(langSelect).getByRole('option', { name: /JA/i })).toBeInTheDocument();
+      expect(within(langSelect).getByRole('option', { name: /KO/i })).toBeInTheDocument();
+      expect(within(langSelect).getByRole('option', { name: /FR/i })).toBeInTheDocument();
+
+      const trackSelect = screen.getByLabelText(/Chủ đề/i);
+      expect(within(trackSelect).getByRole('option', { name: /Người mới/i })).toBeInTheDocument();
+      expect(
+        within(trackSelect).getByRole('option', { name: /Tự nhập \(BYO\)/i }),
+      ).toBeInTheDocument();
+
+      const examSelect = screen.getByLabelText(/Đề thi chuẩn/i);
+      expect(within(examSelect).getByRole('option', { name: /HSKK Sơ cấp/i })).toBeInTheDocument();
+      expect(
+        within(examSelect).getByRole('option', { name: /HSKK Trung cấp/i }),
+      ).toBeInTheDocument();
+      expect(within(examSelect).getByRole('option', { name: /HSKK Cao cấp/i })).toBeInTheDocument();
+
+      // Lazy modal trigger opens QuickPlacementModal
+      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('dialog')).toHaveTextContent(/Kiểm tra trình độ nhanh/i);
+      });
+    });
+
+    it('renders ExamControlHeader IELTS cueCardBullets, flexible_ptt [Xong câu trả lời], HSKK static_audio badge, and BJT RubyText (TC-29)', () => {
+      const completeFlexibleExamTurn = vi.fn();
+      const ieltsExam: ExamPack = {
+        id: 'ielts-speaking-01',
+        examType: 'ielts_speaking',
+        language: 'en',
+        titleVi: 'IELTS Speaking 01',
+        questions: [
+          {
+            qNum: 1,
+            partId: 'part1',
+            turnControlMode: 'flexible_ptt',
+            promptSource: 'ai_live',
+            prepSeconds: 0,
+            speakSeconds: 45,
+            hasScratchpad: false,
+            promptText: 'Tell me about your hometown.',
+          },
+          {
+            qNum: 5,
+            partId: 'part2',
+            turnControlMode: 'locked_timer',
+            promptSource: 'ai_live',
+            prepSeconds: 60,
+            speakSeconds: 120,
+            hasScratchpad: true,
+            promptText: 'Describe a skill you learned.',
+            cueCardBullets: ['What the skill is', 'Who taught you'],
+          },
+        ],
+      };
+
+      useSessionStore.setState({
+        activeMode: 'exam_sim',
+        activeLanguage: 'en',
+        examState: {
+          examId: ieltsExam.id,
+          titleVi: ieltsExam.titleVi,
+          questions: ieltsExam.questions,
+          questionIndex: 0,
+          phase: 'speak',
+          remainingSec: 30,
+          scratchpadByQNum: {},
+          announcementText: '',
+        },
+        completeFlexibleExamTurn,
+      });
+
+      const { container, rerender } = render(<ExamControlHeader onRequestEndExam={vi.fn()} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Xong câu trả lời/i }));
+      expect(completeFlexibleExamTurn).toHaveBeenCalledTimes(1);
+
+      // Part 2 cueCardBullets
+      act(() => {
+        useSessionStore.setState((prev) => ({
+          examState: prev.examState ? { ...prev.examState, questionIndex: 1, phase: 'prep' } : null,
+        }));
+      });
+      rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
+      expect(screen.getByText(/Thẻ gợi ý \(Cue Card\)/i)).toBeInTheDocument();
+      expect(screen.getByText('What the skill is')).toBeInTheDocument();
+
+      // HSKK static_audio badge
+      act(() => {
+        useSessionStore.setState({
+          activeLanguage: 'zh',
+          examState: {
+            examId: 'hskk-basic-01',
+            titleVi: 'HSKK Sơ cấp 01',
+            questions: [
+              {
+                qNum: 1,
+                partId: 'repeat',
+                turnControlMode: 'locked_timer',
+                promptSource: 'static_audio',
+                audioAssetPath: '/packs/audio/hskk-basic-q1.m4a',
+                prepSeconds: 0,
+                speakSeconds: 10,
+                hasScratchpad: false,
+                promptText: '今天天气真好。',
+              },
+            ],
+            questionIndex: 0,
+            phase: 'reading',
+            remainingSec: 0,
+            scratchpadByQNum: {},
+            announcementText: '',
+          },
+        });
+      });
+      rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
+      expect(screen.getByTestId('exam-static-audio-badge')).toHaveTextContent(/Micro đã khóa/i);
+
+      // BJT Japanese RubyText in ExamControlHeader
+      act(() => {
+        useSessionStore.setState({
+          activeLanguage: 'ja',
+          examState: {
+            examId: 'bjt-01',
+            titleVi: 'BJT 01',
+            questions: [
+              {
+                qNum: 2,
+                partId: 'schedule_info',
+                turnControlMode: 'locked_timer',
+                promptSource: 'ai_live',
+                prepSeconds: 30,
+                speakSeconds: 45,
+                hasScratchpad: true,
+                promptText: '{会議|かいぎ}の{予定|よてい}を{案内|あんない}してください。',
+              },
+            ],
+            questionIndex: 0,
+            phase: 'prep',
+            remainingSec: 25,
+            scratchpadByQNum: {},
+            announcementText: '',
+          },
+        });
+      });
+      rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
+      expect(container.querySelector('ruby')).not.toBeNull();
+    });
+
+    it('renders DebriefScoreCard for HSKK, TOPIK (with banmal penalty), BJT (with RubyText + CPM), and IELTS', () => {
+      const bjtSession = makeBaseSession({
+        examType: 'bjt',
+        language: 'ja',
+        speedMetric: 220,
+        speedUnit: 'cpm',
+        evaluation: {
+          overallBand: '480 (J2)',
+          scaledNumericScore: 480,
+          cefrEquivalent: 'B2',
+          dimensions: [{ key: 'keigo_accuracy', labelVi: 'Keigo', score: 130, maxScore: 200 }],
+          audioPronunciationNotesVi: '{敬語|けいご}が自然です。',
+          upgradeLadder: [],
+          extractedMistakes: [],
+          resolvedMistakeIds: [],
+        },
+      });
+
+      useSessionStore.setState({
+        sessionState: 'Debrief',
+        emptySession: false,
+        activeSessionRecord: bjtSession,
+        turns: bjtSession.turns,
+      });
+
+      const { container, rerender } = render(<DebriefScoreCard />);
+      expect(screen.getByText('480 (J2)')).toBeInTheDocument();
+      expect(screen.getByText(/BJT Business Japanese: 480\/800/i)).toBeInTheDocument();
+      expect(screen.getByTestId('debrief-speed-metric')).toHaveTextContent('220 CPM');
+      expect(container.querySelector('ruby')).not.toBeNull();
+
+      // HSKK
+      const hskkSession = makeBaseSession({
+        language: 'zh',
+        examType: 'hskk_inter',
+        speedMetric: 140,
+        speedUnit: 'spm',
+        evaluation: {
+          overallBand: '78 / 100 (Đạt)',
+          scaledNumericScore: 78,
+          cefrEquivalent: 'B1',
+          dimensions: [],
+          audioPronunciationNotesVi: 'Thanh điệu tốt.',
+          upgradeLadder: [],
+          extractedMistakes: [],
+          resolvedMistakeIds: [],
+        },
+      });
+      act(() => {
+        useSessionStore.setState({ activeSessionRecord: hskkSession, turns: hskkSession.turns });
+      });
+      rerender(<DebriefScoreCard />);
+      expect(screen.getByText(/HSKK Trung cấp: 78\/100 · Đạt/i)).toBeInTheDocument();
+      expect(screen.getByTestId('debrief-speed-metric')).toHaveTextContent('140 SPM');
+
+      // TOPIK with honorificPenaltyApplied
+      const topikSession = makeBaseSession({
+        language: 'ko',
+        examType: 'topik_speaking',
+        speedMetric: 130,
+        speedUnit: 'spm',
+        evaluation: {
+          overallBand: '145 (Cấp 5)',
+          scaledNumericScore: 145,
+          cefrEquivalent: 'C1',
+          honorificPenaltyApplied: true,
+          dimensions: [],
+          audioPronunciationNotesVi: 'Chú ý kính ngữ.',
+          upgradeLadder: [],
+          extractedMistakes: [],
+          resolvedMistakeIds: [],
+        },
+      });
+      act(() => {
+        useSessionStore.setState({ activeSessionRecord: topikSession, turns: topikSession.turns });
+      });
+      rerender(<DebriefScoreCard />);
+      expect(screen.getByText(/TOPIK Speaking: 145\/200/i)).toBeInTheDocument();
+      expect(screen.getByText(/trừ điểm kính ngữ \(-15%\)/i)).toBeInTheDocument();
+    });
+
+    it('renders lazy ShadowingStage & GuidedTemplatesBar inside StageScreen and manages BYO/CustomLang in LibraryScreen', async () => {
+      const deleteCustomScenario = vi.fn(async () => undefined);
+      const customScenario: CustomScenarioRecord = {
+        id: 'byo-ja-1',
+        createdAt: 100,
+        updatedAt: 100,
+        deletedAt: null,
+        pack: { ...makeJaScenario(), id: 'byo-ja-1', track: 'byo', titleVi: 'BYO: Họp nhóm' },
+      };
+
+      useAppStore.setState({
+        customScenarios: [customScenario],
+        deleteCustomScenario,
+      });
+
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        readySubState: 'ShadowingUser',
+        activeLanguage: 'ja',
+        activeTrack: 'beginner',
+        activeMode: 'shadowing',
+        activeScenario: makeJaScenario(),
+        shadowingPhase: 'ShadowingUser',
+        shadowingTurns: [
+          {
+            index: 0,
+            promptText: '{会議|かいぎ}です。',
+            modelCacheTurnId: 'm-1',
+            userTurnId: null,
+            hasModelAudio: true,
+            hasUserAudio: false,
+          },
+        ],
+      });
+
+      const { unmount } = render(<StageScreen />);
+      await waitFor(() => {
+        expect(screen.getByText(/Luyện Shadowing/i)).toBeInTheDocument();
+        expect(screen.getByText(/Khung câu gợi ý/i)).toBeInTheDocument();
+      });
+      unmount();
+
+      render(<LibraryScreen />);
+      expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
+      fireEvent.click(screen.getByRole('tab', { name: /Cài đặt & Dữ liệu/i }));
+      expect(screen.getByText('BYO: Họp nhóm')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Xóa: BYO: Họp nhóm/i }));
+      expect(deleteCustomScenario).toHaveBeenCalledWith('byo-ja-1');
+    });
+  });
+});

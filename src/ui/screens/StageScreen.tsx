@@ -8,7 +8,7 @@ import {
   Subtitles,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -24,6 +24,9 @@ import { WaveformStage } from '../components/WaveformStage';
 import { WordLookupModal } from '../components/WordLookupModal';
 import { useStageShortcuts } from '../hooks/useStageShortcuts';
 import { formatUiError } from '../utils/formatUiError';
+
+const ShadowingStage = lazy(() => import('../components/ShadowingStage'));
+const GuidedTemplatesBar = lazy(() => import('../components/GuidedTemplatesBar'));
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -138,6 +141,8 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         return t('components.quickSetupBar.modes.coach');
       case 'exam_sim':
         return t('components.quickSetupBar.modes.exam_sim');
+      case 'shadowing':
+        return t('components.quickSetupBar.modes.shadowing');
       default:
         return activeMode;
     }
@@ -240,11 +245,23 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           <div className="flex flex-col gap-4 lg:col-span-6">
             <ExamControlHeader onRequestEndExam={handleRequestEndSession} />
 
+            {activeMode === 'shadowing' && (
+              <Suspense fallback={null}>
+                <ShadowingStage />
+              </Suspense>
+            )}
+
             <WaveformStage onOpenKeyVault={onOpenKeyVault} />
 
             <SilenceNudgeBanner />
 
             <Scratchpad />
+
+            {activeTrack === 'beginner' && activeMode !== 'exam_sim' && (
+              <Suspense fallback={null}>
+                <GuidedTemplatesBar />
+              </Suspense>
+            )}
 
             <HintRescueSheet isOpen={isHintOpen} onToggle={handleToggleHint} />
           </div>

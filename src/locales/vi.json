@@ -91,7 +91,15 @@
         "diagnosticsTitle": "Gói chẩn đoán kỹ thuật (Zero-Telemetry)",
         "diagnosticsDesc": "Xuất sự kiện trạng thái đã cắt lọc 100% API key, token, transcript và audio.",
         "exportDiagnosticsBtn": "Xuất gói chẩn đoán",
-        "diagnosticsSuccess": "Đã xuất gói chẩn đoán {{filename}}."
+        "diagnosticsSuccess": "Đã xuất gói chẩn đoán {{filename}}.",
+        "byoTitle": "Bài luyện tự nhập (BYO)",
+        "byoDesc": "Quản lý, chọn luyện hoặc xóa các kịch bản BYO đã tạo.",
+        "byoCreateBtn": "Tạo bài BYO",
+        "byoEmpty": "Chưa có kịch bản BYO nào.",
+        "byoLaunchBtn": "Chọn luyện",
+        "customLangTitle": "Ngôn ngữ tùy chỉnh",
+        "customLangDesc": "Thêm hoặc xóa hồ sơ ngôn ngữ JSON tùy chỉnh.",
+        "customLangBtn": "Quản lý ngôn ngữ tùy chỉnh"
       }
     }
   },
@@ -117,15 +125,24 @@
       "mistakeBankTitle": "AI sẽ tự động ôn lại {{count}} lỗi hay mắc",
       "mistakeOccurrences": "{{count}} lần",
       "tracks": {
+        "beginner": "Người mới (A0)",
         "everyday": "Giao tiếp",
         "workplace": "Công sở",
-        "exam": "Luyện thi"
+        "exam": "Luyện thi",
+        "byo": "Tự nhập (BYO)"
       },
       "modes": {
         "roleplay": "Roleplay",
         "coach": "Coach",
+        "shadowing": "Shadowing (Nghe & Nhại)",
         "exam_sim": "Exam Sim"
       },
+      "placementCta": "Kiểm tra trình độ (3 phút)",
+      "byoCta": "Tạo bài từ nội dung của bạn",
+      "customLangCta": "Ngôn ngữ tùy chỉnh",
+      "byoEmptyCta": "Tạo kịch bản BYO ngay",
+      "byoFallbackBanner": "Đang dùng kịch bản BYO cục bộ do giới hạn/ngoại tuyến — bạn có thể vào nói ngay.",
+      "dismissBanner": "Đóng",
       "examParts": {
         "all": "Toàn bài (Q1–Q11)",
         "read_aloud": "Q1–Q2 Đọc thành tiếng",
@@ -155,6 +172,9 @@
       "aiSpeaking": "AI đang nói...",
       "readingPrompt": "Đang đọc đề thi — vui lòng nghe hết đề",
       "prep": "Thời gian chuẩn bị — Micro đang khóa",
+      "shadowingModel": "Đang phát câu mẫu...",
+      "shadowingUser": "Lượt của bạn — Nhấn giữ hoặc chạm để nhại lại",
+      "shadowingCompare": "Đang phát đối chiếu A/B...",
       "reconnecting": "Đang nối lại phiên hội thoại...",
       "reconnectingWithHandle": "Đang làm mới kết nối (giữ nguyên hội thoại)...",
       "evaluating": "Đang phân tích và chấm điểm...",
@@ -180,6 +200,7 @@
       "waitingSetup": "Đang chờ máy chủ sẵn sàng...",
       "lockedExamPhase": "Micro tạm khóa trong pha đọc đề / chuẩn bị",
       "lockedExamAutoSpeak": "Đang thu bài thi tự động",
+      "lockedShadowingModel": "Micro tạm khóa khi phát mẫu / đối chiếu A/B",
       "lockedErrorState": "Micro tạm khóa do lỗi kết nối",
       "micPermissionDenied": "Chưa có quyền truy cập Micro. Vui lòng cấp quyền trong cài đặt trình duyệt.",
       "micNotFound": "Không tìm thấy thiết bị thu âm trên máy.",
@@ -212,7 +233,12 @@
       "pictureAlt": "Hình ảnh câu hỏi {{qNum}}",
       "infoTimeCol": "Thời gian",
       "infoLabelCol": "Nội dung",
-      "infoNoteCol": "Ghi chú"
+      "infoNoteCol": "Ghi chú",
+      "cueCardTitle": "Thẻ gợi ý (Cue Card)",
+      "staticAudioBadge": "Audio mẫu (.m4a)",
+      "staticAudioPlaying": "Đang phát audio mẫu — Micro đã khóa",
+      "flexiblePttBadge": "Trả lời linh hoạt (PTT)",
+      "finishAnswerBtn": "Xong câu trả lời"
     },
     "scratchpad": {
       "title": "Giấy nháp chuẩn bị",
@@ -268,6 +294,13 @@
       "overallBand": "Điểm tổng ước lượng",
       "cefrLabel": "Quy đổi CEFR: {{level}}",
       "toeicScoreLabel": "TOEIC Speaking: {{score}}/200",
+      "ieltsScoreLabel": "IELTS Speaking: {{score}} / 9.0",
+      "hskkScoreLabel": "{{label}}: {{score}}/100",
+      "hskkPassed": "Đạt",
+      "hskkFailed": "Chưa đạt",
+      "topikScoreLabel": "TOPIK Speaking: {{score}}/200",
+      "topikPenaltyNotice": "Đã áp dụng trừ điểm kính ngữ (-15%)",
+      "bjtScoreLabel": "BJT Business Japanese: {{score}}/800",
       "partialSampleBadge": "Ước lượng theo Part — mẫu nhỏ",
       "activeSpeakingLabel": "Active Speaking",
       "speedLabel": "Tốc độ nói",
@@ -388,6 +421,68 @@
       "neverSynced": "Chưa đồng bộ lần nào",
       "syncStats": "Đẩy lên: {{pushed}} · Kéo về: {{pulled}} · Xung đột LWW: {{conflicts}}",
       "vaultPendingPassphrase": "Đã đồng bộ dữ liệu học tập, nhưng Key Vault đang chờ nhập mật khẩu E2EE để giải mã."
+    },
+    "byoModal": {
+      "title": "Tạo bài từ nội dung của bạn (BYO)",
+      "close": "Đóng",
+      "topicLabel": "Chủ đề / Tiêu đề (tùy chọn)",
+      "topicPlaceholder": "Vd: Thảo luận dự án Q4...",
+      "contentLabel": "Nội dung bài đọc, ghi chú hoặc tình huống",
+      "contentPlaceholder": "Dán đoạn văn, email hoặc mô tả tình huống muốn luyện nói...",
+      "attitudeLabel": "Thái độ AI",
+      "attitudeFriendly": "Thân thiện",
+      "attitudeNeutral": "Trung lập",
+      "attitudeStrict": "Khó tính",
+      "charLimitError": "LL-CNT-704: Nội dung vượt quá giới hạn 4,000 ký tự UTF-16.",
+      "emptyError": "Vui lòng nhập nội dung trước khi tạo bài.",
+      "submitBtn": "Tạo bài luyện nói",
+      "submitting": "Đang tạo kịch bản..."
+    },
+    "shadowingStage": {
+      "title": "Luyện Shadowing (Nghe mẫu & Nhại lại)",
+      "phaseModel": "1. Nghe mẫu",
+      "phaseUser": "2. Nhại lại (PTT)",
+      "phaseCompare": "3. So sánh A/B",
+      "sentenceLabel": "Câu {{index}}",
+      "playModelBtn": "Nghe mẫu",
+      "pttHoldBtn": "Giữ để nhại lại",
+      "pttToggleBtn": "Chạm bật/tắt nhại lại",
+      "pttActiveBtn": "Đang thu — nhả/chạm để dừng",
+      "abCompareBtn": "So sánh A/B",
+      "stopBtn": "Dừng",
+      "speedBtn": "Tốc độ: {{rate}}"
+    },
+    "quickPlacementModal": {
+      "title": "Kiểm tra trình độ nhanh (3 phút)",
+      "close": "Đóng",
+      "rungProgress": "Nấc {{current}} / {{total}}",
+      "startTurnBtn": "Bắt đầu nói nấc này",
+      "stopTurnBtn": "Lưu lượt nói",
+      "transcriptLabel": "Ghi chú câu trả lời (tùy chọn)",
+      "transcriptPlaceholder": "Nội dung bạn vừa nói (nếu muốn ghi chú thêm)...",
+      "skipBtn": "Bỏ qua — Xếp A0",
+      "finishBtn": "Hoàn tất đánh giá",
+      "evaluating": "Đang đánh giá trình độ...",
+      "resultTitle": "Trình độ đề xuất: {{level}}",
+      "resultTarget": "Lộ trình gợi ý: {{track}} · {{band}}",
+      "localZeroRestBadge": "Xếp trình độ cục bộ (0 REST call)",
+      "applyCloseBtn": "Áp dụng & Đóng"
+    },
+    "customLanguageModal": {
+      "title": "Ngôn ngữ tùy chỉnh",
+      "close": "Đóng",
+      "uploadLabel": "Tải file JSON LanguageProfile",
+      "jsonLabel": "Dán JSON LanguageProfile",
+      "registerBtn": "Đăng ký ngôn ngữ",
+      "registeredTitle": "Ngôn ngữ đã đăng ký",
+      "emptyRegistered": "Chưa có ngôn ngữ tùy chỉnh nào.",
+      "deleteBtn": "Xóa",
+      "registerSuccess": "Đã đăng ký ngôn ngữ {{name}} ({{code}})."
+    },
+    "guidedTemplatesBar": {
+      "title": "Khung câu gợi ý (A0→A1)",
+      "listenBtn": "Nghe mẫu",
+      "activeFocus": "Đang chọn"
     }
   },
   "shortcuts": {

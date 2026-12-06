@@ -14,16 +14,20 @@ import { useEffect, useState } from 'react';
 import type { LanguageCode, TurnRecord } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { formatExamTypeLabel } from '../../state/sessionHelpers';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
+import { formatSpeedUnit, isRubyAstLanguage } from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
+import { RubyText } from './RubyText';
 
 interface DebriefTurnPlaybackItemProps {
   sessionId: string;
   turn: TurnRecord;
   turnNumber: number;
   language: LanguageCode;
+  isRubyAst: boolean;
   storeBlob: Blob | null;
 }
 
@@ -32,6 +36,7 @@ function DebriefTurnPlaybackItem({
   turn,
   turnNumber,
   language,
+  isRubyAst,
   storeBlob,
 }: DebriefTurnPlaybackItemProps) {
   const adapters = useAppStore((s) => s.adapters);
@@ -98,10 +103,17 @@ function DebriefTurnPlaybackItem({
       </div>
 
       <p lang={language} className="text-sm text-[var(--text-primary)]">
-        {turn.text || '—'}
+        {turn.text ? isRubyAst ? <RubyText text={turn.text} /> : turn.text : '—'}
       </p>
 
-      {turn.phonetics && <p className="text-xs text-[var(--text-secondary)]">{turn.phonetics}</p>}
+      {turn.phonetics && (
+        <p
+          lang={language === 'zh' ? 'zh' : language === 'ko' ? 'ko' : undefined}
+          className="text-xs text-[var(--text-secondary)]"
+        >
+          {turn.phonetics}
+        </p>
+      )}
 
       {audioUrl ? (
         <audio
@@ -134,6 +146,7 @@ export function DebriefScoreCard() {
   const pendingTurnClips = useSessionStore((s) => s.pendingTurnClips);
   const error = useSessionStore((s) => s.error);
   const retryAudioEvaluation = useSessionStore((s) => s.retryAudioEvaluation);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
 
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
@@ -198,8 +211,14 @@ export function DebriefScoreCard() {
     }
   };
 
+  const isRubyAst = isRubyAstLanguage(languageRegistry, session.language);
+  const speedUnitDisplay = formatSpeedUnit(languageRegistry, session.language, session.speedUnit);
   const speedDisplay =
-    session.speedMetric === null ? '—' : `${session.speedMetric} ${session.speedUnit}`;
+    session.speedMetric === null ? '—' : `${session.speedMetric} ${speedUnitDisplay}`;
+  const isHskkExam =
+    session.examType === 'hskk_basic' ||
+    session.examType === 'hskk_inter' ||
+    session.examType === 'hskk_adv';
   const showTextFallbackBanner =
     evaluationNotice === 'text_fallback' ||
     (evaluationNotice === null &&
@@ -279,6 +298,47 @@ export function DebriefScoreCard() {
                   })}
                 </span>
               )}
+            {session.examType === 'ielts_speaking' && evaluation?.overallBand && (
+              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                {t('components.debriefScoreCard.ieltsScoreLabel', {
+                  score: evaluation.overallBand,
+                })}
+              </span>
+            )}
+            {isHskkExam && typeof evaluation?.scaledNumericScore === 'number' && (
+              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                {t('components.debriefScoreCard.hskkScoreLabel', {
+                  label: formatExamTypeLabel(session.examType),
+                  score: evaluation.scaledNumericScore,
+                })}{' '}
+                ·{' '}
+                {evaluation.scaledNumericScore >= 60
+                  ? t('components.debriefScoreCard.hskkPassed')
+                  : t('components.debriefScoreCard.hskkFailed')}
+              </span>
+            )}
+            {session.examType === 'topik_speaking' &&
+              typeof evaluation?.scaledNumericScore === 'number' && (
+                <>
+                  <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                    {t('components.debriefScoreCard.topikScoreLabel', {
+                      score: evaluation.scaledNumericScore,
+                    })}
+                  </span>
+                  {evaluation.honorificPenaltyApplied && (
+                    <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+                      {t('components.debriefScoreCard.topikPenaltyNotice')}
+                    </span>
+                  )}
+                </>
+              )}
+            {session.examType === 'bjt' && typeof evaluation?.scaledNumericScore === 'number' && (
+              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                {t('components.debriefScoreCard.bjtScoreLabel', {
+                  score: evaluation.scaledNumericScore,
+                })}
+              </span>
+            )}
             {evaluation?.partialSampleWarning === true && (
               <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
                 {t('components.debriefScoreCard.partialSampleBadge')}
@@ -397,6 +457,7 @@ export function DebriefScoreCard() {
                 turn={turn}
                 turnNumber={idx + 1}
                 language={session.language}
+                isRubyAst={isRubyAst}
                 storeBlob={turnAudioBlobsById[turn.id]?.blob ?? null}
               />
             ))}
@@ -409,7 +470,15 @@ export function DebriefScoreCard() {
           {t('components.debriefScoreCard.audioNotesTitle')}
         </h3>
         <p className="text-sm text-[var(--text-secondary)]">
-          {evaluation?.audioPronunciationNotesVi || t('components.debriefScoreCard.noAudioNotes')}
+          {evaluation?.audioPronunciationNotesVi ? (
+            isRubyAst ? (
+              <RubyText text={evaluation.audioPronunciationNotesVi} />
+            ) : (
+              evaluation.audioPronunciationNotesVi
+            )
+          ) : (
+            t('components.debriefScoreCard.noAudioNotes')
+          )}
         </p>
       </section>
 
@@ -433,7 +502,7 @@ export function DebriefScoreCard() {
                     {t('components.debriefScoreCard.userSaidLabel')}
                   </span>
                   <p lang={session.language} className="text-[var(--text-primary)]">
-                    {item.userSaid}
+                    {isRubyAst ? <RubyText text={item.userSaid} /> : item.userSaid}
                   </p>
                 </div>
 
@@ -449,7 +518,11 @@ export function DebriefScoreCard() {
                       })}
                     </span>
                     <p lang={session.language} className="text-[var(--text-primary)]">
-                      {item.naturalTargetBand}
+                      {isRubyAst ? (
+                        <RubyText text={item.naturalTargetBand} />
+                      ) : (
+                        item.naturalTargetBand
+                      )}
                     </p>
                   </div>
                 </div>
@@ -464,7 +537,7 @@ export function DebriefScoreCard() {
                       {t('components.debriefScoreCard.plusOneBandLabel')}
                     </span>
                     <p lang={session.language} className="font-medium text-[var(--text-primary)]">
-                      {item.plusOneBand}
+                      {isRubyAst ? <RubyText text={item.plusOneBand} /> : item.plusOneBand}
                     </p>
                   </div>
                 </div>
@@ -508,14 +581,28 @@ export function DebriefScoreCard() {
                       {getMistakeCategoryLabel(mistake.category)}
                     </span>
                     <span className="font-medium text-[var(--text-primary)]">
-                      {mistake.patternSummary}
+                      {isRubyAst ? (
+                        <RubyText text={mistake.patternSummary} />
+                      ) : (
+                        mistake.patternSummary
+                      )}
                     </span>
                   </div>
                   <p lang={session.language} className="text-xs text-[var(--text-secondary)]">
-                    <span className="text-[var(--state-recording)]">{mistake.userUtterance}</span>
+                    <span className="text-[var(--state-recording)]">
+                      {isRubyAst ? (
+                        <RubyText text={mistake.userUtterance} />
+                      ) : (
+                        mistake.userUtterance
+                      )}
+                    </span>
                     {' → '}
                     <span className="text-[var(--state-success)]">
-                      {mistake.correctedUtterance}
+                      {isRubyAst ? (
+                        <RubyText text={mistake.correctedUtterance} />
+                      ) : (
+                        mistake.correctedUtterance
+                      )}
                     </span>
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">{mistake.explanationVi}</p>

@@ -18,6 +18,7 @@ export function MicPttControl() {
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
   const activeMode = useSessionStore((s) => s.activeMode);
+  const shadowingPhase = useSessionStore((s) => s.shadowingPhase);
   const examState = useSessionStore((s) => s.examState);
   const micMode = useSessionStore((s) => s.micMode);
   const isPttPressed = useSessionStore((s) => s.isPttPressed);
@@ -31,19 +32,30 @@ export function MicPttControl() {
   const reconnectSession = useSessionStore((s) => s.reconnectSession);
 
   const isExamMode = activeMode === 'exam_sim' || examState !== null;
+  const currentExamQ = examState ? examState.questions[examState.questionIndex] : null;
+  const isFlexibleExam =
+    isExamMode && examState?.phase === 'speak' && currentExamQ?.turnControlMode === 'flexible_ptt';
   const isExamLocked =
     readySubState === 'ReadingPrompt' ||
     readySubState === 'ExamPrep' ||
     (isExamMode && examState !== null && examState.phase !== 'speak');
-  const isExamAutoSpeak = sessionState === 'Ready' && isExamMode && !isExamLocked;
+  const isExamAutoSpeak =
+    sessionState === 'Ready' && isExamMode && !isExamLocked && !isFlexibleExam;
+  const isShadowing = activeMode === 'shadowing';
+  const isShadowingLocked = isShadowing && shadowingPhase !== 'ShadowingUser';
 
-  const isHardDisabled = sessionState !== 'Ready' || isExamLocked || isExamMode;
+  const isHardDisabled =
+    sessionState !== 'Ready' ||
+    isExamLocked ||
+    (isExamMode && !isFlexibleExam) ||
+    isShadowingLocked;
 
-  const isHoldPtt = micMode === 'push_to_talk' && !a11yTapToTogglePtt;
-  const isTogglePtt = micMode === 'push_to_talk' && a11yTapToTogglePtt;
+  const effectivePttMode = micMode === 'push_to_talk' || isFlexibleExam || isShadowing;
+  const isHoldPtt = effectivePttMode && !a11yTapToTogglePtt;
+  const isTogglePtt = effectivePttMode && a11yTapToTogglePtt;
   const isSpeakingActive =
-    (micMode === 'push_to_talk' && isPttPressed) ||
-    (micMode === 'hands_free' && !isMicPaused && readySubState === 'UserSpeaking');
+    (effectivePttMode && isPttPressed) ||
+    (!effectivePttMode && !isMicPaused && readySubState === 'UserSpeaking');
 
   const getControlLabel = (): string => {
     if (sessionState === 'Connecting' || sessionState === 'SetupPending') {
@@ -54,6 +66,9 @@ export function MicPttControl() {
     }
     if (isExamLocked) {
       return t('components.micPttControl.lockedExamPhase');
+    }
+    if (isShadowingLocked) {
+      return t('components.micPttControl.lockedShadowingModel');
     }
     if (isExamAutoSpeak) {
       return t('components.micPttControl.lockedExamAutoSpeak');
@@ -74,7 +89,7 @@ export function MicPttControl() {
   };
 
   const getSubStatus = (): string | null => {
-    if (micMode === 'hands_free' && !isHardDisabled) {
+    if (!effectivePttMode && !isHardDisabled) {
       return isMicPaused
         ? t('components.micPttControl.handsFreePaused')
         : t('components.micPttControl.handsFreeActive');
@@ -189,11 +204,7 @@ export function MicPttControl() {
           disabled={isHardDisabled}
           aria-disabled={isHardDisabled}
           aria-pressed={
-            micMode === 'push_to_talk'
-              ? isPttPressed
-              : micMode === 'hands_free'
-                ? !isMicPaused
-                : undefined
+            effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
           }
           aria-label={getControlLabel()}
           onPointerDown={handlePointerDown}
@@ -205,9 +216,9 @@ export function MicPttControl() {
         >
           {isHardDisabled ? (
             <Lock className="h-7 w-7" aria-hidden="true" />
-          ) : micMode === 'hands_free' && isMicPaused ? (
+          ) : !effectivePttMode && isMicPaused ? (
             <MicOff className="h-7 w-7" aria-hidden="true" />
-          ) : micMode === 'hands_free' && !isSpeakingActive ? (
+          ) : !effectivePttMode && !isSpeakingActive ? (
             <Pause className="h-7 w-7" aria-hidden="true" />
           ) : isTogglePtt && isPttPressed ? (
             <Play className="h-7 w-7" aria-hidden="true" />

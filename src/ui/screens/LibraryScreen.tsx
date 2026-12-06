@@ -3,13 +3,25 @@ import {
   Bookmark,
   Clock,
   Download,
+  FilePlus2,
   FileUp,
+  Globe,
   History,
   KeyRound,
+  Play,
   Settings,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from 'react';
 import type { AppSettings } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore, type AppTheme } from '../../state/appStore';
@@ -21,6 +33,9 @@ import { PhrasebookPanel } from '../components/PhrasebookPanel';
 import { downloadJsonFile } from '../utils/downloadJsonFile';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
+
+const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
+const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
 
 type LibraryTabId = 'mistakes' | 'phrasebook' | 'history' | 'settings';
 
@@ -60,9 +75,14 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const settings = useAppStore((s) => s.settings);
   const theme = useAppStore((s) => s.theme);
   const sessions = useAppStore((s) => s.sessions);
+  const customScenarios = useAppStore((s) => s.customScenarios);
+  const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
   const appVersion = useAppStore((s) => s.appVersion);
   const setTheme = useAppStore((s) => s.setTheme);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
+  const deleteCustomScenario = useAppStore((s) => s.deleteCustomScenario);
+  const removeCustomLanguageProfile = useAppStore((s) => s.removeCustomLanguageProfile);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const exportBackup = useAppStore((s) => s.exportBackup);
   const importBackup = useAppStore((s) => s.importBackup);
@@ -70,6 +90,8 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
 
   const [activeTab, setActiveTab] = useState<LibraryTabId>('mistakes');
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
+  const [isByoOpen, setIsByoOpen] = useState(false);
+  const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
   const tabRefs = useRef<Record<LibraryTabId, HTMLButtonElement | null>>({
     mistakes: null,
     phrasebook: null,
@@ -241,7 +263,11 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     }
   };
 
-  const isLocalModalBlocking = !onOpenKeyVault && localVaultOpen;
+  const isLocalModalBlocking = (!onOpenKeyVault && localVaultOpen) || isByoOpen || isCustomLangOpen;
+  const activeByoScenarios = useMemo(
+    () => customScenarios.filter((item) => item.deletedAt == null),
+    [customScenarios],
+  );
 
   return (
     <>
@@ -559,6 +585,132 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
 
             <CloudSyncSettingsPanel />
 
+            <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                    {t('screens.library.settingsPanel.byoTitle')}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {t('screens.library.settingsPanel.byoDesc')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsByoOpen(true)}
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-success)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                >
+                  <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('screens.library.settingsPanel.byoCreateBtn')}</span>
+                </button>
+              </div>
+
+              {activeByoScenarios.length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {t('screens.library.settingsPanel.byoEmpty')}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {activeByoScenarios.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-bold uppercase text-[var(--state-ai-speaking)]">
+                          {item.pack.language}
+                        </span>
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {item.pack.titleVi}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void selectSetupAxis({
+                              language: item.pack.language,
+                              track: 'byo',
+                              band: item.pack.minBand,
+                              scenarioId: item.pack.id,
+                            });
+                            setActiveScreen('home');
+                          }}
+                          className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-2.5 py-1 font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                        >
+                          <Play className="h-3 w-3" aria-hidden="true" />
+                          <span>{t('screens.library.settingsPanel.byoLaunchBtn')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void deleteCustomScenario(item.id);
+                          }}
+                          aria-label={`${t('components.mistakeBankPanel.deleteBtn')}: ${item.pack.titleVi}`}
+                          className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                    {t('screens.library.settingsPanel.customLangTitle')}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {t('screens.library.settingsPanel.customLangDesc')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomLangOpen(true)}
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                >
+                  <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('screens.library.settingsPanel.customLangBtn')}</span>
+                </button>
+              </div>
+
+              {customLanguageProfiles.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                  {customLanguageProfiles.map((profile) => (
+                    <li
+                      key={profile.code}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-bold uppercase text-[var(--state-ai-speaking)]">
+                          {profile.code}
+                        </span>
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {profile.nameVi}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void removeCustomLanguageProfile(profile.code);
+                        }}
+                        aria-label={`${t('components.customLanguageModal.deleteBtn')}: ${profile.code}`}
+                        className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t('components.customLanguageModal.deleteBtn')}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <section className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
               <div className="flex flex-col gap-1">
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">
@@ -728,6 +880,16 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
       {!onOpenKeyVault && (
         <KeyVaultModal isOpen={localVaultOpen} onClose={() => setLocalVaultOpen(false)} />
       )}
+
+      <Suspense fallback={null}>
+        {isByoOpen && <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />}
+        {isCustomLangOpen && (
+          <CustomLanguageModal
+            isOpen={isCustomLangOpen}
+            onClose={() => setIsCustomLangOpen(false)}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

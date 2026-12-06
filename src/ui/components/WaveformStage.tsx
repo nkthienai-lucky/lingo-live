@@ -40,8 +40,14 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   const isReconnecting = sessionState === 'Reconnecting';
   const isEvaluating = sessionState === 'Evaluating';
   const isError = sessionState === 'ErrorFallback';
-  const isUserSpeaking = sessionState === 'Ready' && readySubState === 'UserSpeaking';
-  const isAiSpeaking = sessionState === 'Ready' && readySubState === 'AiSpeaking';
+  const isUserSpeaking =
+    sessionState === 'Ready' &&
+    (readySubState === 'UserSpeaking' || readySubState === 'ShadowingUser');
+  const isAiSpeaking =
+    sessionState === 'Ready' &&
+    (readySubState === 'AiSpeaking' ||
+      readySubState === 'ShadowingModel' ||
+      readySubState === 'ShadowingCompare');
   const isHandsFreePaused =
     sessionState === 'Ready' &&
     micMode === 'hands_free' &&
@@ -84,6 +90,12 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
         return t('components.waveformStage.readingPrompt');
       case 'ExamPrep':
         return t('components.waveformStage.prep');
+      case 'ShadowingModel':
+        return t('components.waveformStage.shadowingModel');
+      case 'ShadowingUser':
+        return t('components.waveformStage.shadowingUser');
+      case 'ShadowingCompare':
+        return t('components.waveformStage.shadowingCompare');
       case 'WaitingAI':
       case 'SilenceNudge':
         return t('components.waveformStage.waitingAi');

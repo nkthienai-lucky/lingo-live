@@ -9,11 +9,18 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { LanguageCode, ScenarioPack, WarmupPhrase } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
+import {
+  getLanguagePhoneticsMode,
+  isRubyAstLanguage,
+  speakSampleWithBrowserTts,
+} from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 export interface WarmupCardProps {
   scenario?: ScenarioPack | null;
@@ -22,24 +29,6 @@ export interface WarmupCardProps {
   onSkip?: () => void;
   onGoHome?: () => void;
   onOpenKeyVault?: () => void;
-}
-
-function speakSamplePhrase(text: string, bcp47: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
-    return;
-  }
-  const UtteranceCtor = window.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
-  if (typeof UtteranceCtor !== 'function') {
-    return;
-  }
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new UtteranceCtor(text);
-    utterance.lang = bcp47;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Gracefully ignore speechSynthesis failures on unsupported environments.
-  }
 }
 
 /**
@@ -80,6 +69,8 @@ export function WarmupCard({
   }, [scenario, scenariosByKey, resolvedLanguage, settings.preferredTrack, selectedScenarioId]);
 
   const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
+  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, resolvedLanguage);
+  const isRubyAst = isRubyAstLanguage(languageRegistry, resolvedLanguage);
   const phrases: WarmupPhrase[] = (resolvedScenario?.warmupPhrases ?? []).slice(0, 8);
 
   const pinnedPhraseSet = useMemo(() => {
@@ -206,6 +197,7 @@ export function WarmupCard({
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {phrases.map((item) => {
             const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
+            const spokenPlain = isRubyAst ? stripJaRubyAnnotations(item.phrase) : item.phrase;
             return (
               <li
                 key={item.phrase}
@@ -217,11 +209,17 @@ export function WarmupCard({
                       lang={resolvedLanguage}
                       className="text-base font-semibold text-[var(--text-primary)]"
                     >
-                      {item.phrase}
+                      {isRubyAst ? <RubyText text={item.phrase} /> : item.phrase}
                     </span>
                     {item.phonetics && (
                       <span
-                        lang={resolvedLanguage === 'zh' ? 'zh' : undefined}
+                        lang={
+                          phoneticsMode === 'pinyin_lazy'
+                            ? 'zh'
+                            : phoneticsMode === 'hangul_rr'
+                              ? 'ko'
+                              : undefined
+                        }
                         className="text-xs text-[var(--text-secondary)]"
                       >
                         {item.phonetics}
@@ -236,7 +234,7 @@ export function WarmupCard({
                       lang={resolvedLanguage}
                       className="text-xs italic text-[var(--text-secondary)]"
                     >
-                      {item.example}
+                      {isRubyAst ? <RubyText text={item.example} /> : item.example}
                     </p>
                   )}
                 </div>
@@ -244,8 +242,8 @@ export function WarmupCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    aria-label={`${t('components.warmupCard.listenSample')}: ${item.phrase}`}
-                    onClick={() => speakSamplePhrase(item.phrase, bcp47)}
+                    aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
+                    onClick={() => speakSampleWithBrowserTts(spokenPlain, bcp47)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />

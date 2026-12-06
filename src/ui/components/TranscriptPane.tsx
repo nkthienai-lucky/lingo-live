@@ -1,9 +1,12 @@
 import { Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { segmentSentenceWords } from '../../core/gemini/WordLookup';
+import { parseJaRuby } from '../../core/languages/JaRubyParser';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { getLanguagePhoneticsMode, isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 const LEVELS: ReadonlyArray<0 | 1 | 2 | 3> = [0, 1, 2, 3];
 
@@ -28,15 +31,18 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
 
   const languageRegistry = useAppStore((s) => s.languageRegistry);
 
-  const [zhPhoneticsByKey, setZhPhoneticsByKey] = useState<Record<string, string>>({});
+  const [phoneticsByKey, setPhoneticsByKey] = useState<Record<string, string>>({});
+  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const needsLazyPhonetics = phoneticsMode === 'pinyin_lazy' || phoneticsMode === 'hangul_rr';
 
   useEffect(() => {
-    if (activeLanguage !== 'zh' || turns.length === 0) {
-      setZhPhoneticsByKey((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+    if (!needsLazyPhonetics || turns.length === 0) {
+      setPhoneticsByKey((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
-    const activeKeys = new Set(turns.map((turn) => `${turn.id}:${turn.text}`));
-    setZhPhoneticsByKey((prev) => {
+    const activeKeys = new Set(turns.map((turn) => `${activeLanguage}:${turn.id}:${turn.text}`));
+    setPhoneticsByKey((prev) => {
       const keys = Object.keys(prev);
       if (keys.every((k) => activeKeys.has(k))) {
         return prev;
@@ -49,10 +55,10 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
       }
       return next;
     });
-  }, [activeLanguage, turns]);
+  }, [activeLanguage, needsLazyPhonetics, turns]);
 
   useEffect(() => {
-    if (activeLanguage !== 'zh' || transcriptLevel < 2) {
+    if (!needsLazyPhonetics || transcriptLevel < 2) {
       return;
     }
 
@@ -60,8 +66,8 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
       if (turn.phonetics || !turn.text.trim()) {
         return false;
       }
-      const cacheKey = `${turn.id}:${turn.text}`;
-      return !zhPhoneticsByKey[cacheKey];
+      const cacheKey = `${activeLanguage}:${turn.id}:${turn.text}`;
+      return !phoneticsByKey[cacheKey];
     });
 
     if (pendingTurns.length === 0) {
@@ -70,14 +76,14 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
 
     let cancelled = false;
     for (const turn of pendingTurns) {
-      const cacheKey = `${turn.id}:${turn.text}`;
+      const cacheKey = `${activeLanguage}:${turn.id}:${turn.text}`;
       void languageRegistry
-        .getPhonetics('zh', turn.text)
+        .getPhonetics(activeLanguage, turn.text)
         .then((phonetics) => {
           if (cancelled || !phonetics) {
             return;
           }
-          setZhPhoneticsByKey((prev) =>
+          setPhoneticsByKey((prev) =>
             prev[cacheKey] === phonetics ? prev : { ...prev, [cacheKey]: phonetics },
           );
         })
@@ -87,7 +93,14 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeLanguage, transcriptLevel, turns, languageRegistry, zhPhoneticsByKey]);
+  }, [
+    activeLanguage,
+    needsLazyPhonetics,
+    transcriptLevel,
+    turns,
+    languageRegistry,
+    phoneticsByKey,
+  ]);
 
   const latestAiTurnId = useMemo(() => {
     for (let i = turns.length - 1; i >= 0; i -= 1) {
@@ -175,7 +188,11 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
           {turns.map((turn) => {
             const isAi = turn.speaker === 'ai';
             const resolvedPhonetics =
-              turn.phonetics ?? zhPhoneticsByKey[`${turn.id}:${turn.text}`] ?? undefined;
+              turn.phonetics ??
+              phoneticsByKey[`${activeLanguage}:${turn.id}:${turn.text}`] ??
+              undefined;
+            const hasInlineRuby =
+              isRubyAst && parseJaRuby(turn.text).segments.some((seg) => seg.type === 'ruby');
             const tokens =
               transcriptLevel === 3 ? segmentSentenceWords(activeLanguage, turn.text) : [];
             const showReplayBtn = isAi && turn.id === latestAiTurnId && canReplayAiTurn;
@@ -231,13 +248,23 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   </div>
                 ) : (
                   <p lang={langAttr} className="text-base text-[var(--text-primary)]">
-                    {turn.text}
+                    {isRubyAst ? (
+                      <RubyText text={turn.text} showRuby={transcriptLevel >= 2} />
+                    ) : (
+                      turn.text
+                    )}
                   </p>
                 )}
 
-                {transcriptLevel >= 2 && resolvedPhonetics && (
+                {transcriptLevel >= 2 && resolvedPhonetics && !hasInlineRuby && (
                   <p
-                    lang={activeLanguage === 'zh' ? 'zh' : undefined}
+                    lang={
+                      phoneticsMode === 'pinyin_lazy'
+                        ? 'zh'
+                        : phoneticsMode === 'hangul_rr'
+                          ? 'ko'
+                          : undefined
+                    }
                     className="text-xs text-[var(--text-secondary)]"
                   >
                     {resolvedPhonetics}
@@ -253,7 +280,11 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                 {t('components.transcriptPane.aiSpeaker')}
               </span>
               <p lang={langAttr} className="text-sm text-[var(--text-primary)]">
-                {aiDraftText}
+                {isRubyAst ? (
+                  <RubyText text={aiDraftText} showRuby={transcriptLevel >= 2} />
+                ) : (
+                  aiDraftText
+                )}
               </p>
             </div>
           )}

@@ -3,6 +3,8 @@ import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { getLanguagePhoneticsMode, isRubyAstLanguage } from '../utils/languageHelpers';
+import { RubyText } from './RubyText';
 
 export interface HintRescueSheetProps {
   isOpen: boolean;
@@ -23,7 +25,10 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
   const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
 
   const mistakes = useAppStore((s) => s.mistakes);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
   const injectedMistakes = selectTopInjectedMistakes(mistakes, activeLanguage, 2);
+  const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
 
   const staticHints = activeScenario?.staticHints ?? [];
   const templates = activeScenario?.templates ?? [];
@@ -101,7 +106,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
               </h3>
               <ul className="list-disc space-y-1 ps-5 text-sm text-[var(--text-primary)]">
                 {staticHints.map((hint, idx) => (
-                  <li key={`hint-${idx}`}>{hint}</li>
+                  <li key={`hint-${idx}`}>{isRubyAst ? <RubyText text={hint} /> : hint}</li>
                 ))}
               </ul>
             </div>
@@ -122,11 +127,17 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
                       lang={activeLanguage}
                       className="text-sm font-medium text-[var(--text-primary)]"
                     >
-                      {tpl.pattern}
+                      {isRubyAst ? <RubyText text={tpl.pattern} /> : tpl.pattern}
                     </p>
                     {tpl.phonetics && (
                       <p
-                        lang={activeLanguage === 'zh' ? 'zh' : undefined}
+                        lang={
+                          phoneticsMode === 'pinyin_lazy'
+                            ? 'zh'
+                            : phoneticsMode === 'hangul_rr'
+                              ? 'ko'
+                              : undefined
+                        }
                         className="text-xs text-[var(--text-secondary)]"
                       >
                         {tpl.phonetics}
@@ -154,7 +165,11 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
                       {mistake.patternSummary}
                     </p>
                     <p lang={activeLanguage} className="text-[var(--state-success)]">
-                      {mistake.correctedUtterance}
+                      {isRubyAst ? (
+                        <RubyText text={mistake.correctedUtterance} />
+                      ) : (
+                        mistake.correctedUtterance
+                      )}
                     </p>
                   </li>
                 ))}
