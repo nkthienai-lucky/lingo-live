@@ -341,7 +341,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                 aria-controls={`library-panel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                className={`min-h-11 inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                   isSelected
                     ? 'bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -615,7 +615,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
               <button
                 type="button"
                 onClick={handleOpenKeyVault}
-                className="inline-flex items-center gap-2 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                 <span>{t('screens.library.settingsPanel.openKeyVault')}</span>

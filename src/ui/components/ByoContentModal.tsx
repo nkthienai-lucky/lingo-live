@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BYO_MAX_INPUT_LENGTH, type ByoAiAttitude } from '../../core/gemini/ByoGenerator';
+import { BYO_MAX_INPUT_LENGTH, type ByoAiAttitude } from '../../core/gemini/byoConstants';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useDialogFocus } from '../hooks/useDialogFocus';

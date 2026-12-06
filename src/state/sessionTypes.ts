@@ -77,6 +77,7 @@ export interface PlacementRuntimeState {
   activeSpeakingSec: number;
   isRecordingTurn: boolean;
   recordingElapsedSec: number;
+  transcriptDraft?: string;
   outcome: PlacementOutcome | null;
   error: LingoAppError | null;
 }
@@ -182,6 +183,7 @@ export interface SessionStoreState {
   playShadowingAbComparison: (turnIndex?: number, rate?: 0.85 | 1.0) => Promise<void>;
   stopShadowingPlayback: () => void;
   startPlacement: (language?: LanguageCode) => void;
+  setPlacementTranscriptDraft: (draft: string) => void;
   startPlacementTurnRecording: () => Promise<void>;
   stopPlacementTurnRecording: (transcript?: string) => Promise<void>;
   submitPlacementTurn: (input: PlacementTurnSubmission) => void;

@@ -21,21 +21,33 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
   const placementState = useSessionStore((s) => s.placementState);
   const startPlacement = useSessionStore((s) => s.startPlacement);
+  const setPlacementTranscriptDraft = useSessionStore((s) => s.setPlacementTranscriptDraft);
   const startPlacementTurnRecording = useSessionStore((s) => s.startPlacementTurnRecording);
   const stopPlacementTurnRecording = useSessionStore((s) => s.stopPlacementTurnRecording);
   const skipPlacement = useSessionStore((s) => s.skipPlacement);
   const finishPlacement = useSessionStore((s) => s.finishPlacement);
   const resetPlacement = useSessionStore((s) => s.resetPlacement);
 
-  const [transcriptDraft, setTranscriptDraft] = useState('');
+  const [localTranscriptDraft, setLocalTranscriptDraft] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const isMountedRef = useRef(true);
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
+  const updateTranscriptDraft = useCallback(
+    (next: string) => {
+      setLocalTranscriptDraft(next);
+      setPlacementTranscriptDraft?.(next);
+    },
+    [setPlacementTranscriptDraft],
+  );
 
   const handleClose = useCallback(() => {
     resetPlacement();
-    setTranscriptDraft('');
+    setLocalTranscriptDraft('');
     setLocalError(null);
     onClose();
   }, [resetPlacement, onClose]);
@@ -49,23 +61,34 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
 
   useEffect(() => {
     if (!isOpen) {
+      if (placementState !== null) {
+        resetPlacement();
+      }
+      setLocalTranscriptDraft('');
+      setLocalError(null);
       return;
     }
     if (!placementState) {
       startPlacement(preferredLanguage);
-      setTranscriptDraft('');
+      setLocalTranscriptDraft('');
       setLocalError(null);
       return;
     }
     if (placementState.status !== 'completed' && placementState.language !== preferredLanguage) {
       startPlacement(preferredLanguage);
-      setTranscriptDraft('');
+      setLocalTranscriptDraft('');
       setLocalError(null);
     }
-  }, [isOpen, placementState, preferredLanguage, startPlacement]);
+  }, [isOpen, placementState, preferredLanguage, resetPlacement, startPlacement]);
 
   useEffect(() => {
+    setLocalTranscriptDraft('');
+  }, [placementState?.currentRungIndex, placementState?.language]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       useSessionStore.getState().resetPlacement();
     };
   }, []);
@@ -79,6 +102,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   const isEvaluating = placementState.status === 'evaluating';
   const isRecordingTurn = placementState.isRecordingTurn;
   const isCompleted = placementState.status === 'completed' && placementState.outcome !== null;
+  const effectiveTranscriptDraft = placementState.transcriptDraft ?? localTranscriptDraft;
 
   const handleToggleTurnCapture = async () => {
     if (!activeRung || isEvaluating) {
@@ -89,8 +113,8 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
       await startPlacementTurnRecording();
       return;
     }
-    const draft = transcriptDraft;
-    setTranscriptDraft('');
+    const draft = effectiveTranscriptDraft;
+    updateTranscriptDraft('');
     await stopPlacementTurnRecording(draft);
   };
 
@@ -99,21 +123,32 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
     try {
       await skipPlacement();
     } catch (err) {
-      setLocalError(formatUiError(err));
+      if (isMountedRef.current && isOpenRef.current) {
+        setLocalError(formatUiError(err));
+      }
     }
   };
 
   const handleFinish = async () => {
     setLocalError(null);
     if (isRecordingTurn) {
-      const draft = transcriptDraft;
-      setTranscriptDraft('');
+      const draft = effectiveTranscriptDraft;
+      updateTranscriptDraft('');
       await stopPlacementTurnRecording(draft);
+      if (
+        !isMountedRef.current ||
+        !isOpenRef.current ||
+        useSessionStore.getState().placementState === null
+      ) {
+        return;
+      }
     }
     try {
       await finishPlacement();
     } catch (err) {
-      setLocalError(formatUiError(err));
+      if (isMountedRef.current && isOpenRef.current) {
+        setLocalError(formatUiError(err));
+      }
     }
   };
 
@@ -224,8 +259,8 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                   </span>
                   <textarea
                     rows={2}
-                    value={transcriptDraft}
-                    onChange={(e) => setTranscriptDraft(e.target.value)}
+                    value={effectiveTranscriptDraft}
+                    onChange={(e) => updateTranscriptDraft(e.target.value)}
                     placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                   />

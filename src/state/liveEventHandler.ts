@@ -7,6 +7,7 @@ import {
   advanceExamAfterReading,
   clearReadingWatchdog,
   isExamMicLocked,
+  isFlexibleExamSpeakActive,
   resumeExamAfterReconnect,
   startExamQuestion,
 } from './examRunner';
@@ -154,7 +155,9 @@ export function scheduleDrainTransition(deps: SessionRuntimeDeps, rt: SessionRun
     }
 
     const nextSubState: ReadySubState =
-      state.micMode === 'push_to_talk' && state.isPttPressed ? 'UserSpeaking' : 'Listening';
+      (state.micMode === 'push_to_talk' || isFlexibleExamSpeakActive(state)) && state.isPttPressed
+        ? 'UserSpeaking'
+        : 'Listening';
     transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSubState);
     syncMicGate(deps.get, rt);
   }, PLAYBACK_DRAIN_GUARD_MS);

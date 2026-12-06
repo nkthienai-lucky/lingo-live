@@ -2,11 +2,10 @@ import { createAppError, LingoAppError, type LingoErrorCode } from '../errors/Ap
 import { segmentCjkWordsWithIntl } from '../languages/PhoneticsProvider';
 import { parseWithSchema, ScenarioPackSchema } from '../storage/schemas';
 import type { LanguageCode, ScenarioPack, WarmupPhrase } from '../storage/types';
+import { BYO_MAX_INPUT_LENGTH, type ByoAiAttitude } from './byoConstants';
 import type { GeminiRestClient } from './RestClient';
 
-export const BYO_MAX_INPUT_LENGTH = 4000;
-
-export type ByoAiAttitude = 'friendly' | 'neutral' | 'strict';
+export { BYO_MAX_INPUT_LENGTH, type ByoAiAttitude };
 
 export interface ByoScenarioOptions {
   language: LanguageCode;

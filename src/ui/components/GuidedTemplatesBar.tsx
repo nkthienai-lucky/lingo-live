@@ -97,7 +97,7 @@ export function GuidedTemplatesBar() {
                   type="button"
                   onClick={() => setFocusedIdx(isFocused ? null : idx)}
                   aria-pressed={isFocused}
-                  className="flex flex-1 flex-col gap-1 text-start focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                  className="min-h-11 flex flex-1 flex-col gap-1 text-start focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                 >
                   <span
                     lang={activeLanguage}

@@ -586,6 +586,51 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         expect(finishPlacement).toHaveBeenCalledTimes(1);
         expect(screen.getByText(/Trình độ đề xuất: A2/i)).toBeInTheDocument();
       });
+
+      // Closing via isOpen=false resets placementState and cancels any mid-stop finishPlacement
+      let resolveDelayedStop!: () => void;
+      const delayedStop = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveDelayedStop = resolve;
+          }),
+      );
+      act(() => {
+        useSessionStore.setState({
+          stopPlacementTurnRecording: delayedStop,
+          placementState: {
+            status: 'active',
+            language: 'ja',
+            rungs: [
+              {
+                rungIndex: 1,
+                durationLimitSec: 20,
+                labelVi: 'Nấc 1 · Chào hỏi',
+                promptHintVi: 'Giới thiệu bản thân',
+              },
+            ],
+            currentRungIndex: 0,
+            turns: [],
+            clips: [],
+            activeSpeakingSec: 0,
+            isRecordingTurn: true,
+            recordingElapsedSec: 3,
+            transcriptDraft: 'Draft note',
+            outcome: null,
+            error: null,
+          },
+        });
+      });
+      rerender(<QuickPlacementModal isOpen={true} onClose={onClose} />);
+      fireEvent.click(screen.getByRole('button', { name: /Hoàn tất đánh giá/i }));
+      await waitFor(() => {
+        expect(delayedStop).toHaveBeenCalledTimes(1);
+      });
+      rerender(<QuickPlacementModal isOpen={false} onClose={onClose} />);
+      await act(async () => {
+        resolveDelayedStop();
+      });
+      expect(finishPlacement).toHaveBeenCalledTimes(1);
     });
 
     it('registers and deletes custom LanguageProfile JSON in CustomLanguageModal (FR-08)', async () => {

@@ -3195,11 +3195,16 @@ describe('sessionStore', () => {
     vi.useFakeTimers();
     try {
       useSessionStore.getState().startPlacement('en');
+      useSessionStore.getState().setPlacementTranscriptDraft('Auto-stopped draft note');
       await useSessionStore.getState().startPlacementTurnRecording();
       expect(useSessionStore.getState().placementState?.isRecordingTurn).toBe(true);
       await vi.advanceTimersByTimeAsync(20_000);
       expect(useSessionStore.getState().placementState?.isRecordingTurn).toBe(false);
       expect(useSessionStore.getState().placementState?.turns).toHaveLength(1);
+      expect(useSessionStore.getState().placementState?.turns[0]?.transcript).toBe(
+        'Auto-stopped draft note',
+      );
+      expect(useSessionStore.getState().placementState?.transcriptDraft).toBe('');
 
       // Reset while recording mid-rung aborts active capture
       await useSessionStore.getState().startPlacementTurnRecording();
@@ -3212,5 +3217,74 @@ describe('sessionStore', () => {
     } finally {
       vi.useRealTimers();
     }
+
+    // 5) Important 1: finishPlacement aborted mid-stopCapture does NOT resurrect placementState or mutate appStore
+    useSessionStore.getState().startPlacement('en');
+    await useSessionStore.getState().startPlacementTurnRecording();
+    let resolveDelayedStop!: () => void;
+    vi.mocked(h.adapters.audio.stopCapture).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelayedStop = resolve;
+        }),
+    );
+    const axisBeforeFinish = {
+      language: useAppStore.getState().settings.preferredLanguage,
+      track: useAppStore.getState().settings.preferredTrack,
+      band: useAppStore.getState().settings.preferredBand,
+    };
+    const restCallsBefore = vi.mocked(h.restClient.evaluateJson).mock.calls.length;
+    const pendingFinishAborted = useSessionStore
+      .getState()
+      .finishPlacement({ restClient: h.restClient });
+    await vi.waitFor(() => {
+      expect(resolveDelayedStop).toBeDefined();
+    });
+    useSessionStore.getState().resetPlacement();
+    resolveDelayedStop();
+    await pendingFinishAborted;
+    expect(useSessionStore.getState().placementState).toBeNull();
+    expect(vi.mocked(h.restClient.evaluateJson).mock.calls.length).toBe(restCallsBefore);
+    expect({
+      language: useAppStore.getState().settings.preferredLanguage,
+      track: useAppStore.getState().settings.preferredTrack,
+      band: useAppStore.getState().settings.preferredBand,
+    }).toEqual(axisBeforeFinish);
+
+    // 6) Important 2: stale startPlacementTurnRecording aborted by startSession does NOT clobber active live session audio
+    let resolveStaleStartCapture!: () => void;
+    vi.mocked(h.adapters.audio.startCapture).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStaleStartCapture = resolve;
+        }),
+    );
+    useSessionStore.getState().startPlacement('en');
+    const pendingStaleCapture = useSessionStore.getState().startPlacementTurnRecording();
+    await vi.waitFor(() => {
+      expect(resolveStaleStartCapture).toBeDefined();
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    h.sockets[0]?.open();
+    h.sockets[0]?.emitServerJson({ setupComplete: {} });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().sessionState).toBe('Ready');
+    });
+
+    const stopCaptureCountDuringLive = vi.mocked(h.adapters.audio.stopCapture).mock.calls.length;
+    resolveStaleStartCapture();
+    await pendingStaleCapture;
+    expect(vi.mocked(h.adapters.audio.stopCapture).mock.calls.length).toBe(
+      stopCaptureCountDuringLive,
+    );
+    expect(h.adapters.audio.isMicGateOpen()).toBe(true);
   });
 });

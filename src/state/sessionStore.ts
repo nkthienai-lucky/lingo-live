@@ -135,6 +135,14 @@ function clearRuntime(target: SessionRuntime | null, stopAudio = true): void {
   }
 }
 
+const CANCELLED_PLACEMENT_OUTCOME = {
+  recommendedLevel: 'A0' as const,
+  recommendedTrack: 'beginner' as const,
+  recommendedBand: 'A0',
+  rationaleVi: '',
+  usedRestCall: false,
+};
+
 async function runPlacementWithGuard(
   set: StoreSet,
   get: StoreGet,
@@ -142,10 +150,21 @@ async function runPlacementWithGuard(
   restClient?: Pick<GeminiRestClient, 'evaluateJson'>,
 ) {
   const reqSeq = ++placementRequestSeq;
+  const existing = get().placementState;
+  if (!skipped && (!existing || existing.status !== 'active')) {
+    return CANCELLED_PLACEMENT_OUTCOME;
+  }
   const current =
-    get().placementState ??
-    createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
-  set(() => ({ placementState: { ...current, status: 'evaluating', error: null } }));
+    existing ?? createInitialPlacementState(useAppStore.getState().settings.preferredLanguage);
+  set(() => ({
+    placementState: {
+      ...current,
+      status: 'evaluating',
+      isRecordingTurn: false,
+      recordingElapsedSec: 0,
+      error: null,
+    },
+  }));
   try {
     const { outcome, nextState } = await executePlacementEvaluation({
       state: current,
@@ -170,7 +189,13 @@ async function runPlacementWithGuard(
       const appErr = toSessionAppError(err, 'LL-EVAL-506');
       set((prev) => ({
         placementState: prev.placementState
-          ? { ...prev.placementState, status: 'active', error: appErr }
+          ? {
+              ...prev.placementState,
+              status: 'active',
+              isRecordingTurn: false,
+              recordingElapsedSec: 0,
+              error: appErr,
+            }
           : null,
       }));
     }
@@ -589,7 +614,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
                 });
               } else if (wasWaitingForAiDrain) {
                 const nextSub: ReadySubState =
-                  cur.micMode === 'push_to_talk' && cur.isPttPressed ? 'UserSpeaking' : 'Listening';
+                  (cur.micMode === 'push_to_talk' || isFlexibleExamSpeakActive(cur)) &&
+                  cur.isPttPressed
+                    ? 'UserSpeaking'
+                    : 'Listening';
                 transitionReadySubState(set, get, nowFn, nextSub);
               }
               syncMicGate(get, nextRuntime);
@@ -1213,6 +1241,14 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     set(() => ({ placementState: createInitialPlacementState(targetLang) }));
   },
 
+  setPlacementTranscriptDraft(draft) {
+    set((prev) => ({
+      placementState: prev.placementState
+        ? { ...prev.placementState, transcriptDraft: draft }
+        : null,
+    }));
+  },
+
   async startPlacementTurnRecording() {
     await startPlacementCaptureOps(set, get);
   },
@@ -1233,8 +1269,21 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async finishPlacement(opts) {
-    if (get().placementState?.isRecordingTurn) {
+    const reqSeqAtEntry = placementRequestSeq;
+    const stateBeforeStop = get().placementState;
+    if (!stateBeforeStop || stateBeforeStop.status !== 'active') {
+      return CANCELLED_PLACEMENT_OUTCOME;
+    }
+    if (stateBeforeStop.isRecordingTurn) {
       await stopPlacementCaptureOps(set, get);
+    }
+    const stateAfterStop = get().placementState;
+    if (
+      reqSeqAtEntry !== placementRequestSeq ||
+      !stateAfterStop ||
+      stateAfterStop.status !== 'active'
+    ) {
+      return CANCELLED_PLACEMENT_OUTCOME;
     }
     return runPlacementWithGuard(set, get, false, opts?.restClient);
   },

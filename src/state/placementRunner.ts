@@ -96,6 +96,16 @@ export function abortPlacementCapture(): void {
   clearCaptureResources(activeCapture, true);
 }
 
+/** Returns true when an active live session currently owns `adapters.audio`. */
+function isLiveSessionOwningAudio(sessionState: string): boolean {
+  return (
+    sessionState === 'Connecting' ||
+    sessionState === 'SetupPending' ||
+    sessionState === 'Ready' ||
+    sessionState === 'Reconnecting'
+  );
+}
+
 /** Creates an active 4-rung (`20s/30s/45s/60s`) Quick Placement session state (`TC-37`). */
 export function createInitialPlacementState(language: LanguageCode): PlacementRuntimeState {
   return {
@@ -108,6 +118,7 @@ export function createInitialPlacementState(language: LanguageCode): PlacementRu
     activeSpeakingSec: 0,
     isRecordingTurn: false,
     recordingElapsedSec: 0,
+    transcriptDraft: '',
     outcome: null,
     error: null,
   };
@@ -164,6 +175,7 @@ export function appendPlacementTurn(
     activeSpeakingSec: Number((current.activeSpeakingSec + activeSec).toFixed(2)),
     isRecordingTurn: false,
     recordingElapsedSec: 0,
+    transcriptDraft: '',
   };
 }
 
@@ -242,6 +254,7 @@ export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Pr
     const initPromise = adapters.audio.initOnUserGesture();
     await initPromise;
     if (seq !== placementCaptureSeq || activeCapture !== capture) {
+      clearCaptureResources(capture, false);
       return;
     }
 
@@ -286,8 +299,11 @@ export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Pr
     });
 
     if (seq !== placementCaptureSeq || activeCapture !== capture) {
-      adapters.audio.setMicGate(false);
-      await adapters.audio.stopCapture().catch(() => undefined);
+      clearCaptureResources(capture, false);
+      if (activeCapture === null && !isLiveSessionOwningAudio(get().sessionState)) {
+        adapters.audio.setMicGate(false);
+        await adapters.audio.stopCapture().catch(() => undefined);
+      }
       return;
     }
 
@@ -310,7 +326,8 @@ export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Pr
       }
     }, 1_000);
   } catch (err) {
-    if (seq !== placementCaptureSeq) {
+    if (seq !== placementCaptureSeq || activeCapture !== capture) {
+      clearCaptureResources(capture, false);
       return;
     }
     clearCaptureResources(capture, true);
@@ -336,13 +353,16 @@ export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Pr
 export async function stopPlacementCaptureOps(
   set: StoreSet,
   get: StoreGet,
-  transcript = '',
+  transcript?: string,
 ): Promise<void> {
   const capture = activeCapture;
   const placement = get().placementState;
   if (!capture && !placement?.isRecordingTurn) {
     return;
   }
+
+  const effectiveTranscript =
+    transcript !== undefined ? transcript : (placement?.transcriptDraft ?? '');
 
   placementCaptureSeq += 1;
   let activeSpeakingSec = 0;
@@ -378,7 +398,7 @@ export async function stopPlacementCaptureOps(
   set((prev) => ({
     placementState: prev.placementState
       ? appendPlacementTurn(prev.placementState, {
-          transcript,
+          transcript: effectiveTranscript,
           activeSpeakingSec,
           ...(pcm16k ? { pcm16k } : {}),
         })

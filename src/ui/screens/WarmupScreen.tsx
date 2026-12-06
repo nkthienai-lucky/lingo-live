@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { t } from '../../locales';
-import { KeyVaultModal } from '../components/KeyVaultModal';
 import { WarmupCard } from '../components/WarmupCard';
+
+const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
 
 export interface WarmupScreenProps {
   onOpenKeyVault?: () => void;
@@ -44,9 +45,11 @@ export function WarmupScreen({ onOpenKeyVault }: WarmupScreenProps) {
         <WarmupCard onOpenKeyVault={handleOpenKeyVault} />
       </main>
 
-      {!onOpenKeyVault && (
-        <KeyVaultModal isOpen={localVaultOpen} onClose={() => setLocalVaultOpen(false)} />
-      )}
+      <Suspense fallback={null}>
+        {!onOpenKeyVault && localVaultOpen && (
+          <KeyVaultModal isOpen={localVaultOpen} onClose={() => setLocalVaultOpen(false)} />
+        )}
+      </Suspense>
     </>
   );
 }
