@@ -131,12 +131,20 @@ export async function installMockAudioAdapter(
               }
             }, durationMs);
           },
-          async playStaticAudioUrl() {
+          async playStaticAudioUrl(url) {
             playing = true;
-            await new Promise((r) => setTimeout(r, 40));
-            playing = false;
-            for (const cb of [...drainedListeners]) {
-              cb();
+            try {
+              const res = await fetch(url);
+              if (!res.ok) {
+                throw new Error(`Static audio fetch failed: ${res.status}`);
+              }
+              await res.arrayBuffer();
+            } finally {
+              await new Promise((r) => setTimeout(r, 120));
+              playing = false;
+              for (const cb of [...drainedListeners]) {
+                cb();
+              }
             }
           },
           async playWavBytes() {
