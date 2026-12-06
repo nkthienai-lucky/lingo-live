@@ -148,11 +148,23 @@ export async function playShadowingSample(
   const modelChunks = cacheTurnId ? rt.aiCache.getTurnChunks(cacheTurnId) : null;
 
   if (entry?.modelCacheTurnId && rt.aiCache.getTurnChunks(entry.modelCacheTurnId) === null) {
-    deps.set((prev) => ({
-      shadowingTurns: prev.shadowingTurns.map((item, idx) =>
-        idx === targetIndex ? { ...item, modelCacheTurnId: null, hasModelAudio: false } : item,
-      ),
-    }));
+    const evictedEntry: ShadowingTurnEntry = {
+      ...entry,
+      modelCacheTurnId: null,
+      hasModelAudio: false,
+    };
+    const nextTurns = state.shadowingTurns.map((item, idx) =>
+      idx === targetIndex ? evictedEntry : item,
+    );
+    if (!entry.hasUserAudio && state.selectedSentenceIndex === targetIndex) {
+      const restored = resolveRestoredShadowingPhase(evictedEntry);
+      transitionReadySubState(deps.set, deps.get, rt.nowFn, restored, {
+        shadowingTurns: nextTurns,
+        shadowingPhase: restored,
+      });
+    } else {
+      deps.set(() => ({ shadowingTurns: nextTurns }));
+    }
   }
 
   const userBlob =

@@ -84,7 +84,7 @@ export function appendPlacementTurn(
 
 /**
  * Evaluates Quick Placement (`skip` or 4-rung turns), assigning `'A0'` with `0` REST calls
- * on skip or `< 2s` speaking (`LL-AUD-307`), and updates `useAppStore` target track & band (`TC-37`).
+ * on skip or `< 2s` speaking (`LL-AUD-307`), without mutating `useAppStore` directly (`TC-37`).
  */
 export async function executePlacementEvaluation(params: {
   state: PlacementRuntimeState;
@@ -122,12 +122,6 @@ export async function executePlacementEvaluation(params: {
     apiKey,
     modelId,
     restClient: params.restClient ?? appState.restClient,
-  });
-
-  await appState.selectSetupAxis({
-    language: params.state.language,
-    track: outcome.recommendedTrack,
-    band: outcome.recommendedBand,
   });
 
   const nextState: PlacementRuntimeState = {

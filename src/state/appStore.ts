@@ -1208,7 +1208,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         selectedScenarioId: reconciled.selectedScenarioId,
         selectedExamId: reconciled.selectedExamId,
         theme: reconciled.settings.theme ?? curState.theme,
-        lastAppError: null,
+        lastAppError: reconciled.packError,
       });
     } catch (err) {
       const appErr = toAppError(err, 'LL-DB-605');
@@ -1343,7 +1343,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         selectedExamId: reconciled.selectedExamId,
         theme: reconciled.settings.theme ?? curState.theme,
         syncLastResult: result,
-        lastAppError: null,
+        lastAppError: reconciled.packError,
       });
       return result;
     } catch (err) {

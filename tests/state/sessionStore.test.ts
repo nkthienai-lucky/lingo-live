@@ -3053,7 +3053,14 @@ describe('sessionStore', () => {
     expect(useSessionStore.getState().placementState?.status).toBe('active');
     expect(useSessionStore.getState().placementState?.error?.code).toBe('LL-AUTH-102');
 
-    // Mid-flight resetPlacement cancels stale completion
+    // Mid-flight resetPlacement cancels stale completion (must NOT mutate appStore axis settings either)
+    await useAppStore.getState().selectSetupAxis({ language: 'en', track: 'beginner', band: 'A0' });
+    const axisBeforeReset = {
+      language: useAppStore.getState().settings.preferredLanguage,
+      track: useAppStore.getState().settings.preferredTrack,
+      band: useAppStore.getState().settings.preferredBand,
+    };
+
     let resolveDelayedEval!: (v: unknown) => void;
     vi.mocked(h2.restClient.evaluateJson).mockImplementationOnce(
       () =>
@@ -3070,5 +3077,10 @@ describe('sessionStore', () => {
     resolveDelayedEval({ recommendedLevel: 'B1+', rationaleVi: 'Good' });
     await pendingFinish;
     expect(useSessionStore.getState().placementState).toBeNull();
+    expect({
+      language: useAppStore.getState().settings.preferredLanguage,
+      track: useAppStore.getState().settings.preferredTrack,
+      band: useAppStore.getState().settings.preferredBand,
+    }).toEqual(axisBeforeReset);
   });
 });

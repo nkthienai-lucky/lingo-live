@@ -152,6 +152,14 @@ async function runPlacementWithGuard(
     if (reqSeq !== placementRequestSeq) {
       return outcome;
     }
+    await useAppStore.getState().selectSetupAxis({
+      language: current.language,
+      track: outcome.recommendedTrack,
+      band: outcome.recommendedBand,
+    });
+    if (reqSeq !== placementRequestSeq) {
+      return outcome;
+    }
     set(() => ({ placementState: nextState }));
     return outcome;
   } catch (err) {

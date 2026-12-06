@@ -73,6 +73,7 @@ function finalizeInFlightTurnsForInterruptOrClose(
   rt.aiTurnActive = false;
   rt.aiAudioLock = false;
   rt.pendingTurnComplete = false;
+  rt.awaitingShadowingModelPrompt = false;
   commitAiDraftTurn(deps, rt);
   finalizeActiveUserTurn(deps, rt);
 }
@@ -369,12 +370,22 @@ export function handleLiveWsEvent(
       rt.aiTurnActive = false;
       rt.aiAudioLock = false;
       rt.pendingTurnComplete = false;
+      rt.awaitingShadowingModelPrompt = false;
 
       if (wasReconnecting) {
-        const isExam = deps.get().activeMode === 'exam_sim' && Boolean(deps.get().examState);
+        const cur = deps.get();
+        const isExam = cur.activeMode === 'exam_sim' && Boolean(cur.examState);
+        const isShadowing = cur.activeMode === 'shadowing';
+        const restoredShadowPhase = isShadowing
+          ? resolveRestoredShadowingPhase(cur.shadowingTurns[cur.selectedSentenceIndex])
+          : null;
         transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready', {
           isPttPressed: false,
-          ...(!isExam ? { readySubState: 'Listening' as const } : {}),
+          ...(restoredShadowPhase
+            ? { readySubState: restoredShadowPhase, shadowingPhase: restoredShadowPhase }
+            : !isExam
+              ? { readySubState: 'Listening' as const }
+              : {}),
         });
         syncMicGate(deps.get, rt);
         if (isExam) {
