@@ -182,7 +182,7 @@ function detectDefaultAppVersion(): string {
   const sha = import.meta.env?.VITE_APP_COMMIT_SHA;
   const shortSha =
     typeof sha === 'string' && sha.trim().length > 0 ? sha.trim().slice(0, 7) : 'dev';
-  return `0.1.0 (${shortSha})`;
+  return `0.2.0 (${shortSha})`;
 }
 
 function generateId(prefix: string): string {

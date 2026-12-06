@@ -29,6 +29,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
   const settings = useAppStore((s) => s.settings);
   const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const mistakes = useAppStore((s) => s.mistakes);
   const manifest = useAppStore((s) => s.manifest);
   const scenariosByKey = useAppStore((s) => s.scenariosByKey);
@@ -98,9 +99,9 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     (isExamTrack && examsForLanguage.length === 0) ||
     hasNoScenariosForNonExam ||
     isInvalidBandCombo;
-  const hasActiveKey = apiKeys.length > 0;
+  const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
+  const hasActiveKey = activeKey !== null;
   const canStart = isSecureContext && hasActiveKey && !isSessionLocked && !isInvalidCombo;
-  const activeKey = apiKeys.find((item) => item.isActive) ?? apiKeys[0] ?? null;
   const activeLiveModelLabel = settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
@@ -115,7 +116,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
   };
 
   const handleWarmup = () => {
-    if (isSessionLocked) {
+    if (isSessionLocked || !hasActiveKey) {
       return;
     }
     enterWarmup();
@@ -167,7 +168,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
         </div>
       )}
 
-      {apiKeys.length === 0 && (
+      {!hasActiveKey && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3.5">
           <div className="flex items-center gap-2.5 text-sm text-[var(--state-waiting)]">
             <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -412,9 +413,9 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
           {!isExamTrack && activeScenario && activeScenario.warmupPhrases.length > 0 && (
             <button
               type="button"
-              disabled={isSessionLocked}
+              disabled={isSessionLocked || !hasActiveKey}
               onClick={handleWarmup}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>{t('components.quickSetupBar.warmupCta')}</span>

@@ -56,6 +56,7 @@ export function WarmupCard({
 }: WarmupCardProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
   const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const settings = useAppStore((s) => s.settings);
   const scenariosByKey = useAppStore((s) => s.scenariosByKey);
   const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
@@ -91,8 +92,9 @@ export function WarmupCard({
     return set;
   }, [phrasebook, resolvedLanguage]);
 
-  const hasApiKey = apiKeys.length > 0;
-  const canStartLive = isSecureContext && hasApiKey;
+  const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
+  const hasActiveKey = activeKey !== null;
+  const canStartLive = isSecureContext && hasActiveKey;
 
   const handleStartLive = () => {
     if (!canStartLive) {
@@ -167,7 +169,7 @@ export function WarmupCard({
         </div>
       )}
 
-      {!hasApiKey && (
+      {!hasActiveKey && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3.5">
           <div className="flex items-center gap-2.5 text-sm text-[var(--state-waiting)]">
             <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -303,7 +305,7 @@ export function WarmupCard({
             title={
               !isSecureContext
                 ? t('errors.httpsRequired')
-                : !hasApiKey
+                : !hasActiveKey
                   ? t('components.quickSetupBar.addKeyPrompt')
                   : undefined
             }

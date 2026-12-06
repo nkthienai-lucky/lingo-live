@@ -898,4 +898,64 @@ describe('IndexedDbAdapter', () => {
     const adapter = new IndexedDbAdapter({ idbFactory: failingFactory });
     await expect(adapter.open()).rejects.toMatchObject({ code: 'LL-DB-601' });
   });
+
+  it('auto-promotes the most recently updated remaining API key when deleting the active key', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    await adapter.putApiKeyRecord({
+      id: 'k-older',
+      label: 'Older Inactive',
+      apiKey: 'cipher-older',
+      isActive: false,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: 1_700_000_001_000,
+    });
+    await adapter.putApiKeyRecord({
+      id: 'k-newer',
+      label: 'Newer Inactive',
+      apiKey: 'cipher-newer',
+      isActive: false,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: 1_700_000_005_000,
+    });
+    await adapter.putApiKeyRecord({
+      id: 'k-active',
+      label: 'Active Key',
+      apiKey: 'cipher-active',
+      isActive: true,
+      discoveredLiveModels: [],
+      discoveredEvalModels: [],
+      updatedAt: 1_700_000_010_000,
+    });
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_099_000);
+    try {
+      await adapter.deleteApiKeyRecord('k-active');
+
+      const remaining = await adapter.listRawApiKeyRecords();
+      expect(remaining).toHaveLength(2);
+      const older = remaining.find((r) => r.id === 'k-older');
+      const newer = remaining.find((r) => r.id === 'k-newer');
+      expect(older?.isActive).toBe(false);
+      expect(newer?.isActive).toBe(true);
+      expect(newer?.updatedAt).toBe(1_700_000_099_000);
+
+      // Deleting an inactive key leaves the active key untouched
+      await adapter.deleteApiKeyRecord('k-older');
+      const afterSecondDelete = await adapter.listRawApiKeyRecords();
+      expect(afterSecondDelete).toHaveLength(1);
+      expect(afterSecondDelete[0]?.id).toBe('k-newer');
+      expect(afterSecondDelete[0]?.isActive).toBe(true);
+
+      // Deleting the last key leaves an empty list
+      await adapter.deleteApiKeyRecord('k-newer');
+      expect(await adapter.listRawApiKeyRecords()).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+      adapter.close();
+    }
+  });
 });

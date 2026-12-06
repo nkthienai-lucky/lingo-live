@@ -682,6 +682,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
       expect(deleteMistakeSpy).not.toHaveBeenCalled();
       expect(screen.getByText(/Xóa vĩnh viễn lỗi này/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Hủy' })).toHaveFocus();
 
       fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
       await waitFor(() => {
@@ -716,6 +717,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
       expect(deletePhraseSpy).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Hủy' })).toHaveFocus();
       fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }));
       await waitFor(() => {
         expect(deletePhraseSpy).toHaveBeenCalledWith('p2');
@@ -974,7 +976,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(exportDiagnosticsSpy).toHaveBeenCalledWith([
         { timestamp: 1000, fromState: 'Idle', toState: 'Connecting' },
       ]);
-      expect(screen.getByText(/v0\.1\.0 \(/)).toBeInTheDocument();
+      expect(screen.getByText(/v0\.2\.0 \(/)).toBeInTheDocument();
     });
 
     it('surfaces role="alert" when viewPastSession or updateSettings fails and clears stale pendingImportJson on new file selection', async () => {

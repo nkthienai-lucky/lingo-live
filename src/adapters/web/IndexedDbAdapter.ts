@@ -1246,6 +1246,17 @@ export class IndexedDbAdapter implements LocalDbAdapter {
       const existing = await apiKeysStore.get(id);
       if (existing) {
         await apiKeysStore.delete(id);
+        if (existing.isActive) {
+          const remaining = await apiKeysStore.getAll();
+          if (remaining.length > 0 && !remaining.some((item) => item.isActive)) {
+            const [newest] = [...remaining].sort((a, b) => b.updatedAt - a.updatedAt);
+            await apiKeysStore.put({
+              ...newest,
+              isActive: true,
+              updatedAt: Date.now(),
+            });
+          }
+        }
         await this.bumpVaultRevisionInTx(tx.objectStore('vaultMeta'));
       }
       await txDone;

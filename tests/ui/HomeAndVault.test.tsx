@@ -445,6 +445,36 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
     });
+
+    it('disables Start and Warm-up and renders Key Vault CTA in QuickSetupBar when keys exist but none is active', () => {
+      const onOpenKeyVault = vi.fn();
+      const enterWarmupMock = vi.fn();
+      const startSessionMock = vi.fn(async () => undefined);
+      useSessionStore.setState({
+        enterWarmup: enterWarmupMock,
+        startSession: startSessionMock,
+      });
+      useAppStore.setState({
+        apiKeys: [{ ...makeKey(), isActive: false }],
+        activeKeyId: null,
+      });
+
+      render(<QuickSetupBar onOpenKeyVault={onOpenKeyVault} />);
+
+      const vaultCta = screen.getByTestId('empty-key-vault-cta');
+      expect(vaultCta).toBeInTheDocument();
+      fireEvent.click(vaultCta);
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      const warmupBtn = screen.getByRole('button', { name: /Warm-up 30s/i });
+      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
+      expect(warmupBtn).toBeDisabled();
+      expect(startBtn).toBeDisabled();
+      fireEvent.click(warmupBtn);
+      fireEvent.click(startBtn);
+      expect(enterWarmupMock).not.toHaveBeenCalled();
+      expect(startSessionMock).not.toHaveBeenCalled();
+    });
   });
 
   describe('WarmupCard & WarmupScreen', () => {
@@ -623,6 +653,41 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
           screen.getAllByRole('alert').some((el) => /LL-DB-603/.test(el.textContent ?? '')),
         ).toBe(true);
       });
+    });
+
+    it('disables Live Start and Skip-to-Live and renders Key Vault CTA in WarmupCard when keys exist but none is active', () => {
+      const onOpenKeyVault = vi.fn();
+      const onStartLive = vi.fn();
+      const onSkip = vi.fn();
+
+      useAppStore.setState({
+        apiKeys: [{ ...makeKey(), isActive: false }],
+        activeKeyId: null,
+      });
+
+      render(
+        <WarmupCard
+          scenario={makeEnScenario()}
+          language="en"
+          onStartLive={onStartLive}
+          onSkip={onSkip}
+          onOpenKeyVault={onOpenKeyVault}
+        />,
+      );
+
+      const vaultCta = screen.getByTestId('warmup-empty-key-vault-cta');
+      expect(vaultCta).toBeInTheDocument();
+      fireEvent.click(vaultCta);
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      const startLiveBtn = screen.getByRole('button', { name: /Vào nói luôn/i });
+      const skipBtn = screen.getByRole('button', { name: /Bỏ qua/i });
+      expect(startLiveBtn).toBeDisabled();
+      expect(skipBtn).toBeDisabled();
+      fireEvent.click(startLiveBtn);
+      fireEvent.click(skipBtn);
+      expect(onStartLive).not.toHaveBeenCalled();
+      expect(onSkip).not.toHaveBeenCalled();
     });
   });
 

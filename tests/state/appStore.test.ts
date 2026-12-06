@@ -334,6 +334,31 @@ describe('appStore', () => {
     expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
   });
 
+  it('auto-promotes remaining key and defaults appVersion to 0.2.0', async () => {
+    const restClient = makeMockRestClient();
+    const { db, adapters, packLoader } = await createTestHarness({ restClient });
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().appVersion).toMatch(/^0\.2\.0 \(/);
+
+    const first = await useAppStore
+      .getState()
+      .addAndTestApiKey('First', 'AIzaSyTEST_MOCK_KEY_FIRST_123456');
+    const second = await useAppStore
+      .getState()
+      .addAndTestApiKey('Second', 'AIzaSyTEST_MOCK_KEY_SECOND_654321');
+    expect(useAppStore.getState().activeKeyId).toBe(second.profile.id);
+
+    // Delete currently active key -> promotes remaining key automatically
+    await useAppStore.getState().deleteApiKey(second.profile.id);
+    expect(useAppStore.getState().apiKeys).toHaveLength(1);
+    expect(useAppStore.getState().activeKeyId).toBe(first.profile.id);
+    expect(useAppStore.getState().apiKeys[0]?.isActive).toBe(true);
+    const active = await adapters.keyStorage.getActiveKey();
+    expect(active?.profile.id).toBe(first.profile.id);
+  });
+
   it('pins phrases without duplicating normalized entries and tombstones deleted phrases & mistakes (TC-31)', async () => {
     const { db, adapters, packLoader, restClient } = await createTestHarness();
     openDbs.push(db);

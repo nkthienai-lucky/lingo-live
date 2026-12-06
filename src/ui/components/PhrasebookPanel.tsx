@@ -200,7 +200,6 @@ export function PhrasebookPanel() {
                     </span>
                     <div className="flex items-center gap-2">
                       <button
-                        ref={confirmCancelBtnRef}
                         type="button"
                         disabled={deletingId !== null}
                         onClick={() => {
