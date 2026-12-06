@@ -1,4 +1,6 @@
 import type { LanguageProfile } from '../storage/types';
+import { type JaRubyParseResult, parseJaRuby, stripJaRubyAnnotations } from './JaRubyParser';
+import { romanizeKorean } from './KoRomanizer';
 
 /** Subset of `pinyin-pro` exports required for tone-marked Mandarin Pinyin rendering. */
 export interface PinyinProModule {
@@ -23,6 +25,27 @@ function defaultWhitespaceSegment(text: string): string[] {
     return [];
   }
   return trimmed.split(/\s+/);
+}
+
+function segmentWithIntl(
+  locale: 'zh' | 'ja' | 'ko',
+  trimmed: string,
+  fallback: (text: string) => string[],
+): string[] {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
+    const words: string[] = [];
+    for (const part of segmenter.segment(trimmed)) {
+      const segmentText = part.segment.trim();
+      if (segmentText.length > 0 && part.isWordLike !== false) {
+        words.push(segmentText);
+      }
+    }
+    if (words.length > 0) {
+      return words;
+    }
+  }
+  return fallback(trimmed);
 }
 
 /** No-op phonetics provider used for Latin (`en`) or pre-annotated (`ruby_ast`) profiles. */
@@ -82,20 +105,67 @@ export class LazyZhPinyinProvider implements PhoneticsProvider {
       return [];
     }
 
-    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-      const segmenter = new Intl.Segmenter('zh', { granularity: 'word' });
-      const words: string[] = [];
-      for (const part of segmenter.segment(trimmed)) {
-        const segmentText = part.segment.trim();
-        if (segmentText.length > 0 && part.isWordLike !== false) {
-          words.push(segmentText);
-        }
-      }
-      if (words.length > 0) {
-        return words;
-      }
-    }
+    return segmentWithIntl('zh', trimmed, (t) =>
+      Array.from(t).filter((ch) => ch.trim().length > 0),
+    );
+  }
+}
 
-    return Array.from(trimmed).filter((ch) => ch.trim().length > 0);
+/**
+ * Japanese (`ja`) ruby-AST phonetics provider (`BR-10`, `BR-11`, `ADR-004`).
+ * Parses `{kanji|kana}` annotations via `JaRubyParser` without embedding `kuromoji`.
+ */
+export class JaRubyPhoneticsProvider implements PhoneticsProvider {
+  readonly mode = 'ruby_ast' as const;
+
+  /** Parses `{kanji|kana}` text into XSS-safe AST segments and `LL-CNT-705` warnings. */
+  parseRuby(text: string): JaRubyParseResult {
+    return parseJaRuby(text);
+  }
+
+  async getPhonetics(text: string): Promise<string | undefined> {
+    const trimmed = text.trim();
+    if (trimmed.length === 0) {
+      return undefined;
+    }
+    const parsed = parseJaRuby(trimmed);
+    if (!parsed.segments.some((seg) => seg.type === 'ruby')) {
+      return undefined;
+    }
+    return parsed.segments.map((seg) => (seg.type === 'ruby' ? seg.rt : seg.text)).join('');
+  }
+
+  segmentWords(text: string): string[] {
+    const trimmed = text.trim();
+    if (trimmed.length === 0) {
+      return [];
+    }
+    const plain = stripJaRubyAnnotations(trimmed);
+    return segmentWithIntl('ja', plain, defaultWhitespaceSegment);
+  }
+}
+
+/**
+ * Korean (`ko`) Revised Romanization phonetics provider (`FR-08`, `TC-25`, `ADR-004`).
+ * Uses pure-TS `romanizeKorean()` + `Intl.Segmenter('ko')` with whitespace fallback.
+ */
+export class KoRomanizerProvider implements PhoneticsProvider {
+  readonly mode = 'hangul_rr' as const;
+
+  async getPhonetics(text: string): Promise<string | undefined> {
+    const trimmed = text.trim();
+    if (trimmed.length === 0) {
+      return undefined;
+    }
+    const romanized = romanizeKorean(trimmed);
+    return romanized.length > 0 ? romanized : undefined;
+  }
+
+  segmentWords(text: string): string[] {
+    const trimmed = text.trim();
+    if (trimmed.length === 0) {
+      return [];
+    }
+    return segmentWithIntl('ko', trimmed, defaultWhitespaceSegment);
   }
 }

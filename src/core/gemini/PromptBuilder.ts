@@ -266,6 +266,12 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
 
   const blocks = [block1, block2, block3, block4];
 
+  if (params.language === 'ja') {
+    blocks.push(
+      '[Japanese Ruby Notation Rule]\nFor any written Japanese text annotations or examples (never pronounce braces or pipes aloud on the audio stream), annotate Kanji readings in {kanji|kana} notation (e.g., {会議|かいぎ}).',
+    );
+  }
+
   const allowsMistakeSteering =
     params.mode !== 'exam_sim' && params.mode !== 'shadowing' && params.mode !== 'interpret';
   if (allowsMistakeSteering && params.injectedMistakes?.length) {
@@ -346,7 +352,7 @@ export function buildEvaluatorRequest(
 
   if (params.language === 'ja') {
     sections.push(
-      'Japanese Furigana Rule (MANDATORY): In every Japanese sentence inside upgradeLadder (userSaid, naturalTargetBand, plusOneBand) and extractedMistakes (userUtterance, correctedUtterance), wrap ALL Kanji words with {kanji|kana} syntax (e.g., {会議|かいぎ}).',
+      'Japanese Furigana Rule (MANDATORY): In audioPronunciationNotesVi (for any Japanese phrases quoted), upgradeLadder (userSaid, naturalTargetBand, plusOneBand), and extractedMistakes (userUtterance, correctedUtterance), wrap ALL Kanji words with {kanji|kana} notation (e.g., {会議|かいぎ}).',
     );
   }
 

@@ -46,6 +46,25 @@ describe('WordLookup', () => {
       expect(segmentSentenceWords('en', "  It's great!  ")).toEqual(["It's", 'great']);
       expect(segmentSentenceWords('en', '   ')).toEqual([]);
     });
+
+    it('segments Japanese and Korean sentences into word tokens with Intl.Segmenter and whitespace fallback', () => {
+      const jaWords = segmentSentenceWords('ja', '明日の会議は十時です。');
+      expect(jaWords.length).toBeGreaterThanOrEqual(4);
+      expect(jaWords).not.toContain('。');
+      expect(jaWords.join('')).toBe('明日の会議は十時です');
+
+      const koWords = segmentSentenceWords('ko', '안녕하세요, 한국어 공부가 재미있어요!');
+      expect(koWords).toEqual(['안녕하세요', '한국어', '공부가', '재미있어요']);
+
+      Object.defineProperty(Intl, 'Segmenter', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+
+      expect(segmentSentenceWords('ja', '明日 会議')).toEqual(['明日', '会議']);
+      expect(segmentSentenceWords('ko', '한국어 공부!')).toEqual(['한국어', '공부']);
+    });
   });
 
   describe('lookupWordPhrase (TC-31, BR-34)', () => {
@@ -231,6 +250,49 @@ describe('WordLookup', () => {
       }
 
       expect(evaluateJson).not.toHaveBeenCalled();
+    });
+
+    it('instructs {kanji|kana} notation in REST prompt for Japanese and matches local ruby-annotated warmup entries', async () => {
+      const evaluateJson = vi.fn().mockResolvedValue({
+        phrase: '{会議|かいぎ}',
+        phonetics: 'かいぎ ({会議|かいぎ})',
+        meaningVi: 'cuộc họp',
+        example: '明日の{会議|かいぎ}は十時です。',
+      });
+
+      const restResult = await lookupWordPhrase({
+        language: 'ja',
+        phrase: '会議',
+        contextSentence: '明日の会議は十時です。',
+        apiKey: 'test-key',
+        modelId: 'gemini-3.8-flash',
+        restClient: { evaluateJson },
+      });
+
+      expect(evaluateJson).toHaveBeenCalledTimes(1);
+      const sentPrompt = evaluateJson.mock.calls[0][0].promptText as string;
+      expect(sentPrompt).toContain('{kanji|kana}');
+      expect(restResult.source).toBe('rest');
+      expect(restResult.phrase).toBe('{会議|かいぎ}');
+
+      const localEvaluateJson = vi.fn();
+      const localResult = await lookupWordPhrase({
+        language: 'ja',
+        phrase: '会議',
+        warmupPhrases: [
+          {
+            phrase: '{会議|かいぎ}',
+            phonetics: 'かいぎ',
+            meaningVi: 'cuộc họp',
+            example: '{会議|かいぎ}を始めます。',
+          },
+        ],
+        restClient: { evaluateJson: localEvaluateJson },
+      });
+
+      expect(localEvaluateJson).not.toHaveBeenCalled();
+      expect(localResult.source).toBe('local');
+      expect(localResult.phrase).toBe('{会議|かいぎ}');
     });
   });
 });

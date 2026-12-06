@@ -1,4 +1,5 @@
 import { createAppError } from '../errors/AppError';
+import { stripJaRubyAnnotations } from '../languages/JaRubyParser';
 import { WordLookupResultSchema, parseWithSchema } from '../storage/schemas';
 import type {
   LanguageCode,
@@ -44,7 +45,8 @@ function stripOuterPunctuation(token: string): string {
 }
 
 function normalizeLookupKey(text: string): string {
-  return stripOuterPunctuation(text).trim().toLowerCase().replace(/\s+/g, ' ');
+  const plain = stripJaRubyAnnotations(text);
+  return stripOuterPunctuation(plain).trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function whitespaceSegment(text: string): string[] {
@@ -57,7 +59,7 @@ function whitespaceSegment(text: string): string[] {
 
 /**
  * Segments a sentence into clickable word tokens (`TC-31`).
- * Uses `Intl.Segmenter` (`granularity: 'word'`) for `zh` and `ja` with graceful whitespace fallback.
+ * Uses `Intl.Segmenter` (`granularity: 'word'`) for `zh`, `ja`, and `ko` with graceful whitespace fallback.
  */
 export function segmentSentenceWords(language: LanguageCode, text: string): string[] {
   const trimmed = text.trim();
@@ -65,10 +67,9 @@ export function segmentSentenceWords(language: LanguageCode, text: string): stri
     return [];
   }
 
-  if (language === 'zh' || language === 'ja') {
+  if (language === 'zh' || language === 'ja' || language === 'ko') {
     if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-      const locale = language === 'zh' ? 'zh' : 'ja';
-      const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
+      const segmenter = new Intl.Segmenter(language, { granularity: 'word' });
       const words: string[] = [];
       for (const part of segmenter.segment(trimmed)) {
         const segment = part.segment.trim();
@@ -131,8 +132,10 @@ function buildLookupPrompt(params: WordLookupParams, cleanPhrase: string): strin
     params.language === 'zh'
       ? 'Include tone-marked Pinyin in phonetics.'
       : params.language === 'ja'
-        ? 'Wrap all Kanji words in {kanji|kana} format in phonetics and example (BR-11).'
-        : 'Include IPA or practical phonetics if helpful.';
+        ? 'Annotate all Kanji words in {kanji|kana} notation (e.g., {会議|かいぎ}) in phrase, phonetics, and example (BR-11).'
+        : params.language === 'ko'
+          ? 'Include Korean Revised Romanization in phonetics if helpful.'
+          : 'Include IPA or practical phonetics if helpful.';
 
   const contextPart = params.contextSentence
     ? ` Context sentence: "${params.contextSentence}".`

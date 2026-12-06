@@ -157,6 +157,19 @@ describe('PromptBuilder', () => {
       });
       expect(interpretInstruction).toMatch(/interpreter/i);
     });
+
+    it('instructs {kanji|kana} ruby notation for ja written notes while keeping live audio pure Japanese', () => {
+      const jaInstruction = compileLiveSystemInstruction({
+        language: 'ja',
+        track: 'workplace',
+        targetBand: 'N3',
+        mode: 'roleplay',
+      });
+
+      expect(jaInstruction).toContain('{kanji|kana}');
+      expect(jaInstruction).toContain('Japanese');
+      expect(jaInstruction).toContain('PURE Japanese');
+    });
   });
 
   describe('EVALUATOR_RESPONSE_SCHEMA & buildEvaluatorRequest', () => {
@@ -225,6 +238,9 @@ describe('PromptBuilder', () => {
       expect(req.clips).toHaveLength(1);
       expect(req.promptText).toContain('contextualFillerCount');
       expect(req.promptText).toContain('{kanji|kana}');
+      expect(req.promptText).toContain('audioPronunciationNotesVi');
+      expect(req.promptText).toContain('upgradeLadder');
+      expect(req.promptText).toContain('extractedMistakes');
       expect(req.promptText).toContain('m-ja-1');
       expect(req.promptText).toContain('bjt');
       expect(req.promptText).toContain('明日の会議は十時です');
