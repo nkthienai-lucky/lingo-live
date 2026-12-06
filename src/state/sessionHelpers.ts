@@ -103,7 +103,67 @@ export function hasValidUserContent(turns: TurnRecord[], pendingClipsCount: numb
   );
 }
 
-function buildFallbackDimensions(
+const EXAM_TYPE_LABELS: Record<ExamPack['examType'], string> = {
+  toeic_speaking: 'TOEIC Speaking',
+  ielts_speaking: 'IELTS Speaking',
+  hskk_basic: 'HSKK Sơ cấp',
+  hskk_inter: 'HSKK Trung cấp',
+  hskk_adv: 'HSKK Cao cấp',
+  topik_speaking: 'TOPIK Speaking',
+  bjt: 'BJT Business Japanese',
+};
+
+const HSKK_FALLBACK_DIMENSIONS = [
+  { key: 'tone_pronunciation', labelVi: 'Thanh điệu & Phát âm', maxScore: 100 },
+  { key: 'fluency', labelVi: 'Độ lưu loát', maxScore: 100 },
+  { key: 'grammar_vocab', labelVi: 'Ngữ pháp & Từ vựng', maxScore: 100 },
+  { key: 'task_completion', labelVi: 'Hoàn thành nhiệm vụ', maxScore: 100 },
+] as const;
+
+const EXAM_FALLBACK_DIMENSIONS: Record<
+  ExamPack['examType'],
+  ReadonlyArray<{ key: string; labelVi: string; maxScore: number }>
+> = {
+  toeic_speaking: [
+    { key: 'q1_q2', labelVi: 'Q1–Q2 Đọc thành tiếng', maxScore: 6 },
+    { key: 'q3_q4', labelVi: 'Q3–Q4 Miêu tả tranh', maxScore: 6 },
+    { key: 'q5_q7', labelVi: 'Q5–Q7 Trả lời câu hỏi', maxScore: 9 },
+    { key: 'q8_q10', labelVi: 'Q8–Q10 Trả lời theo thông tin', maxScore: 9 },
+    { key: 'q11', labelVi: 'Q11 Trình bày quan điểm', maxScore: 5 },
+  ],
+  ielts_speaking: [
+    { key: 'fc', labelVi: 'Lưu loát & Mạch lạc (FC)', maxScore: 9 },
+    { key: 'lr', labelVi: 'Vốn từ vựng (LR)', maxScore: 9 },
+    { key: 'gra', labelVi: 'Ngữ pháp (GRA)', maxScore: 9 },
+    { key: 'pr', labelVi: 'Phát âm (PR)', maxScore: 9 },
+  ],
+  hskk_basic: HSKK_FALLBACK_DIMENSIONS,
+  hskk_inter: HSKK_FALLBACK_DIMENSIONS,
+  hskk_adv: HSKK_FALLBACK_DIMENSIONS,
+  topik_speaking: [
+    { key: 'honorifics_register', labelVi: 'Kính ngữ & Sắc thái (높임말)', maxScore: 50 },
+    { key: 'grammar_particles', labelVi: 'Ngữ pháp & Tiểu từ', maxScore: 50 },
+    { key: 'pronunciation_batchim', labelVi: 'Phát âm & Batchim', maxScore: 50 },
+    { key: 'fluency_task', labelVi: 'Lưu loát & Hoàn thành đề', maxScore: 50 },
+  ],
+  bjt: [
+    { key: 'keigo_accuracy', labelVi: 'Độ chính xác Kính ngữ (Keigo)', maxScore: 200 },
+    { key: 'business_appropriateness', labelVi: 'Ứng xử tình huống công sở', maxScore: 200 },
+    { key: 'fluency', labelVi: 'Độ lưu loát', maxScore: 200 },
+    { key: 'pronunciation', labelVi: 'Phát âm & Ngữ điệu', maxScore: 200 },
+  ],
+};
+
+/** Formats a human-readable exam title for Debrief and Exam Control UI (`M1`/`M2`). */
+export function formatExamTypeLabel(examType?: ExamPack['examType']): string {
+  if (!examType) {
+    return 'Luyện nói';
+  }
+  return EXAM_TYPE_LABELS[examType] ?? examType;
+}
+
+/** Builds deterministic fallback rubric dimensions matched to the active `examType` scaler. */
+export function buildFallbackDimensions(
   examType: ExamPack['examType'] | undefined,
   totalWordCount: number,
   activeSpeakingSec: number,
@@ -111,17 +171,16 @@ function buildFallbackDimensions(
   const hasRichSpeech = totalWordCount >= 20 && activeSpeakingSec >= 6;
   const ratio = hasRichSpeech ? 0.65 : totalWordCount > 0 ? 0.45 : 0.35;
 
-  if (examType === 'toeic_speaking') {
-    const tasks: Array<{ key: string; labelVi: string; maxScore: number }> = [
-      { key: 'q1_q2', labelVi: 'Q1–Q2 Đọc thành tiếng', maxScore: 6 },
-      { key: 'q3_q4', labelVi: 'Q3–Q4 Miêu tả tranh', maxScore: 6 },
-      { key: 'q5_q7', labelVi: 'Q5–Q7 Trả lời câu hỏi', maxScore: 9 },
-      { key: 'q8_q10', labelVi: 'Q8–Q10 Trả lời theo thông tin', maxScore: 9 },
-      { key: 'q11', labelVi: 'Q11 Trình bày quan điểm', maxScore: 5 },
-    ];
-    return tasks.map((task) => ({
-      ...task,
-      score: Math.round(task.maxScore * ratio),
+  if (examType && EXAM_FALLBACK_DIMENSIONS[examType]) {
+    const specs = EXAM_FALLBACK_DIMENSIONS[examType];
+    return specs.map((spec) => ({
+      key: spec.key,
+      labelVi: spec.labelVi,
+      maxScore: spec.maxScore,
+      score:
+        examType === 'ielts_speaking'
+          ? Math.min(spec.maxScore, Math.max(1, Math.round(spec.maxScore * ratio)))
+          : Math.round(spec.maxScore * ratio),
     }));
   }
 
@@ -189,7 +248,19 @@ export function buildTextFallbackEvaluation(params: {
   };
 }
 
-/** Applies official exam score scaling (`TOEIC 0–200` / `IELTS 1.0–9.0`) when applicable. */
+function detectTopikBanmalViolation(evalResult: EvaluationResult): boolean {
+  const banmalRe = /반말|banmal/i;
+  if (banmalRe.test(evalResult.audioPronunciationNotesVi)) {
+    return true;
+  }
+  return evalResult.extractedMistakes.some(
+    (m) =>
+      m.category === 'honorifics' &&
+      (banmalRe.test(m.patternSummary) || banmalRe.test(m.explanationVi)),
+  );
+}
+
+/** Applies official exam score scaling (`TOEIC`, `IELTS`, `HSKK`, `TOPIK`, `BJT`) when applicable. */
 export function applyExamScoring(
   evalResult: EvaluationResult,
   examType: ExamPack['examType'] | undefined,
@@ -206,8 +277,14 @@ export function applyExamScoring(
     return { evaluation: evalResult };
   }
 
+  const inappropriateBanmal =
+    examType === 'topik_speaking' ? detectTopikBanmalViolation(evalResult) : false;
+
   try {
-    const scored = examScorerRegistry.score(examType, evalResult.dimensions, { isPartialPart });
+    const scored = examScorerRegistry.score(examType, evalResult.dimensions, {
+      isPartialPart,
+      ...(inappropriateBanmal ? { formalContext: true, inappropriateBanmal: true } : {}),
+    });
     return {
       evaluation: {
         ...evalResult,

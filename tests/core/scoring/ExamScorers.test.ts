@@ -3,7 +3,7 @@ import { LingoAppError } from '../../../src/core/errors/AppError';
 import { ExamScorerRegistry, type ExamScorer } from '../../../src/core/scoring/ExamScorer';
 import { IeltsExamScorer, scaleIeltsBand } from '../../../src/core/scoring/IeltsScaler';
 import { ToeicExamScorer, scaleToeicScore } from '../../../src/core/scoring/ToeicScaler';
-import type { EvaluationDimensionScore } from '../../../src/core/storage/types';
+import type { EvaluationDimensionScore, ExamPack } from '../../../src/core/storage/types';
 
 function makeToeicDimensions(
   scores: [number, number, number, number, number],
@@ -126,8 +126,20 @@ describe('ExamScorerRegistry', () => {
     expect(ielts.cefrEquivalent).toBe('B2');
   });
 
-  it('supports plugging in additional exam scorers (M2 extension point) and throws AppError on invalid usage', () => {
+  it('registers all 7 M2 exam scorers by default and supports plugging/overriding custom scorers', () => {
     const registry = new ExamScorerRegistry();
+    expect(registry.listTypes()).toEqual(
+      expect.arrayContaining([
+        'toeic_speaking',
+        'ielts_speaking',
+        'hskk_basic',
+        'hskk_inter',
+        'hskk_adv',
+        'topik_speaking',
+        'bjt',
+      ]),
+    );
+
     const customHskk: ExamScorer = {
       examType: 'hskk_basic',
       score: () => ({
@@ -142,11 +154,19 @@ describe('ExamScorerRegistry', () => {
     expect(registry.listTypes()).toContain('hskk_basic');
     expect(registry.score('hskk_basic', []).scaledNumericScore).toBe(82);
 
+    const emptyRegistry = new ExamScorerRegistry({ registerDefaults: false });
+    expect(() => emptyRegistry.score('topik_speaking', [])).toThrow(LingoAppError);
+    try {
+      emptyRegistry.score('unknown_exam' as ExamPack['examType'], []);
+    } catch (err) {
+      expect((err as LingoAppError).code).toBe('LL-CNT-702');
+    }
+
     expect(() => registry.score('topik_speaking', [])).toThrow(LingoAppError);
     try {
       registry.score('topik_speaking', []);
     } catch (err) {
-      expect((err as LingoAppError).code).toBe('LL-CNT-702');
+      expect((err as LingoAppError).code).toBe('LL-EVAL-502');
     }
 
     const ieltsOnly = new IeltsExamScorer();

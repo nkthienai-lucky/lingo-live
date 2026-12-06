@@ -64,25 +64,61 @@ interface IndexedTurn {
   turn: TurnAudioInput;
 }
 
-function trimPcmToThreeWindows(pcm: Int16Array): { pcm: Int16Array; wasTrimmed: boolean } {
-  if (pcm.length <= MAX_SINGLE_CLIP_PCM_SAMPLES) {
+function estimateWavBase64Bytes(pcmSampleCount: number): number {
+  const wavBytes = WAV_HEADER_BYTES + pcmSampleCount * 2;
+  return Math.ceil(wavBytes / 3) * 4;
+}
+
+function maxPcmSamplesForBase64Budget(maxBase64Bytes: number): number {
+  const maxWavBytes = Math.floor(maxBase64Bytes / 4) * 3;
+  const maxPcmBytes = Math.max(0, maxWavBytes - WAV_HEADER_BYTES);
+  return Math.min(MAX_SINGLE_CLIP_PCM_SAMPLES, Math.floor(maxPcmBytes / 2));
+}
+
+function trimPcmToThreeWindows(
+  pcm: Int16Array,
+  maxSamples: number = MAX_SINGLE_CLIP_PCM_SAMPLES,
+): { pcm: Int16Array; wasTrimmed: boolean } {
+  if (pcm.length <= maxSamples) {
     return { pcm, wasTrimmed: false };
   }
 
-  const baseWindowSamples = Math.floor(MAX_SINGLE_CLIP_PCM_SAMPLES / 3);
-  const remainder = MAX_SINGLE_CLIP_PCM_SAMPLES % 3;
+  const baseWindowSamples = Math.floor(maxSamples / 3);
+  const remainder = maxSamples % 3;
   const startLen = baseWindowSamples + (remainder > 0 ? 1 : 0);
   const midLen = baseWindowSamples + (remainder > 1 ? 1 : 0);
   const endLen = baseWindowSamples;
 
   const midOffset = Math.floor((pcm.length - midLen) / 2);
 
-  const trimmed = new Int16Array(MAX_SINGLE_CLIP_PCM_SAMPLES);
+  const trimmed = new Int16Array(maxSamples);
   trimmed.set(pcm.subarray(0, startLen), 0);
   trimmed.set(pcm.subarray(midOffset, midOffset + midLen), startLen);
   trimmed.set(pcm.subarray(pcm.length - endLen), startLen + midLen);
 
   return { pcm: trimmed, wasTrimmed: true };
+}
+
+function allocateLeaderBase64Budgets(
+  leaders: IndexedTurn[],
+  totalBudget: number,
+): Map<number, number> {
+  const budgets = new Map<number, number>();
+  if (leaders.length <= 1) {
+    return budgets;
+  }
+  const sortedAsc = [...leaders].sort((a, b) => a.turn.pcm16k.length - b.turn.pcm16k.length);
+  let remainingBudget = totalBudget;
+  for (let i = 0; i < sortedAsc.length; i += 1) {
+    const item = sortedAsc[i];
+    const remainingSlots = sortedAsc.length - i;
+    const fairShare = Math.floor(remainingBudget / remainingSlots);
+    const estimatedBytes = estimateWavBase64Bytes(item.turn.pcm16k.length);
+    const allocated = Math.min(estimatedBytes, fairShare);
+    budgets.set(item.index, allocated);
+    remainingBudget -= allocated;
+  }
+  return budgets;
 }
 
 /**
@@ -105,7 +141,7 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
     return { clips: [] };
   }
 
-  // Stratify across exam parts (e.g. IELTS/HSKK) by guaranteeing the longest turn per partId first
+  // Stratify across exam parts (e.g. IELTS/HSKK/TOPIK) by guaranteeing the longest turn per partId first
   const longestByPart = new Map<string, IndexedTurn>();
   for (const item of nonEmpty) {
     const partId = item.turn.partId;
@@ -118,16 +154,15 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
     }
   }
 
-  const partLeaders = Array.from(longestByPart.values()).sort(
-    (a, b) => b.turn.pcm16k.length - a.turn.pcm16k.length,
-  );
+  const partLeaders = Array.from(longestByPart.values())
+    .sort((a, b) => b.turn.pcm16k.length - a.turn.pcm16k.length)
+    .slice(0, MAX_EVAL_CLIPS);
+  const leaderBudgets = allocateLeaderBase64Budgets(partLeaders, MAX_AUDIO_BASE64_BYTES);
+
   const prioritized: IndexedTurn[] = [];
   const chosenIndices = new Set<number>();
 
   for (const leader of partLeaders) {
-    if (prioritized.length >= MAX_EVAL_CLIPS) {
-      break;
-    }
     prioritized.push(leader);
     chosenIndices.add(leader.index);
   }
@@ -149,7 +184,12 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
   const accepted: Array<{ index: number; clip: SelectedAudioClip }> = [];
 
   for (const item of prioritized) {
-    const { pcm, wasTrimmed } = trimPcmToThreeWindows(item.turn.pcm16k);
+    const leaderBudget = leaderBudgets.get(item.index);
+    const maxSamples =
+      leaderBudget !== undefined
+        ? maxPcmSamplesForBase64Budget(leaderBudget)
+        : MAX_SINGLE_CLIP_PCM_SAMPLES;
+    const { pcm, wasTrimmed } = trimPcmToThreeWindows(item.turn.pcm16k, maxSamples);
     if (wasTrimmed) {
       budgetAdjusted = true;
     }
