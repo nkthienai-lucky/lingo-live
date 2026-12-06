@@ -2,9 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import { LingoAppError } from '../../../src/core/errors/AppError';
 import { getBase64DecodedByteLength } from '../../../src/core/audio/wavEncoder';
 import {
+  DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   GeminiRestClient,
   MAX_AUDIO_BASE64_BYTES,
   MAX_SINGLE_CLIP_RAW_WAV_BYTES,
+  isFallbackEligibleModelError,
+  isGemini4Model,
+  resolveModelFallbackCandidates,
+  runWithEvalModelFallback,
   selectAndTrimEvaluatorClips,
   type TurnAudioInput,
 } from '../../../src/core/gemini/RestClient';
@@ -612,5 +617,128 @@ describe('GeminiRestClient', () => {
       { text: 'Evaluate user' },
       { inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } },
     ]);
+  });
+
+  it('prefers Gemini 4 primary models, demotes deprecated gemini-4-argon, and excludes genie/embedding/decision models', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: 'models/gemini-3.6-flash',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/gemini-4-argon',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/gemini-4-neon',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/gemini-4-hydrogen',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/genie-4',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/gemini-embedding-001',
+              supportedGenerationMethods: ['generateContent'],
+            },
+            {
+              name: 'models/gemini-3.8-live',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            {
+              name: 'models/gemini-4-live',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            {
+              name: 'models/gemini-3.5-live-translate-preview',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+            {
+              name: 'models/gemini-4-live-translate',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const client = new GeminiRestClient(fetchMock, { retryDelayMs: 0 });
+    const result = await client.discoverModels('AIzaSecretKey123');
+
+    expect(isGemini4Model('gemini-4-hydrogen')).toBe(true);
+    expect(isGemini4Model('gemini-3.6-flash')).toBe(false);
+    expect(result.recommendedLiveModel).toBe('gemini-4-live');
+    expect(result.recommendedTranslateModel).toBe('gemini-4-live-translate');
+    expect(result.recommendedEvalModel).toBe('gemini-4-hydrogen');
+    expect(result.evalModels.indexOf('gemini-4-hydrogen')).toBeLessThan(
+      result.evalModels.indexOf('gemini-3.6-flash'),
+    );
+    expect(result.evalModels.indexOf('gemini-3.6-flash')).toBeLessThan(
+      result.evalModels.indexOf('gemini-4-argon'),
+    );
+    expect(result.evalModels).not.toContain('genie-4');
+    expect(result.evalModels).not.toContain('gemini-embedding-001');
+    expect(result.translateModels).toEqual([
+      'gemini-4-live-translate',
+      'gemini-3.5-live-translate-preview',
+    ]);
+  });
+
+  it('resolveModelFallbackCandidates & runWithEvalModelFallback fall back on 404/429/503 but rethrow auth errors immediately', async () => {
+    const candidates = resolveModelFallbackCandidates(
+      'gemini-4-argon',
+      ['gemini-4-argon', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-2.5-flash'],
+      3,
+      DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+    );
+    expect(candidates).toEqual(['gemini-4-argon', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
+
+    expect(
+      resolveModelFallbackCandidates(undefined, [], 3, DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL),
+    ).toEqual(['gemini-4-hydrogen']);
+
+    const attemptedModels: string[] = [];
+    const okRun = await runWithEvalModelFallback(candidates, async (modelId) => {
+      attemptedModels.push(modelId);
+      if (modelId === 'gemini-4-argon') {
+        throw new LingoAppError('LL-NET-207', { httpStatus: 404 });
+      }
+      if (modelId === 'gemini-4-hydrogen') {
+        throw new LingoAppError('LL-EVAL-503', { httpStatus: 429 });
+      }
+      return { score: 8.5 };
+    });
+
+    expect(okRun).toEqual({
+      result: { score: 8.5 },
+      modelUsed: 'gemini-3.6-flash',
+      fallbackAttempted: true,
+    });
+    expect(attemptedModels).toEqual(['gemini-4-argon', 'gemini-4-hydrogen', 'gemini-3.6-flash']);
+    expect(
+      isFallbackEligibleModelError(new LingoAppError('LL-EVAL-506', { httpStatus: 503 })),
+    ).toBe(true);
+    expect(
+      isFallbackEligibleModelError(new LingoAppError('LL-AUTH-102', { httpStatus: 401 })),
+    ).toBe(false);
+
+    const authAttempted: string[] = [];
+    await expect(
+      runWithEvalModelFallback(['gemini-4-hydrogen', 'gemini-3.6-flash'], async (modelId) => {
+        authAttempted.push(modelId);
+        throw new LingoAppError('LL-AUTH-102', { httpStatus: 401 });
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof LingoAppError && err.code === 'LL-AUTH-102',
+    );
+    expect(authAttempted).toEqual(['gemini-4-hydrogen']);
   });
 });

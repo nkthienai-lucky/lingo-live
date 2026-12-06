@@ -296,6 +296,7 @@ export const ApiKeyProfileSchema: z.ZodType<ApiKeyProfile> = z.object({
   isActive: z.boolean(),
   discoveredLiveModels: z.array(z.string()),
   discoveredEvalModels: z.array(z.string()),
+  discoveredTranslateModels: z.array(z.string()).optional(),
   lastError: z.string().optional(),
   updatedAt: z.number(),
 });

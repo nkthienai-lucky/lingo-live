@@ -90,6 +90,14 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
     return Array.from(list);
   }, [activeKey, settings.evaluatorModelId]);
 
+  const translateModelOptions = useMemo(() => {
+    const list = new Set<string>(activeKey?.discoveredTranslateModels ?? []);
+    if (settings.translateModelId) {
+      list.add(settings.translateModelId);
+    }
+    return Array.from(list);
+  }, [activeKey, settings.translateModelId]);
+
   if (!isOpen) {
     return null;
   }
@@ -150,6 +158,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
   const handleUpdateModelSetting = async (patch: {
     liveModelId?: string;
     evaluatorModelId?: string;
+    translateModelId?: string;
   }) => {
     setErrorMessage(null);
     try {
@@ -344,7 +353,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
         </div>
 
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-[var(--text-secondary)]">
                 {t('components.keyVaultModal.liveModelLabel')}
@@ -378,6 +387,26 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
                 className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
               >
                 {evalModelOptions.map((modelId) => (
+                  <option key={modelId} value={modelId}>
+                    {modelId}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium text-[var(--text-secondary)]">
+                {t('components.keyVaultModal.translateModelLabel')}
+              </span>
+              <select
+                aria-label={t('components.keyVaultModal.translateModelLabel')}
+                value={settings.translateModelId}
+                onChange={(e) => {
+                  void handleUpdateModelSetting({ translateModelId: e.target.value });
+                }}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              >
+                {translateModelOptions.map((modelId) => (
                   <option key={modelId} value={modelId}>
                     {modelId}
                   </option>

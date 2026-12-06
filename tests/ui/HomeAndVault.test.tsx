@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { createAppError } from '../../src/core/errors/AppError';
@@ -721,6 +721,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
             translateModels: [],
             recommendedLiveModel: profile.discoveredLiveModels[0] ?? null,
             recommendedEvalModel: 'gemini-2.5-flash',
+            recommendedTranslateModel: null,
           },
         };
       });
@@ -791,6 +792,36 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       const evalSelect = screen.getByLabelText(/Evaluator Model/i);
       fireEvent.change(evalSelect, { target: { value: 'gemini-2.5-flash' } });
       expect(updateSettingsMock).toHaveBeenCalledWith({ evaluatorModelId: 'gemini-2.5-flash' });
+
+      // Translate model dropdown renders when translate models are discovered
+      act(() => {
+        useAppStore.setState({
+          apiKeys: [
+            makeKey({ id: 'key-1', label: 'Key Cũ', isActive: false }),
+            makeKey({
+              id: 'key-2',
+              label: 'Key Dự Phòng',
+              isActive: true,
+              discoveredTranslateModels: [
+                'gemini-4-live-translate',
+                'gemini-3.5-live-translate-preview',
+              ],
+            }),
+          ],
+          activeKeyId: 'key-2',
+          settings: {
+            ...useAppStore.getState().settings,
+            translateModelId: 'gemini-4-live-translate',
+          },
+        });
+      });
+      const translateSelect = screen.getByLabelText(/Translate Model/i);
+      fireEvent.change(translateSelect, {
+        target: { value: 'gemini-3.5-live-translate-preview' },
+      });
+      expect(updateSettingsMock).toHaveBeenCalledWith({
+        translateModelId: 'gemini-3.5-live-translate-preview',
+      });
 
       // Live model override box (TC-03)
       const overrideInput = screen.getByLabelText(/Ghi đè Live Model thủ công/i);

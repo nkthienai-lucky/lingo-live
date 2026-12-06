@@ -390,6 +390,7 @@
       "cancelDelete": "Hủy",
       "liveModelLabel": "Live Model",
       "evalModelLabel": "Evaluator Model",
+      "translateModelLabel": "Translate Model",
       "customLiveOverrideLabel": "Ghi đè Live Model thủ công",
       "applyOverride": "Áp dụng",
       "updatedAtLabel": "Cập nhật: {{time}}",

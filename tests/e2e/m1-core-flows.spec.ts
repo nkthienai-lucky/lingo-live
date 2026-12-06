@@ -299,10 +299,12 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
 
-    // ErrorFallback recovery for LL-NET-207 (SELECT_MODEL) shows Key Vault CTA instead of WebSocket disconnect
+    // ErrorFallback recovery for LL-NET-207 (SELECT_MODEL) after automatic Live fallback exhaustion
     await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
-    const wsErr = await wsMock.waitForSession(0);
-    wsErr.ws.close({ code: 1007, reason: 'Model not found' });
+    const wsErr0 = await wsMock.waitForSession(0);
+    wsErr0.ws.close({ code: 1007, reason: 'Model not found' });
+    const wsErr1 = await wsMock.waitForSession(1);
+    wsErr1.ws.close({ code: 1007, reason: 'Fallback model not found' });
     await expect(page.getByRole('alert')).toContainText('LL-NET-207');
     await expect(page.getByText('Mất kết nối WebSocket')).toBeHidden();
     await page.getByRole('button', { name: 'Mở Key Vault' }).click();

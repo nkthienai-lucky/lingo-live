@@ -147,6 +147,7 @@ function makeDiscoveredModels(overrides?: Partial<DiscoveredModels>): Discovered
     translateModels: ['gemini-3.5-live-translate-preview'],
     recommendedLiveModel: 'gemini-3.8-live',
     recommendedEvalModel: 'gemini-3.6-flash',
+    recommendedTranslateModel: 'gemini-3.5-live-translate-preview',
     ...overrides,
   };
 }
@@ -1223,5 +1224,93 @@ describe('appStore', () => {
     expect(useAppStore.getState().settings.preferredTrack).toBe('workplace');
     expect(useAppStore.getState().settings.preferredBand).toBe('HSK 3');
     expect(useAppStore.getState().selectedScenarioId).toBe('zh-wp-1');
+  });
+
+  it('reconciles Gemini 4 / older model settings on switchActiveKey and falls back across eval models in generateByoScenario', async () => {
+    const discoverMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        makeDiscoveredModels({
+          liveModels: ['gemini-3.8-live'],
+          evalModels: ['gemini-3.6-flash'],
+          translateModels: ['gemini-3.5-live-translate-preview'],
+          recommendedLiveModel: 'gemini-3.8-live',
+          recommendedEvalModel: 'gemini-3.6-flash',
+          recommendedTranslateModel: 'gemini-3.5-live-translate-preview',
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeDiscoveredModels({
+          liveModels: ['gemini-4-live'],
+          evalModels: ['gemini-4-hydrogen', 'gemini-3.6-flash'],
+          translateModels: ['gemini-4-live-translate'],
+          recommendedLiveModel: 'gemini-4-live',
+          recommendedEvalModel: 'gemini-4-hydrogen',
+          recommendedTranslateModel: 'gemini-4-live-translate',
+        }),
+      );
+    const evaluateJsonMock = vi
+      .fn()
+      .mockRejectedValueOnce(new LingoAppError('LL-EVAL-503', { httpStatus: 429 }))
+      .mockResolvedValueOnce({
+        titleVi: 'AI Tech Sync',
+        aiPersona: 'Engineering Lead reviewing release blockers in English.',
+        openingPrompt: 'How did the staging deployment go today?',
+        objectiveChecklist: ['Explain blockers', 'Share mitigation plan'],
+        warmupPhrases: [
+          {
+            phrase: 'rollout blocker',
+            meaningVi: 'rào cản phát hành',
+            example: 'We identified a rollout blocker in staging.',
+          },
+        ],
+        templates: [{ pattern: 'Our main blocker is [X].', hintVi: 'Nêu rào cản chính' }],
+        staticHints: ['Nêu trạng thái staging.', 'Nêu bước khắc phục.', 'Chốt thời gian deploy.'],
+      });
+    const restClient = {
+      discoverModels: discoverMock,
+      evaluateJson: evaluateJsonMock,
+    } as unknown as GeminiRestClient;
+
+    const { db, adapters, packLoader } = await createTestHarness({ restClient });
+    openDbs.push(db);
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    const key1 = await useAppStore
+      .getState()
+      .addAndTestApiKey('OlderKey', 'AIzaSyTEST_MOCK_KEY_OLDER_111111');
+    const key2 = await useAppStore
+      .getState()
+      .addAndTestApiKey('Gemini4Key', 'AIzaSyTEST_MOCK_KEY_GEM4_222222');
+
+    expect(useAppStore.getState().settings.liveModelId).toBe('gemini-4-live');
+    expect(useAppStore.getState().settings.evaluatorModelId).toBe('gemini-4-hydrogen');
+    expect(useAppStore.getState().settings.translateModelId).toBe('gemini-4-live-translate');
+
+    // Switch back to OlderKey -> models not supported by OlderKey automatically reconcile
+    await useAppStore.getState().switchActiveKey(key1.profile.id);
+    expect(useAppStore.getState().settings.liveModelId).toBe('gemini-3.8-live');
+    expect(useAppStore.getState().settings.evaluatorModelId).toBe('gemini-3.6-flash');
+    expect(useAppStore.getState().settings.translateModelId).toBe(
+      'gemini-3.5-live-translate-preview',
+    );
+
+    // Switch back to Gemini4Key -> automatically reconciles back to Gemini 4 primary models
+    await useAppStore.getState().switchActiveKey(key2.profile.id);
+    expect(useAppStore.getState().settings.liveModelId).toBe('gemini-4-live');
+    expect(useAppStore.getState().settings.evaluatorModelId).toBe('gemini-4-hydrogen');
+
+    // createByoScenario falls back from gemini-4-hydrogen (LL-EVAL-503) to gemini-3.6-flash
+    const created = await useAppStore
+      .getState()
+      .createByoScenario('Discuss staging rollout blockers with team.', {
+        language: 'en',
+        targetBand: 'B2',
+      });
+    expect(created.usedLocalFallback).toBe(false);
+    expect(created.scenario.titleVi).toBe('AI Tech Sync');
+    expect(evaluateJsonMock).toHaveBeenCalledTimes(2);
+    expect(evaluateJsonMock.mock.calls[0]?.[0]?.modelId).toBe('gemini-4-hydrogen');
+    expect(evaluateJsonMock.mock.calls[1]?.[0]?.modelId).toBe('gemini-3.6-flash');
   });
 });

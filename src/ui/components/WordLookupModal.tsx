@@ -1,6 +1,11 @@
 import { AlertCircle, Bookmark, Check, Loader2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../core/errors/AppError';
+import {
+  DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+  resolveModelFallbackCandidates,
+  runWithEvalModelFallback,
+} from '../../core/gemini/RestClient';
 import { lookupWordPhrase, type WordLookupResponse } from '../../core/gemini/WordLookup';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -120,18 +125,27 @@ export function WordLookupModal({
           (evalModels.length === 0 || evalModels.includes(settings.translateModelId))
             ? settings.translateModelId
             : '';
-        const modelId = settings.evaluatorModelId || evalModels[0] || safeTranslateModel || '';
+        const evalCandidates = resolveModelFallbackCandidates(
+          settings.evaluatorModelId || safeTranslateModel,
+          evalModels,
+          3,
+          DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+        );
 
-        const restHit = await lookupWordPhrase({
-          language: activeLanguage,
-          phrase,
-          ...(contextSentence ? { contextSentence } : {}),
-          warmupPhrases: activeScenario?.warmupPhrases,
-          phrasebook: useAppStore.getState().phrasebook,
-          apiKey: activeKey?.rawApiKey,
-          modelId,
-          restClient,
-        });
+        const { result: restHit } = await runWithEvalModelFallback(
+          evalCandidates,
+          (candidateModelId) =>
+            lookupWordPhrase({
+              language: activeLanguage,
+              phrase,
+              ...(contextSentence ? { contextSentence } : {}),
+              warmupPhrases: activeScenario?.warmupPhrases,
+              phrasebook: useAppStore.getState().phrasebook,
+              apiKey: activeKey?.rawApiKey,
+              modelId: candidateModelId,
+              restClient,
+            }),
+        );
         if (!cancelled) {
           setResult(restHit);
         }

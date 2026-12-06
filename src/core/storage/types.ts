@@ -35,6 +35,7 @@ export interface ApiKeyProfile {
   isActive: boolean;
   discoveredLiveModels: string[];
   discoveredEvalModels: string[];
+  discoveredTranslateModels?: string[];
   lastError?: string;
   updatedAt: number;
 }

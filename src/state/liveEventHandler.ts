@@ -1,6 +1,7 @@
 import type { AudioCaptureChunk } from '../core/audio/AudioEngineAdapter';
 import { createAppError, type LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import type { LiveClientEvent } from '../core/gemini/LiveWsClient';
+import { isFallbackEligibleModelError } from '../core/gemini/RestClient';
 import type { TurnRecord } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
@@ -700,6 +701,27 @@ export function handleLiveWsEvent(
       }
 
       if (currentState === 'Connecting' || currentState === 'SetupPending') {
+        if (
+          isFallbackEligibleModelError(ev.error) &&
+          rt.liveFallbackIndex + 1 < rt.liveFallbackCandidates.length
+        ) {
+          const nextModelId = rt.liveFallbackCandidates[++rt.liveFallbackIndex];
+          rt.liveModelId = nextModelId;
+          rt.setupOpts = { ...rt.setupOpts, modelId: nextModelId };
+          rt.lastFatalCloseError = null;
+          recordDiagnostic(deps.set, rt.nowFn, {
+            fromState: currentState,
+            toState: 'Connecting',
+            ...meta,
+          });
+          rt.intentionalReconnectClose = true;
+          rt.wsClient.disconnect();
+          rt.intentionalReconnectClose = false;
+          transitionSessionState(deps.set, deps.get, rt.nowFn, 'Connecting');
+          rt.wsClient.connect(rt.setupOpts);
+          break;
+        }
+
         deps.clearRuntime(rt);
         transitionSessionState(
           deps.set,

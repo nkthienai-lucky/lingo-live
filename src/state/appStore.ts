@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import type { ByoAiAttitude } from '../core/gemini/ByoGenerator';
-import { GeminiRestClient, type DiscoveredModels } from '../core/gemini/RestClient';
+import {
+  DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+  GeminiRestClient,
+  isFallbackEligibleModelError,
+  isGemini4Model,
+  resolveModelFallbackCandidates,
+  type DiscoveredModels,
+} from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack, LanguageRegistry } from '../core/languages/LanguageRegistry';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
 import {
@@ -821,6 +828,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       isActive: true,
       discoveredLiveModels: discovered.liveModels,
       discoveredEvalModels: discovered.evalModels,
+      discoveredTranslateModels: discovered.translateModels,
       updatedAt: Date.now(),
     };
 
@@ -832,7 +840,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         ...currentSettings,
         liveModelId: customModel || discovered.recommendedLiveModel || currentSettings.liveModelId,
         evaluatorModelId: discovered.recommendedEvalModel || currentSettings.evaluatorModelId,
-        translateModelId: discovered.translateModels[0] || currentSettings.translateModelId,
+        translateModelId:
+          discovered.recommendedTranslateModel ||
+          discovered.translateModels[0] ||
+          currentSettings.translateModelId,
         updatedAt: Date.now(),
       };
       await adapters.localDb.saveSettings(nextSettings);
@@ -857,8 +868,50 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     try {
       await adapters.keyStorage.setActiveKey(id);
       const keys = await adapters.keyStorage.listKeys();
-      const activeId = keys.find((k) => k.isActive)?.id ?? id;
-      set({ apiKeys: keys, activeKeyId: activeId, lastAppError: null });
+      const activeKey = keys.find((k) => k.isActive) ?? keys.find((k) => k.id === id);
+      const activeId = activeKey?.id ?? id;
+
+      let nextSettings = get().settings;
+      if (activeKey) {
+        const pickReconciledModel = (
+          current: string,
+          discovered: ReadonlyArray<string>,
+        ): string => {
+          if (discovered.length === 0) return current;
+          const top = discovered[0]!;
+          if (!discovered.includes(current)) return top;
+          if (!isGemini4Model(current) && isGemini4Model(top)) return top;
+          return current;
+        };
+        const nextLive = pickReconciledModel(
+          nextSettings.liveModelId,
+          activeKey.discoveredLiveModels,
+        );
+        const nextEval = pickReconciledModel(
+          nextSettings.evaluatorModelId,
+          activeKey.discoveredEvalModels,
+        );
+        const nextTranslate = pickReconciledModel(
+          nextSettings.translateModelId,
+          activeKey.discoveredTranslateModels ?? [],
+        );
+        if (
+          nextLive !== nextSettings.liveModelId ||
+          nextEval !== nextSettings.evaluatorModelId ||
+          nextTranslate !== nextSettings.translateModelId
+        ) {
+          nextSettings = {
+            ...nextSettings,
+            liveModelId: nextLive,
+            evaluatorModelId: nextEval,
+            translateModelId: nextTranslate,
+            updatedAt: Date.now(),
+          };
+          await adapters.localDb.saveSettings(nextSettings);
+        }
+      }
+
+      set({ apiKeys: keys, activeKeyId: activeId, settings: nextSettings, lastAppError: null });
     } catch (err) {
       const appErr = toAppError(err, 'LL-AUTH-101');
       set({ lastAppError: appErr });
@@ -1010,25 +1063,42 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const targetBand = options.targetBand ?? state.settings.preferredBand;
 
     const activeKeyData = await adapters.keyStorage.getActiveKey().catch(() => null);
-    const modelId =
-      state.settings.evaluatorModelId.trim() ||
-      activeKeyData?.profile.discoveredEvalModels[0] ||
-      '';
+    const evalCandidates = resolveModelFallbackCandidates(
+      state.settings.evaluatorModelId,
+      activeKeyData?.profile.discoveredEvalModels ?? [],
+      3,
+      DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+    );
 
     let generated: Awaited<
       ReturnType<typeof import('../core/gemini/ByoGenerator').generateByoScenario>
     >;
     try {
       const { generateByoScenario } = await import('../core/gemini/ByoGenerator');
-      generated = await generateByoScenario({
-        rawText,
-        language,
-        targetBand,
-        attitude: options.attitude,
-        apiKey: activeKeyData?.rawApiKey,
-        modelId,
-        restClient: state.restClient,
-      });
+      let candidateResult: typeof generated | null = null;
+      for (let i = 0; i < evalCandidates.length; i += 1) {
+        const candidateModel = evalCandidates[i];
+        const attempt = await generateByoScenario({
+          rawText,
+          language,
+          targetBand,
+          attitude: options.attitude,
+          apiKey: activeKeyData?.rawApiKey,
+          modelId: candidateModel,
+          restClient: state.restClient,
+        });
+        candidateResult = attempt;
+        const shouldRetryNextModel =
+          attempt.usedLocalFallback &&
+          Boolean(activeKeyData?.rawApiKey?.trim()) &&
+          attempt.fallbackReasonCode !== undefined &&
+          isFallbackEligibleModelError(createAppError(attempt.fallbackReasonCode)) &&
+          i < evalCandidates.length - 1;
+        if (!shouldRetryNextModel) {
+          break;
+        }
+      }
+      generated = candidateResult!;
     } catch (err) {
       const appErr = toAppError(err, 'LL-CNT-702');
       set({ lastAppError: appErr });

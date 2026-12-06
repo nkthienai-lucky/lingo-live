@@ -358,6 +358,7 @@ function setupTestHarness(opts?: {
   isSecureContext?: boolean;
   activeKey?: string | null;
   settings?: Partial<AppSettings>;
+  profile?: Partial<ApiKeyProfile>;
   mistakes?: MistakeEntry[];
   evalImpl?: () => Promise<EvaluationResult>;
   zhPhoneticsImpl?: (text: string) => Promise<string | undefined>;
@@ -381,8 +382,10 @@ function setupTestHarness(opts?: {
     apiKey: '',
     isActive: true,
     discoveredLiveModels: ['gemini-4-live'],
-    discoveredEvalModels: ['gemini-3.6-flash'],
+    discoveredEvalModels: ['gemini-4-hydrogen', 'gemini-3.6-flash'],
+    discoveredTranslateModels: ['gemini-4-live-translate'],
     updatedAt: 1000,
+    ...opts?.profile,
   };
 
   const harness: TestHarness = {
@@ -3332,5 +3335,88 @@ describe('sessionStore', () => {
       stopCaptureCountDuringLive,
     );
     expect(h.adapters.audio.isMicGateOpen()).toBe(true);
+  });
+
+  it('automatically falls back to secondary Live model during SetupPending on LL-NET-207 and keeps interpret strictly on translate models', async () => {
+    const h = setupTestHarness({
+      settings: { liveModelId: 'gemini-4-live-broken' },
+      profile: {
+        discoveredLiveModels: ['gemini-4-live-broken', 'gemini-4-live', 'gemini-3.8-live'],
+        discoveredTranslateModels: ['gemini-4-live-translate', 'gemini-3.5-live-translate-preview'],
+      },
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    expect(h.sockets).toHaveLength(1);
+    const firstSetup = h.sockets[0]!;
+    firstSetup.open();
+    expect(firstSetup.sentPayloads[0]?.setup).toMatchObject({
+      model: 'models/gemini-4-live-broken',
+    });
+
+    // Simulate unsupported model close (1007 -> LL-NET-207 error emitted while SetupPending)
+    firstSetup.close(1007, 'Model not supported');
+
+    await vi.waitFor(() => {
+      expect(h.sockets).toHaveLength(2);
+    });
+    const fallbackSocket = h.sockets[1]!;
+    fallbackSocket.open();
+    expect(fallbackSocket.sentPayloads[0]?.setup).toMatchObject({
+      model: 'models/gemini-4-live',
+    });
+    fallbackSocket.emitServerJson({ setupComplete: {} });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().sessionState).toBe('Ready');
+    });
+
+    useSessionStore.getState().resetToIdle();
+
+    // Interpret mode strictly restricts candidates to discoveredTranslateModels (no regular gemini-4-live)
+    useAppStore.setState({
+      settings: {
+        ...useAppStore.getState().settings,
+        liveModelId: 'gemini-4-live',
+        translateModelId: 'gemini-4-live-translate',
+      },
+    });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'interpret',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const interpretSocket = h.sockets[2]!;
+    interpretSocket.open();
+    expect(interpretSocket.sentPayloads[0]?.setup).toMatchObject({
+      model: 'models/gemini-4-live-translate',
+    });
+
+    // Fallback inside interpret stays strictly within translate models and stops rather than falling back to non-translate liveModelId
+    interpretSocket.close(1007, 'Model deprecated');
+    await vi.waitFor(() => {
+      expect(h.sockets).toHaveLength(4);
+    });
+    const interpretFallback = h.sockets[3]!;
+    interpretFallback.open();
+    expect(interpretFallback.sentPayloads[0]?.setup).toMatchObject({
+      model: 'models/gemini-3.5-live-translate-preview',
+    });
+
+    interpretFallback.close(1007, 'No more translate models');
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    });
+    expect(h.sockets).toHaveLength(4);
   });
 });

@@ -1,7 +1,10 @@
 import { createAppError, type LingoAppError } from '../core/errors/AppError';
 import { buildEvaluatorRequest } from '../core/gemini/PromptBuilder';
 import {
+  DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   type GeminiRestClient,
+  resolveModelFallbackCandidates,
+  runWithEvalModelFallback,
   selectAndTrimEvaluatorClips,
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
@@ -76,10 +79,12 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     return;
   }
 
-  const evaluatorModelId =
-    appState.settings.evaluatorModelId.trim() ||
-    activeKeyData?.profile.discoveredEvalModels[0] ||
-    'gemini-3.5-flash-lite';
+  const evalCandidates = resolveModelFallbackCandidates(
+    appState.settings.evaluatorModelId,
+    activeKeyData?.profile.discoveredEvalModels ?? [],
+    3,
+    DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+  );
 
   let evaluation: EvaluationResult;
   let evaluationMode: SessionRecord['evaluationMode'];
@@ -110,13 +115,15 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       textOnlyFallback: clips.length === 0,
     });
 
-    const rawEval = await restClient.evaluateJson<unknown>({
-      apiKey: activeKeyData.rawApiKey,
-      modelId: evaluatorModelId,
-      promptText: req.promptText,
-      responseSchema: req.responseSchema,
-      clips: req.clips,
-    });
+    const { result: rawEval } = await runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
+      restClient.evaluateJson<unknown>({
+        apiKey: activeKeyData.rawApiKey,
+        modelId: candidateModelId,
+        promptText: req.promptText,
+        responseSchema: req.responseSchema,
+        clips: req.clips,
+      }),
+    );
     if (isStale()) {
       return;
     }

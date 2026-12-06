@@ -343,6 +343,11 @@ export class LiveWsClient {
         }
       }
 
+      // Error listener may have synchronously triggered disconnect()/connect() for model fallback.
+      if (connId !== this.connectionId) {
+        return;
+      }
+
       const closedEvent: LiveClientEvent =
         ev.reason !== undefined
           ? { type: 'closed', code: ev.code, reason: ev.reason }

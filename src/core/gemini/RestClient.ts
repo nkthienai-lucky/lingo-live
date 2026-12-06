@@ -20,6 +20,116 @@ export interface DiscoveredModels {
   translateModels: string[];
   recommendedLiveModel: string | null;
   recommendedEvalModel: string | null;
+  recommendedTranslateModel: string | null;
+}
+
+export const DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL = 'gemini-4-hydrogen';
+
+export function isGemini4Model(modelId: string): boolean {
+  return /^gemini-4\b/i.test(normalizeModelId(modelId));
+}
+
+const FALLBACK_ELIGIBLE_CODES = new Set([
+  'LL-NET-204',
+  'LL-NET-206',
+  'LL-NET-207',
+  'LL-EVAL-503',
+  'LL-EVAL-506',
+]);
+
+export function isFallbackEligibleModelError(err: unknown): boolean {
+  return err instanceof LingoAppError && FALLBACK_ELIGIBLE_CODES.has(err.code);
+}
+
+/**
+ * Builds ordered deduplicated model candidates keeping `primaryModel` first, then remaining Gemini 4
+ * models in discovered order, then older fallback models, then an optional last-resort default.
+ */
+export function resolveModelFallbackCandidates(
+  primaryModel: string | undefined,
+  discoveredModels: ReadonlyArray<string>,
+  maxCandidates = 3,
+  fallbackDefault?: string,
+): string[] {
+  const seen = new Set<string>();
+  const gemini4Queue: string[] = [];
+  const olderQueue: string[] = [];
+
+  const pushOrdered = (raw: string | undefined, toFrontPrimary = false) => {
+    const clean = raw ? normalizeModelId(raw) : '';
+    if (!clean || seen.has(clean)) {
+      return;
+    }
+    seen.add(clean);
+    if (toFrontPrimary) {
+      gemini4Queue.unshift(clean);
+      return;
+    }
+    if (isGemini4Model(clean)) {
+      gemini4Queue.push(clean);
+    } else {
+      olderQueue.push(clean);
+    }
+  };
+
+  const primaryClean = primaryModel ? normalizeModelId(primaryModel) : '';
+  for (const model of discoveredModels) {
+    const clean = normalizeModelId(model);
+    if (clean && clean !== primaryClean) {
+      pushOrdered(clean);
+    }
+  }
+
+  const ordered: string[] = [];
+  if (primaryClean) {
+    ordered.push(primaryClean);
+  }
+  for (const m of gemini4Queue) {
+    if (!ordered.includes(m)) ordered.push(m);
+  }
+  for (const m of olderQueue) {
+    if (!ordered.includes(m)) ordered.push(m);
+  }
+  const fallbackClean = fallbackDefault ? normalizeModelId(fallbackDefault) : '';
+  if (fallbackClean && !ordered.includes(fallbackClean)) {
+    ordered.push(fallbackClean);
+  }
+
+  return ordered.slice(0, Math.max(1, maxCandidates));
+}
+
+/**
+ * Tries candidate models sequentially when model/availability errors occur (`404`/`429`/`503`/timeout),
+ * while immediately rethrowing auth (`LL-AUTH-*`) or schema/validation failures.
+ */
+export async function runWithEvalModelFallback<T>(
+  candidates: ReadonlyArray<string>,
+  attempt: (modelId: string) => Promise<T>,
+): Promise<{ result: T; modelUsed: string; fallbackAttempted: boolean }> {
+  const usable = candidates.map((m) => normalizeModelId(m)).filter((m) => m.length > 0);
+  if (usable.length === 0) {
+    throw createAppError('LL-NET-207');
+  }
+
+  let lastErr: unknown;
+  for (let i = 0; i < usable.length; i += 1) {
+    const modelId = usable[i];
+    try {
+      const result = await attempt(modelId);
+      return {
+        result,
+        modelUsed: modelId,
+        fallbackAttempted: i > 0,
+      };
+    } catch (err) {
+      lastErr = err;
+      if (!isFallbackEligibleModelError(err) || i === usable.length - 1) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastErr;
 }
 
 export interface TurnAudioInput {
@@ -226,36 +336,59 @@ function normalizeModelId(rawName: string): string {
 }
 
 const NON_EVAL_MODEL_RE =
-  /(?:-tts\b|-image\b|\blyria\b|\brobotics\b|computer-use|deep-research|nano-banana|antigravity|customtools|transcribe|^gemma-)/i;
+  /(?:-tts\b|-image\b|\blyria\b|\brobotics\b|computer-use|deep-research|nano-banana|antigravity|customtools|transcribe|^gemma-|^genie-|-embedding\b|-decision\b)/i;
 const EXCLUDED_LIVE_MODEL_RE = /(?:\brobotics\b|\btranscribe\b)/i;
 
 function scoreLiveModel(modelId: string): number {
   const lower = modelId.toLowerCase();
-  if (lower === 'gemini-4-live') {
-    return 0;
-  }
-  if (lower === 'gemini-3.8-live') {
-    return 1;
-  }
   if (/translate/i.test(lower)) {
     return 50;
   }
+  if (lower === 'gemini-4-live') {
+    return 0;
+  }
   if (/^gemini-4.*live/.test(lower) && !lower.includes('thinking')) {
+    return 1;
+  }
+  if (/^gemini-4.*live/.test(lower)) {
     return 2;
   }
-  if (/^gemini-3\.8.*live/.test(lower) && !lower.includes('thinking')) {
+  if (/^gemini-4\b/.test(lower)) {
     return 3;
   }
-  if (lower.includes('thinking')) {
+  if (lower === 'gemini-3.8-live') {
     return 10;
   }
-  if (lower.includes('flash-live')) {
+  if (/^gemini-3\.8.*live/.test(lower) && !lower.includes('thinking')) {
+    return 11;
+  }
+  if (lower.includes('thinking')) {
     return 15;
+  }
+  if (lower.includes('flash-live')) {
+    return 18;
   }
   if (lower.includes('native-audio')) {
     return 20;
   }
   return 30;
+}
+
+function scoreTranslateModel(modelId: string): number {
+  const lower = modelId.toLowerCase();
+  if (lower === 'gemini-4-live-translate') {
+    return 0;
+  }
+  if (/^gemini-4.*translate/.test(lower)) {
+    return 1;
+  }
+  if (/^gemini-3\.8.*translate/.test(lower)) {
+    return 10;
+  }
+  if (/^gemini-3\.5.*translate/.test(lower)) {
+    return 11;
+  }
+  return 20;
 }
 
 function pickRecommendedLiveModel(liveModels: string[], customLiveModelId?: string): string | null {
@@ -266,7 +399,9 @@ function pickRecommendedLiveModel(liveModels: string[], customLiveModelId?: stri
   if (liveModels.length === 0) {
     return null;
   }
-  const ranked = [...liveModels].sort((a, b) => scoreLiveModel(a) - scoreLiveModel(b));
+  const ranked = [...liveModels].sort(
+    (a, b) => scoreLiveModel(a) - scoreLiveModel(b) || a.localeCompare(b),
+  );
   return ranked[0];
 }
 
@@ -278,29 +413,56 @@ function scoreEvalModel(modelId: string): number {
   if (NON_EVAL_MODEL_RE.test(lower)) {
     return 45;
   }
-  if (lower === 'gemini-3.6-flash') {
+  // Primary Tier: Gemini 4 REST models
+  if (/^gemini-4(?:\.\d+)?-flash(?:-preview)?$/.test(lower)) {
     return 0;
   }
-  if (lower === 'gemini-3.5-flash') {
+  if (lower === 'gemini-4-hydrogen') {
     return 1;
   }
-  if (lower === 'gemini-3-flash-preview') {
+  if (/^gemini-4(?:\.\d+)?-(?:flash-lite|hydrogen-lite)$/.test(lower)) {
     return 2;
   }
-  if (lower === 'gemini-3.5-flash-lite') {
+  if (lower === 'gemini-4-neon') {
     return 3;
   }
-  if (lower.includes('-latest')) {
-    return lower.includes('flash') ? 10 : 25;
+  if (lower === 'gemini-4-carbon') {
+    return 4;
   }
-  if (lower.includes('flash') && !lower.includes('lite')) {
-    return lower === 'gemini-2.5-flash' ? 6 : 4;
-  }
-  if (lower.includes('flash')) {
+  if (/^gemini-4(?:\.\d+)?-pro/.test(lower)) {
     return 5;
   }
-  if (lower.includes('pro')) {
+  if (lower === 'gemini-4-argon') {
+    // Deprecated on new Gemini API keys (HTTP 404); keep only below older fallbacks
+    return 28;
+  }
+  if (/^gemini-4\b/.test(lower)) {
+    return 6;
+  }
+  // Fallback Tier: Older Gemini versions (3.6 -> 3.5 -> 3.x -> 2.5)
+  if (lower === 'gemini-3.6-flash') {
+    return 10;
+  }
+  if (lower === 'gemini-3.5-flash') {
+    return 11;
+  }
+  if (lower === 'gemini-3-flash-preview') {
+    return 12;
+  }
+  if (lower === 'gemini-3.5-flash-lite') {
+    return 13;
+  }
+  if (lower.includes('-latest')) {
+    return lower.includes('flash') ? 16 : 25;
+  }
+  if (lower.includes('flash') && !lower.includes('lite')) {
+    return lower === 'gemini-2.5-flash' ? 18 : 14;
+  }
+  if (lower.includes('flash')) {
     return 15;
+  }
+  if (lower.includes('pro')) {
+    return 22;
   }
   return 30;
 }
@@ -309,7 +471,9 @@ function pickRecommendedEvalModel(evalModels: string[]): string | null {
   if (evalModels.length === 0) {
     return null;
   }
-  const ranked = [...evalModels].sort((a, b) => scoreEvalModel(a) - scoreEvalModel(b));
+  const ranked = [...evalModels].sort(
+    (a, b) => scoreEvalModel(a) - scoreEvalModel(b) || a.localeCompare(b),
+  );
   return ranked[0];
 }
 
@@ -505,10 +669,14 @@ export class GeminiRestClient {
       liveSet.add(customLive);
     }
 
-    const liveModels = Array.from(liveSet).sort((a, b) => scoreLiveModel(a) - scoreLiveModel(b));
-    const evalModels = Array.from(evalSet).sort((a, b) => scoreEvalModel(a) - scoreEvalModel(b));
-    const translateModels = Array.from(translateSet).sort((a, b) =>
-      a.includes('gemini-4') ? -1 : b.includes('gemini-4') ? 1 : a.localeCompare(b),
+    const liveModels = Array.from(liveSet).sort(
+      (a, b) => scoreLiveModel(a) - scoreLiveModel(b) || a.localeCompare(b),
+    );
+    const evalModels = Array.from(evalSet).sort(
+      (a, b) => scoreEvalModel(a) - scoreEvalModel(b) || a.localeCompare(b),
+    );
+    const translateModels = Array.from(translateSet).sort(
+      (a, b) => scoreTranslateModel(a) - scoreTranslateModel(b) || a.localeCompare(b),
     );
 
     return {
@@ -517,6 +685,7 @@ export class GeminiRestClient {
       translateModels,
       recommendedLiveModel: pickRecommendedLiveModel(liveModels, customLive),
       recommendedEvalModel: pickRecommendedEvalModel(evalModels),
+      recommendedTranslateModel: translateModels[0] ?? null,
     };
   }
 

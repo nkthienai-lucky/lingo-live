@@ -218,6 +218,8 @@ export interface SessionRuntime {
   strategy: ModeStrategy;
   setupOpts: LiveSetupOptions;
   liveModelId: string;
+  liveFallbackCandidates: string[];
+  liveFallbackIndex: number;
   examPack: ExamPack | null;
   examPartFilter: string;
   injectedMistakes: MistakeEntry[];

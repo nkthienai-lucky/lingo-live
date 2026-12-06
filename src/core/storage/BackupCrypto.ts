@@ -197,6 +197,9 @@ function normalizeVaultKeys(keys: VaultKeyInput[]): ApiKeyProfile[] {
       discoveredEvalModels: Array.isArray(rest.discoveredEvalModels)
         ? [...rest.discoveredEvalModels]
         : [],
+      ...(Array.isArray(rest.discoveredTranslateModels)
+        ? { discoveredTranslateModels: [...rest.discoveredTranslateModels] }
+        : {}),
       updatedAt: rest.updatedAt,
     };
     if (rest.lastError !== undefined) {

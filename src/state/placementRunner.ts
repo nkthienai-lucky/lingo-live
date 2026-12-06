@@ -3,6 +3,9 @@ import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
 import {
+  DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+  resolveModelFallbackCandidates,
+  runWithEvalModelFallback,
   selectAndTrimEvaluatorClips,
   type GeminiRestClient,
   type TurnAudioInput,
@@ -422,14 +425,34 @@ export async function executePlacementEvaluation(params: {
   let modelId: string | undefined;
   const needsRestLookup = !params.skipped && params.state.activeSpeakingSec >= 2;
 
+  let evalCandidates: string[] = [];
   if (needsRestLookup && appState.adapters) {
     const activeKeyData = await appState.adapters.keyStorage.getActiveKey().catch(() => null);
     apiKey = activeKeyData?.rawApiKey;
-    modelId =
-      appState.settings.evaluatorModelId.trim() ||
-      activeKeyData?.profile.discoveredEvalModels[0] ||
-      'gemini-3.5-flash-lite';
+    evalCandidates = resolveModelFallbackCandidates(
+      appState.settings.evaluatorModelId,
+      activeKeyData?.profile.discoveredEvalModels ?? [],
+      3,
+      DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+    );
+    modelId = evalCandidates[0];
   }
+
+  const baseRestClient = params.restClient ?? appState.restClient;
+  const fallbackRestClient: Pick<GeminiRestClient, 'evaluateJson'> | undefined = baseRestClient
+    ? {
+        evaluateJson: async <T>(reqParams: Parameters<GeminiRestClient['evaluateJson']>[0]) => {
+          const candidates = evalCandidates.length > 0 ? evalCandidates : [reqParams.modelId];
+          const { result } = await runWithEvalModelFallback(candidates, (candidateModelId) =>
+            baseRestClient.evaluateJson<T>({
+              ...reqParams,
+              modelId: candidateModelId,
+            }),
+          );
+          return result;
+        },
+      }
+    : undefined;
 
   const selectedClips =
     needsRestLookup && params.state.clips.length > 0
@@ -446,7 +469,7 @@ export async function executePlacementEvaluation(params: {
     clips: selectedClips,
     apiKey,
     modelId,
-    restClient: params.restClient ?? appState.restClient,
+    restClient: fallbackRestClient,
   });
 
   const nextState: PlacementRuntimeState = {

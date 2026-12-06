@@ -10,7 +10,11 @@ import { createAppError } from '../core/errors/AppError';
 import { LiveWsClient, type LiveSetupOptions, type LiveWsLike } from '../core/gemini/LiveWsClient';
 import { createModeStrategy } from '../core/gemini/ModeStrategy';
 import { compileLiveSystemInstruction } from '../core/gemini/PromptBuilder';
-import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient';
+import {
+  resolveModelFallbackCandidates,
+  type GeminiRestClient,
+  type TurnAudioInput,
+} from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
@@ -452,12 +456,18 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         return;
       }
 
-      const liveModelId =
-        (mode === 'interpret'
-          ? appState.settings.translateModelId || appState.settings.liveModelId
-          : appState.settings.liveModelId) ||
-        activeKeyResult.profile.discoveredLiveModels[0] ||
-        '';
+      const discoveredForMode =
+        mode === 'interpret'
+          ? (activeKeyResult.profile.discoveredTranslateModels ?? [])
+          : activeKeyResult.profile.discoveredLiveModels;
+      const primaryConfiguredModel =
+        mode === 'interpret' ? appState.settings.translateModelId : appState.settings.liveModelId;
+      const liveCandidates = resolveModelFallbackCandidates(
+        primaryConfiguredModel,
+        discoveredForMode,
+        3,
+      );
+      const liveModelId = liveCandidates[0] ?? '';
 
       if (!liveModelId.trim()) {
         const err = createAppError('LL-NET-207');
@@ -522,6 +532,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         strategy,
         setupOpts,
         liveModelId,
+        liveFallbackCandidates: liveCandidates,
+        liveFallbackIndex: 0,
         examPack,
         examPartFilter,
         injectedMistakes,

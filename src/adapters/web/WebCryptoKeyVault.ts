@@ -34,6 +34,9 @@ function cloneApiKeyProfile(profile: ApiKeyProfile): ApiKeyProfile {
     isActive: profile.isActive,
     discoveredLiveModels: [...profile.discoveredLiveModels],
     discoveredEvalModels: [...profile.discoveredEvalModels],
+    ...(Array.isArray(profile.discoveredTranslateModels)
+      ? { discoveredTranslateModels: [...profile.discoveredTranslateModels] }
+      : {}),
     updatedAt: profile.updatedAt,
   };
   if (profile.lastError !== undefined) {
