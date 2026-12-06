@@ -141,6 +141,9 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
     updatedAt: settings.updatedAt,
   };
 
+  if (settings.theme !== undefined) {
+    sanitized.theme = settings.theme;
+  }
   if (settings.syncEndpointUrl !== undefined) {
     sanitized.syncEndpointUrl = settings.syncEndpointUrl;
   }

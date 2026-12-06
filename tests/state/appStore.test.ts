@@ -909,4 +909,44 @@ describe('appStore', () => {
     expect(syncRes.vaultPendingPassphrase).toBe(true);
     expect(useAppStore.getState().syncLastResult?.vaultPendingPassphrase).toBe(true);
   });
+
+  it('clamps exam track away when switching EN(exam) -> ZH, clamps invalid Band+Track combos, and persists theme in AppSettings', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    // EN -> exam selects TOEIC 140+ (never A0)
+    await useAppStore.getState().selectSetupAxis({ language: 'en', track: 'exam', band: 'A0' });
+    let state = useAppStore.getState();
+    expect(state.settings.preferredTrack).toBe('exam');
+    expect(state.settings.preferredBand).toBe('TOEIC 140+');
+
+    // Switching EN(exam) -> ZH clamps track to 'everyday' (since manifest has no ZH exam) & band to 'HSK 3'
+    await useAppStore.getState().selectSetupAxis({ language: 'zh' });
+    state = useAppStore.getState();
+    expect(state.settings.preferredLanguage).toBe('zh');
+    expect(state.settings.preferredTrack).toBe('everyday');
+    expect(state.settings.preferredBand).toBe('HSK 3');
+    expect(state.selectedMode).toBe('roleplay');
+
+    // Switching back to EN everyday clamps TOEIC 140+ away to B1
+    await useAppStore
+      .getState()
+      .selectSetupAxis({ language: 'en', track: 'everyday', band: 'TOEIC 140+' });
+    state = useAppStore.getState();
+    expect(state.settings.preferredBand).toBe('B1');
+
+    // Theme persistence across bootstrap
+    useAppStore.getState().setTheme('light');
+    await vi.waitFor(async () => {
+      const saved = await db.getSettings();
+      expect(saved.theme).toBe('light');
+    });
+
+    resetAppStoreForTesting();
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().theme).toBe('light');
+    expect(useAppStore.getState().settings.theme).toBe('light');
+  });
 });

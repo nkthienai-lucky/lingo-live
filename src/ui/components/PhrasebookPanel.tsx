@@ -1,5 +1,5 @@
 import { Bookmark, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -22,6 +22,13 @@ export function PhrasebookPanel() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (confirmDeleteId) {
+      confirmCancelBtnRef.current?.focus();
+    }
+  }, [confirmDeleteId]);
 
   const activePhrases = useMemo(() => phrasebook.filter((p) => p.deletedAt == null), [phrasebook]);
 
@@ -166,7 +173,7 @@ export function PhrasebookPanel() {
                 </div>
 
                 <p
-                  lang={entry.language === 'zh' ? 'zh' : undefined}
+                  lang={entry.language}
                   className="text-base font-semibold text-[var(--text-primary)]"
                 >
                   {entry.phrase}
@@ -193,6 +200,7 @@ export function PhrasebookPanel() {
                     </span>
                     <div className="flex items-center gap-2">
                       <button
+                        ref={confirmCancelBtnRef}
                         type="button"
                         disabled={deletingId !== null}
                         onClick={() => {
@@ -203,6 +211,7 @@ export function PhrasebookPanel() {
                         {t('components.phrasebookPanel.confirmDeleteBtn')}
                       </button>
                       <button
+                        ref={confirmCancelBtnRef}
                         type="button"
                         disabled={deletingId !== null}
                         onClick={() => {

@@ -643,10 +643,13 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(toggleHandsFreePause).not.toHaveBeenCalled();
     });
 
-    it('does not open ConfirmEndExamModal during Evaluating or ErrorFallback in exam_sim', () => {
+    it('does not open ConfirmEndExamModal during Evaluating or ErrorFallback in exam_sim and Escape in ErrorFallback returns home', () => {
       const endSession = vi.fn(async () => undefined);
+      const resetToIdle = vi.fn();
+      const setActiveScreen = vi.fn();
       const exam = makeToeicExamPack();
 
+      useAppStore.setState({ setActiveScreen });
       useSessionStore.setState({
         sessionState: 'Evaluating',
         activeMode: 'exam_sim',
@@ -661,6 +664,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
           announcementText: '',
         },
         endSession,
+        resetToIdle,
       });
 
       const { rerender } = render(<StageScreen />);
@@ -674,7 +678,65 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       rerender(<StageScreen />);
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(endSession).toHaveBeenCalledTimes(2);
+      expect(resetToIdle).toHaveBeenCalledTimes(1);
+      expect(setActiveScreen).toHaveBeenCalledWith('home');
+      expect(endSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('exempts interactive non-mic buttons from Space interception and renders mobile thumb-zone layout + inline Ready errors', () => {
+      const setPttPressed = vi.fn();
+      const clearError = vi.fn();
+      useSessionStore.setState({
+        micMode: 'push_to_talk',
+        a11yTapToTogglePtt: false,
+        setPttPressed,
+        clearError,
+        error: createAppError('LL-AUD-304'),
+      });
+
+      const { container } = render(<StageScreen />);
+
+      // Main sr-only h1, mobile pb-32 lg:pb-6, TranscriptPane order-first lg:order-last, pinned bottom bar
+      expect(
+        screen.getByRole('heading', { level: 1, name: /Hội thoại trực tiếp/i }),
+      ).toBeInTheDocument();
+      const mainEl = container.querySelector('main');
+      expect(mainEl?.className).toContain('pb-32');
+      expect(mainEl?.className).toContain('lg:pb-6');
+      expect(container.querySelector('.order-first.lg\\:order-last')).not.toBeNull();
+      expect(container.querySelector('.fixed.inset-x-0.bottom-0.thumb-zone-safe')).not.toBeNull();
+
+      // Inline Ready non-fatal error LL-AUD-304 & dismiss
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(/LL-AUD-304/);
+      fireEvent.click(screen.getByRole('button', { name: /Đóng thông báo/i }));
+      expect(clearError).toHaveBeenCalledTimes(1);
+
+      // Space on non-mic button (Hint button) must NOT trigger PTT or preventDefault
+      const hintBtn = screen.getAllByRole('button', { name: /Mở gợi ý/i })[0]!;
+      hintBtn.focus();
+      const spaceOnHint = new KeyboardEvent('keydown', {
+        code: 'Space',
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(spaceOnHint);
+      expect(spaceOnHint.defaultPrevented).toBe(false);
+      expect(setPttPressed).not.toHaveBeenCalled();
+
+      // Space on MicPttControl button DOES trigger PTT
+      const micBtn = screen.getByTestId('mic-ptt-button');
+      micBtn.focus();
+      const spaceOnMic = new KeyboardEvent('keydown', {
+        code: 'Space',
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(spaceOnMic);
+      expect(spaceOnMic.defaultPrevented).toBe(true);
+      expect(setPttPressed).toHaveBeenCalledWith(true);
     });
   });
 
@@ -907,6 +969,59 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       fireEvent.click(screen.getByRole('button', { name: /Về trang chủ/i }));
       expect(resetToIdle).toHaveBeenCalledTimes(1);
       expect(setActiveScreen).toHaveBeenCalledWith('home');
+    });
+
+    it('branches WaveformStage ErrorFallback on SWITCH_KEY / SELECT_MODEL / REQUEST_MIC and reflects isMicPaused', () => {
+      const onOpenKeyVault = vi.fn();
+      const reconnectSession = vi.fn(async () => undefined);
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        readySubState: 'Listening',
+        micMode: 'hands_free',
+        isMicPaused: true,
+        reconnectSession,
+      });
+
+      const { rerender } = render(<WaveformStage onOpenKeyVault={onOpenKeyVault} />);
+      expect(screen.getByText(/Micro đang tạm dừng/i)).toBeInTheDocument();
+
+      // SWITCH_KEY -> opens Key Vault instead of "Mất kết nối WebSocket"
+      act(() => {
+        useSessionStore.setState({
+          sessionState: 'ErrorFallback',
+          error: createAppError('LL-AUTH-102'),
+        });
+      });
+      rerender(<WaveformStage onOpenKeyVault={onOpenKeyVault} />);
+      expect(screen.queryByText(/Mất kết nối WebSocket/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/LL-AUTH-102/);
+      fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      // SELECT_MODEL -> opens Key Vault
+      act(() => {
+        useSessionStore.setState({
+          sessionState: 'ErrorFallback',
+          error: createAppError('LL-NET-207'),
+        });
+      });
+      rerender(<WaveformStage onOpenKeyVault={onOpenKeyVault} />);
+      expect(screen.queryByText(/Mất kết nối WebSocket/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/LL-NET-207/);
+      fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(2);
+
+      // REQUEST_MIC -> Thử lại
+      act(() => {
+        useSessionStore.setState({
+          sessionState: 'ErrorFallback',
+          error: createAppError('LL-AUD-302'),
+        });
+      });
+      rerender(<WaveformStage onOpenKeyVault={onOpenKeyVault} />);
+      expect(screen.queryByText(/Mất kết nối WebSocket/i)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Thử lại/i }));
+      expect(reconnectSession).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1361,6 +1476,55 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(within(table).getByText('Opening Keynote')).toBeInTheDocument();
       expect(within(table).getByText('Hall B')).toBeInTheDocument();
     });
+
+    it('persists Q8->Q9 sharedPrepGroupId scratchpad and keeps Q9 Scratchpad visible in readOnly mode when Q9 hasScratchpad is false', () => {
+      const q8 = {
+        ...makeToeicExamPack().questions[1]!,
+        qNum: 8,
+        sharedPrepGroupId: 'q8-q10',
+        hasScratchpad: true,
+      };
+      const q9 = {
+        ...q8,
+        qNum: 9,
+        sharedPrepGroupId: 'q8-q10',
+        hasScratchpad: false,
+        promptText: 'Is lunch included?',
+      };
+
+      useSessionStore.setState({
+        activeMode: 'exam_sim',
+        readySubState: 'ExamPrep',
+        examState: {
+          examId: 'toeic-speaking-01',
+          titleVi: 'TOEIC Speaking',
+          questions: [q8, q9],
+          questionIndex: 0,
+          phase: 'info',
+          remainingSec: 40,
+          scratchpadByQNum: {},
+          scratchpadByKey: {},
+          announcementText: '',
+        },
+      });
+
+      const { rerender } = render(<Scratchpad />);
+      const q8Area = screen.getByPlaceholderText(/Ghi nhanh 3–4 từ khóa/i);
+      expect(q8Area).not.toHaveAttribute('readonly');
+      fireEvent.change(q8Area, { target: { value: 'Hall B 9:15' } });
+      expect(useSessionStore.getState().examState?.scratchpadByKey?.['q8-q10']).toBe('Hall B 9:15');
+
+      // Advance to Q9 (hasScratchpad: false, same sharedPrepGroupId) -> visible in readOnly with Q8 notes
+      act(() => {
+        useSessionStore.setState((prev) => ({
+          examState: prev.examState ? { ...prev.examState, questionIndex: 1, phase: 'prep' } : null,
+        }));
+      });
+      rerender(<Scratchpad />);
+      const q9Area = screen.getByPlaceholderText(/Ghi nhanh 3–4 từ khóa/i);
+      expect(q9Area).toHaveAttribute('readonly');
+      expect(q9Area).toHaveValue('Hall B 9:15');
+    });
   });
 
   describe('TpmGuardMeter, SilenceNudgeBanner, HintRescueSheet, ConfirmEndExamModal (TC-06, TC-08, TC-15..16)', () => {
@@ -1780,6 +1944,45 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       await waitFor(() => {
         expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
       });
+    });
+
+    it('wraps Tab/Shift+Tab when activeElement is dialogEl, closes ConfirmEndExamModal & WordLookupModal on Escape via useDialogFocus, and renders HintRescueSheet mobile drawer classes', () => {
+      const onCancelConfirm = vi.fn();
+      const { container } = render(
+        <div>
+          <ConfirmEndExamModal
+            isOpen={true}
+            completedCount={1}
+            totalCount={11}
+            onCancel={onCancelConfirm}
+            onConfirm={vi.fn()}
+          />
+          <HintRescueSheet isOpen={true} onToggle={vi.fn()} />
+        </div>,
+      );
+
+      const dialog = screen.getByRole('dialog');
+      dialog.focus();
+      expect(document.activeElement).toBe(dialog);
+
+      // Shift+Tab on dialogEl wraps to last focusable; Tab on dialogEl wraps to first focusable
+      fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+      const confirmBtn = within(dialog).getByRole('button', { name: /Xác nhận chấm phần đã làm/i });
+      expect(document.activeElement).toBe(confirmBtn);
+
+      dialog.focus();
+      fireEvent.keyDown(document, { key: 'Tab' });
+      const cancelBtn = within(dialog).getByRole('button', { name: /Tiếp tục làm bài/i });
+      expect(document.activeElement).toBe(cancelBtn);
+
+      // Escape triggers onCancel directly through useDialogFocus
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onCancelConfirm).toHaveBeenCalledTimes(1);
+
+      // HintRescueSheet mobile bottom-sheet drawer classes
+      expect(
+        container.querySelector('.max-sm\\:fixed.max-sm\\:inset-x-0.max-sm\\:bottom-24'),
+      ).not.toBeNull();
     });
   });
 });

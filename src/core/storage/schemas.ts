@@ -294,6 +294,7 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
   vadSilenceMs: z.union([z.literal(800), z.literal(1200), z.literal(2500)]),
   slowModeRate: z.union([z.literal(0.85), z.literal(1.0)]),
   transcriptLevel: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  theme: z.enum(['system', 'dark', 'light']).optional(),
   voiceByLanguage: safeRecord(z.string()),
   audioQuotaMb: z.number().positive(),
   maxAudioSessions: z.number().int().positive(),

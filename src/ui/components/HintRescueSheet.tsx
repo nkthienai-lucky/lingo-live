@@ -87,7 +87,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
       </div>
 
       {isOpen && (
-        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-30 max-sm:max-h-[55vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
           {staticHints.length === 0 && templates.length === 0 && injectedMistakes.length === 0 && (
             <p className="text-xs text-[var(--text-secondary)]">
               {t('components.hintRescueSheet.emptyHints')}
@@ -99,7 +99,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                 {t('components.hintRescueSheet.staticHintsTab')}
               </h3>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--text-primary)]">
+              <ul className="list-disc space-y-1 ps-5 text-sm text-[var(--text-primary)]">
                 {staticHints.map((hint, idx) => (
                   <li key={`hint-${idx}`}>{hint}</li>
                 ))}
@@ -119,7 +119,7 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
                     className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5"
                   >
                     <p
-                      lang={activeLanguage === 'zh' ? 'zh' : undefined}
+                      lang={activeLanguage}
                       className="text-sm font-medium text-[var(--text-primary)]"
                     >
                       {tpl.pattern}
@@ -153,7 +153,9 @@ export function HintRescueSheet({ isOpen, onToggle }: HintRescueSheetProps) {
                     <p className="font-semibold text-[var(--text-primary)]">
                       {mistake.patternSummary}
                     </p>
-                    <p className="text-[var(--state-success)]">{mistake.correctedUtterance}</p>
+                    <p lang={activeLanguage} className="text-[var(--state-success)]">
+                      {mistake.correctedUtterance}
+                    </p>
                   </li>
                 ))}
               </ul>

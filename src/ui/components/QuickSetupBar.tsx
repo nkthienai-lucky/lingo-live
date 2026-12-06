@@ -1,4 +1,5 @@
 import { AlertTriangle, Headphones, KeyRound, Play, Sparkles } from 'lucide-react';
+import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
 import type { LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
@@ -73,6 +74,16 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     selectedExam !== null &&
     (selectedExam.examType === 'toeic_speaking' || selectedExam.id.startsWith('toeic'));
 
+  const allowedBands = getAllowedBandsForTrack(
+    activeProfile,
+    settings.preferredTrack,
+    isExamTrack ? selectedExam?.examType : undefined,
+  );
+  const isInvalidBandCombo = !allowedBands.includes(settings.preferredBand);
+  const bandOptionsToRender = isInvalidBandCombo
+    ? [settings.preferredBand, ...allowedBands]
+    : allowedBands;
+
   const hasManifestScenariosForAxis = (manifest?.scenarios ?? []).some(
     (entry) => entry.language === activeProfile.code && entry.track === settings.preferredTrack,
   );
@@ -83,8 +94,14 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
     (settings.preferredTrack === 'beginner' ||
       hasLoadedScenariosKey ||
       (manifest !== null && !hasManifestScenariosForAxis));
-  const isInvalidCombo = (isExamTrack && examsForLanguage.length === 0) || hasNoScenariosForNonExam;
-  const canStart = isSecureContext && !isSessionLocked && !isInvalidCombo;
+  const isInvalidCombo =
+    (isExamTrack && examsForLanguage.length === 0) ||
+    hasNoScenariosForNonExam ||
+    isInvalidBandCombo;
+  const hasActiveKey = apiKeys.length > 0;
+  const canStart = isSecureContext && hasActiveKey && !isSessionLocked && !isInvalidCombo;
+  const activeKey = apiKeys.find((item) => item.isActive) ?? apiKeys[0] ?? null;
+  const activeLiveModelLabel = settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
 
@@ -226,8 +243,8 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
             }}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
           >
-            {activeProfile.bandOptions.map((band) => (
-              <option key={band} value={band}>
+            {bandOptionsToRender.map((band) => (
+              <option key={band} value={band} disabled={!allowedBands.includes(band)}>
                 {band}
               </option>
             ))}
@@ -361,7 +378,7 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
                     {mistake.patternSummary}
                   </span>
                   {mistake.correctedUtterance && (
-                    <span className="ml-2 text-xs text-[var(--state-success)]">
+                    <span className="ms-2 text-xs text-[var(--state-success)]">
                       → {mistake.correctedUtterance}
                     </span>
                   )}
@@ -378,10 +395,18 @@ export function QuickSetupBar({ onOpenKeyVault }: QuickSetupBarProps) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <p className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-          <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('components.quickSetupBar.headphoneTip')}</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
+          <p className="flex items-center gap-2">
+            <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('components.quickSetupBar.headphoneTip')}</span>
+          </p>
+          {hasActiveKey && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1">
+              <span>{t('components.quickSetupBar.modelLabel')}:</span>
+              <code className="font-mono text-[var(--text-primary)]">{activeLiveModelLabel}</code>
+            </span>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {!isExamTrack && activeScenario && activeScenario.warmupPhrases.length > 0 && (

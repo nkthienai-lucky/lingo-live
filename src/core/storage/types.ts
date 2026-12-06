@@ -53,6 +53,7 @@ export interface AppSettings {
   vadSilenceMs: 800 | 1200 | 2500;
   slowModeRate: 0.85 | 1.0;
   transcriptLevel: 0 | 1 | 2 | 3;
+  theme?: 'system' | 'dark' | 'light';
   voiceByLanguage: Record<LanguageCode, string>;
   audioQuotaMb: number;
   maxAudioSessions: number;

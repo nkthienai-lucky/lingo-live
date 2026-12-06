@@ -24,6 +24,17 @@ function isEditableElement(el: Element | null): boolean {
   return Boolean(el.closest('[contenteditable="true"], [contenteditable=""]'));
 }
 
+function isInteractiveNonMicElement(el: Element | null): boolean {
+  if (!el) {
+    return false;
+  }
+  const interactive = el.closest('button, a[href], summary, [role="button"], [role="tab"]');
+  if (!interactive) {
+    return false;
+  }
+  return interactive.getAttribute('data-testid') !== 'mic-ptt-button';
+}
+
 function isExamAutoMicMode(): boolean {
   const state = useSessionStore.getState();
   return (
@@ -106,6 +117,9 @@ export function useStageShortcuts({
       }
 
       if (event.code === 'Space' || event.key === ' ') {
+        if (isInteractiveNonMicElement(document.activeElement)) {
+          return;
+        }
         event.preventDefault();
         if (event.repeat) {
           return;
@@ -169,6 +183,10 @@ export function useStageShortcuts({
           event.preventDefault();
         }
         state.setPttPressed(false);
+        return;
+      }
+
+      if (!state.isPttPressed && isInteractiveNonMicElement(document.activeElement)) {
         return;
       }
 

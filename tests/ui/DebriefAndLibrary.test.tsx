@@ -15,6 +15,7 @@ import type {
 } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+import { AppErrorBoundary } from '../../src/ui/components/AppErrorBoundary';
 import { DebriefScoreCard } from '../../src/ui/components/DebriefScoreCard';
 import { MistakeBankPanel } from '../../src/ui/components/MistakeBankPanel';
 import { PhrasebookPanel } from '../../src/ui/components/PhrasebookPanel';
@@ -373,6 +374,33 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(
         screen.getByText(/Quên chia quá khứ đơn với mốc thời gian yesterday/i),
       ).toBeInTheDocument();
+      expect(screen.getByText('Ngữ pháp / Thì')).toBeInTheDocument();
+      expect(screen.queryByText(/Chấm nhanh từ transcript/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/TOEIC Speaking:/i)).not.toBeInTheDocument();
+    });
+
+    it('gates TOEIC Speaking label on examType === toeic_speaking, shows partialSampleWarning badge, and hides 429 banner on text_only_success', () => {
+      const ieltsWithNumericScore = makeIeltsSession({
+        examType: 'ielts_speaking',
+        evaluationMode: 'text_fallback',
+        evaluation: {
+          ...makeIeltsSession().evaluation!,
+          scaledNumericScore: 7,
+          partialSampleWarning: true,
+        },
+      });
+      useSessionStore.setState({
+        sessionState: 'Debrief',
+        emptySession: false,
+        activeSessionRecord: ieltsWithNumericScore,
+        turns: ieltsWithNumericScore.turns,
+        evaluationNotice: 'text_only_success',
+      });
+
+      render(<DebriefScoreCard />);
+      expect(screen.queryByText(/TOEIC Speaking:/i)).not.toBeInTheDocument();
+      expect(screen.getByText('Ước lượng theo Part — mẫu nhỏ')).toBeInTheDocument();
+      expect(screen.queryByText(/Chấm nhanh từ transcript/i)).not.toBeInTheDocument();
     });
 
     it('renders TOEIC 0-200 score, 5 tasks, and dash speed metric when < 6s (TC-18)', () => {
@@ -583,7 +611,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
     });
 
-    it('DebriefScreen navigation buttons call resetToIdle() and navigate cleanly', () => {
+    it('DebriefScreen navigation buttons call resetToIdle() and navigate cleanly, and disable during Evaluating', () => {
       const resetSpy = vi.fn();
       const setScreenSpy = vi.fn();
       useAppStore.setState({ setActiveScreen: setScreenSpy });
@@ -593,7 +621,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         resetToIdle: resetSpy,
       });
 
-      render(<DebriefScreen />);
+      const { rerender } = render(<DebriefScreen />);
 
       fireEvent.click(screen.getByRole('button', { name: /Về trang chủ/i }));
       expect(resetSpy).toHaveBeenCalledTimes(1);
@@ -606,6 +634,14 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: /Mở Sổ lỗi sai/i }));
       expect(resetSpy).toHaveBeenCalledTimes(3);
       expect(setScreenSpy).toHaveBeenCalledWith('library');
+
+      act(() => {
+        useSessionStore.setState({ sessionState: 'Evaluating', evaluatingOrigin: 'debrief' });
+      });
+      rerender(<DebriefScreen />);
+      expect(screen.getByRole('button', { name: /Về trang chủ/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Luyện buổi mới/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Mở Sổ lỗi sai/i })).toBeDisabled();
     });
   });
 
@@ -784,7 +820,22 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       render(<LibraryScreen />);
 
       const tablist = screen.getByRole('tablist');
-      expect(within(tablist).getAllByRole('tab')).toHaveLength(4);
+      const tabs = within(tablist).getAllByRole('tab');
+      expect(tabs).toHaveLength(4);
+      expect(tabs[0]).toHaveAttribute('tabindex', '0');
+      expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+
+      // WAI-ARIA ArrowRight / ArrowLeft / End / Home roving tabIndex
+      tabs[0]!.focus();
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(tabs[1]);
+      expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+      fireEvent.keyDown(tabs[1]!, { key: 'End' });
+      expect(document.activeElement).toBe(tabs[3]);
+      fireEvent.keyDown(tabs[3]!, { key: 'Home' });
+      expect(document.activeElement).toBe(tabs[0]);
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(tabs[3]);
 
       fireEvent.click(screen.getByRole('tab', { name: /Sổ tay cụm câu/i }));
       expect(screen.getByText('wrapped up ahead of schedule')).toBeInTheDocument();
@@ -1047,6 +1098,12 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       await waitFor(() => {
         expect(adapters.localDb.open).toHaveBeenCalledTimes(1);
       });
+      // System theme omits data-theme attribute so prefers-color-scheme media query applies
+      expect(document.documentElement.dataset.theme).toBeUndefined();
+
+      act(() => {
+        useAppStore.getState().setTheme('dark');
+      });
       expect(document.documentElement.dataset.theme).toBe('dark');
 
       // Trigger BR-31 PWA update ready in Idle -> banner visible
@@ -1083,8 +1140,18 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: /Đóng thông báo lỗi/i }));
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
+      // From Debrief, Evaluating with evaluatingOrigin === 'debrief' MUST stay on 'debrief'
       act(() => {
-        useSessionStore.setState({ sessionState: 'Ready' });
+        useAppStore.getState().setActiveScreen('debrief');
+        useSessionStore.setState({
+          sessionState: 'Evaluating',
+          evaluatingOrigin: 'debrief',
+        });
+      });
+      expect(useAppStore.getState().activeScreen).toBe('debrief');
+
+      act(() => {
+        useSessionStore.setState({ sessionState: 'Ready', evaluatingOrigin: null });
       });
       await waitFor(() => {
         expect(useAppStore.getState().activeScreen).toBe('stage');
@@ -1162,6 +1229,25 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
       expect(useSessionStore.getState().sessionState).toBe('Idle');
       expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
+    });
+
+    it('renders AppErrorBoundary reload CTA when a child screen throws', () => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const onReload = vi.fn();
+      function Boom(): never {
+        throw new Error('Lazy chunk failed');
+      }
+
+      render(
+        <AppErrorBoundary onReload={onReload}>
+          <Boom />
+        </AppErrorBoundary>,
+      );
+
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Tải lại ứng dụng/i }));
+      expect(onReload).toHaveBeenCalledTimes(1);
+      consoleErrorSpy.mockRestore();
     });
   });
 });

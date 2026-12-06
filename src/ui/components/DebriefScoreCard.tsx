@@ -17,6 +17,7 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
+import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
 
 interface DebriefTurnPlaybackItemProps {
   sessionId: string;
@@ -96,7 +97,7 @@ function DebriefTurnPlaybackItem({
         </span>
       </div>
 
-      <p lang={language === 'zh' ? 'zh' : undefined} className="text-sm text-[var(--text-primary)]">
+      <p lang={language} className="text-sm text-[var(--text-primary)]">
         {turn.text || '—'}
       </p>
 
@@ -127,6 +128,7 @@ export function DebriefScoreCard() {
   const sessionState = useSessionStore((s) => s.sessionState);
   const emptySession = useSessionStore((s) => s.emptySession);
   const activeSessionRecord = useSessionStore((s) => s.activeSessionRecord);
+  const evaluationNotice = useSessionStore((s) => s.evaluationNotice);
   const turns = useSessionStore((s) => s.turns);
   const turnAudioBlobsById = useSessionStore((s) => s.turnAudioBlobsById);
   const pendingTurnClips = useSessionStore((s) => s.pendingTurnClips);
@@ -198,10 +200,15 @@ export function DebriefScoreCard() {
 
   const speedDisplay =
     session.speedMetric === null ? '—' : `${session.speedMetric} ${session.speedUnit}`;
+  const showTextFallbackBanner =
+    evaluationNotice === 'text_fallback' ||
+    (evaluationNotice === null &&
+      session.evaluationMode === 'text_fallback' &&
+      session.turns.some((turn) => turn.hasAudioClip));
 
   return (
     <div className="flex flex-col gap-5">
-      {session.evaluationMode === 'text_fallback' && (
+      {showTextFallbackBanner && (
         <aside
           role="status"
           aria-live="polite"
@@ -254,7 +261,7 @@ export function DebriefScoreCard() {
             <h2 className="text-xl font-bold text-[var(--text-primary)]">{session.topicTitle}</h2>
           </div>
 
-          <div className="flex flex-col items-end gap-1 text-right">
+          <div className="flex flex-col items-end gap-1 text-end">
             <span className="text-xs text-[var(--text-secondary)]">
               {t('components.debriefScoreCard.overallBand')}
             </span>
@@ -264,11 +271,17 @@ export function DebriefScoreCard() {
                 {evaluation?.overallBand ?? session.targetBand}
               </span>
             </div>
-            {typeof evaluation?.scaledNumericScore === 'number' && (
-              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                {t('components.debriefScoreCard.toeicScoreLabel', {
-                  score: evaluation.scaledNumericScore,
-                })}
+            {session.examType === 'toeic_speaking' &&
+              typeof evaluation?.scaledNumericScore === 'number' && (
+                <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                  {t('components.debriefScoreCard.toeicScoreLabel', {
+                    score: evaluation.scaledNumericScore,
+                  })}
+                </span>
+              )}
+            {evaluation?.partialSampleWarning === true && (
+              <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+                {t('components.debriefScoreCard.partialSampleBadge')}
               </span>
             )}
             {evaluation?.cefrEquivalent && (
@@ -419,10 +432,7 @@ export function DebriefScoreCard() {
                   <span className="text-xs font-medium text-[var(--text-secondary)]">
                     {t('components.debriefScoreCard.userSaidLabel')}
                   </span>
-                  <p
-                    lang={session.language === 'zh' ? 'zh' : undefined}
-                    className="text-[var(--text-primary)]"
-                  >
+                  <p lang={session.language} className="text-[var(--text-primary)]">
                     {item.userSaid}
                   </p>
                 </div>
@@ -438,10 +448,7 @@ export function DebriefScoreCard() {
                         band: session.targetBand,
                       })}
                     </span>
-                    <p
-                      lang={session.language === 'zh' ? 'zh' : undefined}
-                      className="text-[var(--text-primary)]"
-                    >
+                    <p lang={session.language} className="text-[var(--text-primary)]">
                       {item.naturalTargetBand}
                     </p>
                   </div>
@@ -456,10 +463,7 @@ export function DebriefScoreCard() {
                     <span className="text-xs font-medium text-[var(--state-success)]">
                       {t('components.debriefScoreCard.plusOneBandLabel')}
                     </span>
-                    <p
-                      lang={session.language === 'zh' ? 'zh' : undefined}
-                      className="font-medium text-[var(--text-primary)]"
-                    >
+                    <p lang={session.language} className="font-medium text-[var(--text-primary)]">
                       {item.plusOneBand}
                     </p>
                   </div>
@@ -501,13 +505,13 @@ export function DebriefScoreCard() {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-[var(--bg-canvas)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
-                      {mistake.category}
+                      {getMistakeCategoryLabel(mistake.category)}
                     </span>
                     <span className="font-medium text-[var(--text-primary)]">
                       {mistake.patternSummary}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
+                  <p lang={session.language} className="text-xs text-[var(--text-secondary)]">
                     <span className="text-[var(--state-recording)]">{mistake.userUtterance}</span>
                     {' → '}
                     <span className="text-[var(--state-success)]">

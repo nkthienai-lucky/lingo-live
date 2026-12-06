@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import { GeminiRestClient, type DiscoveredModels } from '../core/gemini/RestClient';
-import { LanguageRegistry } from '../core/languages/LanguageRegistry';
+import { getAllowedBandsForTrack, LanguageRegistry } from '../core/languages/LanguageRegistry';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
 import {
   buildBackupPayload,
@@ -30,7 +30,7 @@ import type {
 } from '../core/storage/types';
 
 export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
-export type AppTheme = 'dark' | 'light';
+export type AppTheme = 'system' | 'dark' | 'light';
 export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim';
 
 export interface BootstrapOptions {
@@ -162,6 +162,7 @@ function createDefaultSettings(): AppSettings {
     vadSilenceMs: 1200,
     slowModeRate: 1.0,
     transcriptLevel: 2,
+    theme: 'system',
     voiceByLanguage: {},
     audioQuotaMb: 50,
     maxAudioSessions: 15,
@@ -216,21 +217,39 @@ function clampLanguageAxis(
   candidateLanguage: LanguageCode,
   candidateTrack: TrackId,
   candidateBand: string,
+  manifest: PackManifest | null = null,
+  examId?: string,
 ): { language: LanguageCode; track: TrackId; band: string } {
   const profile = registry.getProfile(candidateLanguage) ?? registry.requireProfile('en');
   const language = profile.code;
 
-  const trackAllowed = candidateTrack === 'byo' || profile.availableTracks.includes(candidateTrack);
-  const track = trackAllowed ? candidateTrack : profile.availableTracks[0];
+  const hasExamsForLang =
+    manifest === null || manifest.exams.some((exam) => exam.language === language);
+  const trackAllowed =
+    (candidateTrack === 'byo' || profile.availableTracks.includes(candidateTrack)) &&
+    (candidateTrack !== 'exam' || hasExamsForLang);
+  const track = trackAllowed
+    ? candidateTrack
+    : (profile.availableTracks.find((tr) => tr !== 'exam' || hasExamsForLang) ??
+      profile.availableTracks[0]);
+
+  const matchingExam =
+    track === 'exam' && manifest
+      ? (manifest.exams.find((e) => e.language === language && e.id === examId) ??
+        manifest.exams.find((e) => e.language === language))
+      : undefined;
+  const allowedBands = getAllowedBandsForTrack(profile, track, matchingExam?.examType);
 
   let band = candidateBand;
-  if (!profile.bandOptions.includes(band)) {
-    if (profile.bandOptions.includes('B1')) {
+  if (!allowedBands.includes(band)) {
+    if (track === 'exam' && allowedBands.includes('TOEIC 140+')) {
+      band = 'TOEIC 140+';
+    } else if (allowedBands.includes('B1')) {
       band = 'B1';
-    } else if (profile.bandOptions.includes('HSK 3')) {
+    } else if (allowedBands.includes('HSK 3')) {
       band = 'HSK 3';
     } else {
-      band = profile.bandOptions[0];
+      band = allowedBands[0];
     }
   }
 
@@ -393,7 +412,7 @@ function buildInitialDataState() {
     dbMode: 'normal' as const,
     isSecureContext: detectIsSecureContext(),
     activeScreen: 'home' as AppScreen,
-    theme: 'dark' as AppTheme,
+    theme: 'system' as AppTheme,
     appVersion: detectDefaultAppVersion(),
 
     settings: createDefaultSettings(),
@@ -448,11 +467,27 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
 
     const snapshot = await loadDomainSnapshot(adapters);
+    let manifest = get().manifest;
+    let scenariosByKey = get().scenariosByKey;
+    let examPacksById = get().examPacksById;
+    let selectedScenarioId = get().selectedScenarioId;
+    let selectedExamId = get().selectedExamId;
+    let lastAppError: LingoAppError | null =
+      mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
+
+    try {
+      manifest = await packLoader.loadManifest();
+    } catch (err) {
+      lastAppError = toAppError(err, 'LL-CNT-701');
+    }
+
     const clamped = clampLanguageAxis(
       languageRegistry,
       snapshot.settings.preferredLanguage,
       snapshot.settings.preferredTrack,
       snapshot.settings.preferredBand,
+      manifest,
+      selectedExamId,
     );
 
     const normalizedSettings: AppSettings = {
@@ -464,33 +499,26 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
     const nextMode = resolvePracticeMode(clamped.track, get().selectedMode);
 
-    let manifest = get().manifest;
-    let scenariosByKey = get().scenariosByKey;
-    let examPacksById = get().examPacksById;
-    let selectedScenarioId = get().selectedScenarioId;
-    let selectedExamId = get().selectedExamId;
-    let lastAppError: LingoAppError | null =
-      mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
-
-    try {
-      manifest = await packLoader.loadManifest();
-      const loaded = await loadPacksForAxis({
-        manifest,
-        packLoader,
-        scenariosByKey,
-        examPacksById,
-        customScenarios: snapshot.customScenarios,
-        language: clamped.language,
-        track: clamped.track,
-        requestedScenarioId: selectedScenarioId,
-        requestedExamId: selectedExamId,
-      });
-      scenariosByKey = loaded.scenariosByKey;
-      examPacksById = loaded.examPacksById;
-      selectedScenarioId = loaded.selectedScenarioId;
-      selectedExamId = loaded.selectedExamId;
-    } catch (err) {
-      lastAppError = toAppError(err, 'LL-CNT-701');
+    if (manifest) {
+      try {
+        const loaded = await loadPacksForAxis({
+          manifest,
+          packLoader,
+          scenariosByKey,
+          examPacksById,
+          customScenarios: snapshot.customScenarios,
+          language: clamped.language,
+          track: clamped.track,
+          requestedScenarioId: selectedScenarioId,
+          requestedExamId: selectedExamId,
+        });
+        scenariosByKey = loaded.scenariosByKey;
+        examPacksById = loaded.examPacksById;
+        selectedScenarioId = loaded.selectedScenarioId;
+        selectedExamId = loaded.selectedExamId;
+      } catch (err) {
+        lastAppError = toAppError(err, 'LL-CNT-701');
+      }
     }
 
     set({
@@ -503,6 +531,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       restClient,
       languageRegistry,
       ...snapshot,
+      theme: normalizedSettings.theme ?? 'system',
       settings: normalizedSettings,
       selectedMode: nextMode,
       manifest,
@@ -519,7 +548,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   setTheme(theme) {
-    set({ theme });
+    set((state) => ({
+      theme,
+      settings: { ...state.settings, theme },
+    }));
+    void get()
+      .updateSettings({ theme })
+      .catch(() => undefined);
   },
 
   clearLastError() {
@@ -576,22 +611,15 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         throw appErr;
       }
     }
-    set({ settings: next });
+    set((state) => ({
+      settings: next,
+      theme: next.theme ?? state.theme,
+    }));
   },
 
   async selectSetupAxis(patch) {
     const requestSeq = ++axisSelectionSeq;
     const state = get();
-    const clamped = clampLanguageAxis(
-      state.languageRegistry,
-      patch.language ?? state.settings.preferredLanguage,
-      patch.track ?? state.settings.preferredTrack,
-      patch.band ?? state.settings.preferredBand,
-    );
-
-    const nextMode = resolvePracticeMode(clamped.track, patch.mode ?? state.selectedMode);
-    const nextExamPartFilter = patch.examPartFilter ?? state.examPartFilter;
-
     let manifest = state.manifest;
     try {
       if (!manifest) {
@@ -600,6 +628,22 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           return;
         }
       }
+      const latestForClamp = get();
+      const clamped = clampLanguageAxis(
+        latestForClamp.languageRegistry,
+        patch.language ?? latestForClamp.settings.preferredLanguage,
+        patch.track ?? latestForClamp.settings.preferredTrack,
+        patch.band ?? latestForClamp.settings.preferredBand,
+        manifest,
+        patch.examId ?? latestForClamp.selectedExamId,
+      );
+
+      const nextMode = resolvePracticeMode(
+        clamped.track,
+        patch.mode ?? latestForClamp.selectedMode,
+      );
+      const nextExamPartFilter = patch.examPartFilter ?? latestForClamp.examPartFilter;
+
       const latestBeforeLoad = get();
       const loaded = await loadPacksForAxis({
         manifest,
@@ -907,7 +951,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       const snapshot = await loadDomainSnapshot(adapters);
-      set({ ...snapshot, lastAppError: null });
+      set({
+        ...snapshot,
+        theme: snapshot.settings.theme ?? get().theme,
+        lastAppError: null,
+      });
     } catch (err) {
       const appErr = toAppError(err, 'LL-DB-605');
       if (writesAttempted) {
@@ -998,6 +1046,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const snapshot = await loadDomainSnapshot(adapters);
       set({
         ...snapshot,
+        theme: snapshot.settings.theme ?? get().theme,
         syncLastResult: result,
         lastAppError: null,
       });

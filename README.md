@@ -58,4 +58,4 @@
 
 ---
 
-> **Trạng thái hiện tại**: **Phase 1 (M1) — Web/PWA + D1 Sync Gate Review** (đã hoàn thành triển khai đầy đủ Web/PWA, Cloudflare Pages Functions + D1 Cloud Sync, kiểm thử tự động Vitest + Playwright E2E và cổng bundle `< 180 KiB` gzip-9).
+> **Trạng thái hiện tại**: **Phase 1 (M1) — `COMPLETED`** (`v0.2.0-m1`, live tại [https://lingo-live-ea1.pages.dev](https://lingo-live-ea1.pages.dev); Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180 KiB` + Lighthouse `>= 0.90` PASS). **Phase 2 (M2) — `IN_PROGRESS`** (`SPEC-P2-M2 = APPROVED`).

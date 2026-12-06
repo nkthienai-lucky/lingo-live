@@ -1,27 +1,13 @@
 import { CheckCircle2, Flame, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { MistakeCategory } from '../../core/storage/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
+import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
 
 type LanguageFilter = 'all' | 'en' | 'zh';
 type StatusFilter = 'all' | 'open' | 'resolved';
-
-const CATEGORY_LABEL_KEYS: Record<
-  MistakeCategory,
-  `components.mistakeBankPanel.categories.${MistakeCategory}`
-> = {
-  ending_sound: 'components.mistakeBankPanel.categories.ending_sound',
-  tone: 'components.mistakeBankPanel.categories.tone',
-  pitch_mora: 'components.mistakeBankPanel.categories.pitch_mora',
-  particle: 'components.mistakeBankPanel.categories.particle',
-  honorifics: 'components.mistakeBankPanel.categories.honorifics',
-  grammar_tense: 'components.mistakeBankPanel.categories.grammar_tense',
-  word_choice: 'components.mistakeBankPanel.categories.word_choice',
-  fluency_filler: 'components.mistakeBankPanel.categories.fluency_filler',
-};
 
 /**
  * Mistake Bank management panel (`SPEC-UX-01` §4).
@@ -38,6 +24,13 @@ export function MistakeBankPanel() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (confirmDeleteId) {
+      confirmCancelBtnRef.current?.focus();
+    }
+  }, [confirmDeleteId]);
 
   const activeMistakes = useMemo(() => mistakes.filter((m) => m.deletedAt == null), [mistakes]);
 
@@ -159,8 +152,7 @@ export function MistakeBankPanel() {
       ) : (
         <ul className="flex flex-col gap-3">
           {filteredMistakes.map((mistake) => {
-            const categoryKey = CATEGORY_LABEL_KEYS[mistake.category];
-            const categoryLabel = categoryKey ? t(categoryKey) : mistake.category;
+            const categoryLabel = getMistakeCategoryLabel(mistake.category);
             const isConfirming = confirmDeleteId === mistake.id;
             const isResolved = mistake.status === 'resolved';
 
@@ -222,10 +214,7 @@ export function MistakeBankPanel() {
                   {mistake.patternSummary}
                 </h3>
 
-                <p
-                  lang={mistake.language === 'zh' ? 'zh' : undefined}
-                  className="text-sm text-[var(--text-secondary)]"
-                >
+                <p lang={mistake.language} className="text-sm text-[var(--text-secondary)]">
                   <span className="text-[var(--state-recording)]">{mistake.userUtterance}</span>
                   {' → '}
                   <span className="font-medium text-[var(--state-success)]">
@@ -246,6 +235,7 @@ export function MistakeBankPanel() {
                     </span>
                     <div className="flex items-center gap-2">
                       <button
+                        ref={confirmCancelBtnRef}
                         type="button"
                         disabled={deletingId !== null}
                         onClick={() => {
@@ -256,6 +246,7 @@ export function MistakeBankPanel() {
                         {t('components.mistakeBankPanel.confirmDeleteBtn')}
                       </button>
                       <button
+                        ref={confirmCancelBtnRef}
                         type="button"
                         disabled={deletingId !== null}
                         onClick={() => {

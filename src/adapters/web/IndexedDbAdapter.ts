@@ -144,6 +144,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   vadSilenceMs: 1200,
   slowModeRate: 1.0,
   transcriptLevel: 2,
+  theme: 'system',
   voiceByLanguage: {},
   audioQuotaMb: 50,
   maxAudioSessions: 15,

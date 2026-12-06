@@ -1,10 +1,15 @@
 import { Lock, StickyNote } from 'lucide-react';
 import { t } from '../../locales';
-import { useSessionStore } from '../../state/sessionStore';
+import {
+  getExamScratchpadKey,
+  readExamScratchpad,
+  useSessionStore,
+} from '../../state/sessionStore';
 
 /**
  * Exam Sim preparation scratchpad (`SPEC-UX-01` §4, `TC-27`).
- * Editable during `reading` / `info` / `prep` phases and automatically `readOnly` during `speak`.
+ * Editable during `reading` / `info` / `prep` phases on questions with `hasScratchpad`,
+ * and automatically `readOnly` during `speak` or follow-up shared-prep questions (e.g., Q9–Q10).
  */
 export function Scratchpad() {
   const activeMode = useSessionStore((s) => s.activeMode);
@@ -16,16 +21,28 @@ export function Scratchpad() {
   }
 
   const currentQuestion = examState.questions[examState.questionIndex];
-  if (!currentQuestion || !currentQuestion.hasScratchpad) {
+  if (!currentQuestion) {
     return null;
   }
 
-  const isReadOnly = examState.phase === 'speak';
-  const value = examState.scratchpadByQNum[currentQuestion.qNum] ?? '';
+  const groupHasScratchpad =
+    Boolean(currentQuestion.sharedPrepGroupId) &&
+    examState.questions.some(
+      (q) => q.sharedPrepGroupId === currentQuestion.sharedPrepGroupId && q.hasScratchpad,
+    );
+
+  if (!currentQuestion.hasScratchpad && !groupHasScratchpad) {
+    return null;
+  }
+
+  const isReadOnly = examState.phase === 'speak' || !currentQuestion.hasScratchpad;
+  const scratchpadKey = getExamScratchpadKey(currentQuestion);
+  const value = readExamScratchpad(examState, currentQuestion);
 
   return (
     <section
       aria-label={t('components.scratchpad.title')}
+      data-scratchpad-key={scratchpadKey}
       className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
     >
       <div className="flex items-center justify-between gap-2">
@@ -51,9 +68,13 @@ export function Scratchpad() {
         readOnly={isReadOnly}
         value={value}
         placeholder={t('components.scratchpad.placeholder')}
-        onChange={(e) => updateExamScratchpad(currentQuestion.qNum, e.target.value)}
+        onChange={(e) => {
+          if (!isReadOnly) {
+            updateExamScratchpad(currentQuestion.qNum, e.target.value);
+          }
+        }}
         className={`w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
-          isReadOnly ? 'cursor-not-allowed opacity-75' : ''
+          isReadOnly ? 'cursor-not-allowed' : ''
         }`}
       />
 
