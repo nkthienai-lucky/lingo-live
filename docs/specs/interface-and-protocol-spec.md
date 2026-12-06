@@ -61,8 +61,8 @@ Client phải chờ server trả về `setupComplete` (trạng thái `SetupPendi
 }
 ```
 - **Quy tắc `sessionResumption`**: Khi khởi tạo phiên mới, gửi `{}` (hoặc omit `handle`). Chỉ gửi `{ "handle": "<savedHandle>" }` khi thực sự đang nối lại từ handle hợp lệ.
-- **Quy tắc `proactivity`**: Không gửi `proactivity: { proactiveAudio: false }` (API từ chối lỗi trên `gemini-3.8-live`).
-- **Chế độ `Live Interpret` (`M3`)**: Thêm `translationConfig: { "targetLanguageCode": "<bcp47>", "echoTargetLanguage": true }` vào `generationConfig` và **không** gọi `sendClientContent` trong phiên dịch.
+- **Quy tắc `proactivity`**: Không gửi `proactivity: { proactiveAudio: false }` (API từ chối lỗi trên `gemini-3.8-live` / Live series).
+- **Chế độ `Live Interpret` (`M3`, `FR-17`)**: Dùng `translateModelId` (`gemini-4-live-translate` primary, fallback `gemini-3.5-live-translate-preview`), thêm `translationConfig: { "targetLanguageCode": "<bcp47>", "echoTargetLanguage": true }` (`'to_target'` dùng `profile.bcp47` ↔ `'to_vi'` dùng `'vi-VN'`), **omit `inputAudioTranscription.languageCodes`** để ASR nhận song ngữ, cấu hình `contextWindowCompression` dưới `15K` (`triggerTokens: '14000'`, `slidingWindow.targetTokens: '10000'`), dùng `resetTransportCleanly()` (WS mới **không** gửi `sessionResumption.handle` và không tính vào `MAX_RECONNECT_ATTEMPTS`) khi đổi chiều hoặc auto-rollover `< 18.5K` (`>= 18_200`), và **không** gọi `sendClientContent`.
 
 #### (b) `realtimeInput` — Gửi Audio 16kHz & Điều khiển VAD / PTT
 - **Gửi khung âm thanh (mỗi 100ms = 3,200 bytes PCM 16kHz Int16 LE)**:
@@ -113,9 +113,9 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
 
 ### 2.1. Khám phá Model (`GET /v1beta/models`)
 - **URL**: `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000` (duyệt tiếp `nextPageToken` nếu còn), **Timeout**: `8,000ms`.
-- **Quy tắc lọc**:
-  - `bidiGenerateContent` ∈ `supportedGenerationMethods` → **Live / Translate Models**.
-  - `generateContent` ∈ `supportedGenerationMethods` kết hợp ưu tiên họ `gemini-*-flash` / `gemini-*-pro` (có hỗ trợ audio input) → **Evaluator / Helper Models**.
+- **Quy tắc lọc & ưu tiên Gemini 4 Primary + Older Fallback**:
+  - `bidiGenerateContent` ∈ `supportedGenerationMethods` → **Live Models** (ưu tiên `gemini-4-live` / `gemini-4*` rồi fallback `3.8 > 3.5 > 2.5`) và **Translate Models** (`/translate/i`, ưu tiên `gemini-4-live-translate` rồi fallback `3.5`).
+  - `generateContent` ∈ `supportedGenerationMethods` (loại `^genie-|-embedding\b|-decision\b`, hạ hạng `gemini-4-argon` đã deprecated) → **Evaluator / Helper Models** (ưu tiên `gemini-4-hydrogen` / `gemini-4-*` rồi fallback `gemini-3.6-flash` → `gemini-3.5-flash` → `gemini-2.5-flash`, kết hợp runtime fallback khi `404`/`429`/`503`).
 
 ### 2.2. Đánh giá Đa phương thức & Helper (`POST /v1beta/models/{evaluatorModelId}:generateContent`)
 - **URL**: `https://generativelanguage.googleapis.com/v1beta/models/{evaluatorModelId}:generateContent`, **Timeout**: `30,000ms`.
@@ -125,7 +125,7 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
   - `generationConfig.responseMimeType`: `"application/json"` + `responseSchema` chuẩn theo `DOC-05`.
 
 ### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — `functions/api/sync.ts` + `wrangler.toml` + `migrations/`)
-- **URL**: `POST /api/sync` (cùng origin `/api/sync` trên Web khớp `connect-src 'self'` CSP; hoặc `AppSettings.syncEndpointUrl` trên Capacitor/Tauri với `CORS` allowlist `capacitor://localhost`, `https://localhost`, `tauri://localhost` + `OPTIONS` preflight khi bật `ALLOWED_NATIVE_ORIGINS`), **Timeout**: `10,000ms`. Hàm xử lý thuần `handleSyncRequest(request, env)` được export để Vitest kiểm thử trực tiếp với mock D1.
+- **URL**: `POST /api/sync` (cùng origin `/api/sync` trên Web khớp `connect-src 'self'` CSP; hoặc `AppSettings.syncEndpointUrl` trên Capacitor/Tauri với `DEFAULT_NATIVE_ORIGINS` = `capacitor://localhost`, `https://localhost`, `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost` được bật **mặc định** cùng `OPTIONS` preflight, trừ khi `ALLOWED_NATIVE_ORIGINS` đặt `'false'`/`'0'`), **Timeout**: `10,000ms`. Hàm xử lý thuần `handleSyncRequest(request, env)` được export để Vitest kiểm thử trực tiếp với mock D1.
 - **Headers**: `Authorization: Bearer <SYNC_TOKEN>`, `Content-Type: application/json`.
 - **Giới hạn Payload & Chống Lạm dụng**: Max HTTP body **`1_048_576` bytes (`413`)**, tối đa **`100` `upserts`/request**, mỗi `payloadJson <= 262_144` bytes (`400`), pull `limit <= 200` bản ghi/lần qua composite cursor `(serverUpdatedAt, entityType, entityId)`.
 - **Request Body (`SyncDeltaRequest`)**: `{ cursor: string | null, limit?: number, upserts: SyncEntityEnvelope[] }` (xem schema `DOC-05`).
@@ -160,9 +160,10 @@ export interface SecureKeyStorageAdapter {
   deleteKey(id: string): Promise<void>;
   exportRawKeys(): Promise<Array<ApiKeyProfile & { rawApiKey: string }>>; // Dùng khi Backup/Sync có Passphrase E2EE
   importRawKeys(items: Array<ApiKeyProfile & { rawApiKey: string }>): Promise<void>;
-  saveLocalSecret(slot: 'sync_token', plaintext: string): Promise<void>; // Lưu vào `vaultMeta` (Web) / Keychain-Keystore (M3)
+  saveLocalSecret(slot: 'sync_token', plaintext: string): Promise<void>; // Lưu vào `vaultMeta` (Web) / Keychain-Keystore-Keyring (M3)
   getLocalSecret(slot: 'sync_token'): Promise<string | null>;
   deleteLocalSecret(slot: 'sync_token'): Promise<void>;
+  getVaultRevision?(): Promise<number>; // Theo dõi thay đổi kho key cho E2EE D1 Sync
 }
 
 export interface LocalDbAdapter {
@@ -181,27 +182,46 @@ export interface LocalDbAdapter {
   saveCustomScenario(record: CustomScenarioRecord): Promise<void>;
   getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]>;
   applySyncBatch(envelopes: SyncEntityEnvelope[]): Promise<{ appliedCount: number; lwwConflicts: number }>;
+  importBackupSnapshot?(snapshot: {
+    settings: AppSettings;
+    sessions: SessionRecord[];
+    mistakes: MistakeEntry[];
+    phrasebook: PhrasebookEntry[];
+    customScenarios: CustomScenarioRecord[];
+  }): Promise<void>;
 }
 
 export interface CloudSyncAdapter {
-  syncDelta(options?: { passphrase?: string }): Promise<{ pushed: number; pulled: number; lwwConflicts: number }>;
+  syncDelta(options?: { passphrase?: string }): Promise<{
+    pushed: number;
+    pulled: number;
+    lwwConflicts: number;
+    vaultPendingPassphrase?: boolean;
+  }>;
   testConnection(): Promise<{ ok: boolean; serverTime?: number }>;
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
 }
 ```
-*(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` và chỉ giữ metadata + `filePath` trong `@capacitor-community/sqlite`.)*
+*(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` với tên file sanitize từ `${sessionId}:${turnId}` và giữ metadata + `filePath` trong `@capacitor-community/sqlite`, xóa vật lý file `.wav` khi `enforceAudioFifo()`.)*
 
-### 4.2. `LingoAudioPlugin` (Capacitor Swift / Kotlin — Đồng bộ 100% với `AudioEngineAdapter`)
+### 4.2. `LingoAudioPlugin` & `AudioEngineAdapter` (`M2+M3` Parity)
+`NativeCapacitorAudioEngine` triển khai đầy đủ `AudioEngineAdapter` (bao gồm các phương thức phát M2 **`playStaticAudioUrl`**, **`playWavBytes`**, **`playPcm24kChunks`** và callback **`onPlaybackDrained`**, **`onRouteChange`**, **`onInterruption`**, **`onError`**) kèm JS shadow state (`cachedSampleRate`, `micGateOpen`, `playbackRate`, `playing`, `playbackGeneration`) để đồng bộ tức thì với bridge `LingoAudioPlugin`:
 ```typescript
 export interface LingoAudioPlugin {
-  requestAudioPermissions(): Promise<{ micGranted: boolean; bluetoothGranted: boolean }>; // Android 12+ xin thêm BLUETOOTH_CONNECT
+  requestAudioPermissions(): Promise<{ micGranted: boolean; bluetoothGranted: boolean }>; // Android 12+ xin thêm BLUETOOTH_CONNECT; từ chối BT vẫn cho fallback mic máy
   configureSession(options: { mode: 'voice_chat' }): Promise<void>;
   getSampleRate(): Promise<{ sampleRate: number }>;
   setPlaybackRate(options: { rate: 0.85 | 1.0 }): Promise<void>;
   startCapture(options: { sampleRate: 16000; chunkMs: 100; enableAec: boolean }): Promise<void>;
-  stopCapture(): Promise<void>;
+  stopCapture(): Promise<void>; // Khôi phục AudioManager.MODE_NORMAL & dừng SCO trên Android
   setMicGate(options: { open: boolean }): Promise<void>;
-  enqueuePlaybackPcm24k(options: { base64Pcm: string }): Promise<void>; // Kèm >= 40ms jitter pre-roll
+  enqueuePlaybackPcm(options: {
+    base64Pcm: string;
+    sampleRate?: 16000 | 24000;
+    rate?: 0.85 | 1.0;
+    generation: number;
+  }): Promise<void>; // Dùng cho cả stream 24kHz & WAV 16kHz kèm >= 40ms jitter pre-roll
+  playAudioAsset(options: { url: string; rate?: 0.85 | 1.0; generation: number }): Promise<void>; // HSKK /packs/audio/*.m4a trong cùng native session
   flushPlayback(): Promise<void>;
   dispose(): Promise<void>;
 
@@ -211,8 +231,8 @@ export interface LingoAudioPlugin {
   ): Promise<PluginListenerHandle>;
 
   addListener(
-    eventName: 'onPlaybackStateChanged',
-    cb: (data: { isPlaying: boolean }) => void
+    eventName: 'onPlaybackDrained',
+    cb: (data: { generation: number }) => void
   ): Promise<PluginListenerHandle>;
 
   addListener(
@@ -231,4 +251,4 @@ export interface LingoAudioPlugin {
   ): Promise<PluginListenerHandle>;
 }
 ```
-- **Turn WAV ở Shared Core**: Cả Web lẫn Native đẩy luồng chunk `16kHz, 16-bit LE mono` về module `TurnWavRecorder` ở tầng Core để đóng gói WAV 16kHz thống nhất; `NativeCapacitorAudioEngine` đồng bộ biến `isPlaying` cục bộ thông qua sự kiện `onPlaybackStateChanged`.
+- **Turn WAV ở Shared Core**: Cả Web lẫn Native đẩy luồng chunk `16kHz, 16-bit LE mono` về module `TurnWavRecorder` ở tầng Core để đóng gói WAV 16kHz thống nhất; `NativeCapacitorAudioEngine` đồng bộ `playing = false` khi nhận `onPlaybackDrained` khớp `playbackGeneration` và kích hoạt listener `AudioEngineAdapter.onPlaybackDrained`.

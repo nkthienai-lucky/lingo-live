@@ -14,8 +14,8 @@
 
 | Trường | Giá trị thực tế |
 | :--- | :--- |
-| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M2 Completed → M3 Native Mobile, Desktop & Advanced Modes)` |
-| **Cột mốc đang mở** | `M3 — Native Mobile (Capacitor), Tauri & Advanced Modes` (`NOT_STARTED`; `M2 = COMPLETED` — bước tiếp theo: `SPEC-P3-M3`) |
+| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M2 Completed → M3-A Web Advanced & M3-B Native Ready for Execution)` |
+| **Cột mốc đang mở** | `M3 — Native Mobile (Capacitor), Tauri & Advanced Modes` (`NOT_STARTED`; `SPEC-P3-M3` `v1.2` `APPROVED`, Plan: `2026-12-06-phase-3-m3-advanced-modes-native.md`; chính sách model `Gemini 4 Primary + Older Fallback` đã kích hoạt trên `main`) |
 | **Phiên bản Release / Tag** | `v0.3.0-m2` *(Automated `Gate M2` Unit/Contract + Chromium E2E `m1-core-flows` & `m2-full-flows` + Bundle `< 180 KiB` + `validate:packs` PASS)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
@@ -63,7 +63,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `SPEC-P0-M0` | [2026-12-04-phase-0-m0-technical-spike-design.md](superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) | `v1.1` | `APPROVED` | Phase 0 Foundational Scaffold + Core Spike |
 | `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.2` | `APPROVED` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, D1 Sync, Extension Points) |
 | `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.1` | `APPROVED` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
-| `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.1` | `DRAFT` | Phase 3 Capacitor Mobile, Desktop, D1 Parity & Advanced |
+| `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.2` | `APPROVED` | Phase 3 `M3-A`/`M3-B` split, Gemini 4 Primary Policy, Adapter Parity `M2`, Bundle `< 180 KiB` & 3-Tier Exit Gate; Plan: [2026-12-06-phase-3-m3-advanced-modes-native.md](superpowers/plans/2026-12-06-phase-3-m3-advanced-modes-native.md) |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL, 17 HIGH & Governance Pass |
 
 ---
@@ -76,7 +76,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `M0` | Foundational Scaffold & Production Core Spike | `COMPLETED` | Pass `Gate M0-Auto` (72 tests, 93.1% core) & `Gate M0-Live` API (`gemini-4-live` 1,063ms, `gemini-3.8-live` 890ms, `gemini-3.6-flash` 3,221ms, `gemini-3.5-flash` 3,349ms, `gemini-3.5-flash-lite` 1,230ms; Safari iOS device check chuyển sang Preview `M1`) |
 | `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `COMPLETED` | Live HTTPS URL `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + `validate:packs` + Lighthouse `>= 0.90` + Live Deploy PASS; Closeout Audit Batches A/B/C hoàn tất (`v0.2.0-m1`) |
 | `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `COMPLETED` | Pass toàn bộ `TC-01..42`, `validate:packs` (12 Scenario Packs + 7 Exam Packs + `.m4a <= 40KB` + `.webp <= 50KB`), Unit/Contract + Chromium E2E (`15/15` specs), Bundle `< 180 KiB` (`v0.3.0-m2`) |
-| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | Bước tiếp theo: `SPEC-P3-M3`; Pass `TC-43..50` + APK `< 12MB` + Hardware AEC BT + Store Compliance |
+| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | `SPEC-P3-M3` `v1.2` `APPROVED` ([Plan](superpowers/plans/2026-12-06-phase-3-m3-advanced-modes-native.md)); Pass `Gate M3-Auto` (`M3-A`), `Gate M3-CI`, & `Gate M3-Device` (`M3-B`: `TC-43..50`, APK `< 12MB`, Hardware AEC BT, Store Compliance) |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |

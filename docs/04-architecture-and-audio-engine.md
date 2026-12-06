@@ -102,9 +102,12 @@ export interface AudioEngineAdapter {
   isMicGateOpen(): boolean;
   getSampleRate(): number;
 
-  /** Phát luồng PCM 24kHz nhận từ Gemini Live, Slow Mode 0.85x/1.0x & xóa queue khi barge-in */
+  /** Phát luồng PCM 24kHz nhận từ Gemini Live, clip tĩnh M2 (.m4a/.wav), Slow Mode 0.85x/1.0x & xóa queue khi barge-in */
   setPlaybackRate(rate: 0.85 | 1.0): void;
   enqueuePlaybackPcm24k(base64Pcm: string): void;
+  playStaticAudioUrl(url: string, opts?: { rate?: 0.85 | 1.0 }): Promise<void>;
+  playWavBytes(wavBytes: Uint8Array, opts?: { rate?: 0.85 | 1.0 }): Promise<void>;
+  playPcm24kChunks(chunks: string[], opts?: { rate?: 0.85 | 1.0 }): Promise<void>;
   flushPlayback(): void;
   isPlaying(): boolean;
 
