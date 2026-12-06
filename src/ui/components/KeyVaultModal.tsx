@@ -43,11 +43,13 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useDialogFocus({
     isOpen,
     dialogRef,
     initialFocusRef: closeButtonRef,
+    onClose,
   });
 
   useEffect(() => {
@@ -58,17 +60,14 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
       setOverrideLiveInput('');
       setErrorMessage(null);
       setConfirmDeleteId(null);
-      return;
     }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (confirmDeleteId) {
+      confirmCancelBtnRef.current?.focus();
+    }
+  }, [confirmDeleteId]);
 
   const activeKey = useMemo(
     () => apiKeys.find((k) => k.id === activeKeyId || k.isActive) ?? null,
@@ -312,14 +311,15 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
                             onClick={() => {
                               void handleDeleteKey(key.id);
                             }}
-                            className="rounded-lg bg-[var(--state-recording-btn)] px-2.5 py-1.5 text-xs font-semibold text-white"
+                            className="rounded-lg bg-[var(--state-recording-btn)] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                           >
                             {t('components.keyVaultModal.confirmDeletePrompt')}
                           </button>
                           <button
+                            ref={confirmCancelBtnRef}
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]"
+                            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                           >
                             {t('components.keyVaultModal.cancelDelete')}
                           </button>

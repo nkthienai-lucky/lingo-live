@@ -46,6 +46,18 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
     }
   })();
 
+  const milestonePhaseText = (() => {
+    switch (examState.phase) {
+      case 'reading':
+        return t('exam.milestones.readingPrompt');
+      case 'info':
+      case 'prep':
+        return t('exam.milestones.prepPhase');
+      case 'speak':
+        return `${t('exam.milestones.beepCue')} ${t('exam.milestones.speakPhase')}`;
+    }
+  })();
+
   const canSkipPrep = examState.phase === 'info' || examState.phase === 'prep';
   const imageSrc = currentQuestion.imageAssetPath ?? examState.activeImagePath;
 
@@ -71,6 +83,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span
+              aria-label={milestonePhaseText}
               className={`font-medium ${
                 examState.phase === 'speak'
                   ? 'text-[var(--state-recording)]'
@@ -134,13 +147,13 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="w-full border-collapse text-start text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                  <th className="py-1.5 pr-3 font-medium">
+                  <th className="py-1.5 pe-3 font-medium">
                     {t('components.examControlHeader.infoTimeCol')}
                   </th>
-                  <th className="py-1.5 pr-3 font-medium">
+                  <th className="py-1.5 pe-3 font-medium">
                     {t('components.examControlHeader.infoLabelCol')}
                   </th>
                   <th className="py-1.5 font-medium">
@@ -154,10 +167,10 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                     key={`${currentQuestion.qNum}-row-${idx}`}
                     className="border-b border-[var(--border-subtle)]/50 last:border-b-0"
                   >
-                    <td className="tabular-nums py-1.5 pr-3 text-[var(--text-secondary)]">
+                    <td className="tabular-nums py-1.5 pe-3 text-[var(--text-secondary)]">
                       {row.time ?? '—'}
                     </td>
-                    <td className="py-1.5 pr-3 font-medium text-[var(--text-primary)]">
+                    <td className="py-1.5 pe-3 font-medium text-[var(--text-primary)]">
                       {row.label}
                     </td>
                     <td className="py-1.5 text-[var(--text-secondary)]">{row.note ?? '—'}</td>
@@ -172,7 +185,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]">
         <p>{currentQuestion.promptText}</p>
         {currentQuestion.cueCardBullets && currentQuestion.cueCardBullets.length > 0 && (
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--text-secondary)]">
+          <ul className="mt-2 list-disc space-y-1 ps-5 text-xs text-[var(--text-secondary)]">
             {currentQuestion.cueCardBullets.map((bullet, idx) => (
               <li key={idx}>{bullet}</li>
             ))}

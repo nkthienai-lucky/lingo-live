@@ -77,6 +77,7 @@ interface MockAudioHarness {
   adapter: AudioEngineAdapter;
   emitCaptureChunk: (chunk: AudioCaptureChunk) => void;
   triggerDrained: () => void;
+  triggerInterruption: (type: AudioInterruptionType) => void;
   setPlaying: (playing: boolean) => void;
   enqueueCalls: string[];
   micGateCalls: boolean[];
@@ -105,6 +106,11 @@ function makeMockAudioHarness(): MockAudioHarness {
       playing = false;
       for (const cb of drainedListeners) {
         cb();
+      }
+    },
+    triggerInterruption(type) {
+      for (const cb of interruptionListeners) {
+        cb(type);
       }
     },
     setPlaying(next) {
@@ -919,14 +925,14 @@ describe('sessionStore', () => {
     expect(useSessionStore.getState().examState?.remainingSec).toBe(10);
     expect(useSessionStore.getState().examState?.announcementText).toContain('10');
 
-    // Advance 10s -> 0s -> transitions to Speak phase while preserving 'Hết giờ' on the transition tick
+    // Advance 10s -> 0s -> transitions to Speak phase while preserving 'Hết giờ!' on the transition tick
     await vi.advanceTimersByTimeAsync(10_000);
     expect(useSessionStore.getState().examState?.phase).toBe('speak');
     expect(useSessionStore.getState().readySubState).toBe('UserSpeaking');
-    expect(useSessionStore.getState().examState?.announcementText).toBe('Hết giờ');
+    expect(useSessionStore.getState().examState?.announcementText).toBe('Hết giờ!');
     expect(h.audio.adapter.isMicGateOpen()).toBe(true);
 
-    // Next 1s tick clears 'Hết giờ' cleanly so future milestones/0s can re-announce
+    // Next 1s tick clears 'Hết giờ!' cleanly so future milestones/0s can re-announce
     await vi.advanceTimersByTimeAsync(1_000);
     expect(useSessionStore.getState().examState?.remainingSec).toBe(44);
     expect(useSessionStore.getState().examState?.announcementText).toBe('');
@@ -943,7 +949,7 @@ describe('sessionStore', () => {
     await flushMicrotasks();
 
     expect(useSessionStore.getState().examState?.questionIndex).toBe(1);
-    expect(useSessionStore.getState().examState?.announcementText).toBe('Hết giờ');
+    expect(useSessionStore.getState().examState?.announcementText).toBe('Hết giờ!');
     expect(useSessionStore.getState().examState?.activeImagePath).toBe(
       '/packs/images/toeic-q3.webp',
     );
@@ -1134,11 +1140,15 @@ describe('sessionStore', () => {
     await vi.advanceTimersByTimeAsync(850);
     expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
 
-    // Unexpected close triggers reconnect #1, then #2, then falls back cleanly to Evaluating -> Debrief (since user spoke!)
+    // Unexpected close triggers 3 reconnect attempts (500ms -> 1500ms -> 3000ms), then falls back cleanly to Evaluating -> Debrief (since user spoke!)
     ws1.dropUnexpected(1006);
     expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    await vi.advanceTimersByTimeAsync(500);
     h.sockets[1].dropUnexpected(1006);
+    await vi.advanceTimersByTimeAsync(1_500);
     h.sockets[2].dropUnexpected(1006);
+    await vi.advanceTimersByTimeAsync(3_000);
+    h.sockets[3].dropUnexpected(1006);
     for (let i = 0; i < 8; i += 1) {
       await flushMicrotasks();
     }
@@ -1208,7 +1218,10 @@ describe('sessionStore', () => {
 
     ws2.emitServerJson({ goAway: { timeLeft: '2s' } });
     h.sockets[2].dropUnexpected(1006);
+    await vi.advanceTimersByTimeAsync(1_500);
     h.sockets[3].dropUnexpected(1006);
+    await vi.advanceTimersByTimeAsync(3_000);
+    h.sockets[4].dropUnexpected(1006);
     expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
     expect(useSessionStore.getState().error?.code).toBe('LL-NET-202');
 
@@ -1221,7 +1234,7 @@ describe('sessionStore', () => {
       wsFactory: h.wsFactory,
       restClient: h.restClient,
     });
-    const ws5 = h.sockets[4];
+    const ws5 = h.sockets[5];
     ws5.open();
     ws5.emitServerJson({ setupComplete: {} });
     await flushMicrotasks();
@@ -1618,10 +1631,11 @@ describe('sessionStore', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(useSessionStore.getState().examState?.remainingSec).toBe(44);
 
-    // WS drops during prep -> Reconnecting
+    // WS drops during prep -> Reconnecting (500ms backoff)
     ws1.dropUnexpected(1006);
     expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
     expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
 
     // Reconnect completes -> mic remains closed in prep, timer resumes 44 -> ... -> 0 -> speak!
     const ws2 = h.sockets[1];
@@ -1644,6 +1658,7 @@ describe('sessionStore', () => {
     ws2.dropUnexpected(1006);
     expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
     expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
 
     const ws3 = h.sockets[2];
     ws3.open();
@@ -1801,5 +1816,541 @@ describe('sessionStore', () => {
     h.audio.setPlaying(false);
     useSessionStore.getState().replayLastAiTurn();
     expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+  });
+
+  it('C1: sets evaluatingOrigin stage/debrief, blocks concurrent retryAudioEvaluation before blob hydration, and restores Debrief when 0 valid clips exist', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    let resolveArrayBuffer!: (buf: ArrayBuffer) => void;
+    const slowBlob = new Blob([new Uint8Array(64)], { type: 'audio/wav' });
+    Object.defineProperty(slowBlob, 'arrayBuffer', {
+      value: () =>
+        new Promise<ArrayBuffer>((resolve) => {
+          resolveArrayBuffer = resolve;
+        }),
+    });
+
+    const pastFallback: SessionRecord = {
+      id: 'past-c1',
+      createdAt: 1000,
+      updatedAt: 2000,
+      deletedAt: null,
+      endedAt: 2000,
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      modelUsed: 'gemini-4-live',
+      scenarioId: 'en-ev-1',
+      topicTitle: 'Coffee Shop Chat',
+      activeSpeakingSec: 2,
+      totalWordCount: 4,
+      speedMetric: 120,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      evaluationMode: 'text_fallback',
+      injectedMistakeIds: [],
+      turns: [
+        {
+          id: 'turn-user-1',
+          speaker: 'user',
+          text: 'Hello',
+          durationSec: 2,
+          hasAudioClip: true,
+          timestampMs: 1500,
+        },
+      ],
+    };
+
+    useSessionStore.setState({
+      sessionState: 'Debrief',
+      activeSessionRecord: pastFallback,
+      pendingTurnClips: [],
+      turnAudioBlobsById: {
+        'turn-user-1': {
+          id: 'past-c1:turn-user-1',
+          sessionId: 'past-c1',
+          turnId: 'turn-user-1',
+          mimeType: 'audio/wav',
+          sampleRate: 16000,
+          sizeBytes: 64,
+          durationSec: 2,
+          blob: slowBlob,
+          createdAt: 1500,
+        },
+      },
+    });
+
+    // Trigger two concurrent retries; Evaluating + evaluatingOrigin='debrief' must be set BEFORE awaiting blob hydration
+    const p1 = useSessionStore.getState().retryAudioEvaluation();
+    expect(useSessionStore.getState().sessionState).toBe('Evaluating');
+    expect(useSessionStore.getState().evaluatingOrigin).toBe('debrief');
+
+    const p2 = useSessionStore.getState().retryAudioEvaluation();
+    // Invalid/empty WAV bytes yield 0 valid clips -> restores Debrief + evaluatingOrigin=null cleanly
+    resolveArrayBuffer(new ArrayBuffer(8));
+    await Promise.all([p1, p2]);
+
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().evaluatingOrigin).toBeNull();
+    expect(h.restClient.evaluateJson).not.toHaveBeenCalled();
+
+    // endSession sets evaluatingOrigin='stage' while Evaluating and clears on Debrief
+    let resolveEval!: (val: EvaluationResult) => void;
+    vi.mocked(h.restClient.evaluateJson).mockImplementationOnce(
+      () =>
+        new Promise<EvaluationResult>((resolve) => {
+          resolveEval = resolve;
+        }),
+    );
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    useSessionStore.getState().setPttPressed(false);
+
+    const endPromise = useSessionStore.getState().endSession();
+    await flushMicrotasks();
+    expect(useSessionStore.getState().sessionState).toBe('Evaluating');
+    expect(useSessionStore.getState().evaluatingOrigin).toBe('stage');
+
+    resolveEval(makeEvalResult());
+    await endPromise;
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().evaluatingOrigin).toBeNull();
+  });
+
+  it('C2: halts immediately on WS 1008/1007 in Ready (preserving LL-AUTH-102 / LL-NET-207 or ending with turns) and clears reconnectTimer on teardown', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    // Case 1: 1007 in Ready with 0 turns -> halts immediately into ErrorFallback with LL-NET-207 (no reconnect)
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws1 = h.sockets[0];
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    ws1.dropUnexpected(1007, 'unsupported_config');
+    expect(useSessionStore.getState().sessionState).toBe('ErrorFallback');
+    expect(useSessionStore.getState().error?.code).toBe('LL-NET-207');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(h.sockets).toHaveLength(1);
+
+    // Case 2: 1008 in Ready WITH user speech -> halts reconnect and evaluates into Debrief
+    useSessionStore.getState().resetToIdle();
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws2 = h.sockets[1];
+    ws2.open();
+    ws2.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    useSessionStore.getState().setPttPressed(false);
+
+    ws2.dropUnexpected(1008, 'invalid_api_key');
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(h.sockets).toHaveLength(2);
+
+    // Case 3: endSession during pending reconnectTimer cancels timer so no ghost socket opens
+    useSessionStore.getState().resetToIdle();
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws3 = h.sockets[2];
+    ws3.open();
+    ws3.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    ws3.dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    await useSessionStore.getState().endSession();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(h.sockets).toHaveLength(3);
+  });
+
+  it('C3: allows setPttPressed(false) during Reconnecting, finalizes active user WAV before reconnect, and resets readySubState to Listening on setup_complete', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws1 = h.sockets[0];
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // User holds PTT while speaking, then WS drops mid-turn
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    expect(useSessionStore.getState().isPttPressed).toBe(true);
+
+    ws1.dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    expect(useSessionStore.getState().isPttPressed).toBe(false);
+    expect(useSessionStore.getState().turns).toHaveLength(1);
+    expect(useSessionStore.getState().pendingTurnClips).toHaveLength(1);
+
+    // Explicitly verify setPttPressed(false) works even if isPttPressed was true in Reconnecting
+    useSessionStore.setState({ isPttPressed: true });
+    useSessionStore.getState().setPttPressed(false);
+    expect(useSessionStore.getState().isPttPressed).toBe(false);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    // Reconnect completes -> readySubState resets to Listening cleanly
+    await vi.advanceTimersByTimeAsync(500);
+    const ws2 = h.sockets[1];
+    ws2.open();
+    ws2.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+  });
+
+  it('C4 & C5: prevents double ignoreInterruptedTurn deadlock, guards ReadingPrompt with 15s watchdog + examQuestionToken, and handles audio onInterruption began/ended', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    // Part 1: Non-exam barge-in + next turnComplete without audio_24k must NOT be swallowed
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    ws.emitServerJson({ serverContent: { interrupted: true } });
+    ws.emitServerJson({ serverContent: { turnComplete: true } }); // swallowed by LiveWsClient
+    // Next turnComplete (even without modelTurn) -> must run scheduleDrainTransition cleanly
+    useSessionStore.setState({ readySubState: 'WaitingAI' });
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+
+    // Part 2: onInterruption('began') while waiting for playback drain resolves cleanly instead of deadlocking
+    h.audio.setPlaying(true);
+    const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(1000));
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+      },
+    });
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    expect(useSessionStore.getState().readySubState).toBe('AiSpeaking');
+
+    h.audio.triggerInterruption('began');
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+    expect(h.audio.flushCalls).toBeGreaterThanOrEqual(1);
+
+    useSessionStore.setState({ error: createAppError('LL-AUD-304') });
+    h.audio.triggerInterruption('ended');
+    expect(useSessionStore.getState().error).toBeNull();
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    // Part 3: Exam Sim ReadingPrompt watchdog advances after 15s and examQuestionToken guards stale image loads
+    useSessionStore.getState().resetToIdle();
+    let resolveQ3Img!: (v: { mimeType: string; dataBase64: string }) => void;
+    vi.mocked(h.packLoader.loadImageAsBase64).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveQ3Img = resolve;
+        }),
+    );
+
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      targetBand: 'TOEIC 140+',
+      examPack: makeToeicExam(),
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const wsExam = h.sockets[1];
+    wsExam.open();
+    wsExam.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Q1 ReadingPrompt without turnComplete -> 15_000ms watchdog advances safely to prep
+    expect(useSessionStore.getState().examState?.phase).toBe('reading');
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(useSessionStore.getState().examState?.phase).toBe('prep');
+
+    // Complete Q1 -> enters Q3 (awaits loadImageAsBase64)
+    useSessionStore.getState().skipExamPrep();
+    await vi.advanceTimersByTimeAsync(45_000);
+    await flushMicrotasks();
+    expect(useSessionStore.getState().examState?.questionIndex).toBe(1);
+
+    // Drop WS while Q3 image is still loading, then reconnect -> stale Q3 loadImageAsBase64 resolves and must NOT send duplicate prompt
+    wsExam.dropUnexpected(1006);
+    const sentCountBeforeStaleImg = wsExam.sentPayloads.length;
+    resolveQ3Img({ mimeType: 'image/webp', dataBase64: 'STALE_Q3' });
+    await flushMicrotasks();
+    expect(wsExam.sentPayloads.length).toBe(sentCountBeforeStaleImg);
+  });
+
+  it('I1, I2, I3, I4, I5 & Minor 2/3: Connecting cancel, delayed input_transcript patching, shared scratchpad, translationConfig, DB LL-DB-603, and slow repeat fallback', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+
+    // I1: Connecting immediately after initOnUserGesture + endSession cancels cleanly to Idle
+    let resolveKey!: (val: { profile: ApiKeyProfile; rawApiKey: string } | null) => void;
+    vi.mocked(h.adapters.keyStorage.getActiveKey).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveKey = resolve;
+        }),
+    );
+    const startP = useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    expect(useSessionStore.getState().sessionState).toBe('Connecting');
+    await flushMicrotasks();
+    await useSessionStore.getState().endSession();
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+    resolveKey({
+      profile: useAppStore.getState().apiKeys[0],
+      rawApiKey: 'AIzaSyTEST_MOCK_KEY_SESSION_1',
+    });
+    await startP;
+    expect(useSessionStore.getState().sessionState).toBe('Idle');
+    expect(h.sockets).toHaveLength(0);
+
+    // I2 & Minor 2 & Minor 3: Delayed input_transcript patches blank-text turn in place; live audio cancels replay; requestSlowRepeat falls back
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+    useSessionStore.getState().setPttPressed(false);
+    expect(useSessionStore.getState().turns).toHaveLength(1);
+    expect(useSessionStore.getState().turns[0].text).toBe('');
+
+    // AI speaks and completes before delayed input_transcript arrives
+    const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(1500));
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        outputTranscription: { text: 'Sure, iced or hot?' },
+        turnComplete: true,
+      },
+    });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(useSessionStore.getState().turns).toHaveLength(2);
+
+    // Delayed input_transcript patches turn-user-1 in place without creating a ghost turn!
+    ws.emitServerJson({
+      serverContent: { inputTranscription: { text: 'Iced latte please' } },
+    });
+    expect(useSessionStore.getState().turns).toHaveLength(2);
+    expect(useSessionStore.getState().turns[0].speaker).toBe('user');
+    expect(useSessionStore.getState().turns[0].text).toBe('Iced latte please');
+
+    // Minor 2: Replay active -> live audio_24k flushes replay first
+    h.audio.setPlaying(true);
+    useSessionStore.getState().replayLastAiTurn();
+    h.audio.setPlaying(false);
+    // Start replay properly with isPlaying returning true during enqueue
+    vi.mocked(h.audio.adapter.isPlaying).mockReturnValueOnce(false).mockReturnValueOnce(true);
+    useSessionStore.getState().replayLastAiTurn();
+    const flushesBeforeLive = h.audio.flushCalls;
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+        turnComplete: true,
+      },
+    });
+    expect(h.audio.flushCalls).toBe(flushesBeforeLive + 1);
+    await vi.advanceTimersByTimeAsync(150);
+
+    // Minor 3: requestSlowRepeat transitions to WaitingAI and arms 4.5s SilenceNudge
+    useSessionStore.getState().requestSlowRepeat();
+    expect(useSessionStore.getState().readySubState).toBe('WaitingAI');
+    await vi.advanceTimersByTimeAsync(4_500);
+    expect(useSessionStore.getState().readySubState).toBe('SilenceNudge');
+
+    // I5: DB write error maps to LL-DB-603 instead of LL-EVAL-506
+    vi.mocked(h.adapters.localDb.saveSessionWithAudio).mockRejectedValueOnce(
+      new DOMException('Quota exceeded', 'QuotaExceededError'),
+    );
+    await useSessionStore.getState().endSession();
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().error?.code).toBe('LL-DB-603');
+
+    // I3: Shared scratchpad across Q8-Q10
+    useSessionStore.getState().resetToIdle();
+    const sharedExam: ExamPack = {
+      ...makeToeicExam(),
+      questions: [
+        ...makeToeicExam().questions,
+        {
+          qNum: 9,
+          partId: 'info',
+          turnControlMode: 'locked_timer',
+          promptSource: 'ai_live',
+          sharedPrepGroupId: 'q8-q10',
+          prepSeconds: 3,
+          speakSeconds: 15,
+          hasScratchpad: true,
+          promptText: 'What time does the keynote start?',
+        },
+      ],
+    };
+    await useSessionStore.getState().startSession({
+      mode: 'exam_sim',
+      track: 'exam',
+      examPack: sharedExam,
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const wsShared = h.sockets.at(-1)!;
+    wsShared.open();
+    wsShared.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().updateExamScratchpad(8, 'Shared summit notes');
+    expect(useSessionStore.getState().examState?.scratchpadByQNum[8]).toBe('Shared summit notes');
+    expect(useSessionStore.getState().examState?.scratchpadByQNum[9]).toBe('Shared summit notes');
+
+    // I4: interpret mode forwards translationConfig in setup payload
+    useSessionStore.getState().resetToIdle();
+    await useSessionStore.getState().startSession({
+      mode: 'interpret',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const wsInterp = h.sockets.at(-1)!;
+    wsInterp.open();
+    const interpSetup = wsInterp.sentPayloads[0].setup as {
+      generationConfig: { translationConfig?: unknown };
+    };
+    expect(interpSetup.generationConfig.translationConfig).toEqual({
+      targetLanguageCode: 'en-US',
+      echoTargetLanguage: true,
+    });
+  });
+
+  it('I4 & I5: lazy-loads examPack from manifest in retryAudioEvaluation, propagates partialSampleWarning, and sets evaluationNotice', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    // Clear preloaded examPacksById so retryAudioEvaluation must lazy-load from manifest.exams
+    useAppStore.setState({ examPacksById: {}, manifest: null });
+    vi.mocked(h.packLoader.loadExamPack).mockResolvedValueOnce({
+      id: 'toeic-speaking-01',
+      examType: 'toeic_speaking',
+      language: 'en',
+      titleVi: 'TOEIC Partial',
+      questions: [
+        {
+          qNum: 3,
+          partId: 'picture',
+          prepSeconds: 45,
+          speakSeconds: 30,
+          hasScratchpad: true,
+          promptText: 'Describe the picture.',
+        },
+      ],
+    });
+    vi.mocked(h.restClient.evaluateJson).mockResolvedValueOnce(
+      makeEvalResult({
+        dimensions: [{ key: 'q3_q4', labelVi: 'Q3-4', score: 5, maxScore: 6 }],
+      }),
+    );
+
+    const pcm = new Int16Array(1600).fill(500);
+    const wavBlob = pcm16ToWavBlob(pcm, 16000);
+    const pastExamFallback: SessionRecord = {
+      id: 'exam-retry-lazy',
+      createdAt: 1000,
+      updatedAt: 2000,
+      deletedAt: null,
+      endedAt: 2000,
+      language: 'en',
+      track: 'exam',
+      mode: 'exam_sim',
+      targetBand: 'TOEIC 140+',
+      modelUsed: 'gemini-4-live',
+      scenarioId: 'toeic-speaking-01',
+      topicTitle: 'TOEIC Speaking 01',
+      examType: 'toeic_speaking',
+      examPartFilter: 'picture',
+      activeSpeakingSec: 5,
+      totalWordCount: 10,
+      speedMetric: null,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      evaluationMode: 'text_fallback',
+      injectedMistakeIds: [],
+      turns: [
+        {
+          id: 'turn-user-1',
+          speaker: 'user',
+          text: 'Two people are talking',
+          durationSec: 5,
+          hasAudioClip: true,
+          examQuestionNum: 3,
+          timestampMs: 1500,
+        },
+      ],
+    };
+
+    useSessionStore.setState({
+      sessionState: 'Debrief',
+      activeSessionRecord: pastExamFallback,
+      pendingTurnClips: [],
+      turnAudioBlobsById: {
+        'turn-user-1': {
+          id: 'exam-retry-lazy:turn-user-1',
+          sessionId: 'exam-retry-lazy',
+          turnId: 'turn-user-1',
+          mimeType: 'audio/wav',
+          sampleRate: 16000,
+          sizeBytes: wavBlob.size,
+          durationSec: 5,
+          blob: wavBlob,
+          createdAt: 1500,
+        },
+      },
+    });
+
+    await useSessionStore.getState().retryAudioEvaluation();
+
+    expect(h.packLoader.loadManifest).toHaveBeenCalledTimes(1);
+    expect(h.packLoader.loadExamPack).toHaveBeenCalledWith('/packs/exams/toeic-speaking-01.json');
+    expect(h.restClient.evaluateJson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clips: [expect.objectContaining({ turnId: 'turn-user-1', wasTrimmed: false })],
+      }),
+    );
+    const retried = useSessionStore.getState();
+    expect(retried.evaluationNotice).toBe('multimodal_audio');
+    expect(retried.activeSessionRecord?.evaluation?.partialSampleWarning).toBe(true);
   });
 });

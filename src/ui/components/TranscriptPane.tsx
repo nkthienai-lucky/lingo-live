@@ -112,7 +112,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
   };
 
   const isDisconnected = sessionState === 'Reconnecting' || sessionState === 'ErrorFallback';
-  const langAttr = activeLanguage === 'zh' ? 'zh' : activeLanguage;
+  const langAttr = activeLanguage;
 
   return (
     <section
@@ -161,11 +161,11 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
       )}
 
       {transcriptLevel === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center text-sm text-[var(--text-secondary)] opacity-75">
+        <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center text-sm text-[var(--text-secondary)]">
           {t('components.transcriptPane.hiddenNotice')}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col gap-3 overflow-y-auto pr-1">
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto pe-1">
           {turns.length === 0 && !interimUserText && !aiDraftText && (
             <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
               {t('components.transcriptPane.empty')}
@@ -223,7 +223,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                         key={`${turn.id}-tok-${idx}`}
                         type="button"
                         onClick={() => onWordClick?.(token, turn.text)}
-                        className="rounded px-1 py-0.5 text-left underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                        className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-subtle)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--state-ai-speaking)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                       >
                         {token}
                       </button>

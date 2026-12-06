@@ -4,6 +4,8 @@ import type { ExamPack, ExamQuestionItem } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import { buildExamPromptText, formatMilestoneAnnouncement } from './sessionHelpers';
 import {
+  clearTimer,
+  commitAiDraftTurn,
   ensureActiveUserTurn,
   finalizeActiveUserTurn,
   recordDiagnostic,
@@ -15,6 +17,24 @@ import type {
   SessionRuntimeDeps,
   SessionStoreState,
 } from './sessionTypes';
+
+const EXAM_READING_WATCHDOG_MS = 15_000;
+
+/** Computes the scratchpad storage key for an exam question (`sharedPrepGroupId` or `qNum`). */
+export function getExamScratchpadKey(
+  question: Pick<ExamQuestionItem, 'qNum' | 'sharedPrepGroupId'>,
+): string {
+  return question.sharedPrepGroupId ?? String(question.qNum);
+}
+
+/** Reads scratchpad text for an exam question, supporting both group-shared keys and `qNum`. */
+export function readExamScratchpad(
+  examState: ExamRuntimeState,
+  question: Pick<ExamQuestionItem, 'qNum' | 'sharedPrepGroupId'>,
+): string {
+  const key = getExamScratchpadKey(question);
+  return examState.scratchpadByKey?.[key] ?? examState.scratchpadByQNum[question.qNum] ?? '';
+}
 
 /** Returns `true` when Exam Sim is in a mic-locked phase (`reading`, `info`, or `prep`). */
 export function isExamMicLocked(state: SessionStoreState): boolean {
@@ -33,6 +53,48 @@ export function clearExamTimer(rt: SessionRuntime): void {
     clearInterval(rt.examTimer);
     rt.examTimer = null;
   }
+}
+
+/** Clears any active Exam Sim ReadingPrompt watchdog timer. */
+export function clearReadingWatchdog(rt: SessionRuntime): void {
+  rt.readingWatchdogTimer = clearTimer(rt.readingWatchdogTimer);
+}
+
+function armReadingWatchdog(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  questionToken: number,
+): void {
+  clearReadingWatchdog(rt);
+  rt.readingWatchdogTimer = setTimeout(() => {
+    rt.readingWatchdogTimer = null;
+    if (rt.seq !== deps.getActiveSeq() || rt.examQuestionToken !== questionToken) {
+      return;
+    }
+    const state = deps.get();
+    if (
+      state.sessionState !== 'Ready' ||
+      state.activeMode !== 'exam_sim' ||
+      state.examState?.phase !== 'reading'
+    ) {
+      return;
+    }
+    if (rt.adapters.audio.isPlaying()) {
+      armReadingWatchdog(deps, rt, questionToken);
+      return;
+    }
+    rt.aiTurnActive = false;
+    rt.aiAudioLock = false;
+    rt.pendingTurnComplete = false;
+    rt.aiCache.discardCurrentTurn();
+    commitAiDraftTurn(deps, rt);
+    recordDiagnostic(deps.set, rt.nowFn, {
+      fromState: 'Ready:ReadingPrompt',
+      toState: 'Ready:ReadingPrompt',
+      errorCode: 'LL-LIVE-402',
+    });
+    advanceExamAfterReading(deps, rt);
+  }, EXAM_READING_WATCHDOG_MS);
 }
 
 /** Builds the initial `ExamRuntimeState` and filtered `ExamPack` for an Exam Sim session. */
@@ -55,6 +117,7 @@ export function buildInitialExamSetup(
       phase: 'reading',
       remainingSec: 0,
       scratchpadByQNum: {},
+      scratchpadByKey: {},
       announcementText: '',
       activeImagePath: questions[0]?.imageAssetPath,
     },
@@ -69,7 +132,8 @@ function nextCountdownAnnouncement(
   if (milestone !== null) {
     return milestone;
   }
-  if (prevAnnouncementText === 'Hết giờ') {
+  const timeUpLabel = formatMilestoneAnnouncement(0);
+  if (timeUpLabel && prevAnnouncementText === timeUpLabel) {
     return '';
   }
   return undefined;
@@ -79,7 +143,10 @@ function resolvePhaseTransitionAnnouncement(
   prevAnnouncementText: string,
   preserveZeroAnnouncement: boolean,
 ): string {
-  return preserveZeroAnnouncement && prevAnnouncementText === 'Hết giờ' ? 'Hết giờ' : '';
+  const timeUpLabel = formatMilestoneAnnouncement(0);
+  return preserveZeroAnnouncement && timeUpLabel && prevAnnouncementText === timeUpLabel
+    ? timeUpLabel
+    : '';
 }
 
 /** Enters the timed `speak` phase for the active Exam Sim question and opens the mic gate. */
@@ -94,6 +161,7 @@ export function enterExamSpeakPhase(
     return;
   }
   clearExamTimer(rt);
+  clearReadingWatchdog(rt);
 
   const initialSec = resumeRemainingSec ?? question.speakSeconds;
   deps.set((prev) => ({
@@ -174,6 +242,7 @@ export function startExamCountdownPhase(
     return;
   }
   clearExamTimer(rt);
+  clearReadingWatchdog(rt);
   rt.adapters.audio.setMicGate(false);
 
   deps.set((prev) => ({
@@ -284,6 +353,7 @@ export function resumeExamAfterReconnect(deps: SessionRuntimeDeps, rt: SessionRu
 
 /** Advances from `ReadingPrompt` to `info`, `prep`, or `speak` once prompt playback drains. */
 export function advanceExamAfterReading(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  clearReadingWatchdog(rt);
   const examState = deps.get().examState;
   if (!examState || examState.phase !== 'reading') {
     return;
@@ -320,8 +390,18 @@ export async function startExamQuestion(
     return;
   }
 
+  rt.examQuestionToken += 1;
+  const questionToken = rt.examQuestionToken;
+
   clearExamTimer(rt);
+  clearReadingWatchdog(rt);
+  rt.drainTimer = clearTimer(rt.drainTimer);
   rt.adapters.audio.setMicGate(false);
+  rt.adapters.audio.flushPlayback();
+  rt.aiTurnActive = false;
+  rt.aiAudioLock = false;
+  rt.pendingTurnComplete = false;
+  rt.aiCache.discardCurrentTurn();
 
   deps.set((prev) => ({
     isPttPressed: false,
@@ -346,17 +426,22 @@ export async function startExamQuestion(
     return;
   }
 
+  armReadingWatchdog(deps, rt, questionToken);
+
   const parts: LiveClientContentTurn['parts'] = [];
   if (question.imageAssetPath) {
     try {
       const img = await useAppStore
         .getState()
         .packLoader.loadImageAsBase64(question.imageAssetPath);
-      if (rt.seq !== deps.getActiveSeq()) {
+      if (rt.seq !== deps.getActiveSeq() || rt.examQuestionToken !== questionToken) {
         return;
       }
       parts.push({ inlineData: { mimeType: img.mimeType, data: img.dataBase64 } });
     } catch (err) {
+      if (rt.seq !== deps.getActiveSeq() || rt.examQuestionToken !== questionToken) {
+        return;
+      }
       const appErr = err instanceof LingoAppError ? err : createAppError('LL-CNT-703');
       recordDiagnostic(deps.set, rt.nowFn, {
         fromState: 'Ready:ReadingPrompt',
@@ -366,6 +451,11 @@ export async function startExamQuestion(
     }
   }
 
+  if (rt.seq !== deps.getActiveSeq() || rt.examQuestionToken !== questionToken) {
+    return;
+  }
+
   parts.push({ text: buildExamPromptText(question) });
-  rt.wsClient.sendClientContent([{ role: 'user', parts }], true, true);
+  const isSessionIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
+  rt.wsClient.sendClientContent([{ role: 'user', parts }], true, isSessionIdle);
 }

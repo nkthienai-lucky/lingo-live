@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         disable: isNativeTarget,
         registerType: 'prompt',
-        injectRegister: 'script-defer',
+        injectRegister: false,
         manifest: {
           lang: 'vi',
           name: 'LingoLive',
@@ -42,8 +42,34 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+          globIgnores: ['404.html'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/worklets\//, /^\/packs\//],
+          runtimeCaching: [
+            {
+              urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/packs/'),
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'lingo-packs-cache',
+                expiration: {
+                  maxEntries: 64,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
+            {
+              urlPattern: ({ sameOrigin, url }) =>
+                sameOrigin && url.pathname === '/worklets/pcm-processor.js',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'lingo-worklets-cache',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
+          ],
         },
       }),
     ],

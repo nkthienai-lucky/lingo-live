@@ -65,6 +65,7 @@ export function WordLookupModal({
     isOpen: isOpen && Boolean(phrase),
     dialogRef,
     initialFocusRef: closeButtonRef,
+    onClose,
   });
 
   useEffect(() => {
@@ -245,10 +246,7 @@ export function WordLookupModal({
         </div>
 
         <div className="flex items-baseline justify-between gap-2">
-          <span
-            lang={activeLanguage === 'zh' ? 'zh' : activeLanguage}
-            className="text-xl font-bold text-[var(--text-primary)]"
-          >
+          <span lang={activeLanguage} className="text-xl font-bold text-[var(--text-primary)]">
             {result?.phrase ?? phrase}
           </span>
           {result && (
@@ -307,10 +305,7 @@ export function WordLookupModal({
                 <span className="text-xs text-[var(--text-secondary)]">
                   {t('components.wordLookupModal.exampleLabel')}:{' '}
                 </span>
-                <span
-                  lang={activeLanguage === 'zh' ? 'zh' : activeLanguage}
-                  className="italic text-[var(--text-primary)]"
-                >
+                <span lang={activeLanguage} className="italic text-[var(--text-primary)]">
                   {result.example}
                 </span>
               </div>

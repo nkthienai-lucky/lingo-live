@@ -97,4 +97,33 @@ describe('DiagnosticsScrubber', () => {
     expect(prodLogger.getEvents()).toHaveLength(1);
     expect(prodLogger.getEvents()[0].detail).toBe('warn-kept');
   });
+
+  it('redacts non-alphanumeric Bearer tokens (case-insensitive) and rawApiKey/x-goog-api-key/encryptedApiKeys/wrappingKey fields', () => {
+    const scrubbed = scrubSecrets('Authorization: bearer tok!@#$%:^&*123');
+    expect(scrubbed).toBe('Authorization: bearer [REDACTED_TOKEN]');
+
+    const obj = scrubObject({
+      rawApiKey: 'AIzaSyTEST_MOCK_KEY_RAW_1234567890',
+      'x-goog-api-key': 'AIzaSyTEST_MOCK_KEY_HEADER_123456',
+      encryptedApiKeys: { ciphertextBase64: 'abc' },
+      wrappingKey: { extractable: false },
+    });
+    expect(obj.rawApiKey).toBe('[REDACTED]');
+    expect(obj['x-goog-api-key']).toBe('[REDACTED]');
+    expect(obj.encryptedApiKeys).toBe('[REDACTED]');
+    expect(obj.wrappingKey).toBe('[REDACTED]');
+
+    const logger = new RingLogger(10);
+    logger.push('ERROR', { detail: 'bearer secret$tok!@#' });
+    const exported = JSON.parse(
+      logger.exportDiagnosticBundle({
+        appVersion: '0.1.0',
+        platform: 'web',
+        userAgent: 'vitest',
+        sampleRate: 16000,
+        isSecureContext: true,
+      }),
+    ) as { events: Array<{ detail?: string }> };
+    expect(exported.events[0].detail).toBe('bearer [REDACTED_TOKEN]');
+  });
 });

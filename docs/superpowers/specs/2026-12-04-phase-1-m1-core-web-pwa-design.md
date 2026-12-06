@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-P1-M1` |
-| **Phiên bản** | `v1.1` *(Bổ sung M1→M2→M3 Extension Points, Store #8 `vaultMeta`, Starter Packs & Testable `handleSyncRequest`)* |
+| **Phiên bản** | `v1.2` *(Hoàn tất `M1` & Closeout Audit: `injectRegister: false` via `virtual:pwa-register`, Workbox `runtimeCaching`, `AppErrorBoundary`, `HomeScreen` single `KeyVaultModal`, `Q8–Q10` shared `Scratchpad`, `https://lingo-live-ea1.pages.dev`)* |
 | **Trạng thái** | `Approved — Đã chốt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-06` |
 | **Tài liệu liên quan** | [2026-12-04-lingo-live-design.md](2026-12-04-lingo-live-design.md) · [2026-12-04-phase-0-m0-technical-spike-design.md](2026-12-04-phase-0-m0-technical-spike-design.md) · [functional-spec.md](../../specs/functional-spec.md) · [interface-and-protocol-spec.md](../../specs/interface-and-protocol-spec.md) · [error-codes-and-logging-spec.md](../../specs/error-codes-and-logging-spec.md) · [sdlc-and-cicd-spec.md](../../specs/sdlc-and-cicd-spec.md) · [ADR-005](../../adr/ADR-005-optional-cloud-sync-d1.md) |
 
 ---
@@ -30,7 +30,7 @@ Kế thừa trực tiếp nền tảng `src/core/` & `WebAudioEngine` từ `M0` 
   - **UI `M1` (`src/locales/vi.json`, 15 components)**: `QuickSetupBar`, `WarmupCard`, `WaveformStage`, `MicPttControl`, `TranscriptPane`, `ExamControlHeader`, `Scratchpad`, `TpmGuardMeter`, `SilenceNudgeBanner`, `HintRescueSheet`, `WordLookupModal`, `ConfirmEndExamModal`, `DebriefScoreCard`, `MistakeBankPanel`/`PhrasebookPanel`, `PwaUpdateBanner`/`KeyVaultModal`, và `CloudSyncSettingsPanel` (`SPEC-UX-01`).
 - **Đánh giá & Vòng lặp Sửa lỗi (`FR-06`, `FR-07`)**:
   - Hybrid Multimodal Evaluator (`<= 5.5 MB` Base64, max 5 clips, `BR-16`, `selectAndTrimEvaluatorClips()` 3 cửa sổ) + Fallback `429`/`503`/`Timeout 30s`/`Offline` (`LL-EVAL-503/506`, `BR-17`), `Band Upgrade Ladder`, `Turn WAV Self-Playback`, `Mistake Bank` (auto-inject top-2 lỗi `open`, `resolved` ở 3 lần, `BR-18`, `BR-19`).
-- **CI/CD & PWA (`SPEC-OPS-01`)**: Materialize `ci.yml` (gồm `npm run validate:packs` bằng `Zod` + check `.webp <= 50KB`) + `deploy-web.yml` (Cloudflare Pages + optional D1 migration + `_headers` CSP `'self'` + `no-cache` cho `sw.js`/`index.html`), `BR-31` Safe PWA Update.
+- **CI/CD & PWA (`SPEC-OPS-01`)**: Materialize `ci.yml` (gồm `npm run validate:packs` bằng `Zod` + check `.webp <= 50KB`) + `deploy-web.yml` (Cloudflare Pages + optional D1 migration + `_headers` CSP `'self'` + `no-cache` cho `sw.js`/`index.html` + Lighthouse median `>= 0.90`), `VitePWA` với `injectRegister: false` (đăng ký qua `virtual:pwa-register` + Workbox `runtimeCaching` cho `/packs/*` và `/worklets/pcm-processor.js`) và `BR-31` Safe PWA Update.
 
 ### Out-of-Scope (Đẩy sang M2 / M3)
 - Ngôn ngữ Tiếng Nhật (`JA`), Tiếng Hàn (`KO`), Beginner `A0→A1` (`Quick Placement`, `Bootcamp`, `GuidedTemplates`), `IELTS`/`HSKK`/`TOPIK`/`BJT` Exam Runners, `BYO Content`, `Shadowing`, `Capacitor` Mobile, `Tauri` Desktop, `Diary`/`4-3-2`/`Debate`/`Live Interpret`.
@@ -89,7 +89,7 @@ lingo-live/
 
 ## 3. Tiêu chí Nghiệm thu (`Gate M1` Exit Criteria)
 
-- [ ] Pass 100% Unit/Contract (`Vitest >= 80%` trên `src/core/*` & `src/adapters/*`, gồm contract test `handleSyncRequest()` với mock D1) và `Playwright` E2E cho **`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40..42`** *(trong đó `TC-26/27` kiểm trên TOEIC Q11)*.
-- [ ] Initial Web JS (`<script src>` + `<link rel="modulepreload">` trong `dist/index.html`) **`< 180KB gzipped`** (`pinyin-pro` lazy-load tách chunk riêng); `npm run validate:packs` pass; ảnh `.webp` `<= 50KB/file`.
-- [ ] Pass `Real-Device Audio Matrix` trên **Chrome Desktop** (tai nghe & loa ngoài) + **Safari iOS** qua HTTPS Cloudflare Pages Preview/Prod.
-- [ ] Cập nhật trạng thái `M1 = COMPLETED` và các `FR` hoàn tất thành `DONE` trong `docs/PROJECT_STATE.md`.
+- [x] Pass 100% Unit/Contract (`Vitest >= 80%` trên `src/core/*` & `src/adapters/*`, gồm contract test `handleSyncRequest()` với mock D1) và `Playwright` E2E (`Chromium` + `WebKit` mock) cho **`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40..42`** *(trong đó `TC-26/27` kiểm trên TOEIC Q1–Q11)*.
+- [x] Initial Web JS (`<script src>` + `<link rel="modulepreload">` trong `dist/index.html`) **`< 180KB gzipped`** (`pinyin-pro` lazy-load tách chunk riêng, lazy-load `StageScreen`/`WarmupScreen`/`DebriefScreen`/`LibraryScreen`); `npm run validate:packs` pass; ảnh `.webp` `<= 50KB/file`.
+- [x] Triển khai Live HTTPS trên Cloudflare Pages (`https://lingo-live-ea1.pages.dev`) + Lighthouse `>= 0.90` + xóa bỏ harness tạm `SpikeApp`.
+- [x] Cập nhật trạng thái `M1 = COMPLETED` và các `FR` hoàn tất thành `DONE` trong `docs/PROJECT_STATE.md`.

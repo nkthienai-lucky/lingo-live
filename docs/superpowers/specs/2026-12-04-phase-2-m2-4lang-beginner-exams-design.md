@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Doc ID** | `SPEC-P2-M2` |
 | **Phiên bản** | `v1.1` *(Chuyển HSKK audio sang `.m4a` iOS-safe, bổ sung BYO security, IELTS/TOPIK/BJT contracts & `TC-42`)* |
-| **Trạng thái** | `Draft — Chờ duyệt` |
+| **Trạng thái** | `Approved — Đã chốt` |
 | **Cập nhật lần cuối** | `2026-12-04` |
 | **Tài liệu liên quan** | [2026-12-04-phase-1-m1-core-web-pwa-design.md](2026-12-04-phase-1-m1-core-web-pwa-design.md) · [02-pedagogy-and-curriculum.md](../../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../../05-data-models-and-prompts.md) · [scoring-and-rubric-spec.md](../../specs/scoring-and-rubric-spec.md) · [error-codes-and-logging-spec.md](../../specs/error-codes-and-logging-spec.md) · [qa-and-test-spec.md](../../specs/qa-and-test-spec.md) · [ADR-004](../../adr/ADR-004-lightweight-cjk-phonetics.md) |
 

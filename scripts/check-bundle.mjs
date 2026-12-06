@@ -13,12 +13,14 @@ const INDEX_HTML_PATH = resolve(DIST_DIR, 'index.html');
 const MAX_ENTRY_JS_GZIP_BYTES = 184_320; // 180 KiB
 const REQUIRED_DIST_FILES = [
   'index.html',
+  '404.html',
   'worklets/pcm-processor.js',
   '_headers',
   'manifest.webmanifest',
   'sw.js',
-  'registerSW.js',
 ];
+const EXPECTED_CSP =
+  "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 const FORBIDDEN_ENTRY_MARKERS = ['pinyin-pro', 'getNumOfTone', 'addDict'];
 
 function assertRequiredFilesExist() {
@@ -90,11 +92,71 @@ function resolveDistAssetPath(webPath) {
   return { absPath, cleanPath };
 }
 
+function parseHeadersBlocks(headersText) {
+  const blocks = new Map();
+  let currentPath = null;
+  for (const rawLine of headersText.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+    if (!rawLine.startsWith(' ') && !rawLine.startsWith('\t')) {
+      currentPath = trimmed;
+      if (!blocks.has(currentPath)) {
+        blocks.set(currentPath, []);
+      }
+    } else if (currentPath) {
+      blocks.get(currentPath).push(trimmed);
+    }
+  }
+  return blocks;
+}
+
+function assertHeadersRules() {
+  const headersPath = resolve(DIST_DIR, '_headers');
+  const headersText = readFileSync(headersPath, 'utf8');
+  const blocks = parseHeadersBlocks(headersText);
+
+  const globalHeaders = blocks.get('/*') ?? [];
+  const expectedCspLine = `Content-Security-Policy: ${EXPECTED_CSP}`;
+  if (!globalHeaders.includes(expectedCspLine)) {
+    throw new Error(
+      `CSP header mismatch in dist/_headers /* block. Expected exact: ${expectedCspLine}`,
+    );
+  }
+
+  for (const noStorePath of ['/', '/index.html', '/sw.js', '/manifest.webmanifest']) {
+    const rules = blocks.get(noStorePath) ?? [];
+    if (!rules.includes('Cache-Control: no-cache, no-store, must-revalidate')) {
+      throw new Error(
+        `Missing Cache-Control: no-cache, no-store, must-revalidate for "${noStorePath}" in dist/_headers`,
+      );
+    }
+  }
+
+  for (const revalidatePath of ['/worklets/pcm-processor.js', '/packs/*']) {
+    const rules = blocks.get(revalidatePath) ?? [];
+    if (!rules.includes('Cache-Control: no-cache, must-revalidate')) {
+      throw new Error(
+        `Missing Cache-Control: no-cache, must-revalidate for "${revalidatePath}" in dist/_headers`,
+      );
+    }
+  }
+
+  if (blocks.has('/registerSW.js') || existsSync(resolve(DIST_DIR, 'registerSW.js'))) {
+    throw new Error('Duplicate SW registration artifact registerSW.js must not be present');
+  }
+}
+
 function checkBundle() {
   assertRequiredFilesExist();
+  assertHeadersRules();
 
   const indexHtml = readFileSync(INDEX_HTML_PATH, 'utf8');
   assertZeroInlineScripts(indexHtml);
+  if (indexHtml.includes('registerSW.js')) {
+    throw new Error('dist/index.html must not reference registerSW.js (injectRegister: false)');
+  }
 
   const entryRefs = extractEntryJsRefs(indexHtml);
   if (entryRefs.length === 0) {

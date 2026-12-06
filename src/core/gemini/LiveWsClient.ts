@@ -26,6 +26,12 @@ export interface LiveWsLike {
 /** Factory creating a WebSocket-like transport for a target Gemini Live URL. */
 export type WebSocketFactory = (url: string) => LiveWsLike;
 
+/** Translation configuration extension used by `Live Interpret` (`BR-30`). */
+export interface TranslationConfig {
+  targetLanguageCode: string;
+  echoTargetLanguage: boolean;
+}
+
 /** Configuration options for establishing a Gemini Live BidiGenerateContent session. */
 export interface LiveSetupOptions {
   apiKey: string;
@@ -39,6 +45,7 @@ export interface LiveSetupOptions {
   tpmLimit?: number;
   allowClientContent?: boolean;
   ephemeralToken?: string;
+  translationConfig?: TranslationConfig;
 }
 
 /** Canonical turn payload for static prompts/images sent via `clientContent`. */
@@ -118,6 +125,12 @@ function buildSetupPayload(opts: LiveSetupOptions): string {
       voiceConfig: {
         prebuiltVoiceConfig: { voiceName: opts.voiceName },
       },
+    };
+  }
+  if (opts.translationConfig) {
+    generationConfig.translationConfig = {
+      targetLanguageCode: opts.translationConfig.targetLanguageCode,
+      echoTargetLanguage: opts.translationConfig.echoTargetLanguage,
     };
   }
 
@@ -539,6 +552,8 @@ export class LiveWsClient {
       if (resumable === true && typeof newHandle === 'string' && newHandle.length > 0) {
         this.resumptionHandle = newHandle;
         this.emit({ type: 'resumption_update', handle: newHandle });
+      } else {
+        this.emit({ type: 'error', error: createAppError('LL-LIVE-405') });
       }
     }
 
@@ -555,6 +570,9 @@ export class LiveWsClient {
       const tpmLimit = this.currentOpts?.tpmLimit ?? DEFAULT_TPM_LIMIT;
       const tpmWarning = totalTokens >= Math.floor(tpmLimit * TPM_WARNING_RATIO);
       this.emit({ type: 'usage_update', totalTokens, tpmWarning });
+      if (totalTokens >= tpmLimit) {
+        this.emit({ type: 'error', error: createAppError('LL-LIVE-404') });
+      }
     }
   }
 

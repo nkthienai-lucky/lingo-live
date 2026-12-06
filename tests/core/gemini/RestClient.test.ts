@@ -401,6 +401,37 @@ describe('GeminiRestClient', () => {
     ).rejects.toSatisfy(
       (err: unknown) => err instanceof LingoAppError && err.code === 'LL-EVAL-506',
     );
+    expect(hangingFetch).toHaveBeenCalledTimes(2);
+
+    // Timeout on 1st attempt retries once and succeeds if 2nd attempt succeeds
+    const timeoutThenOkFetch = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce((_input, init) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      })
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: '{"overallBand":"7.5"}' }] } }],
+          }),
+          { status: 200 },
+        ),
+      );
+    const timeoutRetryClient = new GeminiRestClient(timeoutThenOkFetch, { retryDelayMs: 0 });
+    await expect(
+      timeoutRetryClient.evaluateJson<{ overallBand: string }>({
+        apiKey: 'key',
+        modelId: 'gemini-2.5-flash',
+        promptText: 'Score',
+        responseSchema: { type: 'OBJECT' },
+        timeoutMs: 10,
+      }),
+    ).resolves.toEqual({ overallBand: '7.5' });
+    expect(timeoutThenOkFetch).toHaveBeenCalledTimes(2);
 
     // Network offline rejection
     const offlineFetch = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));

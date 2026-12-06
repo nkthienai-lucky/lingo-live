@@ -334,6 +334,31 @@ describe('appStore', () => {
     expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
   });
 
+  it('auto-promotes remaining key and defaults appVersion to 0.2.0', async () => {
+    const restClient = makeMockRestClient();
+    const { db, adapters, packLoader } = await createTestHarness({ restClient });
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().appVersion).toMatch(/^0\.2\.0 \(/);
+
+    const first = await useAppStore
+      .getState()
+      .addAndTestApiKey('First', 'AIzaSyTEST_MOCK_KEY_FIRST_123456');
+    const second = await useAppStore
+      .getState()
+      .addAndTestApiKey('Second', 'AIzaSyTEST_MOCK_KEY_SECOND_654321');
+    expect(useAppStore.getState().activeKeyId).toBe(second.profile.id);
+
+    // Delete currently active key -> promotes remaining key automatically
+    await useAppStore.getState().deleteApiKey(second.profile.id);
+    expect(useAppStore.getState().apiKeys).toHaveLength(1);
+    expect(useAppStore.getState().activeKeyId).toBe(first.profile.id);
+    expect(useAppStore.getState().apiKeys[0]?.isActive).toBe(true);
+    const active = await adapters.keyStorage.getActiveKey();
+    expect(active?.profile.id).toBe(first.profile.id);
+  });
+
   it('pins phrases without duplicating normalized entries and tombstones deleted phrases & mistakes (TC-31)', async () => {
     const { db, adapters, packLoader, restClient } = await createTestHarness();
     openDbs.push(db);
@@ -863,5 +888,90 @@ describe('appStore', () => {
     await slowReq;
     expect(useAppStore.getState().settings.preferredLanguage).toBe('en');
     expect(useAppStore.getState().settings.preferredTrack).toBe('everyday');
+  });
+
+  it('emits LL-DB-601 non-blocking warning on versionless_fallback bootstrap, resets cursor on syncEndpointUrl change, and surfaces vaultPendingPassphrase', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness({
+      cloudSync: {
+        syncDelta: vi.fn(async () => ({
+          pushed: 0,
+          pulled: 2,
+          lwwConflicts: 0,
+          vaultPendingPassphrase: true,
+        })),
+      },
+    });
+    openDbs.push(db);
+    await db.open();
+    await db.saveSettings({
+      ...useAppStore.getState().settings,
+      syncEndpointUrl: 'https://sync-a.example/api/sync',
+      syncCursor: 'cursor-123',
+      lastSyncedAt: 1_700_000_000_000,
+      updatedAt: 1000,
+    });
+    vi.spyOn(db, 'open').mockResolvedValueOnce({ mode: 'versionless_fallback' });
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().bootstrapped).toBe(true);
+    expect(useAppStore.getState().dbMode).toBe('versionless_fallback');
+    expect(useAppStore.getState().lastAppError?.code).toBe('LL-DB-601');
+
+    // Invalid syncEndpointUrl throws LL-SYNC-802
+    await expect(
+      useAppStore.getState().updateSettings({ syncEndpointUrl: 'http://remote.example/api/sync' }),
+    ).rejects.toMatchObject({ code: 'LL-SYNC-802' });
+
+    // Changing syncEndpointUrl resets syncCursor and lastSyncedAt to null
+    await useAppStore
+      .getState()
+      .updateSettings({ syncEndpointUrl: 'https://sync-b.example/api/sync' });
+    expect(useAppStore.getState().settings.syncCursor).toBeNull();
+    expect(useAppStore.getState().settings.lastSyncedAt).toBeNull();
+
+    // runCloudSync exposes vaultPendingPassphrase on syncLastResult
+    const syncRes = await useAppStore.getState().runCloudSync();
+    expect(syncRes.vaultPendingPassphrase).toBe(true);
+    expect(useAppStore.getState().syncLastResult?.vaultPendingPassphrase).toBe(true);
+  });
+
+  it('clamps exam track away when switching EN(exam) -> ZH, clamps invalid Band+Track combos, and persists theme in AppSettings', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+
+    // EN -> exam selects TOEIC 140+ (never A0)
+    await useAppStore.getState().selectSetupAxis({ language: 'en', track: 'exam', band: 'A0' });
+    let state = useAppStore.getState();
+    expect(state.settings.preferredTrack).toBe('exam');
+    expect(state.settings.preferredBand).toBe('TOEIC 140+');
+
+    // Switching EN(exam) -> ZH clamps track to 'everyday' (since manifest has no ZH exam) & band to 'HSK 3'
+    await useAppStore.getState().selectSetupAxis({ language: 'zh' });
+    state = useAppStore.getState();
+    expect(state.settings.preferredLanguage).toBe('zh');
+    expect(state.settings.preferredTrack).toBe('everyday');
+    expect(state.settings.preferredBand).toBe('HSK 3');
+    expect(state.selectedMode).toBe('roleplay');
+
+    // Switching back to EN everyday clamps TOEIC 140+ away to B1
+    await useAppStore
+      .getState()
+      .selectSetupAxis({ language: 'en', track: 'everyday', band: 'TOEIC 140+' });
+    state = useAppStore.getState();
+    expect(state.settings.preferredBand).toBe('B1');
+
+    // Theme persistence across bootstrap
+    useAppStore.getState().setTheme('light');
+    await vi.waitFor(async () => {
+      const saved = await db.getSettings();
+      expect(saved.theme).toBe('light');
+    });
+
+    resetAppStoreForTesting();
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    expect(useAppStore.getState().theme).toBe('light');
+    expect(useAppStore.getState().settings.theme).toBe('light');
   });
 });

@@ -70,11 +70,41 @@ class PcmProcessor extends AudioWorkletProcessor {
       if (data && data.type === 'SET_MIC_GATE') {
         const nextOpen = Boolean(data.open);
         if (this.micGateOpen && !nextOpen) {
+          this.flushPendingFrame();
           this.resetResamplerState();
         }
         this.micGateOpen = nextOpen;
       }
     };
+  }
+
+  emitPendingFrame(isTailFlush) {
+    const frame = this.pendingFrame.slice();
+    const rmsEnergy = computePcmRms(frame);
+    this.frameOffset = 0;
+    this.port.postMessage(
+      isTailFlush
+        ? {
+            type: 'PCM_CHUNK',
+            pcmBuffer: frame.buffer,
+            rmsEnergy,
+            isTailFlush: true,
+          }
+        : {
+            type: 'PCM_CHUNK',
+            pcmBuffer: frame.buffer,
+            rmsEnergy,
+          },
+      [frame.buffer],
+    );
+  }
+
+  flushPendingFrame() {
+    if (this.frameOffset <= 0) {
+      return;
+    }
+    this.pendingFrame.fill(0, this.frameOffset);
+    this.emitPendingFrame(true);
   }
 
   resetResamplerState() {
@@ -118,17 +148,7 @@ class PcmProcessor extends AudioWorkletProcessor {
     this.frameOffset += 1;
 
     if (this.frameOffset === FRAME_SIZE) {
-      const frame = this.pendingFrame.slice();
-      const rmsEnergy = computePcmRms(frame);
-      this.frameOffset = 0;
-      this.port.postMessage(
-        {
-          type: 'PCM_CHUNK',
-          pcmBuffer: frame.buffer,
-          rmsEnergy,
-        },
-        [frame.buffer],
-      );
+      this.emitPendingFrame(false);
     }
   }
 

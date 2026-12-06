@@ -1,4 +1,14 @@
-import { AlertTriangle, Home, Lock, Radio, RefreshCw, Volume2, Waves } from 'lucide-react';
+import {
+  AlertTriangle,
+  Home,
+  KeyRound,
+  Lock,
+  MicOff,
+  Radio,
+  RefreshCw,
+  Volume2,
+  Waves,
+} from 'lucide-react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -6,13 +16,19 @@ import { formatUiError } from '../utils/formatUiError';
 
 const BAR_WEIGHTS = [0.45, 0.72, 0.95, 1.0, 0.88, 0.65, 0.42];
 
+export interface WaveformStageProps {
+  onOpenKeyVault?: () => void;
+}
+
 /**
  * Minimalist accessible audio/connection stage indicator (`SPEC-UX-01` §4).
  * Driven purely by `sessionStore` state and `rmsEnergy` with WCAG AA semantic tokens.
  */
-export function WaveformStage() {
+export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
+  const micMode = useSessionStore((s) => s.micMode);
+  const isMicPaused = useSessionStore((s) => s.isMicPaused);
   const rmsEnergy = useSessionStore((s) => s.rmsEnergy);
   const resumptionHandle = useSessionStore((s) => s.resumptionHandle);
   const error = useSessionStore((s) => s.error);
@@ -26,6 +42,11 @@ export function WaveformStage() {
   const isError = sessionState === 'ErrorFallback';
   const isUserSpeaking = sessionState === 'Ready' && readySubState === 'UserSpeaking';
   const isAiSpeaking = sessionState === 'Ready' && readySubState === 'AiSpeaking';
+  const isHandsFreePaused =
+    sessionState === 'Ready' &&
+    micMode === 'hands_free' &&
+    isMicPaused &&
+    readySubState === 'Listening';
   const isExamLocked =
     sessionState === 'Ready' && (readySubState === 'ReadingPrompt' || readySubState === 'ExamPrep');
   const isWaitingAi =
@@ -51,6 +72,9 @@ export function WaveformStage() {
     if (sessionState !== 'Ready') {
       return t('components.waveformStage.idle');
     }
+    if (isHandsFreePaused) {
+      return t('components.waveformStage.micPaused');
+    }
     switch (readySubState) {
       case 'UserSpeaking':
         return t('components.waveformStage.userSpeaking');
@@ -70,9 +94,30 @@ export function WaveformStage() {
   };
 
   if (isError) {
+    const recovery = error?.recoveryAction ?? 'RETRY';
+    const isKeyOrModelRecovery = recovery === 'SWITCH_KEY' || recovery === 'SELECT_MODEL';
+    const alertHeading = isKeyOrModelRecovery
+      ? recovery === 'SELECT_MODEL'
+        ? t('errors.selectModel')
+        : t('components.waveformStage.keyOrModelError')
+      : recovery === 'REQUEST_MIC'
+        ? t('components.waveformStage.micError')
+        : recovery === 'OPEN_HTTPS'
+          ? t('components.waveformStage.httpsError')
+          : recovery === 'RELOAD_PWA'
+            ? t('components.waveformStage.reloadRequired')
+            : recovery === 'EXPORT_BACKUP'
+              ? t('errors.exportBackup')
+              : t('components.waveformStage.disconnected');
+
+    const handleGoHome = () => {
+      resetToIdle();
+      setActiveScreen('home');
+    };
+
     return (
       <section
-        aria-label={t('components.waveformStage.disconnected')}
+        aria-label={alertHeading}
         className="flex flex-col gap-3 rounded-2xl border border-[var(--state-recording)] bg-[var(--bg-surface)] p-5"
       >
         <div
@@ -81,7 +126,7 @@ export function WaveformStage() {
         >
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <div className="flex flex-col gap-1">
-            <p className="font-semibold">{t('components.waveformStage.disconnected')}</p>
+            <p className="font-semibold">{alertHeading}</p>
             <p className="text-[var(--text-primary)]">
               {formatUiError(error, t('errors.generic'))}
             </p>
@@ -89,23 +134,64 @@ export function WaveformStage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              void reconnectSession();
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>{t('components.waveformStage.reconnectBtn')}</span>
-          </button>
+          {isKeyOrModelRecovery ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenKeyVault) {
+                  onOpenKeyVault();
+                  return;
+                }
+                resetToIdle();
+                setActiveScreen('library');
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            >
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              <span>{t('components.waveformStage.openKeyVaultBtn')}</span>
+            </button>
+          ) : recovery === 'RELOAD_PWA' ? (
+            <button
+              type="button"
+              onClick={() => {
+                window.location.reload();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>{t('errors.reloadApp')}</span>
+            </button>
+          ) : recovery === 'EXPORT_BACKUP' ? (
+            <button
+              type="button"
+              onClick={() => {
+                resetToIdle();
+                setActiveScreen('library');
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            >
+              <span>{t('errors.exportBackup')}</span>
+            </button>
+          ) : recovery !== 'OPEN_HTTPS' && recovery !== 'NONE' ? (
+            <button
+              type="button"
+              onClick={() => {
+                void reconnectSession();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {recovery === 'REQUEST_MIC'
+                  ? t('components.waveformStage.retryBtn')
+                  : t('components.waveformStage.reconnectBtn')}
+              </span>
+            </button>
+          ) : null}
 
           <button
             type="button"
-            onClick={() => {
-              resetToIdle();
-              setActiveScreen('home');
-            }}
+            onClick={handleGoHome}
             className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
           >
             <Home className="h-4 w-4" aria-hidden="true" />
@@ -120,7 +206,7 @@ export function WaveformStage() {
     ? 'border-[var(--state-recording)]'
     : isAiSpeaking
       ? 'border-[var(--state-ai-speaking)]'
-      : isReconnecting || isWaitingAi
+      : isReconnecting || isWaitingAi || isHandsFreePaused
         ? 'border-[var(--state-waiting)]'
         : 'border-[var(--border-subtle)]';
 
@@ -155,6 +241,8 @@ export function WaveformStage() {
           <RefreshCw
             className={`h-7 w-7 text-[var(--state-waiting)] ${isReconnecting ? 'animate-spin' : 'animate-pulse'}`}
           />
+        ) : isHandsFreePaused ? (
+          <MicOff className="h-7 w-7 text-[var(--state-waiting)]" />
         ) : isExamLocked ? (
           <Lock className="h-7 w-7 text-[var(--text-secondary)]" />
         ) : (
@@ -178,7 +266,7 @@ export function WaveformStage() {
               ? 'text-[var(--state-recording)]'
               : isAiSpeaking
                 ? 'text-[var(--state-ai-speaking)]'
-                : isReconnecting || isWaitingAi
+                : isReconnecting || isWaitingAi || isHandsFreePaused
                   ? 'text-[var(--state-waiting)]'
                   : 'text-[var(--text-primary)]'
           }`}

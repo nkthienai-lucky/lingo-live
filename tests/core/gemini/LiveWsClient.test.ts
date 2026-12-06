@@ -319,9 +319,31 @@ describe('LiveWsClient', () => {
       }),
     );
     expect(client.getResumptionHandle()).toBe('h-1');
+    expect(events).toContainEqual({
+      type: 'error',
+      error: expect.objectContaining({ code: 'LL-LIVE-405' }),
+    });
 
     ws.simulateMessage(JSON.stringify({ goAway: { timeLeft: '45s' } }));
     expect(events).toContainEqual({ type: 'go_away', timeLeftMs: 45_000 });
+  });
+
+  it('forwards translationConfig inside setup.generationConfig for Live Interpret', () => {
+    const { ws } = setupConnectedClient({
+      translationConfig: {
+        targetLanguageCode: 'en-US',
+        echoTargetLanguage: true,
+      },
+    });
+    ws.simulateOpen();
+
+    const setupMsg = JSON.parse(ws.sent[0]) as {
+      setup: { generationConfig: Record<string, unknown> };
+    };
+    expect(setupMsg.setup.generationConfig.translationConfig).toEqual({
+      targetLanguageCode: 'en-US',
+      echoTargetLanguage: true,
+    });
   });
 
   it('Review Focus #2: swallows delayed turnComplete after interrupted=true while emitting turn_complete for subsequent normal turns', () => {
@@ -378,13 +400,14 @@ describe('LiveWsClient', () => {
     ]);
   });
 
-  it('TC-06: emits usage_update with tpmWarning based on 75% of tpmLimit (default 65000)', () => {
+  it('TC-06: emits usage_update with tpmWarning based on 75% of tpmLimit (default 65000) and LL-LIVE-404 when >= tpmLimit', () => {
     const { ws, events } = setupConnectedClient();
     ws.simulateOpen();
     ws.simulateMessage(JSON.stringify({ setupComplete: {} }));
 
     ws.simulateMessage(JSON.stringify({ usageMetadata: { totalTokenCount: 48_749 } }));
     ws.simulateMessage(JSON.stringify({ usageMetadata: { totalTokenCount: 49_000 } }));
+    ws.simulateMessage(JSON.stringify({ usageMetadata: { totalTokenCount: 65_000 } }));
 
     expect(events).toContainEqual({
       type: 'usage_update',
@@ -395,6 +418,10 @@ describe('LiveWsClient', () => {
       type: 'usage_update',
       totalTokens: 49_000,
       tpmWarning: true,
+    });
+    expect(events).toContainEqual({
+      type: 'error',
+      error: expect.objectContaining({ code: 'LL-LIVE-404' }),
     });
   });
 

@@ -247,4 +247,47 @@ describe('WebCryptoKeyVault', () => {
 
     db.close();
   });
+
+  it('tracks monotonic vaultRevision across saveKey/setActiveKey/deleteKey/importRawKeys and replaces all keys on importRawKeys([])', async () => {
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const vault = new WebCryptoKeyVault(db);
+
+    expect(await vault.getVaultRevision()).toBe(0);
+
+    await vault.saveKey(makeProfile('k1', 'AIzaSyTEST_MOCK_KEY_REV_111111111', true));
+    const rev1 = await vault.getVaultRevision();
+    expect(rev1).toBeGreaterThan(0);
+
+    await vault.saveKey(makeProfile('k2', 'AIzaSyTEST_MOCK_KEY_REV_222222222', false));
+    const rev2 = await vault.getVaultRevision();
+    expect(rev2).toBeGreaterThan(rev1);
+
+    await vault.setActiveKey('k2');
+    const rev3 = await vault.getVaultRevision();
+    expect(rev3).toBeGreaterThan(rev2);
+
+    await vault.deleteKey('k1');
+    const rev4 = await vault.getVaultRevision();
+    expect(rev4).toBeGreaterThan(rev3);
+
+    // Non-empty import replaces existing keys atomically (does not keep stale k2 when only k3 imported)
+    await vault.importRawKeys([
+      {
+        ...makeProfile('k3', 'AIzaSyTEST_MOCK_KEY_REV_333333333', true),
+        rawApiKey: 'AIzaSyTEST_MOCK_KEY_REV_333333333',
+      },
+    ]);
+    const rev5 = await vault.getVaultRevision();
+    expect(rev5).toBeGreaterThan(rev4);
+    expect((await vault.listKeys()).map((k) => k.id)).toEqual(['k3']);
+
+    // Empty import wipes all existing keys and bumps vaultRevision
+    await vault.importRawKeys([]);
+    const rev6 = await vault.getVaultRevision();
+    expect(rev6).toBeGreaterThan(rev5);
+    expect(await vault.listKeys()).toEqual([]);
+
+    db.close();
+  });
 });

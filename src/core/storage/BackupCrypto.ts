@@ -94,15 +94,29 @@ async function deriveAesGcmKey(
   );
 }
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function setSafeOwnProperty<T>(target: Record<string, T>, key: string, value: T): void {
+  if (FORBIDDEN_RECORD_KEYS.has(key)) {
+    return;
+  }
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 /**
  * Strips any accidental secret properties (e.g. `syncToken`, `wrappingKey`, `apiKey`, `passphrase`)
- * by reconstructing an explicit allowlisted `AppSettings` clone.
+ * and prototype-polluting record keys by reconstructing an explicit allowlisted `AppSettings` clone.
  */
 function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   const sanitizedVoiceMap: Record<string, string> = {};
   for (const [lang, voice] of Object.entries(settings.voiceByLanguage ?? {})) {
     if (typeof voice === 'string') {
-      sanitizedVoiceMap[lang] = voice;
+      setSafeOwnProperty(sanitizedVoiceMap, lang, voice);
     }
   }
 
@@ -127,6 +141,9 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
     updatedAt: settings.updatedAt,
   };
 
+  if (settings.theme !== undefined) {
+    sanitized.theme = settings.theme;
+  }
   if (settings.syncEndpointUrl !== undefined) {
     sanitized.syncEndpointUrl = settings.syncEndpointUrl;
   }
@@ -139,10 +156,15 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   if (settings.studyPathProgress !== undefined) {
     const progressCopy: Record<string, { completedLessonIds: string[]; updatedAt: number }> = {};
     for (const [trackKey, progress] of Object.entries(settings.studyPathProgress)) {
-      progressCopy[trackKey] = {
-        completedLessonIds: [...progress.completedLessonIds],
+      if (FORBIDDEN_RECORD_KEYS.has(trackKey) || !progress || typeof progress !== 'object') {
+        continue;
+      }
+      setSafeOwnProperty(progressCopy, trackKey, {
+        completedLessonIds: Array.isArray(progress.completedLessonIds)
+          ? [...progress.completedLessonIds]
+          : [],
         updatedAt: progress.updatedAt,
-      };
+      });
     }
     sanitized.studyPathProgress = progressCopy;
   }

@@ -5,6 +5,7 @@ import type { TurnRecord } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
   advanceExamAfterReading,
+  clearReadingWatchdog,
   isExamMicLocked,
   resumeExamAfterReconnect,
   startExamQuestion,
@@ -26,14 +27,14 @@ import {
   recordDiagnostic,
   scheduleZhPhoneticsPatch,
   syncMicGate,
-  teardownRuntime,
   transitionReadySubState,
   transitionSessionState,
 } from './sessionStateOps';
 import type { ReadySubState, SessionRuntime, SessionRuntimeDeps } from './sessionTypes';
 
 const PLAYBACK_DRAIN_GUARD_MS = 150;
-const MAX_RECONNECT_ATTEMPTS = 2;
+const MAX_RECONNECT_ATTEMPTS = 3;
+const RECONNECT_BACKOFF_MS = [500, 1500, 3000] as const;
 
 function isNonRetryableReconnectError(err: LingoAppError): boolean {
   if (err.code === 'LL-LIVE-401' || err.code === 'LL-NET-207' || err.code.startsWith('LL-AUTH-')) {
@@ -42,12 +43,69 @@ function isNonRetryableReconnectError(err: LingoAppError): boolean {
   return !err.retryable && err.severity !== 'DEGRADED' && err.severity !== 'INFO';
 }
 
+function isFatalCloseOrSetupError(err: LingoAppError): boolean {
+  return (
+    err.code === 'LL-LIVE-401' ||
+    err.code === 'LL-NET-207' ||
+    err.code.startsWith('LL-AUTH-') ||
+    err.wsCloseCode === 1007 ||
+    err.wsCloseCode === 1008
+  );
+}
+
 function buildErrorDiagnosticMeta(err: LingoAppError) {
   return {
     errorCode: err.code,
     ...(err.httpStatus !== undefined ? { httpStatus: err.httpStatus } : {}),
     ...(err.wsCloseCode !== undefined ? { wsCloseCode: err.wsCloseCode } : {}),
   };
+}
+
+function finalizeInFlightTurnsForInterruptOrClose(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+): void {
+  rt.adapters.audio.setMicGate(false);
+  rt.replayingAi = false;
+  rt.adapters.audio.flushPlayback();
+  rt.aiCache.discardCurrentTurn();
+  rt.aiTurnActive = false;
+  rt.aiAudioLock = false;
+  rt.pendingTurnComplete = false;
+  commitAiDraftTurn(deps, rt);
+  finalizeActiveUserTurn(deps, rt);
+}
+
+function haltReconnectWithFatalError(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  fatalErr: LingoAppError,
+  meta?: ReturnType<typeof buildErrorDiagnosticMeta>,
+): void {
+  clearAllTimers(rt);
+  finalizeInFlightTurnsForInterruptOrClose(deps, rt);
+  const latest = deps.get();
+  if (hasValidUserContent(latest.turns, latest.pendingTurnClips.length)) {
+    recordDiagnostic(deps.set, rt.nowFn, {
+      fromState: latest.sessionState,
+      toState: latest.sessionState,
+      ...(meta ?? buildErrorDiagnosticMeta(fatalErr)),
+    });
+    rt.intentionalDisconnect = true;
+    rt.wsClient.disconnect();
+    void deps.endSession();
+    return;
+  }
+
+  deps.clearRuntime(rt);
+  transitionSessionState(
+    deps.set,
+    deps.get,
+    rt.nowFn,
+    'ErrorFallback',
+    { error: fatalErr, isPttPressed: false },
+    meta ?? buildErrorDiagnosticMeta(fatalErr),
+  );
 }
 
 /** Schedules the 150ms post-playback drain guard before transitioning `AiSpeaking -> Listening`. */
@@ -80,7 +138,7 @@ export function scheduleDrainTransition(deps: SessionRuntimeDeps, rt: SessionRun
   }, PLAYBACK_DRAIN_GUARD_MS);
 }
 
-/** Handles `goAway` and unexpected WebSocket closes with up to 2 transparent reconnect attempts. */
+/** Handles `goAway` and unexpected WebSocket closes with up to 3 backoff reconnect attempts. */
 export function handleAttemptReconnect(
   deps: SessionRuntimeDeps,
   rt: SessionRuntime,
@@ -101,17 +159,34 @@ export function handleAttemptReconnect(
     return;
   }
 
+  if (trigger === 'closed') {
+    const fatalErr =
+      rt.lastFatalCloseError ??
+      (closeCode === 1008
+        ? createAppError('LL-AUTH-102', { wsCloseCode: closeCode })
+        : closeCode === 1007
+          ? createAppError('LL-NET-207', { wsCloseCode: closeCode })
+          : null);
+    if (fatalErr) {
+      haltReconnectWithFatalError(deps, rt, fatalErr);
+      return;
+    }
+  }
+
+  clearAllTimers(rt);
+  finalizeInFlightTurnsForInterruptOrClose(deps, rt);
+
   rt.reconnectAttempts += 1;
   if (rt.reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-    clearAllTimers(rt);
-    if (hasValidUserContent(state.turns, state.pendingTurnClips.length)) {
+    const latest = deps.get();
+    if (hasValidUserContent(latest.turns, latest.pendingTurnClips.length)) {
       void deps.endSession();
       return;
     }
 
     const fallbackCode: LingoErrorCode = trigger === 'go_away' ? 'LL-NET-203' : 'LL-NET-202';
     const appErr = createAppError(fallbackCode, closeCode ? { wsCloseCode: closeCode } : {});
-    teardownRuntime(rt);
+    deps.clearRuntime(rt);
     transitionSessionState(
       deps.set,
       deps.get,
@@ -123,27 +198,43 @@ export function handleAttemptReconnect(
     return;
   }
 
-  clearAllTimers(rt);
-  rt.adapters.audio.setMicGate(false);
   transitionSessionState(
     deps.set,
     deps.get,
     rt.nowFn,
     'Reconnecting',
-    {},
+    { isPttPressed: false },
     closeCode !== undefined ? { wsCloseCode: closeCode } : undefined,
   );
 
-  const handle = deps.get().resumptionHandle ?? rt.wsClient.getResumptionHandle() ?? undefined;
   rt.intentionalReconnectClose = true;
   rt.wsClient.disconnect();
   rt.intentionalReconnectClose = false;
   rt.intentionalDisconnect = false;
 
-  rt.wsClient.connect({
-    ...rt.setupOpts,
-    ...(handle ? { resumptionHandle: handle } : {}),
-  });
+  const connectNext = () => {
+    if (rt.seq !== deps.getActiveSeq() || rt.isEnding || rt.intentionalDisconnect) {
+      return;
+    }
+    const handle = deps.get().resumptionHandle ?? rt.wsClient.getResumptionHandle() ?? undefined;
+    rt.wsClient.connect({
+      ...rt.setupOpts,
+      ...(handle ? { resumptionHandle: handle } : {}),
+    });
+  };
+
+  if (trigger === 'go_away') {
+    connectNext();
+    return;
+  }
+
+  const backoffMs =
+    RECONNECT_BACKOFF_MS[rt.reconnectAttempts - 1] ??
+    RECONNECT_BACKOFF_MS[RECONNECT_BACKOFF_MS.length - 1];
+  rt.reconnectTimer = setTimeout(() => {
+    rt.reconnectTimer = null;
+    connectNext();
+  }, backoffMs);
 }
 
 /** Processes one 16kHz PCM capture chunk from `AudioEngineAdapter`. */
@@ -248,15 +339,19 @@ export function handleLiveWsEvent(
     case 'setup_complete': {
       const wasReconnecting = deps.get().sessionState === 'Reconnecting';
       rt.reconnectAttempts = 0;
+      rt.lastFatalCloseError = null;
       rt.aiTurnActive = false;
       rt.aiAudioLock = false;
       rt.pendingTurnComplete = false;
-      rt.ignoreInterruptedTurn = false;
 
       if (wasReconnecting) {
-        transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready');
+        const isExam = deps.get().activeMode === 'exam_sim' && Boolean(deps.get().examState);
+        transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready', {
+          isPttPressed: false,
+          ...(!isExam ? { readySubState: 'Listening' as const } : {}),
+        });
         syncMicGate(deps.get, rt);
-        if (deps.get().activeMode === 'exam_sim' && deps.get().examState) {
+        if (isExam) {
           resumeExamAfterReconnect(deps, rt);
         }
         return;
@@ -289,7 +384,7 @@ export function handleLiveWsEvent(
             return;
           }
           const appErr = toSessionAppError(err, 'LL-AUD-304');
-          teardownRuntime(rt);
+          deps.clearRuntime(rt);
           transitionSessionState(
             deps.set,
             deps.get,
@@ -306,7 +401,10 @@ export function handleLiveWsEvent(
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
       rt.drainTimer = clearTimer(rt.drainTimer);
-      rt.ignoreInterruptedTurn = false;
+      if (rt.replayingAi) {
+        rt.replayingAi = false;
+        rt.adapters.audio.flushPlayback();
+      }
       rt.aiAudioLock = true;
       rt.adapters.audio.setMicGate(false);
 
@@ -364,6 +462,21 @@ export function handleLiveWsEvent(
         return;
       }
 
+      if (rt.pendingTranscriptUserTurnId !== null) {
+        const pendingId = rt.pendingTranscriptUserTurnId;
+        const pendingTurn = state.turns.find((t) => t.id === pendingId);
+        if (pendingTurn) {
+          const merged = appendTranscriptChunk(pendingTurn.text, ev.text, state.activeLanguage);
+          deps.set((prev) => ({
+            interimUserText: '',
+            turns: prev.turns.map((t) => (t.id === pendingId ? { ...t, text: merged } : t)),
+          }));
+          scheduleZhPhoneticsPatch(deps, rt, pendingId, merged, state.activeLanguage);
+          return;
+        }
+        rt.pendingTranscriptUserTurnId = null;
+      }
+
       const lastTurn = state.turns[state.turns.length - 1];
       if (lastTurn && lastTurn.speaker === 'user') {
         const merged = appendTranscriptChunk(lastTurn.text, ev.text, state.activeLanguage);
@@ -397,7 +510,6 @@ export function handleLiveWsEvent(
 
     case 'output_transcript': {
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
-      rt.ignoreInterruptedTurn = false;
       if (rt.activeAiStartedAtMs === null) {
         rt.activeAiStartedAtMs = rt.nowFn();
       }
@@ -409,33 +521,34 @@ export function handleLiveWsEvent(
       rt.aiTurnActive = false;
       rt.aiAudioLock = false;
       rt.pendingTurnComplete = false;
-      rt.ignoreInterruptedTurn = true;
       rt.drainTimer = clearTimer(rt.drainTimer);
       rt.adapters.audio.flushPlayback();
       rt.aiCache.discardCurrentTurn();
       commitAiDraftTurn(deps, rt);
 
       const state = deps.get();
-      if (state.sessionState === 'Ready' && state.activeMode !== 'exam_sim') {
-        const nextSub: ReadySubState =
-          state.micMode === 'push_to_talk' && state.isPttPressed ? 'UserSpeaking' : 'Listening';
-        transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSub);
-        syncMicGate(deps.get, rt);
+      if (state.sessionState === 'Ready') {
+        if (state.activeMode === 'exam_sim' && state.examState?.phase === 'reading') {
+          clearReadingWatchdog(rt);
+          advanceExamAfterReading(deps, rt);
+        } else if (state.activeMode !== 'exam_sim') {
+          const nextSub: ReadySubState =
+            state.micMode === 'push_to_talk' && state.isPttPressed ? 'UserSpeaking' : 'Listening';
+          transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSub);
+          syncMicGate(deps.get, rt);
+        }
       }
       break;
     }
 
     case 'turn_complete': {
       rt.aiTurnActive = false;
-      if (rt.ignoreInterruptedTurn) {
-        rt.ignoreInterruptedTurn = false;
-        return;
-      }
-
+      clearReadingWatchdog(rt);
       rt.aiCache.completeTurn();
       const canReplay = Boolean(rt.aiCache.getLastCompletedTurnChunks()?.length);
       commitAiDraftTurn(deps, rt);
       deps.set(() => ({ canReplayAiTurn: canReplay }));
+      rt.strategy.onTurnComplete?.();
 
       if (!rt.adapters.audio.isPlaying()) {
         rt.pendingTurnComplete = false;
@@ -478,8 +591,12 @@ export function handleLiveWsEvent(
       const currentState = state.sessionState;
       const meta = buildErrorDiagnosticMeta(ev.error);
 
+      if (isFatalCloseOrSetupError(ev.error)) {
+        rt.lastFatalCloseError = ev.error;
+      }
+
       if (currentState === 'Connecting' || currentState === 'SetupPending') {
-        teardownRuntime(rt);
+        deps.clearRuntime(rt);
         transitionSessionState(
           deps.set,
           deps.get,
@@ -490,27 +607,7 @@ export function handleLiveWsEvent(
         );
       } else if (currentState === 'Reconnecting') {
         if (isNonRetryableReconnectError(ev.error)) {
-          clearAllTimers(rt);
-          if (hasValidUserContent(state.turns, state.pendingTurnClips.length)) {
-            recordDiagnostic(deps.set, rt.nowFn, {
-              fromState: currentState,
-              toState: currentState,
-              ...meta,
-            });
-            rt.intentionalDisconnect = true;
-            rt.wsClient.disconnect();
-            void deps.endSession();
-          } else {
-            teardownRuntime(rt);
-            transitionSessionState(
-              deps.set,
-              deps.get,
-              rt.nowFn,
-              'ErrorFallback',
-              { error: ev.error, isPttPressed: false },
-              meta,
-            );
-          }
+          haltReconnectWithFatalError(deps, rt, ev.error, meta);
         } else {
           recordDiagnostic(deps.set, rt.nowFn, {
             fromState: currentState,
@@ -524,6 +621,9 @@ export function handleLiveWsEvent(
           toState: currentState,
           ...meta,
         });
+        if (ev.error.code === 'LL-LIVE-404') {
+          deps.set(() => ({ error: ev.error }));
+        }
       }
       break;
     }
@@ -536,15 +636,16 @@ export function handleLiveWsEvent(
       if (currentState === 'Ready' || currentState === 'Reconnecting') {
         handleAttemptReconnect(deps, rt, 'closed', ev.code);
       } else if (currentState === 'Connecting' || currentState === 'SetupPending') {
-        const mapped = createAppError('LL-NET-202', { wsCloseCode: ev.code });
-        teardownRuntime(rt);
+        const mapped =
+          rt.lastFatalCloseError ?? createAppError('LL-NET-202', { wsCloseCode: ev.code });
+        deps.clearRuntime(rt);
         transitionSessionState(
           deps.set,
           deps.get,
           rt.nowFn,
           'ErrorFallback',
           { error: mapped, isPttPressed: false },
-          { errorCode: mapped.code, wsCloseCode: ev.code },
+          buildErrorDiagnosticMeta(mapped),
         );
       }
       break;

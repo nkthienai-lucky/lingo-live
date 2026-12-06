@@ -28,6 +28,7 @@ export function ConfirmEndExamModal({
     isOpen,
     dialogRef,
     initialFocusRef: cancelButtonRef,
+    onClose: onCancel,
   });
 
   if (!isOpen) {

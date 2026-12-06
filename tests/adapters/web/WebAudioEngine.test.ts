@@ -455,13 +455,91 @@ describe('WebAudioEngine', () => {
       expect(posted[i].data.rmsEnergy).toBeCloseTo(reference.computeRms(refFrames[i]), 6);
     }
 
-    // Close mic gate -> stops emitting frames
-    const countBeforeGate = posted.length;
+    // At exact 1600-sample frame boundary (frameOffset === 0), closing gate does not emit empty silence
+    const countAtBoundary = posted.length;
     processor.port.onmessage?.({ data: { type: 'SET_MIC_GATE', open: false } });
+    expect(posted).toHaveLength(countAtBoundary);
+
+    // Re-open gate, feed a partial quantum (< 1600 output samples), then close gate -> flushes zero-padded tail frame
+    processor.port.onmessage?.({ data: { type: 'SET_MIC_GATE', open: true } });
+    expect(processor.process([[new Float32Array(128).fill(0.5)]])).toBe(true);
+    expect(posted).toHaveLength(countAtBoundary);
+
+    processor.port.onmessage?.({ data: { type: 'SET_MIC_GATE', open: false } });
+    expect(posted).toHaveLength(countAtBoundary + 1);
+    const tailFrame = new Int16Array(posted[posted.length - 1].data.pcmBuffer);
+    expect(tailFrame).toHaveLength(1600);
+    expect(tailFrame[0]).toBeGreaterThan(0);
+    expect(tailFrame[1599]).toBe(0);
+
     for (let q = 0; q < 50; q += 1) {
       expect(processor.process([[new Float32Array(128).fill(0.5)]])).toBe(true);
     }
-    expect(posted).toHaveLength(countBeforeGate);
+    expect(posted).toHaveLength(countAtBoundary + 1);
+  });
+
+  it('C5: handles source.start() failure without leaking activeSources, resumes suspended AudioContext after getUserMedia, cleans up on track.onended, and passes channelCountMode explicit', async () => {
+    const engine = new WebAudioEngine();
+    const errors: LingoAppError[] = [];
+    const interruptions: string[] = [];
+    engine.onError((err) => errors.push(err));
+    engine.onInterruption((type) => interruptions.push(type));
+
+    // Simulate getUserMedia suspending AudioContext on iOS Safari
+    const trackResume = { stop: vi.fn(), onended: null as (() => void) | null };
+    const streamResume = { getTracks: () => [trackResume], getAudioTracks: () => [trackResume] };
+    harness.getUserMediaMock.mockImplementationOnce(async () => {
+      harness.mockCtx.state = 'suspended';
+      return streamResume;
+    });
+
+    const chunks: Array<{ pcm16kBase64: string; pcm16k?: Int16Array; rmsEnergy: number }> = [];
+    await engine.startCapture((c) => chunks.push(c));
+    // resume called once in initOnUserGesture + once after getUserMedia resolved while suspended
+    expect(harness.mockCtx.resume).toHaveBeenCalledTimes(2);
+    expect(harness.AudioWorkletNodeMock).toHaveBeenCalledWith(
+      harness.mockCtx,
+      'pcm-processor',
+      expect.objectContaining({
+        channelCount: 1,
+        channelCountMode: 'explicit',
+      }),
+    );
+
+    // Tail flush frame is forwarded even after setMicGate(false) while still capturing
+    const worklet = harness.createdWorklets[0];
+    engine.setMicGate(false);
+    const tailPcm = new Int16Array(1600).fill(321);
+    worklet.port.onmessage?.({
+      data: { type: 'PCM_CHUNK', pcmBuffer: tailPcm.buffer, rmsEnergy: 0.05, isTailFlush: true },
+    });
+    expect(chunks).toHaveLength(1);
+
+    // source.start() throwing must not leak activeSources and must emit LL-AUD-304
+    const nextSrc = {
+      buffer: null,
+      playbackRate: { value: 1.0 },
+      onended: null,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(() => {
+        throw new Error('InvalidStateError');
+      }),
+      stop: vi.fn(),
+    };
+    harness.mockCtx.createBufferSource.mockReturnValueOnce(nextSrc);
+    engine.enqueuePlaybackPcm24k(pcm16ToBase64(new Int16Array(2400).fill(100)));
+    expect(engine.isPlaying()).toBe(false);
+    expect(nextSrc.disconnect).toHaveBeenCalledTimes(1);
+    expect(errors.some((e) => e.code === 'LL-AUD-304')).toBe(true);
+
+    // track.onended must tear down capture cleanly and emit LL-AUD-306 once
+    trackResume.onended?.();
+    expect(interruptions).toEqual(['began']);
+    expect(errors.at(-1)?.code).toBe('LL-AUD-306');
+    expect(trackResume.stop).toHaveBeenCalledTimes(1);
+
+    await engine.dispose();
   });
 
   it('stops MediaStream tracks if createMediaStreamSource or AudioWorkletNode throws', async () => {

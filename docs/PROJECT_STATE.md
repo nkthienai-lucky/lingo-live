@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `STATE-01` |
-| **Phiên bản** | `v1.2` |
-| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = GATE_REVIEW`: Tự động `Gate M1` đã pass; chờ kiểm thử thiết bị thật qua Cloudflare Pages HTTPS Preview)* |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Phiên bản** | `v1.3` |
+| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = COMPLETED`: Live HTTPS `https://lingo-live-ea1.pages.dev`, Automated `Gate M1` + Lighthouse `>= 0.90` PASS; `M2 = IN_PROGRESS`)* |
+| **Cập nhật lần cuối** | `2026-12-06` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) · [end-to-end-playbook.md](specs/end-to-end-playbook.md) |
 
 ---
@@ -14,12 +14,12 @@
 
 | Trường | Giá trị thực tế |
 | :--- | :--- |
-| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M1 — Web/PWA Vertical Slice + D1 Sync)` |
-| **Cột mốc đang mở** | `M1 — Phase 1 Web/PWA + D1 Sync` (`GATE_REVIEW`) |
-| **Phiên bản Release / Tag** | `v0.1.0-m1-rc.1` *(M1-A + M1-B hoàn tất; Automated `Gate M1` Unit/Contract + Playwright E2E + Bundle `< 180KB` PASS)* |
+| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M1 Completed → M2 Full 4-Lang, Beginner A0 & Exams)` |
+| **Cột mốc đang mở** | `M2 — Phase 1B Full 4-Lang, Beginner A0 & Exams` (`IN_PROGRESS`; `M1 = COMPLETED`) |
+| **Phiên bản Release / Tag** | `v0.2.0-m1` *(Live HTTPS `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + Lighthouse `>= 0.90` + Live Deploy PASS)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
-| **Kênh Deploy dự kiến** | Web/PWA + D1 Sync: `Cloudflare Pages` · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
+| **Kênh Deploy** | Web/PWA + D1 Sync: `Cloudflare Pages` (`https://lingo-live-ea1.pages.dev`) · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
 
 ---
 
@@ -37,7 +37,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 
 | Doc ID | Tài liệu | Phiên bản | Trạng thái | Ghi chú |
 | :--- | :--- | :--- | :--- | :--- |
-| `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.2` | `APPROVED` | Nguồn chân lý duy nhất về tiến độ |
+| `STATE-01` | [PROJECT_STATE.md](PROJECT_STATE.md) | `v1.3` | `APPROVED` | Nguồn chân lý duy nhất về tiến độ |
 | `DOC-00` | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) | `v1.2` | `DRAFT` | Từ điển & Ma trận truy vết (`FR-01..19`, `TC-01..50`) |
 | `DOC-01` | [01-product-prd.md](01-product-prd.md) | `v1.1` | `DRAFT` | PRD 19 tính năng (`FR-01..19`) |
 | `DOC-02` | [02-pedagogy-and-curriculum.md](02-pedagogy-and-curriculum.md) | `v1.2` | `DRAFT` | Sư phạm & Chuẩn thi (HSKK `.m4a` iOS-safe) |
@@ -51,7 +51,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `SPEC-UX-01` | [ui-ux-spec.md](specs/ui-ux-spec.md) | `v1.2` | `DRAFT` | WCAG AA tokens & 18 components (gồm Cloud Sync) |
 | `SPEC-API-01` | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) | `v1.2` | `DRAFT` | WS `BidiGenerateContent`, REST `v1beta` & `POST /api/sync` |
 | `SPEC-QA-01` | [qa-and-test-spec.md](specs/qa-and-test-spec.md) | `v1.2` | `DRAFT` | Test matrix `TC-01..50` & `Gate M0-Auto/Live..M3` |
-| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) | `v1.2` | `DRAFT` | PLM 7 giai đoạn & 5 CI/CD workflows |
+| `SPEC-OPS-01` | [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) | `v1.3` | `DRAFT` | PLM 7 giai đoạn & 5 CI/CD workflows (`injectRegister: false`, `runtimeCaching`) |
 | `SPEC-ERR-01` | [error-codes-and-logging-spec.md](specs/error-codes-and-logging-spec.md) | `v1.2` | `DRAFT` | 50 mã lỗi `LL-*` (`LL-SYNC-805`) & Logging redaction |
 | `SPEC-FLOW-01` | [end-to-end-playbook.md](specs/end-to-end-playbook.md) | `v1.0` | `DRAFT` | Quy trình toàn trình 8 giai đoạn |
 | `ADR-001` | [ADR-001-cross-platform-stack.md](adr/ADR-001-cross-platform-stack.md) | `v1.0` | `DRAFT` | Stack đa nền tảng |
@@ -61,8 +61,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `ADR-005` | [ADR-005-optional-cloud-sync-d1.md](adr/ADR-005-optional-cloud-sync-d1.md) | `v1.1` | `DRAFT` | Optional Cloud Sync (Cloudflare D1, E2EE `600_000`) |
 | `SPEC-MASTER` | [2026-12-04-lingo-live-design.md](superpowers/specs/2026-12-04-lingo-live-design.md) | `v2.1` | `APPROVED` | Master Superpowers Spec Index theo 4 Phase |
 | `SPEC-P0-M0` | [2026-12-04-phase-0-m0-technical-spike-design.md](superpowers/specs/2026-12-04-phase-0-m0-technical-spike-design.md) | `v1.1` | `APPROVED` | Phase 0 Foundational Scaffold + Core Spike |
-| `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.1` | `APPROVED` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, D1 Sync, Extension Points) |
-| `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.1` | `DRAFT` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
+| `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.2` | `APPROVED` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, D1 Sync, Extension Points) |
+| `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.1` | `APPROVED` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
 | `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.1` | `DRAFT` | Phase 3 Capacitor Mobile, Desktop, D1 Parity & Advanced |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL, 17 HIGH & Governance Pass |
 
@@ -74,32 +74,32 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | Milestone | Mô tả | Trạng thái | Điều kiện hoàn thành |
 | :--- | :--- | :--- | :--- |
 | `M0` | Foundational Scaffold & Production Core Spike | `COMPLETED` | Pass `Gate M0-Auto` (72 tests, 93.1% core) & `Gate M0-Live` API (`gemini-4-live` 1,063ms, `gemini-3.8-live` 890ms, `gemini-3.6-flash` 3,221ms, `gemini-3.5-flash` 3,349ms, `gemini-3.5-flash-lite` 1,230ms; Safari iOS device check chuyển sang Preview `M1`) |
-| `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `GATE_REVIEW` | Automated `Gate M1` (Unit/Contract + Playwright E2E + Bundle `< 180KB` + `validate:packs`) PASS; Real-device Safari iOS HTTPS Preview check đang chờ deploy Cloudflare Pages |
-| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `NOT_STARTED` | Pass toàn bộ `TC-01..42` + JSON/Audio/Image Pack validator |
+| `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `COMPLETED` | Live HTTPS URL `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + `validate:packs` + Lighthouse `>= 0.90` + Live Deploy PASS; Closeout Audit Batches A/B/C hoàn tất (`v0.2.0-m1`) |
+| `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `IN_PROGRESS` | Pass toàn bộ `TC-01..42` + JSON/Audio/Image Pack validator (`SPEC-P2-M2 = APPROVED`) |
 | `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `NOT_STARTED` | Pass `TC-43..50` + APK `< 12MB` + Hardware AEC BT + Store Compliance |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
 | :--- | :--- | :--- | :--- | :--- |
-| `FR-01` | Multi-Key Vault & Model Discovery | `M1` | `IN_QA` | `TC-01..04` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-02` | Session Lifecycle, TPM Guard & PWA Safe Update | `M1` | `IN_QA` | `TC-05..08, TC-36` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-03` | Dual Mic Modes (`Hands-Free`/`PTT`) & Barge-in | `M1` | `IN_QA` | `TC-09..12` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-04` | Turn-Segmented Self-Playback (`TurnWavRecorder`) | `M1` | `IN_QA` | `TC-13, TC-14` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-05` | Roleplay & Coach Modes | `M1` | `IN_QA` | `TC-15, TC-16, TC-38` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `IN_QA` | `TC-17..20` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-07` | Mistake Bank & Spaced Mistake Injection | `M1` | `IN_QA` | `TC-21, TC-22` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
-| `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `IN_QA` | `TC-23..25` *(M1 `EN+ZH` & lazy `pinyin-pro` Automated E2E verified; awaiting Preview sign-off)* |
-| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `IN_QA` | `TC-26..28` *(M1 TOEIC Q1–Q11 Automated E2E verified; awaiting Preview sign-off)* |
+| `FR-01` | Multi-Key Vault & Model Discovery | `M1` | `DONE` | `TC-01..04` *(Automated E2E + Live Deploy verified)* |
+| `FR-02` | Session Lifecycle, TPM Guard & PWA Safe Update | `M1` | `DONE` | `TC-05..08, TC-36` *(Automated E2E + Live Deploy verified)* |
+| `FR-03` | Dual Mic Modes (`Hands-Free`/`PTT`) & Barge-in | `M1` | `DONE` | `TC-09..12` *(Automated E2E + Live Deploy verified)* |
+| `FR-04` | Turn-Segmented Self-Playback (`TurnWavRecorder`) | `M1` | `DONE` | `TC-13, TC-14` *(Automated E2E + Live Deploy verified)* |
+| `FR-05` | Roleplay & Coach Modes | `M1` | `DONE` | `TC-15, TC-16, TC-38` *(Automated E2E + Live Deploy verified)* |
+| `FR-06` | Hybrid Multimodal Debrief & `429` Fallback | `M1` | `DONE` | `TC-17..20` *(Automated E2E + Live Deploy verified)* |
+| `FR-07` | Mistake Bank & Spaced Mistake Injection | `M1` | `DONE` | `TC-21, TC-22` *(Automated E2E + Live Deploy verified)* |
+| `FR-08` | Multi-Language Profiles & CJK Phonetics | `M1` (`EN+ZH`) / `M2` (`JA+KO`) | `M1 DONE` | `TC-23..25` *(`M1` `EN+ZH` & lazy `pinyin-pro` DONE; `M2` `JA+KO` `IN_DEV`)* |
+| `FR-09` | Exam Sim (`TOEIC 5 phần` & `IELTS P1–P3`) | `M1` (`TOEIC`) / `M2` (Full) | `M1 DONE` | `TC-26..28` *(`M1` TOEIC Q1–Q11 DONE; `M2` IELTS P1–P3 `SPEC_READY`)* |
 | `FR-10` | Exam Sim (`HSKK` / `TOPIK` / `BJT`) | `M2` | `SPEC_READY` | `TC-29` |
 | `FR-11` | Beginner `A0→A1` Suite | `M2` | `SPEC_READY` | `TC-30, TC-37` |
-| `FR-12` | Scaffolding, Hint & Instant Phrasebook | `M1` | `IN_QA` | `TC-31` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
+| `FR-12` | Scaffolding, Hint & Instant Phrasebook | `M1` | `DONE` | `TC-31` *(Automated E2E + Live Deploy verified)* |
 | `FR-13` | Bring Your Own Content (`BYO`) | `M2` | `SPEC_READY` | `TC-32, TC-39` |
-| `FR-14` | Local Storage, `VersionError` Guard & Safe Backup | `M1` | `IN_QA` | `TC-33, TC-34, TC-40` *(Automated E2E verified; awaiting Real-Device Audio Matrix / Preview sign-off)* |
+| `FR-14` | Local Storage, `VersionError` Guard & Safe Backup | `M1` | `DONE` | `TC-33, TC-34, TC-40` *(Automated E2E + Live Deploy verified)* |
 | `FR-15` | Shadowing Drill (A/B Replay) | `M2` | `SPEC_READY` | `TC-35` |
 | `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`, `Path`, `Anki`) | `M3` | `PLANNED` | `TC-47..49` |
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `PLANNED` | `TC-48` |
 | `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TC-43..46` |
-| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `IN_QA` | `TC-41, TC-42, TC-44` *(M1 Web/D1 Sync Automated E2E verified; awaiting Preview sign-off)* |
+| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `M1 DONE` | `TC-41, TC-42, TC-44` *(`M1` Web/D1 Sync DONE; `M3` Mobile Parity `PLANNED`)* |
 
 ---
 

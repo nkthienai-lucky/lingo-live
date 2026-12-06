@@ -24,6 +24,7 @@ interface MockWsSession {
 interface MockRestController {
   setModelKeyValid(valid: boolean): void;
   setEvalMode(mode: 'ok' | '429'): void;
+  setEvalScenario(scenario: 'default' | 'toeic_partial'): void;
   getEvalRequestCount(): number;
   getLookupRequestCount(): number;
   getLastEvalPayload(): Record<string, unknown> | null;
@@ -187,6 +188,7 @@ async function installWebKitAudioMockIfNeeded(page: Page, browserName: string): 
 async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
   let modelKeyValid = true;
   let evalMode: 'ok' | '429' = 'ok';
+  let evalScenario: 'default' | 'toeic_partial' = 'default';
   let evalRequestCount = 0;
   let lookupRequestCount = 0;
   let lastEvalPayload: Record<string, unknown> | null = null;
@@ -298,6 +300,43 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
         return;
       }
 
+      const evalPayload =
+        evalScenario === 'toeic_partial'
+          ? {
+              overallBand: '160',
+              cefrEquivalent: 'B2',
+              dimensions: [
+                { key: 'q8_q10', labelVi: 'Q8–Q10 Theo thông tin', score: 7, maxScore: 9 },
+              ],
+              audioPronunciationNotesVi: 'Trả lời đúng trọng tâm bảng thông tin.',
+              contextualFillerCount: 0,
+              upgradeLadder: [],
+              extractedMistakes: [],
+              resolvedMistakeIds: [],
+            }
+          : {
+              overallBand: '7.0',
+              cefrEquivalent: 'B2+',
+              dimensions: [
+                { key: 'fluency', labelVi: 'Độ trôi chảy', score: 7, maxScore: 10 },
+                { key: 'lexical', labelVi: 'Từ vựng', score: 7, maxScore: 10 },
+                { key: 'grammar', labelVi: 'Ngữ pháp', score: 7, maxScore: 10 },
+                { key: 'pronunciation', labelVi: 'Phát âm', score: 7, maxScore: 10 },
+              ],
+              audioPronunciationNotesVi: 'Âm cuối rõ ràng và ngữ điệu tự nhiên.',
+              contextualFillerCount: 1,
+              upgradeLadder: [
+                {
+                  userSaid: 'I usually take the bus to work every morning.',
+                  naturalTargetBand: 'I normally commute to the office by bus each morning.',
+                  plusOneBand: 'I generally rely on the morning bus for my daily commute.',
+                  whyBetterVi: 'Dùng động từ commute và collocation tự nhiên hơn.',
+                },
+              ],
+              extractedMistakes: [],
+              resolvedMistakeIds: [],
+            };
+
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -307,29 +346,7 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
               content: {
                 parts: [
                   {
-                    text: JSON.stringify({
-                      overallBand: '7.0',
-                      cefrEquivalent: 'B2+',
-                      dimensions: [
-                        { key: 'fluency', labelVi: 'Độ trôi chảy', score: 7, maxScore: 10 },
-                        { key: 'lexical', labelVi: 'Từ vựng', score: 7, maxScore: 10 },
-                        { key: 'grammar', labelVi: 'Ngữ pháp', score: 7, maxScore: 10 },
-                        { key: 'pronunciation', labelVi: 'Phát âm', score: 7, maxScore: 10 },
-                      ],
-                      audioPronunciationNotesVi: 'Âm cuối rõ ràng và ngữ điệu tự nhiên.',
-                      contextualFillerCount: 1,
-                      upgradeLadder: [
-                        {
-                          userSaid: 'I usually take the bus to work every morning.',
-                          naturalTargetBand:
-                            'I normally commute to the office by bus each morning.',
-                          plusOneBand: 'I generally rely on the morning bus for my daily commute.',
-                          whyBetterVi: 'Dùng động từ commute và collocation tự nhiên hơn.',
-                        },
-                      ],
-                      extractedMistakes: [],
-                      resolvedMistakeIds: [],
-                    }),
+                    text: JSON.stringify(evalPayload),
                   },
                 ],
               },
@@ -349,6 +366,9 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
     },
     setEvalMode(mode) {
       evalMode = mode;
+    },
+    setEvalScenario(scenario) {
+      evalScenario = scenario;
     },
     getEvalRequestCount() {
       return evalRequestCount;
@@ -484,17 +504,23 @@ async function seedActiveKeyViaUi(
 }
 
 test.describe('M1 Core Web/PWA E2E Flows', () => {
-  test('TC-01..04: Key Vault validation, 401 rejection, custom model override, and 1-tap key switch', async ({
+  test('TC-01..04: Key Vault validation, 401 rejection, custom model override, 1-tap switch, single-instance modal, Warmup home, and ErrorFallback recovery', async ({
     page,
     browserName,
   }) => {
     await installWebKitAudioMockIfNeeded(page, browserName);
     await setupMockGeminiRest(page);
+    const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
+    // Key guard: Start is disabled until at least 1 API key exists
+    await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeDisabled();
+
     await page.getByTestId('empty-key-vault-cta').click();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    await expect(page.locator('[inert]')).toHaveCount(1);
 
     // TC-02: Invalid 401 key displays error and is not saved
     await dialog.getByLabel('Tên gợi nhớ').fill('Bad Key');
@@ -536,6 +562,25 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     expect(bodyText).not.toContain('AIzaSyTEST_MOCK_KEY');
 
     await dialog.getByRole('button', { name: 'Đóng' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeEnabled();
+
+    // Warmup "Về trang chủ" returns to Home cleanly
+    await page.getByRole('button', { name: /Warm-up 30s/i }).click();
+    await page.getByRole('button', { name: 'Về trang chủ' }).click();
+    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+
+    // ErrorFallback recovery for LL-NET-207 (SELECT_MODEL) shows Key Vault CTA instead of WebSocket disconnect
+    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    const wsErr = await wsMock.waitForSession(0);
+    wsErr.ws.close({ code: 1007, reason: 'Model not found' });
+    await expect(page.getByRole('alert')).toContainText('LL-NET-207');
+    await expect(page.getByText('Mất kết nối WebSocket')).toBeHidden();
+    await page.getByRole('button', { name: 'Mở Key Vault' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
+    await page.getByRole('button', { name: 'Về trang chủ' }).click();
+    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
   });
 
   test('TC-05..07, 10..11, 15..16, 31, 38: Coach live controls, TPM warning, goAway reconnect, barge-in, hint, slow mode, and phrasebook pin', async ({
@@ -549,9 +594,11 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await seedActiveKeyViaUi(page, 'Key Live', MOCK_KEY_PRIMARY, 'gemini-4-live');
 
-    // Select Coach mode (TC-38)
+    // Select Coach mode (TC-38) and enter Stage via Warm-up "Bỏ qua"
     await page.getByLabel('Chế độ').selectOption('coach');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await page.getByRole('button', { name: /Warm-up 30s/i }).click();
+    await page.getByRole('button', { name: 'Bỏ qua' }).click();
+    await expect(page.getByText('R: Nói lại chậm hơn')).toBeVisible();
 
     const ws1 = await wsMock.waitForSession(0);
     const setupMsg = await ws1.waitForSent((m) => 'setup' in m);
@@ -829,12 +876,13 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect.poll(() => jsResponses.some((item) => item.hasPinyinCode)).toBe(true);
   });
 
-  test('TC-26..28: TOEIC Exam Sim Q3 picture + scratchpad readOnly lock and Q8 info table', async ({
+  test('TC-26..28: TOEIC Exam Sim Q3 picture + scratchpad readOnly lock, Q8->Q9 scratchpad persistence & partial-part warning', async ({
     page,
     browserName,
   }) => {
+    test.setTimeout(45_000);
     await installWebKitAudioMockIfNeeded(page, browserName);
-    await setupMockGeminiRest(page);
+    const rest = await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
@@ -892,7 +940,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
-    // Q8 Info Card HTML table
+    // Q8 Info Card HTML table + sharedPrepGroupId scratchpad Q8 -> Q9 readOnly persistence
     await page.getByLabel('Chủ đề').selectOption('exam');
     await page.getByLabel('Phần thi TOEIC').selectOption('info');
     await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
@@ -907,11 +955,43 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       page.getByRole('cell', { name: 'Panel: Voice AI in Everyday Apps' }),
     ).toBeVisible();
 
-    // End Q8 -> verify Q11 Opinion (45s prep -> skip -> 60s speak)
+    await wsInfo.waitForSent((m) => 'clientContent' in m);
+    await expect(page.getByText('Đang đọc đề...')).toBeVisible();
+    wsInfo.sendJson({ serverContent: { turnComplete: true } });
+
+    const q8Scratchpad = page.locator('#scratchpad-q-8');
+    await expect(q8Scratchpad).toBeVisible();
+    await expect(q8Scratchpad).not.toHaveAttribute('readonly', '');
+    await q8Scratchpad.fill('Harborview Hall B 08:30');
+    await expect(q8Scratchpad).toHaveValue('Harborview Hall B 08:30');
+
+    await page.getByRole('button', { name: 'Bỏ qua chuẩn bị' }).click();
+    await expect(page.getByText('Đang trả lời')).toBeVisible();
+    await expect(q8Scratchpad).toHaveAttribute('readonly', '');
+    wsInfo.sendJson({
+      serverContent: {
+        inputTranscription: {
+          text: 'The summit is at Harborview Convention Center and registration opens at 8:30 AM.',
+        },
+      },
+    });
+
+    // Wait for Q8 15s speak timer -> advances to Q9, preserving Q8 scratchpad in readOnly mode
+    const q9Scratchpad = page.locator('#scratchpad-q-9');
+    await expect(q9Scratchpad).toBeVisible({ timeout: 20_000 });
+    await expect(q9Scratchpad).toHaveAttribute('readonly', '');
+    await expect(q9Scratchpad).toHaveValue('Harborview Hall B 08:30');
+
+    rest.setEvalScenario('toeic_partial');
+
+    // End Q9 early -> verify TOEIC partial-part warning badge in Debrief, then Q11 Opinion
     await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
     await page.getByRole('button', { name: 'Xác nhận chấm phần đã làm' }).click();
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
+    await expect(page.getByText('Ước lượng theo Part — mẫu nhỏ')).toBeVisible();
+    await expect(page.getByText('TOEIC Speaking: 160/200')).toBeVisible();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
+    rest.setEvalScenario('default');
 
     await page.getByLabel('Chủ đề').selectOption('exam');
     await page.getByLabel('Phần thi TOEIC').selectOption('opinion');
@@ -919,6 +999,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     const wsOpinion = await wsMock.waitForSession(2);
     wsOpinion.sendJson({ setupComplete: {} });
+    await wsOpinion.waitForSent((m) => 'clientContent' in m);
     await expect(page.getByText('Đang đọc đề...')).toBeVisible();
     wsOpinion.sendJson({ serverContent: { turnComplete: true } });
 

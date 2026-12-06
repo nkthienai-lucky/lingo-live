@@ -4,17 +4,23 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+
 /index.html
   Cache-Control: no-cache, no-store, must-revalidate
 
 /sw.js
   Cache-Control: no-cache, no-store, must-revalidate
 
-/registerSW.js
-  Cache-Control: no-cache, no-store, must-revalidate
-
 /manifest.webmanifest
   Cache-Control: no-cache, no-store, must-revalidate
+
+/worklets/pcm-processor.js
+  Cache-Control: no-cache, must-revalidate
+
+/packs/*
+  Cache-Control: no-cache, must-revalidate
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

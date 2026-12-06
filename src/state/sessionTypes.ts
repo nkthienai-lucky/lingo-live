@@ -58,6 +58,7 @@ export interface ExamRuntimeState {
   phase: 'reading' | 'info' | 'prep' | 'speak';
   remainingSec: number;
   scratchpadByQNum: Record<number, string>;
+  scratchpadByKey?: Record<string, string>;
   announcementText: string;
   activeImagePath?: string;
 }
@@ -108,6 +109,8 @@ export interface SessionStoreState {
   activeTargetBand: string;
   error: LingoAppError | null;
   canReplayAiTurn: boolean;
+  evaluatingOrigin: 'stage' | 'debrief' | null;
+  evaluationNotice: 'multimodal_audio' | 'text_only_success' | 'text_fallback' | null;
 
   enterWarmup: () => void;
   startSession: (params?: StartSessionParams) => Promise<void>;
@@ -161,10 +164,10 @@ export interface SessionRuntime {
 
   turnSeq: number;
   activeUserTurn: ActiveUserTurnDraft | null;
+  pendingTranscriptUserTurnId: string | null;
   activeAiStartedAtMs: number | null;
   aiTurnActive: boolean;
   aiAudioLock: boolean;
-  ignoreInterruptedTurn: boolean;
   pendingTurnComplete: boolean;
   replayingAi: boolean;
   captureActive: boolean;
@@ -172,11 +175,15 @@ export interface SessionRuntime {
   intentionalReconnectClose: boolean;
   reconnectAttempts: number;
   isEnding: boolean;
+  examQuestionToken: number;
+  lastFatalCloseError: LingoAppError | null;
   lastStartParams?: StartSessionParams;
 
   silenceNudgeTimer: ReturnType<typeof setTimeout> | null;
   vadSilenceTimer: ReturnType<typeof setTimeout> | null;
   drainTimer: ReturnType<typeof setTimeout> | null;
+  reconnectTimer: ReturnType<typeof setTimeout> | null;
+  readingWatchdogTimer: ReturnType<typeof setTimeout> | null;
   examTimer: ReturnType<typeof setInterval> | null;
   unsubscribers: Array<() => void>;
 }
@@ -189,6 +196,7 @@ export interface SessionRuntimeDeps {
   get: StoreGet;
   getActiveSeq: () => number;
   endSession: () => Promise<void>;
+  clearRuntime: (rt: SessionRuntime) => void;
 }
 
 export const DEFAULT_TPM_LIMIT = 65_000;
@@ -227,5 +235,7 @@ export function buildInitialSessionState() {
     activeTargetBand: 'B1',
     error: null as LingoAppError | null,
     canReplayAiTurn: false,
+    evaluatingOrigin: null as 'stage' | 'debrief' | null,
+    evaluationNotice: null as 'multimodal_audio' | 'text_only_success' | 'text_fallback' | null,
   };
 }

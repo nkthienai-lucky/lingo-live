@@ -26,12 +26,13 @@ export interface RingLoggerOptions {
 }
 
 const QUERY_PARAM_SECRET_RE = /(^|[?&\s"'(:,])((?:key|access_token)=)[^&\s"']+/g;
-const BEARER_TOKEN_RE = /(Bearer\s+)[A-Za-z0-9\-._~+/]+=*/g;
+const BEARER_TOKEN_RE = /(Bearer\s+)[^\s"']+/gi;
 const GOOGLE_API_KEY_RE = /(?:AIza[0-9A-Za-z\-_]{20,}|AQ\.[0-9A-Za-z\-_.]{20,})/g;
 const SENSITIVE_FIELD_RE =
-  /^(?:api_?key|sync_?token|passphrase|sync_?passphrase|transcript|audio_?blobs|authorization|response_?body|mistakes|phrasebook)$/i;
+  /^(?:api_?key|raw_?api_?key|x-goog-api-key|encrypted_?api_?keys|wrapping_?key|sync_?token|passphrase|sync_?passphrase|transcript|audio_?blobs|authorization|response_?body|mistakes|phrasebook)$/i;
 const UNSCRUBBED_SECRET_RE =
-  /(?:AIza[0-9A-Za-z\-_]{20,}|AQ\.[0-9A-Za-z\-_.]{20,}|(?:^|[?&\s"'(:,])(?:key|access_token)=(?!\[REDACTED\])[^&\s"']+|Bearer\s+(?!\[REDACTED_TOKEN\])[A-Za-z0-9\-._~+/]+=*)/;
+  /(?:AIza[0-9A-Za-z\-_]{20,}|AQ\.[0-9A-Za-z\-_.]{20,}|(?:^|[?&\s"'(:,])(?:key|access_token)=(?!\[REDACTED\])[^&\s"']+)/;
+const UNSCRUBBED_BEARER_RE = /Bearer\s+(?!\[REDACTED_TOKEN\])[^\s"']+/i;
 
 /**
  * Redacts query secrets (`key=`, `access_token=`), `Bearer` tokens, and Google (`AIza...`, `AQ....`) keys.
@@ -108,7 +109,7 @@ export function buildRedactedDiagnostics(
     events: events.slice(-MAX_DIAGNOSTIC_EVENTS).map((event) => scrubObject(event)),
   };
   const serialized = scrubSecrets(JSON.stringify(bundle, null, 2));
-  if (UNSCRUBBED_SECRET_RE.test(serialized)) {
+  if (UNSCRUBBED_SECRET_RE.test(serialized) || UNSCRUBBED_BEARER_RE.test(serialized)) {
     throw new Error('Diagnostic bundle failed secret redaction self-check.');
   }
   return serialized;

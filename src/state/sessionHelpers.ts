@@ -2,6 +2,7 @@ import { createAppError, LingoAppError } from '../core/errors/AppError';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
 import { scrubObject } from '../core/storage/DiagnosticsScrubber';
+import { t } from '../locales';
 import type {
   EvaluationDimensionScore,
   EvaluationResult,
@@ -65,13 +66,13 @@ export function appendTranscriptChunk(prev: string, chunk: string, language: Lan
  */
 export function formatMilestoneAnnouncement(remainingSec: number): string | null {
   if (remainingSec === 30) {
-    return 'Còn 30 giây';
+    return t('exam.milestones.thirtySeconds');
   }
   if (remainingSec === 10) {
-    return 'Còn 10 giây';
+    return t('exam.milestones.tenSeconds');
   }
   if (remainingSec === 0) {
-    return 'Hết giờ';
+    return t('exam.milestones.timeUp');
   }
   return null;
 }
@@ -157,6 +158,7 @@ export function buildTextFallbackEvaluation(params: {
   let overallBand = params.targetBand;
   let cefrEquivalent = params.totalWordCount >= 20 ? 'B1' : 'A2';
   let scaledNumericScore: number | undefined;
+  let partialSampleWarning: boolean | undefined;
 
   if (params.examType && params.examScorerRegistry.has(params.examType)) {
     try {
@@ -166,6 +168,7 @@ export function buildTextFallbackEvaluation(params: {
       overallBand = scored.overallBand;
       cefrEquivalent = scored.cefrEquivalent;
       scaledNumericScore = scored.scaledNumericScore;
+      partialSampleWarning = scored.partialSampleWarning;
     } catch {
       // Keep default fallback band labels if dimensions don't match exam scorer requirements.
     }
@@ -175,6 +178,7 @@ export function buildTextFallbackEvaluation(params: {
     overallBand,
     cefrEquivalent,
     ...(scaledNumericScore !== undefined ? { scaledNumericScore } : {}),
+    ...(partialSampleWarning !== undefined ? { partialSampleWarning } : {}),
     dimensions,
     audioPronunciationNotesVi:
       'Chấm nhanh từ transcript (Audio Evaluator tạm thời quá tải hoặc ngoại tuyến). Các đoạn ghi âm WAV vẫn được giữ lại để bạn bấm "Chấm lại bằng audio".',
@@ -210,6 +214,9 @@ export function applyExamScoring(
         overallBand: scored.overallBand,
         scaledNumericScore: scored.scaledNumericScore,
         cefrEquivalent: scored.cefrEquivalent,
+        ...(scored.partialSampleWarning !== undefined
+          ? { partialSampleWarning: scored.partialSampleWarning }
+          : {}),
       },
       maxRawScore: scored.maxRawScore,
     };
@@ -326,7 +333,8 @@ export function generateSessionId(now: number): string {
 /** Normalizes unknown caught values to `LingoAppError`, avoiding DOMException `.code` misclassification. */
 export function toSessionAppError(
   err: unknown,
-  fallbackCode: 'LL-NET-202' | 'LL-EVAL-506' | 'LL-AUD-304' | 'LL-AUTH-101' | 'LL-AUTH-103',
+  fallbackCode:
+    'LL-NET-202' | 'LL-EVAL-506' | 'LL-AUD-304' | 'LL-AUTH-101' | 'LL-AUTH-103' | 'LL-DB-603',
 ): LingoAppError {
   return err instanceof LingoAppError ? err : createAppError(fallbackCode);
 }

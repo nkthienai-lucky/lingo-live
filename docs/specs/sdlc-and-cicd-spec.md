@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-OPS-01` |
-| **Phiên bản** | `v1.2` *(Đồng bộ `ADR-005`, `Gate M1/M2/M3`, `wrangler.toml`/`migrations/`, `.m4a` & redaction `SYNC_TOKEN`)* |
+| **Phiên bản** | `v1.3` *(Đồng bộ `ADR-005`, `Gate M1/M2/M3`, `wrangler.toml`/`migrations/`, `.m4a`, `injectRegister: false` & Workbox `runtimeCaching`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-06` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [07-roadmap-and-risk-register.md](../07-roadmap-and-risk-register.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
 
 ---
@@ -69,10 +69,10 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 ### Workflow 2: `deploy-web.yml` — Triển khai Web / PWA lên Cloudflare Pages
 - **Trigger**: Gọi dạng reusable `workflow_call` (`needs: [ci]`) trong cùng workflow để tránh lỗi `workflow_run` checkout nhầm nhánh; **chặn chạy với PR từ fork** (`github.event.pull_request.head.repo.full_name == github.repository`). Nếu cấu hình `D1_DATABASE_ID` ở Secrets/Vars (tùy chọn Cloud Sync `ADR-005`), khai báo binding tại `wrangler.toml` và SQL trong `migrations/`, chạy thêm `npx wrangler d1 migrations apply <D1_DATABASE_NAME> --remote` trước bước deploy Production.
 - **Cấu hình Security & Cache Headers (`public/_headers`) bắt buộc**:
-  - Xuất `AudioWorklet` thành file tĩnh trên origin (vd `public/worklets/pcm-processor.js`, không inline `data:`/`blob:`) và dùng `injectRegister: 'script'` cho `vite-plugin-pwa`; không dùng `SharedArrayBuffer` (nên không bật `COEP: require-corp`).
+  - Xuất `AudioWorklet` thành file tĩnh trên origin (vd `public/worklets/pcm-processor.js`, không inline `data:`/`blob:`) và dùng `injectRegister: false` cho `vite-plugin-pwa` (đăng ký async sau mount qua `virtual:pwa-register` trong `src/main.tsx` để không sinh `/registerSW.js` chặn LCP); cấu hình Workbox `runtimeCaching` (`StaleWhileRevalidate`) cho `/packs/*` và `/worklets/pcm-processor.js`; không dùng `SharedArrayBuffer` (nên không bật `COEP: require-corp`).
   - **CSP Header**: `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
   - **Permissions & Security**: `Permissions-Policy: microphone=(self)`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (Preview thêm `X-Robots-Tag: noindex`).
-  - **Cache Control (Bắt buộc cho Rollback & `BR-31`)**: `/sw.js`, `/registerSW.js`, `/index.html`, `/manifest.webmanifest` → `Cache-Control: no-cache, no-store, must-revalidate`; `/assets/*` → `Cache-Control: public, max-age=31536000, immutable`.
+  - **Cache Control (Bắt buộc cho Rollback & `BR-31`)**: `/`, `/sw.js`, `/index.html`, `/manifest.webmanifest` → `Cache-Control: no-cache, no-store, must-revalidate`; `/worklets/pcm-processor.js`, `/packs/*` → `Cache-Control: no-cache, must-revalidate`; `/assets/*` → `Cache-Control: public, max-age=31536000, immutable`.
 - **Post-Deploy Gate**: Chạy Lighthouse CI kiểm tra `categories.performance >= 90`, `categories.accessibility >= 90` *(lưu ý Lighthouse 12+ đã bỏ category `pwa`)* kết hợp Playwright assert `manifest.webmanifest`, icons (`192`, `512`) và `serviceWorker.controller` active.
 
 ### Workflow 3: `release-mobile.yml` — Đóng gói Capacitor Android & iOS (M3)

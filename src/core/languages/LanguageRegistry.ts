@@ -1,11 +1,48 @@
 import { createAppError } from '../errors/AppError';
 import { LanguageProfileSchema, parseWithSchema } from '../storage/schemas';
-import type { LanguageCode, LanguageProfile } from '../storage/types';
+import type { ExamPack, LanguageCode, LanguageProfile, TrackId } from '../storage/types';
 import {
   LazyZhPinyinProvider,
   NoopPhoneticsProvider,
   type PhoneticsProvider,
 } from './PhoneticsProvider';
+
+const BEGINNER_BANDS = new Set(['A0', 'HSK 1-2', 'N5', 'TOPIK I']);
+const EXAM_ONLY_BANDS = new Set(['IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5', 'TOEIC 140+']);
+const TOEIC_BANDS = new Set(['B1', 'B2', 'C1', 'TOEIC 140+']);
+const IELTS_BANDS = new Set(['B1', 'B2', 'C1', 'IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5']);
+
+/**
+ * Returns the valid target band options for a `(LanguageProfile, TrackId, examType?)` combination,
+ * excluding invalid combinations (e.g., `A0` / `A2` on `exam` track, or exam-only scores on non-exam tracks).
+ */
+export function getAllowedBandsForTrack(
+  profile: LanguageProfile,
+  track: TrackId,
+  examType?: ExamPack['examType'],
+): string[] {
+  let filtered: string[];
+  if (track === 'beginner') {
+    filtered = profile.bandOptions.filter((b) => BEGINNER_BANDS.has(b));
+  } else if (track === 'exam') {
+    if (profile.code === 'en') {
+      if (examType === 'toeic_speaking') {
+        filtered = profile.bandOptions.filter((b) => TOEIC_BANDS.has(b));
+      } else if (examType === 'ielts_speaking') {
+        filtered = profile.bandOptions.filter((b) => IELTS_BANDS.has(b));
+      } else {
+        filtered = profile.bandOptions.filter((b) => b !== 'A0' && b !== 'A2');
+      }
+    } else {
+      filtered = profile.bandOptions.filter((b) => b !== 'A0');
+    }
+  } else if (track === 'everyday' || track === 'workplace') {
+    filtered = profile.bandOptions.filter((b) => b !== 'A0' && !EXAM_ONLY_BANDS.has(b));
+  } else {
+    filtered = [...profile.bandOptions];
+  }
+  return filtered.length > 0 ? filtered : [...profile.bandOptions];
+}
 
 export const BUILTIN_EN_PROFILE: LanguageProfile = {
   code: 'en',

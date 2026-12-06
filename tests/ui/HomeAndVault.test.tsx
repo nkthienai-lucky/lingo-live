@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/App';
 import { createAppError } from '../../src/core/errors/AppError';
 import type {
   ApiKeyProfile,
@@ -255,10 +256,33 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(within(mistakePreview).queryByText(/Lỗi đã xong/)).not.toBeInTheDocument();
       expect(within(mistakePreview).queryByText(/Lỗi ZH/)).not.toBeInTheDocument();
 
-      // Empty Key Vault CTA opens KeyVaultModal
+      // Empty Key Vault CTA opens KeyVaultModal, and Start is disabled until at least 1 key exists
+      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
       const vaultCta = screen.getByTestId('empty-key-vault-cta');
       fireEvent.click(vaultCta);
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('renders single KeyVaultModal instance when HomeScreen is hosted inside App and marks background inert', async () => {
+      useAppStore.setState({
+        bootstrapped: true,
+        activeScreen: 'home',
+        apiKeys: [],
+      });
+
+      render(<App />);
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Quản lý API Key/i })[0]!);
+      const dialogs = await screen.findAllByRole('dialog');
+      expect(dialogs).toHaveLength(1);
+
+      const main = document.querySelector('main');
+      expect(main?.closest('[inert]')).not.toBeNull();
+      expect(main?.closest('[aria-hidden="true"]')).not.toBeNull();
+
+      fireEvent.click(within(dialogs[0]!).getByRole('button', { name: 'Đóng' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.querySelector('[inert]')).toBeNull();
     });
 
     it('triggers selectSetupAxis on axis switches, locks exam_sim with TOEIC part filter on exam track, and starts session synchronously', async () => {
@@ -371,8 +395,10 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(startSessionMock).not.toHaveBeenCalled();
     });
 
-    it('gates TOEIC_PARTS to toeic exams and warns/disables Start when beginner track has no scenarios', () => {
+    it('gates TOEIC_PARTS to toeic exams, excludes A0 on exam track, shows active Live model, and disables Start when beginner track has no scenarios', () => {
       useAppStore.setState({
+        apiKeys: [makeKey()],
+        activeKeyId: 'key-1',
         manifest: {
           ...makeManifest(),
           exams: [
@@ -389,6 +415,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
           ...useAppStore.getState().settings,
           preferredLanguage: 'en',
           preferredTrack: 'exam',
+          liveModelId: 'gemini-4-live',
         },
         selectedExamId: 'ielts-speaking-01',
         selectedMode: 'exam_sim',
@@ -397,6 +424,10 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       const { rerender } = render(<QuickSetupBar />);
       expect(screen.getByLabelText(/Đề thi chuẩn/i)).toBeInTheDocument();
       expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Model Live/i)).toBeInTheDocument();
+      expect(screen.getByText('gemini-4-live')).toBeInTheDocument();
+      const bandSelect = screen.getByLabelText(/Trình độ mục tiêu/i);
+      expect(within(bandSelect).queryByRole('option', { name: 'A0' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).not.toBeDisabled();
 
       // Beginner track with no beginner scenarios in manifest
@@ -414,6 +445,36 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
     });
+
+    it('disables Start and Warm-up and renders Key Vault CTA in QuickSetupBar when keys exist but none is active', () => {
+      const onOpenKeyVault = vi.fn();
+      const enterWarmupMock = vi.fn();
+      const startSessionMock = vi.fn(async () => undefined);
+      useSessionStore.setState({
+        enterWarmup: enterWarmupMock,
+        startSession: startSessionMock,
+      });
+      useAppStore.setState({
+        apiKeys: [{ ...makeKey(), isActive: false }],
+        activeKeyId: null,
+      });
+
+      render(<QuickSetupBar onOpenKeyVault={onOpenKeyVault} />);
+
+      const vaultCta = screen.getByTestId('empty-key-vault-cta');
+      expect(vaultCta).toBeInTheDocument();
+      fireEvent.click(vaultCta);
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      const warmupBtn = screen.getByRole('button', { name: /Warm-up 30s/i });
+      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
+      expect(warmupBtn).toBeDisabled();
+      expect(startBtn).toBeDisabled();
+      fireEvent.click(warmupBtn);
+      fireEvent.click(startBtn);
+      expect(enterWarmupMock).not.toHaveBeenCalled();
+      expect(startSessionMock).not.toHaveBeenCalled();
+    });
   });
 
   describe('WarmupCard & WarmupScreen', () => {
@@ -430,6 +491,8 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         deletedAt: null,
       }));
       useAppStore.setState({
+        apiKeys: [makeKey()],
+        activeKeyId: 'key-1',
         settings: {
           ...useAppStore.getState().settings,
           preferredLanguage: 'zh',
@@ -526,6 +589,43 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(screen.getByRole('button', { name: /Bỏ qua/i })).toBeInTheDocument();
     });
 
+    it('wires Bỏ qua to start live session, Về trang chủ to resetToIdle+home, and blocks Start/Skip when apiKeys is empty', () => {
+      const startSessionMock = vi.fn(async () => undefined);
+      const resetToIdleMock = vi.fn();
+      const setActiveScreenMock = vi.fn();
+      const onOpenKeyVault = vi.fn();
+
+      useAppStore.setState({
+        apiKeys: [],
+        setActiveScreen: setActiveScreenMock,
+      });
+      useSessionStore.setState({
+        startSession: startSessionMock,
+        resetToIdle: resetToIdleMock,
+      });
+
+      const { rerender } = render(
+        <WarmupCard scenario={makeEnScenario()} language="en" onOpenKeyVault={onOpenKeyVault} />,
+      );
+
+      expect(screen.getByRole('button', { name: /Vào nói luôn/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Bỏ qua/i })).toBeDisabled();
+      fireEvent.click(screen.getByTestId('warmup-empty-key-vault-cta'));
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /Về trang chủ/i }));
+      expect(resetToIdleMock).toHaveBeenCalledTimes(1);
+      expect(setActiveScreenMock).toHaveBeenCalledWith('home');
+
+      useAppStore.setState({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
+      rerender(
+        <WarmupCard scenario={makeEnScenario()} language="en" onOpenKeyVault={onOpenKeyVault} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Bỏ qua/i }));
+      expect(startSessionMock).toHaveBeenCalledTimes(1);
+      expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
+    });
+
     it('blocks Vào nói luôn when !isSecureContext and displays accessible error if pinPhrase rejects', async () => {
       const onStartLive = vi.fn();
       const pinPhraseMock = vi.fn(async () => {
@@ -553,6 +653,41 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
           screen.getAllByRole('alert').some((el) => /LL-DB-603/.test(el.textContent ?? '')),
         ).toBe(true);
       });
+    });
+
+    it('disables Live Start and Skip-to-Live and renders Key Vault CTA in WarmupCard when keys exist but none is active', () => {
+      const onOpenKeyVault = vi.fn();
+      const onStartLive = vi.fn();
+      const onSkip = vi.fn();
+
+      useAppStore.setState({
+        apiKeys: [{ ...makeKey(), isActive: false }],
+        activeKeyId: null,
+      });
+
+      render(
+        <WarmupCard
+          scenario={makeEnScenario()}
+          language="en"
+          onStartLive={onStartLive}
+          onSkip={onSkip}
+          onOpenKeyVault={onOpenKeyVault}
+        />,
+      );
+
+      const vaultCta = screen.getByTestId('warmup-empty-key-vault-cta');
+      expect(vaultCta).toBeInTheDocument();
+      fireEvent.click(vaultCta);
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      const startLiveBtn = screen.getByRole('button', { name: /Vào nói luôn/i });
+      const skipBtn = screen.getByRole('button', { name: /Bỏ qua/i });
+      expect(startLiveBtn).toBeDisabled();
+      expect(skipBtn).toBeDisabled();
+      fireEvent.click(startLiveBtn);
+      fireEvent.click(skipBtn);
+      expect(onStartLive).not.toHaveBeenCalled();
+      expect(onSkip).not.toHaveBeenCalled();
     });
   });
 
@@ -882,13 +1017,22 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(passInput.value).toBe('');
       expect(screen.getByText(/Đẩy lên: 3/i)).toBeInTheDocument();
 
-      // Test connection & custom endpoint
+      // Test connection & custom endpoint resets syncCursor and lastSyncedAt
       const endpointInput = screen.getByLabelText(/Sync Endpoint URL/i);
       fireEvent.change(endpointInput, { target: { value: 'https://custom.example/api/sync' } });
       fireEvent.blur(endpointInput);
       expect(updateSettingsMock).toHaveBeenCalledWith({
         syncEndpointUrl: 'https://custom.example/api/sync',
+        syncCursor: null,
+        lastSyncedAt: null,
       });
+
+      // Invalid remote http:// URL shows LL-SYNC-802 alert and does not call updateSettings
+      updateSettingsMock.mockClear();
+      fireEvent.change(endpointInput, { target: { value: 'http://insecure.example/api/sync' } });
+      fireEvent.blur(endpointInput);
+      expect(updateSettingsMock).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
 
       fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
       await waitFor(() => {
@@ -989,6 +1133,34 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       await waitFor(() => {
         expect(screen.queryByText(/Kết nối Cloud Sync thành công/i)).not.toBeInTheDocument();
         expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
+      });
+    });
+
+    it('surfaces vaultPendingPassphrase notice and scrubs raw secrets from unexpected UI errors', async () => {
+      const runCloudSyncMock = vi
+        .fn()
+        .mockRejectedValueOnce(
+          new Error('Unexpected fetch failure for https://x?key=AIzaSyTEST_MOCK_KEY_UI_LEAK_12345'),
+        );
+      useAppStore.setState({
+        runCloudSync: runCloudSyncMock,
+        syncLastResult: {
+          pushed: 0,
+          pulled: 2,
+          lwwConflicts: 0,
+          vaultPendingPassphrase: true,
+        },
+      });
+
+      render(<CloudSyncSettingsPanel />);
+
+      expect(screen.getByText(/mật khẩu E2EE/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
+      await waitFor(() => {
+        const alert = screen.getByRole('alert');
+        expect(alert.textContent).not.toContain('AIzaSyTEST_MOCK_KEY');
+        expect(alert.textContent).toContain('[REDACTED]');
       });
     });
   });

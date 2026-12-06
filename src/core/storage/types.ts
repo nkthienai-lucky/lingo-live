@@ -53,6 +53,7 @@ export interface AppSettings {
   vadSilenceMs: 800 | 1200 | 2500;
   slowModeRate: 0.85 | 1.0;
   transcriptLevel: 0 | 1 | 2 | 3;
+  theme?: 'system' | 'dark' | 'light';
   voiceByLanguage: Record<LanguageCode, string>;
   audioQuotaMb: number;
   maxAudioSessions: number;
@@ -95,6 +96,7 @@ export interface EvaluationResult {
   dimensions: EvaluationDimensionScore[];
   audioPronunciationNotesVi: string;
   contextualFillerCount?: number;
+  partialSampleWarning?: boolean;
   upgradeLadder: Array<{
     userSaid: string;
     naturalTargetBand: string;
@@ -195,7 +197,8 @@ export interface CustomScenarioRecord {
 /** Strictly local-only cryptographic metadata stored in Store #8 (`vaultMeta`). */
 export type VaultMetaRecord =
   | { id: 'wrappingKey'; key: CryptoKey; updatedAt: number }
-  | { id: 'syncToken'; envelopeJson: string; updatedAt: number };
+  | { id: 'syncToken'; envelopeJson: string; updatedAt: number }
+  | { id: 'vaultRevision'; updatedAt: number };
 
 /** WebCrypto AES-GCM cipher envelope used for local IndexedDB key/secret wrapping. */
 export interface LocalCipherEnvelope {
