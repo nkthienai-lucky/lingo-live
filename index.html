@@ -14,9 +14,122 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>LingoLive</title>
+    <style>
+      :root {
+        --ll-bg: #090d16;
+        --ll-surface: #111827;
+        --ll-border: #233046;
+        --ll-text: #f8fafc;
+        --ll-muted: #94a3b8;
+        --ll-brand-bg: #172542;
+        --ll-brand-fg: #60a5fa;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --ll-bg: #f5f7fb;
+          --ll-surface: #ffffff;
+          --ll-border: #cbd5e1;
+          --ll-text: #0f172a;
+          --ll-muted: #475569;
+          --ll-brand-bg: #dbeafe;
+          --ll-brand-fg: #1d4ed8;
+        }
+      }
+      html,
+      body {
+        margin: 0;
+        background-color: var(--ll-bg);
+        color: var(--ll-text);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        line-height: 1.5;
+      }
+      .ll-boot-shell {
+        min-height: 100vh;
+      }
+      .ll-boot-header {
+        border-bottom: 1px solid var(--ll-border);
+        background: var(--ll-surface);
+        padding: 10px 16px;
+      }
+      .ll-boot-header-inner {
+        margin: 0 auto;
+        max-width: 72rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 98px;
+      }
+      @media (min-width: 768px) {
+        .ll-boot-header-inner {
+          min-height: 44px;
+        }
+      }
+      .ll-boot-logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 12px;
+        background: var(--ll-brand-bg);
+        color: var(--ll-brand-fg);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+      }
+      .ll-boot-main {
+        margin: 0 auto;
+        max-width: 64rem;
+        padding: 28px 16px 16px;
+      }
+      .ll-boot-h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .ll-boot-sub {
+        margin: 4px 0 16px;
+        font-size: 0.75rem;
+        color: var(--ll-muted);
+      }
+      .ll-boot-card {
+        border: 1px solid var(--ll-border);
+        background: var(--ll-surface);
+        border-radius: 16px;
+        height: 88px;
+      }
+      @media (min-width: 640px) {
+        .ll-boot-h1 {
+          font-size: 1.5rem;
+        }
+        .ll-boot-sub {
+          font-size: 0.875rem;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="ll-boot-shell">
+        <header class="ll-boot-header">
+          <div class="ll-boot-header-inner">
+            <span class="ll-boot-logo" aria-hidden="true">L</span>
+            <strong>LingoLive</strong>
+          </div>
+        </header>
+        <main class="ll-boot-main">
+          <h1 class="ll-boot-h1">Chọn cấu hình luyện nói</h1>
+          <p class="ll-boot-sub">
+            Thiết lập ngôn ngữ, mục tiêu, tình huống và bắt đầu hội thoại trực tiếp.
+          </p>
+          <div class="ll-boot-card" aria-hidden="true"></div>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

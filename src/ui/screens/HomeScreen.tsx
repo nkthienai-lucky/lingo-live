@@ -141,7 +141,14 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           </div>
         </section>
 
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="min-h-[252px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)] lg:min-h-[136px]"
+            />
+          }
+        >
           <HomeSpeakingHub onOpenKeyVault={handleOpenKeyVault} />
         </Suspense>
 
