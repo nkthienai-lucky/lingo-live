@@ -97,6 +97,18 @@
 | **TC-49** | `Study Path`, `Weakness Radar` & Anki CSV Safety | Xuất Anki CSV có chuỗi bắt đầu bằng `=cmd\|...`, `+SUM(...)` | `Study Path` sync qua `settings`; Radar SVG chỉ render khi `>= 3` phiên; Anki CSV kèm UTF-8 BOM và prefix `'` vô hiệu hóa formula injection. | `UC-11`, `FR-16` |
 | **TC-50** | Weekly Canary `maintenance.yml` Idempotency | Mock `GET /v1beta/models` lệch preset khi đã có 1 Issue mở | Không mở trùng Issue thứ 2 nếu đã có Canary Issue đang mở (`R-01`). | `SPEC-OPS-01` |
 
+### Nhóm G: Phase 4 Speaking Studio (`TC-51` → `TC-58`)
+| Mã | Tên Test Case | Điều kiện & Bước thực hiện | Kết quả mong đợi | Liên kết |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-51** | Kho 2,400 tình huống & 14 Đề (`validate:packs`) | Chạy `validate:packs` trên 4 catalog `A0..C1`, 14 đề thi, 60 bài StudyPath | Đúng `2,400` tình huống (`1..100` × 6 cấp × 4 ngôn ngữ, đủ 12 domain, `< 358,400 B`), `14` đề (`2`/loại), `60` bài lộ trình không trùng. | `FR-20`, `SPEC-P4-M4` |
+| **TC-52** | Trang chủ Speaking-First, Catalog Browser & Streak | Duyệt `A0..C1`, lọc 12 domain, bật Random Twist, bấm `Nói ngay` `0ms` & nói `>= 60s` | Khởi chạy Live với đúng `situationId` + `twistApplied` (không rò rỉ twist cũ), tự đánh dấu hoàn thành khi `>= 30s` và tăng Streak khi `>= 60s/ngày`. | `FR-20`, `SPEC-P4-M4` |
+| **TC-53** | AI Forge (`+10` Tình huống, AI Đề & Warmup) | Bấm `+10 tình huống AI`, `AI Sinh Đề Mới`, và mở `Warm-up` khi `429`/offline | Sinh `#101+` không trùng `titleVi` (lưu `customScenarios`), đề AI FIFO tối đa `8` (`LL-CNT-707` khi sai schema), `WarmupCard` fallback mượt & cache ngoài `AppSettings`. | `FR-20`, `LL-CNT-707` |
+| **TC-54** | BackupCrypto & D1 Sync Parity cho M4 | Export/Import encrypted backup & kéo sync LWW 2 chiều `completedSituationIds` | Giữ nguyên + deep-clone mọi trường M4; `completedSituationIds` union monotonic không ghi đè mất tiến độ; `CloudSyncAdapter` phân lô `<= 750 KB`. | `FR-19`, `FR-20` |
+| **TC-55** | Chế độ `Reflex` (Phản xạ nhanh `8s/12s/20s`) | Chọn `reflex`, đổi ngưỡng `8s/12s/20s`, bật tiếng trước & sau khi hết giờ | Đếm ngược chạy khi AI dứt lời, đo `avgResponseLatencyMs`, ghi `onTimeTurns`, tắt Silence Nudge chung, đổi limit sau expiry khởi động lại bộ đếm. | `FR-21`, `SPEC-P4-M4` |
+| **TC-56** | Chế độ `Pronunciation` & `8`-Clip Eval | Bật `hands_free` hoặc `push_to_talk` vào `pronunciation` | Tự động khóa mic theo lượt PTT `user_speak` (`activityStart`/`activityEnd`), cho nghe mẫu `0.85x`/`1.0x`, chấm tối đa `8` clip mới nhất không lỗi. | `FR-21`, `SPEC-API-01` |
+| **TC-57** | Chế độ `Retell` 3 Pha & `user_retell` PTT | Vào `retell` dưới cả `hands_free` và `push_to_talk`, replay Pha 1 → Kể Pha 2 → Hỏi đáp Pha 3 | Giữ `disableAutoVad: true` không ngắt WS; nút/Spacebar Tạm dừng hoạt động ở Pha 2 kể cả khi đặt `push_to_talk`; Evaluator trả `retellKeyPointsCovered`. | `FR-21`, `SPEC-P4-M4` |
+| **TC-58** | `Retry Drill`, Partner Controls & `SpeakingProgressChart` | Bấm `Luyện nói lại câu này` từ Debrief/Ngân hàng lỗi; mở tab Tiến độ | Truyền `targetMistakeIds` bỏ qua giới hạn top-2 (`BR-19` tăng `resolvedCount`), kẹp band nếu chéo ngôn ngữ; vẽ đủ SVG 14 ngày & điểm đơn lẻ. | `FR-21`, `BR-19` |
+
 ---
 
 ## 3. Checklist Kiểm thử Thiết bị Thật (Real-Device Audio Matrix)
@@ -120,3 +132,6 @@
   - `Gate M3-Auto` (DONE): Unit/Contract (`>= 80%` `src/core/*`) + Mocked Capacitor/Tauri Adapter Parity (`TC-43..46`) + Chromium E2E (`m1-core-flows`, `m2-full-flows`, `m3-advanced-modes` cho `TC-47..49`) + `validate:packs` (`60` bài Study Path) + `canaryModels` (`TC-50`) + `syncVersion` + Tauri Origin CORS + Bundle `< 180 KiB` across `web`/`capacitor`/`tauri` (0 native bytes trong Web entry).
   - `Gate M3-CI` (PASS): `release-mobile.yml` (`#47744211273`: Android `arm64-v8a` APK `< 12MB` + `.aab`, iOS Simulator `.app`, Store Compliance), `release-desktop.yml` (`#47746609721`: Tauri v2 `cargo test` + bundle trên Ubuntu/macOS/Windows), và `test-native-emulators.yml` (`#47749894576`: Android Emulator API 30 & API 34 `:app:connectedDebugAndroidTest` + GSM interruption smoke, iOS Simulator `xcodebuild`/`swiftc` AVFoundation/`.m4a`/launch screenshot).
   - `Gate M3-Device` (`CHỜ THIẾT BỊ THẬT`): kiểm thử radio Bluetooth HFP pairing/SCO/BLE mic & âm thanh cuộc gọi mạng di động thật trên phần cứng Android/iOS cho `TC-43..TC-46`.
+- **Gate M4 (Speaking Studio `M4-A` & `M4-B`)**:
+  - `Gate M4-Auto` (`DONE`): Pass **`TC-51..TC-58`** (`validate:packs` 2,400 tình huống + 14 đề + 60 bài StudyPath, `59` file Vitest / `538` test PASS, Chromium E2E `20/20` PASS, Bundle `< 180 KiB` gzip-9 trên `web`/`capacitor`/`tauri` với `0 B` catalog JSON trong entry JS).
+  - `Gate M4-Cloud` (`IN_PROGRESS`): Cloud `CI` (Chromium + WebKit E2E + Cloudflare Pages deploy) & `release-mobile.yml` (`arm64-v8a` APK `< 12 MB`).

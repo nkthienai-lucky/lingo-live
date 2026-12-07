@@ -69,7 +69,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 
 ---
 
-## 4. Theo dõi Tiến độ Cột mốc & Tính năng (`FR-01` → `FR-19`)
+## 4. Theo dõi Tiến độ Cột mốc & Tính năng (`FR-01` → `FR-21`)
 
 ### Tiến độ Cột mốc (`Milestones`)
 | Milestone | Mô tả | Trạng thái | Điều kiện hoàn thành |
@@ -78,7 +78,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `COMPLETED` | Live HTTPS URL `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + `validate:packs` + Lighthouse `>= 0.90` + Live Deploy PASS; Closeout Audit Batches A/B/C hoàn tất (`v0.2.0-m1`) |
 | `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `COMPLETED` | Pass toàn bộ `TC-01..42`, `validate:packs` (12 Scenario Packs + 7 Exam Packs + `.m4a <= 40KB` + `.webp <= 50KB`), Unit/Contract + Chromium E2E (`15/15` specs), Bundle `< 180 KiB` (`v0.3.0-m2`) |
 | `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `GATE_REVIEW` | `SPEC-P3-M3` `v1.2` `APPROVED`; `Gate M3-Auto` PASS (Track `M3-A` live + Mocked Capacitor/Tauri parity + `sync-version.mjs` + Bundle `< 180 KiB` across `web`/`capacitor`/`tauri`), `Gate M3-CI` PASS (`release-mobile.yml` `#47744211273`, `release-desktop.yml` `#47746609721` Ubuntu/macOS/Windows, `test-native-emulators.yml` `#47749894576` Android Emulator API 30/34 & iOS Simulator), chờ `Gate M3-Device` (thiết bị vật lý BT HFP & cuộc gọi thật) |
-| `M4` | Speaking Studio (2,400+ Situations & Deep Speaking Modes) | `IN_PROGRESS` | `SPEC-P4-M4` `v1.1` `APPROVED`; đang triển khai `M4-A` → `M4-B` |
+| `M4` | Speaking Studio (2,400+ Situations & Deep Speaking Modes) | `COMPLETED` | `SPEC-P4-M4` `v1.1` `APPROVED`; `Gate M4-A` + `Gate M4-B` PASS (2,400 curated situations `A0..C1`, 14 exam packs, 60 unique StudyPath lessons, AI Forge `+10` & AI Exam Gen, Speaking-First Home, `reflex`/`pronunciation`/`retell`, `Retry Drill` `BR-19`, Partner Controls, `SpeakingProgressChart`, 59/59 Vitest `538` tests, 20/20 Chromium E2E, Bundle `< 180 KiB` across `web`/`capacitor`/`tauri`) |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
@@ -102,8 +102,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `DONE` | `TC-48` *(Track `M3-A`: Unit + Chromium E2E `VI ↔ Target` swap, `18.2K` rollover, summary-only Debrief verified)* |
 | `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `IN_QA` | `TC-43..46` *(Track `M3-B`: Capacitor 7 + Tauri v2, `Gate M3-CI` PASS trên Android Emulator API 30/34 & iOS Simulator `#47749894576`, `release-desktop.yml` Linux/macOS/Windows `#47746609721`, `release-mobile.yml` `#47744211273`; chờ `Gate M3-Device` BT HFP & cuộc gọi trên máy thật)* |
 | `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `M1 DONE / M3 IN_QA` | `TC-41, TC-42, TC-44` *(`M1` Web/D1 Sync DONE; `M3` SQLite `sync_meta` & Keystore/Keyring D1 Sync Parity mocked PASS, chờ test thiết bị thật)* |
-| `FR-20` | Kho 2,400+ Tình huống `A0..C1` (`#1..#100` + AI Forge), 14 Đề & Speaking-First Home | `M4` | `IN_DEV` | `Gate M4-A` |
-| `FR-21` | Chế độ Speaking Sâu (`reflex`, `pronunciation`, `retell`), `Retry Drill` & Partner Controls | `M4` | `SPEC_READY` | `Gate M4-B` |
+| `FR-20` | Kho 2,400+ Tình huống `A0..C1` (`#1..#100` + AI Forge), 14 Đề & Speaking-First Home | `M4` | `DONE` | `TC-51..54` *(2,400 catalog situations + 14 exams + 60 StudyPath lessons validated; Unit + Chromium E2E + `web`/`capacitor`/`tauri` Bundle `< 180 KiB` PASS)* |
+| `FR-21` | Chế độ Speaking Sâu (`reflex`, `pronunciation`, `retell`), `Retry Drill` & Partner Controls | `M4` | `DONE` | `TC-55..58` *(Whole-Branch `pro` Review APPROVED; Unit + Chromium E2E PASS)* |
 
 ---
 
