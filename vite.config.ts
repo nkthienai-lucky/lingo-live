@@ -88,7 +88,7 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'lingo-packs-cache',
                 expiration: {
-                  maxEntries: 64,
+                  maxEntries: 128,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
               },

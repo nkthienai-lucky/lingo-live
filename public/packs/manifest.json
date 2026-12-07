@@ -135,6 +135,55 @@
       "language": "ja",
       "titleVi": "Đề thi thử BJT Business Japanese 01 (4 tác vụ công sở chuẩn Keigo)",
       "path": "/packs/exams/bjt-01.json"
+    },
+    {
+      "id": "toeic-speaking-02",
+      "examType": "toeic_speaking",
+      "language": "en",
+      "titleVi": "Đề thi thử TOEIC Speaking 02 (Q1–Q11 chuẩn ETS)",
+      "path": "/packs/exams/toeic-speaking-02.json"
+    },
+    {
+      "id": "ielts-speaking-02",
+      "examType": "ielts_speaking",
+      "language": "en",
+      "titleVi": "Đề thi thử IELTS Speaking 02 (Parts 1–3 chuẩn Cambridge)",
+      "path": "/packs/exams/ielts-speaking-02.json"
+    },
+    {
+      "id": "hskk-basic-02",
+      "examType": "hskk_basic",
+      "language": "zh",
+      "titleVi": "Đề thi thử HSKK Sơ cấp 02 (Nghe nhắc lại, Trả lời nhanh & Câu mở)",
+      "path": "/packs/exams/hskk-basic-02.json"
+    },
+    {
+      "id": "hskk-inter-02",
+      "examType": "hskk_inter",
+      "language": "zh",
+      "titleVi": "Đề thi thử HSKK Trung cấp 02 (Nhắc lại, Mô tả tranh & Trình bày)",
+      "path": "/packs/exams/hskk-inter-02.json"
+    },
+    {
+      "id": "hskk-adv-02",
+      "examType": "hskk_adv",
+      "language": "zh",
+      "titleVi": "Đề thi thử HSKK Cao cấp 02 (Nhắc lại đoạn văn, Đọc to & Nghị luận)",
+      "path": "/packs/exams/hskk-adv-02.json"
+    },
+    {
+      "id": "topik-speaking-02",
+      "examType": "topik_speaking",
+      "language": "ko",
+      "titleVi": "Đề thi thử TOPIK Speaking 02 (Q1–Q6 chuẩn NIIED)",
+      "path": "/packs/exams/topik-speaking-02.json"
+    },
+    {
+      "id": "bjt-02",
+      "examType": "bjt",
+      "language": "ja",
+      "titleVi": "Đề thi thử BJT Business Japanese 02 (4 tác vụ công sở chuẩn Keigo)",
+      "path": "/packs/exams/bjt-02.json"
     }
   ],
   "studyPaths": [
@@ -165,6 +214,32 @@
       "titleVi": "Lộ trình Phát âm, Kính ngữ & TOPIK Speaking Tiếng Hàn (15 bài)",
       "path": "/packs/study-paths/ko.json",
       "lessonCount": 15
+    }
+  ],
+  "catalogs": [
+    {
+      "id": "en-catalog",
+      "language": "en",
+      "path": "/packs/catalog/en-catalog.json",
+      "count": 600
+    },
+    {
+      "id": "zh-catalog",
+      "language": "zh",
+      "path": "/packs/catalog/zh-catalog.json",
+      "count": 600
+    },
+    {
+      "id": "ja-catalog",
+      "language": "ja",
+      "path": "/packs/catalog/ja-catalog.json",
+      "count": 600
+    },
+    {
+      "id": "ko-catalog",
+      "language": "ko",
+      "path": "/packs/catalog/ko-catalog.json",
+      "count": 600
     }
   ]
 }

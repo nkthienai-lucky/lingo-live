@@ -1,0 +1,218 @@
+{
+  "id": "toeic-speaking-02",
+  "examType": "toeic_speaking",
+  "language": "en",
+  "titleVi": "Đề thi thử TOEIC Speaking 02 (Q1–Q11 chuẩn ETS)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "read_aloud",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 45,
+      "hasScratchpad": true,
+      "promptText": "Good morning, passengers waiting at Gate Twelve for Coastal Ferry Service to Bayview Island. Boarding will begin in fifteen minutes, starting with travelers who need special assistance and families with young children. Please have your digital or printed boarding pass ready at the checkpoint. Light refreshments are available on the upper deck once we depart."
+    },
+    {
+      "qNum": 2,
+      "partId": "read_aloud",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 45,
+      "hasScratchpad": true,
+      "promptText": "Welcome to the Oakridge Public Library audio announcement. Beginning next Monday, the third-floor quiet study wing will be closed for lighting upgrades and new carpeting through Friday afternoon. During this time, extra study tables will be available in the East Reading Room on the ground floor. Thank you for your patience while we improve our facilities."
+    },
+    {
+      "qNum": 3,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 30,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/toeic-q4.webp",
+      "promptText": "Describe the scene shown in the picture on your screen in as much detail as possible."
+    },
+    {
+      "qNum": 4,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 30,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/hskk-picture-01.webp",
+      "promptText": "Describe the scene shown in the picture on your screen in as much detail as possible."
+    },
+    {
+      "qNum": 5,
+      "partId": "questions",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": false,
+      "promptText": "Imagine that a local magazine is interviewing residents about food shopping habits. How often do you buy groceries, and where do you usually shop?"
+    },
+    {
+      "qNum": 6,
+      "partId": "questions",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": false,
+      "promptText": "What is the most important factor for you when choosing a grocery store or market?"
+    },
+    {
+      "qNum": 7,
+      "partId": "questions",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 3,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "Do you prefer ordering groceries online for home delivery or shopping in person at a physical store? Explain your preference."
+    },
+    {
+      "qNum": 8,
+      "partId": "info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "infoReadingSeconds": 45,
+      "sharedPrepGroupId": "q8-q10",
+      "sharedPrepSeconds": 45,
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": true,
+      "promptText": "Hi, I am calling about the GreenTech Regional Career Fair on November 8. What building is hosting the fair, and when does the resume review session start?",
+      "infoCard": {
+        "title": "GreenTech Regional Career Fair",
+        "subtitle": "November 8 • Civic Innovation Center, Building C",
+        "rows": [
+          {
+            "time": "09:00 AM – 09:45 AM",
+            "label": "Check-In & Candidate Welcome",
+            "note": "Atrium Registration Desk"
+          },
+          {
+            "time": "09:45 AM – 10:45 AM",
+            "label": "One-on-One Resume Review",
+            "note": "Room 105 • Led by Career Coaches"
+          },
+          {
+            "time": "11:00 AM – 12:15 PM",
+            "label": "Employer Panel: Clean Energy Careers",
+            "note": "Auditorium C • 4 Hiring Managers"
+          },
+          {
+            "time": "12:15 PM – 01:30 PM",
+            "label": "Open Booth Networking",
+            "note": "Exhibition Hall • 35 Companies"
+          },
+          {
+            "time": "01:30 PM – 03:00 PM",
+            "label": "On-Site Speed Interviews",
+            "note": "Meeting Suites 301–308 • Pre-booked"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 9,
+      "partId": "info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "sharedPrepGroupId": "q8-q10",
+      "prepSeconds": 3,
+      "speakSeconds": 15,
+      "hasScratchpad": false,
+      "promptText": "Someone told me I can just walk into the afternoon speed interviews without booking in advance. Is that correct?",
+      "infoCard": {
+        "title": "GreenTech Regional Career Fair",
+        "subtitle": "November 8 • Civic Innovation Center, Building C",
+        "rows": [
+          {
+            "time": "09:00 AM – 09:45 AM",
+            "label": "Check-In & Candidate Welcome",
+            "note": "Atrium Registration Desk"
+          },
+          {
+            "time": "09:45 AM – 10:45 AM",
+            "label": "One-on-One Resume Review",
+            "note": "Room 105 • Led by Career Coaches"
+          },
+          {
+            "time": "11:00 AM – 12:15 PM",
+            "label": "Employer Panel: Clean Energy Careers",
+            "note": "Auditorium C • 4 Hiring Managers"
+          },
+          {
+            "time": "12:15 PM – 01:30 PM",
+            "label": "Open Booth Networking",
+            "note": "Exhibition Hall • 35 Companies"
+          },
+          {
+            "time": "01:30 PM – 03:00 PM",
+            "label": "On-Site Speed Interviews",
+            "note": "Meeting Suites 301–308 • Pre-booked"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 10,
+      "partId": "info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "sharedPrepGroupId": "q8-q10",
+      "prepSeconds": 3,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "Could you give me full details about all the sessions happening between 11:00 AM and 1:30 PM, including locations and notes?",
+      "infoCard": {
+        "title": "GreenTech Regional Career Fair",
+        "subtitle": "November 8 • Civic Innovation Center, Building C",
+        "rows": [
+          {
+            "time": "09:00 AM – 09:45 AM",
+            "label": "Check-In & Candidate Welcome",
+            "note": "Atrium Registration Desk"
+          },
+          {
+            "time": "09:45 AM – 10:45 AM",
+            "label": "One-on-One Resume Review",
+            "note": "Room 105 • Led by Career Coaches"
+          },
+          {
+            "time": "11:00 AM – 12:15 PM",
+            "label": "Employer Panel: Clean Energy Careers",
+            "note": "Auditorium C • 4 Hiring Managers"
+          },
+          {
+            "time": "12:15 PM – 01:30 PM",
+            "label": "Open Booth Networking",
+            "note": "Exhibition Hall • 35 Companies"
+          },
+          {
+            "time": "01:30 PM – 03:00 PM",
+            "label": "On-Site Speed Interviews",
+            "note": "Meeting Suites 301–308 • Pre-booked"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 11,
+      "partId": "opinion",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "Some companies offer flexible four-day workweeks with longer daily hours, while others keep a standard five-day schedule. Which schedule do you think is better for productivity and employee well-being, and why?"
+    }
+  ]
+}

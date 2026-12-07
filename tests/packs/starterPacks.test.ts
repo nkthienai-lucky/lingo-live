@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertValidJaRubyText,
+  EXPECTED_CATALOG_ITEMS_PER_LANG,
+  EXPECTED_CATALOG_ITEMS_PER_LEVEL,
+  EXPECTED_EXAM_PACK_COUNT,
+  MAX_CATALOG_BYTES,
   MAX_M4A_BYTES,
   MAX_TOTAL_IMAGE_BYTES,
   MAX_WEBP_BYTES,
   MAX_WEBP_WIDTH_PX,
   parseWebpDimensions,
+  REQUIRED_CEFR_LEVELS,
+  REQUIRED_SCENARIO_LANGUAGES,
+  REQUIRED_SPEAKING_DOMAINS,
   validateM4aBytes,
   validatePackCollection,
   type PackDiskFileInput,
@@ -103,6 +110,14 @@ function loadPackInputsFromDisk() {
     }
   }
 
+  const catalogsByPath = new Map<string, unknown>();
+  for (const entry of manifest.catalogs ?? []) {
+    const absPath = resolvePublicAsset(entry.path);
+    if (fs.existsSync(absPath)) {
+      catalogsByPath.set(entry.path, JSON.parse(fs.readFileSync(absPath, 'utf8')));
+    }
+  }
+
   const diskFiles: PackDiskFileInput[] = walkFilesRecursive(PACKS_DIR).map((absPath) => {
     const relPosix = path.relative(PUBLIC_DIR, absPath).replace(/\\/g, '/');
     const assetPath = `/${relPosix}`;
@@ -115,194 +130,299 @@ function loadPackInputsFromDisk() {
     return { assetPath, size, bytes };
   });
 
-  return { manifestRaw, scenariosByPath, examsByPath, studyPathsByPath, diskFiles };
+  return {
+    manifestRaw,
+    scenariosByPath,
+    examsByPath,
+    studyPathsByPath,
+    catalogsByPath,
+    diskFiles,
+  };
 }
 
-describe('M2 public/packs content & asset budgets', () => {
-  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 7 exams, 4 study paths, JA ruby, media caps)', () => {
+describe('M2-M4 public/packs content & asset budgets', () => {
+  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 4 catalogs / 2400 situations, 14 exams, 4 study paths, JA ruby, media caps)', () => {
     expect(fs.existsSync(MANIFEST_PATH)).toBe(true);
     const inputs = loadPackInputsFromDisk();
     const summary = validatePackCollection(inputs);
 
     expect(summary.manifest.scenarios).toHaveLength(12);
-    expect(summary.manifest.exams).toHaveLength(7);
+    expect(summary.manifest.exams).toHaveLength(EXPECTED_EXAM_PACK_COUNT);
+    expect(summary.manifest.exams).toHaveLength(14);
+    expect(summary.catalogPacks.size).toBe(4);
+    expect(summary.catalogSituationCount).toBe(2400);
     expect(summary.studyPathPacks.size).toBe(4);
     expect(summary.studyPathLessonCount).toBe(60);
     expect(summary.scenarioCount).toBeGreaterThanOrEqual(24);
-    expect(summary.examQuestionCount).toBe(46);
+    expect(summary.examQuestionCount).toBe(92);
     expect(summary.referencedImagesCount).toBe(3);
     expect(summary.totalImageBytes).toBeLessThanOrEqual(MAX_TOTAL_IMAGE_BYTES);
     expect(summary.referencedAudioCount).toBe(3);
   });
 
-  it('validates exact timings, turnControlMode, hasScratchpad, and infoCard across all 7 exam packs', () => {
+  it('validates exact timings, turnControlMode, hasScratchpad, and infoCard across all 14 exam packs (01 and 02)', () => {
     const { examPacks } = validatePackCollection(loadPackInputsFromDisk());
 
-    // 1. TOEIC Speaking Q1-Q11
-    const toeic = examPacks.get('toeic-speaking-01')!;
-    expect(toeic.questions).toHaveLength(11);
-    expect(toeic.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    for (const q of toeic.questions.slice(0, 2)) {
-      expect(q.partId).toBe('read_aloud');
-      expect(q.turnControlMode).toBe('locked_timer');
-      expect(q.prepSeconds).toBe(45);
-      expect(q.speakSeconds).toBe(45);
-      expect(q.hasScratchpad).toBe(true);
-    }
-    for (const q of toeic.questions.slice(2, 4)) {
-      expect(q.partId).toBe('picture');
-      expect(q.turnControlMode).toBe('locked_timer');
-      expect(q.prepSeconds).toBe(45);
-      expect(q.speakSeconds).toBe(30);
-      expect(q.hasScratchpad).toBe(true);
-      expect(q.imageAssetPath).toMatch(/^\/packs\/images\/toeic-q[34]\.webp$/);
-    }
-    const [tq8, tq9, tq10] = toeic.questions.slice(7, 10);
-    expect(tq8.infoReadingSeconds).toBe(45);
-    expect(tq8.sharedPrepSeconds).toBe(45);
-    expect(tq9.sharedPrepGroupId).toBe('q8-q10');
-    expect(tq10.infoCard?.rows.length).toBeGreaterThanOrEqual(4);
+    for (const suffix of ['01', '02'] as const) {
+      // 1. TOEIC Speaking Q1-Q11
+      const toeic = examPacks.get(`toeic-speaking-${suffix}`)!;
+      expect(toeic).toBeDefined();
+      expect(toeic.questions).toHaveLength(11);
+      expect(toeic.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+      for (const q of toeic.questions.slice(0, 2)) {
+        expect(q.partId).toBe('read_aloud');
+        expect(q.turnControlMode).toBe('locked_timer');
+        expect(q.prepSeconds).toBe(45);
+        expect(q.speakSeconds).toBe(45);
+        expect(q.hasScratchpad).toBe(true);
+      }
+      for (const q of toeic.questions.slice(2, 4)) {
+        expect(q.partId).toBe('picture');
+        expect(q.turnControlMode).toBe('locked_timer');
+        expect(q.prepSeconds).toBe(45);
+        expect(q.speakSeconds).toBe(30);
+        expect(q.hasScratchpad).toBe(true);
+        expect(q.imageAssetPath).toMatch(/^\/packs\/images\/.+\.webp$/);
+      }
+      const [tq8, tq9, tq10] = toeic.questions.slice(7, 10);
+      expect(tq8.infoReadingSeconds).toBe(45);
+      expect(tq8.sharedPrepSeconds).toBe(45);
+      expect(tq9.sharedPrepGroupId).toBe('q8-q10');
+      expect(tq10.infoCard?.rows.length).toBeGreaterThanOrEqual(4);
 
-    // 2. IELTS Speaking Parts 1-3
-    const ielts = examPacks.get('ielts-speaking-01')!;
-    const p1 = ielts.questions.filter((q) => q.partId === 'part1');
-    const p2 = ielts.questions.filter((q) => q.partId === 'part2');
-    const p3 = ielts.questions.filter((q) => q.partId === 'part3');
-    expect(p1).toHaveLength(4);
-    expect(p2).toHaveLength(1);
-    expect(p3).toHaveLength(3);
-    for (const q of p1) {
-      expect(q.turnControlMode).toBe('flexible_ptt');
-      expect(q.prepSeconds).toBe(0);
-      expect(q.speakSeconds).toBe(45);
-      expect(q.hasScratchpad).toBe(false);
+      // 2. IELTS Speaking Parts 1-3
+      const ielts = examPacks.get(`ielts-speaking-${suffix}`)!;
+      expect(ielts).toBeDefined();
+      const p1 = ielts.questions.filter((q) => q.partId === 'part1');
+      const p2 = ielts.questions.filter((q) => q.partId === 'part2');
+      const p3 = ielts.questions.filter((q) => q.partId === 'part3');
+      expect(p1).toHaveLength(4);
+      expect(p2).toHaveLength(1);
+      expect(p3).toHaveLength(3);
+      for (const q of p1) {
+        expect(q.turnControlMode).toBe('flexible_ptt');
+        expect(q.prepSeconds).toBe(0);
+        expect(q.speakSeconds).toBe(45);
+        expect(q.hasScratchpad).toBe(false);
+      }
+      expect(p2[0].turnControlMode).toBe('locked_timer');
+      expect(p2[0].prepSeconds).toBe(60);
+      expect(p2[0].speakSeconds).toBe(120);
+      expect(p2[0].hasScratchpad).toBe(true);
+      expect(p2[0].cueCardBullets?.length).toBe(4);
+      for (const q of p3) {
+        expect(q.turnControlMode).toBe('flexible_ptt');
+        expect(q.prepSeconds).toBe(0);
+        expect(q.speakSeconds).toBe(60);
+        expect(q.hasScratchpad).toBe(false);
+      }
+
+      // 3. HSKK Basic
+      const hskkBasic = examPacks.get(`hskk-basic-${suffix}`)!;
+      expect(hskkBasic).toBeDefined();
+      expect(hskkBasic.questions).toHaveLength(6);
+      expect(hskkBasic.questions[0]).toMatchObject({
+        qNum: 1,
+        partId: 'repeat',
+        turnControlMode: 'locked_timer',
+        prepSeconds: 0,
+        speakSeconds: 10,
+        hasScratchpad: false,
+      });
+      expect(hskkBasic.questions[2]).toMatchObject({
+        partId: 'quick_answer',
+        prepSeconds: 0,
+        speakSeconds: 10,
+        hasScratchpad: false,
+      });
+      expect(hskkBasic.questions[4]).toMatchObject({
+        partId: 'open_question',
+        prepSeconds: 30,
+        speakSeconds: 90,
+        hasScratchpad: true,
+      });
+
+      // 4. HSKK Intermediate
+      const hskkInter = examPacks.get(`hskk-inter-${suffix}`)!;
+      expect(hskkInter).toBeDefined();
+      expect(hskkInter.questions).toHaveLength(6);
+      expect(hskkInter.questions[0]).toMatchObject({
+        qNum: 1,
+        partId: 'repeat',
+        turnControlMode: 'locked_timer',
+        prepSeconds: 0,
+        speakSeconds: 10,
+        hasScratchpad: false,
+      });
+      expect(hskkInter.questions[2]).toMatchObject({
+        qNum: 3,
+        partId: 'picture',
+        turnControlMode: 'locked_timer',
+        prepSeconds: 45,
+        speakSeconds: 60,
+        hasScratchpad: true,
+      });
+      expect(hskkInter.questions[2].imageAssetPath).toMatch(/^\/packs\/images\/.+\.webp$/);
+      expect(hskkInter.questions[4]).toMatchObject({
+        partId: 'open_question',
+        prepSeconds: 45,
+        speakSeconds: 120,
+        hasScratchpad: true,
+      });
+
+      // 5. HSKK Advanced
+      const hskkAdv = examPacks.get(`hskk-adv-${suffix}`)!;
+      expect(hskkAdv).toBeDefined();
+      expect(hskkAdv.questions).toHaveLength(5);
+      expect(hskkAdv.questions[0]).toMatchObject({
+        qNum: 1,
+        partId: 'repeat_passage',
+        turnControlMode: 'locked_timer',
+        prepSeconds: 0,
+        speakSeconds: 35,
+        hasScratchpad: false,
+      });
+      expect(hskkAdv.questions[2]).toMatchObject({
+        qNum: 3,
+        partId: 'read_aloud',
+        turnControlMode: 'locked_timer',
+        prepSeconds: 45,
+        speakSeconds: 60,
+        hasScratchpad: true,
+      });
+      expect(hskkAdv.questions[3]).toMatchObject({
+        partId: 'open_question',
+        prepSeconds: 45,
+        speakSeconds: 120,
+        hasScratchpad: true,
+      });
+
+      // 6. TOPIK Speaking Q1-Q6
+      const topik = examPacks.get(`topik-speaking-${suffix}`)!;
+      expect(topik).toBeDefined();
+      expect(topik.questions).toHaveLength(6);
+      expect(topik.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(topik.questions.map((q) => [q.prepSeconds, q.speakSeconds, q.hasScratchpad])).toEqual([
+        [20, 30, false],
+        [30, 40, true],
+        [30, 50, true],
+        [40, 60, true],
+        [50, 70, true],
+        [70, 80, true],
+      ]);
+      for (const q of topik.questions) {
+        expect(q.turnControlMode).toBe('locked_timer');
+      }
+      expect(topik.questions[1].imageAssetPath).toMatch(/^\/packs\/images\/.+\.webp$/);
+      expect(topik.questions[3].infoCard?.rows.length).toBe(4);
+
+      // 7. BJT Business Japanese Q1-Q4
+      const bjt = examPacks.get(`bjt-${suffix}`)!;
+      expect(bjt).toBeDefined();
+      expect(bjt.questions).toHaveLength(4);
+      expect(bjt.questions.map((q) => [q.prepSeconds, q.speakSeconds, q.hasScratchpad])).toEqual([
+        [15, 30, false],
+        [30, 45, true],
+        [45, 60, true],
+        [45, 90, true],
+      ]);
+      for (const q of bjt.questions) {
+        expect(q.turnControlMode).toBe('locked_timer');
+      }
+      expect(bjt.questions[1].infoCard?.rows.length).toBe(3);
     }
-    expect(p2[0].turnControlMode).toBe('locked_timer');
-    expect(p2[0].prepSeconds).toBe(60);
-    expect(p2[0].speakSeconds).toBe(120);
-    expect(p2[0].hasScratchpad).toBe(true);
-    expect(p2[0].cueCardBullets?.length).toBe(4);
-    for (const q of p3) {
-      expect(q.turnControlMode).toBe('flexible_ptt');
-      expect(q.prepSeconds).toBe(0);
-      expect(q.speakSeconds).toBe(60);
-      expect(q.hasScratchpad).toBe(false);
+
+    // Verify 01 vs 02 exam packs have distinct Q1 prompts
+    expect(examPacks.get('toeic-speaking-01')!.questions[0].promptText).not.toBe(
+      examPacks.get('toeic-speaking-02')!.questions[0].promptText,
+    );
+    expect(examPacks.get('ielts-speaking-01')!.questions[4].promptText).not.toBe(
+      examPacks.get('ielts-speaking-02')!.questions[4].promptText,
+    );
+    expect(examPacks.get('bjt-01')!.questions[0].promptText).not.toBe(
+      examPacks.get('bjt-02')!.questions[0].promptText,
+    );
+  });
+
+  it('validates 2,400 catalog situations across 4 languages, 6 CEFR levels, 12 domains, uniqueness, size < 350 KiB, and 60 unique StudyPath lessons', () => {
+    const inputs = loadPackInputsFromDisk();
+    const { catalogPacks, studyPathPacks } = validatePackCollection(inputs);
+
+    const globalIds = new Set<string>();
+
+    for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
+      const items = catalogPacks.get(lang)!;
+      expect(items).toHaveLength(EXPECTED_CATALOG_ITEMS_PER_LANG);
+
+      const diskFile = inputs.diskFiles.find(
+        (f) => f.assetPath === `/packs/catalog/${lang}-catalog.json`,
+      );
+      expect(diskFile).toBeDefined();
+      expect(diskFile!.size).toBeLessThan(MAX_CATALOG_BYTES);
+
+      const domains = new Set(items.map((item) => item.domain));
+      for (const domain of REQUIRED_SPEAKING_DOMAINS) {
+        expect(domains.has(domain)).toBe(true);
+      }
+
+      for (const level of REQUIRED_CEFR_LEVELS) {
+        const levelItems = items.filter((item) => item.level === level);
+        expect(levelItems).toHaveLength(EXPECTED_CATALOG_ITEMS_PER_LEVEL);
+        expect(levelItems.map((i) => i.num).sort((a, b) => a - b)).toEqual(
+          Array.from({ length: EXPECTED_CATALOG_ITEMS_PER_LEVEL }, (_, idx) => idx + 1),
+        );
+
+        const titles = new Set<string>();
+        for (const item of levelItems) {
+          expect(globalIds.has(item.id)).toBe(false);
+          globalIds.add(item.id);
+          expect(item.titleVi).not.toMatch(/^(?:Tình huống|Situation)\s*#\d+/i);
+          titles.add(item.titleVi.trim().toLocaleLowerCase('vi'));
+          expect(item.twists).toHaveLength(3);
+          expect(new Set(item.twists).size).toBe(3);
+          expect(item.starterSentences).toHaveLength(3);
+          if (lang === 'ja') {
+            for (const s of item.starterSentences) {
+              if (s.includes('{') || s.includes('}')) {
+                assertValidJaRubyText(s, `${item.id}.starterSentences`);
+              }
+              expect(s).not.toMatch(/\[[^[\]|]+\|[^[\]|]+\]/);
+            }
+          }
+        }
+        expect(titles.size).toBe(EXPECTED_CATALOG_ITEMS_PER_LEVEL);
+      }
     }
 
-    // 3. HSKK Basic
-    const hskkBasic = examPacks.get('hskk-basic-01')!;
-    expect(hskkBasic.questions).toHaveLength(6);
-    expect(hskkBasic.questions[0]).toMatchObject({
-      qNum: 1,
-      partId: 'repeat',
-      turnControlMode: 'locked_timer',
-      promptSource: 'static_audio',
-      audioAssetPath: '/packs/audio/hskk-basic-q1.m4a',
-      prepSeconds: 0,
-      speakSeconds: 10,
-      hasScratchpad: false,
-    });
-    expect(hskkBasic.questions[2]).toMatchObject({
-      partId: 'quick_answer',
-      prepSeconds: 0,
-      speakSeconds: 10,
-      hasScratchpad: false,
-    });
-    expect(hskkBasic.questions[4]).toMatchObject({
-      partId: 'open_question',
-      prepSeconds: 30,
-      speakSeconds: 90,
-      hasScratchpad: true,
-    });
+    expect(globalIds.size).toBe(2400);
 
-    // 4. HSKK Intermediate
-    const hskkInter = examPacks.get('hskk-inter-01')!;
-    expect(hskkInter.questions).toHaveLength(6);
-    expect(hskkInter.questions[0]).toMatchObject({
-      qNum: 1,
-      partId: 'repeat',
-      turnControlMode: 'locked_timer',
-      promptSource: 'static_audio',
-      audioAssetPath: '/packs/audio/hskk-inter-q1.m4a',
-      prepSeconds: 0,
-      speakSeconds: 10,
-      hasScratchpad: false,
-    });
-    expect(hskkInter.questions[2]).toMatchObject({
-      qNum: 3,
-      partId: 'picture',
-      turnControlMode: 'locked_timer',
-      prepSeconds: 45,
-      speakSeconds: 60,
-      hasScratchpad: true,
-      imageAssetPath: '/packs/images/hskk-picture-01.webp',
-    });
-    expect(hskkInter.questions[4]).toMatchObject({
-      partId: 'open_question',
-      prepSeconds: 45,
-      speakSeconds: 120,
-      hasScratchpad: true,
-    });
-
-    // 5. HSKK Advanced
-    const hskkAdv = examPacks.get('hskk-adv-01')!;
-    expect(hskkAdv.questions).toHaveLength(5);
-    expect(hskkAdv.questions[0]).toMatchObject({
-      qNum: 1,
-      partId: 'repeat_passage',
-      turnControlMode: 'locked_timer',
-      promptSource: 'static_audio',
-      audioAssetPath: '/packs/audio/hskk-adv-q1.m4a',
-      prepSeconds: 0,
-      speakSeconds: 35,
-      hasScratchpad: false,
-    });
-    expect(hskkAdv.questions[2]).toMatchObject({
-      qNum: 3,
-      partId: 'read_aloud',
-      turnControlMode: 'locked_timer',
-      prepSeconds: 45,
-      speakSeconds: 60,
-      hasScratchpad: true,
-    });
-    expect(hskkAdv.questions[3]).toMatchObject({
-      partId: 'open_question',
-      prepSeconds: 45,
-      speakSeconds: 120,
-      hasScratchpad: true,
-    });
-
-    // 6. TOPIK Speaking Q1-Q6
-    const topik = examPacks.get('topik-speaking-01')!;
-    expect(topik.questions).toHaveLength(6);
-    expect(topik.questions.map((q) => q.qNum)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(topik.questions.map((q) => [q.prepSeconds, q.speakSeconds, q.hasScratchpad])).toEqual([
-      [20, 30, false],
-      [30, 40, true],
-      [30, 50, true],
-      [40, 60, true],
-      [50, 70, true],
-      [70, 80, true],
-    ]);
-    for (const q of topik.questions) {
-      expect(q.turnControlMode).toBe('locked_timer');
+    // Study Paths: 15 unique target keys per language, spanning scenarios, catalog situations, and both exams
+    for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
+      const sp = studyPathPacks.get(lang)!;
+      expect(sp.lessons).toHaveLength(15);
+      const targetKeys = new Set<string>();
+      let situationRefs = 0;
+      let examRefs = 0;
+      for (const lesson of sp.lessons) {
+        expect(lesson.track).not.toBe('byo');
+        const key = lesson.scenarioId
+          ? `scenario:${lesson.scenarioId}`
+          : lesson.situationId
+            ? `situation:${lesson.situationId}`
+            : `exam:${lesson.examId}`;
+        expect(targetKeys.has(key)).toBe(false);
+        targetKeys.add(key);
+        if (lesson.situationId) {
+          situationRefs += 1;
+        }
+        if (lesson.examId) {
+          examRefs += 1;
+        }
+      }
+      expect(targetKeys.size).toBe(15);
+      expect(situationRefs).toBeGreaterThanOrEqual(5);
+      expect(examRefs).toBeGreaterThanOrEqual(2);
     }
-    expect(topik.questions[1].imageAssetPath).toBe('/packs/images/toeic-q3.webp');
-    expect(topik.questions[3].infoCard?.rows.length).toBe(4);
-
-    // 7. BJT Business Japanese Q1-Q4
-    const bjt = examPacks.get('bjt-01')!;
-    expect(bjt.questions).toHaveLength(4);
-    expect(bjt.questions.map((q) => [q.prepSeconds, q.speakSeconds, q.hasScratchpad])).toEqual([
-      [15, 30, false],
-      [30, 45, true],
-      [45, 60, true],
-      [45, 90, true],
-    ]);
-    for (const q of bjt.questions) {
-      expect(q.turnControlMode).toBe('locked_timer');
-    }
-    expect(bjt.questions[1].infoCard?.rows.length).toBe(3);
   });
 
   it('enforces .m4a ftyp+mp4a headers, .webp <= 720px, and rejects JA ruby blind spots & Ogg files', () => {
@@ -360,5 +480,58 @@ describe('M2 public/packs content & asset budgets', () => {
         studyPathsByPath: brokenStudyPaths,
       }),
     ).toThrow(/unknown scenarioId/);
+
+    // Rejects broken StudyPath situationId reference
+    const brokenSituationPaths = new Map(inputs.studyPathsByPath);
+    brokenSituationPaths.set('/packs/study-paths/en.json', {
+      ...enPathRaw,
+      lessons: enPathRaw.lessons.map((lesson, idx) =>
+        idx === 0
+          ? { ...lesson, scenarioId: undefined, situationId: 'en-a0-999', examId: undefined }
+          : lesson,
+      ),
+    });
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        studyPathsByPath: brokenSituationPaths,
+      }),
+    ).toThrow(/unknown situationId/);
+
+    // Rejects duplicate target across StudyPath lessons
+    const dupStudyPaths = new Map(inputs.studyPathsByPath);
+    const firstLesson = enPathRaw.lessons[0]!;
+    dupStudyPaths.set('/packs/study-paths/en.json', {
+      ...enPathRaw,
+      lessons: enPathRaw.lessons.map((lesson, idx) =>
+        idx === 1
+          ? {
+              ...lesson,
+              track: firstLesson.track,
+              targetBand: firstLesson.targetBand,
+              scenarioId: firstLesson.scenarioId,
+              situationId: firstLesson.situationId,
+              examId: firstLesson.examId,
+            }
+          : lesson,
+      ),
+    });
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        studyPathsByPath: dupStudyPaths,
+      }),
+    ).toThrow(/duplicates target/);
+
+    // Rejects unindexed catalog file in public/packs/catalog/
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        diskFiles: [
+          ...inputs.diskFiles,
+          { assetPath: '/packs/catalog/orphan-catalog.json', size: 120 },
+        ],
+      }),
+    ).toThrow(/Unindexed catalog pack file/);
   });
 });

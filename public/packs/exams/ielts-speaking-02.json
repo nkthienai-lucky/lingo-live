@@ -1,0 +1,94 @@
+{
+  "id": "ielts-speaking-02",
+  "examType": "ielts_speaking",
+  "language": "en",
+  "titleVi": "Đề thi thử IELTS Speaking 02 (Parts 1–3 chuẩn Cambridge)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Let's talk about music and relaxation. What kind of music do you usually listen to when you want to unwind?"
+    },
+    {
+      "qNum": 2,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Have your musical tastes changed since you were a teenager, and why?"
+    },
+    {
+      "qNum": 3,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Now let's talk about weekend habits. Do you prefer planning your weekend in advance or deciding things spontaneously?"
+    },
+    {
+      "qNum": 4,
+      "partId": "part1",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 45,
+      "hasScratchpad": false,
+      "promptText": "Is there an outdoor activity you would like to try more often if you had extra free time?"
+    },
+    {
+      "qNum": 5,
+      "partId": "part2",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 60,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "Describe an unexpected problem you successfully solved during a trip, project, or workday.",
+      "cueCardBullets": [
+        "Where you were and what you were trying to accomplish",
+        "What went wrong unexpectedly",
+        "What steps you took to resolve the situation",
+        "And explain what you learned from handling that challenge"
+      ]
+    },
+    {
+      "qNum": 6,
+      "partId": "part3",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 60,
+      "hasScratchpad": false,
+      "promptText": "Let's discuss problem-solving at work and in daily life. Why do some people remain calm during sudden setbacks while others feel overwhelmed?"
+    },
+    {
+      "qNum": 7,
+      "partId": "part3",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 60,
+      "hasScratchpad": false,
+      "promptText": "Do you think relying too heavily on digital tools reduces people's ability to handle emergencies on their own?"
+    },
+    {
+      "qNum": 8,
+      "partId": "part3",
+      "turnControlMode": "flexible_ptt",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 60,
+      "hasScratchpad": false,
+      "promptText": "How can schools or employers encourage creative problem-solving instead of memorization?"
+    }
+  ]
+}

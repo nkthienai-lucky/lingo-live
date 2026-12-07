@@ -1,0 +1,58 @@
+{
+  "id": "hskk-adv-02",
+  "examType": "hskk_adv",
+  "language": "zh",
+  "titleVi": "Đề thi thử HSKK Cao cấp 02 (Nhắc lại đoạn văn, Đọc to & Nghị luận)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "repeat_passage",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 35,
+      "hasScratchpad": false,
+      "promptText": "在跨文化交流中，理解对方的表达习惯往往比单纯背诵词句更加重要。"
+    },
+    {
+      "qNum": 2,
+      "partId": "repeat_passage",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 35,
+      "hasScratchpad": false,
+      "promptText": "越来越多企业开始重视员工的心理健康与工作生活平衡，通过弹性考勤和运动补贴来提升团队长期的创造力与凝聚力。"
+    },
+    {
+      "qNum": 3,
+      "partId": "read_aloud",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "随着城市社区图书馆的不断升级，居民在家门口就能享受到安静的阅读空间和丰富的数字资源。周末时，不少家长会带着孩子参加亲子阅读活动，而年轻上班族则把这里当作高效学习与充电的新场所。这种贴近生活的公共文化服务，正悄然改变着人们的周末习惯。"
+    },
+    {
+      "qNum": 4,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "在快速变化的行业里，频繁跳槽积累不同经验好，还是在一家公司深耕发展更好？请分析各自利弊并表达你的看法。"
+    },
+    {
+      "qNum": 5,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "短视频和即时信息让人们获取知识更快，但也带来了注意力分散的问题。对此你有什么看法和应对建议？"
+    }
+  ]
+}

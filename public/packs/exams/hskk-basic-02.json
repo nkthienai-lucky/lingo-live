@@ -1,0 +1,68 @@
+{
+  "id": "hskk-basic-02",
+  "examType": "hskk_basic",
+  "language": "zh",
+  "titleVi": "Đề thi thử HSKK Sơ cấp 02 (Nghe nhắc lại, Trả lời nhanh & Câu mở)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "请问，最近的地铁站怎么走？"
+    },
+    {
+      "qNum": 2,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "今天下午三点我有一个重要的汉语课。"
+    },
+    {
+      "qNum": 3,
+      "partId": "quick_answer",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "你平时怎么去上班或者去学校？"
+    },
+    {
+      "qNum": 4,
+      "partId": "quick_answer",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "你喜欢什么样的天气？为什么？"
+    },
+    {
+      "qNum": 5,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 90,
+      "hasScratchpad": true,
+      "promptText": "请说一说你最喜欢的一家餐厅或者咖啡店，你常去那里做什么？"
+    },
+    {
+      "qNum": 6,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 90,
+      "hasScratchpad": true,
+      "promptText": "学习汉语的时候，你觉得哪一部分最有趣？"
+    }
+  ]
+}

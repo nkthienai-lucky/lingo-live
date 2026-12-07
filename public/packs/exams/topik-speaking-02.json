@@ -1,0 +1,95 @@
+{
+  "id": "topik-speaking-02",
+  "examType": "topik_speaking",
+  "language": "ko",
+  "titleVi": "Đề thi thử TOPIK Speaking 02 (Q1–Q6 chuẩn NIIED)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "q1_answer",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 20,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "한국어나 외국어를 공부할 때 주로 어떤 방법을 사용하십니까? 가장 도움이 된 방법을 말씀해 주십시오."
+    },
+    {
+      "qNum": 2,
+      "partId": "q2_picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 40,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/toeic-q4.webp",
+      "promptText": "그림 속 장소의 분위기와 사람들의 모습을 자세히 묘사하고, 두 사람이 나누고 있을 대화를 만들어 말씀해 주십시오."
+    },
+    {
+      "qNum": 3,
+      "partId": "q3_situation",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 50,
+      "hasScratchpad": true,
+      "promptText": "새로 이사를 온 직장 동료가 동네 생활 정보와 맛집을 물어보고 있습니다. 동료에게 정중하고 친절하게 동네를 소개하는 말을 해 보십시오."
+    },
+    {
+      "qNum": 4,
+      "partId": "q4_data",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 40,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "다음 조사 결과를 참고하여 소비자들이 온라인 쇼핑과 오프라인 매장을 선택하는 기준과 특징을 정리해 주십시오.",
+      "infoCard": {
+        "title": "2030 세대 의류 및 생활용품 구매 경로 조사",
+        "subtitle": "대상: 성인 남녀 600명 (주 구매 경로 기준)",
+        "rows": [
+          {
+            "time": "52%",
+            "label": "모바일 쇼핑몰",
+            "note": "가격 비교 편리, 새벽 및 당일 배송 선호"
+          },
+          {
+            "time": "24%",
+            "label": "대형 복합 쇼핑몰",
+            "note": "직접 착용 후 구매, 주말 여가 활동 연계"
+          },
+          {
+            "time": "16%",
+            "label": "동네 전문 매장",
+            "note": "즉시 수령 가능, 직원 상담 서비스 만족"
+          },
+          {
+            "time": "8%",
+            "label": "중고 거래 플랫폼",
+            "note": "알뜰 소비 및 친환경 가치 중시"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 5,
+      "partId": "q5_opinion_1",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 50,
+      "speakSeconds": 70,
+      "hasScratchpad": true,
+      "promptText": "요즘 카페나 식당에서 1인석과 조용한 공간이 빠르게 늘어나고 있습니다. 이러한 사회 변화가 나타난 이유와 긍정적인 점·우려되는 점을 말씀해 주십시오."
+    },
+    {
+      "qNum": 6,
+      "partId": "q6_opinion_2",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 70,
+      "speakSeconds": 80,
+      "hasScratchpad": true,
+      "promptText": "성공적인 진로 설계를 위해서는 한 분야의 깊은 전문성이 더 중요합니까, 아니면 여러 분야를 아우르는 융합 역량이 더 중요합니까? 구체적인 근거를 들어 논리적으로 설명해 주십시오."
+    }
+  ]
+}

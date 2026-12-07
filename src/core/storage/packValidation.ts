@@ -8,17 +8,47 @@ import {
   getAllowedBandsForTrack,
 } from '../languages/LanguageRegistry';
 import {
+  CatalogPackSchema,
   ExamPackSchema,
   PackManifestSchema,
   ScenarioPackSchema,
   StudyPathPackSchema,
 } from './schemas';
-import type { ExamPack, LanguageProfile, PackManifest, ScenarioPack, StudyPathPack } from './types';
+import type {
+  CatalogSituation,
+  CefrLevel,
+  ExamPack,
+  LanguageProfile,
+  PackManifest,
+  ScenarioPack,
+  SpeakingDomainId,
+  StudyPathPack,
+} from './types';
 
 export const EXPECTED_SCENARIO_PACK_COUNT = 12;
-export const EXPECTED_EXAM_PACK_COUNT = 7;
+export const EXPECTED_EXAM_PACK_COUNT = 14;
 export const EXPECTED_STUDY_PATH_PACK_COUNT = 4;
+export const EXPECTED_CATALOG_PACK_COUNT = 4;
+export const EXPECTED_CATALOG_ITEMS_PER_LEVEL = 100;
+export const EXPECTED_CATALOG_ITEMS_PER_LANG = 600;
+export const MAX_CATALOG_BYTES = 358_400; // < 350 KiB
 export const MIN_STUDY_PATH_LESSONS = 15;
+
+export const REQUIRED_CEFR_LEVELS: readonly CefrLevel[] = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
+export const REQUIRED_SPEAKING_DOMAINS: readonly SpeakingDomainId[] = [
+  'daily_life',
+  'food_shopping',
+  'travel_transport',
+  'health_emergency',
+  'social_friends',
+  'study_campus',
+  'workplace_meetings',
+  'job_interview',
+  'business_negotiation',
+  'tech_projects',
+  'culture_media',
+  'society_debate',
+];
 
 const BUILTIN_PROFILES_BY_LANG: Record<string, LanguageProfile> = {
   en: BUILTIN_EN_PROFILE,
@@ -60,6 +90,7 @@ export interface PackCollectionValidationInput {
   scenariosByPath: ReadonlyMap<string, unknown>;
   examsByPath: ReadonlyMap<string, unknown>;
   studyPathsByPath?: ReadonlyMap<string, unknown>;
+  catalogsByPath?: ReadonlyMap<string, unknown>;
   diskFiles: ReadonlyArray<PackDiskFileInput>;
 }
 
@@ -69,9 +100,11 @@ export interface PackValidationSummary {
   scenarioPacks: Map<string, ScenarioPack[]>;
   examPacks: Map<string, ExamPack>;
   studyPathPacks: Map<string, StudyPathPack>;
+  catalogPacks: Map<string, CatalogSituation[]>;
   scenarioCount: number;
   examQuestionCount: number;
   studyPathLessonCount: number;
+  catalogSituationCount: number;
   referencedImagesCount: number;
   totalImageBytes: number;
   referencedAudioCount: number;
@@ -104,6 +137,171 @@ function bytesContainAscii(bytes: Uint8Array, needle: string): boolean {
 
 function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function normalizeCatalogTitleVi(title: string): string {
+  return title.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+}
+
+function validateJaCatalogStringIfRuby(text: string, contextLabel: string): void {
+  if (text.includes('{') || text.includes('}')) {
+    assertValidJaRubyText(text, contextLabel);
+  } else if (BRACKET_RUBY_TYPO_RE.test(text)) {
+    throw new Error(`Bracketed [kanji|kana] typo in ${contextLabel} (use {kanji|kana}): "${text}"`);
+  }
+}
+
+/** Validates a single language catalog pack (`600` items, `100` per CEFR level, `12` domains, `< 350 KiB`). */
+function validateCatalogEntries(
+  manifest: PackManifest,
+  catalogsByPath: ReadonlyMap<string, unknown> | undefined,
+  diskFileByPath: ReadonlyMap<string, PackDiskFileInput>,
+): {
+  catalogPacks: Map<string, CatalogSituation[]>;
+  catalogById: Map<string, CatalogSituation>;
+  seenCatalogFiles: Set<string>;
+  catalogSituationCount: number;
+} {
+  const entries = manifest.catalogs ?? [];
+  if (entries.length < EXPECTED_CATALOG_PACK_COUNT) {
+    throw new Error(
+      `Manifest catalogs length must be >= ${EXPECTED_CATALOG_PACK_COUNT}, got ${entries.length}`,
+    );
+  }
+
+  const seenCatalogPackIds = new Set<string>();
+  const seenCatalogFiles = new Set<string>();
+  const coveredCatalogLangs = new Set<string>();
+  const catalogById = new Map<string, CatalogSituation>();
+  const catalogPacks = new Map<string, CatalogSituation[]>();
+  let catalogSituationCount = 0;
+
+  for (const entry of entries) {
+    if (seenCatalogPackIds.has(entry.id)) {
+      throw new Error(`Duplicate manifest catalog entry id: ${entry.id}`);
+    }
+    seenCatalogPackIds.add(entry.id);
+    if (seenCatalogFiles.has(entry.path)) {
+      throw new Error(`Duplicate manifest catalog path: ${entry.path}`);
+    }
+    seenCatalogFiles.add(entry.path);
+    coveredCatalogLangs.add(entry.language);
+
+    const diskFile = diskFileByPath.get(entry.path);
+    if (!diskFile) {
+      throw new Error(`Missing catalog file on disk: ${entry.path}`);
+    }
+    if (diskFile.size <= 0 || diskFile.size >= MAX_CATALOG_BYTES) {
+      throw new Error(
+        `Catalog file size ${diskFile.size} B exceeds < ${MAX_CATALOG_BYTES} B (< 350 KiB) limit: ${entry.path}`,
+      );
+    }
+
+    const raw = catalogsByPath?.get(entry.path);
+    if (raw === undefined) {
+      throw new Error(`Missing catalog JSON file: ${entry.path}`);
+    }
+    const items = CatalogPackSchema.parse(raw);
+
+    if (items.length !== entry.count || items.length !== EXPECTED_CATALOG_ITEMS_PER_LANG) {
+      throw new Error(
+        `Catalog ${entry.id} count mismatch: manifest=${entry.count}, actual=${items.length}, expected=${EXPECTED_CATALOG_ITEMS_PER_LANG}`,
+      );
+    }
+
+    const numsByLevel = new Map<CefrLevel, Set<number>>();
+    const titlesByLevel = new Map<CefrLevel, Set<string>>();
+    const coveredDomains = new Set<SpeakingDomainId>();
+
+    for (const situation of items) {
+      if (situation.language !== entry.language) {
+        throw new Error(
+          `Catalog situation ${situation.id} language "${situation.language}" mismatches manifest "${entry.language}"`,
+        );
+      }
+      if (catalogById.has(situation.id)) {
+        throw new Error(`Duplicate catalog situation id: ${situation.id}`);
+      }
+      catalogById.set(situation.id, situation);
+
+      if (situation.num < 1 || situation.num > EXPECTED_CATALOG_ITEMS_PER_LEVEL) {
+        throw new Error(
+          `Catalog situation ${situation.id} num ${situation.num} out of range 1..${EXPECTED_CATALOG_ITEMS_PER_LEVEL}`,
+        );
+      }
+
+      let levelNums = numsByLevel.get(situation.level);
+      if (!levelNums) {
+        levelNums = new Set<number>();
+        numsByLevel.set(situation.level, levelNums);
+      }
+      if (levelNums.has(situation.num)) {
+        throw new Error(
+          `Duplicate catalog num ${situation.num} in (${situation.language}, ${situation.level})`,
+        );
+      }
+      levelNums.add(situation.num);
+
+      let levelTitles = titlesByLevel.get(situation.level);
+      if (!levelTitles) {
+        levelTitles = new Set<string>();
+        titlesByLevel.set(situation.level, levelTitles);
+      }
+      const normTitle = normalizeCatalogTitleVi(situation.titleVi);
+      if (!normTitle || levelTitles.has(normTitle)) {
+        throw new Error(
+          `Duplicate catalog titleVi "${situation.titleVi}" in (${situation.language}, ${situation.level})`,
+        );
+      }
+      levelTitles.add(normTitle);
+
+      coveredDomains.add(situation.domain);
+
+      if (entry.language === 'ja') {
+        validateJaCatalogStringIfRuby(situation.titleVi, `${situation.id}.titleVi`);
+        validateJaCatalogStringIfRuby(situation.userRole, `${situation.id}.userRole`);
+        validateJaCatalogStringIfRuby(situation.goalVi, `${situation.id}.goalVi`);
+        for (const [idx, twist] of situation.twists.entries()) {
+          validateJaCatalogStringIfRuby(twist, `${situation.id}.twists[${idx}]`);
+        }
+        for (const [idx, sentence] of situation.starterSentences.entries()) {
+          validateJaCatalogStringIfRuby(sentence, `${situation.id}.starterSentences[${idx}]`);
+        }
+      }
+
+      catalogSituationCount += 1;
+    }
+
+    for (const level of REQUIRED_CEFR_LEVELS) {
+      const countForLevel = numsByLevel.get(level)?.size ?? 0;
+      if (countForLevel !== EXPECTED_CATALOG_ITEMS_PER_LEVEL) {
+        throw new Error(
+          `Catalog ${entry.id} level ${level} has ${countForLevel} items, expected ${EXPECTED_CATALOG_ITEMS_PER_LEVEL}`,
+        );
+      }
+    }
+
+    for (const domain of REQUIRED_SPEAKING_DOMAINS) {
+      if (!coveredDomains.has(domain)) {
+        throw new Error(`Catalog ${entry.id} missing required SpeakingDomainId: ${domain}`);
+      }
+    }
+
+    catalogPacks.set(entry.language, items);
+  }
+
+  for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
+    if (!coveredCatalogLangs.has(lang)) {
+      throw new Error(`Manifest missing required catalog language: ${lang}`);
+    }
+  }
+
+  return {
+    catalogPacks,
+    catalogById,
+    seenCatalogFiles,
+    catalogSituationCount,
+  };
 }
 
 /** Parses RIFF/WEBP container dimensions (`VP8X`, `VP8L`, or `VP8 `). */
@@ -318,7 +516,7 @@ export function validatePackCollection(
 
   const seenManifestScenarioIds = new Set<string>();
   const seenScenarioFiles = new Set<string>();
-  const seenScenarioIds = new Set<string>();
+  const scenarioById = new Map<string, ScenarioPack>();
   const coveredLangTracks = new Set<string>();
   const scenarioPacks = new Map<string, ScenarioPack[]>();
   let scenarioCount = 0;
@@ -352,10 +550,10 @@ export function validatePackCollection(
           `Scenario ${scenario.id} metadata (${scenario.language}/${scenario.track}) mismatches manifest (${entry.language}/${entry.track})`,
         );
       }
-      if (seenScenarioIds.has(scenario.id)) {
+      if (scenarioById.has(scenario.id)) {
         throw new Error(`Duplicate scenario id: ${scenario.id}`);
       }
-      seenScenarioIds.add(scenario.id);
+      scenarioById.set(scenario.id, scenario);
       validateScenarioDensity(scenario, entry.path);
       if (scenario.language === 'ja') {
         validateJaScenarioStrings(scenario);
@@ -452,6 +650,9 @@ export function validatePackCollection(
     }
   }
 
+  const { catalogPacks, catalogById, seenCatalogFiles, catalogSituationCount } =
+    validateCatalogEntries(manifest, input.catalogsByPath, diskFileByPath);
+
   const studyPathPacks = new Map<string, StudyPathPack>();
   const seenStudyPathFiles = new Set<string>();
   let studyPathLessonCount = 0;
@@ -497,6 +698,7 @@ export function validatePackCollection(
       }
 
       const sortedOrders = pack.lessons.map((l) => l.order).sort((a, b) => a - b);
+      const seenTargetKeysInPath = new Set<string>();
       for (let i = 0; i < pack.lessons.length; i += 1) {
         const lesson = pack.lessons[i]!;
         if (sortedOrders[i] !== i + 1) {
@@ -506,16 +708,81 @@ export function validatePackCollection(
           throw new Error(`Duplicate StudyPath lesson id: ${lesson.id}`);
         }
         seenLessonIds.add(lesson.id);
-        if (lesson.scenarioId && !seenScenarioIds.has(lesson.scenarioId)) {
+
+        if (lesson.track === 'byo') {
           throw new Error(
-            `StudyPath ${pack.id} lesson ${lesson.id} references unknown scenarioId "${lesson.scenarioId}"`,
+            `StudyPath ${pack.id} lesson ${lesson.id} cannot use track "byo" (must be beginner/everyday/workplace/exam)`,
           );
         }
-        if (lesson.examId && !seenExamIds.has(lesson.examId)) {
+
+        if (lesson.scenarioId) {
+          const scenario = scenarioById.get(lesson.scenarioId);
+          if (!scenario) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} references unknown scenarioId "${lesson.scenarioId}"`,
+            );
+          }
+          if (scenario.language !== pack.language) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} scenarioId "${lesson.scenarioId}" language mismatch`,
+            );
+          }
+        }
+        if (lesson.situationId) {
+          const situation = catalogById.get(lesson.situationId);
+          if (!situation) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} references unknown situationId "${lesson.situationId}"`,
+            );
+          }
+          if (situation.language !== pack.language) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} situationId "${lesson.situationId}" language mismatch`,
+            );
+          }
+        }
+        if (lesson.examId) {
+          const exam = examPacks.get(lesson.examId);
+          if (!exam) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} references unknown examId "${lesson.examId}"`,
+            );
+          }
+          if (exam.language !== pack.language) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} examId "${lesson.examId}" language mismatch`,
+            );
+          }
+          if (lesson.track !== 'exam') {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} with examId must use track "exam"`,
+            );
+          }
+        } else if (lesson.track === 'exam') {
           throw new Error(
-            `StudyPath ${pack.id} lesson ${lesson.id} references unknown examId "${lesson.examId}"`,
+            `StudyPath ${pack.id} lesson ${lesson.id} with track "exam" must reference examId`,
           );
         }
+
+        const refCount =
+          (lesson.scenarioId ? 1 : 0) + (lesson.situationId ? 1 : 0) + (lesson.examId ? 1 : 0);
+        if (refCount !== 1) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} must reference exactly one of scenarioId, situationId, or examId`,
+          );
+        }
+        const targetKey = lesson.scenarioId
+          ? `scenario:${lesson.scenarioId}`
+          : lesson.situationId
+            ? `situation:${lesson.situationId}`
+            : `exam:${lesson.examId}`;
+        if (seenTargetKeysInPath.has(targetKey)) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} duplicates target "${targetKey}"`,
+          );
+        }
+        seenTargetKeysInPath.add(targetKey);
+
         const profile = BUILTIN_PROFILES_BY_LANG[pack.language];
         if (profile) {
           const examType = lesson.examId ? examPacks.get(lesson.examId)?.examType : undefined;
@@ -562,6 +829,11 @@ export function validatePackCollection(
         throw new Error(`Unindexed study-path file: ${file.assetPath}`);
       }
     }
+    if (file.assetPath.startsWith('/packs/catalog/') && lower.endsWith('.json')) {
+      if (!seenCatalogFiles.has(file.assetPath)) {
+        throw new Error(`Unindexed catalog pack file: ${file.assetPath}`);
+      }
+    }
     if (file.assetPath.startsWith('/packs/images/') && !lower.endsWith('.webp')) {
       throw new Error(`Unsupported non-webp file in public/packs/images/: ${file.assetPath}`);
     }
@@ -601,9 +873,11 @@ export function validatePackCollection(
     scenarioPacks,
     examPacks,
     studyPathPacks,
+    catalogPacks,
     scenarioCount,
     examQuestionCount,
     studyPathLessonCount,
+    catalogSituationCount,
     referencedImagesCount: referencedImages.size,
     totalImageBytes,
     referencedAudioCount: referencedAudio.size,

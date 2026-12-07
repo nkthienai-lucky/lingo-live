@@ -1,0 +1,70 @@
+{
+  "id": "hskk-inter-02",
+  "examType": "hskk_inter",
+  "language": "zh",
+  "titleVi": "Đề thi thử HSKK Trung cấp 02 (Nhắc lại, Mô tả tranh & Trình bày)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "养成每天早睡早起的好习惯，对身体健康很有帮助。"
+    },
+    {
+      "qNum": 2,
+      "partId": "repeat",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 0,
+      "speakSeconds": 10,
+      "hasScratchpad": false,
+      "promptText": "这次出差虽然只有三天，但是我们跟客户谈成了新的合作。"
+    },
+    {
+      "qNum": 3,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/toeic-q4.webp",
+      "promptText": "请结合第一张图片内容，用汉语描述画面里的地点、物品摆放和人物活动。"
+    },
+    {
+      "qNum": 4,
+      "partId": "picture",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "imageAssetPath": "/packs/images/hskk-picture-01.webp",
+      "promptText": "请结合第二张图片内容，说说图中的人可能刚发生了什么事，接下来会怎么做。"
+    },
+    {
+      "qNum": 5,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "有人喜欢独自旅游，也有人喜欢和朋友或家人一起旅游。你更喜欢哪一种？请说明原因。"
+    },
+    {
+      "qNum": 6,
+      "partId": "open_question",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 120,
+      "hasScratchpad": true,
+      "promptText": "如果让你学习一项新的工作技能，你会选择什么？打算怎么坚持下去？"
+    }
+  ]
+}

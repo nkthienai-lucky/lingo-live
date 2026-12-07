@@ -1,0 +1,69 @@
+{
+  "id": "bjt-02",
+  "examType": "bjt",
+  "language": "ja",
+  "titleVi": "Đề thi thử BJT Business Japanese 02 (4 tác vụ công sở chuẩn Keigo)",
+  "questions": [
+    {
+      "qNum": 1,
+      "partId": "greeting_response",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 15,
+      "speakSeconds": 30,
+      "hasScratchpad": false,
+      "promptText": "{取引先|とりひきさき}の{高橋部長|たかはしぶちょう}から{電話|でんわ}がかかってきました。{担当|たんとう}の{山本|やまもと}が{外出中|がいしゅつちゅう}で15{時|じ}ごろ{戻|もど}る{予定|よてい}のため、{丁寧|ていねい}にお{伝|つた}えし{折|お}り{返|かえ}しのご{連絡|れんらく}をご{案内|あんない}してください。"
+    },
+    {
+      "qNum": 2,
+      "partId": "schedule_info",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 30,
+      "speakSeconds": 45,
+      "hasScratchpad": true,
+      "promptText": "{下記|かき}の{社内|しゃない}{研修|けんしゅう}スケジュールを{確認|かくにん}し、{新入社員|しんにゅうしゃいん}に{午前|ごぜん}と{午後|ごご}の{集合|しゅうごう}{場所|ばしょ}と{持|も}ち{物|もの}を{敬語|けいご}でわかりやすく{案内|あんない}してください。",
+      "infoCard": {
+        "title": "{秋季|しゅうき}セキュリティ・{業務|ぎょうむ}{研修|けんしゅう}",
+        "subtitle": "11{月|がつ}12{日|にち}・{大阪支社|おおさかししゃ} 3{階|かい}",
+        "rows": [
+          {
+            "time": "09:30 – 10:30",
+            "label": "{情報|じょうほう}{管理|かんり}ルール{講座|こうざ}",
+            "note": "{第|だい}1{研修室|けんしゅうしつ}・{社員証|しゃいんしょう}{必携|ひっけい}"
+          },
+          {
+            "time": "10:45 – 12:00",
+            "label": "{顧客|こきゃく}{対応|たいおう}ロールプレイ",
+            "note": "{第|だい}3{会議室|かいぎしつ}・{筆記用具|ひっきようぐ}"
+          },
+          {
+            "time": "13:30 – 15:00",
+            "label": "{社内|しゃない}システム{演習|えんしゅう}",
+            "note": "PCルーム・{社用|しゃよう}ノートPC{持参|じさん}"
+          }
+        ]
+      }
+    },
+    {
+      "qNum": 3,
+      "partId": "apology_proposal",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 60,
+      "hasScratchpad": true,
+      "promptText": "{先方|せんぽう}へ{送付|そうふ}した{見積書|みつもりしょ}の{数量|すうりょう}に{誤|あやま}りがあり、{請求金額|せいきゅうきんがく}を{修正|しゅうせい}する{必要|ひつよう}が{生|しょう}じました。{取引先|とりひきさき}への{誠実|せいじつ}なお{詫|わ}びと、{本日|ほんじつ}{中|じゅう}の{再送|さいそう}および{確認|かくにん}{手順|てじゅん}を{敬語|けいご}で{説明|せつめい}してください。"
+    },
+    {
+      "qNum": 4,
+      "partId": "business_opinion",
+      "turnControlMode": "locked_timer",
+      "promptSource": "ai_live",
+      "prepSeconds": 45,
+      "speakSeconds": 90,
+      "hasScratchpad": true,
+      "promptText": "{営業部門|えいぎょうぶもん}で{定例|ていれい}{商談|しょうだん}を「オンライン{中心|ちゅうしん}」にするか「{対面|たいめん}{訪問|ほうもん}{中心|ちゅうしん}」にするか{検討|けんとう}しています。{信頼|しんらい}{構築|こうちく}とコストの{両面|りょうめん}から、どちらが{望|のぞ}ましいか{結論|けつろん}と{理由|りゆう}を{論理的|ろんりてき}に{述|の}べてください。"
+    }
+  ]
+}
