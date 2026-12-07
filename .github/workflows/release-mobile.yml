@@ -48,7 +48,6 @@ jobs:
   android:
     name: Build Android (arm64-v8a APK < 12MB + AAB)
     needs: [store-compliance-check]
-    if: hashFiles('android/app/build.gradle') != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -130,7 +129,6 @@ jobs:
   ios:
     name: Build iOS (Simulator .app / Optional TestFlight)
     needs: [store-compliance-check]
-    if: hashFiles('ios/App/App.xcodeproj/project.pbxproj') != ''
     runs-on: macos-latest
     steps:
       - name: Checkout repository

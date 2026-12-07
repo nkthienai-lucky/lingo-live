@@ -18,9 +18,7 @@ permissions:
 jobs:
   desktop:
     name: Build Tauri (${{ matrix.os }})
-    if: >-
-      (github.event_name == 'workflow_dispatch' || vars.ENABLE_DESKTOP_RELEASE == 'true') &&
-      hashFiles('src-tauri/tauri.conf.json') != ''
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DESKTOP_RELEASE == 'true'
     strategy:
       fail-fast: false
       matrix:
