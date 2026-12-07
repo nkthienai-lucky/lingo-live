@@ -11,6 +11,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { findMistakeByExtractedPattern } from '../../core/scoring/MistakeBankManager';
 import type { LanguageCode, TurnRecord } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -150,9 +151,12 @@ export function DebriefScoreCard() {
   const pendingTurnClips = useSessionStore((s) => s.pendingTurnClips);
   const error = useSessionStore((s) => s.error);
   const retryAudioEvaluation = useSessionStore((s) => s.retryAudioEvaluation);
+  const startSession = useSessionStore((s) => s.startSession);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const phrasebook = useAppStore((s) => s.phrasebook);
+  const mistakes = useAppStore((s) => s.mistakes);
   const pinPhrase = useAppStore((s) => s.pinPhrase);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
 
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
@@ -233,6 +237,33 @@ export function DebriefScoreCard() {
     (evaluationNotice === null &&
       session.evaluationMode === 'text_fallback' &&
       session.turns.some((turn) => turn.hasAudioClip));
+
+  const launchRetryDrill = (sentences: string[], mistakeIds: string[]) => {
+    const cleanSentences = Array.from(new Set(sentences.map((s) => s.trim()).filter(Boolean)));
+    if (cleanSentences.length === 0) {
+      return;
+    }
+    void startSession({
+      language: session.language,
+      track: session.track,
+      targetBand: session.targetBand,
+      mode: 'pronunciation',
+      targetSentences: cleanSentences,
+      ...(mistakeIds.length > 0 ? { targetMistakeIds: mistakeIds } : {}),
+      ...(session.situationId ? { situationId: session.situationId } : {}),
+    });
+    setActiveScreen('stage');
+  };
+
+  const pronunciationRows =
+    session.pronunciationMetrics?.sentences ??
+    evaluation?.pronunciationSentenceResults?.map((item) => ({
+      promptText: item.promptText,
+      attempts: item.attempts ?? 1,
+      passed: item.passed,
+      feedbackVi: item.feedbackVi,
+    })) ??
+    [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -545,6 +576,90 @@ export function DebriefScoreCard() {
           </div>
         )}
 
+        {session.reflexMetrics && (
+          <div
+            data-testid="debrief-reflex-summary"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-xs"
+          >
+            <span className="font-semibold text-[var(--text-primary)]">Phản xạ nhanh</span>
+            <span className="tabular-nums text-[var(--text-secondary)]">
+              Đúng nhịp: {session.reflexMetrics.onTimeTurns}/{session.reflexMetrics.totalTurns} · TB{' '}
+              {session.reflexMetrics.avgResponseLatencyMs} ms (giới hạn{' '}
+              {session.reflexMetrics.turnTimeLimitSec}s)
+            </span>
+          </div>
+        )}
+
+        {evaluation?.retellKeyPointsCovered && (
+          <div
+            data-testid="debrief-retell-keypoints"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                Ý chính Nghe &amp; Kể lại
+              </h3>
+              <span className="rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 tabular-nums text-xs font-bold text-[var(--state-success)]">
+                {evaluation.retellKeyPointsCovered.covered} /{' '}
+                {evaluation.retellKeyPointsCovered.total} ý chính
+              </span>
+            </div>
+            {evaluation.retellKeyPointsCovered.missedPointsVi.length > 0 && (
+              <ul className="flex flex-col gap-1 text-xs text-[var(--state-waiting)]">
+                {evaluation.retellKeyPointsCovered.missedPointsVi.map((missed, idx) => (
+                  <li key={idx}>• Chưa nêu đủ: {missed}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {pronunciationRows.length > 0 && (
+          <div
+            data-testid="debrief-pronunciation-summary"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                Kết quả từng câu Phát âm &amp; Nhịp
+              </h3>
+              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                {pronunciationRows.filter((r) => r.passed).length}/{pronunciationRows.length} câu
+                đạt
+              </span>
+            </div>
+            <ul className="flex flex-col gap-2">
+              {pronunciationRows.map((row, idx) => (
+                <li
+                  key={`${idx}-${row.promptText.slice(0, 16)}`}
+                  className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      lang={session.language}
+                      className="font-medium text-[var(--text-primary)]"
+                    >
+                      {isRubyAst ? <RubyText text={row.promptText} /> : row.promptText}
+                    </span>
+                    <span
+                      className={`rounded px-2 py-0.5 font-semibold ${
+                        row.passed
+                          ? 'bg-[var(--bg-elevated)] text-[var(--state-success)]'
+                          : 'bg-[var(--bg-elevated)] text-[var(--state-waiting)]'
+                      }`}
+                    >
+                      {row.passed ? 'Đạt' : `Cần luyện (${row.attempts} lượt)`}
+                    </span>
+                  </div>
+                  {row.feedbackVi && (
+                    <p className="text-[var(--text-secondary)]">{row.feedbackVi}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {(evaluation?.diaryNaturalRewrite || evaluation?.diaryPlusOneRewrite) && (
           <div
             data-testid="debrief-diary-rewrites"
@@ -672,67 +787,94 @@ export function DebriefScoreCard() {
               </p>
             ) : (
               <ul className="flex flex-col gap-3">
-                {evaluation.upgradeLadder.map((item, idx) => (
-                  <li
-                    key={`${idx}-${item.userSaid.slice(0, 24)}`}
-                    className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
-                  >
-                    <div className="flex flex-col gap-1">
-                      <span className="text-xs font-medium text-[var(--text-secondary)]">
-                        {t('components.debriefScoreCard.userSaidLabel')}
-                      </span>
-                      <p lang={session.language} className="text-[var(--text-primary)]">
-                        {isRubyAst ? <RubyText text={item.userSaid} /> : item.userSaid}
-                      </p>
-                    </div>
-
-                    <div className="flex items-start gap-2">
-                      <ArrowRight
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-ai-speaking)]"
-                        aria-hidden="true"
-                      />
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
-                          {t('components.debriefScoreCard.naturalTargetLabel', {
-                            band: session.targetBand,
-                          })}
+                {evaluation.upgradeLadder.map((item, idx) => {
+                  const normalizedSaid = item.userSaid.trim().toLowerCase();
+                  const matchingMistake = mistakes.find(
+                    (m) =>
+                      m.deletedAt == null &&
+                      m.status === 'open' &&
+                      m.language === session.language &&
+                      m.userUtterance.trim().toLowerCase() === normalizedSaid,
+                  );
+                  return (
+                    <li
+                      key={`${idx}-${item.userSaid.slice(0, 24)}`}
+                      className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">
+                          {t('components.debriefScoreCard.userSaidLabel')}
                         </span>
                         <p lang={session.language} className="text-[var(--text-primary)]">
-                          {isRubyAst ? (
-                            <RubyText text={item.naturalTargetBand} />
-                          ) : (
-                            item.naturalTargetBand
-                          )}
+                          {isRubyAst ? <RubyText text={item.userSaid} /> : item.userSaid}
                         </p>
                       </div>
-                    </div>
 
-                    <div className="flex items-start gap-2">
-                      <ArrowRight
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-success)]"
-                        aria-hidden="true"
-                      />
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-medium text-[var(--state-success)]">
-                          {t('components.debriefScoreCard.plusOneBandLabel')}
-                        </span>
-                        <p
-                          lang={session.language}
-                          className="font-medium text-[var(--text-primary)]"
+                      <div className="flex items-start gap-2">
+                        <ArrowRight
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-ai-speaking)]"
+                          aria-hidden="true"
+                        />
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
+                            {t('components.debriefScoreCard.naturalTargetLabel', {
+                              band: session.targetBand,
+                            })}
+                          </span>
+                          <p lang={session.language} className="text-[var(--text-primary)]">
+                            {isRubyAst ? (
+                              <RubyText text={item.naturalTargetBand} />
+                            ) : (
+                              item.naturalTargetBand
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <ArrowRight
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-success)]"
+                          aria-hidden="true"
+                        />
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-xs font-medium text-[var(--state-success)]">
+                            {t('components.debriefScoreCard.plusOneBandLabel')}
+                          </span>
+                          <p
+                            lang={session.language}
+                            className="font-medium text-[var(--text-primary)]"
+                          >
+                            {isRubyAst ? <RubyText text={item.plusOneBand} /> : item.plusOneBand}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          <strong className="font-semibold text-[var(--text-primary)]">
+                            {t('components.debriefScoreCard.whyBetterLabel')}:{' '}
+                          </strong>
+                          {item.whyBetterVi}
+                        </p>
+
+                        <button
+                          type="button"
+                          data-testid={`retry-upgrade-${idx}`}
+                          onClick={() =>
+                            launchRetryDrill(
+                              [item.naturalTargetBand, item.plusOneBand],
+                              matchingMistake ? [matchingMistake.id] : [],
+                            )
+                          }
+                          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
                         >
-                          {isRubyAst ? <RubyText text={item.plusOneBand} /> : item.plusOneBand}
-                        </p>
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Luyện nói lại câu này</span>
+                        </button>
                       </div>
-                    </div>
-
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      <strong className="font-semibold text-[var(--text-primary)]">
-                        {t('components.debriefScoreCard.whyBetterLabel')}:{' '}
-                      </strong>
-                      {item.whyBetterVi}
-                    </p>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -754,45 +896,78 @@ export function DebriefScoreCard() {
                   {t('components.debriefScoreCard.extractedMistakesNote')}
                 </p>
                 <ul className="flex flex-col gap-2.5">
-                  {evaluation.extractedMistakes.map((mistake, idx) => (
-                    <li
-                      key={`${mistake.category}-${idx}`}
-                      className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-[var(--bg-canvas)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
-                          {getMistakeCategoryLabel(mistake.category)}
-                        </span>
-                        <span className="font-medium text-[var(--text-primary)]">
-                          {isRubyAst ? (
-                            <RubyText text={mistake.patternSummary} />
-                          ) : (
-                            mistake.patternSummary
-                          )}
-                        </span>
-                      </div>
-                      <p lang={session.language} className="text-xs text-[var(--text-secondary)]">
-                        <span className="text-[var(--state-recording)]">
-                          {isRubyAst ? (
-                            <RubyText text={mistake.userUtterance} />
-                          ) : (
-                            mistake.userUtterance
-                          )}
-                        </span>
-                        {' → '}
-                        <span className="text-[var(--state-success)]">
-                          {isRubyAst ? (
-                            <RubyText text={mistake.correctedUtterance} />
-                          ) : (
-                            mistake.correctedUtterance
-                          )}
-                        </span>
-                      </p>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {mistake.explanationVi}
-                      </p>
-                    </li>
-                  ))}
+                  {evaluation.extractedMistakes.map((mistake, idx) => {
+                    const matchedEntry = findMistakeByExtractedPattern(
+                      mistakes,
+                      session.language,
+                      mistake.category,
+                      mistake.patternSummary,
+                    );
+                    const resolvedCount = matchedEntry?.resolvedCount ?? 0;
+                    return (
+                      <li
+                        key={`${mistake.category}-${idx}`}
+                        className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-md bg-[var(--bg-canvas)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
+                              {getMistakeCategoryLabel(mistake.category)}
+                            </span>
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {isRubyAst ? (
+                                <RubyText text={mistake.patternSummary} />
+                              ) : (
+                                mistake.patternSummary
+                              )}
+                            </span>
+                          </div>
+                          <span
+                            data-testid={`debrief-mistake-progress-${idx}`}
+                            className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
+                          >
+                            Đã sửa {resolvedCount}/3 lần
+                          </span>
+                        </div>
+                        <p lang={session.language} className="text-xs text-[var(--text-secondary)]">
+                          <span className="text-[var(--state-recording)]">
+                            {isRubyAst ? (
+                              <RubyText text={mistake.userUtterance} />
+                            ) : (
+                              mistake.userUtterance
+                            )}
+                          </span>
+                          {' → '}
+                          <span className="text-[var(--state-success)]">
+                            {isRubyAst ? (
+                              <RubyText text={mistake.correctedUtterance} />
+                            ) : (
+                              mistake.correctedUtterance
+                            )}
+                          </span>
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            {mistake.explanationVi}
+                          </p>
+                          <button
+                            type="button"
+                            data-testid={`retry-mistake-${idx}`}
+                            onClick={() =>
+                              launchRetryDrill(
+                                [mistake.correctedUtterance],
+                                matchedEntry ? [matchedEntry.id] : [],
+                              )
+                            }
+                            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Luyện nói lại câu này</span>
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             )}

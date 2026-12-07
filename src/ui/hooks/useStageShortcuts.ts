@@ -179,7 +179,14 @@ export function useStageShortcuts({
       const lowerKey = event.key.toLowerCase();
       if (lowerKey === 'h') {
         const mode = useSessionStore.getState().activeMode;
-        if (mode !== 'interpret' && mode !== 'diary' && mode !== 'drill_432') {
+        if (
+          mode !== 'interpret' &&
+          mode !== 'diary' &&
+          mode !== 'drill_432' &&
+          mode !== 'reflex' &&
+          mode !== 'pronunciation' &&
+          mode !== 'retell'
+        ) {
           event.preventDefault();
           toggleHint();
         }
@@ -188,11 +195,24 @@ export function useStageShortcuts({
 
       if (lowerKey === 'r') {
         const state = useSessionStore.getState();
+        if (state.activeMode === 'pronunciation') {
+          event.preventDefault();
+          state.playPronunciationModel(undefined, 0.85);
+          return;
+        }
+        if (state.activeMode === 'retell') {
+          if (state.retellState?.phase === 'listen_story') {
+            event.preventDefault();
+            state.replayRetellStory(0.85);
+          }
+          return;
+        }
         if (
           state.activeMode !== 'exam_sim' &&
           state.activeMode !== 'interpret' &&
           state.activeMode !== 'diary' &&
-          state.activeMode !== 'drill_432'
+          state.activeMode !== 'drill_432' &&
+          state.activeMode !== 'reflex'
         ) {
           event.preventDefault();
           state.requestSlowRepeat();

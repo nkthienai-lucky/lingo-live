@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Flame, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, Flame, Play, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -240,20 +240,45 @@ export function MistakeBankPanel() {
                     </span>
                   </div>
 
-                  {!isConfirming && (
-                    <button
-                      type="button"
-                      disabled={deletingId !== null}
-                      onClick={() => {
-                        setDeleteError(null);
-                        setConfirmDeleteId(mistake.id);
-                      }}
-                      className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isResolved && (
+                      <button
+                        type="button"
+                        data-testid={`mistake-retry-drill-${mistake.id}`}
+                        onClick={() => {
+                          const targetSentences = [mistake.correctedUtterance]
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          void useSessionStore.getState().startSession({
+                            language: mistake.language,
+                            mode: 'pronunciation',
+                            targetMistakeIds: [mistake.id],
+                            ...(targetSentences.length > 0 ? { targetSentences } : {}),
+                          });
+                          setActiveScreen('stage');
+                        }}
+                        className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                      >
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Luyện nói sửa lỗi này</span>
+                      </button>
+                    )}
+
+                    {!isConfirming && (
+                      <button
+                        type="button"
+                        disabled={deletingId !== null}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setConfirmDeleteId(mistake.id);
+                        }}
+                        className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">

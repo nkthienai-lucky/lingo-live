@@ -6,7 +6,7 @@ import type {
   AudioInterruptionType,
   AudioRoute,
 } from '../../src/core/audio/AudioEngineAdapter';
-import { pcm16ToBase64 } from '../../src/core/audio/wavEncoder';
+import { encodePcm16kToWav, pcm16ToBase64, wavBytesToBlob } from '../../src/core/audio/wavEncoder';
 import { createAppError, LingoAppError } from '../../src/core/errors/AppError';
 import type { LiveWsLike, WebSocketFactory } from '../../src/core/gemini/LiveWsClient';
 import type { GeminiRestClient } from '../../src/core/gemini/RestClient';
@@ -713,6 +713,13 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     useSessionStore.getState().finishRetellSpeaking();
     expect(useSessionStore.getState().retellState?.phase).toBe('qa');
     expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    // Unpressed PTT in retell qa must ignore spurious interim_input_transcript
+    ws.emitServerJson({
+      serverContent: { interimInputTranscription: { text: 'accidental noise' } },
+    });
+    expect(useSessionStore.getState().interimUserText).toBe('');
+    expect(useSessionStore.getState().readySubState).not.toBe('UserSpeaking');
     expect(
       ws.sentPayloads.some(
         (p) =>
@@ -911,5 +918,72 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     expect(formatTrainingModeLabel('pronunciation')).toBe('Phát âm & Nhịp');
     expect(formatTrainingModeLabel('retell')).toBe('Nghe & Kể lại');
     expect(typeof shouldMicGateBeOpen).toBe('function');
+  });
+
+  it('hydrates partId sentence-<i> from targetPromptText when viewing past fallback pronunciation session', async () => {
+    const h = setupHarness();
+    const wavBytes = encodePcm16kToWav(new Int16Array(1600).fill(500), 16000);
+    const pastPronSession: SessionRecord = {
+      id: 'past-pron-1',
+      createdAt: 1000,
+      updatedAt: 2000,
+      endedAt: 2000,
+      deletedAt: null,
+      language: 'en',
+      track: 'everyday',
+      mode: 'pronunciation',
+      targetBand: 'B1',
+      modelUsed: 'gemini-4-live',
+      scenarioId: 'sc-1',
+      topicTitle: 'Pronunciation Retry',
+      activeSpeakingSec: 8,
+      totalWordCount: 12,
+      speedMetric: 90,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      evaluationMode: 'text_fallback',
+      pronunciationMetrics: {
+        sentences: [
+          { promptText: 'First sentence.', attempts: 1, passed: false },
+          { promptText: 'Second sentence.', attempts: 1, passed: false },
+        ],
+        passedCount: 0,
+        totalSentences: 2,
+      },
+      turns: [
+        {
+          id: 'turn-pron-2',
+          speaker: 'user',
+          text: 'Second sentence.',
+          targetPromptText: 'Second sentence.',
+          durationSec: 2,
+          hasAudioClip: true,
+          timestampMs: 1500,
+        },
+      ],
+    };
+
+    const blobRecord: TurnAudioBlob = {
+      id: 'past-pron-1:turn-pron-2',
+      sessionId: 'past-pron-1',
+      turnId: 'turn-pron-2',
+      mimeType: 'audio/wav',
+      sampleRate: 16000,
+      sizeBytes: wavBytes.byteLength,
+      durationSec: 2,
+      blob: wavBytesToBlob(wavBytes),
+      createdAt: 1500,
+    };
+
+    vi.mocked(h.localDb.getAudioBlob).mockImplementation(async (id: string) =>
+      id === 'past-pron-1:turn-pron-2' ? blobRecord : null,
+    );
+
+    await useSessionStore.getState().viewPastSession(pastPronSession);
+    const hydrated = useSessionStore.getState().pendingTurnClips;
+    expect(hydrated).toHaveLength(1);
+    expect(hydrated[0]?.turnId).toBe('turn-pron-2');
+    expect(hydrated[0]?.partId).toBe('sentence-1');
   });
 });

@@ -785,7 +785,9 @@ export function handleLiveWsEvent(
       if (
         (state.activeMode === 'pronunciation' &&
           state.pronunciationState?.phase !== 'user_speak') ||
-        (state.activeMode === 'retell' && state.retellState?.phase === 'listen_story')
+        (state.activeMode === 'retell' &&
+          (state.retellState?.phase === 'listen_story' ||
+            (state.retellState?.phase === 'qa' && !state.isPttPressed)))
       ) {
         return;
       }

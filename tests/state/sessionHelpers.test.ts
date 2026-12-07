@@ -3,11 +3,10 @@ import { ExamScorerRegistry } from '../../src/core/scoring/ExamScorer';
 import type { EvaluationResult } from '../../src/core/storage/types';
 import {
   applyExamScoring,
-  buildExamPromptText,
   buildFallbackDimensions,
   buildTextFallbackEvaluation,
-  formatExamTypeLabel,
-} from '../../src/state/sessionHelpers';
+} from '../../src/state/evaluationHelpers';
+import { buildExamPromptText, formatExamTypeLabel } from '../../src/state/sessionHelpers';
 
 describe('sessionHelpers M2 exam dimensions & scoring', () => {
   const registry = new ExamScorerRegistry();

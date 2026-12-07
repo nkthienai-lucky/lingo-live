@@ -16,7 +16,6 @@ import {
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
-import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
 import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
 import type {
@@ -314,6 +313,20 @@ async function hydratePendingTurnClipsFromBlobs(
       partByQNum.set(q.qNum, q.partId);
     }
   }
+  const sentenceIndexByPrompt = new Map<string, number>();
+  const normalizedSentenceIndexByPrompt = new Map<string, number>();
+  if (session.mode === 'pronunciation' && session.pronunciationMetrics?.sentences) {
+    session.pronunciationMetrics.sentences.forEach((sentence, idx) => {
+      const trimmed = sentence.promptText.trim();
+      if (!sentenceIndexByPrompt.has(trimmed)) {
+        sentenceIndexByPrompt.set(trimmed, idx);
+      }
+      const norm = trimmed.toLowerCase().replace(/\s+/g, ' ');
+      if (!normalizedSentenceIndexByPrompt.has(norm)) {
+        normalizedSentenceIndexByPrompt.set(norm, idx);
+      }
+    });
+  }
 
   const hydrated: TurnAudioInput[] = [];
   for (const turn of session.turns) {
@@ -333,8 +346,17 @@ async function hydratePendingTurnClipsFromBlobs(
       if (pcm16k.length === 0) {
         continue;
       }
-      const partId =
+      let partId =
         turn.examQuestionNum !== undefined ? partByQNum.get(turn.examQuestionNum) : undefined;
+      if (!partId && session.mode === 'pronunciation' && turn.targetPromptText) {
+        const trimmedTarget = turn.targetPromptText.trim();
+        const sentenceIdx =
+          sentenceIndexByPrompt.get(trimmedTarget) ??
+          normalizedSentenceIndexByPrompt.get(trimmedTarget.toLowerCase().replace(/\s+/g, ' '));
+        if (sentenceIdx !== undefined) {
+          partId = `sentence-${sentenceIdx}`;
+        }
+      }
       hydrated.push({
         turnId: turn.id,
         pcm16k,
@@ -1076,7 +1098,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const baseSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
     const evalAdapters = rt.adapters;
     const evalRestClient = rt.restClient;
-    let evalScorerRegistry = rt.examScorerRegistry;
+    const evalScorerRegistry = rt.examScorerRegistry;
     const evalInjectedMistakes = rt.injectedMistakes;
     const evalNowFn = rt.nowFn;
     const isPartialExam = resolveIsPartialExam({
@@ -1121,7 +1143,6 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       evaluatingOrigin: 'stage',
     });
 
-    evalScorerRegistry = evalScorerRegistry ?? new ExamScorerRegistry();
     const evalRunner = loadedEvaluationRunner ?? (await loadEvaluationRunner());
     if (seqAtStart !== activeRuntimeSeq) {
       return;
@@ -1133,7 +1154,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       getActiveSeq: () => activeRuntimeSeq,
       adapters: evalAdapters,
       restClient: evalRestClient,
-      examScorerRegistry: evalScorerRegistry,
+      ...(evalScorerRegistry ? { examScorerRegistry: evalScorerRegistry } : {}),
       baseSession,
       pendingClips: latest.pendingTurnClips,
       wavBlobsToPersist: latest.savedTurnAudioBlobs,
@@ -1155,7 +1176,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const prevContext = lastRetryContext;
     const nowFn = runtime?.nowFn ?? prevContext?.nowFn ?? (() => Date.now());
     const restClient = runtime?.restClient ?? prevContext?.restClient ?? appState.restClient;
-    const examScorerRegistry = runtime?.examScorerRegistry ?? new ExamScorerRegistry();
+    const examScorerRegistry = runtime?.examScorerRegistry;
     const injectedMistakes =
       runtime?.injectedMistakes ??
       prevContext?.injectedMistakes ??
@@ -1231,7 +1252,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       getActiveSeq: () => activeRuntimeSeq,
       adapters,
       restClient,
-      examScorerRegistry,
+      ...(examScorerRegistry ? { examScorerRegistry } : {}),
       baseSession,
       pendingClips,
       wavBlobsToPersist: [],

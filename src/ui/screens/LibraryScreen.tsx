@@ -44,6 +44,7 @@ const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
 const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
 const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
 const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
+const SpeakingProgressChart = lazy(() => import('../components/m4/SpeakingProgressChart'));
 
 type LibraryTabId = 'mistakes' | 'phrasebook' | 'progress' | 'history' | 'settings';
 
@@ -384,6 +385,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
             className="flex flex-col gap-5"
           >
             <Suspense fallback={null}>
+              <SpeakingProgressChart />
               <WeaknessRadarSvg language={settings.preferredLanguage} />
               <StudyPathPanel language={settings.preferredLanguage} />
             </Suspense>

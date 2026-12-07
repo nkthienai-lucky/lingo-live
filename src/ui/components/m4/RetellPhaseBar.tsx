@@ -1,0 +1,148 @@
+import { BookOpen, CheckCircle2, Headphones, Mic, Play, RotateCcw } from 'lucide-react';
+import type { RetellPhase } from '../../../state/sessionTypes';
+import { useSessionStore } from '../../../state/sessionStore';
+
+const RETELL_PHASES: ReadonlyArray<{ id: RetellPhase; label: string }> = [
+  { id: 'listen_story', label: 'Pha 1: Nghe đoạn mẫu' },
+  { id: 'user_retell', label: 'Pha 2: Tự kể 60–90s' },
+  { id: 'qa', label: 'Pha 3: Hỏi đáp chi tiết' },
+];
+
+/**
+ * Lazy-loaded Stage phase bar for `retell` (`Nghe & Kể lại`, `SPEC-P4-M4` §4.1):
+ * displays the 3-phase flow (`listen_story -> user_retell -> qa`), key-point target count,
+ * 0.85x story replay, and phase transition buttons (`startRetellSpeaking` / `finishRetellSpeaking`).
+ */
+export function RetellPhaseBar() {
+  const sessionState = useSessionStore((s) => s.sessionState);
+  const retellState = useSessionStore((s) => s.retellState);
+  const replayRetellStory = useSessionStore((s) => s.replayRetellStory);
+  const startRetellSpeaking = useSessionStore((s) => s.startRetellSpeaking);
+  const finishRetellSpeaking = useSessionStore((s) => s.finishRetellSpeaking);
+
+  if (!retellState) {
+    return null;
+  }
+
+  const isReady = sessionState === 'Ready';
+  const currentPhase = retellState.phase;
+  const currentIdx = RETELL_PHASES.findIndex((p) => p.id === currentPhase);
+
+  return (
+    <section
+      aria-label="Tiến trình Nghe & Kể lại"
+      data-testid="retell-phase-bar"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <BookOpen className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <span className="text-sm font-bold text-[var(--text-primary)]">
+            {retellState.passage.titleVi || 'Nghe & Kể lại'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="retell-keypoint-count"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]"
+          >
+            {retellState.passage.keyPoints.length} ý chính
+          </span>
+          {retellState.fallbackUsed && (
+            <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-secondary)]">
+              Đoạn mẫu sẵn có
+            </span>
+          )}
+        </div>
+      </div>
+
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {RETELL_PHASES.map((phase, idx) => {
+          const isCurrent = phase.id === currentPhase;
+          const isDone = idx < currentIdx;
+          return (
+            <li
+              key={phase.id}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                isCurrent
+                  ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                  : isDone
+                    ? 'border-[var(--state-success)]/50 bg-[var(--bg-elevated)] text-[var(--state-success)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {isDone ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : phase.id === 'listen_story' ? (
+                <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>{phase.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {currentPhase === 'listen_story' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="retell-replay-slow-btn"
+            disabled={!isReady}
+            onClick={() => replayRetellStory(0.85)}
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <span>Nghe lại mẫu (0.85x)</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="retell-start-speaking-btn"
+            disabled={!isReady}
+            onClick={() => startRetellSpeaking()}
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Bắt đầu kể lại</span>
+          </button>
+        </div>
+      )}
+
+      {currentPhase === 'user_retell' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)]/40 bg-[var(--bg-elevated)] px-3.5 py-2.5">
+          <span className="text-xs text-[var(--text-primary)]">
+            Hãy kể lại toàn bộ nội dung bằng lời của bạn (60–90s), đủ các ý chính vừa nghe.
+          </span>
+          <button
+            type="button"
+            data-testid="retell-finish-speaking-btn"
+            disabled={!isReady}
+            onClick={() => finishRetellSpeaking()}
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-ai-speaking)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Kể xong — Sang Pha 3</span>
+          </button>
+        </div>
+      )}
+
+      {currentPhase === 'qa' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+          <span>Nhấn giữ nút Mic để trả lời câu hỏi kiểm tra chi tiết từ AI.</span>
+          <span
+            data-testid="retell-qa-count"
+            className="tabular-nums font-semibold text-[var(--text-primary)]"
+          >
+            Đã trả lời: {retellState.qaTurnsCompleted} lượt
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default RetellPhaseBar;

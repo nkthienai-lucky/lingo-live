@@ -13,6 +13,8 @@ export function MicPttControl() {
   const readySubState = useSessionStore((s) => s.readySubState);
   const activeMode = useSessionStore((s) => s.activeMode);
   const shadowingPhase = useSessionStore((s) => s.shadowingPhase);
+  const pronunciationState = useSessionStore((s) => s.pronunciationState);
+  const retellState = useSessionStore((s) => s.retellState);
   const examState = useSessionStore((s) => s.examState);
   const micMode = useSessionStore((s) => s.micMode);
   const isPttPressed = useSessionStore((s) => s.isPttPressed);
@@ -37,19 +39,34 @@ export function MicPttControl() {
     sessionState === 'Ready' && isExamMode && !isExamLocked && !isFlexibleExam;
   const isShadowing = activeMode === 'shadowing';
   const isShadowingLocked = isShadowing && shadowingPhase !== 'ShadowingUser';
+  const isPronunciation = activeMode === 'pronunciation';
+  const isPronunciationLocked = isPronunciation && pronunciationState?.phase !== 'user_speak';
+  const isRetell = activeMode === 'retell';
+  const isRetellListenLocked = isRetell && (!retellState || retellState.phase === 'listen_story');
+  const isRetellUserSpeaking = isRetell && retellState?.phase === 'user_retell';
+  const isRetellQa = isRetell && retellState?.phase === 'qa';
 
   const isHardDisabled =
     sessionState !== 'Ready' ||
     isExamLocked ||
     (isExamMode && !isFlexibleExam) ||
-    isShadowingLocked;
+    isShadowingLocked ||
+    isPronunciationLocked ||
+    isRetellListenLocked;
 
-  const effectivePttMode = micMode === 'push_to_talk' || isFlexibleExam || isShadowing;
+  const effectivePttMode =
+    (micMode === 'push_to_talk' && !isRetellUserSpeaking) ||
+    isFlexibleExam ||
+    isShadowing ||
+    isPronunciation ||
+    isRetellQa;
   const isHoldPtt = effectivePttMode && !a11yTapToTogglePtt;
   const isTogglePtt = effectivePttMode && a11yTapToTogglePtt;
   const isSpeakingActive =
     (effectivePttMode && isPttPressed) ||
-    (!effectivePttMode && !isMicPaused && readySubState === 'UserSpeaking');
+    (!effectivePttMode &&
+      !isMicPaused &&
+      (readySubState === 'UserSpeaking' || isRetellUserSpeaking));
 
   const getControlLabel = (): string => {
     if (sessionState === 'Connecting' || sessionState === 'SetupPending') {
@@ -64,8 +81,19 @@ export function MicPttControl() {
     if (isShadowingLocked) {
       return t('components.micPttControl.lockedShadowingModel');
     }
+    if (isPronunciationLocked) {
+      return 'Đang phát mẫu / nhận xét';
+    }
+    if (isRetellListenLocked) {
+      return 'Đang nghe đoạn mẫu';
+    }
     if (isExamAutoSpeak) {
       return t('components.micPttControl.lockedExamAutoSpeak');
+    }
+    if (isRetellUserSpeaking) {
+      return isMicPaused
+        ? 'Đã tạm dừng kể lại — Bấm để nói tiếp'
+        : 'Đang kể lại 60–90s — Bấm để tạm dừng';
     }
     if (isHoldPtt) {
       return isPttPressed
@@ -83,6 +111,9 @@ export function MicPttControl() {
   };
 
   const getSubStatus = (): string | null => {
+    if (isRetellUserSpeaking && !isHardDisabled) {
+      return 'Pha 2: Kể lại liên tục — bấm Kể xong khi hoàn tất';
+    }
     if (!effectivePttMode && !isHardDisabled) {
       return isMicPaused
         ? t('components.micPttControl.handsFreePaused')

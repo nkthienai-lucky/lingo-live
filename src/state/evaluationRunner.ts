@@ -8,7 +8,7 @@ import {
   selectAndTrimEvaluatorClips,
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
-import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { mergeEvaluationMistakes } from '../core/scoring/MistakeBankManager';
 import type { PlatformAdapters } from '../core/storage/ports';
 import { EvaluationResultSchema, parseWithSchema } from '../core/storage/schemas';
@@ -24,8 +24,8 @@ import {
   applyExamScoring,
   buildTextFallbackEvaluation,
   mergePronunciationResultsIntoMetrics,
-  toSessionAppError,
-} from './sessionHelpers';
+} from './evaluationHelpers';
+import { toSessionAppError } from './sessionHelpers';
 import { recordDiagnostic, transitionSessionState } from './sessionStateOps';
 import type { StoreGet, StoreSet } from './sessionTypes';
 
@@ -36,7 +36,7 @@ export interface RunEvaluatorParams {
   getActiveSeq: () => number;
   adapters: PlatformAdapters;
   restClient: GeminiRestClient;
-  examScorerRegistry: ExamScorerRegistry;
+  examScorerRegistry?: ExamScorerRegistry;
   baseSession: SessionRecord;
   pendingClips: TurnAudioInput[];
   wavBlobsToPersist: TurnAudioBlob[];
@@ -58,7 +58,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     getActiveSeq,
     adapters,
     restClient,
-    examScorerRegistry,
+    examScorerRegistry: providedScorerRegistry,
     baseSession,
     pendingClips,
     wavBlobsToPersist,
@@ -66,6 +66,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     nowFn,
     isPartialExam,
   } = params;
+  const examScorerRegistry = providedScorerRegistry ?? new ExamScorerRegistry();
 
   const isStale = (): boolean => seqAtStart !== getActiveSeq();
 

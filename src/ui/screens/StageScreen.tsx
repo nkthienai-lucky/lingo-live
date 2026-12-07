@@ -32,6 +32,10 @@ const GuidedTemplatesBar = lazy(() => import('../components/GuidedTemplatesBar')
 const InterpretControls = lazy(() => import('../components/m3/InterpretControls'));
 const DiaryTimerBar = lazy(() => import('../components/m3/DiaryTimerBar'));
 const Drill432Panel = lazy(() => import('../components/m3/Drill432Panel'));
+const ReflexStageBar = lazy(() => import('../components/m4/ReflexStageBar'));
+const PronunciationDrillPanel = lazy(() => import('../components/m4/PronunciationDrillPanel'));
+const RetellPhaseBar = lazy(() => import('../components/m4/RetellPhaseBar'));
+const ObjectiveChecklistPanel = lazy(() => import('../components/m4/ObjectiveChecklistPanel'));
 
 export interface StageScreenProps {
   isKeyVaultOpen?: boolean;
@@ -50,11 +54,14 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const activeMode = useSessionStore((s) => s.activeMode);
   const activeSpeakingSec = useSessionStore((s) => s.activeSpeakingSec);
   const examState = useSessionStore((s) => s.examState);
+  const retellState = useSessionStore((s) => s.retellState);
   const error = useSessionStore((s) => s.error);
   const endSession = useSessionStore((s) => s.endSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
   const clearError = useSessionStore((s) => s.clearError);
   const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
+  const playPronunciationModel = useSessionStore((s) => s.playPronunciationModel);
+  const replayRetellStory = useSessionStore((s) => s.replayRetellStory);
   const cycleTranscriptLevel = useSessionStore((s) => s.cycleTranscriptLevel);
 
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
@@ -134,8 +141,31 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   });
 
   const modeLabel = formatTrainingModeLabel(activeMode);
-  const showHintAndReplayShortcuts =
-    activeMode !== 'interpret' && activeMode !== 'diary' && activeMode !== 'drill_432';
+  const isSpecializedMode =
+    activeMode === 'interpret' ||
+    activeMode === 'diary' ||
+    activeMode === 'drill_432' ||
+    activeMode === 'reflex' ||
+    activeMode === 'pronunciation' ||
+    activeMode === 'retell';
+  const showHintShortcut = !isSpecializedMode;
+  const showReplayShortcut =
+    activeMode === 'pronunciation' || activeMode === 'retell' || !isSpecializedMode;
+  const isReplayDisabled =
+    sessionState !== 'Ready' ||
+    activeMode === 'exam_sim' ||
+    (activeMode === 'retell' && retellState?.phase !== 'listen_story');
+  const handleReplayShortcut = () => {
+    if (activeMode === 'pronunciation') {
+      playPronunciationModel(undefined, 0.85);
+      return;
+    }
+    if (activeMode === 'retell') {
+      replayRetellStory(0.85);
+      return;
+    }
+    requestSlowRepeat();
+  };
 
   const completedExamCount = examState ? examState.questionIndex : 0;
   const totalExamCount = examState ? examState.questions.length : 0;
@@ -258,23 +288,41 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               </Suspense>
             )}
 
+            {activeMode === 'reflex' && (
+              <Suspense fallback={null}>
+                <ReflexStageBar />
+              </Suspense>
+            )}
+
+            {activeMode === 'pronunciation' && (
+              <Suspense fallback={null}>
+                <PronunciationDrillPanel />
+              </Suspense>
+            )}
+
+            {activeMode === 'retell' && (
+              <Suspense fallback={null}>
+                <RetellPhaseBar />
+              </Suspense>
+            )}
+
             <WaveformStage onOpenKeyVault={onOpenKeyVault} />
 
-            {activeMode !== 'interpret' && activeMode !== 'diary' && activeMode !== 'drill_432' && (
-              <SilenceNudgeBanner />
-            )}
+            <Suspense fallback={null}>
+              <ObjectiveChecklistPanel />
+            </Suspense>
+
+            {!isSpecializedMode && <SilenceNudgeBanner />}
 
             <Scratchpad />
 
-            {activeTrack === 'beginner' &&
-              activeMode !== 'exam_sim' &&
-              activeMode !== 'interpret' && (
-                <Suspense fallback={null}>
-                  <GuidedTemplatesBar />
-                </Suspense>
-              )}
+            {activeTrack === 'beginner' && activeMode !== 'exam_sim' && !isSpecializedMode && (
+              <Suspense fallback={null}>
+                <GuidedTemplatesBar />
+              </Suspense>
+            )}
 
-            {activeMode !== 'interpret' && activeMode !== 'diary' && activeMode !== 'drill_432' && (
+            {showHintShortcut && (
               <HintRescueSheet isOpen={isHintOpen} onToggle={handleToggleHint} />
             )}
           </div>
@@ -290,11 +338,11 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 p-3 backdrop-blur thumb-zone-safe lg:static lg:rounded-2xl lg:border-0 lg:bg-[var(--bg-surface)]">
           <div className="mx-auto flex max-w-6xl items-center justify-around gap-3">
-            {activeMode !== 'interpret' && activeMode !== 'diary' && activeMode !== 'drill_432' && (
+            {showReplayShortcut && (
               <button
                 type="button"
-                disabled={sessionState !== 'Ready' || activeMode === 'exam_sim'}
-                onClick={() => requestSlowRepeat()}
+                disabled={isReplayDisabled}
+                onClick={handleReplayShortcut}
                 aria-label={t('shortcuts.replay')}
                 className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -306,19 +354,17 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
             <MicPttControl />
 
             <div className="flex flex-col gap-1.5 sm:flex-row">
-              {activeMode !== 'interpret' &&
-                activeMode !== 'diary' &&
-                activeMode !== 'drill_432' && (
-                  <button
-                    type="button"
-                    onClick={handleToggleHint}
-                    aria-label={t('shortcuts.hint')}
-                    className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-                  >
-                    <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-                    <span>[H]</span>
-                  </button>
-                )}
+              {showHintShortcut && (
+                <button
+                  type="button"
+                  onClick={handleToggleHint}
+                  aria-label={t('shortcuts.hint')}
+                  className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                >
+                  <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+                  <span>[H]</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -340,10 +386,14 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           className="hidden flex-wrap items-center justify-center gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs text-[var(--text-secondary)] lg:flex"
         >
           <span>{t('shortcuts.space')}</span>
-          {showHintAndReplayShortcuts && (
+          {showHintShortcut && (
             <>
               <span>·</span>
               <span>{t('shortcuts.hint')}</span>
+            </>
+          )}
+          {showReplayShortcut && (
+            <>
               <span>·</span>
               <span>{t('shortcuts.replay')}</span>
             </>

@@ -25,7 +25,7 @@ import {
 } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
-import { isRubyAstLanguage } from '../utils/languageHelpers';
+import { formatTrainingModeLabel, isRubyAstLanguage } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 const ByoContentModal = lazy(() => import('./ByoContentModal'));
@@ -33,6 +33,7 @@ const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
 const CustomLanguageModal = lazy(() => import('./CustomLanguageModal'));
 const DebateSetupBar = lazy(() => import('./m3/DebateSetupBar'));
 const AiExamGeneratorModal = lazy(() => import('./m4/AiExamGeneratorModal'));
+const SpeakingPartnerBar = lazy(() => import('./m4/SpeakingPartnerBar'));
 
 const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace', 'exam', 'byo'];
 
@@ -376,13 +377,24 @@ export function QuickSetupBar({
               <option value="exam_sim">{t('components.quickSetupBar.modes.exam_sim')}</option>
             ) : (
               <>
-                <option value="roleplay">{t('components.quickSetupBar.modes.roleplay')}</option>
-                <option value="coach">{t('components.quickSetupBar.modes.coach')}</option>
-                <option value="shadowing">{t('components.quickSetupBar.modes.shadowing')}</option>
-                <option value="diary">{t('components.quickSetupBar.modes.diary')}</option>
-                <option value="drill_432">{t('components.quickSetupBar.modes.drill_432')}</option>
-                <option value="debate">{t('components.quickSetupBar.modes.debate')}</option>
-                <option value="interpret">{t('components.quickSetupBar.modes.interpret')}</option>
+                {(
+                  [
+                    'roleplay',
+                    'coach',
+                    'shadowing',
+                    'diary',
+                    'drill_432',
+                    'debate',
+                    'interpret',
+                    'reflex',
+                    'pronunciation',
+                    'retell',
+                  ] as const
+                ).map((modeId) => (
+                  <option key={modeId} value={modeId}>
+                    {formatTrainingModeLabel(modeId)}
+                  </option>
+                ))}
               </>
             )}
           </select>
@@ -394,6 +406,14 @@ export function QuickSetupBar({
           <DebateSetupBar disabled={isSessionLocked} />
         </Suspense>
       )}
+
+      <Suspense fallback={null}>
+        <SpeakingPartnerBar
+          activeLanguage={activeProfile.code}
+          defaultVoiceName={activeProfile.defaultVoiceName}
+          disabled={isSessionLocked}
+        />
+      </Suspense>
 
       {byoFallbackNotice && (
         <div
