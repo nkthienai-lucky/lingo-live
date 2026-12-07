@@ -224,6 +224,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       targetBand,
       mode: modeToUse,
       scenario: compiled,
+      situationId: sit.id,
+      twistApplied: twistIdx !== null ? compiled.catalogMeta?.twists[twistIdx] : undefined,
     });
     setActiveScreen('stage');
     void selectCatalogSituation(sit.id, twistIdx).catch(() => undefined);
@@ -365,7 +367,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               }}
               className={`min-h-10 rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                 active
-                  ? 'border-[var(--state-ai-speaking)] bg-[var(--state-ai-speaking)] text-white'
+                  ? 'border-[var(--state-ai-speaking)] bg-[var(--accent-solid-bg)] text-white'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
               }`}
             >

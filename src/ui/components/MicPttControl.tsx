@@ -82,7 +82,9 @@ export function MicPttControl() {
       return t('components.micPttControl.lockedShadowingModel');
     }
     if (isPronunciationLocked) {
-      return 'Đang phát mẫu / nhận xét';
+      return pronunciationState?.phase === 'done'
+        ? 'Đã hoàn thành lượt luyện'
+        : 'Đang phát mẫu / nhận xét';
     }
     if (isRetellListenLocked) {
       return 'Đang nghe đoạn mẫu';
@@ -145,7 +147,7 @@ export function MicPttControl() {
     ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
     : isSpeakingActive
       ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white shadow-lg ring-4 ring-[var(--state-recording)]/30'
-      : micMode === 'hands_free' && isMicPaused
+      : !effectivePttMode && isMicPaused
         ? 'border-[var(--state-waiting)] bg-[var(--bg-elevated)] text-[var(--state-waiting)]'
         : 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]';
 

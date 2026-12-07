@@ -15,6 +15,7 @@ import {
   type GeminiRestClient,
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
+import { getAllowedBandsForTrack } from '../core/languages/LanguageRegistry';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
 import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
@@ -434,9 +435,36 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
 
     const language = params.language ?? appState.settings.preferredLanguage;
-    const track = params.track ?? appState.settings.preferredTrack;
-    const targetBand = params.targetBand ?? appState.settings.preferredBand;
     const mode = params.mode ?? (appState.selectedMode as TrainingMode);
+    const profile = appState.languageRegistry.getProfile(language);
+    let track = params.track ?? appState.settings.preferredTrack;
+    if (
+      !params.track &&
+      (language !== appState.settings.preferredLanguage ||
+        (mode === 'pronunciation' && appState.settings.preferredTrack === 'exam'))
+    ) {
+      if (profile) {
+        track = profile.availableTracks.includes('everyday')
+          ? 'everyday'
+          : (profile.availableTracks.find((tr) => tr !== 'exam') ??
+            profile.availableTracks[0] ??
+            'everyday');
+      } else {
+        track = 'everyday';
+      }
+    }
+    let targetBand = params.targetBand ?? appState.settings.preferredBand;
+    if (!params.targetBand && profile) {
+      const allowedBands = getAllowedBandsForTrack(profile, track);
+      if (!allowedBands.includes(targetBand)) {
+        const preferredDefaults = ['B1', 'HSK 3', 'N3', 'TOPIK 3'];
+        targetBand =
+          preferredDefaults.find((b) => allowedBands.includes(b)) ??
+          allowedBands[0] ??
+          profile.bandOptions[0] ??
+          targetBand;
+      }
+    }
     const examPartFilter = params.examPartFilter ?? appState.examPartFilter ?? 'all';
     let activeScenario = resolveScenarioFromApp(appState, language, track, params.scenario);
     const rawExamPack = resolveExamFromApp(appState, mode, params.examPack);
@@ -471,7 +499,6 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
             userStance: 'pro' as const,
           })
         : null;
-    const profile = appState.languageRegistry.getProfile(language);
     const initialInterpretDirection = 'to_target' as const;
     const modePatch = strategy.buildSetupPatch({
       targetBcp47: profile?.bcp47,
@@ -493,10 +520,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const personaMood = params.aiPartnerOverrides?.personaMood ?? appState.settings.personaMood;
     const situationId = params.situationId ?? activeScenario?.catalogMeta?.id;
     const twistApplied =
-      params.twistApplied ??
-      (activeScenario?.catalogMeta && appState.selectedSituationTwistIndex != null
-        ? activeScenario.catalogMeta.twists[appState.selectedSituationTwistIndex]
-        : undefined);
+      'twistApplied' in params
+        ? params.twistApplied
+        : activeScenario?.catalogMeta &&
+            appState.selectedScenarioId === situationId &&
+            appState.selectedSituationTwistIndex != null
+          ? activeScenario.catalogMeta.twists[appState.selectedSituationTwistIndex]
+          : undefined;
     let shadowingTurns =
       mode === 'shadowing'
         ? buildShadowingTurns(activeScenario, language, params.shadowingSentences)
@@ -870,6 +900,14 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           }
           if (nextRuntime.replayingAi && get().activeMode !== 'shadowing') {
             nextRuntime.replayingAi = false;
+            const cur = get();
+            if (
+              cur.sessionState === 'Ready' &&
+              cur.activeMode === 'retell' &&
+              cur.readySubState === 'ReadingPrompt'
+            ) {
+              transitionReadySubState(set, get, nowFn, 'Listening');
+            }
             syncMicGate(get, nextRuntime);
           }
           if (!nextRuntime.pendingTurnComplete) {
@@ -1627,7 +1665,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (
       !rt ||
       state.sessionState !== 'Ready' ||
-      state.micMode !== 'hands_free' ||
+      (state.micMode !== 'hands_free' && !isRetellContinuous) ||
       state.activeMode === 'exam_sim' ||
       state.activeMode === 'shadowing' ||
       state.activeMode === 'pronunciation' ||

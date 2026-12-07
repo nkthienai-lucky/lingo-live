@@ -330,7 +330,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               onClick={() => {
                 void handleContinueLesson(nextLesson);
               }}
-              className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--state-ai-speaking)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+              className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>

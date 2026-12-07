@@ -185,7 +185,7 @@ export function PronunciationDrillPanel() {
                 onClick={() => selectPronunciationSentence(idx)}
                 className={`min-h-8 min-w-8 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
                   active
-                    ? 'border-[var(--state-ai-speaking)] bg-[var(--state-ai-speaking)] text-white'
+                    ? 'border-[var(--state-ai-speaking)] bg-[var(--accent-solid-bg)] text-white'
                     : itemPassed
                       ? 'border-[var(--state-success)] bg-[var(--bg-elevated)] text-[var(--state-success)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

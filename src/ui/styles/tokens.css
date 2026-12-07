@@ -10,6 +10,7 @@
   --state-recording: #f87171;
   --state-recording-btn: #dc2626;
   --state-ai-speaking: #38bdf8;
+  --accent-solid-bg: #0369a1;
   --state-waiting: #fbbf24;
   --state-success: #34d399;
   --border-subtle: #243044;
@@ -26,6 +27,7 @@
     --state-recording: #b91c1c;
     --state-recording-btn: #dc2626;
     --state-ai-speaking: #0369a1;
+    --accent-solid-bg: #0369a1;
     --state-waiting: #b45309;
     --state-success: #047857;
     --border-subtle: #e2e8f0;
@@ -42,6 +44,7 @@
   --state-recording: #b91c1c;
   --state-recording-btn: #dc2626;
   --state-ai-speaking: #0369a1;
+  --accent-solid-bg: #0369a1;
   --state-waiting: #b45309;
   --state-success: #047857;
   --border-subtle: #e2e8f0;

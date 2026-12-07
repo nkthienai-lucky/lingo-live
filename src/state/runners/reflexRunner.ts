@@ -194,7 +194,13 @@ export function setReflexTimeLimitOps(
   if (state.activeMode !== 'reflex' || !state.reflexState) {
     return;
   }
-  const isCountingDown = rt.reflexTimer !== null && !rt.reflexTurnMeasured;
+  const shouldRestartCountdown =
+    state.sessionState === 'Ready' &&
+    !rt.reflexTurnMeasured &&
+    (rt.reflexTimer !== null ||
+      (state.readySubState === 'Listening' &&
+        (rt.reflexTurnExpired || state.reflexState.turnStartedAtMs !== null)));
+  rt.reflexTurnExpired = false;
   deps.set((prev) => {
     if (!prev.reflexState) {
       return {};
@@ -205,11 +211,11 @@ export function setReflexTimeLimitOps(
         turnTimeLimitSec,
         remainingSec: turnTimeLimitSec,
         lateWarning: false,
-        ...(isCountingDown ? { turnStartedAtMs: rt.nowFn() } : {}),
+        ...(shouldRestartCountdown ? { turnStartedAtMs: rt.nowFn() } : {}),
       },
     };
   });
-  if (isCountingDown) {
+  if (shouldRestartCountdown) {
     startReflexCountdownInterval(deps, rt);
   }
 }

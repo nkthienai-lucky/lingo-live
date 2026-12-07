@@ -107,7 +107,7 @@ export function SpeakingPartnerBar({
                   onClick={() => applySetting({ correctionIntensity: opt.value })}
                   className={`min-h-9 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
                     selected
-                      ? 'bg-[var(--state-ai-speaking)] text-white'
+                      ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -137,7 +137,7 @@ export function SpeakingPartnerBar({
                   onClick={() => applySetting({ aiPaceStyle: opt.value })}
                   className={`min-h-9 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
                     selected
-                      ? 'bg-[var(--state-ai-speaking)] text-white'
+                      ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -167,7 +167,7 @@ export function SpeakingPartnerBar({
                   onClick={() => applySetting({ personaMood: opt.value })}
                   className={`min-h-9 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
                     selected
-                      ? 'bg-[var(--state-ai-speaking)] text-white'
+                      ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >

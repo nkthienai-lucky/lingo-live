@@ -59,9 +59,11 @@ function isExamAutoMicMode(): boolean {
   return false;
 }
 
-function usesSpacePttControl(state: ReturnType<typeof useSessionStore.getState>): boolean {
+export function usesSpacePttControl(state: ReturnType<typeof useSessionStore.getState>): boolean {
+  const isRetellUserSpeaking =
+    state.activeMode === 'retell' && state.retellState?.phase === 'user_retell';
   if (
-    state.micMode === 'push_to_talk' ||
+    (state.micMode === 'push_to_talk' && !isRetellUserSpeaking) ||
     state.activeMode === 'shadowing' ||
     state.activeMode === 'pronunciation' ||
     (state.activeMode === 'retell' && state.retellState?.phase === 'qa')

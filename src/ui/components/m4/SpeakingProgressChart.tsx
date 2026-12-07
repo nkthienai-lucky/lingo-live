@@ -51,20 +51,24 @@ export function SpeakingProgressChart() {
       .map((s, idx) => ({ idx, speed: s.speedMetric }))
       .filter((p): p is { idx: number; speed: number } => typeof p.speed === 'number');
     if (valid.length === 0) {
-      return { polyline: '', minSpeed: 0, maxSpeed: 0 };
+      return {
+        polyline: '',
+        points: [] as Array<{ x: number; y: number; speed: number }>,
+        minSpeed: 0,
+        maxSpeed: 0,
+      };
     }
     const minSpeed = Math.min(...valid.map((v) => v.speed));
     const maxSpeed = Math.max(...valid.map((v) => v.speed), minSpeed + 1);
     const total = Math.max(1, recentSessions.length - 1);
-    const polyline = valid
-      .map((pt) => {
-        const x = PAD_L + (pt.idx / total) * (DAILY_SVG_W - PAD_L - PAD_R);
-        const norm = (pt.speed - minSpeed) / (maxSpeed - minSpeed);
-        const y = 76 - norm * 54;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-    return { polyline, minSpeed, maxSpeed };
+    const points = valid.map((pt) => {
+      const x = PAD_L + (pt.idx / total) * (DAILY_SVG_W - PAD_L - PAD_R);
+      const norm = (pt.speed - minSpeed) / (maxSpeed - minSpeed);
+      const y = 76 - norm * 54;
+      return { x, y, speed: pt.speed };
+    });
+    const polyline = points.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+    return { polyline, points, minSpeed, maxSpeed };
   }, [recentSessions]);
 
   return (
@@ -122,8 +126,9 @@ export function SpeakingProgressChart() {
 
           {dailyHistory.map((day, idx) => {
             const barH = (day.activeMinutes / maxMinutes) * plotH;
+            const clampedBarH = Math.max(2, barH);
             const x = PAD_L + idx * barStep + (barStep - barW) / 2;
-            const y = PAD_T + plotH - barH;
+            const y = PAD_T + plotH - clampedBarH;
             const metGoal = day.activeMinutes >= goalMinutes;
             return (
               <g key={day.dateKey}>
@@ -131,7 +136,7 @@ export function SpeakingProgressChart() {
                   x={x}
                   y={y}
                   width={barW}
-                  height={Math.max(2, barH)}
+                  height={clampedBarH}
                   rx={3}
                   fill={metGoal ? 'var(--state-success)' : 'var(--state-ai-speaking)'}
                   opacity={day.activeMinutes > 0 ? 0.9 : 0.25}
@@ -167,7 +172,7 @@ export function SpeakingProgressChart() {
           </p>
         ) : (
           <div className="flex flex-col gap-3">
-            {speedPoints.polyline && (
+            {speedPoints.points.length > 0 && (
               <svg
                 role="img"
                 data-testid="speaking-fluency-20s-svg"
@@ -181,6 +186,15 @@ export function SpeakingProgressChart() {
                   strokeWidth={2}
                   points={speedPoints.polyline}
                 />
+                {speedPoints.points.map((pt, idx) => (
+                  <circle
+                    key={`${idx}-${pt.x.toFixed(1)}`}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={3}
+                    fill="var(--state-ai-speaking)"
+                  />
+                ))}
                 <text x={4} y={22} fontSize="9" fill="var(--text-secondary)">
                   {speedPoints.maxSpeed}
                 </text>

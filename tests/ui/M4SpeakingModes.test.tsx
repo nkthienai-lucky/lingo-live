@@ -685,5 +685,53 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     render(<SpeakingProgressChart />);
     expect(screen.getByTestId('speaking-minutes-14d-svg')).toBeInTheDocument();
     expect(screen.getByTestId('speaking-progress-empty')).toBeInTheDocument();
+
+    // 0-minute bars must rest flush on the baseline (y + height === 116 = PAD_T + plotH)
+    const bars = Array.from(
+      screen.getByTestId('speaking-minutes-14d-svg').querySelectorAll('rect'),
+    );
+    expect(bars).toHaveLength(14);
+    for (const bar of bars) {
+      const y = Number(bar.getAttribute('y'));
+      const h = Number(bar.getAttribute('height'));
+      expect(y + h).toBe(116);
+    }
+  });
+
+  it('SpeakingProgressChart renders circle markers for 1-session speed trendline and MicPttControl shows done label', () => {
+    useAppStore.setState({
+      sessions: [makeSession({ id: 'single-1', speedMetric: 92 })],
+    });
+    render(<SpeakingProgressChart />);
+    const fluencySvg = screen.getByTestId('speaking-fluency-20s-svg');
+    const circles = fluencySvg.querySelectorAll('circle');
+    expect(circles).toHaveLength(1);
+    expect(circles[0]?.getAttribute('r')).toBe('3');
+
+    cleanup();
+    useSessionStore.setState({
+      sessionState: 'Ready',
+      activeMode: 'pronunciation',
+      pronunciationState: {
+        sentences: [
+          {
+            index: 0,
+            promptText: 'Hello world.',
+            attempts: 1,
+            passed: true,
+            lastUserTurnId: 'turn-1',
+          },
+        ],
+        currentIndex: 0,
+        phase: 'done',
+        attemptsByIndex: { 0: 1 },
+        completedByIndex: { 0: true },
+      },
+    });
+    render(<MicPttControl />);
+    expect(screen.getByTestId('mic-ptt-button')).toHaveAttribute(
+      'aria-label',
+      'Đã hoàn thành lượt luyện',
+    );
   });
 });

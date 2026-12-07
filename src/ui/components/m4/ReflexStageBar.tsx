@@ -59,7 +59,7 @@ export function ReflexStageBar() {
                   onClick={() => setReflexTimeLimit(sec)}
                   className={`min-h-9 rounded-lg px-2.5 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                     selected
-                      ? 'bg-[var(--state-ai-speaking)] text-white'
+                      ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >

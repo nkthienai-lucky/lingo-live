@@ -272,11 +272,15 @@ export function replayRetellStoryOps(
     : null;
   if (cachedChunks && cachedChunks.length > 0) {
     rt.replayingAi = true;
+    transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ReadingPrompt', {
+      isPttPressed: false,
+    });
     for (const chunk of cachedChunks) {
       rt.adapters.audio.enqueuePlaybackPcm24k(chunk);
     }
     if (!rt.adapters.audio.isPlaying()) {
       rt.replayingAi = false;
+      transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');
       syncMicGate(deps.get, rt);
     }
     return;

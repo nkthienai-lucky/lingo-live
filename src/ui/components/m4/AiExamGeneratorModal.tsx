@@ -227,7 +227,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
             type="submit"
             data-testid="ai-exam-submit-btn"
             disabled={isGenerating}
-            className="min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--state-ai-speaking)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             <span>{isGenerating ? 'Đang tạo bộ đề thi...' : 'Sinh đề thi bằng AI'}</span>

@@ -382,6 +382,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(startSessionMock).toHaveBeenCalledTimes(1);
       const startCallArg = startSessionMock.mock.calls[0]?.[0];
       expect(startCallArg?.scenario?.id).toBe('en-a1-101');
+      expect(startCallArg?.situationId).toBe('en-a1-101');
+      expect(startCallArg?.twistApplied).toBeTruthy();
       expect(startCallArg?.scenario?.aiPersona).toContain('Backend Lead');
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
 
@@ -407,6 +409,29 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       await waitFor(() => {
         expect(screen.getByTestId('catalog-level-tab-A1')).toHaveTextContent('A1 (HSK 1)');
       });
+    });
+
+    it('[HIGH #2] passes situationId and explicit twistApplied: undefined when launching another card without twist even with stale selectedSituationTwistIndex', () => {
+      const startSessionMock = vi.fn<(params?: StartSessionParams) => Promise<void>>(
+        async () => undefined,
+      );
+      const setActiveScreenMock = vi.fn();
+
+      useAppStore.setState({
+        selectedScenarioId: 'en-a1-001',
+        selectedSituationTwistIndex: 2,
+        setActiveScreen: setActiveScreenMock,
+      });
+      useSessionStore.setState({ startSession: startSessionMock });
+
+      render(<CatalogBrowser />);
+      fireEvent.click(screen.getByTestId('catalog-start-btn-en-a1-002'));
+
+      expect(startSessionMock).toHaveBeenCalledTimes(1);
+      const callArg = startSessionMock.mock.calls[0]?.[0];
+      expect(callArg?.situationId).toBe('en-a1-002');
+      expect(callArg && 'twistApplied' in callArg).toBe(true);
+      expect(callArg?.twistApplied).toBeUndefined();
     });
 
     it('launches Khởi động from CatalogBrowser and hydrates WarmupCard with offline/429 static fallback', async () => {

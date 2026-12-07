@@ -30,7 +30,7 @@ import type {
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { shouldMicGateBeOpen } from '../../src/state/sessionStateOps';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
-import { useStageShortcuts } from '../../src/ui/hooks/useStageShortcuts';
+import { useStageShortcuts, usesSpacePttControl } from '../../src/ui/hooks/useStageShortcuts';
 import { formatTrainingModeLabel } from '../../src/ui/utils/languageHelpers';
 
 class FakeLiveWs implements LiveWsLike {
@@ -985,5 +985,236 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     expect(hydrated).toHaveLength(1);
     expect(hydrated[0]?.turnId).toBe('turn-pron-2');
     expect(hydrated[0]?.partId).toBe('sentence-1');
+  });
+
+  it('[HIGH #1] toggles pause/resume and mic gate in retell user_retell under push_to_talk and routes Spacebar cleanly', async () => {
+    await import('../../src/state/runners/retellRunner');
+    vi.useFakeTimers();
+    const h = setupHarness({ settings: { micMode: 'push_to_talk' } });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'retell',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0]!;
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.getState().startRetellSpeaking();
+    expect(useSessionStore.getState().retellState?.phase).toBe('user_retell');
+    expect(useSessionStore.getState().micMode).toBe('push_to_talk');
+    expect(useSessionStore.getState().isMicPaused).toBe(false);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(usesSpacePttControl(useSessionStore.getState())).toBe(false);
+
+    // Direct store toggleHandsFreePause pauses and closes mic gate
+    useSessionStore.getState().toggleHandsFreePause();
+    expect(useSessionStore.getState().isMicPaused).toBe(true);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    expect(h.audio.micGateCalls).toContain(false);
+
+    // Spacebar via useStageShortcuts resumes and opens mic gate
+    const { unmount } = renderHook(() =>
+      useStageShortcuts({
+        hasBlockingDialog: false,
+        isHintOpen: false,
+        onToggleHint: vi.fn(),
+        onCloseActiveModal: vi.fn(),
+        onRequestEndSession: vi.fn(),
+      }),
+    );
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+    expect(useSessionStore.getState().isMicPaused).toBe(false);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(h.audio.micGateCalls).toContain(true);
+    unmount();
+  });
+
+  it('[HIGH #2] ignores stale selectedSituationTwistIndex from Scenario A when starting Scenario B with twistApplied: undefined', async () => {
+    const h = setupHarness();
+    const scenarioB = makeCatalogCompiledScenario('en-a1-002');
+    useAppStore.setState({
+      selectedScenarioId: 'en-a1-001',
+      selectedSituationTwistIndex: 2,
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'beginner',
+      mode: 'roleplay',
+      targetBand: 'A1',
+      scenario: scenarioB,
+      situationId: 'en-a1-002',
+      twistApplied: undefined,
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    expect(useSessionStore.getState().activeSituationId).toBe('en-a1-002');
+    expect(useSessionStore.getState().activeTwistApplied).toBeNull();
+  });
+
+  it('[MEDIUM #1] clamps track and targetBand for cross-language and exam-track Retry Drill without requiring explicit track/band', async () => {
+    await import('../../src/state/runners/pronunciationRunner');
+    const h = setupHarness({
+      settings: {
+        preferredLanguage: 'ja',
+        preferredTrack: 'everyday',
+        preferredBand: 'N3',
+      },
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      mode: 'pronunciation',
+      targetMistakeIds: ['m-en-1'],
+      targetSentences: ['I walked home yesterday.'],
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    expect(useSessionStore.getState().activeLanguage).toBe('en');
+    expect(useSessionStore.getState().activeTrack).toBe('everyday');
+    expect(useSessionStore.getState().activeTargetBand).toBe('B1');
+
+    resetSessionStoreForTesting();
+    const hExam = setupHarness({
+      settings: {
+        preferredLanguage: 'en',
+        preferredTrack: 'exam',
+        preferredBand: 'TOEIC 140+',
+      },
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      mode: 'pronunciation',
+      targetMistakeIds: ['m-en-2'],
+      targetSentences: ['Please confirm the schedule.'],
+      wsFactory: hExam.wsFactory,
+      restClient: hExam.restClient,
+    });
+
+    expect(useSessionStore.getState().activeTrack).toBe('everyday');
+    expect(useSessionStore.getState().activeTargetBand).toBe('B1');
+  });
+
+  it('[LOW] restarts Reflex countdown on 8s/12s/20s change after expiry, blocks unpressed PTT interim transcripts in pronunciation, and transitions cached retell replay via ReadingPrompt', async () => {
+    await import('../../src/state/runners/reflexRunner');
+    await import('../../src/state/runners/pronunciationRunner');
+    await import('../../src/state/runners/retellRunner');
+    vi.useFakeTimers();
+
+    // 1) Reflex timer expiry -> change limit to 20s in Listening -> restarts countdown & resets expired flag
+    let now = 10_000;
+    const hReflex = setupHarness({ settings: { micMode: 'hands_free' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'reflex',
+      targetBand: 'B1',
+      reflexTurnTimeLimitSec: 8,
+      scenario: makeCatalogCompiledScenario(),
+      wsFactory: hReflex.wsFactory,
+      restClient: hReflex.restClient,
+      nowFn: () => now,
+    });
+    const wsReflex = hReflex.sockets[0]!;
+    wsReflex.open();
+    wsReflex.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    wsReflex.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAAA' } }] },
+        turnComplete: true,
+      },
+    });
+    await vi.advanceTimersByTimeAsync(160);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(useSessionStore.getState().reflexState?.remainingSec).toBe(0);
+    expect(useSessionStore.getState().reflexState?.lateWarning).toBe(true);
+
+    now = 20_000;
+    useSessionStore.getState().setReflexTimeLimit(20);
+    expect(useSessionStore.getState().reflexState?.turnTimeLimitSec).toBe(20);
+    expect(useSessionStore.getState().reflexState?.remainingSec).toBe(20);
+    expect(useSessionStore.getState().reflexState?.lateWarning).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(useSessionStore.getState().reflexState?.remainingSec).toBe(18);
+    now = 22_000;
+    hReflex.audio.emitCaptureChunk(makeSpeechChunk());
+    expect(useSessionStore.getState().reflexState?.onTimeTurns).toBe(1);
+    expect(useSessionStore.getState().reflexState?.lateWarning).toBe(false);
+
+    // 2) Unpressed PTT in pronunciation user_speak ignores interim_input_transcript
+    resetSessionStoreForTesting();
+    const hPron = setupHarness({ settings: { micMode: 'hands_free' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'pronunciation',
+      targetBand: 'B1',
+      targetSentences: ['Check this sentence.'],
+      wsFactory: hPron.wsFactory,
+      restClient: hPron.restClient,
+    });
+    const wsPron = hPron.sockets[0]!;
+    wsPron.open();
+    wsPron.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+    wsPron.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAAA' } }] },
+        turnComplete: true,
+      },
+    });
+    await vi.advanceTimersByTimeAsync(160);
+    expect(useSessionStore.getState().pronunciationState?.phase).toBe('user_speak');
+    wsPron.emitServerJson({
+      serverContent: { interimInputTranscription: { text: 'noise while unpressed' } },
+    });
+    expect(useSessionStore.getState().interimUserText).toBe('');
+    expect(useSessionStore.getState().readySubState).not.toBe('UserSpeaking');
+
+    // 3) Cached retell replay enters ReadingPrompt while playing and returns to Listening on drain
+    resetSessionStoreForTesting();
+    const hRetell = setupHarness({ settings: { micMode: 'hands_free' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'retell',
+      targetBand: 'B1',
+      wsFactory: hRetell.wsFactory,
+      restClient: hRetell.restClient,
+    });
+    const wsRetell = hRetell.sockets[0]!;
+    wsRetell.open();
+    wsRetell.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+    wsRetell.emitServerJson({
+      serverContent: {
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAAA' } }] },
+        turnComplete: true,
+      },
+    });
+    await vi.advanceTimersByTimeAsync(160);
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
+
+    vi.mocked(hRetell.audio.adapter.enqueuePlaybackPcm24k).mockImplementationOnce((b64: string) => {
+      hRetell.audio.enqueueCalls.push(b64);
+      hRetell.audio.setPlaying(true);
+    });
+    useSessionStore.getState().replayRetellStory(0.85);
+    expect(useSessionStore.getState().readySubState).toBe('ReadingPrompt');
+    hRetell.audio.triggerDrained();
+    expect(useSessionStore.getState().readySubState).toBe('Listening');
   });
 });
