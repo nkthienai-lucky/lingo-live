@@ -67,7 +67,7 @@ class LingoNativeInstrumentedTest {
                 assertNull(securePlugin.getForContext(targetContext, secretKey))
 
                 val audioPlugin = audioHandle.instance as LingoAudioPlugin
-                val decoded = audioPlugin.decodeCompressedAssetToPcm("public/packs/audio/zh-hskk-01.m4a")
+                val decoded = audioPlugin.decodeCompressedAssetToPcm("public/packs/audio/hskk-basic-q1.m4a")
                 assertTrue("Decoded M4A PCM payload should be > 8KB", decoded.first.size > 8_000)
                 assertTrue("Sample rate must be >= 8000", decoded.second >= 8_000)
 

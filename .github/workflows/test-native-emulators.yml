@@ -102,7 +102,7 @@ jobs:
           struct VerifyAudio {
               static func main() {
                   do {
-                      let assetPath = "ios/App/App/public/packs/audio/zh-hskk-01.m4a"
+                      let assetPath = "ios/App/App/public/packs/audio/hskk-basic-q1.m4a"
                       guard FileManager.default.fileExists(atPath: assetPath) else {
                           fputs("Missing audio asset at \(assetPath)\n", stderr)
                           Foundation.exit(1)
