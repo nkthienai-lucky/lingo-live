@@ -434,6 +434,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(enterWarmupMock).toHaveBeenCalledTimes(1);
         expect(setActiveScreenMock).toHaveBeenCalledWith('warmup');
       });
+      // CatalogBrowser must not duplicate hydrateCatalogWarmup when navigating to Warmup
+      expect(hydrateCatalogWarmup).not.toHaveBeenCalled();
 
       cleanup();
       useAppStore.setState({
@@ -444,6 +446,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
 
       render(<WarmupCard />);
       await waitFor(() => {
+        expect(hydrateCatalogWarmup).toHaveBeenCalledTimes(1);
         expect(screen.getByTestId('warmup-static-fallback-notice')).toBeInTheDocument();
         expect(screen.getByTestId('warmup-twist-badge')).toHaveTextContent('Biến cố 1 của bài 001');
         expect(screen.getByText('Hello, I need help with 001.')).toBeInTheDocument();
@@ -451,6 +454,94 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
           'Giữ cấu trúc câu đơn giản.',
         );
       });
+    });
+
+    it('clears CatalogBrowser loading banner after async loadCatalogForLanguage populates catalogsByLanguage', async () => {
+      const jaCatalog = makeCatalogSituations(3).map((sit, idx) => ({
+        ...sit,
+        id: `ja-a1-00${idx + 1}`,
+        language: 'ja',
+      }));
+      let resolveLoad!: (items: CatalogSituation[]) => void;
+      const loadCatalogForLanguage = vi.fn(
+        () =>
+          new Promise<CatalogSituation[]>((resolve) => {
+            resolveLoad = resolve;
+          }),
+      );
+
+      useAppStore.setState({
+        catalogsByLanguage: {},
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'ja',
+        },
+        loadCatalogForLanguage,
+      });
+
+      render(<CatalogBrowser />);
+      expect(screen.getByText('Đang tải kho tình huống...')).toBeInTheDocument();
+
+      useAppStore.setState({ catalogsByLanguage: { ja: jaCatalog } });
+      resolveLoad(jaCatalog);
+
+      await waitFor(() => {
+        expect(screen.queryByText('Đang tải kho tình huống...')).not.toBeInTheDocument();
+        expect(screen.getByTestId('catalog-card-ja-a1-001')).toBeInTheDocument();
+      });
+    });
+
+    it('dismisses WarmupCard hydrating spinner once catalogWarmupById[id] resolves', async () => {
+      let resolveHydrate!: (res: {
+        warmupPhrases: Array<{ phrase: string; meaningVi: string; example: string }>;
+        templates: Array<{ pattern: string; hintVi: string }>;
+        staticHints: string[];
+        fromCache: boolean;
+        fallbackUsed: boolean;
+      }) => void;
+      const hydrateCatalogWarmup = vi.fn(
+        () =>
+          new Promise<{
+            warmupPhrases: Array<{ phrase: string; meaningVi: string; example: string }>;
+            templates: Array<{ pattern: string; hintVi: string }>;
+            staticHints: string[];
+            fromCache: boolean;
+            fallbackUsed: boolean;
+          }>((resolve) => {
+            resolveHydrate = resolve;
+          }),
+      );
+
+      useAppStore.setState({
+        selectedScenarioId: 'en-a1-001',
+        catalogWarmupById: {},
+        hydrateCatalogWarmup,
+      });
+
+      render(<WarmupCard />);
+      expect(
+        screen.getByText('Đang tạo cụm từ khởi động riêng cho tình huống...'),
+      ).toBeInTheDocument();
+
+      const hydratedData = {
+        warmupPhrases: [
+          { phrase: 'custom warmup phrase', meaningVi: 'cụm khởi động', example: 'Example here.' },
+        ],
+        templates: [{ pattern: 'Could I [verb]?', hintVi: 'Mẫu câu' }],
+        staticHints: ['Nói rõ ràng'],
+      };
+      useAppStore.setState({
+        catalogWarmupById: { 'en-a1-001': hydratedData },
+      });
+      resolveHydrate({ ...hydratedData, fromCache: false, fallbackUsed: false });
+
+      await waitFor(() => {
+        expect(
+          screen.queryByText('Đang tạo cụm từ khởi động riêng cho tình huống...'),
+        ).not.toBeInTheDocument();
+        expect(screen.getByText('custom warmup phrase')).toBeInTheDocument();
+      });
+      expect(hydrateCatalogWarmup).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -532,21 +623,49 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(startSessionMock).toHaveBeenCalledWith({
         language: 'en',
         track: 'exam',
+        targetBand: 'TOEIC 140+',
         mode: 'exam_sim',
         examPack: generatedExam,
       });
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
 
-      // Delete custom exam in modal standalone
+      // Delete custom exam in modal standalone & verify cross-language BJT launch band ('J3')
       cleanup();
+      const bjtExam: ExamPack = {
+        id: 'custom-bjt-1',
+        examType: 'bjt',
+        language: 'ja',
+        titleVi: 'AI BJT Keigo',
+        questions: [
+          {
+            qNum: 1,
+            partId: 'greeting_response',
+            prepSeconds: 15,
+            speakSeconds: 30,
+            hasScratchpad: false,
+            promptText: 'おはようございます。',
+          },
+        ],
+      };
       useAppStore.setState({
         settings: {
           ...useAppStore.getState().settings,
-          customExams: [generatedExam],
+          preferredLanguage: 'en',
+          customExams: [generatedExam, bjtExam],
         },
         deleteCustomExamPack,
       });
       render(<AiExamGeneratorModal isOpen onClose={vi.fn()} />);
+      const bjtRow = screen.getByTestId('custom-exam-item-custom-bjt-1');
+      fireEvent.click(within(bjtRow).getByRole('button', { name: /Thi ngay/i }));
+      expect(startSessionMock).toHaveBeenLastCalledWith({
+        language: 'ja',
+        track: 'exam',
+        targetBand: 'J3',
+        mode: 'exam_sim',
+        examPack: bjtExam,
+      });
+
       fireEvent.click(screen.getByRole('button', { name: /Xóa đề AI TOEIC Remote Tech/i }));
       expect(deleteCustomExamPack).toHaveBeenCalledWith('custom-toeic-1');
     });

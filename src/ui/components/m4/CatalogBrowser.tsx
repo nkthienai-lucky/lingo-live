@@ -53,7 +53,6 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const loadCatalogForLanguage = useAppStore((s) => s.loadCatalogForLanguage);
   const selectCatalogSituation = useAppStore((s) => s.selectCatalogSituation);
-  const hydrateCatalogWarmup = useAppStore((s) => s.hydrateCatalogWarmup);
   const generateAiCatalogBatch = useAppStore((s) => s.generateAiCatalogBatch);
   const deleteCustomScenario = useAppStore((s) => s.deleteCustomScenario);
   const toggleFavoriteSituation = useAppStore((s) => s.toggleFavoriteSituation);
@@ -85,7 +84,9 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   useEffect(() => {
     setPage(1);
     setCatalogError(null);
-    if (!hasBuiltinCatalog || staticCatalog) {
+    const existingCatalog = useAppStore.getState().catalogsByLanguage[activeLang];
+    if (!hasBuiltinCatalog || existingCatalog) {
+      setIsLoadingCatalog(false);
       return;
     }
     let cancelled = false;
@@ -104,7 +105,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeLang, hasBuiltinCatalog, loadCatalogForLanguage, staticCatalog]);
+  }, [activeLang, hasBuiltinCatalog, loadCatalogForLanguage]);
 
   const completedSet = useMemo(
     () => new Set(settings.completedSituationIds ?? []),
@@ -235,7 +236,6 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     const twistIdx = twistByCardId[sit.id] ?? null;
     try {
       await selectCatalogSituation(sit.id, twistIdx);
-      void hydrateCatalogWarmup(sit).catch(() => undefined);
       enterWarmup();
       setActiveScreen('warmup');
     } catch (err) {

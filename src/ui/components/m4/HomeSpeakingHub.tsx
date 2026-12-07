@@ -249,7 +249,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void setDailySpeakingGoal(minutes);
                 }}
-                className={`min-h-8 rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                className={`min-h-11 rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
                   active
                     ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

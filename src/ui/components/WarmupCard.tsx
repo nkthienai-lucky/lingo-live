@@ -136,6 +136,15 @@ export function WarmupCard({
   ]);
 
   const matchedCatalogSituation = resolvedScenario?.catalogMeta ?? null;
+  const matchedCatalogSituationId = matchedCatalogSituation?.id ?? null;
+  const matchedCatalogSituationRef = useRef(matchedCatalogSituation);
+  matchedCatalogSituationRef.current = matchedCatalogSituation;
+
+  const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
+  const activeKeyIdentifier = activeKey?.id ?? null;
+  const hasActiveKey = activeKey !== null;
+  const canStartLive = isSecureContext && hasActiveKey;
+
   const hydratedWarmup = matchedCatalogSituation
     ? catalogWarmupById[matchedCatalogSituation.id]
     : undefined;
@@ -144,22 +153,29 @@ export function WarmupCard({
     : undefined;
 
   useEffect(() => {
-    if (!matchedCatalogSituation || hydratedWarmup) {
+    const situation = matchedCatalogSituationRef.current;
+    const existingHydrated = matchedCatalogSituationId
+      ? useAppStore.getState().catalogWarmupById[matchedCatalogSituationId]
+      : undefined;
+    if (!situation || !matchedCatalogSituationId || existingHydrated) {
+      setIsHydratingWarmup(false);
       return;
     }
-    if (attemptedHydrateIdsRef.current.has(matchedCatalogSituation.id)) {
+    const attemptKey = `${matchedCatalogSituationId}:${activeKeyIdentifier ?? 'none'}`;
+    if (attemptedHydrateIdsRef.current.has(attemptKey)) {
+      setIsHydratingWarmup(false);
       return;
     }
-    attemptedHydrateIdsRef.current.add(matchedCatalogSituation.id);
+    attemptedHydrateIdsRef.current.add(attemptKey);
 
     let cancelled = false;
     setIsHydratingWarmup(true);
-    void hydrateCatalogWarmup(matchedCatalogSituation)
+    void hydrateCatalogWarmup(situation)
       .then((res) => {
         if (!cancelled && res.fallbackUsed) {
           setFallbackWarmupById((prev) => ({
             ...prev,
-            [matchedCatalogSituation.id]: {
+            [situation.id]: {
               warmupPhrases: res.warmupPhrases,
               templates: res.templates,
               staticHints: res.staticHints,
@@ -171,13 +187,13 @@ export function WarmupCard({
         if (!cancelled) {
           setFallbackWarmupById((prev) => ({
             ...prev,
-            [matchedCatalogSituation.id]: {
+            [situation.id]: {
               warmupPhrases: [],
-              templates: matchedCatalogSituation.starterSentences.map((pattern, idx) => ({
+              templates: situation.starterSentences.map((pattern, idx) => ({
                 pattern,
                 hintVi: `Câu mẫu ${idx + 1}`,
               })),
-              staticHints: buildStaticLevelHints(matchedCatalogSituation.level),
+              staticHints: buildStaticLevelHints(situation.level),
             },
           }));
         }
@@ -191,7 +207,7 @@ export function WarmupCard({
     return () => {
       cancelled = true;
     };
-  }, [matchedCatalogSituation, hydratedWarmup, hydrateCatalogWarmup]);
+  }, [matchedCatalogSituationId, activeKeyIdentifier, hydrateCatalogWarmup]);
 
   const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, resolvedLanguage);
@@ -229,10 +245,6 @@ export function WarmupCard({
     }
     return set;
   }, [phrasebook, resolvedLanguage]);
-
-  const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
-  const hasActiveKey = activeKey !== null;
-  const canStartLive = isSecureContext && hasActiveKey;
 
   const handleStartLive = () => {
     if (!canStartLive) {

@@ -9,6 +9,16 @@ import { EXAM_TYPE_OPTIONS } from './catalogDisplay';
 
 const MAX_CUSTOM_EXAMS = 8;
 
+const DEFAULT_BAND_BY_EXAM_TYPE: Record<ExamPack['examType'], string> = {
+  toeic_speaking: 'TOEIC 140+',
+  ielts_speaking: 'IELTS 6.5',
+  hskk_basic: 'HSK 1-2',
+  hskk_inter: 'HSK 3',
+  hskk_adv: 'HSK 5',
+  topik_speaking: 'TOPIK 2',
+  bjt: 'J3',
+};
+
 export interface AiExamGeneratorModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -89,6 +99,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
       await selectSetupAxis({
         language: generated.language,
         track: 'exam',
+        band: DEFAULT_BAND_BY_EXAM_TYPE[generated.examType],
         examId: generated.id,
       });
     } catch (err) {
@@ -102,10 +113,12 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
     if (!canLaunchExam) {
       return;
     }
+    const targetBand = DEFAULT_BAND_BY_EXAM_TYPE[exam.examType];
     // Synchronously start exam session inside user gesture, then persist axis selection.
     void startSession({
       language: exam.language,
       track: 'exam',
+      targetBand,
       mode: 'exam_sim',
       examPack: exam,
     });
@@ -114,6 +127,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
     void selectSetupAxis({
       language: exam.language,
       track: 'exam',
+      band: targetBand,
       examId: exam.id,
     }).catch(() => undefined);
   };
@@ -122,6 +136,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
     await selectSetupAxis({
       language: exam.language,
       track: 'exam',
+      band: DEFAULT_BAND_BY_EXAM_TYPE[exam.examType],
       examId: exam.id,
     });
     onClose();
