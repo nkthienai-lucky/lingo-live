@@ -238,14 +238,30 @@ function allocateLeaderBase64Budgets(
   return budgets;
 }
 
+export interface SelectEvaluatorClipsOptions {
+  maxClips?: number;
+  preferLatestPerPart?: boolean;
+}
+
 /**
- * Selects up to 5 representative user turn clips (stratified by exam partId when present)
- * and trims oversized clips into 3 equal start/mid/end windows so total Base64 stays <= 5.5 MB.
+ * Selects up to `maxClips` (default 5; 8 for `pronunciation`) representative user turn clips
+ * (stratified by exam/sentence `partId` or `roundIndex` when present) and trims oversized clips
+ * into 3 equal start/mid/end windows so total Base64 stays <= 5.5 MB.
  */
-export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
+export function selectAndTrimEvaluatorClips(
+  turns: TurnAudioInput[],
+  options?: number | SelectEvaluatorClipsOptions,
+): {
   clips: SelectedAudioClip[];
   warningCode?: 'LL-EVAL-501';
 } {
+  const rawMax = typeof options === 'number' ? options : (options?.maxClips ?? MAX_EVAL_CLIPS);
+  const effectiveMaxClips = Math.max(1, Math.floor(rawMax));
+  const preferLatestPerPart =
+    typeof options === 'object' && options !== null && options.preferLatestPerPart !== undefined
+      ? options.preferLatestPerPart
+      : effectiveMaxClips > MAX_EVAL_CLIPS;
+
   const nonEmpty: IndexedTurn[] = [];
   for (let i = 0; i < turns.length; i += 1) {
     const turn = turns[i];
@@ -258,8 +274,8 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
     return { clips: [] };
   }
 
-  // Stratify across exam parts or 4-3-2 drill rounds by guaranteeing the longest turn per group first
-  const longestByPart = new Map<string, IndexedTurn>();
+  // Stratify across exam parts, 4-3-2 rounds, or pronunciation sentences
+  const selectedByPart = new Map<string, IndexedTurn>();
   for (const item of nonEmpty) {
     const partId =
       item.turn.partId ??
@@ -267,15 +283,20 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
     if (!partId) {
       continue;
     }
-    const current = longestByPart.get(partId);
-    if (!current || item.turn.pcm16k.length > current.turn.pcm16k.length) {
-      longestByPart.set(partId, item);
+    const current = selectedByPart.get(partId);
+    const shouldReplace = preferLatestPerPart
+      ? !current || item.index > current.index
+      : !current || item.turn.pcm16k.length > current.turn.pcm16k.length;
+    if (shouldReplace) {
+      selectedByPart.set(partId, item);
     }
   }
 
-  const partLeaders = Array.from(longestByPart.values())
-    .sort((a, b) => b.turn.pcm16k.length - a.turn.pcm16k.length)
-    .slice(0, MAX_EVAL_CLIPS);
+  const partLeaders = Array.from(selectedByPart.values())
+    .sort((a, b) =>
+      preferLatestPerPart ? b.index - a.index : b.turn.pcm16k.length - a.turn.pcm16k.length,
+    )
+    .slice(0, effectiveMaxClips);
   const leaderBudgets = allocateLeaderBase64Budgets(partLeaders, MAX_AUDIO_BASE64_BYTES);
 
   const prioritized: IndexedTurn[] = [];
@@ -287,11 +308,21 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
   }
 
   const remainingSorted = nonEmpty
-    .filter((item) => !chosenIndices.has(item.index))
-    .sort((a, b) => b.turn.pcm16k.length - a.turn.pcm16k.length);
+    .filter((item) => {
+      if (chosenIndices.has(item.index)) {
+        return false;
+      }
+      if (preferLatestPerPart && item.turn.partId && selectedByPart.has(item.turn.partId)) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) =>
+      preferLatestPerPart ? b.index - a.index : b.turn.pcm16k.length - a.turn.pcm16k.length,
+    );
 
   for (const item of remainingSorted) {
-    if (prioritized.length >= MAX_EVAL_CLIPS) {
+    if (prioritized.length >= effectiveMaxClips) {
       break;
     }
     prioritized.push(item);

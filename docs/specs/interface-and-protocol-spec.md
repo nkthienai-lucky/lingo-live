@@ -69,8 +69,8 @@ Client phải chờ server trả về `setupComplete` (trạng thái `SetupPendi
   `{ "realtimeInput": { "audio": { "mimeType": "audio/pcm;rate=16000", "data": "<base64_pcm_16k>" } } }`
 - **Tạm dừng mic ở chế độ Hands-Free (Hybrid VAD)**:
   `{ "realtimeInput": { "audioStreamEnd": true } }`
-- **Bắt đầu & Kết thúc lượt ở Push-to-Talk / Exam Sim / Shadowing (`disabled: true`)**:
-  `{ "realtimeInput": { "activityStart": {} } }` và `{ "realtimeInput": { "activityEnd": {} } }`
+- **Bắt đầu & Kết thúc lượt ở Push-to-Talk / Exam Sim / Shadowing / Pronunciation / Retell (`disabled: true`)**:
+  `{ "realtimeInput": { "activityStart": {} } }` và `{ "realtimeInput": { "activityEnd": {} } }` (`pronunciation` và `retell` luôn khóa `disableAutoVad: true` và ép `activityStart`/`activityEnd` ngay cả khi cài đặt người dùng là `hands_free`).
 > **Cấm**: Không dùng key `media` (deprecated) và không gửi ảnh đề thi qua `realtimeInput.video`.
 
 #### (c) `clientContent` — Gửi Ảnh Đề thi Tĩnh & Lệnh Nhắc
@@ -121,7 +121,7 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
 - **URL**: `https://generativelanguage.googleapis.com/v1beta/models/{evaluatorModelId}:generateContent`, **Timeout**: `30,000ms`.
 - **Ngân sách Payload Toán học Chính xác**:
   - WAV 16kHz 16-bit mono = `32,000 bytes/s` → Base64 (+33.33%) = **`~42,667 bytes/s` (~2.56 MB/phút)**.
-  - Thuật toán `selectAndTrimEvaluatorClips()`: `1 <= clips.length <= 5` với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5_500_000` Base64 bytes (~`4_125_000` bytes WAV thô = `4_124_956` bytes PCM 16kHz), tự động chia làm **3 cửa sổ bằng nhau (đầu / giữa / cuối)** tổng `4_124_956` bytes (căn chẵn 2 bytes theo mẫu Int16) + 44-byte RIFF header (`LL-EVAL-501`) thay vì fail toàn batch. Ở các kỳ thi nhiều phần (`IELTS`, `HSKK`), phân tầng chọn tối thiểu 1 clip mỗi phần.
+  - Thuật toán `selectAndTrimEvaluatorClips()`: mặc định `1 <= clips.length <= 5` (riêng chế độ `pronunciation` mở trần lên **`MAX_EVAL_CLIPS = 8`** clip, ưu tiên giữ bản thu mới nhất của từng câu mục tiêu qua `partId: "sentence-<i>"`), với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5_500_000` Base64 bytes (~`4_125_000` bytes WAV thô = `4_124_956` bytes PCM 16kHz), tự động chia làm **3 cửa sổ bằng nhau (đầu / giữa / cuối)** tổng `4_124_956` bytes (căn chẵn 2 bytes theo mẫu Int16) + 44-byte RIFF header (`LL-EVAL-501`) thay vì fail toàn batch. Ở các kỳ thi nhiều phần (`IELTS`, `HSKK`), phân tầng chọn tối thiểu 1 clip mỗi phần.
   - `generationConfig.responseMimeType`: `"application/json"` + `responseSchema` chuẩn theo `DOC-05`.
 
 ### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — `functions/api/sync.ts` + `wrangler.toml` + `migrations/`)

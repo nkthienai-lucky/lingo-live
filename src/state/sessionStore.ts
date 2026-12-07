@@ -123,6 +123,9 @@ let lastRetryContext: LastRetryContext | null = null;
 let loadedPlacementRunner: typeof import('./placementRunner') | null = null;
 let loadedShadowingRunner: typeof import('./shadowingRunner') | null = null;
 let loadedEvaluationRunner: typeof import('./evaluationRunner') | null = null;
+let loadedReflexRunner: typeof import('./runners/reflexRunner') | null = null;
+let loadedPronunciationRunner: typeof import('./runners/pronunciationRunner') | null = null;
+let loadedRetellRunner: typeof import('./runners/retellRunner') | null = null;
 
 async function loadPlacementRunner(): Promise<typeof import('./placementRunner')> {
   if (!loadedPlacementRunner) {
@@ -148,6 +151,62 @@ async function loadEvaluationRunner(): Promise<typeof import('./evaluationRunner
     loadedEvaluationRunner = await import('./evaluationRunner');
   }
   return loadedEvaluationRunner;
+}
+
+async function loadReflexRunner(): Promise<typeof import('./runners/reflexRunner')> {
+  if (!loadedReflexRunner) {
+    loadedReflexRunner = await import('./runners/reflexRunner');
+  }
+  return loadedReflexRunner;
+}
+
+async function loadPronunciationRunner(): Promise<typeof import('./runners/pronunciationRunner')> {
+  if (!loadedPronunciationRunner) {
+    loadedPronunciationRunner = await import('./runners/pronunciationRunner');
+  }
+  return loadedPronunciationRunner;
+}
+
+async function loadRetellRunner(): Promise<typeof import('./runners/retellRunner')> {
+  if (!loadedRetellRunner) {
+    loadedRetellRunner = await import('./runners/retellRunner');
+  }
+  return loadedRetellRunner;
+}
+
+const MAX_TARGETED_RETRY_MISTAKES = 5;
+
+function resolveStartMistakes(
+  mistakes: ReadonlyArray<MistakeEntry>,
+  language: string,
+  targetMistakeIds: ReadonlyArray<string>,
+): MistakeEntry[] {
+  if (targetMistakeIds.length === 0) {
+    return selectTopInjectedMistakes([...mistakes], language, 2);
+  }
+  const byId = new Map<string, MistakeEntry>();
+  for (const m of mistakes) {
+    if (m.language === language && m.status === 'open' && !m.deletedAt) {
+      byId.set(m.id, m);
+    }
+  }
+  const seen = new Set<string>();
+  const targeted: MistakeEntry[] = [];
+  for (const id of targetMistakeIds) {
+    const clean = id.trim();
+    if (!clean || seen.has(clean)) {
+      continue;
+    }
+    seen.add(clean);
+    const match = byId.get(clean);
+    if (match) {
+      targeted.push(match);
+      if (targeted.length >= MAX_TARGETED_RETRY_MISTAKES) {
+        break;
+      }
+    }
+  }
+  return targeted;
 }
 
 function clearRuntime(target: SessionRuntime | null, stopAudio = true): void {
@@ -398,6 +457,24 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     });
     const micMode = appState.settings.micMode;
     const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
+    const targetMistakeIds = (params.targetMistakeIds ?? [])
+      .map((id) => id.trim())
+      .filter(Boolean)
+      .slice(0, MAX_TARGETED_RETRY_MISTAKES);
+    const targetSentences = (params.targetSentences ?? [])
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    const correctionIntensity =
+      params.aiPartnerOverrides?.correctionIntensity ?? appState.settings.correctionIntensity;
+    const aiPaceStyle = params.aiPartnerOverrides?.aiPaceStyle ?? appState.settings.aiPaceStyle;
+    const personaMood = params.aiPartnerOverrides?.personaMood ?? appState.settings.personaMood;
+    const situationId = params.situationId ?? activeScenario?.catalogMeta?.id;
+    const twistApplied =
+      params.twistApplied ??
+      (activeScenario?.catalogMeta && appState.selectedSituationTwistIndex != null
+        ? activeScenario.catalogMeta.twists[appState.selectedSituationTwistIndex]
+        : undefined);
     let shadowingTurns =
       mode === 'shadowing'
         ? buildShadowingTurns(activeScenario, language, params.shadowingSentences)
@@ -418,7 +495,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         readySubState:
           mode === 'shadowing'
             ? 'ShadowingModel'
-            : mode === 'exam_sim'
+            : mode === 'exam_sim' || mode === 'pronunciation' || mode === 'retell'
               ? 'ReadingPrompt'
               : 'Listening',
         shadowingPhase: mode === 'shadowing' ? 'ShadowingModel' : null,
@@ -454,6 +531,14 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         debateConfig,
         diaryState: null,
         drill432State: null,
+        reflexState: null,
+        pronunciationState: null,
+        retellState: null,
+        activeSituationId: situationId ?? null,
+        activeTwistApplied: twistApplied ?? null,
+        targetSentences,
+        targetMistakeIds,
+        checkedObjectives: activeScenario?.objectiveChecklist.map(() => false) ?? [],
         error: null,
         canReplayAiTurn: false,
         evaluatingOrigin: null,
@@ -505,11 +590,36 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
             activeScenario,
             debateConfig,
             shadowingTurns,
+            checkedObjectives: activeScenario?.objectiveChecklist.map(() => false) ?? [],
           }));
         }
       }
       if (mode === 'shadowing' && !loadedShadowingRunner) {
         await loadShadowingRunner();
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+      }
+      if (mode === 'reflex') {
+        await loadReflexRunner();
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+      }
+      if (mode === 'pronunciation') {
+        const pronRunner = await loadPronunciationRunner();
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+        const pronunciationState = pronRunner.createInitialPronunciationState(
+          activeScenario,
+          language,
+          targetSentences,
+        );
+        set(() => ({ pronunciationState }));
+      }
+      if (mode === 'retell') {
+        await loadRetellRunner();
         if (seq !== activeRuntimeSeq) {
           return;
         }
@@ -568,7 +678,36 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         return;
       }
 
-      const injectedMistakes = selectTopInjectedMistakes(appState.mistakes, language, 2);
+      if (mode === 'retell') {
+        const retellRunner = await loadRetellRunner();
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+        const { passage, fallbackUsed } = await retellRunner.prepareRetellPassage({
+          language,
+          targetBand,
+          scenario: activeScenario,
+          providedPassage: params.retellPassage,
+          apiKey: activeKeyResult.rawApiKey,
+          evalModelId: appState.settings.evaluatorModelId,
+          discoveredEvalModels: activeKeyResult.profile.discoveredEvalModels,
+          restClient: params.restClient ?? appState.restClient,
+        });
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+        set(() => ({
+          retellState: {
+            passage,
+            phase: 'listen_story',
+            qaTurnsCompleted: 0,
+            isSpeakingRetell: false,
+            fallbackUsed,
+          },
+        }));
+      }
+
+      const injectedMistakes = resolveStartMistakes(appState.mistakes, language, targetMistakeIds);
       const systemInstruction = compileLiveSystemInstruction({
         language,
         ...(profile && !BUILTIN_LANGUAGE_CODES.has(language.toLowerCase())
@@ -582,6 +721,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         ...(examPack ? { examPack } : {}),
         ...(debateConfig ? { debateConfig } : {}),
         injectedMistakes,
+        ...(targetMistakeIds.length > 0 ? { targetMistakeIds } : {}),
+        ...(targetSentences.length > 0 ? { targetSentences } : {}),
+        ...(correctionIntensity ? { correctionIntensity } : {}),
+        ...(aiPaceStyle ? { aiPaceStyle } : {}),
+        ...(personaMood ? { personaMood } : {}),
         ...(params.customPersona ? { customPersona: params.customPersona } : {}),
       });
 
@@ -671,6 +815,16 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         diaryDrainTimer: null,
         diaryOfflineMode: false,
         drill432RoundActive: false,
+        reflexTimer: null,
+        reflexTurnMeasured: false,
+        reflexTurnExpired: false,
+        awaitingPronunciationModel: false,
+        awaitingRetellStory: false,
+        retellStoryCacheTurnId: null,
+        ...(situationId ? { situationId } : {}),
+        ...(twistApplied ? { twistApplied } : {}),
+        targetMistakeIds,
+        targetSentences,
         silenceNudgeTimer: null,
         vadSilenceTimer: null,
         drainTimer: null,
@@ -746,6 +900,24 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
                   shadowingPhase: restoredPhase,
                   isShadowingPlaying: false,
                 });
+              } else if (cur.activeMode === 'pronunciation') {
+                nextRuntime.awaitingPronunciationModel = false;
+                const curPhase = cur.pronunciationState?.phase;
+                const nextPronPhase = curPhase === 'model_audio' ? 'user_speak' : curPhase;
+                transitionReadySubState(set, get, nowFn, 'Listening', {
+                  ...(nextPronPhase && cur.pronunciationState
+                    ? { pronunciationState: { ...cur.pronunciationState, phase: nextPronPhase } }
+                    : {}),
+                });
+              } else if (cur.activeMode === 'retell') {
+                nextRuntime.awaitingRetellStory = false;
+                const nextSub: ReadySubState =
+                  cur.retellState?.phase === 'user_retell' && cur.retellState.isSpeakingRetell
+                    ? 'UserSpeaking'
+                    : cur.retellState?.phase === 'qa' && cur.isPttPressed
+                      ? 'UserSpeaking'
+                      : 'Listening';
+                transitionReadySubState(set, get, nowFn, nextSub);
               } else if (wasWaitingForAiDrain) {
                 const nextSub: ReadySubState =
                   (cur.micMode === 'push_to_talk' || isFlexibleExamSpeakActive(cur)) &&
@@ -1122,6 +1294,175 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     });
   },
 
+  setReflexTimeLimit(sec) {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'reflex') {
+      return;
+    }
+    if (loadedReflexRunner) {
+      loadedReflexRunner.setReflexTimeLimitOps(createDeps(set, get), rt, sec);
+      return;
+    }
+    void loadReflexRunner().then((m) => {
+      if (runtime === rt) {
+        m.setReflexTimeLimitOps(createDeps(set, get), rt, sec);
+      }
+    });
+  },
+
+  playPronunciationModel(sentenceIndex, rate) {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'pronunciation') {
+      return;
+    }
+    if (loadedPronunciationRunner) {
+      loadedPronunciationRunner.playPronunciationModelOps(
+        createDeps(set, get),
+        rt,
+        sentenceIndex,
+        rate,
+      );
+      return;
+    }
+    void loadPronunciationRunner().then((m) => {
+      if (runtime === rt) {
+        m.playPronunciationModelOps(createDeps(set, get), rt, sentenceIndex, rate);
+      }
+    });
+  },
+
+  nextPronunciationSentence() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'pronunciation') {
+      return;
+    }
+    if (loadedPronunciationRunner) {
+      loadedPronunciationRunner.nextPronunciationSentenceOps(createDeps(set, get), rt);
+      return;
+    }
+    void loadPronunciationRunner().then((m) => {
+      if (runtime === rt) {
+        m.nextPronunciationSentenceOps(createDeps(set, get), rt);
+      }
+    });
+  },
+
+  retryCurrentPronunciationSentence() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'pronunciation') {
+      return;
+    }
+    if (loadedPronunciationRunner) {
+      loadedPronunciationRunner.retryCurrentPronunciationSentenceOps(createDeps(set, get), rt);
+      return;
+    }
+    void loadPronunciationRunner().then((m) => {
+      if (runtime === rt) {
+        m.retryCurrentPronunciationSentenceOps(createDeps(set, get), rt);
+      }
+    });
+  },
+
+  selectPronunciationSentence(sentenceIndex) {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'pronunciation') {
+      return;
+    }
+    if (loadedPronunciationRunner) {
+      loadedPronunciationRunner.selectPronunciationSentenceOps(
+        createDeps(set, get),
+        rt,
+        sentenceIndex,
+      );
+      return;
+    }
+    void loadPronunciationRunner().then((m) => {
+      if (runtime === rt) {
+        m.selectPronunciationSentenceOps(createDeps(set, get), rt, sentenceIndex);
+      }
+    });
+  },
+
+  togglePronunciationSelfPassed(sentenceIndex) {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'pronunciation') {
+      return;
+    }
+    if (loadedPronunciationRunner) {
+      loadedPronunciationRunner.togglePronunciationSelfPassedOps(
+        createDeps(set, get),
+        sentenceIndex,
+      );
+      return;
+    }
+    void loadPronunciationRunner().then((m) => {
+      if (runtime === rt) {
+        m.togglePronunciationSelfPassedOps(createDeps(set, get), sentenceIndex);
+      }
+    });
+  },
+
+  startRetellSpeaking() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'retell') {
+      return;
+    }
+    if (loadedRetellRunner) {
+      loadedRetellRunner.startRetellSpeakingOps(createDeps(set, get), rt);
+      return;
+    }
+    void loadRetellRunner().then((m) => {
+      if (runtime === rt) {
+        m.startRetellSpeakingOps(createDeps(set, get), rt);
+      }
+    });
+  },
+
+  finishRetellSpeaking() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'retell') {
+      return;
+    }
+    if (loadedRetellRunner) {
+      loadedRetellRunner.finishRetellSpeakingOps(createDeps(set, get), rt);
+      return;
+    }
+    void loadRetellRunner().then((m) => {
+      if (runtime === rt) {
+        m.finishRetellSpeakingOps(createDeps(set, get), rt);
+      }
+    });
+  },
+
+  replayRetellStory(rate) {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'retell') {
+      return;
+    }
+    if (loadedRetellRunner) {
+      loadedRetellRunner.replayRetellStoryOps(createDeps(set, get), rt, rate);
+      return;
+    }
+    void loadRetellRunner().then((m) => {
+      if (runtime === rt) {
+        m.replayRetellStoryOps(createDeps(set, get), rt, rate);
+      }
+    });
+  },
+
+  toggleObjectiveChecked(index) {
+    set((prev) => {
+      if (index < 0 || index >= prev.checkedObjectives.length) {
+        return {};
+      }
+      return {
+        checkedObjectives: prev.checkedObjectives.map((checked, idx) =>
+          idx === index ? !checked : checked,
+        ),
+      };
+    });
+  },
+
   setPttPressed(pressed) {
     const rt = runtime;
     const state = get();
@@ -1130,10 +1471,17 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
     const isFlexibleExam = isFlexibleExamSpeakActive(state);
     const isShadowing = state.activeMode === 'shadowing';
+    const isPronunciation = state.activeMode === 'pronunciation';
+    const isRetellQa = state.activeMode === 'retell' && state.retellState?.phase === 'qa';
+    if (state.activeMode === 'retell' && !isRetellQa) {
+      return;
+    }
     const supportsPtt =
       state.micMode === 'push_to_talk' ||
       isFlexibleExam ||
-      (isShadowing && state.shadowingPhase === 'ShadowingUser');
+      (isShadowing && state.shadowingPhase === 'ShadowingUser') ||
+      (isPronunciation && state.pronunciationState?.phase === 'user_speak') ||
+      isRetellQa;
 
     if (!pressed) {
       if (state.sessionState !== 'Ready') {
@@ -1146,7 +1494,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         }
         return;
       }
-      if (!rt || !state.isPttPressed || (!supportsPtt && !isShadowing)) {
+      if (
+        !rt ||
+        !state.isPttPressed ||
+        (!supportsPtt && !isShadowing && !isPronunciation && !isRetellQa)
+      ) {
         return;
       }
       const deps = createDeps(set, get);
@@ -1165,6 +1517,32 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       }
       rt.wsClient.sendActivityEnd();
       finalizeActiveUserTurn(deps, rt);
+      if (isPronunciation) {
+        if (loadedPronunciationRunner) {
+          loadedPronunciationRunner.onPronunciationUserTurnFinished(deps, rt);
+        } else {
+          void loadPronunciationRunner().then((m) => {
+            if (runtime === rt) {
+              m.onPronunciationUserTurnFinished(deps, rt);
+            }
+          });
+        }
+        transitionReadySubState(set, get, rt.nowFn, 'WaitingAI');
+        return;
+      }
+      if (isRetellQa) {
+        if (loadedRetellRunner) {
+          loadedRetellRunner.onRetellQaUserTurnFinished(deps);
+        } else {
+          void loadRetellRunner().then((m) => {
+            if (runtime === rt) {
+              m.onRetellQaUserTurnFinished(deps);
+            }
+          });
+        }
+        transitionReadySubState(set, get, rt.nowFn, 'WaitingAI');
+        return;
+      }
       transitionReadySubState(set, get, rt.nowFn, 'WaitingAI');
       armSilenceNudgeTimer(deps, rt);
       return;
@@ -1181,6 +1559,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
     if (isShadowing && state.shadowingPhase !== 'ShadowingUser') {
       return;
+    }
+    if (isPronunciation && state.pronunciationState?.phase !== 'user_speak') {
+      return;
+    }
+
+    if (state.activeMode === 'reflex') {
+      loadedReflexRunner?.onReflexUserSpeechStart(createDeps(set, get), rt);
     }
 
     rt.shadowingPlaybackToken += 1;
@@ -1204,7 +1589,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const canToggle =
       state.micMode === 'push_to_talk' ||
       isFlexibleExamSpeakActive(state) ||
-      (state.activeMode === 'shadowing' && state.shadowingPhase === 'ShadowingUser');
+      (state.activeMode === 'shadowing' && state.shadowingPhase === 'ShadowingUser') ||
+      (state.activeMode === 'pronunciation' && state.pronunciationState?.phase === 'user_speak') ||
+      (state.activeMode === 'retell' && state.retellState?.phase === 'qa');
     if (!canToggle) {
       return;
     }
@@ -1214,12 +1601,16 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   toggleHandsFreePause() {
     const rt = runtime;
     const state = get();
+    const isRetellContinuous =
+      state.activeMode === 'retell' && state.retellState?.phase === 'user_retell';
     if (
       !rt ||
       state.sessionState !== 'Ready' ||
       state.micMode !== 'hands_free' ||
       state.activeMode === 'exam_sim' ||
-      state.activeMode === 'shadowing'
+      state.activeMode === 'shadowing' ||
+      state.activeMode === 'pronunciation' ||
+      (state.activeMode === 'retell' && !isRetellContinuous)
     ) {
       return;
     }
@@ -1235,7 +1626,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         rt.adapters.audio.flushPlayback();
       }
       rt.adapters.audio.setMicGate(false);
-      if (state.activeMode !== 'diary' && state.activeMode !== 'drill_432') {
+      if (state.activeMode !== 'diary' && state.activeMode !== 'drill_432' && !isRetellContinuous) {
         rt.wsClient.sendAudioStreamEnd();
         finalizeActiveUserTurn(createDeps(set, get), rt);
       }
@@ -1247,7 +1638,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       set(() => ({ isMicPaused: false }));
       if (
         (state.activeMode === 'diary' && state.diaryState?.phase === 'monologue') ||
-        (state.activeMode === 'drill_432' && state.drill432State?.phase === 'speaking')
+        (state.activeMode === 'drill_432' && state.drill432State?.phase === 'speaking') ||
+        (isRetellContinuous && state.retellState?.isSpeakingRetell)
       ) {
         transitionReadySubState(set, get, rt.nowFn, 'UserSpeaking');
       }
@@ -1263,6 +1655,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       state.sessionState !== 'Ready' ||
       state.activeMode === 'exam_sim' ||
       state.activeMode === 'shadowing' ||
+      state.activeMode === 'pronunciation' ||
+      state.activeMode === 'retell' ||
+      state.activeMode === 'reflex' ||
       !rt.strategy.allowClientContent
     ) {
       return;
@@ -1319,6 +1714,14 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       void get()
         .playShadowingModel(undefined, 0.85)
         .catch(() => undefined);
+      return;
+    }
+    if (state.activeMode === 'pronunciation') {
+      get().playPronunciationModel(undefined, 0.85);
+      return;
+    }
+    if (state.activeMode === 'retell' && state.retellState?.phase === 'listen_story') {
+      get().replayRetellStory(0.85);
       return;
     }
     const isIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();

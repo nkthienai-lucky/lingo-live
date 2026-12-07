@@ -35,6 +35,10 @@ export function clearAllTimers(rt: SessionRuntime): void {
     clearInterval(rt.monologueTimer);
     rt.monologueTimer = null;
   }
+  if (rt.reflexTimer !== null) {
+    clearInterval(rt.reflexTimer);
+    rt.reflexTimer = null;
+  }
   if (rt.examTimer !== null) {
     clearInterval(rt.examTimer);
     rt.examTimer = null;
@@ -150,6 +154,18 @@ export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime
   if (state.activeMode === 'shadowing') {
     return state.shadowingPhase === 'ShadowingUser' && state.isPttPressed;
   }
+  if (state.activeMode === 'pronunciation') {
+    return state.pronunciationState?.phase === 'user_speak' && state.isPttPressed;
+  }
+  if (state.activeMode === 'retell') {
+    if (state.retellState?.phase === 'user_retell') {
+      return state.retellState.isSpeakingRetell && !state.isMicPaused;
+    }
+    if (state.retellState?.phase === 'qa') {
+      return state.isPttPressed;
+    }
+    return false;
+  }
   if (state.activeMode === 'diary') {
     return state.diaryState?.phase === 'monologue' && !state.isMicPaused;
   }
@@ -178,6 +194,10 @@ export function ensureActiveUserTurn(get: StoreGet, rt: SessionRuntime): ActiveU
   const currentQ = state.examState && state.examState.questions[state.examState.questionIndex];
   const shadowEntry =
     state.activeMode === 'shadowing' ? state.shadowingTurns[state.selectedSentenceIndex] : null;
+  const pronEntry =
+    state.activeMode === 'pronunciation' && state.pronunciationState
+      ? state.pronunciationState.sentences[state.pronunciationState.currentIndex]
+      : null;
   const draft: ActiveUserTurnDraft = {
     id: `turn-user-${rt.turnSeq}`,
     text: '',
@@ -186,7 +206,12 @@ export function ensureActiveUserTurn(get: StoreGet, rt: SessionRuntime): ActiveU
       ? { examQuestionNum: currentQ.qNum, targetPromptText: currentQ.promptText }
       : shadowEntry
         ? { targetPromptText: shadowEntry.promptText }
-        : {}),
+        : pronEntry
+          ? {
+              targetPromptText: pronEntry.promptText,
+              pronunciationSentenceIndex: pronEntry.index,
+            }
+          : {}),
   };
   rt.activeUserTurn = draft;
   rt.turnRecorder.startTurn(draft.id);
@@ -294,7 +319,12 @@ export function finalizeActiveUserTurn(
   };
 
   const clipPartId =
-    currentQ?.partId ?? (drillRound !== undefined ? `round-${drillRound}` : undefined);
+    currentQ?.partId ??
+    (draft?.pronunciationSentenceIndex !== undefined
+      ? `sentence-${draft.pronunciationSentenceIndex}`
+      : drillRound !== undefined
+        ? `round-${drillRound}`
+        : undefined);
   const newClip =
     completedWav && completedWav.pcm.length > 0
       ? {
@@ -402,7 +432,10 @@ export function armSilenceNudgeTimer(deps: SessionRuntimeDeps, rt: SessionRuntim
     initial.activeMode === 'exam_sim' ||
     initial.activeMode === 'interpret' ||
     initial.activeMode === 'diary' ||
-    initial.activeMode === 'drill_432'
+    initial.activeMode === 'drill_432' ||
+    initial.activeMode === 'reflex' ||
+    initial.activeMode === 'pronunciation' ||
+    initial.activeMode === 'retell'
   ) {
     return;
   }
@@ -417,7 +450,10 @@ export function armSilenceNudgeTimer(deps: SessionRuntimeDeps, rt: SessionRuntim
       state.activeMode !== 'exam_sim' &&
       state.activeMode !== 'interpret' &&
       state.activeMode !== 'diary' &&
-      state.activeMode !== 'drill_432'
+      state.activeMode !== 'drill_432' &&
+      state.activeMode !== 'reflex' &&
+      state.activeMode !== 'pronunciation' &&
+      state.activeMode !== 'retell'
     ) {
       transitionReadySubState(deps.set, deps.get, rt.nowFn, 'SilenceNudge');
     }

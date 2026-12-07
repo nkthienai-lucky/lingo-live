@@ -21,6 +21,12 @@ export function formatTrainingModeLabel(mode: TrainingMode | string): string {
       return t('components.quickSetupBar.modes.interpret');
     case 'exam_sim':
       return t('components.quickSetupBar.modes.exam_sim');
+    case 'reflex':
+      return t('components.quickSetupBar.modes.reflex');
+    case 'pronunciation':
+      return t('components.quickSetupBar.modes.pronunciation');
+    case 'retell':
+      return t('components.quickSetupBar.modes.retell');
     case 'placement':
       return 'Quick Placement';
     default:

@@ -17,6 +17,9 @@ import type {
   InterpretBilingualPair,
   InterpretMetrics,
   LanguageCode,
+  PronunciationMetrics,
+  PronunciationSentenceResult,
+  ReflexMetrics,
   ScenarioPack,
   SessionRecord,
   TrackId,
@@ -29,6 +32,8 @@ import type {
   DiagnosticEvent,
   PlacementRuntimeState,
   PlacementTurnSubmission,
+  PronunciationRuntimeState,
+  ReflexRuntimeState,
   SessionRuntime,
   SessionStoreState,
   ShadowingPhase,
@@ -805,6 +810,80 @@ function buildInterpretMetrics(rt: SessionRuntime, turns: TurnRecord[]): Interpr
   };
 }
 
+/** Builds `ReflexMetrics` summary from `ReflexRuntimeState`. */
+export function buildReflexMetrics(state: ReflexRuntimeState | null): ReflexMetrics | undefined {
+  if (!state) {
+    return undefined;
+  }
+  const avgResponseLatencyMs =
+    state.latenciesMs.length > 0
+      ? Math.round(state.latenciesMs.reduce((sum, v) => sum + v, 0) / state.latenciesMs.length)
+      : 0;
+  return {
+    turnTimeLimitSec: state.turnTimeLimitSec,
+    totalTurns: state.totalTurns,
+    onTimeTurns: state.onTimeTurns,
+    avgResponseLatencyMs,
+  };
+}
+
+/** Builds `PronunciationMetrics` from `PronunciationRuntimeState` and optional Evaluator results. */
+export function buildPronunciationMetrics(
+  state: PronunciationRuntimeState | null,
+  evalResults?: PronunciationSentenceResult[],
+): PronunciationMetrics | undefined {
+  if (!state) {
+    return undefined;
+  }
+  const baseSentences = state.sentences.map((entry) => ({
+    promptText: entry.promptText,
+    attempts: state.attemptsByIndex[entry.index] ?? entry.attempts,
+    passed: Boolean(state.completedByIndex[entry.index] ?? entry.passed),
+    ...(entry.feedbackVi ? { feedbackVi: entry.feedbackVi } : {}),
+  }));
+  const baseMetrics: PronunciationMetrics = {
+    sentences: baseSentences,
+    passedCount: baseSentences.filter((s) => s.passed).length,
+    totalSentences: baseSentences.length,
+  };
+  return mergePronunciationResultsIntoMetrics(baseMetrics, evalResults);
+}
+
+/** Merges optional Evaluator `pronunciationSentenceResults` into persisted `PronunciationMetrics`. */
+export function mergePronunciationResultsIntoMetrics(
+  baseMetrics: PronunciationMetrics,
+  evalResults?: PronunciationSentenceResult[],
+): PronunciationMetrics {
+  if (!evalResults || evalResults.length === 0) {
+    return baseMetrics;
+  }
+  const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+  const byPrompt = new Map<string, PronunciationSentenceResult>();
+  for (const res of evalResults) {
+    byPrompt.set(normalize(res.promptText), res);
+  }
+  const mergedSentences = baseMetrics.sentences.map((item, idx) => {
+    const match =
+      byPrompt.get(normalize(item.promptText)) ??
+      (evalResults.length === baseMetrics.sentences.length ? evalResults[idx] : undefined);
+    if (!match) {
+      return item;
+    }
+    const feedback = match.feedbackVi?.trim() || item.feedbackVi;
+    return {
+      promptText: item.promptText,
+      attempts: Math.max(item.attempts, match.attempts ?? 0),
+      passed: match.passed,
+      ...(feedback ? { feedbackVi: feedback } : {}),
+    };
+  });
+  return {
+    sentences: mergedSentences,
+    passedCount: mergedSentences.filter((s) => s.passed).length,
+    totalSentences: mergedSentences.length,
+  };
+}
+
 /** Builds the pre-evaluation `SessionRecord` snapshot from finalized turns and active speaking stats. */
 export function buildBaseSessionRecord(
   rt: SessionRuntime,
@@ -824,6 +903,12 @@ export function buildBaseSessionRecord(
     activeSpeakingSec,
     speedUnitOverride,
   );
+  const reflexMetrics =
+    latest.activeMode === 'reflex' ? buildReflexMetrics(latest.reflexState) : undefined;
+  const pronunciationMetrics =
+    latest.activeMode === 'pronunciation'
+      ? buildPronunciationMetrics(latest.pronunciationState)
+      : undefined;
 
   return {
     id: rt.sessionId,
@@ -840,6 +925,8 @@ export function buildBaseSessionRecord(
     topicTitle: latest.activeScenario?.titleVi ?? rt.examPack?.titleVi ?? 'Luyện nói tự do',
     ...(rt.examPack?.examType ? { examType: rt.examPack.examType } : {}),
     ...(latest.activeMode === 'exam_sim' ? { examPartFilter: rt.examPartFilter } : {}),
+    ...(rt.situationId ? { situationId: rt.situationId } : {}),
+    ...(rt.twistApplied ? { twistApplied: rt.twistApplied } : {}),
     activeSpeakingSec,
     totalWordCount: speed.tokenCount,
     speedMetric: speed.speedMetric,
@@ -856,6 +943,8 @@ export function buildBaseSessionRecord(
     ...(latest.activeMode === 'debate' && latest.debateConfig
       ? { debateConfig: latest.debateConfig }
       : {}),
+    ...(reflexMetrics ? { reflexMetrics } : {}),
+    ...(pronunciationMetrics ? { pronunciationMetrics } : {}),
   };
 }
 

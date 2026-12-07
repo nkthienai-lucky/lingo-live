@@ -13,12 +13,16 @@ import type {
 } from '../core/scoring/PlacementEvaluator';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
+  AiPaceStyle,
+  CorrectionIntensity,
   DebateSessionConfig,
   Drill432RoundMetric,
   ExamPack,
   ExamQuestionItem,
   LanguageCode,
   MistakeEntry,
+  PersonaMood,
+  RetellPassage,
   ScenarioPack,
   SessionRecord,
   TrackId,
@@ -122,6 +126,45 @@ export interface Drill432RuntimeState {
   currentTips: string[];
 }
 
+export interface ReflexRuntimeState {
+  turnTimeLimitSec: 8 | 12 | 20;
+  remainingSec: number;
+  turnStartedAtMs: number | null;
+  totalTurns: number;
+  onTimeTurns: number;
+  latenciesMs: number[];
+  lateWarning: boolean;
+}
+
+export type PronunciationPhase = 'model_audio' | 'user_speak' | 'ai_feedback' | 'done';
+
+export interface PronunciationSentenceEntry {
+  index: number;
+  promptText: string;
+  attempts: number;
+  passed: boolean;
+  feedbackVi?: string;
+  lastUserTurnId: string | null;
+}
+
+export interface PronunciationRuntimeState {
+  sentences: PronunciationSentenceEntry[];
+  currentIndex: number;
+  attemptsByIndex: Record<number, number>;
+  completedByIndex: Record<number, boolean>;
+  phase: PronunciationPhase;
+}
+
+export type RetellPhase = 'listen_story' | 'user_retell' | 'qa';
+
+export interface RetellRuntimeState {
+  passage: RetellPassage;
+  phase: RetellPhase;
+  qaTurnsCompleted: number;
+  isSpeakingRetell: boolean;
+  fallbackUsed: boolean;
+}
+
 export interface StartSessionParams {
   language?: LanguageCode;
   track?: TrackId;
@@ -133,6 +176,17 @@ export interface StartSessionParams {
   shadowingSentences?: string[];
   debateConfig?: DebateSessionConfig | null;
   customPersona?: string;
+  targetMistakeIds?: string[];
+  targetSentences?: string[];
+  situationId?: string;
+  twistApplied?: string;
+  retellPassage?: RetellPassage;
+  reflexTurnTimeLimitSec?: 8 | 12 | 20;
+  aiPartnerOverrides?: {
+    correctionIntensity?: CorrectionIntensity;
+    aiPaceStyle?: AiPaceStyle;
+    personaMood?: PersonaMood;
+  };
   wsFactory?: WebSocketFactory;
   restClient?: GeminiRestClient;
   nowFn?: () => number;
@@ -178,6 +232,14 @@ export interface SessionStoreState {
   interpretDirectionSwaps: number;
   diaryState: DiaryRuntimeState | null;
   drill432State: Drill432RuntimeState | null;
+  reflexState: ReflexRuntimeState | null;
+  pronunciationState: PronunciationRuntimeState | null;
+  retellState: RetellRuntimeState | null;
+  activeSituationId: string | null;
+  activeTwistApplied: string | null;
+  targetSentences: string[];
+  targetMistakeIds: string[];
+  checkedObjectives: boolean[];
   debateConfig: DebateSessionConfig | null;
   error: LingoAppError | null;
   canReplayAiTurn: boolean;
@@ -216,6 +278,16 @@ export interface SessionStoreState {
   finishDiaryEarly: () => Promise<void>;
   completeDrill432Round: () => Promise<void>;
   startNextDrill432Round: () => void;
+  setReflexTimeLimit: (sec: 8 | 12 | 20) => void;
+  playPronunciationModel: (sentenceIndex?: number, rate?: 0.85 | 1.0) => void;
+  nextPronunciationSentence: () => void;
+  retryCurrentPronunciationSentence: () => void;
+  selectPronunciationSentence: (sentenceIndex: number) => void;
+  togglePronunciationSelfPassed: (sentenceIndex: number) => void;
+  startRetellSpeaking: () => void;
+  finishRetellSpeaking: () => void;
+  replayRetellStory: (rate?: 0.85 | 1.0) => void;
+  toggleObjectiveChecked: (index: number) => void;
   skipPlacement: () => Promise<PlacementOutcome>;
   finishPlacement: (opts?: {
     restClient?: Pick<GeminiRestClient, 'evaluateJson'>;
@@ -232,6 +304,7 @@ export interface ActiveUserTurnDraft {
   startedAtMs: number;
   examQuestionNum?: number;
   targetPromptText?: string;
+  pronunciationSentenceIndex?: number;
 }
 
 export interface SessionRuntime {
@@ -290,6 +363,17 @@ export interface SessionRuntime {
   diaryDrainTimer: ReturnType<typeof setTimeout> | null;
   diaryOfflineMode: boolean;
   drill432RoundActive: boolean;
+
+  reflexTimer: ReturnType<typeof setInterval> | null;
+  reflexTurnMeasured: boolean;
+  reflexTurnExpired: boolean;
+  awaitingPronunciationModel: boolean;
+  awaitingRetellStory: boolean;
+  retellStoryCacheTurnId: string | null;
+  situationId?: string;
+  twistApplied?: string;
+  targetMistakeIds: string[];
+  targetSentences: string[];
 
   silenceNudgeTimer: ReturnType<typeof setTimeout> | null;
   vadSilenceTimer: ReturnType<typeof setTimeout> | null;
@@ -355,6 +439,14 @@ export function buildInitialSessionState() {
     interpretDirectionSwaps: 0,
     diaryState: null as DiaryRuntimeState | null,
     drill432State: null as Drill432RuntimeState | null,
+    reflexState: null as ReflexRuntimeState | null,
+    pronunciationState: null as PronunciationRuntimeState | null,
+    retellState: null as RetellRuntimeState | null,
+    activeSituationId: null as string | null,
+    activeTwistApplied: null as string | null,
+    targetSentences: [] as string[],
+    targetMistakeIds: [] as string[],
+    checkedObjectives: [] as boolean[],
     debateConfig: null as DebateSessionConfig | null,
     error: null as LingoAppError | null,
     canReplayAiTurn: false,

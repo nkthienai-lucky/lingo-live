@@ -12,12 +12,72 @@ function normalizePatternSummary(summary: string): string {
   return summary.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function makeMistakeKey(
+export function makeMistakeKey(
   language: LanguageCode,
   category: MistakeCategory,
   patternSummary: string,
 ): string {
   return `${language}::${category}::${normalizePatternSummary(patternSummary)}`;
+}
+
+/**
+ * Matches an Evaluator `extractedMistakes` item `(language, category, patternSummary)`
+ * back to an existing non-deleted `MistakeEntry` (preferring `'open'` entries) for `Retry Drill`.
+ */
+export function findMistakeByExtractedPattern(
+  mistakes: ReadonlyArray<MistakeEntry>,
+  language: LanguageCode,
+  category: MistakeCategory,
+  patternSummary: string,
+): MistakeEntry | undefined {
+  if (!patternSummary.trim()) {
+    return undefined;
+  }
+  const targetKey = makeMistakeKey(language, category, patternSummary);
+  let resolvedMatch: MistakeEntry | undefined;
+  for (const entry of mistakes) {
+    if (entry.deletedAt) {
+      continue;
+    }
+    if (makeMistakeKey(entry.language, entry.category, entry.patternSummary) !== targetKey) {
+      continue;
+    }
+    if (entry.status === 'open') {
+      return entry;
+    }
+    resolvedMatch = resolvedMatch ?? entry;
+  }
+  return resolvedMatch;
+}
+
+/**
+ * Increments `resolvedCount` for each unique ID in `resolvedMistakeIds` and transitions
+ * `status` to `'resolved'` once `resolvedCount >= 3` (`BR-19`, `TC-22`).
+ */
+export function applyResolvedMistakes(
+  existing: ReadonlyArray<MistakeEntry>,
+  resolvedMistakeIds: ReadonlyArray<string>,
+  now = Date.now(),
+): MistakeEntry[] {
+  const cloned = existing.map((entry) => ({ ...entry }));
+  const byId = new Map<string, MistakeEntry>();
+  for (const entry of cloned) {
+    byId.set(entry.id, entry);
+  }
+
+  const uniqueResolvedIds = new Set(resolvedMistakeIds);
+  for (const resolvedId of uniqueResolvedIds) {
+    const target = byId.get(resolvedId);
+    if (!target || target.deletedAt) {
+      continue;
+    }
+    target.resolvedCount = Math.min(RESOLVE_CONFIRMATION_THRESHOLD, target.resolvedCount + 1);
+    target.updatedAt = now;
+    if (target.resolvedCount >= RESOLVE_CONFIRMATION_THRESHOLD) {
+      target.status = 'resolved';
+    }
+  }
+  return cloned;
 }
 
 function generateMistakeId(now: number, seq: number): string {
@@ -64,7 +124,7 @@ export function mergeEvaluationMistakes(
   language: LanguageCode,
   now = Date.now(),
 ): MistakeEntry[] {
-  const cloned = existing.map((entry) => ({ ...entry }));
+  const cloned = applyResolvedMistakes(existing, evalResult.resolvedMistakeIds, now);
   const byId = new Map<string, MistakeEntry>();
   const byPatternKey = new Map<string, MistakeEntry>();
 
@@ -72,19 +132,6 @@ export function mergeEvaluationMistakes(
     byId.set(entry.id, entry);
     if (!entry.deletedAt) {
       byPatternKey.set(makeMistakeKey(entry.language, entry.category, entry.patternSummary), entry);
-    }
-  }
-
-  const uniqueResolvedIds = new Set(evalResult.resolvedMistakeIds);
-  for (const resolvedId of uniqueResolvedIds) {
-    const target = byId.get(resolvedId);
-    if (!target || target.deletedAt) {
-      continue;
-    }
-    target.resolvedCount = Math.min(RESOLVE_CONFIRMATION_THRESHOLD, target.resolvedCount + 1);
-    target.updatedAt = now;
-    if (target.resolvedCount >= RESOLVE_CONFIRMATION_THRESHOLD) {
-      target.status = 'resolved';
     }
   }
 

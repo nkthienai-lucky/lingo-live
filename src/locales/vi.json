@@ -140,7 +140,10 @@
         "drill_432": "4-3-2 Fluency Drill",
         "debate": "Tranh biện (Debate)",
         "interpret": "Phiên dịch (Live Interpret)",
-        "exam_sim": "Exam Sim"
+        "exam_sim": "Exam Sim",
+        "reflex": "Phản xạ nhanh",
+        "pronunciation": "Phát âm & Nhịp",
+        "retell": "Nghe & Kể lại"
       },
       "placementCta": "Kiểm tra trình độ (3 phút)",
       "byoCta": "Tạo bài từ nội dung của bạn",

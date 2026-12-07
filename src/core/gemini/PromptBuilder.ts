@@ -1,9 +1,12 @@
 import { selectTopInjectedMistakes } from '../scoring/MistakeBankManager';
 import type {
+  AiPaceStyle,
+  CorrectionIntensity,
   DebateSessionConfig,
   ExamPack,
   LanguageCode,
   MistakeEntry,
+  PersonaMood,
   ScenarioPack,
   TrackId,
   TrainingMode,
@@ -23,6 +26,11 @@ export interface CompileLiveSystemInstructionParams {
   examPack?: ExamPack;
   debateConfig?: DebateSessionConfig | null;
   injectedMistakes?: MistakeEntry[];
+  targetMistakeIds?: string[];
+  targetSentences?: string[];
+  correctionIntensity?: CorrectionIntensity;
+  aiPaceStyle?: AiPaceStyle;
+  personaMood?: PersonaMood;
   customPersona?: string;
 }
 
@@ -39,6 +47,8 @@ export interface BuildEvaluatorRequestParams {
   clips?: SelectedAudioClip[];
   injectedMistakeIds?: string[];
   injectedMistakes?: Array<Pick<MistakeEntry, 'id' | 'category' | 'patternSummary'>>;
+  pronunciationTargetSentences?: string[];
+  retellKeyPoints?: string[];
   topicTitle?: string;
   textOnlyFallback?: boolean;
 }
@@ -186,6 +196,28 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
     resolvedMistakeIds: { type: 'ARRAY', items: { type: 'STRING' } },
     diaryNaturalRewrite: { type: 'STRING' },
     diaryPlusOneRewrite: { type: 'STRING' },
+    pronunciationSentenceResults: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          promptText: { type: 'STRING' },
+          passed: { type: 'BOOLEAN' },
+          attempts: { type: 'INTEGER' },
+          feedbackVi: { type: 'STRING' },
+        },
+        required: ['promptText', 'passed'],
+      },
+    },
+    retellKeyPointsCovered: {
+      type: 'OBJECT',
+      properties: {
+        covered: { type: 'INTEGER' },
+        total: { type: 'INTEGER' },
+        missedPointsVi: { type: 'ARRAY', items: { type: 'STRING' } },
+      },
+      required: ['covered', 'total', 'missedPointsVi'],
+    },
   },
   required: [
     'overallBand',
@@ -249,10 +281,68 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
   return 'Speak at a moderate, clear conversational pace with connected everyday sentences.';
 }
 
+const CORRECTION_INTENSITY_NOTES: Record<CorrectionIntensity, string> = {
+  gentle:
+    'Correction Intensity (gentle): Be warm and encouraging; only correct major breakdowns in meaning and praise communication effort.',
+  balanced:
+    'Correction Intensity (balanced): Correct 1–2 high-impact errors naturally per turn without interrupting conversational flow.',
+  strict:
+    'Correction Intensity (strict): Catch and explicitly correct grammar, pronunciation, and word-choice errors immediately with exact natural phrasing.',
+};
+
+const AI_PACE_STYLE_NOTES: Record<AiPaceStyle, string> = {
+  slow_clear:
+    'Speaking Pace (slow_clear): Speak noticeably slower, enunciate clearly, and leave brief pauses between clauses.',
+  natural:
+    'Speaking Pace (natural): Speak at a comfortable, natural native conversational cadence.',
+  fast_challenging:
+    'Speaking Pace (fast_challenging): Speak briskly at full real-world native speed with compact, challenging turns.',
+};
+
+const PERSONA_MOOD_NOTES: Record<PersonaMood, string> = {
+  friendly: 'Partner Mood (friendly): Friendly, patient, and encouraging.',
+  busy: 'Partner Mood (busy): Busy, brisk, and time-pressured; expect concise answers.',
+  skeptical:
+    'Partner Mood (skeptical): Skeptical and detail-oriented; challenge vague claims politely.',
+};
+
+const MAX_TARGETED_RETRY_MISTAKES = 5;
+
+function resolveTargetedRetryMistakes(
+  mistakes: ReadonlyArray<MistakeEntry>,
+  targetMistakeIds: ReadonlyArray<string>,
+  language: LanguageCode,
+): MistakeEntry[] {
+  const byId = new Map<string, MistakeEntry>();
+  for (const m of mistakes) {
+    if (m.language === language && m.status === 'open' && !m.deletedAt) {
+      byId.set(m.id, m);
+    }
+  }
+  const seen = new Set<string>();
+  const resolved: MistakeEntry[] = [];
+  for (const id of targetMistakeIds) {
+    const cleanId = id.trim();
+    if (!cleanId || seen.has(cleanId)) {
+      continue;
+    }
+    seen.add(cleanId);
+    const match = byId.get(cleanId);
+    if (match) {
+      resolved.push(match);
+      if (resolved.length >= MAX_TARGETED_RETRY_MISTAKES) {
+        break;
+      }
+    }
+  }
+  return resolved;
+}
+
 /**
  * Compiles the 5-block `systemInstruction` for Gemini Live WebSocket sessions (`DOC-05` §3.1):
  * Role & Language Lock, Band Calibration, Mode Behavior, Beginner A0 Anti-Accent-Bleed,
- * and Spaced Mistake Injection (capped at 2 open mistakes via `selectTopInjectedMistakes`).
+ * Speaking Partner Controls, Target Sentences, and Mistake Injection (bypassing top-2 truncation
+ * when `targetMistakeIds` is supplied for `Retry Drill`).
  */
 export function compileLiveSystemInstruction(params: CompileLiveSystemInstructionParams): string {
   const langName = getLanguageName(params.language, params.languageLabel);
@@ -306,17 +396,69 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
     );
   }
 
+  const allowsPartnerControls =
+    params.mode !== 'exam_sim' && params.mode !== 'shadowing' && params.mode !== 'interpret';
+  if (allowsPartnerControls) {
+    const partnerLines: string[] = [];
+    if (params.correctionIntensity) {
+      partnerLines.push(CORRECTION_INTENSITY_NOTES[params.correctionIntensity]);
+    }
+    if (params.aiPaceStyle) {
+      partnerLines.push(AI_PACE_STYLE_NOTES[params.aiPaceStyle]);
+    }
+    if (params.personaMood) {
+      partnerLines.push(PERSONA_MOOD_NOTES[params.personaMood]);
+    }
+    if (partnerLines.length > 0) {
+      blocks.push(`[Speaking Partner Controls]\n${partnerLines.join('\n')}`);
+    }
+  }
+
+  const cleanTargetSentences = (params.targetSentences ?? [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  if (
+    cleanTargetSentences.length > 0 &&
+    params.mode !== 'exam_sim' &&
+    params.mode !== 'interpret'
+  ) {
+    const formattedTargets = cleanTargetSentences.map((s, idx) => `(${idx + 1}) ${s}`).join('\n');
+    blocks.push(
+      `[Target Drill Sentences]\nPractice and drill these exact target sentences with the learner:\n${formattedTargets}`,
+    );
+  }
+
   const allowsMistakeSteering =
     params.mode !== 'exam_sim' && params.mode !== 'shadowing' && params.mode !== 'interpret';
   if (allowsMistakeSteering && params.injectedMistakes?.length) {
-    const topMistakes = selectTopInjectedMistakes(params.injectedMistakes, params.language, 2);
-    if (topMistakes.length > 0) {
-      const formattedList = topMistakes
-        .map((m, idx) => `[${idx + 1}] ${m.patternSummary}`)
-        .join(', ');
-      blocks.push(
-        `[5. Spaced Mistake Injection]\nSubtly steer 1–2 turns in this conversation to give the learner opportunities to practice past weak points: ${formattedList}. Do NOT lecture them unless in Coach mode.`,
+    if (params.targetMistakeIds?.length) {
+      const targeted = resolveTargetedRetryMistakes(
+        params.injectedMistakes,
+        params.targetMistakeIds,
+        params.language,
       );
+      if (targeted.length > 0) {
+        const formattedTargeted = targeted
+          .map(
+            (m, idx) =>
+              `[${idx + 1}] ${m.patternSummary}${m.correctedUtterance ? ` (target form: "${m.correctedUtterance}")` : ''}`,
+          )
+          .join('; ');
+        blocks.push(
+          `[5. Targeted Retry Drill Mistakes]\nFocus this drill directly on helping the learner practice and self-correct these specific mistakes: ${formattedTargeted}.`,
+        );
+      }
+    } else {
+      const topMistakes = selectTopInjectedMistakes(params.injectedMistakes, params.language, 2);
+      if (topMistakes.length > 0) {
+        const formattedList = topMistakes
+          .map((m, idx) => `[${idx + 1}] ${m.patternSummary}`)
+          .join(', ');
+        blocks.push(
+          `[5. Spaced Mistake Injection]\nSubtly steer 1–2 turns in this conversation to give the learner opportunities to practice past weak points: ${formattedList}. Do NOT lecture them unless in Coach mode.`,
+        );
+      }
     }
   }
 
@@ -337,7 +479,11 @@ function formatTranscript(turns: TurnRecord[]): string {
   return turns
     .map((turn, idx) => {
       const speaker = turn.speaker === 'user' ? 'USER' : 'AI';
-      return `[${idx + 1}] ${speaker} (${turn.durationSec.toFixed(1)}s): ${turn.text}`;
+      const targetSuffix =
+        turn.speaker === 'user' && turn.targetPromptText
+          ? ` [target: "${turn.targetPromptText}"]`
+          : '';
+      return `[${idx + 1}] ${speaker} (${turn.durationSec.toFixed(1)}s)${targetSuffix}: ${turn.text}`;
     })
     .join('\n');
 }
@@ -394,6 +540,24 @@ export function buildEvaluatorRequest(
   if (params.mode === 'diary') {
     sections.push(
       'Daily Voice Diary Rewrite Rule: Populate diaryNaturalRewrite with a natural, cohesive version of the learner monologue at their targetBand, and diaryPlusOneRewrite with a stronger version elevated by +1 proficiency band.',
+    );
+  }
+
+  if (params.mode === 'pronunciation' || params.pronunciationTargetSentences?.length) {
+    const targetList = (params.pronunciationTargetSentences ?? [])
+      .map((s, idx) => `${idx + 1}. ${s}`)
+      .join('\n');
+    sections.push(
+      `Pronunciation Sentence Evaluation Rule: Evaluate each target sentence from the attached audio clips and transcript, populating pronunciationSentenceResults ([{ promptText, passed, attempts, feedbackVi }]) with concise Vietnamese feedback.${targetList ? `\nTarget Sentences:\n${targetList}` : ''}`,
+    );
+  }
+
+  if (params.mode === 'retell' || params.retellKeyPoints?.length) {
+    const keyPointsList = (params.retellKeyPoints ?? [])
+      .map((kp, idx) => `${idx + 1}. ${kp}`)
+      .join('\n');
+    sections.push(
+      `Retell Coverage Evaluation Rule: Populate retellKeyPointsCovered ({ covered, total, missedPointsVi }) checking how many key story points the learner accurately retold, listing any missed points in concise Vietnamese.${keyPointsList ? `\nStory Key Points:\n${keyPointsList}` : ''}`,
     );
   }
 

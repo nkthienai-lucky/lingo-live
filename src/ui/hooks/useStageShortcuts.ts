@@ -50,11 +50,22 @@ function isExamAutoMicMode(): boolean {
   if (state.activeMode === 'shadowing') {
     return state.shadowingPhase !== 'ShadowingUser';
   }
+  if (state.activeMode === 'pronunciation') {
+    return state.pronunciationState?.phase !== 'user_speak';
+  }
+  if (state.activeMode === 'retell') {
+    return state.retellState?.phase === 'listen_story';
+  }
   return false;
 }
 
 function usesSpacePttControl(state: ReturnType<typeof useSessionStore.getState>): boolean {
-  if (state.micMode === 'push_to_talk' || state.activeMode === 'shadowing') {
+  if (
+    state.micMode === 'push_to_talk' ||
+    state.activeMode === 'shadowing' ||
+    state.activeMode === 'pronunciation' ||
+    (state.activeMode === 'retell' && state.retellState?.phase === 'qa')
+  ) {
     return true;
   }
   const currentQ = state.examState?.questions[state.examState.questionIndex];

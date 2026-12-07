@@ -20,7 +20,12 @@ import type {
   TurnAudioBlob,
 } from '../core/storage/types';
 import { useAppStore } from './appStore';
-import { applyExamScoring, buildTextFallbackEvaluation, toSessionAppError } from './sessionHelpers';
+import {
+  applyExamScoring,
+  buildTextFallbackEvaluation,
+  mergePronunciationResultsIntoMetrics,
+  toSessionAppError,
+} from './sessionHelpers';
 import { recordDiagnostic, transitionSessionState } from './sessionStateOps';
 import type { StoreGet, StoreSet } from './sessionTypes';
 
@@ -99,7 +104,12 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     return;
   }
 
-  const { clips, warningCode } = selectAndTrimEvaluatorClips(pendingClips);
+  const { clips, warningCode } = selectAndTrimEvaluatorClips(
+    pendingClips,
+    baseSession.mode === 'pronunciation'
+      ? { maxClips: 8, preferLatestPerPart: true }
+      : { maxClips: 5 },
+  );
   if (warningCode) {
     recordDiagnostic(set, nowFn, {
       fromState: 'Evaluating',
@@ -133,6 +143,14 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     }
 
     const evalProfile = appState.languageRegistry.getProfile(baseSession.language);
+    const curState = get();
+    const pronunciationTargetSentences =
+      baseSession.mode === 'pronunciation'
+        ? (baseSession.pronunciationMetrics?.sentences.map((s) => s.promptText) ??
+          curState.pronunciationState?.sentences.map((s) => s.promptText))
+        : undefined;
+    const retellKeyPoints =
+      baseSession.mode === 'retell' ? curState.retellState?.passage.keyPoints : undefined;
     const req = buildEvaluatorRequest({
       language: baseSession.language,
       ...(evalProfile && !BUILTIN_LANGUAGE_CODES.has(baseSession.language.toLowerCase())
@@ -146,6 +164,8 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       turns: baseSession.turns,
       clips,
       injectedMistakes,
+      ...(pronunciationTargetSentences?.length ? { pronunciationTargetSentences } : {}),
+      ...(retellKeyPoints?.length ? { retellKeyPoints } : {}),
       topicTitle: baseSession.topicTitle,
       textOnlyFallback: clips.length === 0,
     });
@@ -199,10 +219,18 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
   }
 
   const updatedAt = nowFn();
+  const mergedPronunciationMetrics =
+    baseSession.mode === 'pronunciation' && baseSession.pronunciationMetrics
+      ? mergePronunciationResultsIntoMetrics(
+          baseSession.pronunciationMetrics,
+          evaluation.pronunciationSentenceResults,
+        )
+      : baseSession.pronunciationMetrics;
   const finalSession: SessionRecord = {
     ...baseSession,
     updatedAt,
     ...(maxRawScore !== undefined ? { maxRawScore } : {}),
+    ...(mergedPronunciationMetrics ? { pronunciationMetrics: mergedPronunciationMetrics } : {}),
     fillerCount: evaluation.contextualFillerCount ?? 0,
     evaluation,
     evaluationMode,

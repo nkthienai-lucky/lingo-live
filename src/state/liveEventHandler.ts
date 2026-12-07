@@ -41,6 +41,31 @@ const MAX_RECONNECT_ATTEMPTS = 3;
 const RECONNECT_BACKOFF_MS = [500, 1500, 3000] as const;
 export const INTERPRET_AUTO_ROLLOVER_TOKENS = 18_200;
 
+let loadedReflexRunner: typeof import('./runners/reflexRunner') | null = null;
+let loadedPronunciationRunner: typeof import('./runners/pronunciationRunner') | null = null;
+let loadedRetellRunner: typeof import('./runners/retellRunner') | null = null;
+
+async function loadReflexRunner(): Promise<typeof import('./runners/reflexRunner')> {
+  if (!loadedReflexRunner) {
+    loadedReflexRunner = await import('./runners/reflexRunner');
+  }
+  return loadedReflexRunner;
+}
+
+async function loadPronunciationRunner(): Promise<typeof import('./runners/pronunciationRunner')> {
+  if (!loadedPronunciationRunner) {
+    loadedPronunciationRunner = await import('./runners/pronunciationRunner');
+  }
+  return loadedPronunciationRunner;
+}
+
+async function loadRetellRunner(): Promise<typeof import('./runners/retellRunner')> {
+  if (!loadedRetellRunner) {
+    loadedRetellRunner = await import('./runners/retellRunner');
+  }
+  return loadedRetellRunner;
+}
+
 /**
  * Cleanly replaces the WebSocket transport without sending `resumptionHandle` and without
  * incrementing `reconnectAttempts`, preserving all turns, speaking stats, and WAV clips.
@@ -291,12 +316,49 @@ export function scheduleDrainTransition(deps: SessionRuntimeDeps, rt: SessionRun
       return;
     }
 
+    if (state.activeMode === 'pronunciation') {
+      if (loadedPronunciationRunner) {
+        loadedPronunciationRunner.onPronunciationAiDrainComplete(deps, rt);
+      } else {
+        void loadPronunciationRunner().then((m) => {
+          if (rt.seq === deps.getActiveSeq() && !rt.isEnding) {
+            m.onPronunciationAiDrainComplete(deps, rt);
+          }
+        });
+      }
+      return;
+    }
+
+    if (state.activeMode === 'retell') {
+      if (loadedRetellRunner) {
+        loadedRetellRunner.onRetellAiDrainComplete(deps, rt);
+      } else {
+        void loadRetellRunner().then((m) => {
+          if (rt.seq === deps.getActiveSeq() && !rt.isEnding) {
+            m.onRetellAiDrainComplete(deps, rt);
+          }
+        });
+      }
+      return;
+    }
+
     const nextSubState: ReadySubState =
       (state.micMode === 'push_to_talk' || isFlexibleExamSpeakActive(state)) && state.isPttPressed
         ? 'UserSpeaking'
         : 'Listening';
     transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSubState);
     syncMicGate(deps.get, rt);
+    if (state.activeMode === 'reflex' && nextSubState === 'Listening') {
+      if (loadedReflexRunner) {
+        loadedReflexRunner.onReflexListeningReady(deps, rt);
+      } else {
+        void loadReflexRunner().then((m) => {
+          if (rt.seq === deps.getActiveSeq() && !rt.isEnding) {
+            m.onReflexListeningReady(deps, rt);
+          }
+        });
+      }
+    }
   }, PLAYBACK_DRAIN_GUARD_MS);
 }
 
@@ -425,6 +487,9 @@ export function handleCaptureChunk(
 
   if (frameActive) {
     rt.lastVoiceFrameAtMs = rt.nowFn();
+    if (state.activeMode === 'reflex' && isGateOpen && !isAiPlaying) {
+      loadedReflexRunner?.onReflexUserSpeechStart(deps, rt);
+    }
   }
 
   deps.set(() => ({
@@ -441,7 +506,9 @@ export function handleCaptureChunk(
     state.activeMode !== 'exam_sim' &&
     state.activeMode !== 'shadowing' &&
     state.activeMode !== 'diary' &&
-    state.activeMode !== 'drill_432'
+    state.activeMode !== 'drill_432' &&
+    state.activeMode !== 'pronunciation' &&
+    state.activeMode !== 'retell'
   ) {
     if (frameActive) {
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
@@ -469,7 +536,9 @@ export function handleCaptureChunk(
           latest.activeMode !== 'exam_sim' &&
           latest.activeMode !== 'shadowing' &&
           latest.activeMode !== 'diary' &&
-          latest.activeMode !== 'drill_432'
+          latest.activeMode !== 'drill_432' &&
+          latest.activeMode !== 'pronunciation' &&
+          latest.activeMode !== 'retell'
         ) {
           finalizeActiveUserTurn(deps, rt);
           transitionReadySubState(deps.set, deps.get, rt.nowFn, 'WaitingAI');
@@ -555,6 +624,24 @@ export function handleLiveWsEvent(
               m.resumeDrill432AfterReconnect(deps, rt);
             }
           });
+        } else if (cur.activeMode === 'reflex') {
+          void loadReflexRunner().then((m) => {
+            if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+              m.resumeReflexAfterReconnect(deps, rt);
+            }
+          });
+        } else if (cur.activeMode === 'pronunciation') {
+          void loadPronunciationRunner().then((m) => {
+            if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+              m.resumePronunciationAfterReconnect(deps, rt);
+            }
+          });
+        } else if (cur.activeMode === 'retell') {
+          void loadRetellRunner().then((m) => {
+            if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+              m.resumeRetellAfterReconnect(deps, rt);
+            }
+          });
         }
         return;
       }
@@ -601,6 +688,24 @@ export function handleLiveWsEvent(
                 m.startInitialDrill432Round(deps, rt);
               }
             });
+          } else if (deps.get().activeMode === 'reflex') {
+            void loadReflexRunner().then((m) => {
+              if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+                m.initReflexSession(deps, rt, rt.lastStartParams?.reflexTurnTimeLimitSec ?? 12);
+              }
+            });
+          } else if (deps.get().activeMode === 'pronunciation') {
+            void loadPronunciationRunner().then((m) => {
+              if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+                m.startPronunciationSession(deps, rt);
+              }
+            });
+          } else if (deps.get().activeMode === 'retell') {
+            void loadRetellRunner().then((m) => {
+              if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+                m.startRetellSession(deps, rt);
+              }
+            });
           }
         })
         .catch((err) => {
@@ -629,6 +734,13 @@ export function handleLiveWsEvent(
       if (curState.activeMode === 'diary' || curState.activeMode === 'drill_432') {
         return;
       }
+      if (
+        curState.activeMode === 'retell' &&
+        curState.retellState?.phase === 'user_retell' &&
+        curState.retellState.isSpeakingRetell
+      ) {
+        return;
+      }
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
       rt.drainTimer = clearTimer(rt.drainTimer);
@@ -640,6 +752,9 @@ export function handleLiveWsEvent(
       rt.adapters.audio.setMicGate(false);
 
       if (!rt.aiTurnActive) {
+        if (curState.activeMode === 'reflex') {
+          loadedReflexRunner?.onReflexAiTurnStart(deps, rt);
+        }
         rt.aiTurnActive = true;
         rt.pendingTurnComplete = false;
         rt.activeAiStartedAtMs = rt.nowFn();
@@ -666,6 +781,16 @@ export function handleLiveWsEvent(
       const state = deps.get();
       if (state.sessionState !== 'Ready' || isExamMicLocked(state) || !ev.text.trim()) {
         return;
+      }
+      if (
+        (state.activeMode === 'pronunciation' &&
+          state.pronunciationState?.phase !== 'user_speak') ||
+        (state.activeMode === 'retell' && state.retellState?.phase === 'listen_story')
+      ) {
+        return;
+      }
+      if (state.activeMode === 'reflex') {
+        loadedReflexRunner?.onReflexUserSpeechStart(deps, rt);
       }
       if (
         state.readySubState === 'Listening' ||
@@ -754,6 +879,13 @@ export function handleLiveWsEvent(
       if (curState.activeMode === 'diary' || curState.activeMode === 'drill_432') {
         return;
       }
+      if (
+        curState.activeMode === 'retell' &&
+        curState.retellState?.phase === 'user_retell' &&
+        curState.retellState.isSpeakingRetell
+      ) {
+        return;
+      }
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
       if (curState.activeMode === 'interpret' && rt.activeUserTurn) {
         finalizeActiveUserTurn(deps, rt, { fromAiArrival: true });
@@ -773,6 +905,8 @@ export function handleLiveWsEvent(
       rt.aiTurnActive = false;
       rt.aiAudioLock = false;
       rt.pendingTurnComplete = false;
+      rt.awaitingPronunciationModel = false;
+      rt.awaitingRetellStory = false;
       rt.drainTimer = clearTimer(rt.drainTimer);
       rt.adapters.audio.flushPlayback();
       rt.aiCache.discardCurrentTurn();
@@ -793,6 +927,24 @@ export function handleLiveWsEvent(
             shadowingPhase: nextPhase,
             isShadowingPlaying: false,
           });
+          syncMicGate(deps.get, rt);
+        } else if (state.activeMode === 'pronunciation') {
+          const curPhase = state.pronunciationState?.phase;
+          const nextPronPhase = curPhase === 'model_audio' ? 'user_speak' : curPhase;
+          transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening', {
+            ...(nextPronPhase && state.pronunciationState
+              ? { pronunciationState: { ...state.pronunciationState, phase: nextPronPhase } }
+              : {}),
+          });
+          syncMicGate(deps.get, rt);
+        } else if (state.activeMode === 'retell') {
+          const nextSub: ReadySubState =
+            state.retellState?.phase === 'user_retell' && state.retellState.isSpeakingRetell
+              ? 'UserSpeaking'
+              : state.retellState?.phase === 'qa' && state.isPttPressed
+                ? 'UserSpeaking'
+                : 'Listening';
+          transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSub);
           syncMicGate(deps.get, rt);
         } else if (state.activeMode !== 'exam_sim') {
           const nextSub: ReadySubState =
@@ -843,6 +995,14 @@ export function handleLiveWsEvent(
           deps.set(() => ({ canReplayAiTurn: canReplay }));
         }
       } else {
+        if (
+          curState.activeMode === 'retell' &&
+          rt.awaitingRetellStory &&
+          completedCacheTurnId &&
+          rt.aiCache.getTurnChunks(completedCacheTurnId)?.length
+        ) {
+          rt.retellStoryCacheTurnId = completedCacheTurnId;
+        }
         deps.set(() => ({ canReplayAiTurn: canReplay }));
       }
       rt.strategy.onTurnComplete?.();
