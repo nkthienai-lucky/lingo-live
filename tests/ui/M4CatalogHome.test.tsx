@@ -791,5 +791,42 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(setActiveScreen).toHaveBeenCalledWith('home');
       });
     });
+
+    it('lists active-level catalog situations inside QuickSetupBar Tình huống dropdown and jump-to-catalog button', () => {
+      const selectCatalogSituation = vi.fn(async () => undefined);
+      const [a1Sit1, a1Sit2] = makeCatalogSituations(2);
+      const b2Sit1: CatalogSituation = {
+        ...a1Sit1!,
+        id: 'en-b2-001',
+        level: 'B2',
+        titleVi: 'Thuyết trình báo cáo B2',
+      };
+
+      useAppStore.setState({
+        catalogsByLanguage: {
+          en: [a1Sit1!, a1Sit2!, b2Sit1],
+        },
+        selectCatalogSituation,
+        settings: {
+          ...useAppStore.getState().settings,
+          preferredLanguage: 'en',
+          preferredTrack: 'everyday',
+          preferredBand: 'A1',
+        },
+      });
+
+      render(<QuickSetupBar />);
+
+      const jumpBtn = screen.getByTestId('jump-to-catalog-btn');
+      expect(jumpBtn).toHaveTextContent('Kho 3 tình huống (A0–C1)');
+
+      const scenarioSelect = screen.getByLabelText(/Tình huống/i);
+      expect(within(scenarioSelect).getByText(/#001 Tình huống mẫu 001/)).toBeInTheDocument();
+      expect(within(scenarioSelect).getByText(/#002 Tình huống mẫu 002/)).toBeInTheDocument();
+      expect(within(scenarioSelect).queryByText(/Thuyết trình báo cáo B2/)).not.toBeInTheDocument();
+
+      fireEvent.change(scenarioSelect, { target: { value: a1Sit2!.id } });
+      expect(selectCatalogSituation).toHaveBeenCalledWith(a1Sit2!.id, null);
+    });
   });
 });

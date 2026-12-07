@@ -286,6 +286,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
 
   return (
     <section
+      id="catalog-browser"
       aria-label="Kho bài luyện nói"
       data-testid="catalog-browser"
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"

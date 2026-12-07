@@ -14,7 +14,7 @@ import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
 import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/constants';
-import type { LanguageCode, TrackId } from '../../core/storage/types';
+import type { CatalogSituation, CefrLevel, LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
 import {
   selectAiCatalogSituations,
@@ -40,6 +40,71 @@ const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace',
 const TOEIC_PARTS: ReadonlyArray<
   'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion'
 > = ['all', 'read_aloud', 'picture', 'questions', 'info', 'opinion'];
+
+function mapBandToCefrLevel(band: string): CefrLevel {
+  const normalized = band.trim().toUpperCase();
+  if (normalized === 'A0' || normalized.includes('TOPIK 1') || normalized === 'TOPIK I') {
+    return 'A0';
+  }
+  if (
+    normalized === 'A1' ||
+    normalized === 'HSK 1-2' ||
+    normalized === 'N5' ||
+    normalized === 'TOPIK 2' ||
+    normalized === 'J5' ||
+    normalized.includes('4.5') ||
+    normalized.includes('TOEIC 1')
+  ) {
+    return 'A1';
+  }
+  if (
+    normalized === 'A2' ||
+    normalized === 'HSK 3' ||
+    normalized === 'N4' ||
+    normalized === 'TOPIK 3' ||
+    normalized === 'J4' ||
+    normalized.includes('5.0') ||
+    normalized.includes('5.5')
+  ) {
+    return 'A2';
+  }
+  if (
+    normalized === 'B1' ||
+    normalized === 'HSK 4' ||
+    normalized === 'N3' ||
+    normalized === 'TOPIK 4' ||
+    normalized === 'TOPIK II' ||
+    normalized === 'J3' ||
+    normalized.includes('6.0') ||
+    normalized.includes('6.5')
+  ) {
+    return 'B1';
+  }
+  if (
+    normalized === 'B2' ||
+    normalized === 'HSK 5' ||
+    normalized === 'N2' ||
+    normalized === 'TOPIK 5' ||
+    normalized === 'J2' ||
+    normalized.includes('7.0') ||
+    normalized.includes('7.5')
+  ) {
+    return 'B2';
+  }
+  if (
+    normalized === 'C1' ||
+    normalized === 'HSK 6' ||
+    normalized === 'N1' ||
+    normalized === 'TOPIK 6' ||
+    normalized === 'J1' ||
+    normalized === 'J1+' ||
+    normalized.includes('8.') ||
+    normalized.includes('9.')
+  ) {
+    return 'C1';
+  }
+  return 'B1';
+}
 
 export interface QuickSetupBarProps {
   onOpenKeyVault?: () => void;
@@ -79,6 +144,7 @@ export function QuickSetupBar({
   const selectedMode = useAppStore((s) => s.selectedMode);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
+  const selectCatalogSituation = useAppStore((s) => s.selectCatalogSituation);
   const hydrateCatalogWarmup = useAppStore((s) => s.hydrateCatalogWarmup);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const clearByoFallbackNotice = useAppStore((s) => s.clearByoFallbackNotice);
@@ -118,15 +184,36 @@ export function QuickSetupBar({
   const activeScenario =
     scenarioList.find((item) => item.id === selectedScenarioId) ?? scenarioList[0] ?? null;
 
+  const allLangCatalogSituations: CatalogSituation[] = (() => {
+    if (isExamTrack || isByoTrack) {
+      return [];
+    }
+    const merged: CatalogSituation[] = [];
+    const seenIds = new Set<string>();
+    for (const sit of selectAiCatalogSituations(customScenarios, activeProfile.code)) {
+      if (!seenIds.has(sit.id)) {
+        seenIds.add(sit.id);
+        merged.push(sit);
+      }
+    }
+    for (const sit of catalogsByLanguage[activeProfile.code] ?? []) {
+      if (!seenIds.has(sit.id)) {
+        seenIds.add(sit.id);
+        merged.push(sit);
+      }
+    }
+    return merged.sort((a, b) => a.num - b.num);
+  })();
+  const catalogIdSet = new Set(allLangCatalogSituations.map((sit) => sit.id));
+  const activeCefrLevel = mapBandToCefrLevel(settings.preferredBand);
+  const levelCatalogSituations = allLangCatalogSituations.filter(
+    (sit) => sit.level === activeCefrLevel,
+  );
+  const levelCatalogIdSet = new Set(levelCatalogSituations.map((sit) => sit.id));
+
   const activeCatalogSituation =
     !isExamTrack && !isByoTrack && selectedScenarioId
-      ? (selectAiCatalogSituations(customScenarios, activeProfile.code).find(
-          (sit) => sit.id === selectedScenarioId,
-        ) ??
-        (catalogsByLanguage[activeProfile.code] ?? []).find(
-          (sit) => sit.id === selectedScenarioId,
-        ) ??
-        null)
+      ? (allLangCatalogSituations.find((sit) => sit.id === selectedScenarioId) ?? null)
       : null;
 
   const examsForLanguage = selectAllExamsForLanguage(manifest, settings, activeProfile.code);
@@ -535,25 +622,58 @@ export function QuickSetupBar({
           </div>
         </div>
       ) : (
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium text-[var(--text-secondary)]">
-            {t('components.quickSetupBar.scenarioLabel')}
-          </span>
+        <div className="flex flex-col gap-1.5 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="quicksetup-scenario-select"
+              className="font-medium text-[var(--text-secondary)]"
+            >
+              {t('components.quickSetupBar.scenarioLabel')}
+            </label>
+            {!isByoTrack && allLangCatalogSituations.length > 0 && (
+              <button
+                type="button"
+                data-testid="jump-to-catalog-btn"
+                onClick={() => {
+                  document
+                    .getElementById('catalog-browser')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="text-xs font-medium text-[var(--state-ai-speaking)] underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] rounded"
+              >
+                Kho {allLangCatalogSituations.length} tình huống (A0–C1) ↓
+              </button>
+            )}
+          </div>
           <select
+            id="quicksetup-scenario-select"
             aria-label={t('components.quickSetupBar.scenarioLabel')}
             value={activeCatalogSituation?.id ?? activeScenario?.id ?? ''}
-            disabled={isSessionLocked || (scenarioList.length === 0 && !activeCatalogSituation)}
+            disabled={
+              isSessionLocked ||
+              (scenarioList.length === 0 &&
+                !activeCatalogSituation &&
+                levelCatalogSituations.length === 0)
+            }
             onChange={(e) => {
-              void selectSetupAxis({ scenarioId: e.target.value || null });
+              const nextId = e.target.value;
+              if (!isByoTrack && nextId && catalogIdSet.has(nextId)) {
+                void selectCatalogSituation(nextId, null);
+                return;
+              }
+              void selectSetupAxis({ scenarioId: nextId || null });
             }}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
           >
-            {scenarioList.length === 0 && !activeCatalogSituation ? (
+            {scenarioList.length === 0 &&
+            !activeCatalogSituation &&
+            levelCatalogSituations.length === 0 ? (
               <option value="">{t('components.quickSetupBar.noScenarioOption')}</option>
             ) : (
               <>
                 {activeCatalogSituation &&
-                  !scenarioList.some((sc) => sc.id === activeCatalogSituation.id) && (
+                  !scenarioList.some((sc) => sc.id === activeCatalogSituation.id) &&
+                  !levelCatalogIdSet.has(activeCatalogSituation.id) && (
                     <option value={activeCatalogSituation.id}>
                       #{String(activeCatalogSituation.num).padStart(3, '0')}{' '}
                       {isRubyAstActive
@@ -568,6 +688,19 @@ export function QuickSetupBar({
                     {sc.minBand}–{sc.maxBand})
                   </option>
                 ))}
+                {!isByoTrack && levelCatalogSituations.length > 0 && (
+                  <optgroup
+                    label={`Kho Speaking cấp ${activeCefrLevel} (${levelCatalogSituations.length} tình huống)`}
+                  >
+                    {levelCatalogSituations.map((sit) => (
+                      <option key={sit.id} value={sit.id}>
+                        #{String(sit.num).padStart(3, '0')}{' '}
+                        {isRubyAstActive ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi} (
+                        {sit.level})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </>
             )}
           </select>
@@ -587,7 +720,7 @@ export function QuickSetupBar({
               Twist: {activeCatalogSituation.twists[selectedSituationTwistIndex]}
             </span>
           )}
-        </label>
+        </div>
       )}
 
       {topMistakes.length > 0 && (
