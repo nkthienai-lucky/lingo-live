@@ -20,8 +20,8 @@ describe('ModeStrategy', () => {
     }
   });
 
-  it('disables auto-VAD by default for exam_sim (BR-05) and shadowing (BR-28)', () => {
-    for (const mode of ['exam_sim', 'shadowing'] as const) {
+  it('disables auto-VAD by default for exam_sim (BR-05), shadowing (BR-28), diary, and drill_432 (FR-16)', () => {
+    for (const mode of ['exam_sim', 'shadowing', 'diary', 'drill_432'] as const) {
       const strategy = createModeStrategy(mode);
       expect(strategy.mode).toBe(mode);
       expect(strategy.tpmLimit).toBe(65_000);
@@ -35,19 +35,39 @@ describe('ModeStrategy', () => {
     }
   });
 
-  it('configures interpret mode with 20K TPM, clientContent disabled, and translationConfig (BR-30)', () => {
+  it('configures interpret mode with 20K TPM, bidirectional translationConfig, <15K compression, and omitted languageCodes (BR-30)', () => {
     const strategy = createModeStrategy('interpret');
     expect(strategy.mode).toBe('interpret');
     expect(strategy.tpmLimit).toBe(20_000);
     expect(strategy.allowClientContent).toBe(false);
     expect(strategy.disableAutoVadDefault).toBe(false);
 
-    expect(strategy.buildSetupPatch({ targetBcp47: 'cmn-CN' })).toEqual({
+    expect(
+      strategy.buildSetupPatch({ targetBcp47: 'cmn-CN', interpretDirection: 'to_target' }),
+    ).toEqual({
       tpmLimit: 20_000,
       allowClientContent: false,
       disableAutoVad: false,
+      omitInputLanguageCodes: true,
+      compressionTriggerTokens: '14000',
+      slidingWindowTargetTokens: '10000',
       translationConfig: {
         targetLanguageCode: 'cmn-CN',
+        echoTargetLanguage: true,
+      },
+    });
+
+    expect(
+      strategy.buildSetupPatch({ targetBcp47: 'cmn-CN', interpretDirection: 'to_vi' }),
+    ).toEqual({
+      tpmLimit: 20_000,
+      allowClientContent: false,
+      disableAutoVad: false,
+      omitInputLanguageCodes: true,
+      compressionTriggerTokens: '14000',
+      slidingWindowTargetTokens: '10000',
+      translationConfig: {
+        targetLanguageCode: 'vi-VN',
         echoTargetLanguage: true,
       },
     });
@@ -56,6 +76,9 @@ describe('ModeStrategy', () => {
       tpmLimit: 20_000,
       allowClientContent: false,
       disableAutoVad: false,
+      omitInputLanguageCodes: true,
+      compressionTriggerTokens: '14000',
+      slidingWindowTargetTokens: '10000',
       translationConfig: {
         targetLanguageCode: 'en-US',
         echoTargetLanguage: true,
@@ -63,14 +86,8 @@ describe('ModeStrategy', () => {
     });
   });
 
-  it('provides sensible 65K defaults for remaining modes including diary auto-VAD lock', () => {
-    const diary = createModeStrategy('diary');
-    expect(diary.tpmLimit).toBe(65_000);
-    expect(diary.allowClientContent).toBe(true);
-    expect(diary.disableAutoVadDefault).toBe(true);
-    expect(diary.buildSetupPatch().disableAutoVad).toBe(true);
-
-    for (const mode of ['placement', 'drill_432', 'debate'] as const) {
+  it('provides sensible 65K defaults for placement and debate modes', () => {
+    for (const mode of ['placement', 'debate'] as const) {
       const strategy = createModeStrategy(mode);
       expect(strategy.mode).toBe(mode);
       expect(strategy.tpmLimit).toBe(65_000);

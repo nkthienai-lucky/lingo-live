@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   EVALUATOR_RESPONSE_SCHEMA,
+  buildDrill432InterRoundTipPrompt,
   buildEvaluatorRequest,
   compileLiveSystemInstruction,
 } from '../../../src/core/gemini/PromptBuilder';
@@ -360,6 +361,57 @@ describe('PromptBuilder', () => {
       });
       expect(bjtEval.promptText).toContain('EXACTLY one "|"');
       expect(bjtEval.promptText).toContain('{変更|へんこう}');
+    });
+
+    it('builds Daily Voice Diary silent monologue + rewrite schema, Debate opposing stance, and 4-3-2 tip prompts', () => {
+      const diaryLive = compileLiveSystemInstruction({
+        language: 'en',
+        track: 'everyday',
+        targetBand: 'B2',
+        mode: 'diary',
+      });
+      expect(diaryLive).toContain('Listen SILENTLY');
+      expect(diaryLive).toContain('120 seconds');
+
+      const props = EVALUATOR_RESPONSE_SCHEMA.properties as Record<string, unknown>;
+      expect(props).toHaveProperty('diaryNaturalRewrite');
+      expect(props).toHaveProperty('diaryPlusOneRewrite');
+
+      const diaryEval = buildEvaluatorRequest({
+        language: 'en',
+        track: 'everyday',
+        targetBand: 'B2',
+        mode: 'diary',
+        turns: [],
+      });
+      expect(diaryEval.promptText).toContain('diaryNaturalRewrite');
+      expect(diaryEval.promptText).toContain('diaryPlusOneRewrite');
+
+      const debateLive = compileLiveSystemInstruction({
+        language: 'en',
+        track: 'workplace',
+        targetBand: 'C1',
+        mode: 'debate',
+        debateConfig: {
+          motion: 'AI code assistants raise junior developer standards',
+          userStance: 'pro',
+        },
+      });
+      expect(debateLive).toContain('AI code assistants raise junior developer standards');
+      expect(debateLive).toContain('Learner stance: PRO');
+      expect(debateLive).toContain('AI stance (MANDATORY OPPOSING): CON');
+
+      const tipPrompt = buildDrill432InterRoundTipPrompt({
+        language: 'en',
+        roundIndex: 1,
+        transcript: 'Today I want to talk about my daily routine in the office.',
+        speedMetric: 92,
+        speedUnit: 'wpm',
+      });
+      expect(tipPrompt.promptText).toContain('Round 1');
+      expect(tipPrompt.promptText).toContain('120s');
+      expect(tipPrompt.promptText).toContain('92 wpm');
+      expect(tipPrompt.responseSchema).toMatchObject({ required: ['tips'] });
     });
   });
 });

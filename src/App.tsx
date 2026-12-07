@@ -1,5 +1,6 @@
 import { AlertCircle, BookOpen, Home, KeyRound, Sparkles, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createAppError, LingoAppError } from './core/errors/AppError';
 import { createPlatformAdapters } from './adapters';
 import type { PlatformAdapters } from './core/storage/ports';
 import { t } from './locales';
@@ -75,6 +76,7 @@ export function App() {
       return;
     }
     bootStartedRef.current = true;
+    let cancelled = false;
     const overrides = globalThis.__LINGO_TEST_ADAPTERS__;
     const hasAllOverrides = Boolean(
       overrides?.target &&
@@ -83,12 +85,33 @@ export function App() {
       overrides?.keyStorage &&
       overrides?.cloudSync,
     );
-    const adapters: PlatformAdapters = hasAllOverrides
-      ? (overrides as PlatformAdapters)
-      : overrides
-        ? { ...createPlatformAdapters(), ...overrides }
-        : createPlatformAdapters();
-    void bootstrap(adapters).catch(() => undefined);
+
+    void (async () => {
+      try {
+        const adapters: PlatformAdapters = hasAllOverrides
+          ? (overrides as PlatformAdapters)
+          : overrides
+            ? { ...(await createPlatformAdapters()), ...overrides }
+            : await createPlatformAdapters();
+        if (!cancelled) {
+          await bootstrap(adapters);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const appErr =
+            err instanceof LingoAppError
+              ? err
+              : createAppError('LL-DB-606', {
+                  safeContext: { reason: 'adapter_init_failed' },
+                });
+          useAppStore.setState({ lastAppError: appErr });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [bootstrap, bootstrapped]);
 
   useEffect(() => {

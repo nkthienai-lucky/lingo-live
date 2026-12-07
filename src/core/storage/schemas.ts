@@ -275,6 +275,38 @@ export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
       path: PackAssetPathSchema,
     }),
   ),
+  studyPaths: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        language: z.string().min(1),
+        titleVi: z.string().min(1),
+        path: PackAssetPathSchema,
+        lessonCount: z.number().int().positive(),
+      }),
+    )
+    .optional(),
+});
+
+export const StudyPathLessonSchema = z.object({
+  id: z.string().min(1),
+  order: z.number().int().positive(),
+  titleVi: z.string().min(1),
+  goalVi: z.string().min(1),
+  track: TrackIdSchema,
+  mode: TrainingModeSchema,
+  targetBand: z.string().min(1),
+  scenarioId: z.string().min(1).optional(),
+  examId: z.string().min(1).optional(),
+  estimatedMinutes: z.number().int().positive(),
+});
+
+export const StudyPathPackSchema = z.object({
+  id: z.string().min(1),
+  language: z.string().min(1),
+  titleVi: z.string().min(1),
+  descriptionVi: z.string().min(1),
+  lessons: z.array(StudyPathLessonSchema).min(1),
 });
 
 /** Zod runtime schema enforcing PBKDF2-SHA-256 (600,000 iterations) + AES-GCM vault envelope. */
@@ -398,6 +430,45 @@ export const EvaluationResultSchema = z.object({
     }),
   ),
   resolvedMistakeIds: z.array(z.string()),
+  diaryNaturalRewrite: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  diaryPlusOneRewrite: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+});
+
+export const InterpretBilingualPairSchema = z.object({
+  sourceText: z.string(),
+  translatedText: z.string(),
+  direction: z.enum(['to_target', 'to_vi']),
+  latencyMs: z.number().nonnegative().optional(),
+});
+
+export const InterpretMetricsSchema = z.object({
+  avgLatencyMs: z.number().nonnegative(),
+  p95LatencyMs: z.number().nonnegative(),
+  peakTpmTokens: z.number().int().nonnegative(),
+  rolloverCount: z.number().int().nonnegative(),
+  directionSwaps: z.number().int().nonnegative(),
+  bilingualPairs: z.array(InterpretBilingualPairSchema),
+});
+
+export const Drill432RoundMetricSchema = z.object({
+  roundIndex: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  durationLimitSec: z.union([z.literal(180), z.literal(120), z.literal(90)]),
+  activeSpeakingSec: z.number().nonnegative(),
+  wordCount: z.number().int().nonnegative(),
+  speedMetric: z.number().nullable(),
+  speedUnit: z.enum(['wpm', 'spm', 'cpm']),
+  interRoundTips: z.array(z.string()).optional(),
+});
+
+export const DebateSessionConfigSchema = z.object({
+  motion: z.string().min(1),
+  userStance: z.enum(['pro', 'con']),
 });
 
 export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
@@ -424,7 +495,10 @@ export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
   injectedMistakeIds: z.array(z.string()),
   turns: z.array(TurnRecordSchema),
   evaluation: EvaluationResultSchema.optional(),
-  evaluationMode: z.enum(['multimodal_audio', 'text_fallback']).optional(),
+  evaluationMode: z.enum(['multimodal_audio', 'text_fallback', 'interpret_summary']).optional(),
+  interpretMetrics: InterpretMetricsSchema.optional(),
+  drill432Rounds: z.array(Drill432RoundMetricSchema).optional(),
+  debateConfig: DebateSessionConfigSchema.optional(),
 });
 
 export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({

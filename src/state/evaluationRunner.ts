@@ -64,6 +64,41 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
 
   const isStale = (): boolean => seqAtStart !== getActiveSeq();
 
+  if (baseSession.mode === 'interpret') {
+    const updatedAt = nowFn();
+    const interpretSession: SessionRecord = {
+      ...baseSession,
+      updatedAt,
+      evaluationMode: 'interpret_summary',
+    };
+    let saveError: LingoAppError | null = null;
+    try {
+      await adapters.localDb.saveSessionWithAudio(interpretSession, wavBlobsToPersist);
+      if (isStale()) {
+        return;
+      }
+      useAppStore
+        .getState()
+        .recordCompletedSession(interpretSession, useAppStore.getState().mistakes);
+    } catch (err) {
+      if (isStale()) {
+        return;
+      }
+      saveError = toSessionAppError(err, 'LL-DB-603');
+    }
+
+    if (isStale()) {
+      return;
+    }
+    transitionSessionState(set, get, nowFn, 'Debrief', {
+      activeSessionRecord: interpretSession,
+      error: saveError,
+      evaluatingOrigin: null,
+      evaluationNotice: null,
+    });
+    return;
+  }
+
   const { clips, warningCode } = selectAndTrimEvaluatorClips(pendingClips);
   if (warningCode) {
     recordDiagnostic(set, nowFn, {

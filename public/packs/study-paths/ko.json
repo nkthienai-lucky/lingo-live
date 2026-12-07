@@ -1,0 +1,23 @@
+{
+  "id": "study-path-ko",
+  "language": "ko",
+  "titleVi": "Lộ trình Phát âm, Kính ngữ & TOPIK Speaking Tiếng Hàn (15 bài)",
+  "descriptionVi": "Từ phụ âm căng/bật hơi đến hội thoại quán cafe, kính ngữ công sở và mô phỏng TOPIK Speaking Q1-Q6.",
+  "lessons": [
+    { "id": "ko-sp-01", "order": 1, "titleVi": "Khởi động 3 nhóm phụ âm & batchim", "goalVi": "Phân biệt âm thường, âm căng và âm bật hơi chuẩn xác", "track": "beginner", "mode": "coach", "targetBand": "TOPIK 1", "scenarioId": "ko-beginner-consonant-bootcamp", "estimatedMinutes": 5 },
+    { "id": "ko-sp-02", "order": 2, "titleVi": "Shadowing giới thiệu bản thân lịch sự", "goalVi": "Luyện nối âm và đuôi câu -yo tự nhiên", "track": "beginner", "mode": "shadowing", "targetBand": "TOPIK 1", "scenarioId": "ko-beginner-self-intro", "estimatedMinutes": 6 },
+    { "id": "ko-sp-03", "order": 3, "titleVi": "Roleplay chào hỏi và giới thiệu", "goalVi": "Hỏi thăm nghề nghiệp và sở thích cơ bản", "track": "beginner", "mode": "roleplay", "targetBand": "TOPIK 1", "scenarioId": "ko-beginner-self-intro", "estimatedMinutes": 6 },
+    { "id": "ko-sp-04", "order": 4, "titleVi": "Đặt đồ uống tại quán cafe Hàn Quốc", "goalVi": "Chọn size, độ ngọt/đá và yêu cầu thanh toán", "track": "everyday", "mode": "roleplay", "targetBand": "TOPIK 2", "scenarioId": "ko-everyday-cafe-order", "estimatedMinutes": 7 },
+    { "id": "ko-sp-05", "order": 5, "titleVi": "Lên kế hoạch cuối tuần cùng bạn bè", "goalVi": "Đề xuất lịch hẹn, thống nhất thời gian và địa điểm", "track": "everyday", "mode": "coach", "targetBand": "TOPIK 3", "scenarioId": "ko-everyday-weekend-plans", "estimatedMinutes": 7 },
+    { "id": "ko-sp-06", "order": 6, "titleVi": "Nhật ký giọng nói 120s cuối tuần", "goalVi": "Kể trải nghiệm thực tế bằng cấu trúc thì quá khứ ổn định", "track": "everyday", "mode": "diary", "targetBand": "TOPIK 3", "estimatedMinutes": 4 },
+    { "id": "ko-sp-07", "order": 7, "titleVi": "Shadowing hẹn lịch tự nhiên", "goalVi": "Bắt chước ngữ điệu lên xuống cuối câu hỏi", "track": "everyday", "mode": "shadowing", "targetBand": "TOPIK 3", "scenarioId": "ko-everyday-weekend-plans", "estimatedMinutes": 6 },
+    { "id": "ko-sp-08", "order": 8, "titleVi": "Phiên dịch giao tiếp du lịch Việt - Hàn", "goalVi": "Phiên dịch ngắn gọn các câu hỏi thường gặp", "track": "everyday", "mode": "interpret", "targetBand": "TOPIK 4", "estimatedMinutes": 6 },
+    { "id": "ko-sp-09", "order": 9, "titleVi": "Luyện trôi chảy 4-3-2 chủ đề thói quen sống", "goalVi": "Giảm từ đệm và tăng tốc độ phản xạ qua 3 vòng", "track": "everyday", "mode": "drill_432", "targetBand": "TOPIK 4", "estimatedMinutes": 8 },
+    { "id": "ko-sp-10", "order": 10, "titleVi": "Họp nhóm đồng bộ tiến độ công việc", "goalVi": "Dùng đúng mức kính ngữ với cấp trên và đồng nghiệp", "track": "workplace", "mode": "roleplay", "targetBand": "TOPIK 4", "scenarioId": "ko-workplace-team-sync", "estimatedMinutes": 8 },
+    { "id": "ko-sp-11", "order": 11, "titleVi": "Thương lượng lịch hẹn với khách hàng", "goalVi": "Sử dụng biểu hiện kính ngữ -si- và câu đề nghị trang trọng", "track": "workplace", "mode": "coach", "targetBand": "TOPIK 5", "scenarioId": "ko-workplace-client-schedule", "estimatedMinutes": 8 },
+    { "id": "ko-sp-12", "order": 12, "titleVi": "Tranh biện 1-1: Làm việc trực tuyến vs trực tiếp", "goalVi": "Phát triển lập luận phản biện mạch lạc trong môi trường công sở", "track": "workplace", "mode": "debate", "targetBand": "TOPIK 5", "scenarioId": "ko-workplace-team-sync", "estimatedMinutes": 8 },
+    { "id": "ko-sp-13", "order": 13, "titleVi": "Luyện trôi chảy 4-3-2 chủ đề công nghệ", "goalVi": "Nén thông tin chính gọn trong vòng cuối 90s", "track": "workplace", "mode": "drill_432", "targetBand": "TOPIK 5", "estimatedMinutes": 8 },
+    { "id": "ko-sp-14", "order": 14, "titleVi": "Nhật ký 120s phản ánh dự án", "goalVi": "Tự sửa lỗi kính ngữ trong khi kể lại tình huống họp", "track": "workplace", "mode": "diary", "targetBand": "TOPIK 5", "estimatedMinutes": 5 },
+    { "id": "ko-sp-15", "order": 15, "titleVi": "Thi thử TOPIK Speaking Q1-Q6 trọn bộ", "goalVi": "Hoàn thành đủ 6 câu theo đúng chuẩn NIIED", "track": "exam", "mode": "exam_sim", "targetBand": "TOPIK 4", "examId": "topik-speaking-01", "estimatedMinutes": 14 }
+  ]
+}

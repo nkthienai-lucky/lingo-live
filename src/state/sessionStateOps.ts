@@ -30,6 +30,11 @@ export function clearAllTimers(rt: SessionRuntime): void {
   rt.drainTimer = clearTimer(rt.drainTimer);
   rt.reconnectTimer = clearTimer(rt.reconnectTimer);
   rt.readingWatchdogTimer = clearTimer(rt.readingWatchdogTimer);
+  rt.diaryDrainTimer = clearTimer(rt.diaryDrainTimer);
+  if (rt.monologueTimer !== null) {
+    clearInterval(rt.monologueTimer);
+    rt.monologueTimer = null;
+  }
   if (rt.examTimer !== null) {
     clearInterval(rt.examTimer);
     rt.examTimer = null;
@@ -145,6 +150,12 @@ export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime
   if (state.activeMode === 'shadowing') {
     return state.shadowingPhase === 'ShadowingUser' && state.isPttPressed;
   }
+  if (state.activeMode === 'diary') {
+    return state.diaryState?.phase === 'monologue' && !state.isMicPaused;
+  }
+  if (state.activeMode === 'drill_432') {
+    return state.drill432State?.phase === 'speaking' && !state.isMicPaused;
+  }
   if (state.micMode === 'push_to_talk') {
     return state.isPttPressed;
   }
@@ -222,7 +233,11 @@ export function scheduleTurnPhoneticsPatch(
 export const scheduleZhPhoneticsPatch = scheduleTurnPhoneticsPatch;
 
 /** Finalizes the active user turn and persists its WAV clip/blob in session store state. */
-export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+export function finalizeActiveUserTurn(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  options?: { fromAiArrival?: boolean },
+): void {
   const draft = rt.activeUserTurn;
   const completedWav = rt.turnRecorder.finishTurn();
   rt.activeUserTurn = null;
@@ -246,11 +261,22 @@ export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRunt
   rt.pendingTranscriptUserTurnId = trimmedText.length === 0 ? turnId : null;
 
   const now = rt.nowFn();
+  if (state.activeMode === 'interpret') {
+    if (options?.fromAiArrival) {
+      if (rt.pendingInterpretUserEndMs === null) {
+        rt.pendingInterpretUserEndMs = rt.lastVoiceFrameAtMs ?? draft?.startedAtMs ?? now;
+      }
+    } else {
+      rt.pendingInterpretUserEndMs = now;
+    }
+    rt.lastVoiceFrameAtMs = null;
+  }
   const durationSec = completedWav
     ? Number(completedWav.durationSec.toFixed(2))
     : Math.max(0, Number(((now - (draft?.startedAtMs ?? now)) / 1000).toFixed(2)));
 
   const currentQ = state.examState && state.examState.questions[state.examState.questionIndex];
+  const drillRound = state.activeMode === 'drill_432' ? state.drill432State?.roundIndex : undefined;
   const record: TurnRecord = {
     id: turnId,
     speaker: 'user',
@@ -258,16 +284,24 @@ export function finalizeActiveUserTurn(deps: SessionRuntimeDeps, rt: SessionRunt
     durationSec,
     hasAudioClip,
     ...(draft?.examQuestionNum !== undefined ? { examQuestionNum: draft.examQuestionNum } : {}),
-    ...(draft?.targetPromptText ? { targetPromptText: draft.targetPromptText } : {}),
+    ...(drillRound !== undefined ? { roundIndex: drillRound } : {}),
+    ...(draft?.targetPromptText
+      ? { targetPromptText: draft.targetPromptText }
+      : state.activeMode === 'interpret'
+        ? { targetPromptText: rt.interpretDirection }
+        : {}),
     timestampMs: now,
   };
 
+  const clipPartId =
+    currentQ?.partId ?? (drillRound !== undefined ? `round-${drillRound}` : undefined);
   const newClip =
     completedWav && completedWav.pcm.length > 0
       ? {
           turnId,
           pcm16k: completedWav.pcm,
-          ...(currentQ?.partId ? { partId: currentQ.partId } : {}),
+          ...(clipPartId ? { partId: clipPartId } : {}),
+          ...(drillRound !== undefined ? { roundIndex: drillRound } : {}),
         }
       : null;
 
@@ -360,9 +394,18 @@ export function commitAiDraftTurn(deps: SessionRuntimeDeps, rt: SessionRuntime):
   scheduleTurnPhoneticsPatch(deps, rt, turnId, text, state.activeLanguage);
 }
 
-/** Arms the 4.5s SilenceNudge timer while waiting for AI response in non-exam modes. */
+/** Arms the 4.5s SilenceNudge timer while waiting for AI response in conversational modes. */
 export function armSilenceNudgeTimer(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
   rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+  const initial = deps.get();
+  if (
+    initial.activeMode === 'exam_sim' ||
+    initial.activeMode === 'interpret' ||
+    initial.activeMode === 'diary' ||
+    initial.activeMode === 'drill_432'
+  ) {
+    return;
+  }
   rt.silenceNudgeTimer = setTimeout(() => {
     if (rt.seq !== deps.getActiveSeq()) {
       return;
@@ -371,7 +414,10 @@ export function armSilenceNudgeTimer(deps: SessionRuntimeDeps, rt: SessionRuntim
     if (
       state.sessionState === 'Ready' &&
       state.readySubState === 'WaitingAI' &&
-      state.activeMode !== 'exam_sim'
+      state.activeMode !== 'exam_sim' &&
+      state.activeMode !== 'interpret' &&
+      state.activeMode !== 'diary' &&
+      state.activeMode !== 'drill_432'
     ) {
       transitionReadySubState(deps.set, deps.get, rt.nowFn, 'SilenceNudge');
     }

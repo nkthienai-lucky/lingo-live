@@ -36,6 +36,7 @@ export interface WebCloudSyncAdapterOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  allowRelativeEndpoint?: boolean;
 }
 
 function chunkEnvelopes(items: SyncEntityEnvelope[], chunkSize: number): SyncEntityEnvelope[][] {
@@ -109,6 +110,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+  private readonly allowRelativeEndpoint?: boolean;
 
   private lastSyncedAt: number | null = null;
   private lastErrorCode?: string;
@@ -122,6 +124,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     this.fetchImpl = options.fetchImpl ?? ((...args) => globalThis.fetch(...args));
     this.timeoutMs = options.timeoutMs ?? DEFAULT_SYNC_TIMEOUT_MS;
     this.storage = resolveDefaultStorage(options.storage);
+    this.allowRelativeEndpoint = options.allowRelativeEndpoint;
   }
 
   private readPersistedWatermark(endpointUrl: string): EndpointWatermark {
@@ -183,10 +186,27 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
   }
 
   private resolveEndpoint(settings: AppSettings): string {
+    const allowRelative =
+      this.allowRelativeEndpoint ??
+      (typeof window === 'undefined' ||
+        ((window.location?.protocol === 'http:' || window.location?.protocol === 'https:') &&
+          window.location?.hostname !== 'tauri.localhost'));
     if (settings.syncEndpointUrl === undefined) {
+      if (!allowRelative) {
+        this.lastErrorCode = 'LL-SYNC-802';
+        throw createAppError('LL-SYNC-802', {
+          safeContext: { reason: 'native_relative_endpoint_rejected' },
+        });
+      }
       return DEFAULT_SYNC_ENDPOINT;
     }
     const custom = settings.syncEndpointUrl.trim();
+    if (!allowRelative && (custom.length === 0 || custom.startsWith('/'))) {
+      this.lastErrorCode = 'LL-SYNC-802';
+      throw createAppError('LL-SYNC-802', {
+        safeContext: { reason: 'native_relative_endpoint_rejected' },
+      });
+    }
     if (!isValidSyncEndpointUrl(custom)) {
       this.lastErrorCode = 'LL-SYNC-802';
       throw createAppError('LL-SYNC-802', {

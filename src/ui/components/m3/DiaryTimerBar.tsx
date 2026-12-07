@@ -1,0 +1,62 @@
+import { BookHeart, CheckSquare, Clock } from 'lucide-react';
+import { t } from '../../../locales';
+import { useSessionStore } from '../../../state/sessionStore';
+import { formatClock } from '../../utils/formatClock';
+
+/**
+ * Lazy-loaded header bar for `Daily Voice Diary` (`120s` monologue, `FR-16`, `TC-47`):
+ * AI audio remains silenced during the countdown until finished.
+ */
+export default function DiaryTimerBar() {
+  const diaryState = useSessionStore((s) => s.diaryState);
+  const finishDiaryEarly = useSessionStore((s) => s.finishDiaryEarly);
+
+  if (!diaryState) {
+    return null;
+  }
+
+  return (
+    <section
+      aria-label={t('components.diaryTimerBar.title')}
+      data-testid="diary-timer-bar"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+    >
+      <div className="flex items-center gap-2.5">
+        <BookHeart className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+        <div className="flex flex-col">
+          <span className="text-sm font-semibold text-[var(--text-primary)]">
+            {t('components.diaryTimerBar.title')}
+          </span>
+          <span className="text-xs text-[var(--text-secondary)]">
+            {diaryState.phase === 'draining'
+              ? t('components.diaryTimerBar.drainingNote')
+              : t('components.diaryTimerBar.silentNote')}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <span
+          data-testid="diary-remaining-clock"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
+        >
+          <Clock className="h-4 w-4 text-[var(--state-recording)]" aria-hidden="true" />
+          {formatClock(diaryState.remainingSec)}
+        </span>
+
+        <button
+          type="button"
+          data-testid="diary-finish-early-btn"
+          disabled={diaryState.phase !== 'monologue'}
+          onClick={() => {
+            void finishDiaryEarly();
+          }}
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+        >
+          <CheckSquare className="h-4 w-4" aria-hidden="true" />
+          <span>{t('components.diaryTimerBar.finishBtn')}</span>
+        </button>
+      </div>
+    </section>
+  );
+}

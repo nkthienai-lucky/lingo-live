@@ -39,11 +39,14 @@ export interface LiveSetupOptions {
   systemInstruction: string;
   voiceName?: string;
   inputLanguageCodes?: string[];
+  omitInputLanguageCodes?: boolean;
   disableAutoVad?: boolean;
   vadSilenceMs?: 800 | 1200 | 2500;
   resumptionHandle?: string;
   tpmLimit?: number;
   allowClientContent?: boolean;
+  compressionTriggerTokens?: string;
+  slidingWindowTargetTokens?: string;
   ephemeralToken?: string;
   translationConfig?: TranslationConfig;
 }
@@ -143,22 +146,30 @@ function buildSetupPayload(opts: LiveSetupOptions): string {
     automaticActivityDetection.silenceDurationMs = DEFAULT_VAD_SILENCE_MS;
   }
 
+  const compression: Record<string, unknown> = {
+    slidingWindow: opts.slidingWindowTargetTokens
+      ? { targetTokens: opts.slidingWindowTargetTokens }
+      : {},
+  };
+  if (opts.compressionTriggerTokens) {
+    compression.triggerTokens = opts.compressionTriggerTokens;
+  }
+
   const setup: Record<string, unknown> = {
     model,
     generationConfig,
     systemInstruction: {
       parts: [{ text: opts.systemInstruction }],
     },
-    inputAudioTranscription: opts.inputLanguageCodes?.length
-      ? { languageCodes: opts.inputLanguageCodes }
-      : {},
+    inputAudioTranscription:
+      !opts.omitInputLanguageCodes && opts.inputLanguageCodes?.length
+        ? { languageCodes: opts.inputLanguageCodes }
+        : {},
     outputAudioTranscription: {},
     realtimeInputConfig: {
       automaticActivityDetection,
     },
-    contextWindowCompression: {
-      slidingWindow: {},
-    },
+    contextWindowCompression: compression,
     sessionResumption: opts.resumptionHandle ? { handle: opts.resumptionHandle } : {},
   };
 

@@ -3419,4 +3419,470 @@ describe('sessionStore', () => {
     });
     expect(h.sockets).toHaveLength(4);
   });
+
+  it('finalizes in-progress user turn and WAV clip when audio interruption begins mid-sentence', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'roleplay',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    h.sockets[0]?.open();
+    h.sockets[0]?.emitServerJson({ setupComplete: {} });
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().sessionState).toBe('Ready');
+    });
+
+    useSessionStore.getState().setPttPressed(true);
+    expect(useSessionStore.getState().isPttPressed).toBe(true);
+    h.audio.emitCaptureChunk({
+      pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(500)),
+      pcm16k: new Int16Array(1600).fill(500),
+      rmsEnergy: 0.05,
+    });
+    h.sockets[0]?.emitServerJson({
+      serverContent: { inputTranscription: { text: 'Half a sentence before call' } },
+    });
+
+    // Incoming phone call interruption ('began') must finalize user WAV & clear PTT
+    h.audio.triggerInterruption('began');
+    expect(useSessionStore.getState().isPttPressed).toBe(false);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    const userTurns = useSessionStore.getState().turns.filter((t) => t.speaker === 'user');
+    expect(userTurns).toHaveLength(1);
+    expect(userTurns[0]?.hasAudioClip).toBe(true);
+    expect(useSessionStore.getState().savedTurnAudioBlobs).toHaveLength(1);
+    expect(
+      useSessionStore.getState().diagnosticEvents.some((ev) => ev.errorCode === 'LL-AUD-306'),
+    ).toBe(true);
+  });
+
+  it('runs Live Interpret with 4+ clean direction swaps, 18.2K TPM auto-rollover without resumptionHandle, and summary-only Debrief (TC-48)', async () => {
+    let now = 1_000;
+    const h = setupTestHarness({
+      settings: { translateModelId: 'gemini-4-live-translate', micMode: 'push_to_talk' },
+      profile: {
+        discoveredTranslateModels: ['gemini-4-live-translate'],
+      },
+    });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'interpret',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+      nowFn: () => now,
+    });
+
+    const ws0 = h.sockets[0]!;
+    ws0.open();
+    const setup0 = ws0.sentPayloads[0]?.setup as Record<string, unknown>;
+    expect(setup0.inputAudioTranscription).toEqual({});
+    expect(setup0.generationConfig).toMatchObject({
+      translationConfig: { targetLanguageCode: 'en-US', echoTargetLanguage: true },
+    });
+    ws0.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // User turn + translation output -> latency tracked & SilenceNudge suppressed
+    useSessionStore.getState().setPttPressed(true);
+    now = 1_500;
+    h.audio.emitCaptureChunk({
+      pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(600)),
+      pcm16k: new Int16Array(1600).fill(600),
+      rmsEnergy: 0.06,
+    });
+    ws0.emitServerJson({
+      serverContent: { inputTranscription: { text: 'Xin chao doi tac' } },
+    });
+    now = 2_000;
+    useSessionStore.getState().setPttPressed(false);
+    now = 2_450;
+    ws0.emitServerJson({
+      serverContent: {
+        outputTranscription: { text: 'Hello partner' },
+        turnComplete: true,
+      },
+    });
+
+    // Save a resumptionHandle on wire to verify clean swaps/rollovers NEVER reuse it
+    ws0.emitServerJson({
+      sessionResumptionUpdate: { resumable: true, newHandle: 'stale-handle-should-not-reuse' },
+    });
+
+    // Perform 4 direction swaps (more than MAX_RECONNECT_ATTEMPTS = 3)
+    for (let i = 1; i <= 4; i += 1) {
+      useSessionStore.getState().swapInterpretDirection();
+      const wsNext = h.sockets[i]!;
+      expect(wsNext).toBeDefined();
+      wsNext.open();
+      const nextSetup = wsNext.sentPayloads[0]?.setup as Record<string, unknown>;
+      expect(nextSetup.sessionResumption).toEqual({});
+      expect(nextSetup.generationConfig).toMatchObject({
+        translationConfig: {
+          targetLanguageCode: i % 2 === 1 ? 'vi-VN' : 'en-US',
+          echoTargetLanguage: true,
+        },
+      });
+      wsNext.emitServerJson({ setupComplete: {} });
+      await flushMicrotasks();
+      expect(useSessionStore.getState().sessionState).toBe('Ready');
+    }
+    expect(useSessionStore.getState().interpretDirectionSwaps).toBe(4);
+    expect(useSessionStore.getState().interpretDirection).toBe('to_target');
+
+    // Auto-rollover cleanly at >= 18_200 tokens (< 18.5K before 20K cap)
+    const ws4 = h.sockets[4]!;
+    ws4.emitServerJson({ usageMetadata: { totalTokenCount: 18_300 } });
+    const ws5 = h.sockets[5]!;
+    expect(ws5).toBeDefined();
+    ws5.open();
+    const setup5 = ws5.sentPayloads[0]?.setup as Record<string, unknown>;
+    expect(setup5.sessionResumption).toEqual({});
+    ws5.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+    expect(useSessionStore.getState().interpretRolloverCount).toBe(1);
+    expect(useSessionStore.getState().tpmTokens).toBe(0);
+
+    // End Interpret session -> Debrief skips REST Band evaluation & Mistake Bank
+    await useSessionStore.getState().endSession();
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(vi.mocked(h.restClient.evaluateJson)).not.toHaveBeenCalled();
+    const record = useSessionStore.getState().activeSessionRecord;
+    expect(record?.evaluationMode).toBe('interpret_summary');
+    expect(record?.evaluation).toBeUndefined();
+    expect(record?.interpretMetrics).toMatchObject({
+      avgLatencyMs: 450,
+      p95LatencyMs: 450,
+      peakTpmTokens: 18_300,
+      rolloverCount: 1,
+      directionSwaps: 4,
+    });
+    expect(record?.interpretMetrics?.bilingualPairs).toHaveLength(1);
+    expect(record?.interpretMetrics?.bilingualPairs[0]).toMatchObject({
+      sourceText: 'Xin chao doi tac',
+      translatedText: 'Hello partner',
+    });
+  });
+
+  it('runs Daily Voice Diary 120s monologue cleanly in hands_free mode, suppresses AI audio, and drains 600ms on early finish (TC-47)', async () => {
+    await import('../../src/state/runners/diaryRunner');
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'diary',
+      targetBand: 'B2',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0]!;
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().diaryState).toMatchObject({
+      totalSeconds: 120,
+      remainingSec: 120,
+      phase: 'monologue',
+    });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(
+      ws.sentPayloads.some(
+        (p) =>
+          typeof p.realtimeInput === 'object' &&
+          p.realtimeInput !== null &&
+          'activityStart' in (p.realtimeInput as Record<string, unknown>),
+      ),
+    ).toBe(true);
+
+    // Server accidental audio_24k chunk during Diary monologue must be suppressed
+    ws.emitServerJson({
+      serverContent: {
+        modelTurn: {
+          parts: [
+            { inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAAA' } },
+            { text: 'Should be ignored' },
+          ],
+        },
+      },
+    });
+    expect(h.audio.enqueueCalls).toHaveLength(0);
+
+    // Advancing 10s without user pauses decrements countdown and keeps mic open (auto-VAD disabled)
+    h.audio.emitCaptureChunk({
+      pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(500)),
+      pcm16k: new Int16Array(1600).fill(500),
+      rmsEnergy: 0.05,
+    });
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: 'Today was productive.' } } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(useSessionStore.getState().diaryState?.remainingSec).toBe(110);
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    // Early finish drains 600ms for late inputTranscription then moves to Evaluating -> Debrief
+    const evalPromise = useSessionStore.getState().finishDiaryEarly();
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().diaryState?.phase).toBe('draining');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+    ws.emitServerJson({
+      serverContent: { inputTranscription: { text: 'I finished two designs.' } },
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    await evalPromise;
+
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(vi.mocked(h.restClient.evaluateJson)).toHaveBeenCalledTimes(1);
+    const saved = useSessionStore.getState().activeSessionRecord;
+    expect(saved?.mode).toBe('diary');
+    expect(saved?.turns.some((t) => t.speaker === 'user')).toBe(true);
+  });
+
+  it('runs 4-3-2 Fluency Drill across 180s -> 120s -> 90s rounds, skips 429 inter-round tip silently, and stores Debate config (TC-47)', async () => {
+    await import('../../src/state/runners/drill432Runner');
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+    vi.mocked(h.restClient.evaluateJson)
+      .mockRejectedValueOnce(createAppError('LL-NET-202', { httpStatus: 429 }))
+      .mockResolvedValueOnce({ tips: ['Nối ý bằng từ nối ngắn', 'Giảm ngập ngừng đầu câu'] })
+      .mockResolvedValueOnce(makeEvalResult());
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'drill_432',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws = h.sockets[0]!;
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+
+    // Round 1 (180s)
+    expect(useSessionStore.getState().drill432State).toMatchObject({
+      roundIndex: 1,
+      roundSeconds: 180,
+      remainingSec: 180,
+      phase: 'speaking',
+    });
+    h.audio.emitCaptureChunk({
+      pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(400)),
+      pcm16k: new Int16Array(1600).fill(400),
+      rmsEnergy: 0.05,
+    });
+    ws.emitServerJson({
+      serverContent: { inputTranscription: { text: 'First round speaking sample words' } },
+    });
+    await useSessionStore.getState().completeDrill432Round();
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+
+    // 429 error on Round 1 tip must be silently skipped without ErrorFallback
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().drill432State?.phase).toBe('ready_next');
+    expect(useSessionStore.getState().drill432State?.rounds).toHaveLength(1);
+    expect(useSessionStore.getState().drill432State?.currentTips).toEqual([]);
+
+    // Round 2 (120s)
+    useSessionStore.getState().startNextDrill432Round();
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().drill432State).toMatchObject({
+      roundIndex: 2,
+      roundSeconds: 120,
+      phase: 'speaking',
+    });
+    h.audio.emitCaptureChunk({
+      pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(420)),
+      pcm16k: new Int16Array(1600).fill(420),
+      rmsEnergy: 0.05,
+    });
+    ws.emitServerJson({
+      serverContent: { inputTranscription: { text: 'Second round faster clearer fluency' } },
+    });
+    await useSessionStore.getState().completeDrill432Round();
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+
+    expect(useSessionStore.getState().drill432State?.phase).toBe('ready_next');
+    expect(useSessionStore.getState().drill432State?.rounds).toHaveLength(2);
+    expect(useSessionStore.getState().drill432State?.currentTips).toHaveLength(2);
+
+    // Round 3 (90s) -> completes drill into Debrief
+    useSessionStore.getState().startNextDrill432Round();
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().drill432State).toMatchObject({
+      roundIndex: 3,
+      roundSeconds: 90,
+      phase: 'speaking',
+    });
+    h.audio.emitCaptureChunk({
+      pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(450)),
+      pcm16k: new Int16Array(1600).fill(450),
+      rmsEnergy: 0.05,
+    });
+    ws.emitServerJson({
+      serverContent: { inputTranscription: { text: 'Third round super concise summary' } },
+    });
+    await useSessionStore.getState().completeDrill432Round();
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    const savedDrill = useSessionStore.getState().activeSessionRecord;
+    expect(savedDrill?.drill432Rounds).toHaveLength(3);
+    expect(savedDrill?.turns.filter((t) => t.speaker === 'user').map((t) => t.roundIndex)).toEqual([
+      1, 2, 3,
+    ]);
+
+    // Debate session persists motion and userStance
+    useSessionStore.getState().resetToIdle();
+    const hDebate = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'workplace',
+      mode: 'debate',
+      targetBand: 'C1',
+      debateConfig: { motion: 'Four-day workweek boosts output', userStance: 'con' },
+      wsFactory: hDebate.wsFactory,
+      restClient: hDebate.restClient,
+    });
+    const wsDebate = hDebate.sockets[0]!;
+    wsDebate.open();
+    const setupStr = JSON.stringify(wsDebate.sentPayloads[0]?.setup ?? {});
+    expect(setupStr).toContain('Four-day workweek boosts output');
+    expect(setupStr).toContain('MANDATORY OPPOSING');
+    wsDebate.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    expect(useSessionStore.getState().debateConfig).toEqual({
+      motion: 'Four-day workweek boosts output',
+      userStance: 'con',
+    });
+  });
+
+  it('supports Diary push_to_talk auto-gating, drain audio suppression, WS reconnect countdown resume, and offline local WAV fallback (I-2)', async () => {
+    await import('../../src/state/runners/diaryRunner');
+    vi.useFakeTimers();
+
+    // Part A: push_to_talk + drain audio suppression + WS reconnect countdown resume
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'diary',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws0 = h.sockets[0]!;
+    ws0.open();
+    ws0.emitServerJson({ setupComplete: {} });
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    useSessionStore.getState().setPttPressed(true);
+    useSessionStore.getState().setPttPressed(false);
+    expect(useSessionStore.getState().diaryState?.phase).toBe('monologue');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(useSessionStore.getState().diaryState?.remainingSec).toBe(115);
+
+    // Emit speech + unexpected WS drop -> reconnect resumes timer cleanly at 115
+    h.audio.emitCaptureChunk(makeSpeechChunk());
+    ws0.dropUnexpected(1006);
+    expect(useSessionStore.getState().sessionState).toBe('Reconnecting');
+    await vi.advanceTimersByTimeAsync(500);
+    const ws1 = h.sockets[1]!;
+    ws1.open();
+    ws1.emitServerJson({ setupComplete: {} });
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(useSessionStore.getState().diaryState?.remainingSec).toBe(113);
+
+    // Finish early -> accidental audio_24k during 600ms drain must STILL be suppressed
+    const finishPromise = useSessionStore.getState().finishDiaryEarly();
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().diaryState?.phase).toBe('draining');
+    ws1.emitServerJson({
+      serverContent: {
+        modelTurn: {
+          parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAAA' } }],
+        },
+      },
+    });
+    expect(h.audio.enqueueCalls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(600);
+    await finishPromise;
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+
+    // Part B: offline WS failure during Connecting in Diary mode enters local WAV recording fallback
+    useSessionStore.getState().resetToIdle();
+    const hOffline = setupTestHarness({ settings: { micMode: 'hands_free' } });
+    vi.mocked(hOffline.restClient.evaluateJson).mockRejectedValue(
+      createAppError('LL-NET-202', { httpStatus: 503 }),
+    );
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'diary',
+      targetBand: 'B1',
+      wsFactory: hOffline.wsFactory,
+      restClient: hOffline.restClient,
+    });
+    const wsOffline = hOffline.sockets[0]!;
+    wsOffline.dropUnexpected(1006);
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 12; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+    expect(useSessionStore.getState().diaryState?.phase).toBe('monologue');
+    expect(hOffline.audio.adapter.isMicGateOpen()).toBe(true);
+    hOffline.audio.emitCaptureChunk(makeSpeechChunk());
+    await useSessionStore.getState().finishDiaryEarly();
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().activeSessionRecord?.turns.some((t) => t.hasAudioClip)).toBe(
+      true,
+    );
+  });
 });

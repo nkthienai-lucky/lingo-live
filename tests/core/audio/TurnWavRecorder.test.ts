@@ -138,4 +138,36 @@ describe('TurnWavRecorder', () => {
     recorder.discardTurn();
     expect(recorder.finishTurn()).toBeNull();
   });
+
+  it('supports configurable maxTurnSeconds (181s for 4-3-2 Round 1 180s without false LL-AUD-308)', () => {
+    const recorder = new TurnWavRecorder(181);
+    recorder.startTurn('drill-r1');
+
+    const chunk180s = new Int16Array(180 * 16000);
+    chunk180s.fill(222);
+    const res180 = recorder.pushChunk(
+      { pcm16kBase64: '', pcm16k: chunk180s, rmsEnergy: 0.2 },
+      { isMicGateOpen: true, isAiPlaying: false },
+    );
+    expect(res180.activeSamplesAdded).toBe(180 * 16000);
+    expect(res180.capError).toBeUndefined();
+
+    const completed = recorder.finishTurn();
+    expect(completed).not.toBeNull();
+    expect(completed!.durationSec).toBe(180);
+    expect(completed!.truncatedByCap).toBe(false);
+
+    // Pushing 2s more on a 181s-capped recorder still triggers LL-AUD-308 cleanly
+    recorder.startTurn('drill-r1-over');
+    recorder.pushChunk(
+      { pcm16kBase64: '', pcm16k: chunk180s, rmsEnergy: 0.2 },
+      { isMicGateOpen: true, isAiPlaying: false },
+    );
+    const overChunk = new Int16Array(2 * 16000).fill(333);
+    const overRes = recorder.pushChunk(
+      { pcm16kBase64: '', pcm16k: overChunk, rmsEnergy: 0.2 },
+      { isMicGateOpen: true, isAiPlaying: false },
+    );
+    expect(overRes.capError?.code).toBe('LL-AUD-308');
+  });
 });

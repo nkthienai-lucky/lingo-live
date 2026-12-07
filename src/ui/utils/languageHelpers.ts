@@ -1,5 +1,32 @@
 import type { LanguageRegistry } from '../../core/languages/LanguageRegistry';
-import type { LanguageCode, LanguageProfile } from '../../core/storage/types';
+import type { LanguageCode, LanguageProfile, TrainingMode } from '../../core/storage/types';
+import { t } from '../../locales';
+
+/** Translates a `TrainingMode` identifier into a localized Vietnamese display label. */
+export function formatTrainingModeLabel(mode: TrainingMode | string): string {
+  switch (mode) {
+    case 'roleplay':
+      return t('components.quickSetupBar.modes.roleplay');
+    case 'coach':
+      return t('components.quickSetupBar.modes.coach');
+    case 'shadowing':
+      return t('components.quickSetupBar.modes.shadowing');
+    case 'diary':
+      return t('components.quickSetupBar.modes.diary');
+    case 'drill_432':
+      return t('components.quickSetupBar.modes.drill_432');
+    case 'debate':
+      return t('components.quickSetupBar.modes.debate');
+    case 'interpret':
+      return t('components.quickSetupBar.modes.interpret');
+    case 'exam_sim':
+      return t('components.quickSetupBar.modes.exam_sim');
+    case 'placement':
+      return 'Quick Placement';
+    default:
+      return mode;
+  }
+}
 
 /** Returns the `phoneticsMode` configured for `language`, falling back cleanly for built-ins. */
 export function getLanguagePhoneticsMode(

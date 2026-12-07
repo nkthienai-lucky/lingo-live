@@ -1,9 +1,5 @@
 import { createAppError } from '../core/errors/AppError';
 import type { PlatformAdapters, PlatformTarget } from '../core/storage/ports';
-import { WebCloudSyncAdapter } from './web/CloudSyncAdapter';
-import { IndexedDbAdapter } from './web/IndexedDbAdapter';
-import { WebAudioEngine } from './web/WebAudioEngine';
-import { WebCryptoKeyVault } from './web/WebCryptoKeyVault';
 
 function resolveDefaultTarget(): PlatformTarget {
   const envTarget = import.meta.env?.VITE_TARGET;
@@ -14,13 +10,25 @@ function resolveDefaultTarget(): PlatformTarget {
 }
 
 /**
- * Instantiates platform-specific adapters (`web`, `capacitor`, `tauri`) behind `PlatformAdapters`
- * so `src/core/` and `src/ui/` remain decoupled from browser or native SDKs.
+ * Dynamically instantiates platform-specific adapters (`web`, `capacitor`, `tauri`) behind
+ * `PlatformAdapters` so `src/core/`, `src/ui/`, and the Web entry bundle contain 0 native bytes.
  */
-export function createPlatformAdapters(target?: PlatformTarget): PlatformAdapters {
+export async function createPlatformAdapters(target?: PlatformTarget): Promise<PlatformAdapters> {
   const resolvedTarget = target ?? resolveDefaultTarget();
 
   if (resolvedTarget === 'web') {
+    const [
+      { WebAudioEngine },
+      { IndexedDbAdapter },
+      { WebCryptoKeyVault },
+      { WebCloudSyncAdapter },
+    ] = await Promise.all([
+      import('./web/WebAudioEngine'),
+      import('./web/IndexedDbAdapter'),
+      import('./web/WebCryptoKeyVault'),
+      import('./web/CloudSyncAdapter'),
+    ]);
+
     const audio = new WebAudioEngine();
     const localDb = new IndexedDbAdapter();
     const keyStorage = new WebCryptoKeyVault(localDb);

@@ -1,5 +1,6 @@
 import { selectTopInjectedMistakes } from '../scoring/MistakeBankManager';
 import type {
+  DebateSessionConfig,
   ExamPack,
   LanguageCode,
   MistakeEntry,
@@ -20,6 +21,7 @@ export interface CompileLiveSystemInstructionParams {
   mode: TrainingMode;
   scenario?: ScenarioPack;
   examPack?: ExamPack;
+  debateConfig?: DebateSessionConfig | null;
   injectedMistakes?: MistakeEntry[];
   customPersona?: string;
 }
@@ -99,11 +101,11 @@ const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
   placement:
     'Mode Placement: Assess speaking proficiency progressively from warm-up to abstract questions without lecturing.',
   diary:
-    'Mode Diary: Listen empathetically to the learner monologue and respond concisely with one supportive follow-up question.',
+    'Mode Diary (120s Monologue): Listen SILENTLY while the learner speaks for up to 120 seconds. Do NOT speak, interrupt, or output audio during the monologue; only transcribe the learner input accurately.',
   drill_432:
-    'Mode 4-3-2 Fluency Drill: Keep prompts minimal and encourage smoother, faster retelling across timed rounds.',
+    'Mode 4-3-2 Fluency Drill: Remain silent while the learner speaks during each timed fluency round (180s/120s/90s). Do NOT interrupt until the client ends the turn.',
   debate:
-    'Mode Debate: Adopt a respectful counter-stance on the topic and challenge the learner with concise rebuttal questions.',
+    'Mode Debate: Adopt the opposing stance to the learner and challenge their argument concisely (1–2 crisp points + 1 sharp counter-question per turn).',
 };
 
 /** Strict Gemini `responseSchema` for the post-session Multimodal Evaluator (`DOC-05` §3.2). */
@@ -176,6 +178,8 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     resolvedMistakeIds: { type: 'ARRAY', items: { type: 'STRING' } },
+    diaryNaturalRewrite: { type: 'STRING' },
+    diaryPlusOneRewrite: { type: 'STRING' },
   },
   required: [
     'overallBand',
@@ -270,8 +274,11 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
   const examLine = params.examPack
     ? `\nExam Context: ${params.examPack.titleVi} (${params.examPack.examType}).`
     : '';
+  const debateLine = params.debateConfig
+    ? `\nDebate Motion: "${params.debateConfig.motion}". Learner stance: ${params.debateConfig.userStance.toUpperCase()}; AI stance (MANDATORY OPPOSING): ${params.debateConfig.userStance === 'pro' ? 'CON' : 'PRO'}.`
+    : '';
 
-  const block1 = `[1. Role & Language Lock]\n${languageLock}${objectiveLine}${examLine}`;
+  const block1 = `[1. Role & Language Lock]\n${languageLock}${objectiveLine}${examLine}${debateLine}`;
 
   const block2 = `[2. Band Calibration]\nTarget Band: ${params.targetBand} (Track: ${params.track}). ${describeBandCalibration(params.track, params.targetBand)}`;
 
@@ -378,6 +385,12 @@ export function buildEvaluatorRequest(
     );
   }
 
+  if (params.mode === 'diary') {
+    sections.push(
+      'Daily Voice Diary Rewrite Rule: Populate diaryNaturalRewrite with a natural, cohesive version of the learner monologue at their targetBand, and diaryPlusOneRewrite with a stronger version elevated by +1 proficiency band.',
+    );
+  }
+
   if (injectedIds.length > 0) {
     sections.push(
       `Injected Mistake Verification (resolvedMistakeIds): Check the learner's turns against these previously open mistakes:\n${injectedDetails}\nInclude an ID in resolvedMistakeIds ONLY if the learner actively used that structure accurately without repeating the error in this session.`,
@@ -394,5 +407,35 @@ export function buildEvaluatorRequest(
     promptText: sections.join('\n\n'),
     responseSchema: EVALUATOR_RESPONSE_SCHEMA,
     clips,
+  };
+}
+
+export const DRILL_432_INTER_ROUND_TIP_SCHEMA: Record<string, unknown> = {
+  type: 'OBJECT',
+  properties: {
+    tips: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: ['tips'],
+};
+
+/** Builds a lightweight text-only REST prompt returning <= 2 concise tips between 4-3-2 rounds. */
+export function buildDrill432InterRoundTipPrompt(params: {
+  language: LanguageCode;
+  languageLabel?: string;
+  roundIndex: 1 | 2;
+  transcript: string;
+  speedMetric: number | null;
+  speedUnit: 'wpm' | 'spm' | 'cpm';
+}): { promptText: string; responseSchema: Record<string, unknown> } {
+  const langName = getLanguageName(params.language, params.languageLabel);
+  const nextSec = params.roundIndex === 1 ? 120 : 90;
+  return {
+    promptText: [
+      `Learner just completed Round ${params.roundIndex} of a 4-3-2 Fluency Drill in ${langName}.`,
+      `Speed: ${params.speedMetric ?? 0} ${params.speedUnit}. Next round is ${nextSec}s on the same topic.`,
+      `Give AT MOST 2 very concise, actionable bullet tips in Vietnamese (under 15 words each) to speak more smoothly and faster in Round ${params.roundIndex + 1}.`,
+      `Round ${params.roundIndex} transcript:\n${params.transcript.trim() || '(no transcript)'}`,
+    ].join('\n\n'),
+    responseSchema: DRILL_432_INTER_ROUND_TIP_SCHEMA,
   };
 }

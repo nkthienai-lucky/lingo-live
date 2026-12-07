@@ -44,6 +44,7 @@
       "tabs": {
         "mistakes": "Sổ lỗi sai",
         "phrasebook": "Sổ tay cụm câu",
+        "progress": "Lộ trình & Radar",
         "history": "Lịch sử buổi học",
         "settings": "Cài đặt & Dữ liệu"
       },
@@ -135,6 +136,10 @@
         "roleplay": "Roleplay",
         "coach": "Coach",
         "shadowing": "Shadowing (Nghe & Nhại)",
+        "diary": "Voice Diary (120s)",
+        "drill_432": "4-3-2 Fluency Drill",
+        "debate": "Tranh biện (Debate)",
+        "interpret": "Phiên dịch (Live Interpret)",
         "exam_sim": "Exam Sim"
       },
       "placementCta": "Kiểm tra trình độ (3 phút)",
@@ -312,6 +317,19 @@
       "wavMissing": "Chưa có file WAV khả dụng cho lượt này.",
       "audioNotesTitle": "Nhận xét phát âm từ audio",
       "noAudioNotes": "Chưa có nhận xét phát âm chi tiết.",
+      "interpretSummaryTitle": "Tóm tắt Phiên dịch Song ngữ & Độ trễ",
+      "interpretAvgLatency": "Độ trễ TB: {{ms}} ms",
+      "interpretP95Latency": "P95: {{ms}} ms",
+      "interpretPeakTpm": "Đỉnh TPM: {{tokens}}",
+      "interpretRollovers": "Rollover sạch: {{count}} lần",
+      "interpretNoPairs": "Chưa có cặp câu dịch nào.",
+      "interpretPinBtn": "Ghim cụm dịch",
+      "interpretPinned": "Đã ghim",
+      "diaryRewriteTitle": "Bản viết lại Daily Voice Diary",
+      "diaryNaturalLabel": "Bản tự nhiên (cùng band)",
+      "diaryPlusOneLabel": "Bản nâng +1 band",
+      "drill432Title": "Tiến trình tốc độ 4-3-2 Fluency Drill",
+      "drill432RoundRow": "Vòng {{round}} ({{limit}}s): {{speed}} {{unit}} · {{words}} từ ({{sec}}s nói)",
       "upgradeLadderTitle": "Nấc thang nâng cấp câu",
       "noUpgradeLadder": "Chưa có gợi ý nâng cấp câu cho phiên này.",
       "userSaidLabel": "Bạn nói",
@@ -342,6 +360,8 @@
       "cancelDeleteBtn": "Hủy",
       "deleteConfirm": "Xóa vĩnh viễn lỗi này khỏi Sổ lỗi sai?",
       "noMatchFilter": "Không có lỗi nào khớp bộ lọc hiện tại.",
+      "exportAnkiCsv": "Xuất Anki CSV",
+      "exportAnkiSuccess": "Đã xuất {{filename}} cho Anki.",
       "categories": {
         "ending_sound": "Âm cuối",
         "tone": "Thanh điệu",
@@ -365,7 +385,9 @@
       "confirmDeleteBtn": "Xác nhận xóa",
       "cancelDeleteBtn": "Hủy",
       "deleteConfirm": "Xóa cụm từ này khỏi Sổ tay?",
-      "noMatchFilter": "Không có cụm từ nào khớp bộ lọc hiện tại."
+      "noMatchFilter": "Không có cụm từ nào khớp bộ lọc hiện tại.",
+      "exportAnkiCsv": "Xuất Anki CSV",
+      "exportAnkiSuccess": "Đã xuất {{filename}} cho Anki."
     },
     "pwaUpdateBanner": {
       "message": "Đã có bản cập nhật mới",
@@ -396,6 +418,36 @@
       "updatedAtLabel": "Cập nhật: {{time}}",
       "keyInvalidError": "Key không hợp lệ hoặc hết quyền (401/403)."
     },
+    "interpretControls": {
+      "title": "Điều khiển Phiên dịch Đồng thời",
+      "directionLabel": "Chiều dịch hiện tại",
+      "swapBtn": "Đổi chiều dịch",
+      "tpmStatus": "{{used}} / {{limit}} TPM · Rollover {{rollovers}}"
+    },
+    "diaryTimerBar": {
+      "title": "Daily Voice Diary (120s)",
+      "silentNote": "AI im lặng lắng nghe trong 120s để bạn nói tự nhiên.",
+      "drainingNote": "Đang chốt transcript cuối và chuyển sang Debrief...",
+      "finishBtn": "Kết thúc sớm"
+    },
+    "drill432Panel": {
+      "title": "4-3-2 Fluency Drill",
+      "roundHeading": "Vòng {{round}}/3 · Mục tiêu {{seconds}}s",
+      "speakingNote": "Nói trôi chảy hết cỡ, AI không ngắt lời giữa chừng.",
+      "tipLoading": "Đang tổng hợp gợi ý ngắn giữa vòng...",
+      "readyNextNote": "Sẵn sàng vào Vòng {{nextRound}} nói lại nhanh và mượt hơn!",
+      "finishRoundBtn": "Xong vòng này",
+      "startNextBtn": "Bắt đầu Vòng {{nextRound}}"
+    },
+    "debateSetupBar": {
+      "title": "Thiết lập Tranh biện (Debate Mode)",
+      "motionLabel": "Luận đề tranh biện (Motion)",
+      "motionPlaceholder": "Nhập chủ đề 1 dòng...",
+      "stanceLabel": "Lập trường của bạn",
+      "stancePro": "Ủng hộ (Pro) — AI phản đối",
+      "stanceCon": "Phản đối (Con) — AI ủng hộ",
+      "bandAdvisory": "Trình độ {{band}} đang chọn thấp hơn mức khuyến nghị (7.0+ / B2+) cho tranh biện."
+    },
     "cloudSyncSettingsPanel": {
       "title": "Đồng bộ đám mây (Cloudflare D1)",
       "localFirstDesc": "Mặc định tắt (Local-First). Dữ liệu học tập chỉ lưu trên thiết bị trừ khi bạn bật đồng bộ.",
@@ -415,6 +467,7 @@
       "testing": "Đang kiểm tra...",
       "connectionOk": "Kết nối Cloud Sync thành công.",
       "connectionFailed": "Kiểm tra kết nối Cloud Sync thất bại.",
+      "nativeHttpsRequired": "Bản Mobile/Desktop cần URL HTTPS đầy đủ (vd: https://<app>.pages.dev/api/sync), không dùng /api/sync.",
       "syncNow": "Đồng bộ ngay",
       "syncing": "Đang đồng bộ...",
       "lastSyncedAt": "Lần đồng bộ gần nhất: {{time}}",
@@ -484,6 +537,36 @@
       "title": "Khung câu gợi ý (A0→A1)",
       "listenBtn": "Nghe mẫu",
       "activeFocus": "Đang chọn"
+    },
+    "studyPath": {
+      "title": "Lộ trình 15 bài có cấu trúc",
+      "languageLabel": "Ngôn ngữ lộ trình",
+      "progressText": "Hoàn thành {{done}}/{{total}} bài",
+      "loading": "Đang tải lộ trình học...",
+      "unavailable": "Ngôn ngữ hiện tại chưa có lộ trình tích hợp sẵn.",
+      "startLesson": "Luyện bài này",
+      "markDone": "Đánh dấu xong",
+      "markUndone": "Đã xong",
+      "minutes": "{{min}} phút",
+      "lessonOrder": "Bài {{order}}"
+    },
+    "weaknessRadar": {
+      "title": "Radar Kỹ năng 4 trục",
+      "notEnoughSessions": "Cần tối thiểu {{min}} buổi có chấm điểm cho ngôn ngữ này để vẽ Radar (hiện có {{count}}/{{min}}).",
+      "sessionCountBadge": "Tổng hợp từ {{count}} buổi đã chấm",
+      "textFallbackNote": "Trục Phát âm hiện đang ước lượng từ phiên text-fallback (chưa có audio).",
+      "tableAriaLabel": "Bảng điểm Radar kỹ năng",
+      "axisColumn": "Kỹ năng",
+      "scoreColumn": "Điểm (%)",
+      "strongestLabel": "Điểm mạnh: {{axis}} ({{score}}%)",
+      "weakestLabel": "Cần cải thiện: {{axis}} ({{score}}%)",
+      "svgAriaLabel": "Biểu đồ Radar 4 kỹ năng cho {{language}}: Trôi chảy {{fluency}}%, Từ vựng {{lexical}}%, Ngữ pháp {{grammar}}%, Phát âm {{pronunciation}}%",
+      "axes": {
+        "fluency": "Trôi chảy",
+        "lexical": "Từ vựng",
+        "grammar": "Ngữ pháp / Văn phong",
+        "pronunciation": "Phát âm / Thanh điệu"
+      }
     }
   },
   "shortcuts": {

@@ -10,6 +10,8 @@ import type {
   EvaluationResult,
   ExamPack,
   ExamQuestionItem,
+  InterpretBilingualPair,
+  InterpretMetrics,
   LanguageCode,
   ScenarioPack,
   SessionRecord,
@@ -496,6 +498,77 @@ export function resolveExamFromApp(
   return appState.examPacksById[appState.selectedExamId] ?? null;
 }
 
+function buildInterpretMetrics(rt: SessionRuntime, turns: TurnRecord[]): InterpretMetrics {
+  const bilingualPairs: InterpretBilingualPair[] = [];
+  let latencyCursor = 0;
+
+  let i = 0;
+  while (i < turns.length) {
+    const first = turns[i]!;
+    if (first.speaker === 'user') {
+      const userGroup: TurnRecord[] = [first];
+      i += 1;
+      while (i < turns.length && turns[i]?.speaker === 'user') {
+        userGroup.push(turns[i]!);
+        i += 1;
+      }
+      const aiGroup: TurnRecord[] = [];
+      while (i < turns.length && turns[i]?.speaker === 'ai') {
+        aiGroup.push(turns[i]!);
+        i += 1;
+      }
+      const sourceText = userGroup
+        .map((t) => t.text.trim())
+        .filter(Boolean)
+        .join(' ');
+      const translatedText = aiGroup
+        .map((t) => t.text.trim())
+        .filter(Boolean)
+        .join(' ');
+      if (!sourceText && !translatedText) {
+        continue;
+      }
+      const latencyMs = aiGroup.length > 0 ? rt.interpretLatenciesMs[latencyCursor++] : undefined;
+      bilingualPairs.push({
+        sourceText,
+        translatedText,
+        direction: first.targetPromptText === 'to_vi' ? 'to_vi' : 'to_target',
+        ...(latencyMs !== undefined ? { latencyMs } : {}),
+      });
+    } else {
+      const translatedText = first.text.trim();
+      i += 1;
+      if (translatedText) {
+        bilingualPairs.push({
+          sourceText: '',
+          translatedText,
+          direction: rt.interpretDirection,
+        });
+      }
+    }
+  }
+
+  const sortedLatencies = [...rt.interpretLatenciesMs].sort((a, b) => a - b);
+  const avgLatencyMs =
+    sortedLatencies.length > 0
+      ? Math.round(sortedLatencies.reduce((acc, v) => acc + v, 0) / sortedLatencies.length)
+      : 0;
+  const p95Idx =
+    sortedLatencies.length > 0
+      ? Math.min(sortedLatencies.length - 1, Math.floor(0.95 * (sortedLatencies.length - 1)))
+      : 0;
+  const p95LatencyMs = sortedLatencies.length > 0 ? Math.round(sortedLatencies[p95Idx]!) : 0;
+
+  return {
+    avgLatencyMs,
+    p95LatencyMs,
+    peakTpmTokens: rt.peakTpmTokens,
+    rolloverCount: rt.interpretRolloverCount,
+    directionSwaps: rt.interpretDirectionSwaps,
+    bilingualPairs,
+  };
+}
+
 /** Builds the pre-evaluation `SessionRecord` snapshot from finalized turns and active speaking stats. */
 export function buildBaseSessionRecord(
   rt: SessionRuntime,
@@ -538,6 +611,15 @@ export function buildBaseSessionRecord(
     fillerCount: 0,
     injectedMistakeIds: rt.injectedMistakes.map((m) => m.id),
     turns: latest.turns,
+    ...(latest.activeMode === 'interpret'
+      ? { interpretMetrics: buildInterpretMetrics(rt, latest.turns) }
+      : {}),
+    ...(latest.activeMode === 'drill_432' && latest.drill432State?.rounds.length
+      ? { drill432Rounds: latest.drill432State.rounds }
+      : {}),
+    ...(latest.activeMode === 'debate' && latest.debateConfig
+      ? { debateConfig: latest.debateConfig }
+      : {}),
   };
 }
 

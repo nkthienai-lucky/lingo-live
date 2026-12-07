@@ -826,7 +826,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       const tablist = screen.getByRole('tablist');
       const tabs = within(tablist).getAllByRole('tab');
-      expect(tabs).toHaveLength(4);
+      expect(tabs).toHaveLength(5);
       expect(tabs[0]).toHaveAttribute('tabindex', '0');
       expect(tabs[1]).toHaveAttribute('tabindex', '-1');
 
@@ -836,11 +836,11 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(document.activeElement).toBe(tabs[1]);
       expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
       fireEvent.keyDown(tabs[1]!, { key: 'End' });
-      expect(document.activeElement).toBe(tabs[3]);
-      fireEvent.keyDown(tabs[3]!, { key: 'Home' });
+      expect(document.activeElement).toBe(tabs[4]);
+      fireEvent.keyDown(tabs[4]!, { key: 'Home' });
       expect(document.activeElement).toBe(tabs[0]);
       fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
-      expect(document.activeElement).toBe(tabs[3]);
+      expect(document.activeElement).toBe(tabs[4]);
 
       fireEvent.click(screen.getByRole('tab', { name: /Sổ tay cụm câu/i }));
       expect(screen.getByText('wrapped up ahead of schedule')).toBeInTheDocument();
@@ -1253,6 +1253,157 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: /Tải lại ứng dụng/i }));
       expect(onReload).toHaveBeenCalledTimes(1);
       consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe('Library M3 Progress Tab (StudyPath, WeaknessRadar) & Anki CSV (TC-49)', () => {
+    it('renders WeaknessRadar SVG + numeric table (>= 3 sessions) and launches StudyPath lesson from LibraryScreen', async () => {
+      const selectAxisSpy = vi.fn().mockResolvedValue(undefined);
+      const setScreenSpy = vi.fn();
+      const loadStudyPathMock = vi.fn().mockResolvedValue({
+        id: 'study-path-en',
+        language: 'en',
+        titleVi: 'Lộ trình Tiếng Anh 15 bài',
+        descriptionVi: 'Mô tả lộ trình',
+        lessons: Array.from({ length: 15 }, (_, idx) => ({
+          id: `en-sp-${String(idx + 1).padStart(2, '0')}`,
+          order: idx + 1,
+          titleVi: `Bài học số ${idx + 1}`,
+          goalVi: 'Mục tiêu mẫu',
+          track: idx < 3 ? ('beginner' as const) : ('everyday' as const),
+          mode: 'roleplay' as const,
+          targetBand: 'B1',
+          scenarioId: 'en-everyday-coffee-order',
+          estimatedMinutes: 5,
+        })),
+      });
+
+      const manifestWithPath: PackManifest = {
+        version: 1,
+        scenarios: [],
+        exams: [],
+        studyPaths: [
+          {
+            id: 'study-path-en',
+            language: 'en',
+            titleVi: 'Lộ trình Tiếng Anh 15 bài',
+            path: '/packs/study-paths/en.json',
+            lessonCount: 15,
+          },
+        ],
+      };
+
+      const ratedSessions = ['s1', 's2', 's3'].map((id) =>
+        makeIeltsSession({ id, language: 'en' }),
+      );
+      useAppStore.setState({
+        settings: makeDefaultSettings({ preferredLanguage: 'en' }),
+        sessions: ratedSessions,
+        manifest: manifestWithPath,
+        selectSetupAxis: selectAxisSpy,
+        setActiveScreen: setScreenSpy,
+        packLoader: {
+          ...useAppStore.getState().packLoader,
+          loadManifest: vi.fn().mockResolvedValue(manifestWithPath),
+          loadStudyPathPack: loadStudyPathMock,
+        },
+      });
+
+      render(<LibraryScreen />);
+      fireEvent.click(screen.getByRole('tab', { name: /Lộ trình & Radar/i }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('weakness-radar-panel')).toBeInTheDocument();
+        expect(
+          screen.getByRole('img', { name: /Biểu đồ Radar 4 kỹ năng cho EN/i }),
+        ).toBeInTheDocument();
+        expect(screen.getByRole('table', { name: /Bảng điểm Radar kỹ năng/i })).toBeInTheDocument();
+        expect(screen.getByTestId('study-path-panel')).toBeInTheDocument();
+        expect(screen.getByTestId('study-lesson-en-sp-15')).toBeInTheDocument();
+      });
+
+      const firstLessonCard = screen.getByTestId('study-lesson-en-sp-01');
+      fireEvent.click(within(firstLessonCard).getByRole('button', { name: /Luyện bài này/i }));
+
+      await waitFor(() => {
+        expect(useAppStore.getState().activeStudyPathLessonId).toBe('en-sp-01');
+        expect(selectAxisSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            language: 'en',
+            track: 'beginner',
+            band: 'B1',
+            mode: 'roleplay',
+            scenarioId: 'en-everyday-coffee-order',
+          }),
+        );
+        expect(setScreenSpy).toHaveBeenCalledWith('home');
+      });
+    });
+
+    it('exports OWASP-safe Anki CSV for Mistakes & Phrasebook via exportDownloadFile hook', async () => {
+      const captured: Array<{ content: string; filename: string; mimeType: string }> = [];
+      (window as unknown as Record<string, unknown>).__LINGO_EXPORT_FILE__ = async (
+        content: string,
+        filename: string,
+        mimeType: string,
+      ) => {
+        captured.push({ content, filename, mimeType });
+      };
+
+      try {
+        useAppStore.setState({
+          mistakes: [
+            {
+              id: 'm-csv',
+              language: 'en',
+              category: 'word_choice',
+              patternSummary: 'Formula test',
+              userUtterance: '=CMD()',
+              correctedUtterance: '+1+1 polite',
+              explanationVi: 'Use polite phrasing',
+              occurrences: 2,
+              resolvedCount: 0,
+              status: 'open',
+              lastSeenAt: 1000,
+              updatedAt: 1000,
+            },
+          ],
+          phrasebook: [
+            {
+              id: 'p-csv',
+              language: 'ja',
+              phrase: '{変更|へんこう}',
+              meaningVi: 'Thay đổi',
+              targetBand: 'N3',
+              createdAt: 1000,
+              updatedAt: 1000,
+            },
+          ],
+        });
+
+        render(<MistakeBankPanel />);
+        fireEvent.click(screen.getByTestId('export-anki-mistakes-btn'));
+
+        await waitFor(() => {
+          expect(captured).toHaveLength(1);
+        });
+        expect(captured[0]!.filename).toMatch(/^lingo-live-mistakes-all-.*\.csv$/);
+        expect(captured[0]!.content.startsWith('\uFEFF#separator:comma\n#html:false\n')).toBe(true);
+        expect(captured[0]!.content).toContain('"\'=CMD()');
+        expect(captured[0]!.content).toContain('"\'+1+1 polite');
+
+        cleanup();
+        render(<PhrasebookPanel />);
+        fireEvent.click(screen.getByTestId('export-anki-phrasebook-btn'));
+
+        await waitFor(() => {
+          expect(captured).toHaveLength(2);
+        });
+        expect(captured[1]!.filename).toMatch(/^lingo-live-phrasebook-all-.*\.csv$/);
+        expect(captured[1]!.content).toContain('変更[へんこう]');
+      } finally {
+        delete (window as unknown as Record<string, unknown>).__LINGO_EXPORT_FILE__;
+      }
     });
   });
 });

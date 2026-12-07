@@ -136,5 +136,35 @@
       "titleVi": "Đề thi thử BJT Business Japanese 01 (4 tác vụ công sở chuẩn Keigo)",
       "path": "/packs/exams/bjt-01.json"
     }
+  ],
+  "studyPaths": [
+    {
+      "id": "study-path-en",
+      "language": "en",
+      "titleVi": "Lộ trình Giao tiếp & Công sở Tiếng Anh (15 bài)",
+      "path": "/packs/study-paths/en.json",
+      "lessonCount": 15
+    },
+    {
+      "id": "study-path-zh",
+      "language": "zh",
+      "titleVi": "Lộ trình Thanh điệu & Giao tiếp Tiếng Trung (15 bài)",
+      "path": "/packs/study-paths/zh.json",
+      "lessonCount": 15
+    },
+    {
+      "id": "study-path-ja",
+      "language": "ja",
+      "titleVi": "Lộ trình Mora, Giao tiếp & Keigo Tiếng Nhật (15 bài)",
+      "path": "/packs/study-paths/ja.json",
+      "lessonCount": 15
+    },
+    {
+      "id": "study-path-ko",
+      "language": "ko",
+      "titleVi": "Lộ trình Phát âm, Kính ngữ & TOPIK Speaking Tiếng Hàn (15 bài)",
+      "path": "/packs/study-paths/ko.json",
+      "lessonCount": 15
+    }
   ]
 }

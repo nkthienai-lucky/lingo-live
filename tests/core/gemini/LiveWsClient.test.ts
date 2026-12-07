@@ -643,4 +643,34 @@ describe('LiveWsClient', () => {
       { type: 'output_transcript', text: 'こんにちは' },
     ]);
   });
+
+  it('omits inputAudioTranscription.languageCodes and applies sub-15K compression when configured for Live Interpret', () => {
+    const { ws } = setupConnectedClient({
+      modelId: 'gemini-4-live-translate',
+      inputLanguageCodes: ['en-US'],
+      omitInputLanguageCodes: true,
+      compressionTriggerTokens: '14000',
+      slidingWindowTargetTokens: '10000',
+      translationConfig: {
+        targetLanguageCode: 'en-US',
+        echoTargetLanguage: true,
+      },
+      allowClientContent: false,
+      tpmLimit: 20_000,
+    });
+
+    ws.simulateOpen();
+    const sentSetup = JSON.parse(ws.sent[0]!) as { setup: Record<string, unknown> };
+    expect(sentSetup.setup.inputAudioTranscription).toEqual({});
+    expect(sentSetup.setup.contextWindowCompression).toEqual({
+      triggerTokens: '14000',
+      slidingWindow: { targetTokens: '10000' },
+    });
+    expect(sentSetup.setup.generationConfig).toMatchObject({
+      translationConfig: {
+        targetLanguageCode: 'en-US',
+        echoTargetLanguage: true,
+      },
+    });
+  });
 });

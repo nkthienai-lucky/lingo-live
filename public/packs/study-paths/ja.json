@@ -1,0 +1,23 @@
+{
+  "id": "study-path-ja",
+  "language": "ja",
+  "titleVi": "Lộ trình Mora, Giao tiếp & Keigo Tiếng Nhật (15 bài)",
+  "descriptionVi": "Làm chủ trường âm/âm ngắt, phản xạ đời sống tại Nhật, báo cáo Hourensou và kính ngữ thi BJT Business Japanese.",
+  "lessons": [
+    { "id": "ja-sp-01", "order": 1, "titleVi": "Khởi động Mora, trường âm & âm ngắt", "goalVi": "Phát âm đều nhịp Mora và tách rõ âm ngắt sokuon", "track": "beginner", "mode": "coach", "targetBand": "N5", "scenarioId": "ja-beginner-mora-bootcamp", "estimatedMinutes": 5 },
+    { "id": "ja-sp-02", "order": 2, "titleVi": "Shadowing giới thiệu bản thân lịch sự", "goalVi": "Giữ cao độ tự nhiên với desu/masu cơ bản", "track": "beginner", "mode": "shadowing", "targetBand": "N5", "scenarioId": "ja-beginner-self-intro", "estimatedMinutes": 6 },
+    { "id": "ja-sp-03", "order": 3, "titleVi": "Roleplay làm quen bằng tiếng Nhật", "goalVi": "Giới thiệu tên, công việc và hỏi lại người nghe", "track": "beginner", "mode": "roleplay", "targetBand": "N5", "scenarioId": "ja-beginner-self-intro", "estimatedMinutes": 6 },
+    { "id": "ja-sp-04", "order": 4, "titleVi": "Mua đồ ăn tại Konbini & quán mì", "goalVi": "Phản hồi các câu hỏi quen thuộc về hâm nóng và túi", "track": "everyday", "mode": "roleplay", "targetBand": "N4", "scenarioId": "ja-everyday-konbini-ramen", "estimatedMinutes": 7 },
+    { "id": "ja-sp-05", "order": 5, "titleVi": "Hỏi đường tại nhà ga", "goalVi": "Nghe hiểu số cửa ra, tuyến tàu và điểm chuyển tàu", "track": "everyday", "mode": "coach", "targetBand": "N4", "scenarioId": "ja-everyday-station-directions", "estimatedMinutes": 7 },
+    { "id": "ja-sp-06", "order": 6, "titleVi": "Nhật ký giọng nói 120s hằng ngày", "goalVi": "Kể lại sinh hoạt hằng ngày sử dụng trợ từ chuẩn", "track": "everyday", "mode": "diary", "targetBand": "N3", "estimatedMinutes": 4 },
+    { "id": "ja-sp-07", "order": 7, "titleVi": "Shadowing hỏi đường & xác nhận thông tin", "goalVi": "Luyện cách xin lỗi nhẹ và xác nhận lại thông tin", "track": "everyday", "mode": "shadowing", "targetBand": "N3", "scenarioId": "ja-everyday-station-directions", "estimatedMinutes": 6 },
+    { "id": "ja-sp-08", "order": 8, "titleVi": "Phiên dịch giao tiếp du lịch Việt - Nhật", "goalVi": "Phiên dịch ngắn gọn tại quầy thông tin & nhà hàng", "track": "everyday", "mode": "interpret", "targetBand": "N3", "estimatedMinutes": 6 },
+    { "id": "ja-sp-09", "order": 9, "titleVi": "Luyện trôi chảy 4-3-2 chủ đề văn hóa Nhật", "goalVi": "Duy trì tốc độ CPM đều đặn khi rút ngắn thời gian", "track": "everyday", "mode": "drill_432", "targetBand": "N3", "estimatedMinutes": 8 },
+    { "id": "ja-sp-10", "order": 10, "titleVi": "Thực hành báo cáo Hourensou", "goalVi": "Nêu kết luận trước, trình bày lý do và phương án rõ ràng", "track": "workplace", "mode": "roleplay", "targetBand": "N2", "scenarioId": "ja-workplace-hourensou", "estimatedMinutes": 8 },
+    { "id": "ja-sp-11", "order": 11, "titleVi": "Giao tiếp khách hàng với Keigo chuẩn", "goalVi": "Phân biệt chính xác Sonkeigo và Kenjougo trong ngữ cảnh", "track": "workplace", "mode": "coach", "targetBand": "N2", "scenarioId": "ja-workplace-keigo-client", "estimatedMinutes": 8 },
+    { "id": "ja-sp-12", "order": 12, "titleVi": "Tranh biện 1-1: Văn hóa làm việc linh hoạt", "goalVi": "Nêu quan điểm lịch sự nhưng sắc bén với dẫn chứng", "track": "workplace", "mode": "debate", "targetBand": "N1", "scenarioId": "ja-workplace-hourensou", "estimatedMinutes": 8 },
+    { "id": "ja-sp-13", "order": 13, "titleVi": "Luyện trôi chảy 4-3-2 chủ đề công sở Nhật", "goalVi": "Tăng phản xạ kính ngữ liên hoàn không ngắc ngứ", "track": "workplace", "mode": "drill_432", "targetBand": "N2", "estimatedMinutes": 8 },
+    { "id": "ja-sp-14", "order": 14, "titleVi": "Nhật ký 120s tổng kết dự án bằng Keigo", "goalVi": "Tường thuật vấn đề và biện pháp cải thiện tự nhiên", "track": "workplace", "mode": "diary", "targetBand": "N2", "estimatedMinutes": 5 },
+    { "id": "ja-sp-15", "order": 15, "titleVi": "Thi thử BJT Business Japanese (4 tác vụ)", "goalVi": "Hoàn thành 4 tình huống công sở chuẩn BJT J2+", "track": "exam", "mode": "exam_sim", "targetBand": "J2", "examId": "bjt-01", "estimatedMinutes": 14 }
+  ]
+}

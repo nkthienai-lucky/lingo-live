@@ -1194,5 +1194,45 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         expect(alert.textContent).toContain('[REDACTED]');
       });
     });
+
+    it('rejects relative /api/sync endpoints on non-web targets with LL-SYNC-802 guidance', async () => {
+      const updateSettingsMock = vi.fn(async () => undefined);
+      const testCloudSyncMock = vi.fn(async () => ({ ok: true }));
+      const runCloudSyncMock = vi.fn(async () => ({ pushed: 0, pulled: 0, lwwConflicts: 0 }));
+      useAppStore.setState({
+        adapters: {
+          target: 'capacitor',
+        } as unknown as NonNullable<ReturnType<typeof useAppStore.getState>['adapters']>,
+        updateSettings: updateSettingsMock,
+        testCloudSync: testCloudSyncMock,
+        runCloudSync: runCloudSyncMock,
+      });
+
+      render(<CloudSyncSettingsPanel />);
+
+      // Clicking Test or Sync immediately with untouched default '/api/sync' must block with LL-SYNC-802
+      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
+      });
+      expect(testCloudSyncMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
+      });
+      expect(runCloudSyncMock).not.toHaveBeenCalled();
+
+      const endpointInput = screen.getByLabelText(/Sync Endpoint URL/i) as HTMLInputElement;
+      fireEvent.change(endpointInput, { target: { value: '/api/sync' } });
+      fireEvent.blur(endpointInput);
+
+      await waitFor(() => {
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent(/LL-SYNC-802/);
+        expect(alert).toHaveTextContent(/https:\/\/<app>\.pages\.dev\/api\/sync/);
+      });
+      expect(updateSettingsMock).not.toHaveBeenCalled();
+    });
   });
 });

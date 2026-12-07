@@ -1,0 +1,23 @@
+{
+  "id": "study-path-zh",
+  "language": "zh",
+  "titleVi": "Lộ trình Thanh điệu & Giao tiếp Tiếng Trung (15 bài)",
+  "descriptionVi": "Chuẩn hóa 4 thanh điệu + biến điệu thanh 3, giao tiếp đời sống, họp công sở và chinh phục HSKK Sơ - Trung - Cao cấp.",
+  "lessons": [
+    { "id": "zh-sp-01", "order": 1, "titleVi": "Khởi động 4 thanh điệu & thanh nhẹ", "goalVi": "Phân biệt chuẩn thanh 1-4 và thanh nhẹ", "track": "beginner", "mode": "coach", "targetBand": "HSK 1-2", "scenarioId": "zh-beginner-tone-bootcamp", "estimatedMinutes": 5 },
+    { "id": "zh-sp-02", "order": 2, "titleVi": "Shadowing chào hỏi & làm quen", "goalVi": "Bắt chước cao độ câu chào hỏi tự nhiên", "track": "beginner", "mode": "shadowing", "targetBand": "HSK 1-2", "scenarioId": "zh-beginner-first-greeting", "estimatedMinutes": 6 },
+    { "id": "zh-sp-03", "order": 3, "titleVi": "Roleplay giới thiệu tên và công việc", "goalVi": "Trả lời ngắn gọn về quê quán và sở thích", "track": "beginner", "mode": "roleplay", "targetBand": "HSK 1-2", "scenarioId": "zh-beginner-first-greeting", "estimatedMinutes": 6 },
+    { "id": "zh-sp-04", "order": 4, "titleVi": "Gọi món tại nhà hàng Trung Hoa", "goalVi": "Hỏi khẩu vị, chọn món và thanh toán", "track": "everyday", "mode": "roleplay", "targetBand": "HSK 3", "scenarioId": "zh-everyday-restaurant-order", "estimatedMinutes": 7 },
+    { "id": "zh-sp-05", "order": 5, "titleVi": "Chỉ đường khi đi taxi", "goalVi": "Dùng chính xác phương vị từ rẽ trái/phải và dừng xe", "track": "everyday", "mode": "coach", "targetBand": "HSK 3", "scenarioId": "zh-everyday-taxi-directions", "estimatedMinutes": 7 },
+    { "id": "zh-sp-06", "order": 6, "titleVi": "Nhật ký giọng nói 120s cuối ngày", "goalVi": "Kể lại hoạt động thường ngày với thanh điệu ổn định", "track": "everyday", "mode": "diary", "targetBand": "HSK 4", "estimatedMinutes": 4 },
+    { "id": "zh-sp-07", "order": 7, "titleVi": "Shadowing hội thoại đi lại", "goalVi": "Ổn định biến điệu thanh 3 liên tiếp khi nói nhanh", "track": "everyday", "mode": "shadowing", "targetBand": "HSK 4", "scenarioId": "zh-everyday-taxi-directions", "estimatedMinutes": 6 },
+    { "id": "zh-sp-08", "order": 8, "titleVi": "Phiên dịch hai chiều mua sắm & ăn uống", "goalVi": "Chuyển ngữ nhanh câu ngắn Việt - Trung", "track": "everyday", "mode": "interpret", "targetBand": "HSK 4", "estimatedMinutes": 6 },
+    { "id": "zh-sp-09", "order": 9, "titleVi": "Luyện trôi chảy 4-3-2 chủ đề ẩm thực", "goalVi": "Tăng tốc độ SPM qua 3 vòng nói liên hoàn", "track": "everyday", "mode": "drill_432", "targetBand": "HSK 4", "estimatedMinutes": 8 },
+    { "id": "zh-sp-10", "order": 10, "titleVi": "Họp đồng bộ tiến độ dự án", "goalVi": "Trình bày mốc hoàn thành và vấn đề tồn đọng", "track": "workplace", "mode": "roleplay", "targetBand": "HSK 5", "scenarioId": "zh-workplace-project-sync", "estimatedMinutes": 8 },
+    { "id": "zh-sp-11", "order": 11, "titleVi": "Làm việc & đàm phán với khách hàng", "goalVi": "Dùng cách diễn đạt trang trọng khi xác nhận yêu cầu", "track": "workplace", "mode": "coach", "targetBand": "HSK 5", "scenarioId": "zh-workplace-client-meeting", "estimatedMinutes": 8 },
+    { "id": "zh-sp-12", "order": 12, "titleVi": "Tranh biện 1-1 chủ đề AI trong công việc", "goalVi": "Bảo vệ luận điểm rõ ràng bằng từ nối nghị luận", "track": "workplace", "mode": "debate", "targetBand": "HSK 6", "scenarioId": "zh-workplace-project-sync", "estimatedMinutes": 8 },
+    { "id": "zh-sp-13", "order": 13, "titleVi": "Thi thử HSKK Sơ cấp", "goalVi": "Làm quen phần nghe nhắc lại và trả lời ngắn", "track": "exam", "mode": "exam_sim", "targetBand": "HSK 3", "examId": "hskk-basic-01", "estimatedMinutes": 10 },
+    { "id": "zh-sp-14", "order": 14, "titleVi": "Thi thử HSKK Trung cấp", "goalVi": "Mô tả tranh mạch lạc trong 120 giây", "track": "exam", "mode": "exam_sim", "targetBand": "HSK 4", "examId": "hskk-inter-01", "estimatedMinutes": 12 },
+    { "id": "zh-sp-15", "order": 15, "titleVi": "Thi thử HSKK Cao cấp", "goalVi": "Đọc to chuẩn xác và nghị luận quan điểm chuyên sâu", "track": "exam", "mode": "exam_sim", "targetBand": "HSK 5", "examId": "hskk-adv-01", "estimatedMinutes": 14 }
+  ]
+}

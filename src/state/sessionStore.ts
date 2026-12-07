@@ -44,6 +44,7 @@ import {
 import {
   handleAttemptReconnect,
   handleLiveWsEvent,
+  resetTransportCleanly,
   scheduleDrainTransition,
 } from './liveEventHandler';
 import {
@@ -360,8 +361,21 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
 
     const strategy = createModeStrategy(mode);
+    const debateConfig =
+      mode === 'debate'
+        ? (params.debateConfig ??
+          appState.debateDraft ?? {
+            motion:
+              activeScenario?.titleVi ?? 'Remote-first work improves engineering productivity.',
+            userStance: 'pro' as const,
+          })
+        : null;
     const profile = appState.languageRegistry.getProfile(language);
-    const modePatch = strategy.buildSetupPatch({ targetBcp47: profile?.bcp47 });
+    const initialInterpretDirection = 'to_target' as const;
+    const modePatch = strategy.buildSetupPatch({
+      targetBcp47: profile?.bcp47,
+      interpretDirection: initialInterpretDirection,
+    });
     const micMode = appState.settings.micMode;
     const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
     const shadowingTurns =
@@ -417,6 +431,9 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         activeTrack: track,
         activeMode: mode,
         activeTargetBand: targetBand,
+        debateConfig,
+        diaryState: null,
+        drill432State: null,
         error: null,
         canReplayAiTurn: false,
         evaluatingOrigin: null,
@@ -494,6 +511,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         mode,
         ...(activeScenario ? { scenario: activeScenario } : {}),
         ...(examPack ? { examPack } : {}),
+        ...(debateConfig ? { debateConfig } : {}),
         injectedMistakes,
         ...(params.customPersona ? { customPersona: params.customPersona } : {}),
       });
@@ -507,11 +525,20 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         modelId: liveModelId,
         systemInstruction,
         ...(voiceName ? { voiceName } : {}),
-        ...(profile?.bcp47 ? { inputLanguageCodes: [profile.bcp47] } : {}),
+        ...(!modePatch.omitInputLanguageCodes && profile?.bcp47
+          ? { inputLanguageCodes: [profile.bcp47] }
+          : {}),
+        ...(modePatch.omitInputLanguageCodes ? { omitInputLanguageCodes: true } : {}),
         disableAutoVad,
         vadSilenceMs: appState.settings.vadSilenceMs,
         tpmLimit,
         allowClientContent: strategy.allowClientContent,
+        ...(modePatch.compressionTriggerTokens
+          ? { compressionTriggerTokens: modePatch.compressionTriggerTokens }
+          : {}),
+        ...(modePatch.slidingWindowTargetTokens
+          ? { slidingWindowTargetTokens: modePatch.slidingWindowTargetTokens }
+          : {}),
         ...(modePatch.translationConfig ? { translationConfig: modePatch.translationConfig } : {}),
       };
 
@@ -537,7 +564,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         examPack,
         examPartFilter,
         injectedMistakes,
-        turnRecorder: new TurnWavRecorder(),
+        turnRecorder: new TurnWavRecorder(mode === 'drill_432' ? 181 : undefined),
         activeSpeakingCalc: new ActiveSpeakingCalculator(),
         aiCache: new AiTurnAudioCache({
           maxBytes: mode === 'shadowing' ? SHADOWING_MAX_CACHE_BYTES : MAX_CACHE_BYTES,
@@ -563,6 +590,18 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         lastAudioErrorCode: null,
         lastFatalCloseError: null,
         lastStartParams: params,
+        interpretDirection: initialInterpretDirection,
+        interpretRolloverInFlight: false,
+        interpretRolloverCount: 0,
+        interpretDirectionSwaps: 0,
+        peakTpmTokens: 0,
+        pendingInterpretUserEndMs: null,
+        lastVoiceFrameAtMs: null,
+        interpretLatenciesMs: [],
+        monologueTimer: null,
+        diaryDrainTimer: null,
+        diaryOfflineMode: false,
+        drill432RoundActive: false,
         silenceNudgeTimer: null,
         vadSilenceTimer: null,
         drainTimer: null,
@@ -603,12 +642,19 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
               nextRuntime.pendingTurnComplete ||
               nextRuntime.aiAudioLock ||
               nextRuntime.aiTurnActive;
+            nextRuntime.vadSilenceTimer = clearTimer(nextRuntime.vadSilenceTimer);
             nextRuntime.drainTimer = clearTimer(nextRuntime.drainTimer);
             nextRuntime.replayingAi = false;
             nextRuntime.pendingTurnComplete = false;
             nextRuntime.aiAudioLock = false;
             nextRuntime.aiTurnActive = false;
+            nextRuntime.adapters.audio.setMicGate(false);
             nextRuntime.adapters.audio.flushPlayback();
+            if (get().isPttPressed) {
+              set(() => ({ isPttPressed: false }));
+              nextRuntime.wsClient.sendActivityEnd();
+            }
+            finalizeActiveUserTurn(deps, nextRuntime);
             nextRuntime.aiCache.discardCurrentTurn();
             commitAiDraftTurn(deps, nextRuntime);
             recordDiagnostic(set, nowFn, {
@@ -916,9 +962,55 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     await get().startSession(lastParams);
   },
 
+  swapInterpretDirection() {
+    const rt = runtime;
+    const state = get();
+    if (!rt || state.activeMode !== 'interpret') {
+      return;
+    }
+    const nextDirection = rt.interpretDirection === 'to_target' ? 'to_vi' : 'to_target';
+    resetTransportCleanly(createDeps(set, get), rt, {
+      reason: 'direction_swap',
+      nextDirection,
+    });
+  },
+
+  async finishDiaryEarly() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'diary') {
+      return;
+    }
+    const { finishDiaryMonologue } = await import('./runners/diaryRunner');
+    await finishDiaryMonologue(createDeps(set, get), rt);
+  },
+
+  async completeDrill432Round() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'drill_432') {
+      return;
+    }
+    const { finishCurrentDrill432Round } = await import('./runners/drill432Runner');
+    await finishCurrentDrill432Round(createDeps(set, get), rt);
+  },
+
+  startNextDrill432Round() {
+    const rt = runtime;
+    if (!rt || get().activeMode !== 'drill_432') {
+      return;
+    }
+    void import('./runners/drill432Runner').then((m) => {
+      if (rt.seq === activeRuntimeSeq && !rt.isEnding) {
+        m.startNextDrill432RoundOps(createDeps(set, get), rt);
+      }
+    });
+  },
+
   setPttPressed(pressed) {
     const rt = runtime;
     const state = get();
+    if (state.activeMode === 'diary' || state.activeMode === 'drill_432') {
+      return;
+    }
     const isFlexibleExam = isFlexibleExamSpeakActive(state);
     const isShadowing = state.activeMode === 'shadowing';
     const supportsPtt =
@@ -1026,14 +1118,22 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         rt.adapters.audio.flushPlayback();
       }
       rt.adapters.audio.setMicGate(false);
-      rt.wsClient.sendAudioStreamEnd();
-      finalizeActiveUserTurn(createDeps(set, get), rt);
+      if (state.activeMode !== 'diary' && state.activeMode !== 'drill_432') {
+        rt.wsClient.sendAudioStreamEnd();
+        finalizeActiveUserTurn(createDeps(set, get), rt);
+      }
       set(() => ({ isMicPaused: true }));
       if (state.readySubState === 'UserSpeaking') {
         transitionReadySubState(set, get, rt.nowFn, 'Listening');
       }
     } else {
       set(() => ({ isMicPaused: false }));
+      if (
+        (state.activeMode === 'diary' && state.diaryState?.phase === 'monologue') ||
+        (state.activeMode === 'drill_432' && state.drill432State?.phase === 'speaking')
+      ) {
+        transitionReadySubState(set, get, rt.nowFn, 'UserSpeaking');
+      }
       syncMicGate(get, rt);
     }
   },

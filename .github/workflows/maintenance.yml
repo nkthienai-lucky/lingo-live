@@ -1,0 +1,57 @@
+name: Maintenance & Canary Ops
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Weekly Dependency & Pack Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run npm audit (high severity, production deps)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Validate Docs & Packs
+        run: npm run validate:docs && npm run validate:packs
+
+  gemini-model-canary:
+    name: Gemini 4 Model Drift Canary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Run Gemini model canary probe
+        env:
+          GEMINI_CANARY_API_KEY: ${{ secrets.GEMINI_CANARY_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/canary-models.mjs

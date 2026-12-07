@@ -163,14 +163,22 @@ export function useStageShortcuts({
 
       const lowerKey = event.key.toLowerCase();
       if (lowerKey === 'h') {
-        event.preventDefault();
-        toggleHint();
+        const mode = useSessionStore.getState().activeMode;
+        if (mode !== 'interpret' && mode !== 'diary' && mode !== 'drill_432') {
+          event.preventDefault();
+          toggleHint();
+        }
         return;
       }
 
       if (lowerKey === 'r') {
         const state = useSessionStore.getState();
-        if (state.activeMode !== 'exam_sim') {
+        if (
+          state.activeMode !== 'exam_sim' &&
+          state.activeMode !== 'interpret' &&
+          state.activeMode !== 'diary' &&
+          state.activeMode !== 'drill_432'
+        ) {
           event.preventDefault();
           state.requestSlowRepeat();
         }

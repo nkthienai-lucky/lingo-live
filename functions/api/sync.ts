@@ -71,6 +71,8 @@ const DEFAULT_NATIVE_ORIGINS = new Set<string>([
   'capacitor://localhost',
   'https://localhost',
   'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
 ]);
 
 const RAW_GOOGLE_KEY_RE = /(?:AIza[0-9A-Za-z\-_]{20,}|AQ\.[0-9A-Za-z\-_.]{20,})/;

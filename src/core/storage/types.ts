@@ -115,6 +115,43 @@ export interface EvaluationResult {
     explanationVi: string;
   }>;
   resolvedMistakeIds: string[];
+  diaryNaturalRewrite?: string;
+  diaryPlusOneRewrite?: string;
+}
+
+/** One user-translated utterance pair recorded during `Live Interpret` (`FR-17`). */
+export interface InterpretBilingualPair {
+  sourceText: string;
+  translatedText: string;
+  direction: 'to_target' | 'to_vi';
+  latencyMs?: number;
+}
+
+/** Metrics and summary captured for a `Live Interpret` session (`FR-17`). */
+export interface InterpretMetrics {
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  peakTpmTokens: number;
+  rolloverCount: number;
+  directionSwaps: number;
+  bilingualPairs: InterpretBilingualPair[];
+}
+
+/** One timed round summary captured during a `4-3-2 Fluency Drill` (`FR-16`). */
+export interface Drill432RoundMetric {
+  roundIndex: 1 | 2 | 3;
+  durationLimitSec: 180 | 120 | 90;
+  activeSpeakingSec: number;
+  wordCount: number;
+  speedMetric: number | null;
+  speedUnit: 'wpm' | 'spm' | 'cpm';
+  interRoundTips?: string[];
+}
+
+/** Topic and opposing-stance configuration captured for a `Debate` session (`FR-16`). */
+export interface DebateSessionConfig {
+  motion: string;
+  userStance: 'pro' | 'con';
 }
 
 /** Complete speaking practice or exam simulation record persisted in `sessions`. */
@@ -142,7 +179,10 @@ export interface SessionRecord {
   injectedMistakeIds: string[];
   turns: TurnRecord[];
   evaluation?: EvaluationResult;
-  evaluationMode?: 'multimodal_audio' | 'text_fallback';
+  evaluationMode?: 'multimodal_audio' | 'text_fallback' | 'interpret_summary';
+  interpretMetrics?: InterpretMetrics;
+  drill432Rounds?: Drill432RoundMetric[];
+  debateConfig?: DebateSessionConfig;
 }
 
 /** Local-only 16kHz mono WAV clip associated with a user turn (`audioBlobs` store). */
@@ -371,11 +411,44 @@ export interface PackManifestExamEntry {
   path: string;
 }
 
+/** Manifest index entry for a Study Path curriculum file in `public/packs/manifest.json`. */
+export interface PackManifestStudyPathEntry {
+  id: string;
+  language: LanguageCode;
+  titleVi: string;
+  path: string;
+  lessonCount: number;
+}
+
+/** Single guided lesson inside a language's 15-lesson Study Path (`FR-16`). */
+export interface StudyPathLesson {
+  id: string;
+  order: number;
+  titleVi: string;
+  goalVi: string;
+  track: TrackId;
+  mode: TrainingMode;
+  targetBand: string;
+  scenarioId?: string;
+  examId?: string;
+  estimatedMinutes: number;
+}
+
+/** Study Path pack JSON file stored in `public/packs/study-paths/*.json`. */
+export interface StudyPathPack {
+  id: string;
+  language: LanguageCode;
+  titleVi: string;
+  descriptionVi: string;
+  lessons: StudyPathLesson[];
+}
+
 /** Root index structure of `public/packs/manifest.json`. */
 export interface PackManifest {
   version: number;
   scenarios: PackManifestScenarioEntry[];
   exams: PackManifestExamEntry[];
+  studyPaths?: PackManifestStudyPathEntry[];
 }
 
 /** Bilingual transcript word/phrase lookup result (`WordLookup` & `Phrasebook`). */

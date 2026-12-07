@@ -22,6 +22,7 @@ import type {
   AppSettings,
   BackupExportPayload,
   CustomScenarioRecord,
+  DebateSessionConfig,
   ExamPack,
   LanguageCode,
   LanguageProfile,
@@ -35,7 +36,8 @@ import type {
 
 export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
 export type AppTheme = 'system' | 'dark' | 'light';
-export type M1PracticeMode = 'roleplay' | 'coach' | 'exam_sim' | 'shadowing';
+export type M1PracticeMode =
+  'roleplay' | 'coach' | 'exam_sim' | 'shadowing' | 'diary' | 'drill_432' | 'debate' | 'interpret';
 
 export interface CreateByoScenarioOptions {
   language?: LanguageCode;
@@ -120,6 +122,8 @@ export interface AppStoreState {
   selectedExamId: string;
   examPartFilter: string;
   selectedMode: M1PracticeMode;
+  debateDraft: DebateSessionConfig;
+  activeStudyPathLessonId: string | null;
 
   pwaUpdateAvailable: boolean;
   pwaApplyUpdate: (() => Promise<void>) | null;
@@ -159,6 +163,8 @@ export interface AppStoreState {
   ) => Promise<CreateByoScenarioResult>;
   deleteCustomScenario: (id: string) => Promise<void>;
   clearByoFallbackNotice: () => void;
+  setDebateDraft: (patch: Partial<DebateSessionConfig>) => void;
+  setActiveStudyPathLesson: (lessonId: string | null) => void;
   recordCompletedSession: (session: SessionRecord, updatedMistakes: MistakeEntry[]) => void;
   exportBackup: (opts: {
     includeApiKeys: boolean;
@@ -206,10 +212,13 @@ function detectIsSecureContext(): boolean {
 }
 
 function detectDefaultAppVersion(): string {
+  const pkgVersion = import.meta.env?.VITE_APP_VERSION;
+  const ver =
+    typeof pkgVersion === 'string' && pkgVersion.trim().length > 0 ? pkgVersion.trim() : '0.3.0';
   const sha = import.meta.env?.VITE_APP_COMMIT_SHA;
   const shortSha =
     typeof sha === 'string' && sha.trim().length > 0 ? sha.trim().slice(0, 7) : 'dev';
-  return `0.3.0 (${shortSha})`;
+  return `${ver} (${shortSha})`;
 }
 
 function generateId(prefix: string): string {
@@ -550,6 +559,11 @@ function buildInitialDataState() {
     selectedExamId: DEFAULT_EXAM_ID,
     examPartFilter: 'all',
     selectedMode: 'roleplay' as M1PracticeMode,
+    debateDraft: {
+      motion: 'AI assistants will make bilingual communication effortless for everyone.',
+      userStance: 'pro' as const,
+    },
+    activeStudyPathLessonId: null as string | null,
 
     pwaUpdateAvailable: false,
     pwaApplyUpdate: null as (() => Promise<void>) | null,
@@ -576,7 +590,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const packLoader = options.packLoader ?? get().packLoader;
     const restClient = options.restClient ?? get().restClient;
     const languageRegistry = options.languageRegistry ?? get().languageRegistry;
-    const isSecureContext = options.isSecureContext ?? detectIsSecureContext();
+    const isSecureContext =
+      options.isSecureContext ?? (adapters.target === 'capacitor' ? true : detectIsSecureContext());
     const appVersion = options.appVersion ?? get().appVersion;
 
     const { mode } = await adapters.localDb.open();
@@ -1179,16 +1194,55 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set({ byoFallbackNotice: null });
   },
 
+  setDebateDraft(patch) {
+    set((state) => ({
+      debateDraft: {
+        ...state.debateDraft,
+        ...patch,
+      },
+    }));
+  },
+
+  setActiveStudyPathLesson(lessonId) {
+    set({ activeStudyPathLessonId: lessonId });
+  },
+
   recordCompletedSession(session, updatedMistakes) {
+    const activeLessonId = get().activeStudyPathLessonId;
+    const hasSpokenTurn = session.turns.some((t) => t.speaker === 'user');
     set((state) => {
       const remaining = state.sessions.filter((item) => item.id !== session.id);
       const mergedMistakesById = new Map(state.mistakes.map((item) => [item.id, item]));
       for (const updated of updatedMistakes) {
         mergedMistakesById.set(updated.id, updated);
       }
+
+      let nextSettings = state.settings;
+      if (activeLessonId && hasSpokenTurn && !session.deletedAt) {
+        const currentProgress = state.settings.studyPathProgress ?? {};
+        const prevLangEntry = currentProgress[session.language];
+        const prevIds = prevLangEntry?.completedLessonIds ?? [];
+        const nextIds = prevIds.includes(activeLessonId) ? prevIds : [...prevIds, activeLessonId];
+        const now = Date.now();
+        nextSettings = {
+          ...state.settings,
+          studyPathProgress: {
+            ...currentProgress,
+            [session.language]: {
+              completedLessonIds: nextIds,
+              updatedAt: now,
+            },
+          },
+          updatedAt: now,
+        };
+        void state.adapters?.localDb.saveSettings(nextSettings).catch(() => undefined);
+      }
+
       return {
         sessions: sortSessionsNewestFirst([session, ...remaining]),
         mistakes: sortMistakesActive(Array.from(mergedMistakesById.values())),
+        settings: nextSettings,
+        activeStudyPathLessonId: null,
       };
     });
   },

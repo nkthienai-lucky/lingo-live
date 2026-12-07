@@ -8,13 +8,18 @@ export type ModeSetupPatch = Partial<LiveSetupOptions> & {
   translationConfig?: TranslationConfig;
 };
 
+export type InterpretDirection = 'to_target' | 'to_vi';
+
 /** Strategy contract defining protocol caps, VAD defaults, and setup overrides per `TrainingMode`. */
 export interface ModeStrategy {
   readonly mode: TrainingMode;
   readonly tpmLimit: number;
   readonly allowClientContent: boolean;
   readonly disableAutoVadDefault: boolean;
-  buildSetupPatch(opts?: { targetBcp47?: string }): ModeSetupPatch;
+  buildSetupPatch(opts?: {
+    targetBcp47?: string;
+    interpretDirection?: InterpretDirection;
+  }): ModeSetupPatch;
   onTurnComplete?: () => void;
 }
 
@@ -69,7 +74,7 @@ const MODE_RULES: Record<TrainingMode, ModeRule> = {
   drill_432: {
     tpmLimit: DEFAULT_TPM_LIMIT,
     allowClientContent: true,
-    disableAutoVadDefault: false,
+    disableAutoVadDefault: true,
   },
   debate: {
     tpmLimit: DEFAULT_TPM_LIMIT,
@@ -87,7 +92,10 @@ export function createModeStrategy(mode: TrainingMode): ModeStrategy {
     tpmLimit: rule.tpmLimit,
     allowClientContent: rule.allowClientContent,
     disableAutoVadDefault: rule.disableAutoVadDefault,
-    buildSetupPatch(opts?: { targetBcp47?: string }): ModeSetupPatch {
+    buildSetupPatch(opts?: {
+      targetBcp47?: string;
+      interpretDirection?: InterpretDirection;
+    }): ModeSetupPatch {
       const patch: ModeSetupPatch = {
         tpmLimit: rule.tpmLimit,
         allowClientContent: rule.allowClientContent,
@@ -95,11 +103,18 @@ export function createModeStrategy(mode: TrainingMode): ModeStrategy {
       };
 
       if (rule.includeTranslationConfig) {
-        const targetLanguageCode = opts?.targetBcp47?.trim() || DEFAULT_TRANSLATE_TARGET_BCP47;
+        const direction = opts?.interpretDirection ?? 'to_target';
+        const targetLanguageCode =
+          direction === 'to_vi'
+            ? 'vi-VN'
+            : opts?.targetBcp47?.trim() || DEFAULT_TRANSLATE_TARGET_BCP47;
         patch.translationConfig = {
           targetLanguageCode,
           echoTargetLanguage: true,
         };
+        patch.omitInputLanguageCodes = true;
+        patch.compressionTriggerTokens = '14000';
+        patch.slidingWindowTargetTokens = '10000';
       }
 
       return patch;

@@ -165,6 +165,19 @@ describe('selectAndTrimEvaluatorClips (TC-17)', () => {
     ).toBeLessThanOrEqual(MAX_AUDIO_BASE64_BYTES);
   });
 
+  it('stratifies selection across 4-3-2 rounds via roundIndex within 5.5MB budget', () => {
+    const drillResult = selectAndTrimEvaluatorClips([
+      { turnId: 'r1-main', roundIndex: 1, pcm16k: makePcm(120 * 16_000, 1) },
+      { turnId: 'r2-main', roundIndex: 2, pcm16k: makePcm(90 * 16_000, 2) },
+      { turnId: 'r3-main', roundIndex: 3, pcm16k: makePcm(60 * 16_000, 3) },
+    ]);
+
+    expect(drillResult.warningCode).toBe('LL-EVAL-501');
+    expect(drillResult.clips.map((c) => c.turnId)).toEqual(['r1-main', 'r2-main', 'r3-main']);
+    const totalB64 = drillResult.clips.reduce((sum, clip) => sum + clip.wavBase64.length, 0);
+    expect(totalB64).toBeLessThanOrEqual(MAX_AUDIO_BASE64_BYTES);
+  });
+
   it('splits a single huge 140s clip into 3 start/mid/end windows totaling 4_124_956 PCM bytes + 44-byte RIFF header and emits LL-EVAL-501', () => {
     // 140s at 16kHz = 2,240,000 samples = 4,480,000 PCM bytes (> 4,124,956 PCM bytes)
     const totalSamples = 140 * 16_000;
@@ -740,5 +753,27 @@ describe('GeminiRestClient', () => {
       (err: unknown) => err instanceof LingoAppError && err.code === 'LL-AUTH-102',
     );
     expect(authAttempted).toEqual(['gemini-4-hydrogen']);
+
+    // I-1 regression: timeouts throw immediately without retry and are NOT fallback-eligible
+    expect(
+      isFallbackEligibleModelError(
+        new LingoAppError('LL-EVAL-506', { safeContext: { reason: 'timeout' } }),
+      ),
+    ).toBe(false);
+    const timeoutFetch = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    const timeoutClient = new GeminiRestClient(timeoutFetch, { retryDelayMs: 0 });
+    await expect(
+      timeoutClient.evaluateJson({
+        apiKey: 'AIzaSyTEST_MOCK_KEY_TIMEOUT',
+        modelId: 'gemini-4-hydrogen',
+        promptText: 'Quick tip',
+        responseSchema: { type: 'OBJECT' },
+        timeoutMs: 5_000,
+        retryOnTimeout: false,
+      }),
+    ).rejects.toMatchObject({ code: 'LL-EVAL-506' });
+    expect(timeoutFetch).toHaveBeenCalledTimes(1);
   });
 });

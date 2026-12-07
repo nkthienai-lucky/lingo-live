@@ -38,7 +38,13 @@ const FALLBACK_ELIGIBLE_CODES = new Set([
 ]);
 
 export function isFallbackEligibleModelError(err: unknown): boolean {
-  return err instanceof LingoAppError && FALLBACK_ELIGIBLE_CODES.has(err.code);
+  if (!(err instanceof LingoAppError) || !FALLBACK_ELIGIBLE_CODES.has(err.code)) {
+    return false;
+  }
+  if (err.code === 'LL-EVAL-506' && err.safeContext?.reason === 'timeout') {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -136,6 +142,7 @@ export interface TurnAudioInput {
   turnId: string;
   pcm16k: Int16Array;
   partId?: string;
+  roundIndex?: 1 | 2 | 3;
 }
 
 export interface SelectedAudioClip {
@@ -251,10 +258,12 @@ export function selectAndTrimEvaluatorClips(turns: TurnAudioInput[]): {
     return { clips: [] };
   }
 
-  // Stratify across exam parts (e.g. IELTS/HSKK/TOPIK) by guaranteeing the longest turn per partId first
+  // Stratify across exam parts or 4-3-2 drill rounds by guaranteeing the longest turn per group first
   const longestByPart = new Map<string, IndexedTurn>();
   for (const item of nonEmpty) {
-    const partId = item.turn.partId;
+    const partId =
+      item.turn.partId ??
+      (item.turn.roundIndex !== undefined ? `round-${item.turn.roundIndex}` : undefined);
     if (!partId) {
       continue;
     }
@@ -700,6 +709,7 @@ export class GeminiRestClient {
     responseSchema: Record<string, unknown>;
     clips?: SelectedAudioClip[];
     timeoutMs?: number;
+    retryOnTimeout?: boolean;
   }): Promise<T> {
     if (!params.apiKey.trim()) {
       throw createAppError('LL-AUTH-101');
@@ -758,7 +768,8 @@ export class GeminiRestClient {
         break;
       } catch (err) {
         const timedOut = isAbortError(err);
-        if (timedOut && attempt === 0) {
+        const retryOnTimeout = params.retryOnTimeout ?? true;
+        if (timedOut && retryOnTimeout && attempt === 0) {
           await delay(this.retryDelayMs);
           continue;
         }

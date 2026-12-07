@@ -116,4 +116,6 @@
   - `Gate M0-Live`: Kết nối được Live model thực tế của user + nghe nói 2 chiều trên Desktop & iOS Safari + đo latency REST Evaluator.
 - **Gate M1 (Phase 1A Web/PWA)**: Pass 100% Unit/E2E cho phạm vi M1 (**`TC-01..23, TC-26..28, TC-31, TC-33, TC-34, TC-36, TC-38, TC-40..42`**), Bundle `< 180KB gzipped`, pass Real-Device Audio Matrix trên Desktop + iOS Safari.
 - **Gate M2 (Full 4-Lang & Exam)**: Pass toàn bộ **`TC-01..TC-42`** và validator `Zod` cho `ScenarioPack`/`ExamPack`/`LanguageProfile` (ảnh `.webp <= 50KB`, audio `.m4a <= 40KB`).
-- **Gate M3 (Native Mobile & Advanced)**: Pass **`TC-43..TC-50`**, APK `< 12MB`, Bluetooth HFP + Call Interruption + Slow Mode Mobile + Store Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules).
+- **Gate M3 (Native Mobile & Advanced)**:
+  - `Gate M3-Auto` (`M3-A` DONE): Unit/Contract (`>= 80%` `src/core/*`) + Chromium E2E (`m1-core-flows`, `m2-full-flows`, `m3-advanced-modes` cho `TC-47..49`) + `validate:packs` (`60` bài Study Path) + `canaryModels` (`TC-50`) + Tauri Origin CORS (`TC-46`) + Bundle `< 180 KiB` across `web`/`capacitor`/`tauri`.
+  - `Gate M3-CI` & `Gate M3-Device` (`M3-B` pending): Pass **`TC-43..TC-46`**, APK `< 12MB`, Bluetooth HFP + Call Interruption + Slow Mode Mobile + Store Compliance (`PrivacyInfo.xcprivacy`, Data Safety, ProGuard rules).

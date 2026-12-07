@@ -958,4 +958,68 @@ describe('IndexedDbAdapter', () => {
       adapter.close();
     }
   });
+
+  it('merges studyPathProgress via per-language set-union across devices regardless of LWW timestamp order', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    // Case 1: local has en-sp-01, incoming newer snapshot (updatedAt=2000 > 1000) has en-sp-02 & zh-sp-01
+    await adapter.saveSettings(
+      makeSettings({
+        updatedAt: 1000,
+        studyPathProgress: {
+          en: { completedLessonIds: ['en-sp-01'], updatedAt: 1000 },
+        },
+      }),
+    );
+
+    const resNewer = await adapter.applySyncBatch([
+      {
+        entityType: 'settings',
+        entityId: 'default',
+        updatedAt: 2000,
+        payloadJson: JSON.stringify(
+          makeSettings({
+            updatedAt: 2000,
+            studyPathProgress: {
+              en: { completedLessonIds: ['en-sp-02'], updatedAt: 1800 },
+              zh: { completedLessonIds: ['zh-sp-01'], updatedAt: 1900 },
+            },
+          }),
+        ),
+      },
+    ]);
+    expect(resNewer.appliedCount).toBe(1);
+    let current = await adapter.getSettings();
+    expect(current.studyPathProgress?.en?.completedLessonIds).toEqual(['en-sp-01', 'en-sp-02']);
+    expect(current.studyPathProgress?.zh?.completedLessonIds).toEqual(['zh-sp-01']);
+
+    // Case 2: incoming older snapshot (updatedAt=1500 < 2000) carries offline completion en-sp-03
+    const resOlder = await adapter.applySyncBatch([
+      {
+        entityType: 'settings',
+        entityId: 'default',
+        updatedAt: 1500,
+        payloadJson: JSON.stringify(
+          makeSettings({
+            updatedAt: 1500,
+            studyPathProgress: {
+              en: { completedLessonIds: ['en-sp-03'], updatedAt: 2500 },
+            },
+          }),
+        ),
+      },
+    ]);
+    expect(resOlder.appliedCount).toBe(1);
+    expect(resOlder.lwwConflicts).toBe(1);
+    current = await adapter.getSettings();
+    expect(current.studyPathProgress?.en?.completedLessonIds).toEqual([
+      'en-sp-01',
+      'en-sp-02',
+      'en-sp-03',
+    ]);
+    expect(current.studyPathProgress?.en?.updatedAt).toBe(2500);
+
+    adapter.close();
+  });
 });

@@ -12,8 +12,8 @@ describe('createPlatformAdapters', () => {
     vi.unstubAllEnvs();
   });
 
-  it('wires WebAudioEngine, IndexedDbAdapter, WebCryptoKeyVault, and WebCloudSyncAdapter for web target', () => {
-    const adapters = createPlatformAdapters('web');
+  it('wires WebAudioEngine, IndexedDbAdapter, WebCryptoKeyVault, and WebCloudSyncAdapter for web target', async () => {
+    const adapters = await createPlatformAdapters('web');
 
     expect(adapters.target).toBe('web');
     expect(adapters.audio).toBeInstanceOf(WebAudioEngine);
@@ -23,9 +23,9 @@ describe('createPlatformAdapters', () => {
     expect(adapters.hotkey).toBeUndefined();
   });
 
-  it('defaults to web target when target and VITE_TARGET are omitted', () => {
+  it('defaults to web target when target and VITE_TARGET are omitted', async () => {
     vi.stubEnv('VITE_TARGET', '');
-    const adapters = createPlatformAdapters();
+    const adapters = await createPlatformAdapters();
 
     expect(adapters.target).toBe('web');
     expect(adapters.audio).toBeInstanceOf(WebAudioEngine);
@@ -34,20 +34,20 @@ describe('createPlatformAdapters', () => {
     expect(adapters.cloudSync).toBeInstanceOf(WebCloudSyncAdapter);
   });
 
-  it('reads VITE_TARGET when explicit target argument is omitted', () => {
+  it('reads VITE_TARGET when explicit target argument is omitted', async () => {
     vi.stubEnv('VITE_TARGET', 'web');
-    const adapters = createPlatformAdapters();
+    const adapters = await createPlatformAdapters();
     expect(adapters.target).toBe('web');
 
     vi.stubEnv('VITE_TARGET', 'capacitor');
-    expect(() => createPlatformAdapters()).toThrowError(LingoAppError);
+    await expect(createPlatformAdapters()).rejects.toBeInstanceOf(LingoAppError);
   });
 
   it.each(['capacitor', 'tauri'] as const)(
-    'throws standardized LingoAppError stub for %s until M3 native build',
-    (nativeTarget) => {
+    'throws standardized LingoAppError stub for %s until M3-B native build',
+    async (nativeTarget) => {
       try {
-        createPlatformAdapters(nativeTarget);
+        await createPlatformAdapters(nativeTarget);
         expect.unreachable(`Expected ${nativeTarget} target to throw`);
       } catch (err) {
         expect(err).toBeInstanceOf(LingoAppError);
@@ -59,8 +59,8 @@ describe('createPlatformAdapters', () => {
     },
   );
 
-  it('throws standardized LingoAppError for unsupported target values', () => {
-    expect(() => createPlatformAdapters('desktop-legacy' as PlatformTarget)).toThrowError(
+  it('throws standardized LingoAppError for unsupported target values', async () => {
+    await expect(createPlatformAdapters('desktop-legacy' as PlatformTarget)).rejects.toBeInstanceOf(
       LingoAppError,
     );
   });

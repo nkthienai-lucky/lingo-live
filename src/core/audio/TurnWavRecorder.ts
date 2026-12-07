@@ -9,7 +9,6 @@ import {
 
 export const MAX_TURN_SECONDS = 180;
 const CAPTURE_SAMPLE_RATE = 16000;
-const MAX_TURN_SAMPLES = MAX_TURN_SECONDS * CAPTURE_SAMPLE_RATE;
 
 /** Completed user speaking turn packaged as PCM and 16kHz mono WAV. */
 export interface CompletedTurnWav {
@@ -40,11 +39,16 @@ export interface TurnPushResult {
 export class TurnWavRecorder {
   static readonly MAX_TURN_SECONDS = MAX_TURN_SECONDS;
 
+  private readonly maxTurnSamples: number;
   private activeTurnId: string | null = null;
   private chunks: Int16Array[] = [];
   private totalSamples = 0;
   private truncatedByCap = false;
   private capErrorEmitted = false;
+
+  constructor(maxTurnSeconds: number = MAX_TURN_SECONDS) {
+    this.maxTurnSamples = Math.max(1, Math.round(maxTurnSeconds)) * CAPTURE_SAMPLE_RATE;
+  }
 
   /** Begins a new turn, clearing any unfinished previous turn buffer. */
   startTurn(turnId: string): void {
@@ -64,7 +68,7 @@ export class TurnWavRecorder {
       return { activeSamplesAdded: 0 };
     }
 
-    const remaining = MAX_TURN_SAMPLES - this.totalSamples;
+    const remaining = this.maxTurnSamples - this.totalSamples;
     if (remaining <= 0) {
       const incomingCount = chunk.pcm16k
         ? chunk.pcm16k.length

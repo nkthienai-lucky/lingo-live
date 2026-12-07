@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bookmark,
   Clock,
+  Compass,
   Download,
   FilePlus2,
   FileUp,
@@ -41,8 +42,10 @@ import { isRubyAstLanguage } from '../utils/languageHelpers';
 const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
 const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
 const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
+const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
+const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
 
-type LibraryTabId = 'mistakes' | 'phrasebook' | 'history' | 'settings';
+type LibraryTabId = 'mistakes' | 'phrasebook' | 'progress' | 'history' | 'settings';
 
 export interface LibraryScreenProps {
   onOpenKeyVault?: () => void;
@@ -103,6 +106,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const tabRefs = useRef<Record<LibraryTabId, HTMLButtonElement | null>>({
     mistakes: null,
     phrasebook: null,
+    progress: null,
     history: null,
     settings: null,
   });
@@ -245,6 +249,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const tabs: Array<{ id: LibraryTabId; label: string; icon: typeof ShieldAlert }> = [
     { id: 'mistakes', label: t('screens.library.tabs.mistakes'), icon: ShieldAlert },
     { id: 'phrasebook', label: t('screens.library.tabs.phrasebook'), icon: Bookmark },
+    { id: 'progress', label: t('screens.library.tabs.progress'), icon: Compass },
     { id: 'history', label: t('screens.library.tabs.history'), icon: History },
     { id: 'settings', label: t('screens.library.tabs.settings'), icon: Settings },
   ];
@@ -367,6 +372,20 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
             aria-labelledby="library-tab-phrasebook"
           >
             <PhrasebookPanel />
+          </div>
+        )}
+
+        {activeTab === 'progress' && (
+          <div
+            role="tabpanel"
+            id="library-panel-progress"
+            aria-labelledby="library-tab-progress"
+            className="flex flex-col gap-5"
+          >
+            <Suspense fallback={null}>
+              <WeaknessRadarSvg language={settings.preferredLanguage} />
+              <StudyPathPanel language={settings.preferredLanguage} />
+            </Suspense>
           </div>
         )}
 

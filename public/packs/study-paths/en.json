@@ -1,0 +1,23 @@
+{
+  "id": "study-path-en",
+  "language": "en",
+  "titleVi": "Lộ trình Giao tiếp & Công sở Tiếng Anh (15 bài)",
+  "descriptionVi": "Từ nền tảng âm cuối đến hội thoại đời sống, thuyết trình 4-3-2, phản biện và thi thử TOEIC/IELTS Speaking.",
+  "lessons": [
+    { "id": "en-sp-01", "order": 1, "titleVi": "Khởi động âm cuối & nối âm", "goalVi": "Luyện phát âm rõ âm cuối /t/, /d/, /s/, /z/", "track": "beginner", "mode": "coach", "targetBand": "A0", "scenarioId": "en-beginner-sound-bootcamp", "estimatedMinutes": 5 },
+    { "id": "en-sp-02", "order": 2, "titleVi": "Shadowing giới thiệu bản thân", "goalVi": "Bắt chước nhịp điệu và trọng âm câu tự nhiên", "track": "beginner", "mode": "shadowing", "targetBand": "A0", "scenarioId": "en-beginner-self-intro", "estimatedMinutes": 6 },
+    { "id": "en-sp-03", "order": 3, "titleVi": "Roleplay tự giới thiệu mượt mà", "goalVi": "Trả lời 3 thông tin cá nhân không ngập ngừng", "track": "beginner", "mode": "roleplay", "targetBand": "A0", "scenarioId": "en-beginner-self-intro", "estimatedMinutes": 6 },
+    { "id": "en-sp-04", "order": 4, "titleVi": "Đặt cà phê & yêu cầu tùy chỉnh", "goalVi": "Dùng mẫu câu lịch sự khi gọi món tại quán", "track": "everyday", "mode": "roleplay", "targetBand": "B1", "scenarioId": "en-everyday-coffee-order", "estimatedMinutes": 7 },
+    { "id": "en-sp-05", "order": 5, "titleVi": "Nhận phòng khách sạn & xử lý sự cố", "goalVi": "Hỏi tiện ích và thương lượng đổi phòng rõ ràng", "track": "everyday", "mode": "coach", "targetBand": "B1", "scenarioId": "en-everyday-hotel-checkin", "estimatedMinutes": 8 },
+    { "id": "en-sp-06", "order": 6, "titleVi": "Nhật ký giọng nói 120s (Chủ đề ngày hôm nay)", "goalVi": "Kể lại một ngày làm việc trôi chảy không ngắt quãng", "track": "everyday", "mode": "diary", "targetBand": "B1", "estimatedMinutes": 4 },
+    { "id": "en-sp-07", "order": 7, "titleVi": "Shadowing câu nối giao tiếp tự nhiên", "goalVi": "Làm quen ngữ điệu câu hỏi xác nhận và phản hồi", "track": "everyday", "mode": "shadowing", "targetBand": "B1", "scenarioId": "en-everyday-hotel-checkin", "estimatedMinutes": 6 },
+    { "id": "en-sp-08", "order": 8, "titleVi": "Phiên dịch đối thoại quán cà phê", "goalVi": "Phiên dịch hai chiều Việt - Anh ngắn gọn, chính xác", "track": "everyday", "mode": "interpret", "targetBand": "B1", "estimatedMinutes": 6 },
+    { "id": "en-sp-09", "order": 9, "titleVi": "Luyện trôi chảy 4-3-2 (Kể trải nghiệm du lịch)", "goalVi": "Tăng WPM qua 3 vòng rút gọn thời gian 180s-120s-90s", "track": "everyday", "mode": "drill_432", "targetBand": "B2", "estimatedMinutes": 8 },
+    { "id": "en-sp-10", "order": 10, "titleVi": "Báo cáo Daily Standup công sở", "goalVi": "Tóm tắt tiến độ hôm qua, kế hoạch hôm nay và blocker", "track": "workplace", "mode": "roleplay", "targetBand": "B2", "scenarioId": "en-workplace-daily-standup", "estimatedMinutes": 8 },
+    { "id": "en-sp-11", "order": 11, "titleVi": "Thương lượng điều chỉnh deadline", "goalVi": "Đề xuất giải pháp thay thế và chốt kỳ vọng với sếp", "track": "workplace", "mode": "coach", "targetBand": "B2", "scenarioId": "en-workplace-deadline-update", "estimatedMinutes": 8 },
+    { "id": "en-sp-12", "order": 12, "titleVi": "Tranh biện 1-1: Làm việc từ xa", "goalVi": "Bảo vệ lập trường với dẫn chứng ngắn gọn và phản biện", "track": "workplace", "mode": "debate", "targetBand": "C1", "scenarioId": "en-workplace-daily-standup", "estimatedMinutes": 8 },
+    { "id": "en-sp-13", "order": 13, "titleVi": "Luyện trôi chảy 4-3-2 chủ đề công việc", "goalVi": "Trình bày giải pháp dự án súc tích dưới áp lực thời gian", "track": "workplace", "mode": "drill_432", "targetBand": "C1", "estimatedMinutes": 8 },
+    { "id": "en-sp-14", "order": 14, "titleVi": "Thi thử TOEIC Speaking trọn bộ Q1-Q11", "goalVi": "Hoàn thành đủ 11 câu chuẩn thời gian ETS", "track": "exam", "mode": "exam_sim", "targetBand": "TOEIC 140+", "examId": "toeic-speaking-01", "estimatedMinutes": 15 },
+    { "id": "en-sp-15", "order": 15, "titleVi": "Thi thử IELTS Speaking Parts 1-3", "goalVi": "Phát triển ý Part 2 120s và trả lời câu hỏi trừu tượng Part 3", "track": "exam", "mode": "exam_sim", "targetBand": "IELTS 6.5", "examId": "ielts-speaking-01", "estimatedMinutes": 14 }
+  ]
+}

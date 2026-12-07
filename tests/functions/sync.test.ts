@@ -272,6 +272,22 @@ describe('functions/api/sync.ts', () => {
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('capacitor://localhost');
 
+    for (const tauriOrigin of ['http://tauri.localhost', 'https://tauri.localhost']) {
+      const tauriPreflight = await onRequestOptions({
+        request: makeSyncRequest(null, { method: 'OPTIONS', origin: tauriOrigin }),
+        env: { DB: db, SYNC_TOKEN: 'token-abc' },
+      });
+      expect(tauriPreflight.status).toBe(204);
+      expect(tauriPreflight.headers.get('Access-Control-Allow-Origin')).toBe(tauriOrigin);
+
+      const tauriPost = await handleSyncRequest(
+        makeSyncRequest({ cursor: null, upserts: [] }, { token: 'token-abc', origin: tauriOrigin }),
+        { DB: db, SYNC_TOKEN: 'token-abc' },
+      );
+      expect(tauriPost.status).toBe(200);
+      expect(tauriPost.headers.get('Access-Control-Allow-Origin')).toBe(tauriOrigin);
+    }
+
     const disallowedOrigin = await handleSyncRequest(
       makeSyncRequest(null, { method: 'OPTIONS', origin: 'https://evil.example' }),
       env,

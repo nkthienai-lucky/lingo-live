@@ -95,6 +95,14 @@ function loadPackInputsFromDisk() {
     }
   }
 
+  const studyPathsByPath = new Map<string, unknown>();
+  for (const entry of manifest.studyPaths ?? []) {
+    const absPath = resolvePublicAsset(entry.path);
+    if (fs.existsSync(absPath)) {
+      studyPathsByPath.set(entry.path, JSON.parse(fs.readFileSync(absPath, 'utf8')));
+    }
+  }
+
   const diskFiles: PackDiskFileInput[] = walkFilesRecursive(PACKS_DIR).map((absPath) => {
     const relPosix = path.relative(PUBLIC_DIR, absPath).replace(/\\/g, '/');
     const assetPath = `/${relPosix}`;
@@ -107,17 +115,19 @@ function loadPackInputsFromDisk() {
     return { assetPath, size, bytes };
   });
 
-  return { manifestRaw, scenariosByPath, examsByPath, diskFiles };
+  return { manifestRaw, scenariosByPath, examsByPath, studyPathsByPath, diskFiles };
 }
 
 describe('M2 public/packs content & asset budgets', () => {
-  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 7 exams, JA ruby, media caps)', () => {
+  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 7 exams, 4 study paths, JA ruby, media caps)', () => {
     expect(fs.existsSync(MANIFEST_PATH)).toBe(true);
     const inputs = loadPackInputsFromDisk();
     const summary = validatePackCollection(inputs);
 
     expect(summary.manifest.scenarios).toHaveLength(12);
     expect(summary.manifest.exams).toHaveLength(7);
+    expect(summary.studyPathPacks.size).toBe(4);
+    expect(summary.studyPathLessonCount).toBe(60);
     expect(summary.scenarioCount).toBeGreaterThanOrEqual(24);
     expect(summary.examQuestionCount).toBe(46);
     expect(summary.referencedImagesCount).toBe(3);
@@ -332,5 +342,23 @@ describe('M2 public/packs content & asset budgets', () => {
         diskFiles: [...inputs.diskFiles, { assetPath: '/packs/audio/legacy.ogg', size: 100 }],
       }),
     ).toThrow(/Forbidden Ogg\/Opus/);
+
+    // Rejects broken StudyPath scenarioId reference
+    const brokenStudyPaths = new Map(inputs.studyPathsByPath);
+    const enPathRaw = brokenStudyPaths.get('/packs/study-paths/en.json') as {
+      lessons: Array<Record<string, unknown>>;
+    };
+    brokenStudyPaths.set('/packs/study-paths/en.json', {
+      ...enPathRaw,
+      lessons: enPathRaw.lessons.map((lesson, idx) =>
+        idx === 0 ? { ...lesson, scenarioId: 'non-existent-scenario' } : lesson,
+      ),
+    });
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        studyPathsByPath: brokenStudyPaths,
+      }),
+    ).toThrow(/unknown scenarioId/);
   });
 });

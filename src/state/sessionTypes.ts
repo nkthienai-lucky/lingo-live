@@ -2,7 +2,7 @@ import type { AiTurnAudioCache } from '../core/audio/AiTurnAudioCache';
 import type { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
 import type { LingoAppError, LingoErrorCode } from '../core/errors/AppError';
 import type { LiveSetupOptions, LiveWsClient, WebSocketFactory } from '../core/gemini/LiveWsClient';
-import type { ModeStrategy } from '../core/gemini/ModeStrategy';
+import type { ModeStrategy, InterpretDirection } from '../core/gemini/ModeStrategy';
 import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient';
 import type { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import type { ExamScorerRegistry } from '../core/scoring/ExamScorer';
@@ -13,6 +13,8 @@ import type {
 } from '../core/scoring/PlacementEvaluator';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
+  DebateSessionConfig,
+  Drill432RoundMetric,
   ExamPack,
   ExamQuestionItem,
   LanguageCode,
@@ -105,6 +107,21 @@ export interface ExamRuntimeState {
   activeImagePath?: string;
 }
 
+export interface DiaryRuntimeState {
+  totalSeconds: 120;
+  remainingSec: number;
+  phase: 'monologue' | 'draining';
+}
+
+export interface Drill432RuntimeState {
+  roundIndex: 1 | 2 | 3;
+  roundSeconds: 180 | 120 | 90;
+  remainingSec: number;
+  phase: 'speaking' | 'inter_round_tip' | 'ready_next';
+  rounds: Drill432RoundMetric[];
+  currentTips: string[];
+}
+
 export interface StartSessionParams {
   language?: LanguageCode;
   track?: TrackId;
@@ -114,6 +131,7 @@ export interface StartSessionParams {
   examPack?: ExamPack | null;
   examPartFilter?: string;
   shadowingSentences?: string[];
+  debateConfig?: DebateSessionConfig | null;
   customPersona?: string;
   wsFactory?: WebSocketFactory;
   restClient?: GeminiRestClient;
@@ -155,6 +173,12 @@ export interface SessionStoreState {
   activeTrack: TrackId;
   activeMode: TrainingMode;
   activeTargetBand: string;
+  interpretDirection: InterpretDirection;
+  interpretRolloverCount: number;
+  interpretDirectionSwaps: number;
+  diaryState: DiaryRuntimeState | null;
+  drill432State: Drill432RuntimeState | null;
+  debateConfig: DebateSessionConfig | null;
   error: LingoAppError | null;
   canReplayAiTurn: boolean;
   evaluatingOrigin: 'stage' | 'debrief' | null;
@@ -188,6 +212,10 @@ export interface SessionStoreState {
   startPlacementTurnRecording: () => Promise<void>;
   stopPlacementTurnRecording: (transcript?: string) => Promise<void>;
   submitPlacementTurn: (input: PlacementTurnSubmission) => void;
+  swapInterpretDirection: () => void;
+  finishDiaryEarly: () => Promise<void>;
+  completeDrill432Round: () => Promise<void>;
+  startNextDrill432Round: () => void;
   skipPlacement: () => Promise<PlacementOutcome>;
   finishPlacement: (opts?: {
     restClient?: Pick<GeminiRestClient, 'evaluateJson'>;
@@ -250,6 +278,19 @@ export interface SessionRuntime {
   lastFatalCloseError: LingoAppError | null;
   lastStartParams?: StartSessionParams;
 
+  interpretDirection: InterpretDirection;
+  interpretRolloverInFlight: boolean;
+  interpretRolloverCount: number;
+  interpretDirectionSwaps: number;
+  peakTpmTokens: number;
+  pendingInterpretUserEndMs: number | null;
+  lastVoiceFrameAtMs: number | null;
+  interpretLatenciesMs: number[];
+  monologueTimer: ReturnType<typeof setInterval> | null;
+  diaryDrainTimer: ReturnType<typeof setTimeout> | null;
+  diaryOfflineMode: boolean;
+  drill432RoundActive: boolean;
+
   silenceNudgeTimer: ReturnType<typeof setTimeout> | null;
   vadSilenceTimer: ReturnType<typeof setTimeout> | null;
   drainTimer: ReturnType<typeof setTimeout> | null;
@@ -309,6 +350,12 @@ export function buildInitialSessionState() {
     activeTrack: 'everyday' as TrackId,
     activeMode: 'roleplay' as TrainingMode,
     activeTargetBand: 'B1',
+    interpretDirection: 'to_target' as InterpretDirection,
+    interpretRolloverCount: 0,
+    interpretDirectionSwaps: 0,
+    diaryState: null as DiaryRuntimeState | null,
+    drill432State: null as Drill432RuntimeState | null,
+    debateConfig: null as DebateSessionConfig | null,
     error: null as LingoAppError | null,
     canReplayAiTurn: false,
     evaluatingOrigin: null as 'stage' | 'debrief' | null,

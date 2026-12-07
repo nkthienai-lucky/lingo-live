@@ -1,4 +1,4 @@
-import { CheckCircle2, Flame, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, Flame, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -31,6 +31,7 @@ export function MistakeBankPanel() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -68,6 +69,23 @@ export function MistakeBankPanel() {
       setDeleteError(formatUiError(err));
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleExportAnkiCsv = async () => {
+    setDeleteError(null);
+    setExportNotice(null);
+    try {
+      const [{ exportMistakesToAnkiCsv }, { exportDownloadFile }] = await Promise.all([
+        import('../../core/storage/AnkiCsvExporter'),
+        import('../utils/exportFile'),
+      ]);
+      const csv = exportMistakesToAnkiCsv(filteredMistakes);
+      const filename = `lingo-live-mistakes-${languageFilter}-${new Date().toISOString().slice(0, 10)}.csv`;
+      await exportDownloadFile(csv, filename, 'text/csv;charset=utf-8');
+      setExportNotice(t('components.mistakeBankPanel.exportAnkiSuccess', { filename }));
+    } catch (err) {
+      setDeleteError(formatUiError(err));
     }
   };
 
@@ -133,8 +151,25 @@ export function MistakeBankPanel() {
               );
             })}
           </div>
+
+          <button
+            type="button"
+            data-testid="export-anki-mistakes-btn"
+            disabled={filteredMistakes.length === 0}
+            onClick={() => void handleExportAnkiCsv()}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
+          </button>
         </div>
       </div>
+
+      {exportNotice && (
+        <p role="status" className="text-xs font-medium text-[var(--state-success)]">
+          {exportNotice}
+        </p>
+      )}
 
       {deleteError && (
         <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">

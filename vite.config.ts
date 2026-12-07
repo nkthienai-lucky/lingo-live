@@ -1,16 +1,50 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json' with { type: 'json' };
+
+function nativeTargetPrepPlugin(isNativeTarget: boolean): Plugin {
+  const virtualId = 'virtual:pwa-register';
+  const resolvedVirtualId = `\0${virtualId}`;
+  return {
+    name: 'lingolive-native-target-prep',
+    resolveId(id) {
+      if (isNativeTarget && id === virtualId) {
+        return resolvedVirtualId;
+      }
+      return null;
+    },
+    load(id) {
+      if (isNativeTarget && id === resolvedVirtualId) {
+        return 'export function registerSW() { return async () => {}; }';
+      }
+      return null;
+    },
+    async closeBundle() {
+      if (!isNativeTarget) {
+        return;
+      }
+      const fsMod = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as {
+        rmSync?: (path: string, opts: { force: boolean }) => void;
+      };
+      fsMod.rmSync?.('dist/_headers', { force: true });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
   const isNativeTarget = env.VITE_TARGET === 'capacitor' || env.VITE_TARGET === 'tauri';
 
   return {
+    define: {
+      'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version ?? '0.3.0'),
+    },
     plugins: [
       react(),
       tailwindcss(),
+      nativeTargetPrepPlugin(isNativeTarget),
       VitePWA({
         disable: isNativeTarget,
         registerType: 'prompt',

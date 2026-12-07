@@ -91,6 +91,16 @@ async function main() {
     }
   }
 
+  const studyPathsByPath = new Map();
+  for (const entry of Array.isArray(manifestRaw?.studyPaths) ? manifestRaw.studyPaths : []) {
+    if (typeof entry?.path === 'string') {
+      const filePath = resolvePackPath(entry.path);
+      if (existsSync(filePath)) {
+        studyPathsByPath.set(entry.path, readJsonFile(filePath));
+      }
+    }
+  }
+
   const diskFiles = walkFilesRecursive(PACKS_DIR).map((absPath) => {
     const relPosix = relative(PUBLIC_DIR, absPath).replace(/\\/g, '/');
     const assetPath = `/${relPosix}`;
@@ -107,11 +117,12 @@ async function main() {
     manifestRaw,
     scenariosByPath,
     examsByPath,
+    studyPathsByPath,
     diskFiles,
   });
 
   console.log(
-    `[validate-packs] OK: ${summary.manifest.scenarios.length} scenario packs (${summary.scenarioCount} scenarios), ${summary.manifest.exams.length} exam packs (${summary.examQuestionCount} questions), ${summary.referencedImagesCount} WebP images (${summary.totalImageBytes} B total), ${summary.referencedAudioCount} M4A clips (${summary.totalAudioBytes} B total).`,
+    `[validate-packs] OK: ${summary.manifest.scenarios.length} scenario packs (${summary.scenarioCount} scenarios), ${summary.manifest.exams.length} exam packs (${summary.examQuestionCount} questions), ${summary.studyPathPacks.size} study paths (${summary.studyPathLessonCount} lessons), ${summary.referencedImagesCount} WebP images (${summary.totalImageBytes} B total), ${summary.referencedAudioCount} M4A clips (${summary.totalAudioBytes} B total).`,
   );
 }
 

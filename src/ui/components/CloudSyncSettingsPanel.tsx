@@ -19,7 +19,9 @@ function formatSyncTime(ts: number | null | undefined): string {
  * from `AppSettings` / Zustand plain state.
  */
 export function CloudSyncSettingsPanel() {
+  const adapters = useAppStore((s) => s.adapters);
   const settings = useAppStore((s) => s.settings);
+  const isNonWebTarget = Boolean(adapters?.target && adapters.target !== 'web');
   const syncTokenConfigured = useAppStore((s) => s.syncTokenConfigured);
   const syncBusy = useAppStore((s) => s.syncBusy);
   const syncLastResult = useAppStore((s) => s.syncLastResult);
@@ -78,17 +80,35 @@ export function CloudSyncSettingsPanel() {
     }
   };
 
-  const handleEndpointBlur = () => {
-    const normalized = endpointDraft.trim() || '/api/sync';
-    setEndpointDraft(normalized);
+  const validateEndpointUrl = (rawUrl: string): string | null => {
+    const trimmed = rawUrl.trim();
+    if (isNonWebTarget && (trimmed.length === 0 || trimmed.startsWith('/'))) {
+      setSyncError(
+        createAppError('LL-SYNC-802', {
+          userMessageVi: t('components.cloudSyncSettingsPanel.nativeHttpsRequired'),
+          safeContext: { reason: 'native_relative_endpoint_rejected' },
+        }),
+      );
+      return null;
+    }
+    const normalized = trimmed || '/api/sync';
     if (!isValidSyncEndpointUrl(normalized)) {
       setSyncError(
         createAppError('LL-SYNC-802', {
           safeContext: { reason: 'invalid_sync_endpoint' },
         }),
       );
+      return null;
+    }
+    return normalized;
+  };
+
+  const handleEndpointBlur = () => {
+    const normalized = validateEndpointUrl(endpointDraft);
+    if (!normalized) {
       return;
     }
+    setEndpointDraft(normalized);
     if (normalized !== (settings.syncEndpointUrl ?? '/api/sync')) {
       void handleUpdateSettingsSafe({
         syncEndpointUrl: normalized,
@@ -101,6 +121,9 @@ export function CloudSyncSettingsPanel() {
   const handleTestConnection = async () => {
     setSyncError(null);
     setConnOkMsg(null);
+    if (!validateEndpointUrl(settings.syncEndpointUrl ?? '/api/sync')) {
+      return;
+    }
     setTestingConn(true);
     try {
       const result = await testCloudSync();
@@ -129,6 +152,9 @@ export function CloudSyncSettingsPanel() {
   const handleSyncNow = async () => {
     setSyncError(null);
     setConnOkMsg(null);
+    if (!validateEndpointUrl(settings.syncEndpointUrl ?? '/api/sync')) {
+      return;
+    }
     const pass =
       settings.syncIncludeApiKeys && passphraseInput.trim() ? passphraseInput.trim() : undefined;
     try {

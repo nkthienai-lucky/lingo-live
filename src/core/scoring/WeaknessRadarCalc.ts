@@ -1,0 +1,216 @@
+import type { LanguageCode, SessionRecord } from '../storage/types';
+
+export type WeaknessAxisId = 'fluency' | 'lexical' | 'grammar' | 'pronunciation';
+
+export interface WeaknessAxisScore {
+  axis: WeaknessAxisId;
+  /** Normalized 0..100 integer score (higher = stronger). */
+  scorePercent: number;
+  sampleCount: number;
+}
+
+export interface WeaknessRadarSummary {
+  language: LanguageCode;
+  eligible: boolean;
+  sessionCount: number;
+  minRequired: number;
+  axes: WeaknessAxisScore[];
+  weakestAxis: WeaknessAxisId | null;
+  strongestAxis: WeaknessAxisId | null;
+  textOnlyPronunciation: boolean;
+}
+
+const MIN_REQUIRED_SESSIONS = 3;
+
+const AXIS_ORDER: readonly WeaknessAxisId[] = ['fluency', 'lexical', 'grammar', 'pronunciation'];
+
+const EXACT_AXIS_ALIASES: Record<string, WeaknessAxisId[]> = {
+  // IELTS Speaking criteria
+  fc: ['fluency'],
+  lr: ['lexical'],
+  gra: ['grammar'],
+  pr: ['pronunciation'],
+  // TOEIC Speaking 5 task groups
+  q1_q2: ['pronunciation'],
+  'q1-q2': ['pronunciation'],
+  q3_q4: ['lexical'],
+  'q3-q4': ['lexical'],
+  q5_q7: ['fluency'],
+  'q5-q7': ['fluency'],
+  q8_q10: ['grammar'],
+  'q8-q10': ['grammar'],
+  q11: ['fluency', 'grammar'],
+  // HSKK / TOPIK / BJT compound criteria
+  grammar_vocab: ['grammar', 'lexical'],
+  grammar_vocabulary: ['grammar', 'lexical'],
+  grammar_particles: ['grammar', 'lexical'],
+  business_appropriateness: ['grammar', 'lexical'],
+  keigo_accuracy: ['grammar'],
+  honorifics_register: ['grammar'],
+  tone_pronunciation: ['pronunciation'],
+  pronunciation_batchim: ['pronunciation'],
+  fluency_task: ['fluency'],
+  task_completion: ['fluency'],
+};
+
+/**
+ * Maps rubric dimension keys across TOEIC, IELTS, HSKK, TOPIK, BJT, and generic rubrics
+ * onto 1 or more of the 4 Weakness Radar axes.
+ */
+export function mapDimensionToWeaknessAxes(rawKey: string): WeaknessAxisId[] {
+  const key = rawKey.trim().toLowerCase();
+  if (!key) {
+    return [];
+  }
+
+  const exact = EXACT_AXIS_ALIASES[key];
+  if (exact) {
+    return exact;
+  }
+
+  const axes = new Set<WeaknessAxisId>();
+  if (
+    key.includes('pronun') ||
+    key.includes('tone') ||
+    key.includes('intonation') ||
+    key.includes('pitch') ||
+    key.includes('phonetic') ||
+    key.includes('intelligib') ||
+    key.includes('stress') ||
+    key.includes('accent') ||
+    key.includes('batchim') ||
+    key.includes('mora')
+  ) {
+    axes.add('pronunciation');
+  }
+  if (
+    key.includes('grammar') ||
+    key.includes('register') ||
+    key.includes('keigo') ||
+    key.includes('honorific') ||
+    key.includes('polite') ||
+    key.includes('accuracy') ||
+    key.includes('syntax') ||
+    key.includes('sentence') ||
+    key.includes('particle') ||
+    key.includes('appropriate')
+  ) {
+    axes.add('grammar');
+  }
+  if (
+    key.includes('lexical') ||
+    key.includes('vocab') ||
+    key.includes('expression') ||
+    key.includes('word') ||
+    key.includes('diction') ||
+    key.includes('business')
+  ) {
+    axes.add('lexical');
+  }
+  if (
+    key.includes('fluency') ||
+    key.includes('coherence') ||
+    key.includes('delivery') ||
+    key.includes('pacing') ||
+    key.includes('task') ||
+    key.includes('content') ||
+    key.includes('complete') ||
+    key.includes('response')
+  ) {
+    axes.add('fluency');
+  }
+
+  return Array.from(axes);
+}
+
+/** Backwards-compatible primary-axis lookup for single-axis callers. */
+export function mapDimensionKeyToWeaknessAxis(rawKey: string): WeaknessAxisId | null {
+  return mapDimensionToWeaknessAxes(rawKey)[0] ?? null;
+}
+
+/**
+ * Computes a deterministic 4-axis normalized skill radar (`0..100%`) for a target language
+ * from `>= 3` non-deleted evaluated sessions (excluding `interpret` and empty turns).
+ */
+export function computeWeaknessRadar(
+  sessions: ReadonlyArray<SessionRecord>,
+  language: LanguageCode,
+): WeaknessRadarSummary {
+  const targetLang = language.trim().toLowerCase();
+  const validSessions = sessions.filter(
+    (s) =>
+      s.deletedAt == null &&
+      s.language.trim().toLowerCase() === targetLang &&
+      s.mode !== 'interpret' &&
+      s.turns.length > 0 &&
+      s.evaluation != null &&
+      s.evaluation.dimensions.length > 0,
+  );
+
+  const sessionCount = validSessions.length;
+  if (sessionCount < MIN_REQUIRED_SESSIONS) {
+    return {
+      language,
+      eligible: false,
+      sessionCount,
+      minRequired: MIN_REQUIRED_SESSIONS,
+      axes: AXIS_ORDER.map((axis) => ({ axis, scorePercent: 0, sampleCount: 0 })),
+      weakestAxis: null,
+      strongestAxis: null,
+      textOnlyPronunciation: false,
+    };
+  }
+
+  const totals: Record<WeaknessAxisId, { sumRatio: number; count: number }> = {
+    fluency: { sumRatio: 0, count: 0 },
+    lexical: { sumRatio: 0, count: 0 },
+    grammar: { sumRatio: 0, count: 0 },
+    pronunciation: { sumRatio: 0, count: 0 },
+  };
+
+  for (const session of validSessions) {
+    for (const dim of session.evaluation!.dimensions) {
+      if (dim.maxScore <= 0 || !Number.isFinite(dim.score) || !Number.isFinite(dim.maxScore)) {
+        continue;
+      }
+      const mappedAxes = mapDimensionToWeaknessAxes(dim.key);
+      if (mappedAxes.length === 0) {
+        continue;
+      }
+      const normalized = Math.max(0, Math.min(1, dim.score / dim.maxScore));
+      for (const axis of mappedAxes) {
+        totals[axis].sumRatio += normalized;
+        totals[axis].count += 1;
+      }
+    }
+  }
+
+  const axes: WeaknessAxisScore[] = AXIS_ORDER.map((axis) => {
+    const bucket = totals[axis];
+    const scorePercent = bucket.count > 0 ? Math.round((bucket.sumRatio / bucket.count) * 100) : 0;
+    return { axis, scorePercent, sampleCount: bucket.count };
+  });
+
+  const populated = axes.filter((item) => item.sampleCount > 0);
+  let weakestAxis: WeaknessAxisId | null = null;
+  let strongestAxis: WeaknessAxisId | null = null;
+  if (populated.length > 0) {
+    weakestAxis = populated.reduce((min, cur) =>
+      cur.scorePercent < min.scorePercent ? cur : min,
+    ).axis;
+    strongestAxis = populated.reduce((max, cur) =>
+      cur.scorePercent > max.scorePercent ? cur : max,
+    ).axis;
+  }
+
+  return {
+    language,
+    eligible: true,
+    sessionCount,
+    minRequired: MIN_REQUIRED_SESSIONS,
+    axes,
+    weakestAxis,
+    strongestAxis,
+    textOnlyPronunciation: validSessions.every((s) => s.evaluationMode === 'text_fallback'),
+  };
+}

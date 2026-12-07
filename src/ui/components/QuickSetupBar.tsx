@@ -25,6 +25,7 @@ import { RubyText } from './RubyText';
 const ByoContentModal = lazy(() => import('./ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
 const CustomLanguageModal = lazy(() => import('./CustomLanguageModal'));
+const DebateSetupBar = lazy(() => import('./m3/DebateSetupBar'));
 
 const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace', 'exam', 'byo'];
 
@@ -170,7 +171,10 @@ export function QuickSetupBar({
       setIsCustomLangOpen(true);
     }
   };
-  const activeLiveModelLabel = settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
+  const activeLiveModelLabel =
+    selectedMode === 'interpret'
+      ? settings.translateModelId || activeKey?.discoveredTranslateModels?.[0] || '—'
+      : settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
 
@@ -344,11 +348,21 @@ export function QuickSetupBar({
                 <option value="roleplay">{t('components.quickSetupBar.modes.roleplay')}</option>
                 <option value="coach">{t('components.quickSetupBar.modes.coach')}</option>
                 <option value="shadowing">{t('components.quickSetupBar.modes.shadowing')}</option>
+                <option value="diary">{t('components.quickSetupBar.modes.diary')}</option>
+                <option value="drill_432">{t('components.quickSetupBar.modes.drill_432')}</option>
+                <option value="debate">{t('components.quickSetupBar.modes.debate')}</option>
+                <option value="interpret">{t('components.quickSetupBar.modes.interpret')}</option>
               </>
             )}
           </select>
         </label>
       </div>
+
+      {!isExamTrack && selectedMode === 'debate' && (
+        <Suspense fallback={null}>
+          <DebateSetupBar disabled={isSessionLocked} />
+        </Suspense>
+      )}
 
       {byoFallbackNotice && (
         <div
@@ -590,17 +604,20 @@ export function QuickSetupBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {!isExamTrack && activeScenario && activeScenario.warmupPhrases.length > 0 && (
-            <button
-              type="button"
-              disabled={isSessionLocked || !hasActiveKey}
-              onClick={handleWarmup}
-              className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>{t('components.quickSetupBar.warmupCta')}</span>
-            </button>
-          )}
+          {!isExamTrack &&
+            selectedMode !== 'interpret' &&
+            activeScenario &&
+            activeScenario.warmupPhrases.length > 0 && (
+              <button
+                type="button"
+                disabled={isSessionLocked || !hasActiveKey}
+                onClick={handleWarmup}
+                className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>{t('components.quickSetupBar.warmupCta')}</span>
+              </button>
+            )}
 
           <button
             type="button"

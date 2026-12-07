@@ -18,7 +18,12 @@ import { formatExamTypeLabel } from '../../state/sessionHelpers';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
-import { formatSpeedUnit, getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
+import {
+  formatSpeedUnit,
+  formatTrainingModeLabel,
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+} from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
 import { RubyText } from './RubyText';
 
@@ -146,9 +151,13 @@ export function DebriefScoreCard() {
   const error = useSessionStore((s) => s.error);
   const retryAudioEvaluation = useSessionStore((s) => s.retryAudioEvaluation);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const phrasebook = useAppStore((s) => s.phrasebook);
+  const pinPhrase = useAppStore((s) => s.pinPhrase);
 
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinnedPairIndices, setPinnedPairIndices] = useState<Set<number>>(() => new Set());
 
   if (sessionState === 'Evaluating' && !isRetrying) {
     return (
@@ -275,83 +284,86 @@ export function DebriefScoreCard() {
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
           <div className="flex flex-col gap-1">
             <span className="text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
-              {session.language.toUpperCase()} · {session.track} · {session.mode}
+              {session.language.toUpperCase()} · {session.track} ·{' '}
+              {formatTrainingModeLabel(session.mode)}
             </span>
             <h2 className="text-xl font-bold text-[var(--text-primary)]">
               {isRubyAst ? <RubyText text={session.topicTitle} /> : session.topicTitle}
             </h2>
           </div>
 
-          <div className="flex flex-col items-end gap-1 text-end">
-            <span className="text-xs text-[var(--text-secondary)]">
-              {t('components.debriefScoreCard.overallBand')}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <Award className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
-              <span className="tabular-nums text-2xl font-bold text-[var(--state-success)]">
-                {evaluation?.overallBand ?? session.targetBand}
+          {session.mode !== 'interpret' && (
+            <div className="flex flex-col items-end gap-1 text-end">
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.overallBand')}
               </span>
-            </div>
-            {session.examType === 'toeic_speaking' &&
-              typeof evaluation?.scaledNumericScore === 'number' && (
+              <div className="flex items-baseline gap-2">
+                <Award className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
+                <span className="tabular-nums text-2xl font-bold text-[var(--state-success)]">
+                  {evaluation?.overallBand ?? session.targetBand}
+                </span>
+              </div>
+              {session.examType === 'toeic_speaking' &&
+                typeof evaluation?.scaledNumericScore === 'number' && (
+                  <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                    {t('components.debriefScoreCard.toeicScoreLabel', {
+                      score: evaluation.scaledNumericScore,
+                    })}
+                  </span>
+                )}
+              {session.examType === 'ielts_speaking' && evaluation?.overallBand && (
                 <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                  {t('components.debriefScoreCard.toeicScoreLabel', {
+                  {t('components.debriefScoreCard.ieltsScoreLabel', {
+                    score: evaluation.overallBand,
+                  })}
+                </span>
+              )}
+              {isHskkExam && typeof evaluation?.scaledNumericScore === 'number' && (
+                <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                  {t('components.debriefScoreCard.hskkScoreLabel', {
+                    label: formatExamTypeLabel(session.examType),
+                    score: evaluation.scaledNumericScore,
+                  })}{' '}
+                  ·{' '}
+                  {evaluation.scaledNumericScore >= 60
+                    ? t('components.debriefScoreCard.hskkPassed')
+                    : t('components.debriefScoreCard.hskkFailed')}
+                </span>
+              )}
+              {session.examType === 'topik_speaking' &&
+                typeof evaluation?.scaledNumericScore === 'number' && (
+                  <>
+                    <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                      {t('components.debriefScoreCard.topikScoreLabel', {
+                        score: evaluation.scaledNumericScore,
+                      })}
+                    </span>
+                    {evaluation.honorificPenaltyApplied && (
+                      <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+                        {t('components.debriefScoreCard.topikPenaltyNotice')}
+                      </span>
+                    )}
+                  </>
+                )}
+              {session.examType === 'bjt' && typeof evaluation?.scaledNumericScore === 'number' && (
+                <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                  {t('components.debriefScoreCard.bjtScoreLabel', {
                     score: evaluation.scaledNumericScore,
                   })}
                 </span>
               )}
-            {session.examType === 'ielts_speaking' && evaluation?.overallBand && (
-              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                {t('components.debriefScoreCard.ieltsScoreLabel', {
-                  score: evaluation.overallBand,
-                })}
-              </span>
-            )}
-            {isHskkExam && typeof evaluation?.scaledNumericScore === 'number' && (
-              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                {t('components.debriefScoreCard.hskkScoreLabel', {
-                  label: formatExamTypeLabel(session.examType),
-                  score: evaluation.scaledNumericScore,
-                })}{' '}
-                ·{' '}
-                {evaluation.scaledNumericScore >= 60
-                  ? t('components.debriefScoreCard.hskkPassed')
-                  : t('components.debriefScoreCard.hskkFailed')}
-              </span>
-            )}
-            {session.examType === 'topik_speaking' &&
-              typeof evaluation?.scaledNumericScore === 'number' && (
-                <>
-                  <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                    {t('components.debriefScoreCard.topikScoreLabel', {
-                      score: evaluation.scaledNumericScore,
-                    })}
-                  </span>
-                  {evaluation.honorificPenaltyApplied && (
-                    <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
-                      {t('components.debriefScoreCard.topikPenaltyNotice')}
-                    </span>
-                  )}
-                </>
+              {evaluation?.partialSampleWarning === true && (
+                <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+                  {t('components.debriefScoreCard.partialSampleBadge')}
+                </span>
               )}
-            {session.examType === 'bjt' && typeof evaluation?.scaledNumericScore === 'number' && (
-              <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                {t('components.debriefScoreCard.bjtScoreLabel', {
-                  score: evaluation.scaledNumericScore,
-                })}
-              </span>
-            )}
-            {evaluation?.partialSampleWarning === true && (
-              <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
-                {t('components.debriefScoreCard.partialSampleBadge')}
-              </span>
-            )}
-            {evaluation?.cefrEquivalent && (
-              <span className="text-xs text-[var(--text-secondary)]">
-                {t('components.debriefScoreCard.cefrLabel', { level: evaluation.cefrEquivalent })}
-              </span>
-            )}
-          </div>
+              {evaluation?.cefrEquivalent && (
+                <span className="text-xs text-[var(--text-secondary)]">
+                  {t('components.debriefScoreCard.cefrLabel', { level: evaluation.cefrEquivalent })}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -401,7 +413,170 @@ export function DebriefScoreCard() {
           </div>
         </div>
 
-        {evaluation && evaluation.dimensions.length > 0 && (
+        {session.mode === 'interpret' && session.interpretMetrics && (
+          <section
+            data-testid="debrief-interpret-summary"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                {t('components.debriefScoreCard.interpretSummaryTitle')}
+              </h3>
+              <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
+                <span className="tabular-nums">
+                  {t('components.debriefScoreCard.interpretAvgLatency', {
+                    ms: session.interpretMetrics.avgLatencyMs,
+                  })}
+                </span>
+                <span>·</span>
+                <span className="tabular-nums">
+                  {t('components.debriefScoreCard.interpretP95Latency', {
+                    ms: session.interpretMetrics.p95LatencyMs,
+                  })}
+                </span>
+                <span>·</span>
+                <span className="tabular-nums">
+                  {t('components.debriefScoreCard.interpretPeakTpm', {
+                    tokens: session.interpretMetrics.peakTpmTokens,
+                  })}
+                </span>
+                <span>·</span>
+                <span className="tabular-nums">
+                  {t('components.debriefScoreCard.interpretRollovers', {
+                    count: session.interpretMetrics.rolloverCount,
+                  })}
+                </span>
+              </div>
+            </div>
+
+            {pinError && (
+              <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+                {pinError}
+              </p>
+            )}
+            {session.interpretMetrics.bilingualPairs.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.interpretNoPairs')}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {session.interpretMetrics.bilingualPairs.map((pair, idx) => {
+                  const targetPhrase =
+                    pair.direction === 'to_target' ? pair.translatedText : pair.sourceText;
+                  const meaningVi =
+                    pair.direction === 'to_target' ? pair.sourceText : pair.translatedText;
+                  const isPinned =
+                    pinnedPairIndices.has(idx) ||
+                    phrasebook.some(
+                      (p) =>
+                        p.deletedAt == null &&
+                        p.language === session.language &&
+                        p.phrase === targetPhrase,
+                    );
+                  return (
+                    <li
+                      key={`${idx}-${pair.sourceText.slice(0, 16)}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs"
+                    >
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {pair.sourceText || '—'}
+                        </span>
+                        <span className="text-[var(--state-ai-speaking)]">
+                          {pair.translatedText || '—'}
+                        </span>
+                      </div>
+                      {targetPhrase.trim().length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isPinned}
+                          onClick={() => {
+                            setPinError(null);
+                            void pinPhrase({
+                              language: session.language,
+                              phrase: targetPhrase,
+                              meaningVi: meaningVi || targetPhrase,
+                              contextNote: 'Live Interpret',
+                            })
+                              .then(() => {
+                                setPinnedPairIndices((prev) => new Set(prev).add(idx));
+                              })
+                              .catch((err) => {
+                                setPinError(formatUiError(err));
+                              });
+                          }}
+                          className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] disabled:opacity-60"
+                        >
+                          {isPinned
+                            ? t('components.debriefScoreCard.interpretPinned')
+                            : t('components.debriefScoreCard.interpretPinBtn')}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {session.drill432Rounds && session.drill432Rounds.length > 0 && (
+          <div
+            data-testid="debrief-drill432-summary"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
+          >
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('components.debriefScoreCard.drill432Title')}
+            </h3>
+            <ul className="flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
+              {session.drill432Rounds.map((round) => (
+                <li key={round.roundIndex} className="tabular-nums">
+                  {t('components.debriefScoreCard.drill432RoundRow', {
+                    round: round.roundIndex,
+                    limit: round.durationLimitSec,
+                    speed: round.speedMetric ?? '—',
+                    unit: round.speedUnit.toUpperCase(),
+                    words: round.wordCount,
+                    sec: Math.round(round.activeSpeakingSec),
+                  })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(evaluation?.diaryNaturalRewrite || evaluation?.diaryPlusOneRewrite) && (
+          <div
+            data-testid="debrief-diary-rewrites"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
+          >
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('components.debriefScoreCard.diaryRewriteTitle')}
+            </h3>
+            {evaluation.diaryNaturalRewrite && (
+              <div>
+                <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
+                  {t('components.debriefScoreCard.diaryNaturalLabel')}
+                </span>
+                <p lang={session.language} className="text-[var(--text-primary)]">
+                  {evaluation.diaryNaturalRewrite}
+                </p>
+              </div>
+            )}
+            {evaluation.diaryPlusOneRewrite && (
+              <div>
+                <span className="text-xs font-medium text-[var(--state-success)]">
+                  {t('components.debriefScoreCard.diaryPlusOneLabel')}
+                </span>
+                <p lang={session.language} className="text-[var(--text-primary)]">
+                  {evaluation.diaryPlusOneRewrite}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {session.mode !== 'interpret' && evaluation && evaluation.dimensions.length > 0 && (
           <div className="flex flex-col gap-2.5">
             <h3 className="text-sm font-semibold text-[var(--text-primary)]">
               {t('components.debriefScoreCard.criteriaTitle')}
@@ -468,153 +643,162 @@ export function DebriefScoreCard() {
         )}
       </section>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <h3 className="text-base font-semibold text-[var(--text-primary)]">
-          {t('components.debriefScoreCard.audioNotesTitle')}
-        </h3>
-        <p className="text-sm text-[var(--text-secondary)]">
-          {evaluation?.audioPronunciationNotesVi ? (
-            isRubyAst ? (
-              <RubyText text={evaluation.audioPronunciationNotesVi} />
-            ) : (
-              evaluation.audioPronunciationNotesVi
-            )
-          ) : (
-            t('components.debriefScoreCard.noAudioNotes')
-          )}
-        </p>
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <h3 className="text-base font-semibold text-[var(--text-primary)]">
-          {t('components.debriefScoreCard.upgradeLadderTitle')}
-        </h3>
-        {!evaluation || evaluation.upgradeLadder.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">
-            {t('components.debriefScoreCard.noUpgradeLadder')}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {evaluation.upgradeLadder.map((item, idx) => (
-              <li
-                key={`${idx}-${item.userSaid.slice(0, 24)}`}
-                className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
-              >
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">
-                    {t('components.debriefScoreCard.userSaidLabel')}
-                  </span>
-                  <p lang={session.language} className="text-[var(--text-primary)]">
-                    {isRubyAst ? <RubyText text={item.userSaid} /> : item.userSaid}
-                  </p>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <ArrowRight
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-ai-speaking)]"
-                    aria-hidden="true"
-                  />
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
-                      {t('components.debriefScoreCard.naturalTargetLabel', {
-                        band: session.targetBand,
-                      })}
-                    </span>
-                    <p lang={session.language} className="text-[var(--text-primary)]">
-                      {isRubyAst ? (
-                        <RubyText text={item.naturalTargetBand} />
-                      ) : (
-                        item.naturalTargetBand
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <ArrowRight
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-success)]"
-                    aria-hidden="true"
-                  />
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-xs font-medium text-[var(--state-success)]">
-                      {t('components.debriefScoreCard.plusOneBandLabel')}
-                    </span>
-                    <p lang={session.language} className="font-medium text-[var(--text-primary)]">
-                      {isRubyAst ? <RubyText text={item.plusOneBand} /> : item.plusOneBand}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-[var(--text-secondary)]">
-                  <strong className="font-semibold text-[var(--text-primary)]">
-                    {t('components.debriefScoreCard.whyBetterLabel')}:{' '}
-                  </strong>
-                  {item.whyBetterVi}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center gap-2">
-          <BookOpen className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">
-            {t('components.debriefScoreCard.extractedMistakesTitle')}
-          </h3>
-        </div>
-        {!evaluation || evaluation.extractedMistakes.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">
-            {t('components.debriefScoreCard.noExtractedMistakes')}
-          </p>
-        ) : (
-          <>
-            <p className="text-xs text-[var(--state-success)]">
-              {t('components.debriefScoreCard.extractedMistakesNote')}
+      {session.mode !== 'interpret' && (
+        <>
+          <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              {t('components.debriefScoreCard.audioNotesTitle')}
+            </h3>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {evaluation?.audioPronunciationNotesVi ? (
+                isRubyAst ? (
+                  <RubyText text={evaluation.audioPronunciationNotesVi} />
+                ) : (
+                  evaluation.audioPronunciationNotesVi
+                )
+              ) : (
+                t('components.debriefScoreCard.noAudioNotes')
+              )}
             </p>
-            <ul className="flex flex-col gap-2.5">
-              {evaluation.extractedMistakes.map((mistake, idx) => (
-                <li
-                  key={`${mistake.category}-${idx}`}
-                  className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-[var(--bg-canvas)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
-                      {getMistakeCategoryLabel(mistake.category)}
-                    </span>
-                    <span className="font-medium text-[var(--text-primary)]">
-                      {isRubyAst ? (
-                        <RubyText text={mistake.patternSummary} />
-                      ) : (
-                        mistake.patternSummary
-                      )}
-                    </span>
-                  </div>
-                  <p lang={session.language} className="text-xs text-[var(--text-secondary)]">
-                    <span className="text-[var(--state-recording)]">
-                      {isRubyAst ? (
-                        <RubyText text={mistake.userUtterance} />
-                      ) : (
-                        mistake.userUtterance
-                      )}
-                    </span>
-                    {' → '}
-                    <span className="text-[var(--state-success)]">
-                      {isRubyAst ? (
-                        <RubyText text={mistake.correctedUtterance} />
-                      ) : (
-                        mistake.correctedUtterance
-                      )}
-                    </span>
-                  </p>
-                  <p className="text-xs text-[var(--text-secondary)]">{mistake.explanationVi}</p>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              {t('components.debriefScoreCard.upgradeLadderTitle')}
+            </h3>
+            {!evaluation || evaluation.upgradeLadder.length === 0 ? (
+              <p className="text-sm text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.noUpgradeLadder')}
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {evaluation.upgradeLadder.map((item, idx) => (
+                  <li
+                    key={`${idx}-${item.userSaid.slice(0, 24)}`}
+                    className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-medium text-[var(--text-secondary)]">
+                        {t('components.debriefScoreCard.userSaidLabel')}
+                      </span>
+                      <p lang={session.language} className="text-[var(--text-primary)]">
+                        {isRubyAst ? <RubyText text={item.userSaid} /> : item.userSaid}
+                      </p>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <ArrowRight
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-ai-speaking)]"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
+                          {t('components.debriefScoreCard.naturalTargetLabel', {
+                            band: session.targetBand,
+                          })}
+                        </span>
+                        <p lang={session.language} className="text-[var(--text-primary)]">
+                          {isRubyAst ? (
+                            <RubyText text={item.naturalTargetBand} />
+                          ) : (
+                            item.naturalTargetBand
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <ArrowRight
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-success)]"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs font-medium text-[var(--state-success)]">
+                          {t('components.debriefScoreCard.plusOneBandLabel')}
+                        </span>
+                        <p
+                          lang={session.language}
+                          className="font-medium text-[var(--text-primary)]"
+                        >
+                          {isRubyAst ? <RubyText text={item.plusOneBand} /> : item.plusOneBand}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      <strong className="font-semibold text-[var(--text-primary)]">
+                        {t('components.debriefScoreCard.whyBetterLabel')}:{' '}
+                      </strong>
+                      {item.whyBetterVi}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                {t('components.debriefScoreCard.extractedMistakesTitle')}
+              </h3>
+            </div>
+            {!evaluation || evaluation.extractedMistakes.length === 0 ? (
+              <p className="text-sm text-[var(--text-secondary)]">
+                {t('components.debriefScoreCard.noExtractedMistakes')}
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-[var(--state-success)]">
+                  {t('components.debriefScoreCard.extractedMistakesNote')}
+                </p>
+                <ul className="flex flex-col gap-2.5">
+                  {evaluation.extractedMistakes.map((mistake, idx) => (
+                    <li
+                      key={`${mistake.category}-${idx}`}
+                      className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-[var(--bg-canvas)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
+                          {getMistakeCategoryLabel(mistake.category)}
+                        </span>
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {isRubyAst ? (
+                            <RubyText text={mistake.patternSummary} />
+                          ) : (
+                            mistake.patternSummary
+                          )}
+                        </span>
+                      </div>
+                      <p lang={session.language} className="text-xs text-[var(--text-secondary)]">
+                        <span className="text-[var(--state-recording)]">
+                          {isRubyAst ? (
+                            <RubyText text={mistake.userUtterance} />
+                          ) : (
+                            mistake.userUtterance
+                          )}
+                        </span>
+                        {' → '}
+                        <span className="text-[var(--state-success)]">
+                          {isRubyAst ? (
+                            <RubyText text={mistake.correctedUtterance} />
+                          ) : (
+                            mistake.correctedUtterance
+                          )}
+                        </span>
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {mistake.explanationVi}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

@@ -1,10 +1,31 @@
 import { z } from 'zod';
 import { parseJaRuby, stripJaRubyAnnotations } from '../languages/JaRubyParser';
-import { ExamPackSchema, PackManifestSchema, ScenarioPackSchema } from './schemas';
-import type { ExamPack, PackManifest, ScenarioPack } from './types';
+import {
+  BUILTIN_EN_PROFILE,
+  BUILTIN_JA_PROFILE,
+  BUILTIN_KO_PROFILE,
+  BUILTIN_ZH_PROFILE,
+  getAllowedBandsForTrack,
+} from '../languages/LanguageRegistry';
+import {
+  ExamPackSchema,
+  PackManifestSchema,
+  ScenarioPackSchema,
+  StudyPathPackSchema,
+} from './schemas';
+import type { ExamPack, LanguageProfile, PackManifest, ScenarioPack, StudyPathPack } from './types';
 
 export const EXPECTED_SCENARIO_PACK_COUNT = 12;
 export const EXPECTED_EXAM_PACK_COUNT = 7;
+export const EXPECTED_STUDY_PATH_PACK_COUNT = 4;
+export const MIN_STUDY_PATH_LESSONS = 15;
+
+const BUILTIN_PROFILES_BY_LANG: Record<string, LanguageProfile> = {
+  en: BUILTIN_EN_PROFILE,
+  zh: BUILTIN_ZH_PROFILE,
+  ja: BUILTIN_JA_PROFILE,
+  ko: BUILTIN_KO_PROFILE,
+};
 export const REQUIRED_SCENARIO_LANGUAGES = ['en', 'zh', 'ja', 'ko'] as const;
 export const REQUIRED_SCENARIO_TRACKS = ['beginner', 'everyday', 'workplace'] as const;
 export const REQUIRED_EXAM_TYPES = [
@@ -38,6 +59,7 @@ export interface PackCollectionValidationInput {
   manifestRaw: unknown;
   scenariosByPath: ReadonlyMap<string, unknown>;
   examsByPath: ReadonlyMap<string, unknown>;
+  studyPathsByPath?: ReadonlyMap<string, unknown>;
   diskFiles: ReadonlyArray<PackDiskFileInput>;
 }
 
@@ -46,8 +68,10 @@ export interface PackValidationSummary {
   manifest: PackManifest;
   scenarioPacks: Map<string, ScenarioPack[]>;
   examPacks: Map<string, ExamPack>;
+  studyPathPacks: Map<string, StudyPathPack>;
   scenarioCount: number;
   examQuestionCount: number;
+  studyPathLessonCount: number;
   referencedImagesCount: number;
   totalImageBytes: number;
   referencedAudioCount: number;
@@ -276,14 +300,14 @@ export function validatePackCollection(
 ): PackValidationSummary {
   const manifest = PackManifestSchema.parse(input.manifestRaw);
 
-  if (manifest.scenarios.length !== EXPECTED_SCENARIO_PACK_COUNT) {
+  if (manifest.scenarios.length < EXPECTED_SCENARIO_PACK_COUNT) {
     throw new Error(
-      `Manifest scenarios length must be ${EXPECTED_SCENARIO_PACK_COUNT}, got ${manifest.scenarios.length}`,
+      `Manifest scenarios length must be >= ${EXPECTED_SCENARIO_PACK_COUNT}, got ${manifest.scenarios.length}`,
     );
   }
-  if (manifest.exams.length !== EXPECTED_EXAM_PACK_COUNT) {
+  if (manifest.exams.length < EXPECTED_EXAM_PACK_COUNT) {
     throw new Error(
-      `Manifest exams length must be ${EXPECTED_EXAM_PACK_COUNT}, got ${manifest.exams.length}`,
+      `Manifest exams length must be >= ${EXPECTED_EXAM_PACK_COUNT}, got ${manifest.exams.length}`,
     );
   }
 
@@ -428,6 +452,93 @@ export function validatePackCollection(
     }
   }
 
+  const studyPathPacks = new Map<string, StudyPathPack>();
+  const seenStudyPathFiles = new Set<string>();
+  let studyPathLessonCount = 0;
+
+  if (manifest.studyPaths || input.studyPathsByPath) {
+    const entries = manifest.studyPaths ?? [];
+    if (entries.length < EXPECTED_STUDY_PATH_PACK_COUNT) {
+      throw new Error(
+        `Manifest studyPaths length must be >= ${EXPECTED_STUDY_PATH_PACK_COUNT}, got ${entries.length}`,
+      );
+    }
+
+    const seenStudyPathIds = new Set<string>();
+    const coveredStudyLanguages = new Set<string>();
+    const seenLessonIds = new Set<string>();
+
+    for (const entry of entries) {
+      if (seenStudyPathIds.has(entry.id)) {
+        throw new Error(`Duplicate studyPath id: ${entry.id}`);
+      }
+      seenStudyPathIds.add(entry.id);
+      if (seenStudyPathFiles.has(entry.path)) {
+        throw new Error(`Duplicate studyPath path: ${entry.path}`);
+      }
+      seenStudyPathFiles.add(entry.path);
+      coveredStudyLanguages.add(entry.language);
+
+      const raw = input.studyPathsByPath?.get(entry.path);
+      if (raw === undefined) {
+        throw new Error(`Missing studyPath JSON file: ${entry.path}`);
+      }
+      const pack = StudyPathPackSchema.parse(raw);
+      if (pack.id !== entry.id || pack.language !== entry.language) {
+        throw new Error(`StudyPath ${pack.id} metadata mismatches manifest entry ${entry.id}`);
+      }
+      if (
+        pack.lessons.length < MIN_STUDY_PATH_LESSONS ||
+        pack.lessons.length !== entry.lessonCount
+      ) {
+        throw new Error(
+          `StudyPath ${pack.id} lesson count invalid: expected ${entry.lessonCount} (>= ${MIN_STUDY_PATH_LESSONS}), got ${pack.lessons.length}`,
+        );
+      }
+
+      const sortedOrders = pack.lessons.map((l) => l.order).sort((a, b) => a - b);
+      for (let i = 0; i < pack.lessons.length; i += 1) {
+        const lesson = pack.lessons[i]!;
+        if (sortedOrders[i] !== i + 1) {
+          throw new Error(`StudyPath ${pack.id} has non-sequential order at index ${i}`);
+        }
+        if (seenLessonIds.has(lesson.id)) {
+          throw new Error(`Duplicate StudyPath lesson id: ${lesson.id}`);
+        }
+        seenLessonIds.add(lesson.id);
+        if (lesson.scenarioId && !seenScenarioIds.has(lesson.scenarioId)) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} references unknown scenarioId "${lesson.scenarioId}"`,
+          );
+        }
+        if (lesson.examId && !seenExamIds.has(lesson.examId)) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} references unknown examId "${lesson.examId}"`,
+          );
+        }
+        const profile = BUILTIN_PROFILES_BY_LANG[pack.language];
+        if (profile) {
+          const examType = lesson.examId ? examPacks.get(lesson.examId)?.examType : undefined;
+          const allowedBands = getAllowedBandsForTrack(profile, lesson.track, examType);
+          if (!allowedBands.includes(lesson.targetBand)) {
+            throw new Error(
+              `StudyPath ${pack.id} lesson ${lesson.id} targetBand "${lesson.targetBand}" is not valid for track "${lesson.track}" (allowed: ${allowedBands.join(', ')})`,
+            );
+          }
+        }
+        studyPathLessonCount += 1;
+      }
+
+      studyPathPacks.set(pack.language, pack);
+    }
+
+    for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
+      if (!coveredStudyLanguages.has(lang)) {
+        throw new Error(`Manifest missing required studyPath language: ${lang}`);
+      }
+    }
+  }
+
   let totalImageBytes = 0;
   let totalAudioBytes = 0;
 
@@ -444,6 +555,11 @@ export function validatePackCollection(
     if (file.assetPath.startsWith('/packs/exams/') && lower.endsWith('.json')) {
       if (!seenExamFiles.has(file.assetPath)) {
         throw new Error(`Unindexed exam pack file: ${file.assetPath}`);
+      }
+    }
+    if (file.assetPath.startsWith('/packs/study-paths/') && lower.endsWith('.json')) {
+      if (!seenStudyPathFiles.has(file.assetPath)) {
+        throw new Error(`Unindexed study-path file: ${file.assetPath}`);
       }
     }
     if (file.assetPath.startsWith('/packs/images/') && !lower.endsWith('.webp')) {
@@ -484,8 +600,10 @@ export function validatePackCollection(
     manifest,
     scenarioPacks,
     examPacks,
+    studyPathPacks,
     scenarioCount,
     examQuestionCount,
+    studyPathLessonCount,
     referencedImagesCount: referencedImages.size,
     totalImageBytes,
     referencedAudioCount: referencedAudio.size,

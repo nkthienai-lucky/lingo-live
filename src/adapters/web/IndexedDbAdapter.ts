@@ -9,6 +9,7 @@ import {
 import { createAppError, LingoAppError } from '../../core/errors/AppError';
 import { planAudioFifoEviction } from '../../core/storage/FifoCleanup';
 import type { LocalDbAdapter } from '../../core/storage/ports';
+import { mergeStudyPathProgress } from '../../core/storage/settingsSync';
 import {
   AppSettingsSchema,
   CustomScenarioRecordSchema,
@@ -274,10 +275,15 @@ function mergeLocalSyncFields(
   localBase: AppSettings,
   resetCursorAndLastSynced = false,
 ): AppSettings {
+  const mergedStudyPath = mergeStudyPathProgress(
+    localBase.studyPathProgress,
+    incoming.studyPathProgress,
+  );
   const merged: AppSettings = {
     ...incoming,
     id: 'default',
     syncEnabled: localBase.syncEnabled,
+    ...(mergedStudyPath !== undefined ? { studyPathProgress: mergedStudyPath } : {}),
   };
   if (resetCursorAndLastSynced) {
     merged.syncCursor = null;
@@ -1013,6 +1019,21 @@ export class IndexedDbAdapter implements LocalDbAdapter {
             lwwConflicts += 1;
             continue;
           }
+          if (envelope.entityType === 'settings') {
+            const existingSettings = existing as unknown as AppSettings;
+            const incomingSettings = record as AppSettings;
+            const unionProgress = mergeStudyPathProgress(
+              existingSettings.studyPathProgress,
+              incomingSettings.studyPathProgress,
+            );
+            if (!areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress)) {
+              await store.put({
+                ...existingSettings,
+                ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
+              } as never);
+              appliedCount += 1;
+            }
+          }
           if (
             existingDeleted !== incomingDeleted ||
             !areRecordsEquivalent(existing, targetRecord)
@@ -1022,6 +1043,21 @@ export class IndexedDbAdapter implements LocalDbAdapter {
           continue;
         }
 
+        if (envelope.entityType === 'settings') {
+          const existingSettings = existing as unknown as AppSettings;
+          const incomingSettings = record as AppSettings;
+          const unionProgress = mergeStudyPathProgress(
+            existingSettings.studyPathProgress,
+            incomingSettings.studyPathProgress,
+          );
+          if (!areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress)) {
+            await store.put({
+              ...existingSettings,
+              ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
+            } as never);
+            appliedCount += 1;
+          }
+        }
         lwwConflicts += 1;
       }
 

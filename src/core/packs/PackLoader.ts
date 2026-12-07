@@ -5,10 +5,11 @@ import {
   ExamPackSchema,
   PackManifestSchema,
   ScenarioPackSchema,
+  StudyPathPackSchema,
   isSafePackAssetPath,
   parseWithSchema,
 } from '../storage/schemas';
-import type { ExamPack, PackManifest, ScenarioPack } from '../storage/types';
+import type { ExamPack, PackManifest, ScenarioPack, StudyPathPack } from '../storage/types';
 
 const MANIFEST_PATH = '/packs/manifest.json';
 const ScenarioPackListSchema = z.array(ScenarioPackSchema);
@@ -22,6 +23,7 @@ export interface PackLoader {
   loadManifest(): Promise<PackManifest>;
   loadScenarioPackFile(path: string): Promise<ScenarioPack[]>;
   loadExamPack(path: string): Promise<ExamPack>;
+  loadStudyPathPack?(path: string): Promise<StudyPathPack>;
   loadImageAsBase64(path: string): Promise<LoadedImageAsset>;
   clearCache(): void;
 }
@@ -183,6 +185,8 @@ export function createPackLoader(
   const scenarioInFlight = new Map<string, Promise<ScenarioPack[]>>();
   const examCache = new Map<string, ExamPack>();
   const examInFlight = new Map<string, Promise<ExamPack>>();
+  const studyPathCache = new Map<string, StudyPathPack>();
+  const studyPathInFlight = new Map<string, Promise<StudyPathPack>>();
   const imageCache = new Map<string, LoadedImageAsset>();
   const imageInFlight = new Map<string, Promise<LoadedImageAsset>>();
 
@@ -219,6 +223,19 @@ export function createPackLoader(
       );
     },
 
+    loadStudyPathPack(path: string): Promise<StudyPathPack> {
+      let safePath: string;
+      try {
+        safePath = validatePackPath(path);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+
+      return loadWithCache(studyPathCache, studyPathInFlight, safePath, () =>
+        fetchJsonAndValidate(fetchFn, safePath, StudyPathPackSchema),
+      );
+    },
+
     loadImageAsBase64(path: string): Promise<LoadedImageAsset> {
       let safePath: string;
       try {
@@ -239,6 +256,8 @@ export function createPackLoader(
       scenarioInFlight.clear();
       examCache.clear();
       examInFlight.clear();
+      studyPathCache.clear();
+      studyPathInFlight.clear();
       imageCache.clear();
       imageInFlight.clear();
     },

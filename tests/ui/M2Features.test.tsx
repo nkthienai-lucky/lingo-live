@@ -1087,7 +1087,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       unmount();
 
       render(<LibraryScreen />);
-      expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
+      expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(5);
       fireEvent.click(screen.getByRole('tab', { name: /Cài đặt & Dữ liệu/i }));
       expect(screen.getByText('BYO: Họp nhóm')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Xóa: BYO: Họp nhóm/i }));

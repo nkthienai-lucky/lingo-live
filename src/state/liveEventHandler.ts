@@ -1,6 +1,7 @@
 import type { AudioCaptureChunk } from '../core/audio/AudioEngineAdapter';
 import { createAppError, type LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import type { LiveClientEvent } from '../core/gemini/LiveWsClient';
+import type { InterpretDirection } from '../core/gemini/ModeStrategy';
 import { isFallbackEligibleModelError } from '../core/gemini/RestClient';
 import type { TurnRecord } from '../core/storage/types';
 import { useAppStore } from './appStore';
@@ -38,6 +39,83 @@ import type { ReadySubState, SessionRuntime, SessionRuntimeDeps } from './sessio
 const PLAYBACK_DRAIN_GUARD_MS = 150;
 const MAX_RECONNECT_ATTEMPTS = 3;
 const RECONNECT_BACKOFF_MS = [500, 1500, 3000] as const;
+export const INTERPRET_AUTO_ROLLOVER_TOKENS = 18_200;
+
+/**
+ * Cleanly replaces the WebSocket transport without sending `resumptionHandle` and without
+ * incrementing `reconnectAttempts`, preserving all turns, speaking stats, and WAV clips.
+ */
+export function resetTransportCleanly(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  options: {
+    reason: 'direction_swap' | 'tpm_rollover';
+    nextDirection?: InterpretDirection;
+  },
+): void {
+  if (rt.seq !== deps.getActiveSeq() || rt.isEnding || rt.intentionalDisconnect) {
+    return;
+  }
+  const state = deps.get();
+  if (state.sessionState !== 'Ready' && state.sessionState !== 'Reconnecting') {
+    return;
+  }
+
+  rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+  rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+  rt.drainTimer = clearTimer(rt.drainTimer);
+  rt.reconnectTimer = clearTimer(rt.reconnectTimer);
+  finalizeActiveUserTurn(deps, rt);
+  commitAiDraftTurn(deps, rt);
+  rt.adapters.audio.setMicGate(false);
+  rt.adapters.audio.flushPlayback();
+  rt.aiTurnActive = false;
+  rt.aiAudioLock = false;
+  rt.pendingTurnComplete = false;
+  rt.replayingAi = false;
+
+  if (
+    options.reason === 'direction_swap' &&
+    options.nextDirection &&
+    options.nextDirection !== rt.interpretDirection
+  ) {
+    rt.interpretDirection = options.nextDirection;
+    rt.interpretDirectionSwaps += 1;
+  } else if (options.reason === 'tpm_rollover') {
+    rt.interpretRolloverCount += 1;
+    rt.interpretRolloverInFlight = true;
+  }
+
+  const profile = useAppStore.getState().languageRegistry.getProfile(state.activeLanguage);
+  const modePatch = rt.strategy.buildSetupPatch({
+    targetBcp47: profile?.bcp47,
+    interpretDirection: rt.interpretDirection,
+  });
+
+  rt.setupOpts = {
+    ...rt.setupOpts,
+    ...modePatch,
+    resumptionHandle: undefined,
+  };
+  rt.reconnectAttempts = 0;
+
+  rt.intentionalReconnectClose = true;
+  rt.wsClient.disconnect();
+  rt.intentionalReconnectClose = false;
+  rt.intentionalDisconnect = false;
+
+  transitionSessionState(deps.set, deps.get, rt.nowFn, 'Reconnecting', {
+    resumptionHandle: null,
+    tpmTokens: 0,
+    tpmWarning: false,
+    isPttPressed: false,
+    interpretDirection: rt.interpretDirection,
+    interpretRolloverCount: rt.interpretRolloverCount,
+    interpretDirectionSwaps: rt.interpretDirectionSwaps,
+  });
+
+  rt.wsClient.connect({ ...rt.setupOpts });
+}
 
 function isNonRetryableReconnectError(err: LingoAppError): boolean {
   if (err.code === 'LL-LIVE-401' || err.code === 'LL-NET-207' || err.code.startsWith('LL-AUTH-')) {
@@ -62,6 +140,59 @@ function buildErrorDiagnosticMeta(err: LingoAppError) {
     ...(err.httpStatus !== undefined ? { httpStatus: err.httpStatus } : {}),
     ...(err.wsCloseCode !== undefined ? { wsCloseCode: err.wsCloseCode } : {}),
   };
+}
+
+function enterDiaryOfflineRecordingFallback(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  err: LingoAppError,
+): void {
+  rt.diaryOfflineMode = true;
+  rt.intentionalReconnectClose = true;
+  rt.wsClient.disconnect();
+  rt.intentionalReconnectClose = false;
+
+  recordDiagnostic(deps.set, rt.nowFn, {
+    fromState: deps.get().sessionState,
+    toState: 'Ready',
+    ...buildErrorDiagnosticMeta(err),
+  });
+
+  transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready', {
+    readySubState: 'UserSpeaking',
+    error: null,
+  });
+  syncMicGate(deps.get, rt);
+
+  void rt.adapters.audio
+    .startCapture((chunk) => handleCaptureChunk(deps, rt, chunk))
+    .then(() => {
+      if (rt.seq !== deps.getActiveSeq() || rt.intentionalDisconnect) {
+        void rt.adapters.audio.stopCapture().catch(() => undefined);
+        return;
+      }
+      rt.captureActive = true;
+      return import('./runners/diaryRunner').then((m) => {
+        if (rt.seq === deps.getActiveSeq() && !rt.isEnding) {
+          m.startDiaryMonologue(deps, rt);
+        }
+      });
+    })
+    .catch((audioErr) => {
+      if (rt.seq !== deps.getActiveSeq()) {
+        return;
+      }
+      const appErr = toSessionAppError(audioErr, 'LL-AUD-304');
+      deps.clearRuntime(rt);
+      transitionSessionState(
+        deps.set,
+        deps.get,
+        rt.nowFn,
+        'ErrorFallback',
+        { error: appErr, isPttPressed: false },
+        { errorCode: appErr.code },
+      );
+    });
 }
 
 function finalizeInFlightTurnsForInterruptOrClose(
@@ -292,19 +423,25 @@ export function handleCaptureChunk(
     isAiPlaying,
   });
 
+  if (frameActive) {
+    rt.lastVoiceFrameAtMs = rt.nowFn();
+  }
+
   deps.set(() => ({
     rmsEnergy: chunk.rmsEnergy,
     activeSpeakingSec: Number(rt.activeSpeakingCalc.activeSpeakingSec.toFixed(2)),
   }));
 
-  if (!rt.wsClient.isSetupComplete() || !isGateOpen || isAiPlaying) {
+  if ((!rt.wsClient.isSetupComplete() && !rt.diaryOfflineMode) || !isGateOpen || isAiPlaying) {
     return;
   }
 
   if (
     state.micMode === 'hands_free' &&
     state.activeMode !== 'exam_sim' &&
-    state.activeMode !== 'shadowing'
+    state.activeMode !== 'shadowing' &&
+    state.activeMode !== 'diary' &&
+    state.activeMode !== 'drill_432'
   ) {
     if (frameActive) {
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
@@ -330,7 +467,9 @@ export function handleCaptureChunk(
           latest.readySubState === 'UserSpeaking' &&
           latest.micMode === 'hands_free' &&
           latest.activeMode !== 'exam_sim' &&
-          latest.activeMode !== 'shadowing'
+          latest.activeMode !== 'shadowing' &&
+          latest.activeMode !== 'diary' &&
+          latest.activeMode !== 'drill_432'
         ) {
           finalizeActiveUserTurn(deps, rt);
           transitionReadySubState(deps.set, deps.get, rt.nowFn, 'WaitingAI');
@@ -340,8 +479,11 @@ export function handleCaptureChunk(
     }
   }
 
-  // Always stream gated audio so server Auto-VAD works, but only record/open a turn on voice onset or an active turn.
-  rt.wsClient.sendPcm16k(chunk.pcm16kBase64);
+  // Always stream gated audio so server Auto-VAD works (unless offline Diary WAV fallback),
+  // and record user speech when voice is active or a timed turn is open.
+  if (!rt.diaryOfflineMode) {
+    rt.wsClient.sendPcm16k(chunk.pcm16kBase64);
+  }
 
   if (frameActive || rt.activeUserTurn !== null) {
     ensureActiveUserTurn(deps.get, rt);
@@ -367,7 +509,7 @@ export function handleLiveWsEvent(
   rt: SessionRuntime,
   ev: LiveClientEvent,
 ): void {
-  if (rt.seq !== deps.getActiveSeq()) {
+  if (rt.seq !== deps.getActiveSeq() || rt.diaryOfflineMode) {
     return;
   }
 
@@ -375,6 +517,7 @@ export function handleLiveWsEvent(
     case 'setup_complete': {
       const wasReconnecting = deps.get().sessionState === 'Reconnecting';
       rt.reconnectAttempts = 0;
+      rt.interpretRolloverInFlight = false;
       rt.lastFatalCloseError = null;
       rt.aiTurnActive = false;
       rt.aiAudioLock = false;
@@ -400,6 +543,18 @@ export function handleLiveWsEvent(
         syncMicGate(deps.get, rt);
         if (isExam) {
           resumeExamAfterReconnect(deps, rt);
+        } else if (cur.activeMode === 'diary') {
+          void import('./runners/diaryRunner').then((m) => {
+            if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+              m.resumeDiaryAfterReconnect(deps, rt);
+            }
+          });
+        } else if (cur.activeMode === 'drill_432') {
+          void import('./runners/drill432Runner').then((m) => {
+            if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+              m.resumeDrill432AfterReconnect(deps, rt);
+            }
+          });
         }
         return;
       }
@@ -430,6 +585,18 @@ export function handleLiveWsEvent(
             void startExamQuestion(deps, rt, 0);
           } else if (deps.get().activeMode === 'shadowing') {
             sendShadowingSentencePrompt(deps, rt, 0);
+          } else if (deps.get().activeMode === 'diary') {
+            void import('./runners/diaryRunner').then((m) => {
+              if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+                m.startDiaryMonologue(deps, rt);
+              }
+            });
+          } else if (deps.get().activeMode === 'drill_432') {
+            void import('./runners/drill432Runner').then((m) => {
+              if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+                m.startInitialDrill432Round(deps, rt);
+              }
+            });
           }
         })
         .catch((err) => {
@@ -455,6 +622,9 @@ export function handleLiveWsEvent(
       if (curState.activeMode === 'shadowing' && !rt.awaitingShadowingModelPrompt) {
         return;
       }
+      if (curState.activeMode === 'diary' || curState.activeMode === 'drill_432') {
+        return;
+      }
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
       rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
       rt.drainTimer = clearTimer(rt.drainTimer);
@@ -469,7 +639,13 @@ export function handleLiveWsEvent(
         rt.aiTurnActive = true;
         rt.pendingTurnComplete = false;
         rt.activeAiStartedAtMs = rt.nowFn();
-        finalizeActiveUserTurn(deps, rt);
+        finalizeActiveUserTurn(deps, rt, { fromAiArrival: true });
+        if (curState.activeMode === 'interpret' && rt.pendingInterpretUserEndMs !== null) {
+          rt.interpretLatenciesMs.push(
+            Math.max(0, rt.activeAiStartedAtMs - rt.pendingInterpretUserEndMs),
+          );
+          rt.pendingInterpretUserEndMs = null;
+        }
         rt.turnSeq += 1;
         rt.aiCache.beginTurn(`ai-turn-${rt.turnSeq}`);
         if (curState.examState?.phase !== 'reading' && curState.activeMode !== 'shadowing') {
@@ -555,6 +731,7 @@ export function handleLiveWsEvent(
         text: trimmed,
         durationSec: 0,
         hasAudioClip: false,
+        ...(state.activeMode === 'interpret' ? { targetPromptText: rt.interpretDirection } : {}),
         timestampMs: rt.nowFn(),
       };
       deps.set((prev) => ({
@@ -566,12 +743,23 @@ export function handleLiveWsEvent(
     }
 
     case 'output_transcript': {
-      if (deps.get().activeMode === 'shadowing' && !rt.awaitingShadowingModelPrompt) {
+      const curState = deps.get();
+      if (curState.activeMode === 'shadowing' && !rt.awaitingShadowingModelPrompt) {
+        return;
+      }
+      if (curState.activeMode === 'diary' || curState.activeMode === 'drill_432') {
         return;
       }
       rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+      if (curState.activeMode === 'interpret' && rt.activeUserTurn) {
+        finalizeActiveUserTurn(deps, rt, { fromAiArrival: true });
+      }
       if (rt.activeAiStartedAtMs === null) {
         rt.activeAiStartedAtMs = rt.nowFn();
+      }
+      if (curState.activeMode === 'interpret' && rt.pendingInterpretUserEndMs !== null) {
+        rt.interpretLatenciesMs.push(Math.max(0, rt.nowFn() - rt.pendingInterpretUserEndMs));
+        rt.pendingInterpretUserEndMs = null;
       }
       appendAiDraftChunk(deps.set, ev.text);
       break;
@@ -677,6 +865,7 @@ export function handleLiveWsEvent(
     }
 
     case 'usage_update': {
+      rt.peakTpmTokens = Math.max(rt.peakTpmTokens, ev.totalTokens);
       deps.set((prev) => ({
         tpmTokens: ev.totalTokens,
         tpmWarning: ev.tpmWarning,
@@ -688,6 +877,15 @@ export function handleLiveWsEvent(
           ...(ev.tpmWarning ? { errorCode: 'LL-LIVE-403' as const } : {}),
         }),
       }));
+      const latest = deps.get();
+      if (
+        latest.activeMode === 'interpret' &&
+        latest.sessionState === 'Ready' &&
+        ev.totalTokens >= INTERPRET_AUTO_ROLLOVER_TOKENS &&
+        !rt.interpretRolloverInFlight
+      ) {
+        resetTransportCleanly(deps, rt, { reason: 'tpm_rollover' });
+      }
       break;
     }
 
@@ -719,6 +917,15 @@ export function handleLiveWsEvent(
           rt.intentionalReconnectClose = false;
           transitionSessionState(deps.set, deps.get, rt.nowFn, 'Connecting');
           rt.wsClient.connect(rt.setupOpts);
+          break;
+        }
+
+        if (
+          deps.get().activeMode === 'diary' &&
+          !ev.error.code.startsWith('LL-AUTH-') &&
+          ev.error.code !== 'LL-LIVE-401'
+        ) {
+          enterDiaryOfflineRecordingFallback(deps, rt, ev.error);
           break;
         }
 
@@ -764,6 +971,14 @@ export function handleLiveWsEvent(
       } else if (currentState === 'Connecting' || currentState === 'SetupPending') {
         const mapped =
           rt.lastFatalCloseError ?? createAppError('LL-NET-202', { wsCloseCode: ev.code });
+        if (
+          deps.get().activeMode === 'diary' &&
+          !mapped.code.startsWith('LL-AUTH-') &&
+          mapped.code !== 'LL-LIVE-401'
+        ) {
+          enterDiaryOfflineRecordingFallback(deps, rt, mapped);
+          break;
+        }
         deps.clearRuntime(rt);
         transitionSessionState(
           deps.set,

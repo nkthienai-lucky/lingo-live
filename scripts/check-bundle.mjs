@@ -1,4 +1,4 @@
-/* global console */
+/* global console, process */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,15 +10,20 @@ const REPO_ROOT = resolve(__dirname, '..');
 const DIST_DIR = resolve(REPO_ROOT, 'dist');
 const INDEX_HTML_PATH = resolve(DIST_DIR, 'index.html');
 
+const TARGET = (process.env.VITE_TARGET || 'web').trim();
+const IS_NATIVE_TARGET = TARGET === 'capacitor' || TARGET === 'tauri';
 const MAX_ENTRY_JS_GZIP_BYTES = 184_320; // 180 KiB
-const REQUIRED_DIST_FILES = [
-  'index.html',
-  '404.html',
-  'worklets/pcm-processor.js',
-  '_headers',
-  'manifest.webmanifest',
-  'sw.js',
-];
+const REQUIRED_DIST_FILES = IS_NATIVE_TARGET
+  ? ['index.html', '404.html', 'worklets/pcm-processor.js']
+  : [
+      'index.html',
+      '404.html',
+      'worklets/pcm-processor.js',
+      '_headers',
+      'manifest.webmanifest',
+      'sw.js',
+    ];
+const FORBIDDEN_NATIVE_FILES = ['_headers', 'manifest.webmanifest', 'sw.js', 'registerSW.js'];
 const EXPECTED_CSP =
   "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 const FORBIDDEN_ENTRY_MARKERS = ['pinyin-pro', 'getNumOfTone', 'addDict'];
@@ -31,6 +36,15 @@ function assertRequiredFilesExist() {
     }
     if (statSync(absPath).size <= 0) {
       throw new Error(`Empty build artifact: dist/${relPath}`);
+    }
+  }
+  if (IS_NATIVE_TARGET) {
+    for (const forbidden of FORBIDDEN_NATIVE_FILES) {
+      if (existsSync(resolve(DIST_DIR, forbidden))) {
+        throw new Error(
+          `Native target "${TARGET}" must not include Web/PWA artifact: dist/${forbidden}`,
+        );
+      }
     }
   }
 }
@@ -150,7 +164,9 @@ function assertHeadersRules() {
 
 function checkBundle() {
   assertRequiredFilesExist();
-  assertHeadersRules();
+  if (!IS_NATIVE_TARGET) {
+    assertHeadersRules();
+  }
 
   const indexHtml = readFileSync(INDEX_HTML_PATH, 'utf8');
   assertZeroInlineScripts(indexHtml);
@@ -193,7 +209,7 @@ function checkBundle() {
   }
 
   console.log(
-    `[check-bundle] OK: ${totalGzipBytes} B gzip-9 (< ${MAX_ENTRY_JS_GZIP_BYTES} B / 180 KiB) across ${assetSummaries.length} entry JS assets [${assetSummaries.join(', ')}]; strict CSP & PWA/worklet artifacts verified; 0 pinyin-pro in entry JS.`,
+    `[check-bundle] OK (${TARGET}): ${totalGzipBytes} B gzip-9 (< ${MAX_ENTRY_JS_GZIP_BYTES} B / 180 KiB) across ${assetSummaries.length} entry JS assets [${assetSummaries.join(', ')}]; strict CSP & ${IS_NATIVE_TARGET ? 'clean native' : 'PWA/worklet'} artifacts verified; 0 pinyin-pro in entry JS.`,
   );
 }
 
