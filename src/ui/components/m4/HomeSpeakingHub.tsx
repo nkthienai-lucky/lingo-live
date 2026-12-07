@@ -1,0 +1,356 @@
+import { Award, Compass, Flame, Play, Target } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  computeSpeakingDailySummary,
+  DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
+} from '../../../core/scoring/SpeakingStreakCalculator';
+import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
+import { useAppStore } from '../../../state/appStore';
+import { useSessionStore } from '../../../state/sessionStore';
+import { formatUiError } from '../../utils/formatUiError';
+import { formatTrainingModeLabel } from '../../utils/languageHelpers';
+
+const GOAL_MINUTES_OPTIONS = [5, 10, 15, 20, 30] as const;
+const BUILTIN_PATH_LANGS = new Set(['en', 'zh', 'ja', 'ko']);
+const RING_RADIUS = 22;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+export interface HomeSpeakingHubProps {
+  onOpenKeyVault?: () => void;
+}
+
+/**
+ * Lazy-loaded Speaking-First Daily Hub (`SPEC-P4-M4` §3.2):
+ * renders today's active speaking goal ring, >=60s/day streak counter,
+ * and 1-click Continue Next Study Path Lesson supporting scenarioId, situationId, and examId.
+ */
+export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
+  const isSecureContext = useAppStore((s) => s.isSecureContext);
+  const adapters = useAppStore((s) => s.adapters);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
+  const settings = useAppStore((s) => s.settings);
+  const sessions = useAppStore((s) => s.sessions);
+  const manifest = useAppStore((s) => s.manifest);
+  const packLoader = useAppStore((s) => s.packLoader);
+  const catalogsByLanguage = useAppStore((s) => s.catalogsByLanguage);
+  const setDailySpeakingGoal = useAppStore((s) => s.setDailySpeakingGoal);
+  const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
+  const selectCatalogSituation = useAppStore((s) => s.selectCatalogSituation);
+  const loadCatalogForLanguage = useAppStore((s) => s.loadCatalogForLanguage);
+  const setActiveStudyPathLesson = useAppStore((s) => s.setActiveStudyPathLesson);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+
+  const sessionState = useSessionStore((s) => s.sessionState);
+
+  const [studyPathPack, setStudyPathPack] = useState<StudyPathPack | null>(null);
+  const [launchingLesson, setLaunchingLesson] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+
+  const pathLanguage = BUILTIN_PATH_LANGS.has(settings.preferredLanguage.toLowerCase())
+    ? settings.preferredLanguage.toLowerCase()
+    : 'en';
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadPath = async () => {
+      if (!packLoader.loadStudyPathPack) {
+        return;
+      }
+      try {
+        const entry = manifest?.studyPaths?.find((item) => item.language === pathLanguage);
+        if (!entry) {
+          if (!cancelled) {
+            setStudyPathPack(null);
+          }
+          return;
+        }
+        const loaded = await packLoader.loadStudyPathPack(entry.path);
+        if (!cancelled) {
+          setStudyPathPack(loaded);
+        }
+      } catch {
+        if (!cancelled) {
+          setStudyPathPack(null);
+        }
+      }
+    };
+    void loadPath();
+    return () => {
+      cancelled = true;
+    };
+  }, [manifest, packLoader, pathLanguage]);
+
+  const goalMinutes = settings.dailySpeakingGoalMinutes ?? DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
+  const summary = useMemo(
+    () => computeSpeakingDailySummary(sessions, goalMinutes),
+    [sessions, goalMinutes],
+  );
+
+  const completedLessonIds = useMemo(
+    () => new Set(settings.studyPathProgress?.[pathLanguage]?.completedLessonIds ?? []),
+    [settings.studyPathProgress, pathLanguage],
+  );
+
+  const { nextLesson, completedCount, totalLessons } = useMemo(() => {
+    if (!studyPathPack) {
+      return { nextLesson: null as StudyPathLesson | null, completedCount: 0, totalLessons: 0 };
+    }
+    const sorted = studyPathPack.lessons.slice().sort((a, b) => a.order - b.order);
+    const done = sorted.filter((l) => completedLessonIds.has(l.id)).length;
+    const next = sorted.find((l) => !completedLessonIds.has(l.id)) ?? null;
+    return { nextLesson: next, completedCount: done, totalLessons: sorted.length };
+  }, [studyPathPack, completedLessonIds]);
+
+  const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
+  const isSessionLocked =
+    sessionState !== 'Idle' &&
+    sessionState !== 'Warmup' &&
+    sessionState !== 'Debrief' &&
+    sessionState !== 'ErrorFallback';
+  const canStartLive = isSecureContext && hasActiveKey && !isSessionLocked;
+
+  const ringOffset =
+    RING_CIRCUMFERENCE - (Math.min(100, summary.goalProgressPct) / 100) * RING_CIRCUMFERENCE;
+
+  const handleContinueLesson = async (lesson: StudyPathLesson) => {
+    if (isSessionLocked || launchingLesson) {
+      return;
+    }
+    setLaunchError(null);
+    setLaunchingLesson(true);
+    try {
+      if (canStartLive) {
+        // Preserve iOS Safari user-gesture unlock before any async catalog/pack loading.
+        void adapters?.audio.initOnUserGesture().catch(() => undefined);
+      }
+      const currentSessionState = useSessionStore.getState().sessionState;
+      if (currentSessionState === 'Debrief' || currentSessionState === 'ErrorFallback') {
+        useSessionStore.getState().resetToIdle();
+      }
+      setActiveStudyPathLesson(lesson.id);
+
+      if (lesson.situationId) {
+        if (!catalogsByLanguage[pathLanguage]) {
+          await loadCatalogForLanguage(pathLanguage);
+        }
+        await selectCatalogSituation(lesson.situationId);
+        if (lesson.mode !== 'placement') {
+          await selectSetupAxis({ mode: lesson.mode });
+        }
+      } else {
+        await selectSetupAxis({
+          language: pathLanguage,
+          track: lesson.track,
+          band: lesson.targetBand,
+          ...(lesson.mode !== 'placement' ? { mode: lesson.mode } : {}),
+          ...(lesson.scenarioId ? { scenarioId: lesson.scenarioId } : {}),
+          ...(lesson.examId ? { examId: lesson.examId } : {}),
+        });
+      }
+
+      if (canStartLive) {
+        void useSessionStore.getState().startSession({
+          language: pathLanguage,
+          track: lesson.track,
+          targetBand: lesson.targetBand,
+          ...(lesson.mode !== 'placement' ? { mode: lesson.mode } : {}),
+        });
+        setActiveScreen('stage');
+      } else if (!hasActiveKey && onOpenKeyVault) {
+        onOpenKeyVault();
+      }
+    } catch (err) {
+      setLaunchError(formatUiError(err));
+    } finally {
+      setLaunchingLesson(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Mục tiêu nói hôm nay và Lộ trình"
+      data-testid="home-speaking-hub"
+      className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 lg:grid-cols-3"
+    >
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+        <div className="flex items-center gap-3">
+          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+            <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+              <circle
+                cx="28"
+                cy="28"
+                r={RING_RADIUS}
+                fill="none"
+                stroke="var(--border-subtle)"
+                strokeWidth="5"
+              />
+              <circle
+                cx="28"
+                cy="28"
+                r={RING_RADIUS}
+                fill="none"
+                stroke="var(--state-ai-speaking)"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
+            <span
+              data-testid="daily-goal-pct"
+              className="absolute text-xs font-bold tabular-nums text-[var(--text-primary)]"
+            >
+              {summary.goalProgressPct}%
+            </span>
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+              <Target className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+              <span>Mục tiêu nói hôm nay</span>
+            </div>
+            <p
+              data-testid="daily-goal-summary"
+              className="tabular-nums text-base font-bold text-[var(--text-primary)]"
+            >
+              {summary.todayMinutes} / {summary.goalMinutes} phút
+            </p>
+            <div
+              role="progressbar"
+              aria-label="Tiến độ mục tiêu nói hôm nay"
+              aria-valuenow={summary.goalProgressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]"
+            >
+              <div
+                className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-all"
+                style={{ width: `${summary.goalProgressPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Chọn mục tiêu phút mỗi ngày"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="text-[11px] font-medium text-[var(--text-secondary)]">Mục tiêu:</span>
+          {GOAL_MINUTES_OPTIONS.map((minutes) => {
+            const active = goalMinutes === minutes;
+            return (
+              <button
+                key={minutes}
+                type="button"
+                aria-pressed={active}
+                aria-label={`Mục tiêu ${minutes} phút mỗi ngày`}
+                onClick={() => {
+                  void setDailySpeakingGoal(minutes);
+                }}
+                className={`min-h-8 rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                  active
+                    ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {minutes}p
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+            <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+            <span>Chuỗi ngày nói (Streak)</span>
+          </div>
+          <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+            ≥ 60s/ngày
+          </span>
+        </div>
+
+        <div className="flex items-baseline gap-2">
+          <span
+            data-testid="speaking-streak-count"
+            className="tabular-nums text-2xl font-bold text-[var(--text-primary)]"
+          >
+            {summary.streakDays} ngày
+          </span>
+        </div>
+
+        <p className="text-xs text-[var(--text-secondary)]">
+          {summary.todayActiveSec >= 60
+            ? 'Hôm nay đã đạt mốc 60 giây giữ Streak!'
+            : `Nói thêm ${Math.max(0, 60 - summary.todayActiveSec)}s hôm nay để giữ chuỗi.`}
+        </p>
+      </div>
+
+      <div
+        data-testid="continue-study-path-card"
+        className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
+      >
+        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+          <span className="inline-flex items-center gap-1.5">
+            <Compass className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <span>Bài lộ trình tiếp theo</span>
+          </span>
+          {totalLessons > 0 && (
+            <span className="tabular-nums text-[11px]">
+              {completedCount}/{totalLessons}
+            </span>
+          )}
+        </div>
+
+        {nextLesson ? (
+          <>
+            <div className="flex flex-col gap-0.5">
+              <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                Bài #{nextLesson.order}: {nextLesson.titleVi}
+              </p>
+              <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
+                {formatTrainingModeLabel(nextLesson.mode)} · {nextLesson.targetBand} ·{' '}
+                {nextLesson.estimatedMinutes} phút
+              </p>
+            </div>
+
+            {launchError && (
+              <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+                {launchError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              data-testid="continue-study-path-btn"
+              disabled={isSessionLocked || launchingLesson}
+              onClick={() => {
+                void handleContinueLesson(nextLesson);
+              }}
+              className="min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--state-ai-speaking)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
+            </button>
+          </>
+        ) : studyPathPack ? (
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--state-success)]">
+            <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Đã hoàn thành toàn bộ {totalLessons}/{totalLessons} bài lộ trình!
+            </span>
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--text-secondary)]">
+            Chọn tình huống bên dưới hoặc mở Thư viện để xem lộ trình 15 bài.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default HomeSpeakingHub;

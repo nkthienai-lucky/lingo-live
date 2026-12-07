@@ -16,7 +16,13 @@ import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager
 import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/schemas';
 import type { LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
-import { useAppStore, type M1PracticeMode } from '../../state/appStore';
+import {
+  selectAiCatalogSituations,
+  selectAllExamsForLanguage,
+  selectByoScenarios,
+  useAppStore,
+  type M1PracticeMode,
+} from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import { isRubyAstLanguage } from '../utils/languageHelpers';
@@ -26,6 +32,7 @@ const ByoContentModal = lazy(() => import('./ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
 const CustomLanguageModal = lazy(() => import('./CustomLanguageModal'));
 const DebateSetupBar = lazy(() => import('./m3/DebateSetupBar'));
+const AiExamGeneratorModal = lazy(() => import('./m4/AiExamGeneratorModal'));
 
 const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace', 'exam', 'byo'];
 
@@ -38,6 +45,7 @@ export interface QuickSetupBarProps {
   onOpenByo?: () => void;
   onOpenPlacement?: () => void;
   onOpenCustomLanguage?: () => void;
+  onOpenAiExam?: () => void;
 }
 
 /**
@@ -50,6 +58,7 @@ export function QuickSetupBar({
   onOpenByo,
   onOpenPlacement,
   onOpenCustomLanguage,
+  onOpenAiExam,
 }: QuickSetupBarProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
   const settings = useAppStore((s) => s.settings);
@@ -59,6 +68,8 @@ export function QuickSetupBar({
   const manifest = useAppStore((s) => s.manifest);
   const scenariosByKey = useAppStore((s) => s.scenariosByKey);
   const customScenarios = useAppStore((s) => s.customScenarios);
+  const catalogsByLanguage = useAppStore((s) => s.catalogsByLanguage);
+  const selectedSituationTwistIndex = useAppStore((s) => s.selectedSituationTwistIndex);
   const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
   const byoFallbackNotice = useAppStore((s) => s.byoFallbackNotice);
   const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
@@ -67,12 +78,14 @@ export function QuickSetupBar({
   const selectedMode = useAppStore((s) => s.selectedMode);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
+  const hydrateCatalogWarmup = useAppStore((s) => s.hydrateCatalogWarmup);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const clearByoFallbackNotice = useAppStore((s) => s.clearByoFallbackNotice);
 
   const [isByoOpen, setIsByoOpen] = useState(false);
   const [isPlacementOpen, setIsPlacementOpen] = useState(false);
   const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
+  const [isAiExamOpen, setIsAiExamOpen] = useState(false);
 
   const sessionState = useSessionStore((s) => s.sessionState);
   const startSession = useSessionStore((s) => s.startSession);
@@ -99,16 +112,23 @@ export function QuickSetupBar({
   const isByoTrack = settings.preferredTrack === 'byo';
   const axisKey = `${activeProfile.code}:${settings.preferredTrack}`;
   const scenarioList = isByoTrack
-    ? customScenarios
-        .filter((item) => !item.deletedAt && item.pack.language === activeProfile.code)
-        .map((item) => item.pack)
+    ? selectByoScenarios(customScenarios, activeProfile.code).map((item) => item.pack)
     : (scenariosByKey[axisKey] ?? []);
   const activeScenario =
     scenarioList.find((item) => item.id === selectedScenarioId) ?? scenarioList[0] ?? null;
 
-  const examsForLanguage = (manifest?.exams ?? []).filter(
-    (exam) => exam.language === activeProfile.code,
-  );
+  const activeCatalogSituation =
+    !isExamTrack && !isByoTrack && selectedScenarioId
+      ? (selectAiCatalogSituations(customScenarios, activeProfile.code).find(
+          (sit) => sit.id === selectedScenarioId,
+        ) ??
+        (catalogsByLanguage[activeProfile.code] ?? []).find(
+          (sit) => sit.id === selectedScenarioId,
+        ) ??
+        null)
+      : null;
+
+  const examsForLanguage = selectAllExamsForLanguage(manifest, settings, activeProfile.code);
   const selectedExam =
     examsForLanguage.find((exam) => exam.id === selectedExamId) ?? examsForLanguage[0] ?? null;
   const showToeicParts =
@@ -137,6 +157,7 @@ export function QuickSetupBar({
     !isExamTrack &&
     !isByoTrack &&
     scenarioList.length === 0 &&
+    !activeCatalogSituation &&
     (settings.preferredTrack === 'beginner' ||
       hasLoadedScenariosKey ||
       (manifest !== null && !hasManifestScenariosForAxis));
@@ -171,6 +192,13 @@ export function QuickSetupBar({
       setIsCustomLangOpen(true);
     }
   };
+  const openAiExamDialog = () => {
+    if (onOpenAiExam) {
+      onOpenAiExam();
+    } else {
+      setIsAiExamOpen(true);
+    }
+  };
   const activeLiveModelLabel =
     selectedMode === 'interpret'
       ? settings.translateModelId || activeKey?.discoveredTranslateModels?.[0] || '—'
@@ -190,6 +218,9 @@ export function QuickSetupBar({
   const handleWarmup = () => {
     if (isSessionLocked || !hasActiveKey) {
       return;
+    }
+    if (activeCatalogSituation) {
+      void hydrateCatalogWarmup(activeCatalogSituation);
     }
     enterWarmup();
     setActiveScreen('warmup');
@@ -421,53 +452,68 @@ export function QuickSetupBar({
       )}
 
       {isExamTrack ? (
-        examsForLanguage.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-[var(--text-secondary)]">
-                {t('components.quickSetupBar.examVariantLabel')}
-              </span>
-              <select
-                aria-label={t('components.quickSetupBar.examVariantLabel')}
-                value={selectedExam?.id ?? selectedExamId}
-                disabled={isSessionLocked}
-                onChange={(e) => {
-                  void selectSetupAxis({ examId: e.target.value });
-                }}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
-              >
-                {examsForLanguage.map((exam) => (
-                  <option key={exam.id} value={exam.id}>
-                    {exam.titleVi}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {showToeicParts && (
+        <div className="flex flex-col gap-3">
+          {examsForLanguage.length > 0 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5 text-sm">
                 <span className="font-medium text-[var(--text-secondary)]">
-                  {t('components.quickSetupBar.examPartLabel')}
+                  {t('components.quickSetupBar.examVariantLabel')}
                 </span>
                 <select
-                  aria-label={t('components.quickSetupBar.examPartLabel')}
-                  value={examPartFilter}
+                  aria-label={t('components.quickSetupBar.examVariantLabel')}
+                  value={selectedExam?.id ?? selectedExamId}
                   disabled={isSessionLocked}
                   onChange={(e) => {
-                    void selectSetupAxis({ examPartFilter: e.target.value });
+                    void selectSetupAxis({ examId: e.target.value });
                   }}
                   className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
                 >
-                  {TOEIC_PARTS.map((part) => (
-                    <option key={part} value={part}>
-                      {examPartLabel(part)}
+                  {examsForLanguage.map((exam) => (
+                    <option key={exam.id} value={exam.id}>
+                      {exam.titleVi}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
+
+              {showToeicParts && (
+                <label className="flex flex-col gap-1.5 text-sm">
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    {t('components.quickSetupBar.examPartLabel')}
+                  </span>
+                  <select
+                    aria-label={t('components.quickSetupBar.examPartLabel')}
+                    value={examPartFilter}
+                    disabled={isSessionLocked}
+                    onChange={(e) => {
+                      void selectSetupAxis({ examPartFilter: e.target.value });
+                    }}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+                  >
+                    {TOEIC_PARTS.map((part) => (
+                      <option key={part} value={part}>
+                        {examPartLabel(part)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="open-ai-exam-btn"
+              disabled={isSessionLocked}
+              onClick={openAiExamDialog}
+              className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>AI Sinh Đề Mới</span>
+            </button>
           </div>
-        )
+        </div>
       ) : (
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--text-secondary)]">
@@ -475,30 +521,50 @@ export function QuickSetupBar({
           </span>
           <select
             aria-label={t('components.quickSetupBar.scenarioLabel')}
-            value={activeScenario?.id ?? ''}
-            disabled={isSessionLocked || scenarioList.length === 0}
+            value={activeCatalogSituation?.id ?? activeScenario?.id ?? ''}
+            disabled={isSessionLocked || (scenarioList.length === 0 && !activeCatalogSituation)}
             onChange={(e) => {
               void selectSetupAxis({ scenarioId: e.target.value || null });
             }}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
           >
-            {scenarioList.length === 0 ? (
+            {scenarioList.length === 0 && !activeCatalogSituation ? (
               <option value="">{t('components.quickSetupBar.noScenarioOption')}</option>
             ) : (
-              scenarioList.map((sc) => (
-                <option key={sc.id} value={sc.id}>
-                  {isRubyAstActive ? stripJaRubyAnnotations(sc.titleVi) : sc.titleVi} ({sc.minBand}–
-                  {sc.maxBand})
-                </option>
-              ))
+              <>
+                {activeCatalogSituation &&
+                  !scenarioList.some((sc) => sc.id === activeCatalogSituation.id) && (
+                    <option value={activeCatalogSituation.id}>
+                      #{String(activeCatalogSituation.num).padStart(3, '0')}{' '}
+                      {isRubyAstActive
+                        ? stripJaRubyAnnotations(activeCatalogSituation.titleVi)
+                        : activeCatalogSituation.titleVi}{' '}
+                      ({activeCatalogSituation.level})
+                    </option>
+                  )}
+                {scenarioList.map((sc) => (
+                  <option key={sc.id} value={sc.id}>
+                    {isRubyAstActive ? stripJaRubyAnnotations(sc.titleVi) : sc.titleVi} (
+                    {sc.minBand}–{sc.maxBand})
+                  </option>
+                ))}
+              </>
             )}
           </select>
-          {isRubyAstActive && activeScenario && (
+          {isRubyAstActive && (activeCatalogSituation || activeScenario) && (
             <span
               lang={activeProfile.code}
               className="text-xs font-medium text-[var(--text-primary)]"
             >
-              <RubyText text={activeScenario.titleVi} />
+              <RubyText text={activeCatalogSituation?.titleVi ?? activeScenario!.titleVi} />
+            </span>
+          )}
+          {activeCatalogSituation && selectedSituationTwistIndex !== null && (
+            <span
+              data-testid="quicksetup-twist-badge"
+              className="inline-flex w-fit items-center gap-1 rounded-lg border border-[var(--state-waiting)]/40 bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)]"
+            >
+              Twist: {activeCatalogSituation.twists[selectedSituationTwistIndex]}
             </span>
           )}
         </label>
@@ -606,8 +672,8 @@ export function QuickSetupBar({
         <div className="flex flex-wrap items-center gap-2.5">
           {!isExamTrack &&
             selectedMode !== 'interpret' &&
-            activeScenario &&
-            activeScenario.warmupPhrases.length > 0 && (
+            (Boolean(activeCatalogSituation) ||
+              (activeScenario !== null && activeScenario.warmupPhrases.length > 0)) && (
               <button
                 type="button"
                 disabled={isSessionLocked || !hasActiveKey}
@@ -632,7 +698,7 @@ export function QuickSetupBar({
         </div>
       </div>
 
-      {(!onOpenByo || !onOpenPlacement || !onOpenCustomLanguage) && (
+      {(!onOpenByo || !onOpenPlacement || !onOpenCustomLanguage || !onOpenAiExam) && (
         <Suspense fallback={null}>
           {!onOpenByo && isByoOpen && (
             <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />
@@ -648,6 +714,9 @@ export function QuickSetupBar({
               isOpen={isCustomLangOpen}
               onClose={() => setIsCustomLangOpen(false)}
             />
+          )}
+          {!onOpenAiExam && isAiExamOpen && (
+            <AiExamGeneratorModal isOpen={isAiExamOpen} onClose={() => setIsAiExamOpen(false)} />
           )}
         </Suspense>
       )}

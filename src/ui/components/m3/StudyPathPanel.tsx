@@ -21,6 +21,8 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
   const manifest = useAppStore((s) => s.manifest);
   const packLoader = useAppStore((s) => s.packLoader);
   const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
+  const loadCatalogForLanguage = useAppStore((s) => s.loadCatalogForLanguage);
+  const selectCatalogSituation = useAppStore((s) => s.selectCatalogSituation);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const setActiveStudyPathLesson = useAppStore((s) => s.setActiveStudyPathLesson);
   const updateSettings = useAppStore((s) => s.updateSettings);
@@ -126,14 +128,24 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
         useSessionStore.getState().resetToIdle();
       }
       setActiveStudyPathLesson(lesson.id);
-      await selectSetupAxis({
-        language: selectedLang,
-        track: lesson.track,
-        band: lesson.targetBand,
-        ...(lesson.mode !== 'placement' ? { mode: lesson.mode } : {}),
-        ...(lesson.scenarioId ? { scenarioId: lesson.scenarioId } : {}),
-        ...(lesson.examId ? { examId: lesson.examId } : {}),
-      });
+      if (lesson.situationId) {
+        if (!useAppStore.getState().catalogsByLanguage[selectedLang]) {
+          await loadCatalogForLanguage(selectedLang);
+        }
+        await selectCatalogSituation(lesson.situationId);
+        if (lesson.mode !== 'placement') {
+          await selectSetupAxis({ mode: lesson.mode });
+        }
+      } else {
+        await selectSetupAxis({
+          language: selectedLang,
+          track: lesson.track,
+          band: lesson.targetBand,
+          ...(lesson.mode !== 'placement' ? { mode: lesson.mode } : {}),
+          ...(lesson.scenarioId ? { scenarioId: lesson.scenarioId } : {}),
+          ...(lesson.examId ? { examId: lesson.examId } : {}),
+        });
+      }
       setActiveScreen('home');
     } catch (err) {
       setLoadError(formatUiError(err));

@@ -28,7 +28,7 @@ import {
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { AppSettings } from '../../core/storage/types';
 import { t } from '../../locales';
-import { useAppStore, type AppTheme } from '../../state/appStore';
+import { selectByoScenarios, useAppStore, type AppTheme } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { CloudSyncSettingsPanel } from '../components/CloudSyncSettingsPanel';
 import { MistakeBankPanel } from '../components/MistakeBankPanel';
@@ -281,10 +281,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   };
 
   const isLocalModalBlocking = (!onOpenKeyVault && localVaultOpen) || isByoOpen || isCustomLangOpen;
-  const activeByoScenarios = useMemo(
-    () => customScenarios.filter((item) => item.deletedAt == null),
-    [customScenarios],
-  );
+  const activeByoScenarios = useMemo(() => selectByoScenarios(customScenarios), [customScenarios]);
 
   return (
     <>

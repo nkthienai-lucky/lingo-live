@@ -8,9 +8,19 @@ import {
   SkipForward,
   Volume2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { SituationWarmupData } from '../../core/gemini/CatalogAiGenerator';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
-import type { LanguageCode, ScenarioPack, WarmupPhrase } from '../../core/storage/types';
+import {
+  buildStaticLevelHints,
+  compileCatalogSituationToScenario,
+} from '../../core/packs/CatalogCompiler';
+import type {
+  CatalogSituation,
+  LanguageCode,
+  ScenarioPack,
+  WarmupPhrase,
+} from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -48,9 +58,14 @@ export function WarmupCard({
   const activeKeyId = useAppStore((s) => s.activeKeyId);
   const settings = useAppStore((s) => s.settings);
   const scenariosByKey = useAppStore((s) => s.scenariosByKey);
+  const customScenarios = useAppStore((s) => s.customScenarios);
+  const catalogsByLanguage = useAppStore((s) => s.catalogsByLanguage);
+  const catalogWarmupById = useAppStore((s) => s.catalogWarmupById);
+  const selectedSituationTwistIndex = useAppStore((s) => s.selectedSituationTwistIndex);
   const selectedScenarioId = useAppStore((s) => s.selectedScenarioId);
   const phrasebook = useAppStore((s) => s.phrasebook);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const hydrateCatalogWarmup = useAppStore((s) => s.hydrateCatalogWarmup);
   const pinPhrase = useAppStore((s) => s.pinPhrase);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
 
@@ -58,20 +73,152 @@ export function WarmupCard({
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isHydratingWarmup, setIsHydratingWarmup] = useState(false);
+  const [fallbackWarmupById, setFallbackWarmupById] = useState<Record<string, SituationWarmupData>>(
+    {},
+  );
+  const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
 
   const resolvedLanguage = language ?? settings.preferredLanguage;
   const resolvedScenario = useMemo(() => {
     if (scenario !== undefined) {
       return scenario;
     }
-    const list = scenariosByKey[`${resolvedLanguage}:${settings.preferredTrack}`] ?? [];
-    return list.find((item) => item.id === selectedScenarioId) ?? list[0] ?? null;
-  }, [scenario, scenariosByKey, resolvedLanguage, settings.preferredTrack, selectedScenarioId]);
+    const axisList = scenariosByKey[`${resolvedLanguage}:${settings.preferredTrack}`] ?? [];
+    if (selectedScenarioId) {
+      const axisMatch = axisList.find((item) => item.id === selectedScenarioId);
+      if (axisMatch) {
+        return axisMatch;
+      }
+      for (const group of Object.values(scenariosByKey)) {
+        const match = group.find((item) => item.id === selectedScenarioId);
+        if (match) {
+          return match;
+        }
+      }
+      const customMatch = customScenarios.find(
+        (item) => !item.deletedAt && item.pack.id === selectedScenarioId,
+      );
+      if (customMatch) {
+        return customMatch.pack;
+      }
+      const langCatalog = catalogsByLanguage[resolvedLanguage] ?? [];
+      let catalogSit: CatalogSituation | undefined = langCatalog.find(
+        (sit) => sit.id === selectedScenarioId,
+      );
+      if (!catalogSit) {
+        for (const items of Object.values(catalogsByLanguage)) {
+          const match = items.find((sit) => sit.id === selectedScenarioId);
+          if (match) {
+            catalogSit = match;
+            break;
+          }
+        }
+      }
+      if (catalogSit) {
+        return compileCatalogSituationToScenario(catalogSit, {
+          twistIndex: selectedSituationTwistIndex,
+          personaMood: settings.personaMood,
+        });
+      }
+    }
+    return axisList[0] ?? null;
+  }, [
+    scenario,
+    scenariosByKey,
+    customScenarios,
+    catalogsByLanguage,
+    resolvedLanguage,
+    settings.preferredTrack,
+    settings.personaMood,
+    selectedScenarioId,
+    selectedSituationTwistIndex,
+  ]);
+
+  const matchedCatalogSituation = resolvedScenario?.catalogMeta ?? null;
+  const hydratedWarmup = matchedCatalogSituation
+    ? catalogWarmupById[matchedCatalogSituation.id]
+    : undefined;
+  const fallbackWarmup = matchedCatalogSituation
+    ? fallbackWarmupById[matchedCatalogSituation.id]
+    : undefined;
+
+  useEffect(() => {
+    if (!matchedCatalogSituation || hydratedWarmup) {
+      return;
+    }
+    if (attemptedHydrateIdsRef.current.has(matchedCatalogSituation.id)) {
+      return;
+    }
+    attemptedHydrateIdsRef.current.add(matchedCatalogSituation.id);
+
+    let cancelled = false;
+    setIsHydratingWarmup(true);
+    void hydrateCatalogWarmup(matchedCatalogSituation)
+      .then((res) => {
+        if (!cancelled && res.fallbackUsed) {
+          setFallbackWarmupById((prev) => ({
+            ...prev,
+            [matchedCatalogSituation.id]: {
+              warmupPhrases: res.warmupPhrases,
+              templates: res.templates,
+              staticHints: res.staticHints,
+            },
+          }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFallbackWarmupById((prev) => ({
+            ...prev,
+            [matchedCatalogSituation.id]: {
+              warmupPhrases: [],
+              templates: matchedCatalogSituation.starterSentences.map((pattern, idx) => ({
+                pattern,
+                hintVi: `Câu mẫu ${idx + 1}`,
+              })),
+              staticHints: buildStaticLevelHints(matchedCatalogSituation.level),
+            },
+          }));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsHydratingWarmup(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedCatalogSituation, hydratedWarmup, hydrateCatalogWarmup]);
 
   const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, resolvedLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, resolvedLanguage);
-  const phrases: WarmupPhrase[] = (resolvedScenario?.warmupPhrases ?? []).slice(0, 8);
+  const phrases: WarmupPhrase[] = useMemo(() => {
+    if (hydratedWarmup && hydratedWarmup.warmupPhrases.length > 0) {
+      return hydratedWarmup.warmupPhrases.slice(0, 8);
+    }
+    if (resolvedScenario && resolvedScenario.warmupPhrases.length > 0) {
+      return resolvedScenario.warmupPhrases.slice(0, 8);
+    }
+    if (matchedCatalogSituation) {
+      const starterLabels = ['Câu mở đầu gợi ý', 'Câu trao đổi chính', 'Câu xác nhận / hỏi lại'];
+      return matchedCatalogSituation.starterSentences.map((sentence, idx) => ({
+        phrase: sentence,
+        meaningVi: starterLabels[idx] ?? 'Câu mở đầu gợi ý',
+        example: '',
+      }));
+    }
+    return [];
+  }, [hydratedWarmup, resolvedScenario, matchedCatalogSituation]);
+
+  const catalogStaticHints = matchedCatalogSituation
+    ? (hydratedWarmup?.staticHints ??
+      fallbackWarmup?.staticHints ??
+      buildStaticLevelHints(matchedCatalogSituation.level))
+    : [];
 
   const pinnedPhraseSet = useMemo(() => {
     const set = new Set<string>();
@@ -189,6 +336,31 @@ export function WarmupCard({
         </div>
       )}
 
+      {matchedCatalogSituation && selectedSituationTwistIndex !== null && (
+        <div
+          data-testid="warmup-twist-badge"
+          className="rounded-xl border border-[var(--state-waiting)]/40 bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--state-waiting)]"
+        >
+          Biến cố: {matchedCatalogSituation.twists[selectedSituationTwistIndex]}
+        </div>
+      )}
+
+      {isHydratingWarmup && (
+        <p className="text-xs text-[var(--text-secondary)]">
+          Đang tạo cụm từ khởi động riêng cho tình huống...
+        </p>
+      )}
+
+      {fallbackWarmup && (
+        <p
+          data-testid="warmup-static-fallback-notice"
+          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+        >
+          Đang dùng câu mở đầu & chiến lược mẫu cấp độ {matchedCatalogSituation?.level} (ngoại tuyến
+          hoặc giới hạn API). Bạn có thể vào nói trực tiếp ngay.
+        </p>
+      )}
+
       {phrases.length === 0 ? (
         <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm text-[var(--text-secondary)]">
           {t('components.warmupCard.emptyNotice')}
@@ -268,6 +440,22 @@ export function WarmupCard({
             );
           })}
         </ul>
+      )}
+
+      {catalogStaticHints.length > 0 && (
+        <div
+          data-testid="warmup-static-hints"
+          className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
+        >
+          <p className="text-xs font-semibold text-[var(--text-secondary)]">
+            Chiến lược giao tiếp ({matchedCatalogSituation?.level})
+          </p>
+          <ul className="list-disc space-y-1 pl-4 text-xs text-[var(--text-primary)]">
+            {catalogStaticHints.map((hint) => (
+              <li key={hint}>{hint}</li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

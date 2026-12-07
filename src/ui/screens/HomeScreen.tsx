@@ -8,6 +8,9 @@ const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
 const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('../components/QuickPlacementModal'));
 const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
+const HomeSpeakingHub = lazy(() => import('../components/m4/HomeSpeakingHub'));
+const CatalogBrowser = lazy(() => import('../components/m4/CatalogBrowser'));
+const AiExamGeneratorModal = lazy(() => import('../components/m4/AiExamGeneratorModal'));
 
 export interface HomeScreenProps {
   onOpenKeyVault?: () => void;
@@ -27,6 +30,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   const [isByoOpen, setIsByoOpen] = useState(false);
   const [isPlacementOpen, setIsPlacementOpen] = useState(false);
   const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
+  const [isAiExamOpen, setIsAiExamOpen] = useState(false);
 
   const totalSessions = sessions.filter((s) => !s.deletedAt).length;
   const openMistakes = mistakes.filter((m) => m.status === 'open' && !m.deletedAt).length;
@@ -41,7 +45,11 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   };
 
   const isLocalModalBlocking =
-    (!onOpenKeyVault && localVaultOpen) || isByoOpen || isPlacementOpen || isCustomLangOpen;
+    (!onOpenKeyVault && localVaultOpen) ||
+    isByoOpen ||
+    isPlacementOpen ||
+    isCustomLangOpen ||
+    isAiExamOpen;
 
   return (
     <>
@@ -125,12 +133,21 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           </div>
         </section>
 
+        <Suspense fallback={null}>
+          <HomeSpeakingHub onOpenKeyVault={handleOpenKeyVault} />
+        </Suspense>
+
         <QuickSetupBar
           onOpenKeyVault={handleOpenKeyVault}
           onOpenByo={() => setIsByoOpen(true)}
           onOpenPlacement={() => setIsPlacementOpen(true)}
           onOpenCustomLanguage={() => setIsCustomLangOpen(true)}
+          onOpenAiExam={() => setIsAiExamOpen(true)}
         />
+
+        <Suspense fallback={null}>
+          <CatalogBrowser onOpenKeyVault={handleOpenKeyVault} />
+        </Suspense>
       </main>
 
       <Suspense fallback={null}>
@@ -146,6 +163,9 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             isOpen={isCustomLangOpen}
             onClose={() => setIsCustomLangOpen(false)}
           />
+        )}
+        {isAiExamOpen && (
+          <AiExamGeneratorModal isOpen={isAiExamOpen} onClose={() => setIsAiExamOpen(false)} />
         )}
       </Suspense>
     </>
