@@ -6,7 +6,9 @@ import {
   BUILTIN_KO_PROFILE,
   BUILTIN_ZH_PROFILE,
   LanguageRegistry,
+  deriveTrackFromCatalog,
   getAllowedBandsForTrack,
+  mapCefrToTargetBand,
 } from '../../../src/core/languages/LanguageRegistry';
 import {
   JaRubyPhoneticsProvider,
@@ -305,6 +307,49 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
         }),
       ).toThrow(LingoAppError);
       expect(registry.listCustomProfiles()).toEqual([registered]);
+    });
+  });
+
+  describe('M4 CEFR A1 Support, Track Derivation & Target Band Mapping', () => {
+    it('includes A1 in BUILTIN_EN_PROFILE.bandOptions and allows A1 on beginner and everyday tracks', () => {
+      expect(BUILTIN_EN_PROFILE.bandOptions).toContain('A1');
+      expect(getAllowedBandsForTrack(BUILTIN_EN_PROFILE, 'beginner')).toEqual(['A0', 'A1']);
+      expect(getAllowedBandsForTrack(BUILTIN_EN_PROFILE, 'everyday')).toEqual([
+        'A1',
+        'A2',
+        'B1',
+        'B2',
+        'C1',
+      ]);
+      expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'beginner')).toEqual(['A0', 'N5']);
+      expect(getAllowedBandsForTrack(BUILTIN_KO_PROFILE, 'beginner')).toEqual(['A0', 'TOPIK 1']);
+    });
+
+    it('derives beginner/workplace/everyday tracks from CEFR level and domain', () => {
+      expect(deriveTrackFromCatalog('A0', 'workplace_meetings')).toBe('beginner');
+      expect(deriveTrackFromCatalog('A1', 'job_interview')).toBe('beginner');
+      expect(deriveTrackFromCatalog('B1', 'workplace_meetings')).toBe('workplace');
+      expect(deriveTrackFromCatalog('B2', 'job_interview')).toBe('workplace');
+      expect(deriveTrackFromCatalog('C1', 'business_negotiation')).toBe('workplace');
+      expect(deriveTrackFromCatalog('B1', 'tech_projects')).toBe('workplace');
+      expect(deriveTrackFromCatalog('B1', 'daily_life')).toBe('everyday');
+      expect(deriveTrackFromCatalog('C1', 'society_debate')).toBe('everyday');
+    });
+
+    it('maps CEFR levels to native target bands across EN, ZH, JA, KO and unknown fallback', () => {
+      expect(mapCefrToTargetBand('en', 'A1')).toBe('A1');
+      expect(mapCefrToTargetBand('en', 'C1')).toBe('C1');
+      expect(mapCefrToTargetBand('zh', 'A0')).toBe('A0');
+      expect(mapCefrToTargetBand('zh', 'A1')).toBe('HSK 1-2');
+      expect(mapCefrToTargetBand('zh', 'B1')).toBe('HSK 3');
+      expect(mapCefrToTargetBand('zh', 'B2')).toBe('HSK 5');
+      expect(mapCefrToTargetBand('zh', 'C1')).toBe('HSK 6');
+      expect(mapCefrToTargetBand('ja', 'A1')).toBe('N5');
+      expect(mapCefrToTargetBand('ja', 'C1')).toBe('N1');
+      expect(mapCefrToTargetBand('ko', 'A1')).toBe('TOPIK 1');
+      expect(mapCefrToTargetBand('ko', 'B2')).toBe('TOPIK 5');
+      expect(mapCefrToTargetBand('ko', 'C1')).toBe('TOPIK 6');
+      expect(mapCefrToTargetBand('fr', 'B2')).toBe('B2');
     });
   });
 });

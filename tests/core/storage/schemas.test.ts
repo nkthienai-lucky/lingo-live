@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   AppSettingsSchema,
+  CatalogSituationSchema,
   ScenarioPackSchema,
+  SessionRecordSchema,
+  StudyPathLessonSchema,
   ExamPackSchema,
   EvaluationResultSchema,
   LanguageProfileSchema,
@@ -482,5 +485,119 @@ describe('storage schemas', () => {
         'LL-CNT-702',
       ),
     ).toThrowError(LingoAppError);
+  });
+
+  it('validates M4 catalog, studyPath situationId, bounded customExams, and nullable session/eval fields', () => {
+    const validSituation = {
+      id: 'en-a1-001',
+      num: 1,
+      language: 'en',
+      level: 'A1',
+      domain: 'daily_life',
+      titleVi: 'Giới thiệu bản thân',
+      setting: 'Coffee shop',
+      userRole: 'Học viên',
+      aiRole: 'Barista',
+      goalVi: 'Nói tên và gọi đồ uống',
+      twists: ['Hết sữa tươi', 'Quán đông', 'Quên ví'],
+      starterSentences: ['Hi there.', 'I would like coffee.', 'Thank you!'],
+      recommendedModes: ['reflex', 'pronunciation', 'retell'],
+    };
+    expect(CatalogSituationSchema.parse(validSituation).id).toBe('en-a1-001');
+
+    expect(
+      StudyPathLessonSchema.parse({
+        id: 'en-sp-01',
+        order: 1,
+        titleVi: 'Lesson 1',
+        goalVi: 'Goal',
+        track: 'beginner',
+        mode: 'reflex',
+        targetBand: 'A1',
+        situationId: 'en-a1-001',
+        estimatedMinutes: 5,
+      }).situationId,
+    ).toBe('en-a1-001');
+
+    expect(
+      PackManifestSchema.parse({
+        version: 1,
+        scenarios: [],
+        exams: [],
+        catalogs: [
+          { id: 'en-catalog', language: 'en', path: '/packs/catalog/en-catalog.json', count: 600 },
+        ],
+      }).catalogs,
+    ).toHaveLength(1);
+
+    const parsedEval = EvaluationResultSchema.parse({
+      overallBand: 'B1',
+      cefrEquivalent: 'B1',
+      dimensions: [],
+      audioPronunciationNotesVi: 'Tốt',
+      upgradeLadder: [],
+      extractedMistakes: [],
+      resolvedMistakeIds: [],
+      pronunciationSentenceResults: null,
+      retellKeyPointsCovered: null,
+    });
+    expect(parsedEval.pronunciationSentenceResults).toBeUndefined();
+    expect(parsedEval.retellKeyPointsCovered).toBeUndefined();
+
+    const parsedSession = SessionRecordSchema.parse({
+      id: 's1',
+      createdAt: 100,
+      updatedAt: 200,
+      language: 'en',
+      track: 'everyday',
+      mode: 'retell',
+      targetBand: 'B1',
+      modelUsed: 'gemini-3.8-live',
+      scenarioId: 'en-b1-001',
+      topicTitle: 'Retell',
+      activeSpeakingSec: 65,
+      totalWordCount: 90,
+      speedMetric: 100,
+      speedUnit: 'wpm',
+      fillerCount: 1,
+      injectedMistakeIds: [],
+      turns: [],
+      situationId: null,
+      twistApplied: null,
+      reflexMetrics: null,
+      pronunciationMetrics: null,
+    });
+    expect(parsedSession.situationId).toBeUndefined();
+    expect(parsedSession.reflexMetrics).toBeUndefined();
+
+    // Enforce max 8 customExams bound in AppSettingsSchema
+    const exam = {
+      id: 'ex-1',
+      examType: 'ielts_speaking',
+      language: 'en',
+      titleVi: 'Mock',
+      questions: [
+        {
+          qNum: 1,
+          partId: 'p1',
+          prepSeconds: 0,
+          speakSeconds: 30,
+          hasScratchpad: false,
+          promptText: 'Tell me about your hobby.',
+        },
+      ],
+    };
+    const settingsOk = AppSettingsSchema.parse({
+      ...makeValidSettings(),
+      dailySpeakingGoalMinutes: 15,
+      customExams: Array.from({ length: 8 }, (_, idx) => ({ ...exam, id: `ex-${idx}` })),
+    });
+    expect(settingsOk.customExams).toHaveLength(8);
+    expect(() =>
+      AppSettingsSchema.parse({
+        ...makeValidSettings(),
+        customExams: Array.from({ length: 9 }, (_, idx) => ({ ...exam, id: `ex-${idx}` })),
+      }),
+    ).toThrow();
   });
 });

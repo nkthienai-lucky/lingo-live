@@ -6,7 +6,14 @@ import {
   LanguageProfileSchema,
   parseWithSchema,
 } from '../storage/schemas';
-import type { ExamPack, LanguageCode, LanguageProfile, TrackId } from '../storage/types';
+import type {
+  CefrLevel,
+  ExamPack,
+  LanguageCode,
+  LanguageProfile,
+  SpeakingDomainId,
+  TrackId,
+} from '../storage/types';
 import {
   JaRubyPhoneticsProvider,
   KoRomanizerProvider,
@@ -15,7 +22,68 @@ import {
   type PhoneticsProvider,
 } from './PhoneticsProvider';
 
-const BEGINNER_BANDS = new Set(['A0', 'HSK 1-2', 'N5', 'TOPIK I', 'TOPIK 1']);
+const BEGINNER_BANDS = new Set(['A0', 'A1', 'HSK 1-2', 'N5', 'TOPIK I', 'TOPIK 1']);
+const WORKPLACE_DOMAINS = new Set<SpeakingDomainId>([
+  'workplace_meetings',
+  'job_interview',
+  'business_negotiation',
+  'tech_projects',
+]);
+
+const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
+  en: {
+    A0: 'A0',
+    A1: 'A1',
+    A2: 'A2',
+    B1: 'B1',
+    B2: 'B2',
+    C1: 'C1',
+  },
+  zh: {
+    A0: 'A0',
+    A1: 'HSK 1-2',
+    A2: 'HSK 1-2',
+    B1: 'HSK 3',
+    B2: 'HSK 5',
+    C1: 'HSK 6',
+  },
+  ja: {
+    A0: 'A0',
+    A1: 'N5',
+    A2: 'N4',
+    B1: 'N3',
+    B2: 'N2',
+    C1: 'N1',
+  },
+  ko: {
+    A0: 'A0',
+    A1: 'TOPIK 1',
+    A2: 'TOPIK 2',
+    B1: 'TOPIK 3',
+    B2: 'TOPIK 5',
+    C1: 'TOPIK 6',
+  },
+};
+
+/** Derives a compatible `TrackId` from a catalog situation's CEFR level and domain (`SPEC-P4-M4` §3.1). */
+export function deriveTrackFromCatalog(
+  level: CefrLevel,
+  domain: SpeakingDomainId,
+): 'beginner' | 'everyday' | 'workplace' {
+  if (level === 'A0' || level === 'A1') {
+    return 'beginner';
+  }
+  if (WORKPLACE_DOMAINS.has(domain)) {
+    return 'workplace';
+  }
+  return 'everyday';
+}
+
+/** Maps a canonical CEFR level (`A0..C1`) to the language profile's native target band (`SPEC-P4-M4` §3.1). */
+export function mapCefrToTargetBand(language: LanguageCode, level: CefrLevel): string {
+  const table = CEFR_TO_BAND_BY_LANGUAGE[language.toLowerCase()];
+  return table ? table[level] : level;
+}
 const EXAM_ONLY_BANDS = new Set([
   'IELTS 5.5',
   'IELTS 6.5',
@@ -51,7 +119,7 @@ export function getAllowedBandsForTrack(
       } else if (examType === 'ielts_speaking') {
         filtered = profile.bandOptions.filter((b) => IELTS_BANDS.has(b));
       } else {
-        filtered = profile.bandOptions.filter((b) => b !== 'A0' && b !== 'A2');
+        filtered = profile.bandOptions.filter((b) => b !== 'A0' && b !== 'A1' && b !== 'A2');
       }
     } else if (profile.code === 'ja' && (!examType || examType === 'bjt')) {
       filtered = profile.bandOptions.filter((b) => BJT_BANDS.has(b));
@@ -73,7 +141,18 @@ export const BUILTIN_EN_PROFILE: LanguageProfile = {
   speedUnit: 'wpm',
   phoneticsMode: 'none',
   defaultVoiceName: 'Aoede',
-  bandOptions: ['A0', 'A2', 'B1', 'B2', 'C1', 'IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5', 'TOEIC 140+'],
+  bandOptions: [
+    'A0',
+    'A1',
+    'A2',
+    'B1',
+    'B2',
+    'C1',
+    'IELTS 5.5',
+    'IELTS 6.5',
+    'IELTS 7.5',
+    'TOEIC 140+',
+  ],
   availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
 };
 

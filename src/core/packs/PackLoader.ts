@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { bytesToBase64 } from '../audio/wavEncoder';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../errors/AppError';
 import {
+  CatalogPackSchema,
   ExamPackSchema,
   PackManifestSchema,
   ScenarioPackSchema,
@@ -9,7 +10,13 @@ import {
   isSafePackAssetPath,
   parseWithSchema,
 } from '../storage/schemas';
-import type { ExamPack, PackManifest, ScenarioPack, StudyPathPack } from '../storage/types';
+import type {
+  CatalogSituation,
+  ExamPack,
+  PackManifest,
+  ScenarioPack,
+  StudyPathPack,
+} from '../storage/types';
 
 const MANIFEST_PATH = '/packs/manifest.json';
 const ScenarioPackListSchema = z.array(ScenarioPackSchema);
@@ -24,6 +31,7 @@ export interface PackLoader {
   loadScenarioPackFile(path: string): Promise<ScenarioPack[]>;
   loadExamPack(path: string): Promise<ExamPack>;
   loadStudyPathPack?(path: string): Promise<StudyPathPack>;
+  loadCatalogPack?(path: string): Promise<CatalogSituation[]>;
   loadImageAsBase64(path: string): Promise<LoadedImageAsset>;
   clearCache(): void;
 }
@@ -187,6 +195,8 @@ export function createPackLoader(
   const examInFlight = new Map<string, Promise<ExamPack>>();
   const studyPathCache = new Map<string, StudyPathPack>();
   const studyPathInFlight = new Map<string, Promise<StudyPathPack>>();
+  const catalogCache = new Map<string, CatalogSituation[]>();
+  const catalogInFlight = new Map<string, Promise<CatalogSituation[]>>();
   const imageCache = new Map<string, LoadedImageAsset>();
   const imageInFlight = new Map<string, Promise<LoadedImageAsset>>();
 
@@ -236,6 +246,19 @@ export function createPackLoader(
       );
     },
 
+    loadCatalogPack(path: string): Promise<CatalogSituation[]> {
+      let safePath: string;
+      try {
+        safePath = validatePackPath(path);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+
+      return loadWithCache(catalogCache, catalogInFlight, safePath, () =>
+        fetchJsonAndValidate(fetchFn, safePath, CatalogPackSchema),
+      );
+    },
+
     loadImageAsBase64(path: string): Promise<LoadedImageAsset> {
       let safePath: string;
       try {
@@ -258,6 +281,8 @@ export function createPackLoader(
       examInFlight.clear();
       studyPathCache.clear();
       studyPathInFlight.clear();
+      catalogCache.clear();
+      catalogInFlight.clear();
       imageCache.clear();
       imageInFlight.clear();
     },

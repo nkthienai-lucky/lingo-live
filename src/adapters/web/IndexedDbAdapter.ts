@@ -13,7 +13,7 @@ import {
   areRecordsEquivalent,
   cloneDefaultSettings,
   mergeLocalSyncFields,
-  mergeStudyPathProgress,
+  mergeMonotonicSettingsFields,
   parseSyncPayload,
   stripLocalSyncFieldsFromSettings,
   toSyncEnvelope,
@@ -844,17 +844,12 @@ export class IndexedDbAdapter implements LocalDbAdapter {
             continue;
           }
           if (envelope.entityType === 'settings') {
-            const existingSettings = existing as unknown as AppSettings;
-            const incomingSettings = record as AppSettings;
-            const unionProgress = mergeStudyPathProgress(
-              existingSettings.studyPathProgress,
-              incomingSettings.studyPathProgress,
+            const mergedMonotonic = mergeMonotonicSettingsFields(
+              existing as unknown as AppSettings,
+              record as AppSettings,
             );
-            if (!areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress)) {
-              await store.put({
-                ...existingSettings,
-                ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
-              } as never);
+            if (mergedMonotonic) {
+              await store.put(mergedMonotonic as never);
               appliedCount += 1;
             }
           }
@@ -868,17 +863,12 @@ export class IndexedDbAdapter implements LocalDbAdapter {
         }
 
         if (envelope.entityType === 'settings') {
-          const existingSettings = existing as unknown as AppSettings;
-          const incomingSettings = record as AppSettings;
-          const unionProgress = mergeStudyPathProgress(
-            existingSettings.studyPathProgress,
-            incomingSettings.studyPathProgress,
+          const mergedMonotonic = mergeMonotonicSettingsFields(
+            existing as unknown as AppSettings,
+            record as AppSettings,
           );
-          if (!areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress)) {
-            await store.put({
-              ...existingSettings,
-              ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
-            } as never);
+          if (mergedMonotonic) {
+            await store.put(mergedMonotonic as never);
             appliedCount += 1;
           }
         }

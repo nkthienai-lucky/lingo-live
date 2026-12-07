@@ -794,4 +794,34 @@ describe('functions/api/sync.ts', () => {
     expect(resExtraProp.status).toBe(400);
     expect(await resExtraProp.json()).toMatchObject({ code: 'INVALID_KEY_VAULT_ENVELOPE' });
   });
+
+  it('rejects FORBIDDEN_RECORD_KEYS (__proto__, constructor, prototype) in outer and inner payloads', async () => {
+    const db = new MockD1Database();
+    const env: SyncEnv = { DB: db, SYNC_TOKEN: 'sync-secret-token' };
+
+    for (const badKey of ['__proto__', 'constructor', 'prototype']) {
+      const innerBad = `{"id":"s-bad","${badKey}":{"polluted":true}}`;
+      const req = new Request('https://example.pages.dev/api/sync', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer sync-secret-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          cursor: null,
+          upserts: [
+            {
+              entityType: 'sessions',
+              entityId: 's-bad',
+              payloadJson: innerBad,
+              updatedAt: 2005,
+            },
+          ],
+        }),
+      });
+      const res = await handleSyncRequest(req, env);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'FORBIDDEN_RECORD_KEY' });
+    }
+  });
 });

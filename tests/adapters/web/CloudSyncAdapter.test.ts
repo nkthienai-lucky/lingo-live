@@ -7,7 +7,7 @@ import {
   type D1PreparedStatementLike,
   type SyncEnv,
 } from '../../../functions/api/sync';
-import { WebCloudSyncAdapter } from '../../../src/adapters/web/CloudSyncAdapter';
+import { WebCloudSyncAdapter, chunkEnvelopes } from '../../../src/adapters/web/CloudSyncAdapter';
 import { IndexedDbAdapter } from '../../../src/adapters/web/IndexedDbAdapter';
 import { WebCryptoKeyVault } from '../../../src/adapters/web/WebCryptoKeyVault';
 import { LingoAppError } from '../../../src/core/errors/AppError';
@@ -1017,5 +1017,33 @@ describe('WebCloudSyncAdapter', () => {
     expect(pushedIds).toContain('p-real-edit');
 
     db.close();
+  });
+
+  it('chunks push envelopes by both item count (<= 100) and byte budget (<= 750_000 B)', () => {
+    const bigPayload = JSON.stringify({ data: 'x'.repeat(200_000) });
+    const bigEnvelopes: SyncEntityEnvelope[] = Array.from({ length: 6 }, (_, idx) => ({
+      entityType: 'sessions',
+      entityId: `s-big-${idx}`,
+      payloadJson: bigPayload,
+      updatedAt: 1000 + idx,
+    }));
+
+    const byteChunks = chunkEnvelopes(bigEnvelopes, 100, 750_000);
+    expect(byteChunks.length).toBeGreaterThan(1);
+    for (const chunk of byteChunks) {
+      expect(chunk.length).toBeLessThanOrEqual(100);
+      expect(new TextEncoder().encode(JSON.stringify(chunk)).byteLength).toBeLessThanOrEqual(
+        750_000,
+      );
+    }
+
+    const manySmall: SyncEntityEnvelope[] = Array.from({ length: 105 }, (_, idx) => ({
+      entityType: 'phrasebook',
+      entityId: `p-${idx}`,
+      payloadJson: '{"id":"p"}',
+      updatedAt: 2000 + idx,
+    }));
+    const countChunks = chunkEnvelopes(manySmall, 100, 750_000);
+    expect(countChunks.map((c) => c.length)).toEqual([100, 5]);
   });
 });

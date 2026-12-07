@@ -1020,6 +1020,31 @@ describe('IndexedDbAdapter', () => {
     ]);
     expect(current.studyPathProgress?.en?.updatedAt).toBe(2500);
 
+    // Case 3: monotonic set-union for M4 completedSituationIds across tie & stale LWW
+    await adapter.saveSettings(
+      makeSettings({
+        updatedAt: 3000,
+        completedSituationIds: ['en-a1-001', 'en-a1-002'],
+      }),
+    );
+
+    const resOlderCompleted = await adapter.applySyncBatch([
+      {
+        entityType: 'settings',
+        entityId: 'default',
+        updatedAt: 2500,
+        payloadJson: JSON.stringify(
+          makeSettings({
+            updatedAt: 2500,
+            completedSituationIds: ['en-a1-002', 'ja-a1-003'],
+          }),
+        ),
+      },
+    ]);
+    expect(resOlderCompleted.appliedCount).toBe(1);
+    current = await adapter.getSettings();
+    expect(current.completedSituationIds).toEqual(['en-a1-001', 'en-a1-002', 'ja-a1-003']);
+
     adapter.close();
   });
 });

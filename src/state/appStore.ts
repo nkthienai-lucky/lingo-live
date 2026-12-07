@@ -32,12 +32,12 @@ import type {
   ScenarioPack,
   SessionRecord,
   TrackId,
+  TrainingMode,
 } from '../core/storage/types';
 
 export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
 export type AppTheme = 'system' | 'dark' | 'light';
-export type M1PracticeMode =
-  'roleplay' | 'coach' | 'exam_sim' | 'shadowing' | 'diary' | 'drill_432' | 'debate' | 'interpret';
+export type M1PracticeMode = Exclude<TrainingMode, 'placement'>;
 
 export interface CreateByoScenarioOptions {
   language?: LanguageCode;

@@ -139,6 +139,7 @@ export interface AppError {
 | `LL-CNT-704` | `RECOVERABLE` | `false` | Nội dung `BYO Content` vượt giới hạn `4,000` ký tự | `NONE` |
 | `LL-CNT-705` | `DEGRADED` | `false` | Chuỗi tiếng Nhật sai cú pháp `{kanji|kana}` (fallback hiển thị chữ thô an toàn) | `NONE` |
 | `LL-CNT-706` | `DEGRADED` | `true` | Lỗi đăng ký hoặc cập nhật PWA Service Worker | `RELOAD_PWA` |
+| `LL-CNT-707` | `RECOVERABLE` | `false` | AI trả về JSON sai schema khi sinh tình huống catalog hoặc đề thi mới (fallback an toàn sang kho tĩnh) | `NONE` |
 
 *(Ghi chú về `BR-31`: Việc hoãn thông báo cập nhật PWA khi `SessionState !== 'Idle'` là cơ chế state guard bình thường của `PwaUpdateBanner`, không phải lỗi nên không phát sinh `AppError`.)*
 

@@ -374,4 +374,39 @@ describe('PackLoader', () => {
       code: 'LL-CNT-701',
     });
   });
+
+  it('loads, validates, and caches catalog packs via loadCatalogPack()', async () => {
+    const catalog = [
+      {
+        id: 'en-a1-001',
+        num: 1,
+        language: 'en',
+        level: 'A1',
+        domain: 'daily_life',
+        titleVi: 'Chào hỏi hàng xóm mới',
+        setting: 'Apartment hallway in the morning',
+        userRole: 'Người thuê nhà mới',
+        aiRole: 'Friendly neighbor',
+        goalVi: 'Tự giới thiệu tên và hỏi giờ đổ rác',
+        twists: ['Hàng xóm đang vội đi làm', 'Hàng xóm hỏi quê bạn', 'Thang máy đang bảo trì'],
+        starterSentences: [
+          'Hi, I just moved in next door.',
+          'Nice to meet you!',
+          'Where do we put the trash?',
+        ],
+      },
+    ];
+    const fetchMock = vi.fn(async () => jsonResponse(catalog));
+    const loader = createPackLoader(fetchMock as unknown as typeof fetch);
+
+    const first = await loader.loadCatalogPack!('/packs/catalog/en-catalog.json');
+    const second = await loader.loadCatalogPack!('/packs/catalog/en-catalog.json');
+    expect(first).toEqual(catalog);
+    expect(second).toEqual(catalog);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    loader.clearCache();
+    await loader.loadCatalogPack!('/packs/catalog/en-catalog.json');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

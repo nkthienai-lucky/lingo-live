@@ -516,6 +516,28 @@ describe('CapacitorSqliteAdapter + WebCloudSyncAdapter Parity (TC-44, FR-19)', (
     expect(restored.syncEnabled).toBe(true);
     expect(restored.syncEndpointUrl).toBe('https://lingo-live-ea1.pages.dev/api/sync');
     expect((await adapter.listSessions(1)).map((s) => s.id)).toEqual(['backup-sess-1']);
+
+    // Monotonic union for M4 completedSituationIds when incoming settings is older
+    await adapter.saveSettings({
+      ...restored,
+      completedSituationIds: ['en-a1-001'],
+      updatedAt: 500,
+    });
+    const m4Res = await adapter.applySyncBatch([
+      {
+        entityType: 'settings',
+        entityId: 'default',
+        updatedAt: 400,
+        payloadJson: JSON.stringify({
+          ...restored,
+          completedSituationIds: ['en-a1-002'],
+          updatedAt: 400,
+        }),
+      },
+    ]);
+    expect(m4Res.appliedCount).toBe(1);
+    expect((await adapter.getSettings()).completedSituationIds).toEqual(['en-a1-001', 'en-a1-002']);
+
     await adapter.close();
   });
 

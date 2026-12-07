@@ -7,7 +7,7 @@ import {
   areRecordsEquivalent,
   cloneDefaultSettings,
   mergeLocalSyncFields,
-  mergeStudyPathProgress,
+  mergeMonotonicSettingsFields,
   parseSyncPayload,
   stripLocalSyncFieldsFromSettings,
   toSyncEnvelope,
@@ -943,17 +943,12 @@ export class CapacitorSqliteAdapter implements LocalDbAdapter {
             continue;
           }
           if (envelope.entityType === 'settings') {
-            const existingSettings = existing as unknown as AppSettings;
-            const incomingSettings = record as AppSettings;
-            const unionProgress = mergeStudyPathProgress(
-              existingSettings.studyPathProgress,
-              incomingSettings.studyPathProgress,
+            const mergedMonotonic = mergeMonotonicSettingsFields(
+              existing as unknown as AppSettings,
+              record as AppSettings,
             );
-            if (!areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress)) {
-              await this.upsertEntityRow('settings', {
-                ...existingSettings,
-                ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
-              });
+            if (mergedMonotonic) {
+              await this.upsertEntityRow('settings', mergedMonotonic);
               appliedCount += 1;
             }
           }
@@ -967,17 +962,12 @@ export class CapacitorSqliteAdapter implements LocalDbAdapter {
         }
 
         if (envelope.entityType === 'settings') {
-          const existingSettings = existing as unknown as AppSettings;
-          const incomingSettings = record as AppSettings;
-          const unionProgress = mergeStudyPathProgress(
-            existingSettings.studyPathProgress,
-            incomingSettings.studyPathProgress,
+          const mergedMonotonic = mergeMonotonicSettingsFields(
+            existing as unknown as AppSettings,
+            record as AppSettings,
           );
-          if (!areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress)) {
-            await this.upsertEntityRow('settings', {
-              ...existingSettings,
-              ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
-            });
+          if (mergedMonotonic) {
+            await this.upsertEntityRow('settings', mergedMonotonic);
             appliedCount += 1;
           }
         }

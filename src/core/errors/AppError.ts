@@ -57,13 +57,14 @@ export type LingoErrorCode =
   | 'LL-DB-605'
   | 'LL-DB-606'
   | 'LL-DB-607'
-  // CNT (701–706)
+  // CNT (701–707)
   | 'LL-CNT-701'
   | 'LL-CNT-702'
   | 'LL-CNT-703'
   | 'LL-CNT-704'
   | 'LL-CNT-705'
   | 'LL-CNT-706'
+  | 'LL-CNT-707'
   // SYNC (801–805)
   | 'LL-SYNC-801'
   | 'LL-SYNC-802'
@@ -420,6 +421,13 @@ export const ERROR_CATALOG: Record<LingoErrorCode, ErrorCatalogEntry> = {
     messageKey: 'err.cnt.pwa_sw_failed',
     userMessageVi: 'Không thể đăng ký hoặc cập nhật Service Worker. Hãy tải lại trang.',
     recoveryAction: 'RELOAD_PWA',
+  },
+  'LL-CNT-707': {
+    severity: 'RECOVERABLE',
+    retryable: false,
+    messageKey: 'err.cnt.ai_generation_schema_mismatch',
+    userMessageVi: 'Dữ liệu AI sinh ra không khớp cấu trúc chuẩn. Đã giữ nguyên kho tĩnh an toàn.',
+    recoveryAction: 'NONE',
   },
 
   // 3.8 SYNC

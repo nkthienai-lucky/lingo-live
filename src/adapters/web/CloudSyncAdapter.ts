@@ -21,8 +21,10 @@ import type {
 const DEFAULT_SYNC_ENDPOINT = '/api/sync';
 const DEFAULT_SYNC_TIMEOUT_MS = 10_000;
 const MAX_UPSERTS_PER_REQUEST = 100;
+const MAX_UPSERT_CHUNK_BYTES = 750_000;
 const PULL_PAGE_LIMIT = 200;
 const LAST_PUSHED_STORAGE_KEY = 'lingo_live_last_pushed_at';
+const textEncoder = new TextEncoder();
 
 interface EndpointWatermark {
   lastPushedClientAt: number;
@@ -39,13 +41,32 @@ export interface WebCloudSyncAdapterOptions {
   allowRelativeEndpoint?: boolean;
 }
 
-function chunkEnvelopes(items: SyncEntityEnvelope[], chunkSize: number): SyncEntityEnvelope[][] {
+export function chunkEnvelopes(
+  items: SyncEntityEnvelope[],
+  maxCount: number = MAX_UPSERTS_PER_REQUEST,
+  maxBytes: number = MAX_UPSERT_CHUNK_BYTES,
+): SyncEntityEnvelope[][] {
   if (items.length === 0) {
     return [[]];
   }
   const chunks: SyncEntityEnvelope[][] = [];
-  for (let i = 0; i < items.length; i += chunkSize) {
-    chunks.push(items.slice(i, i + chunkSize));
+  const baseEnvelopeBytes = 64;
+  let current: SyncEntityEnvelope[] = [];
+  let currentBytes = baseEnvelopeBytes;
+
+  for (const item of items) {
+    const itemBytes = textEncoder.encode(JSON.stringify(item)).byteLength + 1;
+    if (current.length > 0 && (current.length >= maxCount || currentBytes + itemBytes > maxBytes)) {
+      chunks.push(current);
+      current = [];
+      currentBytes = baseEnvelopeBytes;
+    }
+    current.push(item);
+    currentBytes += itemBytes;
+  }
+
+  if (current.length > 0) {
+    chunks.push(current);
   }
   return chunks;
 }
@@ -418,7 +439,11 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       }
     }
 
-    const upsertChunks = chunkEnvelopes(outgoingUpserts, MAX_UPSERTS_PER_REQUEST);
+    const upsertChunks = chunkEnvelopes(
+      outgoingUpserts,
+      MAX_UPSERTS_PER_REQUEST,
+      MAX_UPSERT_CHUNK_BYTES,
+    );
 
     let cursor: string | null = settings.syncCursor ?? null;
     let totalPushed = 0;

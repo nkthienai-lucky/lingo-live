@@ -106,6 +106,12 @@ const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
     'Mode 4-3-2 Fluency Drill: Remain silent while the learner speaks during each timed fluency round (180s/120s/90s). Do NOT interrupt until the client ends the turn.',
   debate:
     'Mode Debate: Adopt the opposing stance to the learner and challenge their argument concisely (1–2 crisp points + 1 sharp counter-question per turn).',
+  reflex:
+    'Mode Reflex (Quick Response): Keep turns short (1–2 sentences) and end with a direct question so the learner must respond spontaneously under time pressure.',
+  pronunciation:
+    'Mode Pronunciation & Rhythm: Read target sentences inside <read_aloud>...</read_aloud> clearly when asked; after the learner repeats, point out 1 focused pronunciation or intonation fix.',
+  retell:
+    'Mode Listen & Retell: Read the passage inside <read_aloud>...</read_aloud> clearly in Phase 1, listen silently while the learner retells it in Phase 2, then ask 2 concise verification questions in Phase 3.',
 };
 
 /** Strict Gemini `responseSchema` for the post-session Multimodal Evaluator (`DOC-05` §3.2). */

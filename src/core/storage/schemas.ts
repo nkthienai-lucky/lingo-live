@@ -104,6 +104,8 @@ import type {
   ApiKeyProfile,
   AppSettings,
   BackupExportPayload,
+  CatalogPack,
+  CatalogSituation,
   CustomScenarioRecord,
   EncryptedVaultEnvelope,
   ExamPack,
@@ -112,6 +114,10 @@ import type {
   MistakeEntry,
   PackManifest,
   PhrasebookEntry,
+  PronunciationMetrics,
+  PronunciationSentenceResult,
+  ReflexMetrics,
+  RetellKeyPointsCovered,
   ScenarioPack,
   SessionRecord,
   SyncDeltaRequest,
@@ -132,7 +138,31 @@ export const TrainingModeSchema = z.enum([
   'drill_432',
   'debate',
   'interpret',
+  'reflex',
+  'pronunciation',
+  'retell',
 ]);
+
+export const CefrLevelSchema = z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1']);
+
+export const SpeakingDomainIdSchema = z.enum([
+  'daily_life',
+  'food_shopping',
+  'travel_transport',
+  'health_emergency',
+  'social_friends',
+  'study_campus',
+  'workplace_meetings',
+  'job_interview',
+  'business_negotiation',
+  'tech_projects',
+  'culture_media',
+  'society_debate',
+]);
+
+export const CorrectionIntensitySchema = z.enum(['gentle', 'balanced', 'strict']);
+export const AiPaceStyleSchema = z.enum(['slow_clear', 'natural', 'fast_challenging']);
+export const PersonaMoodSchema = z.enum(['friendly', 'busy', 'skeptical']);
 
 export const MistakeCategorySchema = z.enum([
   'ending_sound',
@@ -174,6 +204,27 @@ export const GuidedTemplateSchema = z.object({
   hintVi: z.string().min(1),
 });
 
+/** Zod runtime schema validating `CatalogSituation` entries (`M4-A`). */
+export const CatalogSituationSchema: z.ZodType<CatalogSituation> = z.object({
+  id: z.string().min(1),
+  num: z.number().int().positive(),
+  language: z.string().min(1),
+  level: CefrLevelSchema,
+  domain: SpeakingDomainIdSchema,
+  titleVi: z.string().min(1),
+  setting: z.string().min(1),
+  userRole: z.string().min(1),
+  aiRole: z.string().min(1),
+  goalVi: z.string().min(1),
+  twists: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]),
+  starterSentences: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]),
+  recommendedModes: z.array(TrainingModeSchema).optional(),
+  isCustomAi: z.boolean().optional(),
+});
+
+/** Zod runtime schema validating `public/packs/catalog/{lang}-catalog.json` arrays (`M4-A`). */
+export const CatalogPackSchema: z.ZodType<CatalogPack> = z.array(CatalogSituationSchema);
+
 /** Zod runtime schema validating `ScenarioPack` JSON definitions. */
 export const ScenarioPackSchema: z.ZodType<ScenarioPack> = z.object({
   id: z.string().min(1),
@@ -188,6 +239,7 @@ export const ScenarioPackSchema: z.ZodType<ScenarioPack> = z.object({
   warmupPhrases: z.array(WarmupPhraseSchema),
   templates: z.array(GuidedTemplateSchema),
   staticHints: z.array(z.string().min(1)),
+  catalogMeta: CatalogSituationSchema.nullish().transform((v) => v ?? undefined),
 });
 
 export const ExamQuestionItemSchema: z.ZodType<ExamQuestionItem> = z.object({
@@ -227,6 +279,47 @@ export const ExamPackSchema: z.ZodType<ExamPack> = z.object({
   language: z.string().min(1),
   titleVi: z.string().min(1),
   questions: z.array(ExamQuestionItemSchema).min(1),
+});
+
+const BoundedCustomExamQuestionSchema: z.ZodType<ExamQuestionItem> = z.object({
+  qNum: z.number().int().positive(),
+  partId: z.string().min(1).max(64),
+  turnControlMode: z.enum(['locked_timer', 'flexible_ptt']).optional(),
+  promptSource: z.enum(['ai_live', 'static_audio', 'text_only']).optional(),
+  infoReadingSeconds: z.number().int().nonnegative().optional(),
+  sharedPrepGroupId: z.string().min(1).max(64).optional(),
+  sharedPrepSeconds: z.number().int().nonnegative().optional(),
+  prepSeconds: z.number().int().nonnegative(),
+  speakSeconds: z.number().int().positive(),
+  hasScratchpad: z.boolean(),
+  cueCardBullets: z.array(z.string().min(1).max(240)).max(8).optional(),
+  promptText: z.string().min(1).max(1200),
+  imageAssetPath: PackAssetPathSchema.optional(),
+  audioAssetPath: PackAssetPathSchema.optional(),
+  infoCard: z
+    .object({
+      title: z.string().min(1).max(200),
+      subtitle: z.string().max(300).optional(),
+      rows: z
+        .array(
+          z.object({
+            time: z.string().max(64).optional(),
+            label: z.string().min(1).max(200),
+            note: z.string().max(200).optional(),
+          }),
+        )
+        .max(12),
+    })
+    .optional(),
+});
+
+/** Bounded `ExamPack` schema for `AppSettings.customExams` (max 8 exams, strictly << 256 KiB total). */
+export const BoundedCustomExamPackSchema: z.ZodType<ExamPack> = z.object({
+  id: z.string().min(1).max(120),
+  examType: ExamTypeSchema,
+  language: z.string().min(1).max(32),
+  titleVi: z.string().min(1).max(200),
+  questions: z.array(BoundedCustomExamQuestionSchema).min(1).max(12),
 });
 
 /** Zod runtime schema validating `LanguageProfile` metadata. */
@@ -286,6 +379,16 @@ export const PackManifestSchema: z.ZodType<PackManifest> = z.object({
       }),
     )
     .optional(),
+  catalogs: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        language: z.string().min(1),
+        path: PackAssetPathSchema,
+        count: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
 });
 
 export const StudyPathLessonSchema = z.object({
@@ -297,6 +400,7 @@ export const StudyPathLessonSchema = z.object({
   mode: TrainingModeSchema,
   targetBand: z.string().min(1),
   scenarioId: z.string().min(1).optional(),
+  situationId: z.string().min(1).optional(),
   examId: z.string().min(1).optional(),
   estimatedMinutes: z.number().int().positive(),
 });
@@ -365,6 +469,28 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
     }),
   ).optional(),
   customLanguageProfiles: z.array(CustomLanguageProfileSchema).optional(),
+  dailySpeakingGoalMinutes: z
+    .union([z.literal(5), z.literal(10), z.literal(15), z.literal(20), z.literal(30)])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  completedSituationIds: z
+    .array(z.string().min(1))
+    .max(5000)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  favoriteSituationIds: z
+    .array(z.string().min(1))
+    .max(5000)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  customExams: z
+    .array(BoundedCustomExamPackSchema)
+    .max(8)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  correctionIntensity: CorrectionIntensitySchema.nullish().transform((v) => v ?? undefined),
+  aiPaceStyle: AiPaceStyleSchema.nullish().transform((v) => v ?? undefined),
+  personaMood: PersonaMoodSchema.nullish().transform((v) => v ?? undefined),
   updatedAt: z.number(),
 });
 
@@ -386,6 +512,27 @@ export const EvaluationDimensionScoreSchema = z.object({
   labelVi: z.string().min(1),
   score: z.number(),
   maxScore: z.number().positive(),
+});
+
+export const PronunciationSentenceResultSchema: z.ZodType<PronunciationSentenceResult> = z.object({
+  promptText: z.string().min(1),
+  passed: z.boolean(),
+  attempts: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  feedbackVi: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+});
+
+export const RetellKeyPointsCoveredSchema: z.ZodType<RetellKeyPointsCovered> = z.object({
+  covered: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  missedPointsVi: z.array(z.string()),
 });
 
 export const EvaluationResultSchema = z.object({
@@ -438,6 +585,11 @@ export const EvaluationResultSchema = z.object({
     .string()
     .nullish()
     .transform((v) => v ?? undefined),
+  pronunciationSentenceResults: z
+    .array(PronunciationSentenceResultSchema)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  retellKeyPointsCovered: RetellKeyPointsCoveredSchema.nullish().transform((v) => v ?? undefined),
 });
 
 export const InterpretBilingualPairSchema = z.object({
@@ -471,6 +623,26 @@ export const DebateSessionConfigSchema = z.object({
   userStance: z.enum(['pro', 'con']),
 });
 
+export const ReflexMetricsSchema: z.ZodType<ReflexMetrics> = z.object({
+  turnTimeLimitSec: z.union([z.literal(8), z.literal(12), z.literal(20)]),
+  totalTurns: z.number().int().nonnegative(),
+  onTimeTurns: z.number().int().nonnegative(),
+  avgResponseLatencyMs: z.number().nonnegative(),
+});
+
+export const PronunciationMetricsSchema: z.ZodType<PronunciationMetrics> = z.object({
+  sentences: z.array(
+    z.object({
+      promptText: z.string().min(1),
+      attempts: z.number().int().nonnegative(),
+      passed: z.boolean(),
+      feedbackVi: z.string().optional(),
+    }),
+  ),
+  passedCount: z.number().int().nonnegative(),
+  totalSentences: z.number().int().nonnegative(),
+});
+
 export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
   id: z.string().min(1),
   createdAt: z.number(),
@@ -499,6 +671,18 @@ export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
   interpretMetrics: InterpretMetricsSchema.optional(),
   drill432Rounds: z.array(Drill432RoundMetricSchema).optional(),
   debateConfig: DebateSessionConfigSchema.optional(),
+  situationId: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  twistApplied: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  reflexMetrics: ReflexMetricsSchema.nullish().transform((v) => v ?? undefined),
+  pronunciationMetrics: PronunciationMetricsSchema.nullish().transform((v) => v ?? undefined),
 });
 
 export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({

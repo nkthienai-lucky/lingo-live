@@ -2,11 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { createAppError, LingoAppError, ERROR_CATALOG } from '../../../src/core/errors/AppError';
 
 describe('AppError', () => {
-  it('registers all 50 canonical LL-* error codes from SPEC-ERR-01', () => {
-    expect(Object.keys(ERROR_CATALOG)).toHaveLength(50);
+  it('registers all 51 canonical LL-* error codes from SPEC-ERR-01', () => {
+    expect(Object.keys(ERROR_CATALOG)).toHaveLength(51);
     expect(ERROR_CATALOG['LL-SYNC-805'].severity).toBe('RECOVERABLE');
     expect(ERROR_CATALOG['LL-AUD-308'].retryable).toBe(false);
     expect(ERROR_CATALOG['LL-SYNC-801'].recoveryAction).toBe('CONFIGURE_SYNC');
+    expect(ERROR_CATALOG['LL-CNT-707']).toMatchObject({
+      severity: 'RECOVERABLE',
+      retryable: false,
+      messageKey: 'err.cnt.ai_generation_schema_mismatch',
+    });
   });
 
   it('creates LingoAppError with defaults and safe overrides', () => {
@@ -23,7 +28,7 @@ describe('AppError', () => {
 
   it('populates non-empty Vietnamese defaults and valid metadata for every catalog entry', () => {
     const entries = Object.entries(ERROR_CATALOG);
-    expect(entries).toHaveLength(50);
+    expect(entries).toHaveLength(51);
 
     for (const [code, spec] of entries) {
       expect(code).toMatch(/^LL-(AUTH|NET|AUD|LIVE|EVAL|DB|CNT|SYNC)-\d{3}$/);

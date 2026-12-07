@@ -12,9 +12,11 @@ import type {
   ApiKeyProfile,
   AppSettings,
   BackupExportPayload,
+  CatalogSituation,
   CustomScenarioRecord,
   EncryptedVaultEnvelope,
   EvaluationResult,
+  ExamPack,
   MistakeEntry,
   PhrasebookEntry,
   SessionRecord,
@@ -107,6 +109,38 @@ function setSafeOwnProperty<T>(target: Record<string, T>, key: string, value: T)
   });
 }
 
+function cloneExamPack(exam: ExamPack): ExamPack {
+  return {
+    id: exam.id,
+    examType: exam.examType,
+    language: exam.language,
+    titleVi: exam.titleVi,
+    questions: exam.questions.map((q) => ({
+      ...q,
+      ...(Array.isArray(q.cueCardBullets) ? { cueCardBullets: [...q.cueCardBullets] } : {}),
+      ...(q.infoCard !== undefined
+        ? {
+            infoCard: {
+              ...q.infoCard,
+              rows: q.infoCard.rows.map((r) => ({ ...r })),
+            },
+          }
+        : {}),
+    })),
+  };
+}
+
+function cloneCatalogMeta(meta: CatalogSituation): CatalogSituation {
+  return {
+    ...meta,
+    twists: [...meta.twists] as [string, string, string],
+    starterSentences: [...meta.starterSentences] as [string, string, string],
+    ...(Array.isArray(meta.recommendedModes)
+      ? { recommendedModes: [...meta.recommendedModes] }
+      : {}),
+  };
+}
+
 /**
  * Strips any accidental secret properties (e.g. `syncToken`, `wrappingKey`, `apiKey`, `passphrase`)
  * and prototype-polluting record keys by reconstructing an explicit allowlisted `AppSettings` clone.
@@ -179,6 +213,27 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
       availableTracks: [...profile.availableTracks],
     }));
   }
+  if (settings.dailySpeakingGoalMinutes !== undefined) {
+    sanitized.dailySpeakingGoalMinutes = settings.dailySpeakingGoalMinutes;
+  }
+  if (Array.isArray(settings.completedSituationIds)) {
+    sanitized.completedSituationIds = [...settings.completedSituationIds];
+  }
+  if (Array.isArray(settings.favoriteSituationIds)) {
+    sanitized.favoriteSituationIds = [...settings.favoriteSituationIds];
+  }
+  if (Array.isArray(settings.customExams)) {
+    sanitized.customExams = settings.customExams.map(cloneExamPack);
+  }
+  if (settings.correctionIntensity !== undefined) {
+    sanitized.correctionIntensity = settings.correctionIntensity;
+  }
+  if (settings.aiPaceStyle !== undefined) {
+    sanitized.aiPaceStyle = settings.aiPaceStyle;
+  }
+  if (settings.personaMood !== undefined) {
+    sanitized.personaMood = settings.personaMood;
+  }
 
   return sanitized;
 }
@@ -216,6 +271,21 @@ function cloneEvaluationResult(evaluation: EvaluationResult): EvaluationResult {
     upgradeLadder: evaluation.upgradeLadder.map((u) => ({ ...u })),
     extractedMistakes: evaluation.extractedMistakes.map((m) => ({ ...m })),
     resolvedMistakeIds: [...evaluation.resolvedMistakeIds],
+    ...(Array.isArray(evaluation.pronunciationSentenceResults)
+      ? {
+          pronunciationSentenceResults: evaluation.pronunciationSentenceResults.map((r) => ({
+            ...r,
+          })),
+        }
+      : {}),
+    ...(evaluation.retellKeyPointsCovered !== undefined
+      ? {
+          retellKeyPointsCovered: {
+            ...evaluation.retellKeyPointsCovered,
+            missedPointsVi: [...evaluation.retellKeyPointsCovered.missedPointsVi],
+          },
+        }
+      : {}),
   };
 }
 
@@ -333,6 +403,17 @@ export async function buildBackupPayload(
       ...(session.evaluation !== undefined
         ? { evaluation: cloneEvaluationResult(session.evaluation) }
         : {}),
+      ...(session.reflexMetrics !== undefined
+        ? { reflexMetrics: { ...session.reflexMetrics } }
+        : {}),
+      ...(session.pronunciationMetrics !== undefined
+        ? {
+            pronunciationMetrics: {
+              ...session.pronunciationMetrics,
+              sentences: session.pronunciationMetrics.sentences.map((s) => ({ ...s })),
+            },
+          }
+        : {}),
     })),
     mistakes: data.mistakes.map((mistake) => ({ ...mistake })),
     phrasebook: data.phrasebook.map((phrase) => ({ ...phrase })),
@@ -344,6 +425,9 @@ export async function buildBackupPayload(
         warmupPhrases: scenario.pack.warmupPhrases.map((p) => ({ ...p })),
         templates: scenario.pack.templates.map((t) => ({ ...t })),
         staticHints: [...scenario.pack.staticHints],
+        ...(scenario.pack.catalogMeta !== undefined
+          ? { catalogMeta: cloneCatalogMeta(scenario.pack.catalogMeta) }
+          : {}),
       },
     })),
   };

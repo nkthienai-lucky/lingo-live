@@ -4,7 +4,7 @@ export type LanguageCode = 'en' | 'zh' | 'ja' | 'ko' | string;
 /** Curriculum track identifiers across all training flows. */
 export type TrackId = 'beginner' | 'everyday' | 'workplace' | 'exam' | 'byo';
 
-/** Supported live and structured practice training modes (`M1`–`M3`). */
+/** Supported live and structured practice training modes (`M1`–`M4`). */
 export type TrainingMode =
   | 'roleplay'
   | 'coach'
@@ -14,7 +14,61 @@ export type TrainingMode =
   | 'diary'
   | 'drill_432'
   | 'debate'
-  | 'interpret';
+  | 'interpret'
+  | 'reflex'
+  | 'pronunciation'
+  | 'retell';
+
+/** CEFR speaking proficiency levels used by the M4 2,400+ situation catalog. */
+export type CefrLevel = 'A0' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+
+/** Canonical 12 real-world communication domains in the M4 speaking catalog. */
+export type SpeakingDomainId =
+  | 'daily_life'
+  | 'food_shopping'
+  | 'travel_transport'
+  | 'health_emergency'
+  | 'social_friends'
+  | 'study_campus'
+  | 'workplace_meetings'
+  | 'job_interview'
+  | 'business_negotiation'
+  | 'tech_projects'
+  | 'culture_media'
+  | 'society_debate';
+
+/** AI partner correction intensity preference (`M4-B`). */
+export type CorrectionIntensity = 'gentle' | 'balanced' | 'strict';
+
+/** AI partner speaking pace style preference (`M4-B`). */
+export type AiPaceStyle = 'slow_clear' | 'natural' | 'fast_challenging';
+
+/** AI partner mood/personality variant (`M4-A` / `M4-B`). */
+export type PersonaMood = 'friendly' | 'busy' | 'skeptical';
+
+/** Level-indexed speaking situation stored in `public/packs/catalog/{lang}-catalog.json` (`M4-A`). */
+export interface CatalogSituation {
+  id: string;
+  num: number;
+  language: LanguageCode;
+  level: CefrLevel;
+  domain: SpeakingDomainId;
+  titleVi: string;
+  setting: string;
+  userRole: string;
+  aiRole: string;
+  goalVi: string;
+  twists: [string, string, string];
+  starterSentences: [string, string, string];
+  recommendedModes?: TrainingMode[];
+  isCustomAi?: boolean;
+}
+
+/** Array of `CatalogSituation` entries loaded from a language's catalog JSON file. */
+export type CatalogPack = CatalogSituation[];
+
+/** AI-generated custom exam pack stored in `AppSettings.customExams`. */
+export type CustomExamPack = ExamPack;
 
 /** Canonical mistake taxonomy categories used by Evaluator and Mistake Bank. */
 export type MistakeCategory =
@@ -65,6 +119,13 @@ export interface AppSettings {
   lastSyncedAt?: number | null;
   studyPathProgress?: Record<string, { completedLessonIds: string[]; updatedAt: number }>;
   customLanguageProfiles?: LanguageProfile[];
+  dailySpeakingGoalMinutes?: 5 | 10 | 15 | 20 | 30;
+  completedSituationIds?: string[];
+  favoriteSituationIds?: string[];
+  customExams?: ExamPack[];
+  correctionIntensity?: CorrectionIntensity;
+  aiPaceStyle?: AiPaceStyle;
+  personaMood?: PersonaMood;
   updatedAt: number;
 }
 
@@ -88,6 +149,48 @@ export interface EvaluationDimensionScore {
   labelVi: string;
   score: number;
   maxScore: number;
+}
+
+/** Per-sentence pronunciation feedback returned by Multimodal Evaluator (`M4-B`). */
+export interface PronunciationSentenceResult {
+  promptText: string;
+  passed: boolean;
+  attempts?: number;
+  feedbackVi?: string;
+}
+
+/** Retell key-point coverage summary returned by Evaluator (`M4-B`). */
+export interface RetellKeyPointsCovered {
+  covered: number;
+  total: number;
+  missedPointsVi: string[];
+}
+
+/** Listening passage and key points prepared for `retell` mode (`M4-B`). */
+export interface RetellPassage {
+  titleVi?: string;
+  storyText: string;
+  keyPoints: string[];
+}
+
+/** Reflex quick-response timing metrics captured during a `reflex` session (`M4-B`). */
+export interface ReflexMetrics {
+  turnTimeLimitSec: 8 | 12 | 20;
+  totalTurns: number;
+  onTimeTurns: number;
+  avgResponseLatencyMs: number;
+}
+
+/** Sentence drill progress captured during a `pronunciation` session (`M4-B`). */
+export interface PronunciationMetrics {
+  sentences: Array<{
+    promptText: string;
+    attempts: number;
+    passed: boolean;
+    feedbackVi?: string;
+  }>;
+  passedCount: number;
+  totalSentences: number;
 }
 
 /** Structured post-session evaluation payload produced by Gemini Flash/Pro Evaluator. */
@@ -117,6 +220,8 @@ export interface EvaluationResult {
   resolvedMistakeIds: string[];
   diaryNaturalRewrite?: string;
   diaryPlusOneRewrite?: string;
+  pronunciationSentenceResults?: PronunciationSentenceResult[];
+  retellKeyPointsCovered?: RetellKeyPointsCovered;
 }
 
 /** One user-translated utterance pair recorded during `Live Interpret` (`FR-17`). */
@@ -183,6 +288,10 @@ export interface SessionRecord {
   interpretMetrics?: InterpretMetrics;
   drill432Rounds?: Drill432RoundMetric[];
   debateConfig?: DebateSessionConfig;
+  situationId?: string;
+  twistApplied?: string;
+  reflexMetrics?: ReflexMetrics;
+  pronunciationMetrics?: PronunciationMetrics;
 }
 
 /** Local-only 16kHz mono WAV clip associated with a user turn (`audioBlobs` store). */
@@ -352,6 +461,7 @@ export interface ScenarioPack {
   warmupPhrases: WarmupPhrase[];
   templates: GuidedTemplate[];
   staticHints: string[];
+  catalogMeta?: CatalogSituation;
 }
 
 /** Single question item inside an Exam Sim pack (`TOEIC`, `IELTS`, `HSKK`, `TOPIK`, `BJT`). */
@@ -411,6 +521,14 @@ export interface PackManifestExamEntry {
   path: string;
 }
 
+/** Manifest index entry for a level-indexed speaking catalog file in `public/packs/manifest.json`. */
+export interface PackManifestCatalogEntry {
+  id: string;
+  language: LanguageCode;
+  path: string;
+  count: number;
+}
+
 /** Manifest index entry for a Study Path curriculum file in `public/packs/manifest.json`. */
 export interface PackManifestStudyPathEntry {
   id: string;
@@ -430,6 +548,7 @@ export interface StudyPathLesson {
   mode: TrainingMode;
   targetBand: string;
   scenarioId?: string;
+  situationId?: string;
   examId?: string;
   estimatedMinutes: number;
 }
@@ -449,6 +568,7 @@ export interface PackManifest {
   scenarios: PackManifestScenarioEntry[];
   exams: PackManifestExamEntry[];
   studyPaths?: PackManifestStudyPathEntry[];
+  catalogs?: PackManifestCatalogEntry[];
 }
 
 /** Bilingual transcript word/phrase lookup result (`WordLookup` & `Phrasebook`). */

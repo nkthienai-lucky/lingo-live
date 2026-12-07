@@ -91,8 +91,54 @@ export function mergeStudyPathProgress(
 }
 
 /**
- * Preserves local-only sync endpoint/cursor/toggle fields and unions `studyPathProgress`
- * when applying incoming remote/backup settings over a local base.
+ * Monotonically merges `completedSituationIds` across devices via sorted set-union
+ * (capped at 5000 entries matching `AppSettingsSchema`).
+ */
+export function mergeCompletedSituationIds(
+  local?: string[],
+  incoming?: string[],
+): string[] | undefined {
+  if (!local && !incoming) {
+    return undefined;
+  }
+  const union = Array.from(new Set<string>([...(local ?? []), ...(incoming ?? [])])).sort();
+  return union.length > 5000 ? union.slice(-5000) : union;
+}
+
+/**
+ * Merges monotonic `studyPathProgress` and `completedSituationIds` into `existingSettings`
+ * when an incoming settings record is older or tied in LWW; returns `null` if unchanged.
+ */
+export function mergeMonotonicSettingsFields(
+  existingSettings: AppSettings,
+  incomingSettings: AppSettings,
+): AppSettings | null {
+  const unionProgress = mergeStudyPathProgress(
+    existingSettings.studyPathProgress,
+    incomingSettings.studyPathProgress,
+  );
+  const unionCompleted = mergeCompletedSituationIds(
+    existingSettings.completedSituationIds,
+    incomingSettings.completedSituationIds,
+  );
+  const progressChanged = !areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress);
+  const completedChanged = !areRecordsEquivalent(
+    existingSettings.completedSituationIds,
+    unionCompleted,
+  );
+  if (!progressChanged && !completedChanged) {
+    return null;
+  }
+  return {
+    ...existingSettings,
+    ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
+    ...(unionCompleted !== undefined ? { completedSituationIds: unionCompleted } : {}),
+  };
+}
+
+/**
+ * Preserves local-only sync endpoint/cursor/toggle fields and unions monotonic
+ * `studyPathProgress` + `completedSituationIds` when applying incoming remote/backup settings.
  */
 export function mergeLocalSyncFields(
   incoming: AppSettings,
@@ -103,11 +149,18 @@ export function mergeLocalSyncFields(
     localBase.studyPathProgress,
     incoming.studyPathProgress,
   );
+  const mergedCompletedSituations = mergeCompletedSituationIds(
+    localBase.completedSituationIds,
+    incoming.completedSituationIds,
+  );
   const merged: AppSettings = {
     ...incoming,
     id: 'default',
     syncEnabled: localBase.syncEnabled,
     ...(mergedStudyPath !== undefined ? { studyPathProgress: mergedStudyPath } : {}),
+    ...(mergedCompletedSituations !== undefined
+      ? { completedSituationIds: mergedCompletedSituations }
+      : {}),
   };
   if (resetCursorAndLastSynced) {
     merged.syncCursor = null;

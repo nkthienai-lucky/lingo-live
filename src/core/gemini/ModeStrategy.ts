@@ -81,6 +81,21 @@ const MODE_RULES: Record<TrainingMode, ModeRule> = {
     allowClientContent: true,
     disableAutoVadDefault: false,
   },
+  reflex: {
+    tpmLimit: DEFAULT_TPM_LIMIT,
+    allowClientContent: true,
+    disableAutoVadDefault: false,
+  },
+  pronunciation: {
+    tpmLimit: DEFAULT_TPM_LIMIT,
+    allowClientContent: true,
+    disableAutoVadDefault: true,
+  },
+  retell: {
+    tpmLimit: DEFAULT_TPM_LIMIT,
+    allowClientContent: true,
+    disableAutoVadDefault: true,
+  },
 };
 
 /** Creates a `ModeStrategy` enforcing TPM limits, clientContent gates, and VAD defaults for `mode`. */

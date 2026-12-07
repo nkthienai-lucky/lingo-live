@@ -80,6 +80,7 @@ const DATA_AUDIO_URI_RE = /data:audio\//i;
 const RIFF_WAVE_RE = /RIFF[\s\S]{0,8}WAVE/;
 const ESCAPED_RIFF_WAVE_RE = /RIFF(?:\\u00[0-9a-fA-F]{2}|[\s\S]){4,24}WAVE/;
 const BASE64_WAV_PREFIX_RE = /(?:^|[^A-Za-z0-9+/])UklGR[A-Za-z0-9+/=]{16,}/;
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const textEncoder = new TextEncoder();
 
@@ -229,6 +230,26 @@ function containsRawForbiddenContent(text: string): boolean {
   );
 }
 
+function containsForbiddenRecordKey(root: unknown): boolean {
+  const stack: unknown[] = [root];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (Array.isArray(current)) {
+      for (let i = 0; i < current.length; i += 1) {
+        stack.push(current[i]);
+      }
+    } else if (isPlainObject(current)) {
+      for (const key of Object.getOwnPropertyNames(current)) {
+        if (FORBIDDEN_RECORD_KEYS.has(key)) {
+          return true;
+        }
+        stack.push(current[key]);
+      }
+    }
+  }
+  return false;
+}
+
 function collectStrings(root: unknown): string[] {
   const strings: string[] = [];
   const stack: unknown[] = [root];
@@ -286,6 +307,9 @@ function validateRequestPayload(parsed: unknown):
     } {
   if (!isPlainObject(parsed)) {
     return { ok: false, code: 'INVALID_PAYLOAD' };
+  }
+  if (containsForbiddenRecordKey(parsed)) {
+    return { ok: false, code: 'FORBIDDEN_RECORD_KEY' };
   }
 
   let parsedCursor: ParsedCursor | null = null;
@@ -352,6 +376,10 @@ function validateRequestPayload(parsed: unknown):
       parsedInner = JSON.parse(rawItem.payloadJson);
     } catch {
       return { ok: false, code: 'INVALID_PAYLOAD_JSON' };
+    }
+
+    if (containsForbiddenRecordKey(parsedInner)) {
+      return { ok: false, code: 'FORBIDDEN_RECORD_KEY' };
     }
 
     if (rawItem.entityType !== 'encryptedKeyVault') {

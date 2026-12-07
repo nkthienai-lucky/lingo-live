@@ -442,4 +442,160 @@ describe('BackupCrypto (TC-34)', () => {
       en: 'Aoede',
     });
   });
+
+  it('preserves and deep-clones M4 settings, session metrics, evaluation fields, and catalogMeta', async () => {
+    const settings: AppSettings = {
+      ...makeBaseSettings(),
+      dailySpeakingGoalMinutes: 15,
+      completedSituationIds: ['en-a1-001'],
+      favoriteSituationIds: ['en-b1-007'],
+      correctionIntensity: 'strict',
+      aiPaceStyle: 'fast_challenging',
+      personaMood: 'skeptical',
+      customExams: [
+        {
+          id: 'custom-ielts-1',
+          examType: 'ielts_speaking',
+          language: 'en',
+          titleVi: 'AI IELTS Mock 1',
+          questions: [
+            {
+              qNum: 1,
+              partId: 'part1',
+              prepSeconds: 0,
+              speakSeconds: 30,
+              hasScratchpad: false,
+              cueCardBullets: ['Point A'],
+              promptText: 'Describe your hometown.',
+              infoCard: {
+                title: 'Schedule',
+                rows: [{ time: '09:00', label: 'Briefing' }],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const session: SessionRecord = {
+      id: 's-m4',
+      createdAt: 1000,
+      updatedAt: 2000,
+      language: 'en',
+      track: 'workplace',
+      mode: 'pronunciation',
+      targetBand: 'B1',
+      modelUsed: 'gemini-3.8-live',
+      scenarioId: 'en-b1-001',
+      situationId: 'en-b1-001',
+      twistApplied: 'Unexpected twist',
+      topicTitle: 'M4 Topic',
+      activeSpeakingSec: 75,
+      totalWordCount: 120,
+      speedMetric: 110,
+      speedUnit: 'wpm',
+      fillerCount: 0,
+      injectedMistakeIds: [],
+      turns: [],
+      reflexMetrics: {
+        turnTimeLimitSec: 12,
+        totalTurns: 5,
+        onTimeTurns: 4,
+        avgResponseLatencyMs: 2100,
+      },
+      pronunciationMetrics: {
+        sentences: [{ promptText: 'Hello world', attempts: 2, passed: true }],
+        passedCount: 1,
+        totalSentences: 1,
+      },
+      evaluation: {
+        overallBand: 'B1',
+        cefrEquivalent: 'B1',
+        dimensions: [{ key: 'fluency', labelVi: 'Trôi chảy', score: 8, maxScore: 10 }],
+        audioPronunciationNotesVi: 'Rõ âm cuối',
+        upgradeLadder: [],
+        extractedMistakes: [],
+        resolvedMistakeIds: [],
+        pronunciationSentenceResults: [
+          { promptText: 'Hello world', passed: true, feedbackVi: 'Tốt' },
+        ],
+        retellKeyPointsCovered: {
+          covered: 2,
+          total: 3,
+          missedPointsVi: ['Thiếu kết luận'],
+        },
+      },
+    };
+
+    const customScenario = {
+      id: 'en-b1-101',
+      createdAt: 1500,
+      updatedAt: 1500,
+      pack: {
+        id: 'en-b1-101',
+        language: 'en',
+        track: 'everyday' as const,
+        minBand: 'B1',
+        maxBand: 'B1',
+        titleVi: 'AI Situation 101',
+        aiPersona: 'Partner',
+        openingPrompt: 'Hi',
+        objectiveChecklist: ['Goal'],
+        warmupPhrases: [],
+        templates: [],
+        staticHints: ['Hint'],
+        catalogMeta: {
+          id: 'en-b1-101',
+          num: 101,
+          language: 'en',
+          level: 'B1' as const,
+          domain: 'daily_life' as const,
+          titleVi: 'AI Situation 101',
+          setting: 'Cafe',
+          userRole: 'Khách',
+          aiRole: 'Barista',
+          goalVi: 'Đặt đồ uống',
+          twists: ['T1', 'T2', 'T3'] as [string, string, string],
+          starterSentences: ['S1', 'S2', 'S3'] as [string, string, string],
+          recommendedModes: ['roleplay' as const],
+          isCustomAi: true,
+        },
+      },
+    };
+
+    const payload = await buildBackupPayload({
+      settings,
+      sessions: [session],
+      mistakes: [],
+      phrasebook: [],
+      customScenarios: [customScenario],
+    });
+
+    // Mutate inputs after export; payload must stay isolated
+    settings.completedSituationIds!.push('en-a1-999');
+    settings.favoriteSituationIds!.push('en-a1-998');
+    settings.customExams![0].questions[0].promptText = 'MUTATED';
+    session.reflexMetrics!.onTimeTurns = 0;
+    session.pronunciationMetrics!.sentences[0].passed = false;
+    session.evaluation!.retellKeyPointsCovered!.missedPointsVi.push('MUTATED');
+    customScenario.pack.catalogMeta.twists[0] = 'MUTATED';
+
+    expect(BackupExportPayloadSchema.parse(payload).settings.dailySpeakingGoalMinutes).toBe(15);
+    expect(payload.settings.completedSituationIds).toEqual(['en-a1-001']);
+    expect(payload.settings.favoriteSituationIds).toEqual(['en-b1-007']);
+    expect(payload.settings.correctionIntensity).toBe('strict');
+    expect(payload.settings.aiPaceStyle).toBe('fast_challenging');
+    expect(payload.settings.personaMood).toBe('skeptical');
+    expect(payload.settings.customExams?.[0].questions[0].promptText).toBe(
+      'Describe your hometown.',
+    );
+    expect(payload.sessions[0].situationId).toBe('en-b1-001');
+    expect(payload.sessions[0].twistApplied).toBe('Unexpected twist');
+    expect(payload.sessions[0].reflexMetrics?.onTimeTurns).toBe(4);
+    expect(payload.sessions[0].pronunciationMetrics?.sentences[0].passed).toBe(true);
+    expect(payload.sessions[0].evaluation?.retellKeyPointsCovered?.missedPointsVi).toEqual([
+      'Thiếu kết luận',
+    ]);
+    expect(payload.customScenarios[0].pack.catalogMeta?.twists[0]).toBe('T1');
+  });
 });
