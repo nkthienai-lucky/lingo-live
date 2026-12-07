@@ -57,6 +57,65 @@ export const CORE_STORE_NAMES = [
 
 export type CoreStoreName = (typeof CORE_STORE_NAMES)[number];
 
+export type StoredTurnAudioRecord = Omit<TurnAudioBlob, 'blob'> & {
+  blob?: Blob;
+  blobBytes?: ArrayBuffer;
+};
+
+async function blobToArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return blob.arrayBuffer();
+  }
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read Blob as ArrayBuffer'));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+function isBinaryBufferLike(val: unknown): val is ArrayBuffer | ArrayBufferView {
+  if (val == null || typeof val !== 'object') {
+    return false;
+  }
+  if (val instanceof ArrayBuffer || ArrayBuffer.isView(val)) {
+    return true;
+  }
+  const tag = Object.prototype.toString.call(val);
+  return (
+    tag === '[object ArrayBuffer]' ||
+    (typeof (val as { byteLength?: unknown }).byteLength === 'number' && !('text' in val))
+  );
+}
+
+function normalizeAudioRecordForReturn(stored: StoredTurnAudioRecord): TurnAudioBlob {
+  const mimeType = stored.mimeType || 'audio/wav';
+  const reconstructedBlob =
+    stored.blob instanceof Blob || Object.prototype.toString.call(stored.blob) === '[object Blob]'
+      ? (stored.blob as Blob)
+      : isBinaryBufferLike(stored.blobBytes)
+        ? new Blob([stored.blobBytes as BlobPart], { type: mimeType })
+        : new Blob([], { type: mimeType });
+
+  return {
+    id: stored.id,
+    sessionId: stored.sessionId,
+    turnId: stored.turnId,
+    mimeType,
+    sampleRate: stored.sampleRate,
+    sizeBytes: stored.sizeBytes,
+    durationSec: stored.durationSec,
+    blob: reconstructedBlob,
+    createdAt: stored.createdAt,
+  };
+}
+
 /** Typed `idb` schema covering all 8 IndexedDB object stores (`SPEC-API-01`, `DOC-05`). */
 export interface LingoLiveDbSchema extends DBSchema {
   apiKeys: {
@@ -82,7 +141,7 @@ export interface LingoLiveDbSchema extends DBSchema {
   };
   audioBlobs: {
     key: string;
-    value: TurnAudioBlob;
+    value: StoredTurnAudioRecord;
     indexes: {
       sessionId: string;
       createdAt: number;
@@ -538,6 +597,18 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     session: SessionRecord,
     wavBlobs: TurnAudioBlob[],
   ): Promise<{ evictedCount: number; freedBytes: number }> {
+    const encodedBlobs: StoredTurnAudioRecord[] = await Promise.all(
+      wavBlobs.map(async (record) => {
+        const { blob, ...rest } = record;
+        const blobBytes = await blobToArrayBuffer(blob);
+        return {
+          ...rest,
+          mimeType: record.mimeType || blob.type || 'audio/wav',
+          blobBytes,
+        };
+      }),
+    );
+
     const db = await this.ensureDb();
     const tx = db.transaction(['settings', 'sessions', 'audioBlobs'], 'readwrite');
     const txDone = tx.done;
@@ -545,7 +616,7 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     try {
       await tx.objectStore('sessions').put(session);
       const audioStore = tx.objectStore('audioBlobs');
-      await Promise.all(wavBlobs.map((blob) => audioStore.put(blob)));
+      await Promise.all(encodedBlobs.map((record) => audioStore.put(record)));
       const eviction = await this.runAudioFifoInTransaction(tx);
       await txDone;
       return eviction;
@@ -588,8 +659,8 @@ export class IndexedDbAdapter implements LocalDbAdapter {
 
   async getAudioBlob(blobId: string): Promise<TurnAudioBlob | null> {
     const db = await this.ensureDb();
-    const blob = await db.get('audioBlobs', blobId);
-    return blob ?? null;
+    const stored = await db.get('audioBlobs', blobId);
+    return stored ? normalizeAudioRecordForReturn(stored) : null;
   }
 
   async listMistakes(language?: LanguageCode): Promise<MistakeEntry[]> {

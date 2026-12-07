@@ -1047,4 +1047,68 @@ describe('IndexedDbAdapter', () => {
 
     adapter.close();
   });
+
+  it('persists audioBlobs as ArrayBuffer (no raw Blob in IDB for WebKit) and preserves legacy Blob reads', async () => {
+    const adapter = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await adapter.open();
+
+    const payloadBytes = new Uint8Array([82, 73, 70, 70, 36, 0, 0, 0, 87, 65, 86, 69]);
+    const original: TurnAudioBlob = {
+      id: 'b-webkit-1',
+      sessionId: 's-webkit-1',
+      turnId: 'turn-1',
+      mimeType: 'audio/wav',
+      sampleRate: 16000,
+      sizeBytes: payloadBytes.byteLength,
+      durationSec: 1.5,
+      blob: new Blob([payloadBytes], { type: 'audio/wav' }),
+      createdAt: 5000,
+    };
+
+    await adapter.saveSessionWithAudio(makeSession('s-webkit-1', 5000), [original]);
+
+    const rawDb = (
+      adapter as unknown as {
+        db: { get: (store: string, key: string) => Promise<Record<string, unknown> | undefined> };
+      }
+    ).db;
+    const storedRaw = await rawDb.get('audioBlobs', 'b-webkit-1');
+    expect(storedRaw).toBeDefined();
+    expect(storedRaw?.blob).toBeUndefined();
+    expect(Object.prototype.toString.call(storedRaw?.blobBytes)).toBe('[object ArrayBuffer]');
+    expect((storedRaw?.blobBytes as ArrayBuffer).byteLength).toBe(payloadBytes.byteLength);
+
+    const readBlobBytes = (blob: Blob) =>
+      new Promise<Uint8Array>((resolve, reject) => {
+        if (typeof blob.arrayBuffer === 'function') {
+          void blob
+            .arrayBuffer()
+            .then((ab) => resolve(new Uint8Array(ab)))
+            .catch(reject);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(blob);
+      });
+
+    const readBack = await adapter.getAudioBlob('b-webkit-1');
+    expect(readBack).not.toBeNull();
+    expect(readBack?.blob).toBeInstanceOf(Blob);
+    expect(readBack?.blob.type).toBe('audio/wav');
+    const restoredBytes = await readBlobBytes(readBack!.blob);
+    expect(Array.from(restoredBytes)).toEqual(Array.from(payloadBytes));
+
+    // Legacy record returned from IDB with raw Blob property continues to load transparently.
+    vi.spyOn(rawDb, 'get').mockResolvedValueOnce({
+      ...original,
+      id: 'b-legacy-1',
+    });
+    const legacyBack = await adapter.getAudioBlob('b-legacy-1');
+    expect(legacyBack?.blob).toBeInstanceOf(Blob);
+    expect(Array.from(await readBlobBytes(legacyBack!.blob))).toEqual(Array.from(payloadBytes));
+
+    adapter.close();
+  });
 });
