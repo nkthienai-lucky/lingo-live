@@ -13,7 +13,7 @@ import { lazy, Suspense, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
-import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/schemas';
+import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/constants';
 import type { LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
 import {

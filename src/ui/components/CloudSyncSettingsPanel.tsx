@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Cloud, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/errors/AppError';
-import { isValidSyncEndpointUrl } from '../../core/storage/schemas';
+import { isValidSyncEndpointUrl } from '../../core/storage/constants';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';

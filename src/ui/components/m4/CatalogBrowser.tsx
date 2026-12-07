@@ -17,7 +17,7 @@ import {
   mapCefrToTargetBand,
 } from '../../../core/languages/LanguageRegistry';
 import { compileCatalogSituationToScenario } from '../../../core/packs/CatalogCompiler';
-import { BUILTIN_LANGUAGE_CODES } from '../../../core/storage/schemas';
+import { BUILTIN_LANGUAGE_CODES } from '../../../core/storage/constants';
 import type { CatalogSituation, CefrLevel, SpeakingDomainId } from '../../../core/storage/types';
 import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';

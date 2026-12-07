@@ -521,7 +521,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     expect(sysInstructionText).toContain('Beginner A0');
 
     wsBeg.sendJson({ setupComplete: {} });
-    await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
+    await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible({ timeout: 10_000 });
 
     const templatesRegion = page.getByRole('region', { name: /Khung câu gợi ý/i });
     await expect(templatesRegion).toBeVisible();

@@ -19,12 +19,12 @@ import {
   LanguageRegistry,
   mapCefrToTargetBand,
 } from '../core/languages/LanguageRegistry';
-import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
+import type { PackLoader } from '../core/packs/PackLoader';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
-import { isValidSyncEndpointUrl } from '../core/storage/schemas';
+import { isValidSyncEndpointUrl } from '../core/storage/constants';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
@@ -773,6 +773,56 @@ async function loadPacksForAxis(params: {
   };
 }
 
+function createLazyPackLoader(): PackLoader {
+  let resolvedLoader: PackLoader | null = null;
+  let loaderPromise: Promise<PackLoader> | null = null;
+
+  const getLoader = (): Promise<PackLoader> => {
+    if (resolvedLoader) {
+      return Promise.resolve(resolvedLoader);
+    }
+    if (!loaderPromise) {
+      loaderPromise = import('../core/packs/PackLoader').then((mod) => {
+        resolvedLoader = mod.createPackLoader();
+        return resolvedLoader;
+      });
+    }
+    return loaderPromise;
+  };
+
+  return {
+    async loadManifest() {
+      return (await getLoader()).loadManifest();
+    },
+    async loadScenarioPackFile(path: string) {
+      return (await getLoader()).loadScenarioPackFile(path);
+    },
+    async loadExamPack(path: string) {
+      return (await getLoader()).loadExamPack(path);
+    },
+    async loadStudyPathPack(path: string) {
+      const loader = await getLoader();
+      if (!loader.loadStudyPathPack) {
+        throw createAppError('LL-CNT-701', { safeContext: { reason: 'study_path_unsupported' } });
+      }
+      return loader.loadStudyPathPack(path);
+    },
+    async loadCatalogPack(path: string) {
+      const loader = await getLoader();
+      if (!loader.loadCatalogPack) {
+        throw createAppError('LL-CNT-701', { safeContext: { reason: 'catalog_unsupported' } });
+      }
+      return loader.loadCatalogPack(path);
+    },
+    async loadImageAsBase64(path: string) {
+      return (await getLoader()).loadImageAsBase64(path);
+    },
+    clearCache() {
+      resolvedLoader?.clearCache();
+    },
+  };
+}
+
 function buildInitialDataState() {
   return {
     adapters: null as PlatformAdapters | null,
@@ -817,7 +867,7 @@ function buildInitialDataState() {
     syncLastResult: null as CloudSyncResult | null,
     lastAppError: null as LingoAppError | null,
 
-    packLoader: createPackLoader(),
+    packLoader: createLazyPackLoader(),
     restClient: new GeminiRestClient(),
     languageRegistry: new LanguageRegistry(),
   };

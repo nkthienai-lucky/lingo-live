@@ -1,24 +1,15 @@
 import { create } from 'zustand';
-import {
-  AiTurnAudioCache,
-  MAX_CACHE_BYTES,
-  SHADOWING_MAX_CACHE_BYTES,
-} from '../core/audio/AiTurnAudioCache';
-import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
-import { LiveWsClient, type LiveSetupOptions, type LiveWsLike } from '../core/gemini/LiveWsClient';
-import { createModeStrategy } from '../core/gemini/ModeStrategy';
-import { compileLiveSystemInstruction } from '../core/gemini/PromptBuilder';
+import type { LiveSetupOptions, LiveWsLike } from '../core/gemini/LiveWsClient';
 import {
   resolveModelFallbackCandidates,
   type GeminiRestClient,
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack } from '../core/languages/LanguageRegistry';
-import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
-import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
+import { BUILTIN_LANGUAGE_CODES } from '../core/storage/constants';
 import type {
   ExamPack,
   MistakeEntry,
@@ -28,24 +19,11 @@ import type {
 } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
-  advanceExamAfterReading,
-  buildInitialExamSetup,
-  clearExamTimer,
-  clearReadingWatchdog,
-  closeExamActivity,
-  completeFlexibleExamTurn as runCompleteFlexibleExamTurn,
-  enterExamSpeakPhase,
   getExamScratchpadKey,
   isExamMicLocked,
   isFlexibleExamSpeakActive,
   readExamScratchpad,
-} from './examRunner';
-import {
-  handleAttemptReconnect,
-  handleLiveWsEvent,
-  resetTransportCleanly,
-  scheduleDrainTransition,
-} from './liveEventHandler';
+} from './examHelpers';
 import {
   appendPlacementTurn,
   buildBaseSessionRecord,
@@ -125,6 +103,24 @@ let loadedShadowingRunner: typeof import('./shadowingRunner') | null = null;
 let loadedEvaluationRunner: typeof import('./evaluationRunner') | null = null;
 let loadedReflexRunner: typeof import('./runners/reflexRunner') | null = null;
 let loadedPronunciationRunner: typeof import('./runners/pronunciationRunner') | null = null;
+type SessionRuntimeBundle = typeof import('./sessionRuntimeBundle');
+
+let runtimeBundleCache: SessionRuntimeBundle | null = null;
+let runtimeBundlePromise: Promise<SessionRuntimeBundle> | null = null;
+
+async function loadSessionRuntimeBundle(): Promise<SessionRuntimeBundle> {
+  if (runtimeBundleCache) {
+    return runtimeBundleCache;
+  }
+  if (!runtimeBundlePromise) {
+    runtimeBundlePromise = import('./sessionRuntimeBundle').then((mod) => {
+      runtimeBundleCache = mod;
+      return mod;
+    });
+  }
+  return runtimeBundlePromise;
+}
+
 let loadedRetellRunner: typeof import('./runners/retellRunner') | null = null;
 
 async function loadPlacementRunner(): Promise<typeof import('./placementRunner')> {
@@ -471,25 +467,19 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
     let examPack: ExamPack | null = rawExamPack;
     let examState: ExamRuntimeState | null = null;
-    if (mode === 'exam_sim') {
-      if (!rawExamPack || rawExamPack.questions.length === 0) {
-        const err = createAppError('LL-CNT-702');
-        transitionSessionState(
-          set,
-          get,
-          nowFn,
-          'ErrorFallback',
-          { error: err },
-          { errorCode: err.code },
-        );
-        return;
-      }
-      const examSetup = buildInitialExamSetup(rawExamPack, examPartFilter);
-      examPack = examSetup.examPack;
-      examState = examSetup.examState;
+    if (mode === 'exam_sim' && (!rawExamPack || rawExamPack.questions.length === 0)) {
+      const err = createAppError('LL-CNT-702');
+      transitionSessionState(
+        set,
+        get,
+        nowFn,
+        'ErrorFallback',
+        { error: err },
+        { errorCode: err.code },
+      );
+      return;
     }
 
-    const strategy = createModeStrategy(mode);
     let debateConfig =
       mode === 'debate'
         ? (params.debateConfig ??
@@ -500,12 +490,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           })
         : null;
     const initialInterpretDirection = 'to_target' as const;
-    const modePatch = strategy.buildSetupPatch({
-      targetBcp47: profile?.bcp47,
-      interpretDirection: initialInterpretDirection,
-    });
     const micMode = appState.settings.micMode;
-    const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
     const targetMistakeIds = (params.targetMistakeIds ?? [])
       .map((id) => id.trim())
       .filter(Boolean)
@@ -560,7 +545,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         rmsEnergy: 0,
         activeSpeakingSec: 0,
         tpmTokens: 0,
-        tpmLimit,
+        tpmLimit: 8000,
         tpmWarning: false,
         isMicPaused: false,
         isPttPressed: false,
@@ -596,6 +581,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         evaluatingOrigin: null,
         evaluationNotice: null,
       });
+
+      const runtimeBundlePromiseLocal = loadSessionRuntimeBundle();
 
       try {
         await initAudioPromise;
@@ -688,9 +675,28 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         await evalRunnerPreload;
       }
 
+      const runtimeBundle = await runtimeBundlePromiseLocal;
       if (seq !== activeRuntimeSeq) {
         return;
       }
+
+      if (mode === 'exam_sim' && rawExamPack) {
+        const examSetup = runtimeBundle.buildInitialExamSetup(rawExamPack, examPartFilter);
+        examPack = examSetup.examPack;
+        examState = examSetup.examState;
+      }
+
+      const strategy = runtimeBundle.createModeStrategy(mode);
+      const modePatch = strategy.buildSetupPatch({
+        targetBcp47: profile?.bcp47,
+        interpretDirection: initialInterpretDirection,
+      });
+      const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
+      set(() => ({
+        tpmLimit,
+        ...(examState ? { examState } : {}),
+      }));
+
       if (!activeKeyResult || !activeKeyResult.rawApiKey.trim()) {
         const err = createAppError('LL-AUTH-101');
         transitionSessionState(
@@ -760,7 +766,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       }
 
       const injectedMistakes = resolveStartMistakes(appState.mistakes, language, targetMistakeIds);
-      const systemInstruction = compileLiveSystemInstruction({
+      const systemInstruction = runtimeBundle.compileLiveSystemInstruction({
         language,
         ...(profile && !BUILTIN_LANGUAGE_CODES.has(language.toLowerCase())
           ? { languageLabel: profile.nameVi }
@@ -809,7 +815,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
       const wsFactory = params.wsFactory ?? defaultWebSocketFactory;
       const restClient = params.restClient ?? appState.restClient;
-      const wsClient = new LiveWsClient(wsFactory);
+      const wsClient = new runtimeBundle.LiveWsClient(wsFactory);
       const startedAtMs = nowFn();
 
       const nextRuntime: SessionRuntime = {
@@ -829,10 +835,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         examPack,
         examPartFilter,
         injectedMistakes,
-        turnRecorder: new TurnWavRecorder(mode === 'drill_432' ? 181 : undefined),
-        activeSpeakingCalc: new ActiveSpeakingCalculator(),
-        aiCache: new AiTurnAudioCache({
-          maxBytes: mode === 'shadowing' ? SHADOWING_MAX_CACHE_BYTES : MAX_CACHE_BYTES,
+        turnRecorder: new runtimeBundle.TurnWavRecorder(mode === 'drill_432' ? 181 : undefined),
+        activeSpeakingCalc: new runtimeBundle.ActiveSpeakingCalculator(),
+        aiCache: new runtimeBundle.AiTurnAudioCache({
+          maxBytes:
+            mode === 'shadowing'
+              ? runtimeBundle.SHADOWING_MAX_CACHE_BYTES
+              : runtimeBundle.MAX_CACHE_BYTES,
         }),
         turnSeq: 0,
         activeUserTurn: null,
@@ -893,7 +902,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
       const deps = createDeps(set, get);
       nextRuntime.unsubscribers.push(
-        wsClient.onEvent((ev) => handleLiveWsEvent(deps, nextRuntime, ev)),
+        wsClient.onEvent((ev) => runtimeBundle.handleLiveWsEvent(deps, nextRuntime, ev)),
         adapters.audio.onPlaybackDrained(() => {
           if (nextRuntime.seq !== activeRuntimeSeq) {
             return;
@@ -914,7 +923,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
             return;
           }
           nextRuntime.pendingTurnComplete = false;
-          scheduleDrainTransition(deps, nextRuntime);
+          runtimeBundle.scheduleDrainTransition(deps, nextRuntime);
         }),
         adapters.audio.onInterruption((type) => {
           if (nextRuntime.seq !== activeRuntimeSeq) {
@@ -948,8 +957,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
             const cur = get();
             if (cur.sessionState === 'Ready') {
               if (cur.activeMode === 'exam_sim' && cur.examState?.phase === 'reading') {
-                clearReadingWatchdog(nextRuntime);
-                advanceExamAfterReading(deps, nextRuntime);
+                runtimeBundle.clearReadingWatchdog(nextRuntime);
+                runtimeBundle.advanceExamAfterReading(deps, nextRuntime);
               } else if (cur.activeMode === 'shadowing') {
                 nextRuntime.awaitingShadowingModelPrompt = false;
                 nextRuntime.shadowingPlaybackToken += 1;
@@ -1107,7 +1116,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     clearAllTimers(rt);
     rt.intentionalDisconnect = true;
     rt.adapters.audio.setMicGate(false);
-    closeExamActivity(rt);
+    runtimeBundleCache?.closeExamActivity(rt);
     finalizeActiveUserTurn(deps, rt);
     commitAiDraftTurn(deps, rt);
 
@@ -1304,7 +1313,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const rt = runtime;
     const lastParams = rt?.lastStartParams;
     if (rt && get().sessionState === 'Ready') {
-      handleAttemptReconnect(createDeps(set, get), rt, 'closed');
+      const bundle = runtimeBundleCache ?? (await loadSessionRuntimeBundle());
+      bundle.handleAttemptReconnect(createDeps(set, get), rt, 'closed');
       return;
     }
     await get().startSession(lastParams);
@@ -1317,7 +1327,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
     const nextDirection = rt.interpretDirection === 'to_target' ? 'to_vi' : 'to_target';
-    resetTransportCleanly(createDeps(set, get), rt, {
+    runtimeBundleCache?.resetTransportCleanly(createDeps(set, get), rt, {
       reason: 'direction_swap',
       nextDirection,
     });
@@ -1564,7 +1574,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       set(() => ({ isPttPressed: false }));
       rt.adapters.audio.setMicGate(false);
       if (isFlexibleExam) {
-        closeExamActivity(rt);
+        runtimeBundleCache?.closeExamActivity(rt);
         finalizeActiveUserTurn(deps, rt);
         transitionReadySubState(set, get, rt.nowFn, 'Listening');
         return;
@@ -1879,8 +1889,8 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (!question) {
       return;
     }
-    clearExamTimer(rt);
-    enterExamSpeakPhase(createDeps(set, get), rt, question);
+    runtimeBundleCache?.clearExamTimer(rt);
+    runtimeBundleCache?.enterExamSpeakPhase(createDeps(set, get), rt, question);
   },
 
   completeFlexibleExamTurn() {
@@ -1888,7 +1898,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (!rt) {
       return;
     }
-    runCompleteFlexibleExamTurn(createDeps(set, get), rt);
+    runtimeBundleCache?.completeFlexibleExamTurn(createDeps(set, get), rt);
   },
 
   async submitExamEarly() {

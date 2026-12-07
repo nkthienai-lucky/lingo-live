@@ -1,11 +1,5 @@
 import { createAppError } from '../errors/AppError';
-import {
-  BUILTIN_LANGUAGE_CODES,
-  CustomLanguageProfileSchema,
-  FORBIDDEN_RECORD_KEYS,
-  LanguageProfileSchema,
-  parseWithSchema,
-} from '../storage/schemas';
+import { BUILTIN_LANGUAGE_CODES, FORBIDDEN_RECORD_KEYS } from '../storage/constants';
 import type {
   CefrLevel,
   ExamPack,
@@ -23,6 +17,85 @@ import {
 } from './PhoneticsProvider';
 
 const BEGINNER_BANDS = new Set(['A0', 'A1', 'HSK 1-2', 'N5', 'TOPIK I', 'TOPIK 1']);
+const VALID_SPEED_UNITS = new Set(['wpm', 'spm', 'cpm']);
+const VALID_PHONETICS_MODES = new Set(['none', 'pinyin_lazy', 'ruby_ast', 'hangul_rr']);
+const VALID_TRACK_IDS = new Set<TrackId>(['beginner', 'everyday', 'workplace', 'exam', 'byo']);
+
+function failProfileValidation(firstPath: string): never {
+  throw createAppError('LL-CNT-702', {
+    safeContext: { firstPath },
+  });
+}
+
+function assertNonEmptyString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    failProfileValidation(field);
+  }
+  return value;
+}
+
+function validateLanguageProfile(raw: unknown, rejectBuiltin: boolean): LanguageProfile {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    failProfileValidation('root');
+  }
+  const obj = raw as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (FORBIDDEN_RECORD_KEYS.has(key)) {
+      failProfileValidation(key);
+    }
+  }
+
+  const code = assertNonEmptyString(obj.code, 'code');
+  if (code !== code.trim() || /\s/.test(code) || FORBIDDEN_RECORD_KEYS.has(code)) {
+    failProfileValidation('code');
+  }
+  if (rejectBuiltin && BUILTIN_LANGUAGE_CODES.has(code.toLowerCase())) {
+    failProfileValidation('code');
+  }
+
+  const nameVi = assertNonEmptyString(obj.nameVi, 'nameVi');
+  const bcp47 = assertNonEmptyString(obj.bcp47, 'bcp47');
+  const speedUnitRaw = obj.speedUnit;
+  if (typeof speedUnitRaw !== 'string' || !VALID_SPEED_UNITS.has(speedUnitRaw)) {
+    failProfileValidation('speedUnit');
+  }
+  const phoneticsModeRaw = obj.phoneticsMode;
+  if (typeof phoneticsModeRaw !== 'string' || !VALID_PHONETICS_MODES.has(phoneticsModeRaw)) {
+    failProfileValidation('phoneticsMode');
+  }
+  const defaultVoiceName = assertNonEmptyString(obj.defaultVoiceName, 'defaultVoiceName');
+
+  if (!Array.isArray(obj.bandOptions) || obj.bandOptions.length === 0) {
+    failProfileValidation('bandOptions');
+  }
+  const bandOptions: string[] = [];
+  for (let i = 0; i < obj.bandOptions.length; i += 1) {
+    bandOptions.push(assertNonEmptyString(obj.bandOptions[i], `bandOptions.${i}`));
+  }
+
+  if (!Array.isArray(obj.availableTracks) || obj.availableTracks.length === 0) {
+    failProfileValidation('availableTracks');
+  }
+  const availableTracks: TrackId[] = [];
+  for (let i = 0; i < obj.availableTracks.length; i += 1) {
+    const tr = obj.availableTracks[i];
+    if (typeof tr !== 'string' || !VALID_TRACK_IDS.has(tr as TrackId)) {
+      failProfileValidation(`availableTracks.${i}`);
+    }
+    availableTracks.push(tr as TrackId);
+  }
+
+  return {
+    code,
+    nameVi,
+    bcp47,
+    speedUnit: speedUnitRaw as LanguageProfile['speedUnit'],
+    phoneticsMode: phoneticsModeRaw as LanguageProfile['phoneticsMode'],
+    defaultVoiceName,
+    bandOptions,
+    availableTracks,
+  };
+}
 const WORKPLACE_DOMAINS = new Set<SpeakingDomainId>([
   'workplace_meetings',
   'job_interview',
@@ -247,21 +320,21 @@ export class LanguageRegistry {
     this.providers.set(validated.code, provider ?? resolveDefaultProvider(validated.phoneticsMode));
   }
 
-  /** Validates via Zod (`LL-CNT-702`) and registers a language profile and optional phonetics provider. */
+  /** Validates (`LL-CNT-702`) and registers a language profile and optional phonetics provider. */
   register(profile: LanguageProfile, provider?: PhoneticsProvider): void {
-    const validated = parseWithSchema(LanguageProfileSchema, profile, 'LL-CNT-702');
+    const validated = validateLanguageProfile(profile, false);
     this.registerValidated(validated, provider);
   }
 
-  /** Validates via `CustomLanguageProfileSchema` (`LL-CNT-702`), rejecting built-ins & prototype keys. */
+  /** Validates (`LL-CNT-702`), rejecting built-ins & prototype keys, then registers custom profile. */
   registerCustomProfile(profile: LanguageProfile, provider?: PhoneticsProvider): LanguageProfile {
-    const validated = parseWithSchema(CustomLanguageProfileSchema, profile, 'LL-CNT-702');
+    const validated = validateLanguageProfile(profile, true);
     this.registerValidated(validated, provider);
     return validated;
   }
 
   /**
-   * Parses and validates a custom `LanguageProfile` JSON string via `CustomLanguageProfileSchema` (`LL-CNT-702`),
+   * Parses and validates a custom `LanguageProfile` JSON string (`LL-CNT-702`),
    * then registers it in the registry (`FR-08`). Rejects reserved built-in language codes (`en`, `zh`, `ja`, `ko`).
    */
   registerCustomProfileJson(rawJson: string): LanguageProfile {
@@ -273,19 +346,7 @@ export class LanguageRegistry {
         safeContext: { reason: 'invalid_json' },
       });
     }
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw createAppError('LL-CNT-702', {
-        safeContext: { reason: 'invalid_json_object' },
-      });
-    }
-    for (const key of Object.keys(parsed)) {
-      if (FORBIDDEN_RECORD_KEYS.has(key)) {
-        throw createAppError('LL-CNT-702', {
-          safeContext: { firstPath: key },
-        });
-      }
-    }
-    const validated = parseWithSchema(CustomLanguageProfileSchema, parsed, 'LL-CNT-702');
+    const validated = validateLanguageProfile(parsed, true);
     this.registerValidated(validated);
     return validated;
   }
