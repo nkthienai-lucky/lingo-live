@@ -87,6 +87,37 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
     return new Set(ids);
   }, [settings.studyPathProgress, selectedLang]);
 
+  const sortedLessons = useMemo(() => {
+    if (!pack) {
+      return [] as StudyPathLesson[];
+    }
+    return pack.lessons.slice().sort((a, b) => a.order - b.order);
+  }, [pack]);
+
+  const nextLessonId = useMemo(
+    () => sortedLessons.find((lesson) => !completedSet.has(lesson.id))?.id ?? null,
+    [sortedLessons, completedSet],
+  );
+
+  const milestoneGroups = useMemo(() => {
+    const groups: Array<{ title: string; startOrder: number; lessons: StudyPathLesson[] }> = [];
+    for (let i = 0; i < sortedLessons.length; i += 5) {
+      const slice = sortedLessons.slice(i, i + 5);
+      if (slice.length === 0) {
+        continue;
+      }
+      const firstOrder = slice[0]!.order;
+      const lastOrder = slice[slice.length - 1]!.order;
+      const stageIndex = Math.floor(i / 5) + 1;
+      groups.push({
+        title: `Chặng ${stageIndex} · Bài ${firstOrder}–${lastOrder}`,
+        startOrder: firstOrder,
+        lessons: slice,
+      });
+    }
+    return groups;
+  }, [sortedLessons]);
+
   const completedCount = useMemo(() => {
     if (!pack) {
       return completedSet.size;
@@ -158,11 +189,11 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
     <section
       aria-label={t('components.studyPath.title')}
       data-testid="study-path-panel"
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Compass className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <Compass className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
             {pack?.titleVi ?? t('components.studyPath.title')}
           </h2>
@@ -174,7 +205,7 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
             aria-label={t('components.studyPath.languageLabel')}
             value={selectedLang}
             onChange={(e) => setSelectedLang(e.target.value)}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           >
             {BUILTIN_PATH_LANGS.map((code) => (
               <option key={code} value={code}>
@@ -197,14 +228,16 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
               total: totalCount,
             })}
           </span>
-          <span>{progressPct}%</span>
+          <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+            {progressPct}%
+          </span>
         </div>
         <div
           role="progressbar"
           aria-valuenow={progressPct}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+          className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
         >
           <div
             className="h-full rounded-full bg-[var(--state-success)] transition-all"
@@ -228,76 +261,95 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
           {t('components.studyPath.unavailable')}
         </p>
       ) : (
-        <ol className="flex flex-col gap-2.5">
-          {pack.lessons
-            .slice()
-            .sort((a, b) => a.order - b.order)
-            .map((lesson) => {
-              const isDone = completedSet.has(lesson.id);
-              return (
-                <li
-                  key={lesson.id}
-                  data-testid={`study-lesson-${lesson.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                        {t('components.studyPath.lessonOrder', { order: lesson.order })}
-                      </span>
-                      <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
-                        {formatTrainingModeLabel(lesson.mode)}
-                      </span>
-                      <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
-                        {lesson.targetBand}
-                      </span>
-                      <span className="text-[var(--text-secondary)]">
-                        {t('components.studyPath.minutes', { min: lesson.estimatedMinutes })}
-                      </span>
-                    </div>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {lesson.titleVi}
-                    </p>
-                    <p className="text-xs text-[var(--text-secondary)]">{lesson.goalVi}</p>
-                  </div>
+        <div className="flex flex-col gap-5">
+          {milestoneGroups.map((group) => (
+            <div key={group.title} className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
+                  {group.title}
+                </h3>
+              </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={isDone}
-                      onClick={() => void handleToggleCompleted(lesson.id)}
-                      className={`min-h-11 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
-                        isDone
-                          ? 'border-[var(--state-success)] bg-[var(--bg-surface)] text-[var(--state-success)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              <ol start={group.startOrder} className="flex flex-col gap-2.5">
+                {group.lessons.map((lesson) => {
+                  const isDone = completedSet.has(lesson.id);
+                  const isNext = lesson.id === nextLessonId;
+                  return (
+                    <li
+                      key={lesson.id}
+                      data-testid={`study-lesson-${lesson.id}`}
+                      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                        isNext
+                          ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                       }`}
                     >
-                      {isDone ? (
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>
-                        {isDone
-                          ? t('components.studyPath.markUndone')
-                          : t('components.studyPath.markDone')}
-                      </span>
-                    </button>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">
+                            {t('components.studyPath.lessonOrder', { order: lesson.order })}
+                          </span>
+                          {isNext && (
+                            <span className="rounded bg-[var(--accent-solid-bg)] px-2 py-0.5 font-semibold text-white">
+                              Tiếp theo
+                            </span>
+                          )}
+                          <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
+                            {formatTrainingModeLabel(lesson.mode)}
+                          </span>
+                          <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
+                            {lesson.targetBand}
+                          </span>
+                          <span className="tabular-nums text-[var(--text-secondary)]">
+                            {t('components.studyPath.minutes', { min: lesson.estimatedMinutes })}
+                          </span>
+                        </div>
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">
+                          {lesson.titleVi}
+                        </p>
+                        <p className="text-xs text-[var(--text-secondary)]">{lesson.goalVi}</p>
+                      </div>
 
-                    <button
-                      type="button"
-                      disabled={launchingId !== null}
-                      onClick={() => void handleStartLesson(lesson)}
-                      className="min-h-11 inline-flex items-center gap-1 rounded-lg bg-[var(--state-ai-speaking)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
-                    >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t('components.studyPath.startLesson')}</span>
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-        </ol>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={isDone}
+                          onClick={() => void handleToggleCompleted(lesson.id)}
+                          className={`min-h-11 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                            isDone
+                              ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                              : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {isDone ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Circle className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span>
+                            {isDone
+                              ? t('components.studyPath.markUndone')
+                              : t('components.studyPath.markDone')}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={launchingId !== null}
+                          onClick={() => void handleStartLesson(lesson)}
+                          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                        >
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t('components.studyPath.startLesson')}</span>
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   );

@@ -15,47 +15,65 @@ export default function DiaryTimerBar() {
     return null;
   }
 
+  const totalSec = Math.max(1, diaryState.totalSeconds ?? 120);
+  const progressPct = Math.max(
+    0,
+    Math.min(100, Math.round((diaryState.remainingSec / totalSec) * 100)),
+  );
+
   return (
     <section
       aria-label={t('components.diaryTimerBar.title')}
       data-testid="diary-timer-bar"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex items-center gap-2.5">
-        <BookHeart className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
-        <div className="flex flex-col">
-          <span className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('components.diaryTimerBar.title')}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <BookHeart className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
+          <div className="flex flex-col">
+            <span className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('components.diaryTimerBar.title')}
+            </span>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {diaryState.phase === 'draining'
+                ? t('components.diaryTimerBar.drainingNote')
+                : t('components.diaryTimerBar.silentNote')}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span
+            data-testid="diary-remaining-clock"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
+          >
+            <Clock className="h-4 w-4 text-[var(--state-recording)]" aria-hidden="true" />
+            {formatClock(diaryState.remainingSec)}
           </span>
-          <span className="text-xs text-[var(--text-secondary)]">
-            {diaryState.phase === 'draining'
-              ? t('components.diaryTimerBar.drainingNote')
-              : t('components.diaryTimerBar.silentNote')}
-          </span>
+
+          <button
+            type="button"
+            data-testid="diary-finish-early-btn"
+            disabled={diaryState.phase !== 'monologue'}
+            onClick={() => {
+              void finishDiaryEarly();
+            }}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+          >
+            <CheckSquare className="h-4 w-4" aria-hidden="true" />
+            <span>{t('components.diaryTimerBar.finishBtn')}</span>
+          </button>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <span
-          data-testid="diary-remaining-clock"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
-        >
-          <Clock className="h-4 w-4 text-[var(--state-recording)]" aria-hidden="true" />
-          {formatClock(diaryState.remainingSec)}
-        </span>
-
-        <button
-          type="button"
-          data-testid="diary-finish-early-btn"
-          disabled={diaryState.phase !== 'monologue'}
-          onClick={() => {
-            void finishDiaryEarly();
-          }}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
-        >
-          <CheckSquare className="h-4 w-4" aria-hidden="true" />
-          <span>{t('components.diaryTimerBar.finishBtn')}</span>
-        </button>
+      <div
+        aria-hidden="true"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+      >
+        <div
+          style={{ width: `${progressPct}%` }}
+          className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-all duration-300"
+        />
       </div>
     </section>
   );

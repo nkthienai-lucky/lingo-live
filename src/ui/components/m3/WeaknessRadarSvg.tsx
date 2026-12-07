@@ -8,14 +8,18 @@ export interface WeaknessRadarSvgProps {
   language?: string;
 }
 
-const CENTER = 130;
-const MAX_RADIUS = 72;
+const CENTER_X = 180;
+const CENTER_Y = 135;
+const MAX_RADIUS = 66;
 
-const AXIS_VECTORS: Record<WeaknessAxisId, { dx: number; dy: number; lx: number; ly: number }> = {
-  fluency: { dx: 0, dy: -1, lx: 130, ly: 22 },
-  lexical: { dx: 1, dy: 0, lx: 225, ly: 134 },
-  grammar: { dx: 0, dy: 1, lx: 130, ly: 226 },
-  pronunciation: { dx: -1, dy: 0, lx: 35, ly: 134 },
+const AXIS_VECTORS: Record<
+  WeaknessAxisId,
+  { dx: number; dy: number; lx: number; ly: number; anchor: 'middle' | 'start' | 'end' }
+> = {
+  fluency: { dx: 0, dy: -1, lx: 180, ly: 30, anchor: 'middle' },
+  lexical: { dx: 1, dy: 0, lx: 256, ly: 130, anchor: 'start' },
+  grammar: { dx: 0, dy: 1, lx: 180, ly: 224, anchor: 'middle' },
+  pronunciation: { dx: -1, dy: 0, lx: 104, ly: 130, anchor: 'end' },
 };
 
 function getAxisLabel(axis: WeaknessAxisId): string {
@@ -59,46 +63,73 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
       .map((axis) => {
         const vec = AXIS_VECTORS[axis];
         const ratio = Math.max(0.08, axisScoreMap[axis] / 100);
-        const x = (CENTER + vec.dx * MAX_RADIUS * ratio).toFixed(1);
-        const y = (CENTER + vec.dy * MAX_RADIUS * ratio).toFixed(1);
+        const x = (CENTER_X + vec.dx * MAX_RADIUS * ratio).toFixed(1);
+        const y = (CENTER_Y + vec.dy * MAX_RADIUS * ratio).toFixed(1);
         return `${x},${y}`;
       })
       .join(' ');
   }, [axisScoreMap]);
 
+  const emptyProgressPct =
+    summary.minRequired > 0
+      ? Math.min(100, Math.round((summary.sessionCount / summary.minRequired) * 100))
+      : 0;
+
   return (
     <section
       aria-label={t('components.weaknessRadar.title')}
       data-testid="weakness-radar-panel"
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Radar className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <Radar className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
             {t('components.weaknessRadar.title')}
           </h2>
         </div>
 
         {summary.eligible && (
-          <span className="rounded-md bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+          <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
             {t('components.weaknessRadar.sessionCountBadge', { count: summary.sessionCount })}
           </span>
         )}
       </div>
 
       {!summary.eligible ? (
-        <p
+        <div
           data-testid="weakness-radar-empty"
-          className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]"
+          className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center"
         >
-          {t('components.weaknessRadar.notEnoughSessions', {
-            count: summary.sessionCount,
-            min: summary.minRequired,
-          })}
-        </p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('components.weaknessRadar.notEnoughSessions', {
+              count: summary.sessionCount,
+              min: summary.minRequired,
+            })}
+          </p>
+          <div className="flex w-full max-w-xs flex-col gap-1.5">
+            <div className="flex justify-between text-xs font-medium text-[var(--text-secondary)]">
+              <span>Tiến độ mở khóa Radar</span>
+              <span className="tabular-nums">
+                {summary.sessionCount}/{summary.minRequired}
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuenow={emptyProgressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+            >
+              <div
+                className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-all"
+                style={{ width: `${emptyProgressPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 md:items-center">
+        <div className="grid gap-6 md:grid-cols-2 md:items-center">
           <div className="flex flex-col items-center">
             <svg
               role="img"
@@ -109,12 +140,12 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
                 grammar: axisScoreMap.grammar,
                 pronunciation: axisScoreMap.pronunciation,
               })}
-              viewBox="0 0 260 250"
-              className="h-56 w-full max-w-[260px]"
+              viewBox="0 0 360 270"
+              className="h-60 w-full max-w-[360px]"
             >
               {[0.33, 0.66, 1].map((scale) => {
                 const r = MAX_RADIUS * scale;
-                const pts = `${CENTER},${CENTER - r} ${CENTER + r},${CENTER} ${CENTER},${CENTER + r} ${CENTER - r},${CENTER}`;
+                const pts = `${CENTER_X},${CENTER_Y - r} ${CENTER_X + r},${CENTER_Y} ${CENTER_X},${CENTER_Y + r} ${CENTER_X - r},${CENTER_Y}`;
                 return (
                   <polygon
                     key={scale}
@@ -127,18 +158,18 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
               })}
 
               <line
-                x1={CENTER}
-                y1={CENTER - MAX_RADIUS}
-                x2={CENTER}
-                y2={CENTER + MAX_RADIUS}
+                x1={CENTER_X}
+                y1={CENTER_Y - MAX_RADIUS}
+                x2={CENTER_X}
+                y2={CENTER_Y + MAX_RADIUS}
                 stroke="var(--border-subtle)"
                 strokeWidth={1}
               />
               <line
-                x1={CENTER - MAX_RADIUS}
-                y1={CENTER}
-                x2={CENTER + MAX_RADIUS}
-                y2={CENTER}
+                x1={CENTER_X - MAX_RADIUS}
+                y1={CENTER_Y}
+                x2={CENTER_X + MAX_RADIUS}
+                y2={CENTER_Y}
                 stroke="var(--border-subtle)"
                 strokeWidth={1}
               />
@@ -154,47 +185,31 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
               {(['fluency', 'lexical', 'grammar', 'pronunciation'] as const).map((axis) => {
                 const vec = AXIS_VECTORS[axis];
                 const ratio = Math.max(0.08, axisScoreMap[axis] / 100);
-                const cx = CENTER + vec.dx * MAX_RADIUS * ratio;
-                const cy = CENTER + vec.dy * MAX_RADIUS * ratio;
+                const cx = CENTER_X + vec.dx * MAX_RADIUS * ratio;
+                const cy = CENTER_Y + vec.dy * MAX_RADIUS * ratio;
                 return <circle key={axis} cx={cx} cy={cy} r={4} fill="var(--state-ai-speaking)" />;
               })}
 
-              <text
-                x={AXIS_VECTORS.fluency.lx}
-                y={AXIS_VECTORS.fluency.ly}
-                textAnchor="middle"
-                fontSize="11"
-                fill="var(--text-primary)"
-              >
-                {getAxisLabel('fluency')} ({axisScoreMap.fluency}%)
-              </text>
-              <text
-                x={AXIS_VECTORS.lexical.lx}
-                y={AXIS_VECTORS.lexical.ly}
-                textAnchor="middle"
-                fontSize="11"
-                fill="var(--text-primary)"
-              >
-                {getAxisLabel('lexical')} ({axisScoreMap.lexical}%)
-              </text>
-              <text
-                x={AXIS_VECTORS.grammar.lx}
-                y={AXIS_VECTORS.grammar.ly}
-                textAnchor="middle"
-                fontSize="11"
-                fill="var(--text-primary)"
-              >
-                {getAxisLabel('grammar')} ({axisScoreMap.grammar}%)
-              </text>
-              <text
-                x={AXIS_VECTORS.pronunciation.lx}
-                y={AXIS_VECTORS.pronunciation.ly}
-                textAnchor="middle"
-                fontSize="11"
-                fill="var(--text-primary)"
-              >
-                {getAxisLabel('pronunciation')} ({axisScoreMap.pronunciation}%)
-              </text>
+              {(['fluency', 'lexical', 'grammar', 'pronunciation'] as const).map((axis) => {
+                const vec = AXIS_VECTORS[axis];
+                return (
+                  <text
+                    key={axis}
+                    x={vec.lx}
+                    y={vec.ly}
+                    textAnchor={vec.anchor}
+                    fontSize="11"
+                    fill="var(--text-primary)"
+                  >
+                    <tspan x={vec.lx} fontWeight="600">
+                      {getAxisLabel(axis)}
+                    </tspan>
+                    <tspan x={vec.lx} dy="14" fontSize="10" fill="var(--accent-text)">
+                      {axisScoreMap[axis]}%
+                    </tspan>
+                  </text>
+                );
+              })}
             </svg>
           </div>
 
@@ -205,8 +220,8 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
             >
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-left text-[var(--text-secondary)]">
-                  <th className="py-1.5 font-medium">{t('components.weaknessRadar.axisColumn')}</th>
-                  <th className="py-1.5 text-right font-medium">
+                  <th className="py-2 font-medium">{t('components.weaknessRadar.axisColumn')}</th>
+                  <th className="py-2 text-right font-medium">
                     {t('components.weaknessRadar.scoreColumn')}
                   </th>
                 </tr>
@@ -217,10 +232,10 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
                     key={item.axis}
                     className="border-b border-[var(--border-subtle)] last:border-b-0"
                   >
-                    <td className="py-2 font-medium text-[var(--text-primary)]">
+                    <td className="py-2.5 font-medium text-[var(--text-primary)]">
                       {getAxisLabel(item.axis)}
                     </td>
-                    <td className="py-2 text-right font-semibold text-[var(--state-ai-speaking)]">
+                    <td className="py-2.5 text-right tabular-nums font-semibold text-[var(--accent-text)]">
                       {item.scorePercent}%
                     </td>
                   </tr>
@@ -230,7 +245,7 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
 
             <div className="flex flex-wrap gap-2 text-xs">
               {summary.strongestAxis && (
-                <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--state-success)]">
+                <span className="rounded-lg bg-[var(--tint-success-bg)] px-2.5 py-1 font-medium text-[var(--state-success)]">
                   {t('components.weaknessRadar.strongestLabel', {
                     axis: getAxisLabel(summary.strongestAxis),
                     score: axisScoreMap[summary.strongestAxis],
@@ -238,7 +253,7 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
                 </span>
               )}
               {summary.weakestAxis && (
-                <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--state-waiting)]">
+                <span className="rounded-lg bg-[var(--tint-wait-bg)] px-2.5 py-1 font-medium text-[var(--state-waiting)]">
                   {t('components.weaknessRadar.weakestLabel', {
                     axis: getAxisLabel(summary.weakestAxis),
                     score: axisScoreMap[summary.weakestAxis],

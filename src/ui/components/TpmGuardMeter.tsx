@@ -24,8 +24,8 @@ export function TpmGuardMeter() {
       : 'bg-[var(--state-success)]';
 
   return (
-    <div className="flex min-w-[160px] flex-col gap-1" title={t('components.tpmGuardMeter.title')}>
-      <div className="flex items-center justify-between gap-2 text-xs">
+    <div className="flex min-w-[144px] flex-col gap-1" title={t('components.tpmGuardMeter.title')}>
+      <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
         <span className="text-[var(--text-secondary)]">{t('components.tpmGuardMeter.title')}</span>
         <span
           className={`tabular-nums font-semibold ${
@@ -49,7 +49,7 @@ export function TpmGuardMeter() {
         aria-valuenow={tpmTokens}
         aria-valuemin={0}
         aria-valuemax={tpmLimit}
-        className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
       >
         <div
           style={{ width: `${pct}%` }}

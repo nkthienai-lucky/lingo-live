@@ -1,4 +1,14 @@
-import { AlertCircle, BookOpen, Home, KeyRound, Sparkles, X } from 'lucide-react';
+import {
+  AlertCircle,
+  BookOpen,
+  Home,
+  KeyRound,
+  Monitor,
+  Moon,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createAppError, LingoAppError } from './core/errors/AppError';
 import { createPlatformAdapters } from './adapters';
@@ -46,7 +56,8 @@ function isStageSessionState(
 /**
  * Root LingoLive application shell (`SPEC-P1-M1`, `DOC-03` §1).
  * Owns adapter composition (`createPlatformAdapters()` or `__LINGO_TEST_ADAPTERS__`),
- * theme syncing, global Key Vault trigger, `BR-31` PWA banner, ErrorBoundary, and lazy screens.
+ * theme syncing + meta theme-color sync, compact studio nav, global Key Vault trigger,
+ * `BR-31` PWA banner, ErrorBoundary, and lazy screens.
  */
 export function App() {
   const bootstrapped = useAppStore((s) => s.bootstrapped);
@@ -57,6 +68,7 @@ export function App() {
   const lastAppError = useAppStore((s) => s.lastAppError);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const setTheme = useAppStore((s) => s.setTheme);
   const clearLastError = useAppStore((s) => s.clearLastError);
 
   const sessionState = useSessionStore((s) => s.sessionState);
@@ -120,6 +132,16 @@ export function App() {
     } else {
       delete document.documentElement.dataset.theme;
     }
+
+    const prefersLight =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: light)').matches;
+    const resolvedIsLight = theme === 'light' || (theme === 'system' && prefersLight);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', resolvedIsLight ? '#f5f7fb' : '#090d16');
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -135,13 +157,13 @@ export function App() {
   }, [sessionState, evaluatingOrigin, setActiveScreen]);
 
   useEffect(() => {
+    if (isKeyVaultOpen) {
+      return;
+    }
     if (prevScreenRef.current === activeScreen) {
       return;
     }
     prevScreenRef.current = activeScreen;
-    if (isKeyVaultOpen) {
-      return;
-    }
 
     const container = screenShellRef.current;
     if (!container) {
@@ -189,58 +211,66 @@ export function App() {
     setActiveScreen(screen);
   };
 
+  const cycleTheme = () => {
+    const nextTheme = theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system';
+    setTheme(nextTheme);
+  };
+
+  const themeAriaLabel =
+    theme === 'dark'
+      ? 'Đang dùng giao diện Tối — bấm để chuyển Sáng'
+      : theme === 'light'
+        ? 'Đang dùng giao diện Sáng — bấm để theo Hệ thống'
+        : 'Đang dùng giao diện Hệ thống — bấm để chuyển Tối';
+
+  const isCompactStageHeader = activeScreen === 'stage' && isBusyLiveSession;
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <div inert={isKeyVaultOpen ? true : undefined} aria-hidden={isKeyVaultOpen || undefined}>
-        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isBusyLiveSession}
-                onClick={() => navigateTopNav('home')}
-                className="min-h-11 inline-flex items-center gap-2 rounded-xl px-2 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Sparkles className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
-                <span>{t('app.name')}</span>
-              </button>
-            </div>
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
+          <div
+            className={`mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 sm:px-4 ${
+              isCompactStageHeader ? 'py-1.5' : 'py-2.5'
+            }`}
+          >
+            <button
+              type="button"
+              disabled={isBusyLiveSession}
+              onClick={() => navigateTopNav('home')}
+              className="min-h-11 inline-flex items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-60 md:order-1"
+            >
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="tracking-tight">{t('app.name')}</span>
+            </button>
 
-            <nav aria-label={t('app.name')} className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 md:order-3">
               <button
                 type="button"
-                disabled={isBusyLiveSession}
-                aria-current={activeScreen === 'home' ? 'page' : undefined}
-                onClick={() => navigateTopNav('home')}
-                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeScreen === 'home'
-                    ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
-                }`}
+                aria-label={themeAriaLabel}
+                title={themeAriaLabel}
+                onClick={cycleTheme}
+                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
               >
-                <Home className="h-4 w-4" aria-hidden="true" />
-                <span>{t('nav.home')}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isBusyLiveSession}
-                aria-current={activeScreen === 'library' ? 'page' : undefined}
-                onClick={() => navigateTopNav('library')}
-                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeScreen === 'library'
-                    ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
-                }`}
-              >
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
-                <span>{t('nav.libraryAndSettings')}</span>
+                {theme === 'dark' ? (
+                  <Moon className="h-4 w-4" aria-hidden="true" />
+                ) : theme === 'light' ? (
+                  <Sun className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Monitor className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsKeyVaultOpen(true)}
-                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                  activeKey
+                    ? 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+                    : 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)] text-[var(--state-waiting)] hover:opacity-95'
+                }`}
               >
                 <KeyRound
                   className={`h-4 w-4 ${
@@ -248,12 +278,51 @@ export function App() {
                   }`}
                   aria-hidden="true"
                 />
-                <span>{t('nav.keyVault')}</span>
+                <span className="whitespace-nowrap">{t('nav.keyVault')}</span>
                 {activeKey && (
-                  <span className="hidden rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs text-[var(--state-success)] sm:inline">
+                  <span className="hidden rounded-md bg-[var(--tint-success-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--state-success)] sm:inline">
                     {activeKey.label}
                   </span>
                 )}
+              </button>
+            </div>
+
+            <nav
+              aria-label={t('app.name')}
+              className={`${
+                isCompactStageHeader
+                  ? 'hidden md:inline-flex'
+                  : 'grid w-full grid-cols-2 md:inline-flex md:w-auto'
+              } items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-1 md:order-2 md:ml-auto`}
+            >
+              <button
+                type="button"
+                disabled={isBusyLiveSession}
+                aria-current={activeScreen === 'home' ? 'page' : undefined}
+                onClick={() => navigateTopNav('home')}
+                className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9 md:text-sm md:font-medium ${
+                  activeScreen === 'home'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Home className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
+                <span className="truncate">{t('nav.home')}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusyLiveSession}
+                aria-current={activeScreen === 'library' ? 'page' : undefined}
+                onClick={() => navigateTopNav('library')}
+                className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9 md:text-sm md:font-medium ${
+                  activeScreen === 'library'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
+                <span className="truncate">{t('nav.libraryAndSettings')}</span>
               </button>
             </nav>
           </div>
@@ -265,7 +334,7 @@ export function App() {
           {lastAppError && (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm text-[var(--state-recording)]"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-4 py-2.5 text-sm text-[var(--state-recording)]"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -275,7 +344,7 @@ export function App() {
                 type="button"
                 aria-label={t('nav.closeError')}
                 onClick={() => clearLastError()}
-                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

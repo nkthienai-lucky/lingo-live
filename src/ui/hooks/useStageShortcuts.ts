@@ -197,6 +197,9 @@ export function useStageShortcuts({
 
       if (lowerKey === 'r') {
         const state = useSessionStore.getState();
+        if (state.sessionState !== 'Ready') {
+          return;
+        }
         if (state.activeMode === 'pronunciation') {
           event.preventDefault();
           state.playPronunciationModel(undefined, 0.85);

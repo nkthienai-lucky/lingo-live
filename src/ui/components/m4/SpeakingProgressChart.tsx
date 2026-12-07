@@ -1,4 +1,4 @@
-import { TrendingUp } from 'lucide-react';
+import { Clock, Flame, Gauge, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   computeDailyMinutesHistory,
@@ -8,15 +8,16 @@ import { useAppStore } from '../../../state/appStore';
 
 const DAILY_SVG_W = 420;
 const DAILY_SVG_H = 140;
-const PAD_L = 32;
+const PAD_L = 40;
 const PAD_R = 12;
 const PAD_T = 14;
 const PAD_B = 24;
 
 /**
  * Pure-SVG lazy progress chart (`<= 300` lines, zero external chart libs) mounted inside `LibraryScreen`:
- * 1) 14-day Active Speaking Minutes bar chart vs dashed `dailySpeakingGoalMinutes` line.
- * 2) 20-session Speaking Fluency & Quality trend (speed sparkline + table).
+ * 1) 3-KPI strip (14-day total minutes, goal days achieved, latest speaking pace)
+ * 2) 14-day Active Speaking Minutes bar chart vs dashed `dailySpeakingGoalMinutes` line
+ * 3) 20-session Speaking Fluency & Quality trend (speed sparkline + scrollable table)
  */
 export function SpeakingProgressChart() {
   const sessions = useAppStore((s) => s.sessions);
@@ -35,6 +36,16 @@ export function SpeakingProgressChart() {
     [sessions],
   );
 
+  const kpiStats = useMemo(() => {
+    const totalMinutes14d = dailyHistory.reduce((acc, day) => acc + day.activeMinutes, 0);
+    const goalDaysMet = dailyHistory.filter((day) => day.activeMinutes >= goalMinutes).length;
+    return {
+      totalMinutes14d: Math.round(totalMinutes14d * 10) / 10,
+      goalDaysMet,
+      sessionCount20: recentSessions.length,
+    };
+  }, [dailyHistory, goalMinutes, recentSessions]);
+
   const maxMinutes = useMemo(() => {
     const peak = Math.max(goalMinutes, ...dailyHistory.map((d) => d.activeMinutes), 5);
     return Math.ceil(peak / 5) * 5;
@@ -45,6 +56,7 @@ export function SpeakingProgressChart() {
   const barStep = plotW / dailyHistory.length;
   const barW = Math.max(8, barStep * 0.62);
   const goalY = PAD_T + plotH * (1 - Math.min(1, goalMinutes / maxMinutes));
+  const hideMaxLabel = Math.abs(goalY - (PAD_T + 4)) < 14;
 
   const speedPoints = useMemo(() => {
     const valid = recentSessions
@@ -62,31 +74,72 @@ export function SpeakingProgressChart() {
     const maxSpeed = Math.max(...valid.map((v) => v.speed), minSpeed + 1);
     const total = Math.max(1, recentSessions.length - 1);
     const points = valid.map((pt) => {
-      const x = PAD_L + (pt.idx / total) * (DAILY_SVG_W - PAD_L - PAD_R);
-      const norm = (pt.speed - minSpeed) / (maxSpeed - minSpeed);
+      const x =
+        valid.length === 1
+          ? PAD_L + plotW / 2
+          : PAD_L + (pt.idx / total) * (DAILY_SVG_W - PAD_L - PAD_R);
+      const norm = valid.length === 1 ? 0.5 : (pt.speed - minSpeed) / (maxSpeed - minSpeed);
       const y = 76 - norm * 54;
       return { x, y, speed: pt.speed };
     });
     const polyline = points.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
     return { polyline, points, minSpeed, maxSpeed };
-  }, [recentSessions]);
+  }, [plotW, recentSessions]);
 
   return (
     <section
       aria-label="Biểu đồ tiến độ luyện nói"
       data-testid="speaking-progress-chart"
-      className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <TrendingUp className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
             Xu hướng Luyện nói (14 ngày &amp; 20 phiên)
           </h2>
         </div>
-        <span className="rounded-md bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+        <span className="rounded-lg bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-waiting)]">
           Mục tiêu: {goalMinutes} phút/ngày
         </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]">
+            <Clock className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs text-[var(--text-secondary)]">Tổng nói 14 ngày</span>
+            <span className="tabular-nums text-base font-bold text-[var(--text-primary)]">
+              {kpiStats.totalMinutes14d} phút
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] text-[var(--state-success)]">
+            <Flame className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs text-[var(--text-secondary)]">Ngày đạt mục tiêu</span>
+            <span className="tabular-nums text-base font-bold text-[var(--text-primary)]">
+              {kpiStats.goalDaysMet} / 14 ngày
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
+            <Gauge className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs text-[var(--text-secondary)]">Phiên đã ghi nhận</span>
+            <span className="tabular-nums text-base font-bold text-[var(--text-primary)]">
+              {kpiStats.sessionCount20} phiên
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -117,12 +170,14 @@ export function SpeakingProgressChart() {
             strokeWidth={1.5}
             strokeDasharray="4 3"
           />
-          <text x={4} y={goalY + 3} fontSize="9" fill="var(--state-waiting)">
+          <text x={4} y={goalY + 3} fontSize="10" fill="var(--state-waiting)">
             {goalMinutes}p
           </text>
-          <text x={4} y={PAD_T + 4} fontSize="9" fill="var(--text-secondary)">
-            {maxMinutes}p
-          </text>
+          {!hideMaxLabel && (
+            <text x={4} y={PAD_T + 4} fontSize="10" fill="var(--text-secondary)">
+              {maxMinutes}p
+            </text>
+          )}
 
           {dailyHistory.map((day, idx) => {
             const barH = (day.activeMinutes / maxMinutes) * plotH;
@@ -146,7 +201,7 @@ export function SpeakingProgressChart() {
                     x={x + barW / 2}
                     y={DAILY_SVG_H - 6}
                     textAnchor="middle"
-                    fontSize="9"
+                    fontSize="10"
                     fill="var(--text-secondary)"
                   >
                     {day.dateKey.slice(5)}
@@ -195,18 +250,18 @@ export function SpeakingProgressChart() {
                     fill="var(--state-ai-speaking)"
                   />
                 ))}
-                <text x={4} y={22} fontSize="9" fill="var(--text-secondary)">
+                <text x={4} y={22} fontSize="10" fill="var(--text-secondary)">
                   {speedPoints.maxSpeed}
                 </text>
-                <text x={4} y={80} fontSize="9" fill="var(--text-secondary)">
+                <text x={4} y={80} fontSize="10" fill="var(--text-secondary)">
                   {speedPoints.minSpeed}
                 </text>
               </svg>
             )}
 
-            <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
+            <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-xl border border-[var(--border-subtle)]">
               <table data-testid="speaking-fluency-table" className="w-full text-left text-xs">
-                <thead className="bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+                <thead className="sticky top-0 bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
                   <tr>
                     <th className="px-3 py-2 font-medium">Buổi nói</th>
                     <th className="px-3 py-2 font-medium">Tốc độ</th>

@@ -69,80 +69,140 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
   const canSkipPrep = examState.phase === 'info' || examState.phase === 'prep';
   const imageSrc = currentQuestion.imageAssetPath ?? examState.activeImagePath;
 
+  const phaseTotalSec =
+    examState.phase === 'info'
+      ? (currentQuestion.infoReadingSeconds ?? 45)
+      : examState.phase === 'prep'
+        ? (currentQuestion.sharedPrepSeconds ?? currentQuestion.prepSeconds)
+        : examState.phase === 'speak'
+          ? currentQuestion.speakSeconds
+          : 0;
+  const countdownPct =
+    phaseTotalSec > 0
+      ? Math.max(0, Math.min(100, Math.round((examState.remainingSec / phaseTotalSec) * 100)))
+      : examState.phase === 'reading'
+        ? 100
+        : 0;
+  const activeStepIdx = examState.phase === 'reading' ? 0 : examState.phase === 'speak' ? 2 : 1;
+  const phaseSteps = ['1. Đọc đề', '2. Chuẩn bị', '3. Trả lời'] as const;
+
   return (
     <section
       aria-label={examState.titleVi}
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-        <div className="flex flex-col gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              {examState.titleVi}
-            </h2>
-            <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-semibold text-[var(--state-ai-speaking)]">
-              {t('exam.milestones.partProgress', {
-                current: examState.questionIndex + 1,
-                total: examState.questions.length,
-              })}{' '}
-              · Q{currentQuestion.qNum}
-            </span>
+      <div className="flex flex-col gap-2.5 border-b border-[var(--border-subtle)] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                {examState.titleVi}
+              </h2>
+              <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-text)]">
+                {t('exam.milestones.partProgress', {
+                  current: examState.questionIndex + 1,
+                  total: examState.questions.length,
+                })}{' '}
+                · Q{currentQuestion.qNum}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span
+                aria-label={milestonePhaseText}
+                className={`font-medium ${
+                  examState.phase === 'speak'
+                    ? 'text-[var(--state-recording)]'
+                    : 'text-[var(--state-waiting)]'
+                }`}
+              >
+                {phaseLabel}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                {isFlexiblePtt
+                  ? t('components.examControlHeader.flexiblePttBadge')
+                  : t('components.examControlHeader.vadLocked')}
+              </span>
+              {isStaticAudio && (
+                <span
+                  data-testid="exam-static-audio-badge"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 font-medium text-[var(--state-waiting)]"
+                >
+                  <Volume2 className="h-3 w-3" aria-hidden="true" />
+                  <span>
+                    {examState.phase === 'reading'
+                      ? t('components.examControlHeader.staticAudioPlaying')
+                      : t('components.examControlHeader.staticAudioBadge')}
+                  </span>
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span
-              aria-label={milestonePhaseText}
-              className={`font-medium ${
-                examState.phase === 'speak'
-                  ? 'text-[var(--state-recording)]'
-                  : 'text-[var(--state-waiting)]'
-              }`}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ol
+              aria-label="Tiến trình câu thi"
+              className="hidden items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-1 text-[11px] font-semibold sm:inline-flex"
             >
-              {phaseLabel}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-              <Lock className="h-3 w-3" aria-hidden="true" />
-              {isFlexiblePtt
-                ? t('components.examControlHeader.flexiblePttBadge')
-                : t('components.examControlHeader.vadLocked')}
-            </span>
-            {isStaticAudio && (
+              {phaseSteps.map((stepLabel, idx) => {
+                const isCurrent = idx === activeStepIdx;
+                const isDone = idx < activeStepIdx;
+                return (
+                  <li
+                    key={stepLabel}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    className={`rounded-lg px-2 py-0.5 ${
+                      isCurrent
+                        ? examState.phase === 'speak'
+                          ? 'bg-[var(--state-recording-btn)] text-white'
+                          : 'bg-[var(--accent-solid-bg)] text-white'
+                        : isDone
+                          ? 'text-[var(--state-success)]'
+                          : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {stepLabel}
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5">
+              <Clock className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+              <span className="sr-only">{t('components.examControlHeader.timerLabel')}</span>
               <span
-                data-testid="exam-static-audio-badge"
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 font-medium text-[var(--state-waiting)]"
+                data-testid="exam-countdown-timer"
+                aria-live="off"
+                className="tabular-nums text-base font-bold text-[var(--text-primary)]"
               >
-                <Volume2 className="h-3 w-3" aria-hidden="true" />
-                <span>
-                  {examState.phase === 'reading'
-                    ? t('components.examControlHeader.staticAudioPlaying')
-                    : t('components.examControlHeader.staticAudioBadge')}
-                </span>
+                {formatClock(examState.remainingSec)}
               </span>
-            )}
+            </div>
+
+            <div
+              data-testid="exam-milestone-announcer"
+              aria-live="assertive"
+              aria-atomic="true"
+              className="sr-only"
+            >
+              {examState.announcementText}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5">
-            <Clock className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-            <span className="sr-only">{t('components.examControlHeader.timerLabel')}</span>
-            <span
-              data-testid="exam-countdown-timer"
-              aria-live="off"
-              className="tabular-nums text-base font-bold text-[var(--text-primary)]"
-            >
-              {formatClock(examState.remainingSec)}
-            </span>
-          </div>
-
+        <div
+          aria-hidden="true"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+        >
           <div
-            data-testid="exam-milestone-announcer"
-            aria-live="assertive"
-            aria-atomic="true"
-            className="sr-only"
-          >
-            {examState.announcementText}
-          </div>
+            style={{ width: `${countdownPct}%` }}
+            className={`h-full rounded-full transition-all duration-300 ${
+              examState.phase === 'speak'
+                ? 'bg-[var(--state-recording)]'
+                : 'bg-[var(--state-waiting)]'
+            }`}
+          />
         </div>
       </div>
 
@@ -161,7 +221,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
           <div>
             <h3 lang={activeLanguage} className="text-sm font-semibold text-[var(--text-primary)]">
               {isRubyAst ? (
-                <RubyText text={currentQuestion.infoCard.title} />
+                <RubyText text={currentQuestion.infoCard.title} lang={activeLanguage} />
               ) : (
                 currentQuestion.infoCard.title
               )}
@@ -169,7 +229,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
             {currentQuestion.infoCard.subtitle && (
               <p lang={activeLanguage} className="text-xs text-[var(--text-secondary)]">
                 {isRubyAst ? (
-                  <RubyText text={currentQuestion.infoCard.subtitle} />
+                  <RubyText text={currentQuestion.infoCard.subtitle} lang={activeLanguage} />
                 ) : (
                   currentQuestion.infoCard.subtitle
                 )}
@@ -196,19 +256,35 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                 {currentQuestion.infoCard.rows.map((row, idx) => (
                   <tr
                     key={`${currentQuestion.qNum}-row-${idx}`}
-                    className="border-b border-[var(--border-subtle)]/50 last:border-b-0"
+                    className="border-b border-[var(--border-subtle)] last:border-b-0"
                   >
                     <td className="tabular-nums py-1.5 pe-3 text-[var(--text-secondary)]">
-                      {row.time ? isRubyAst ? <RubyText text={row.time} /> : row.time : '—'}
+                      {row.time ? (
+                        isRubyAst ? (
+                          <RubyText text={row.time} lang={activeLanguage} />
+                        ) : (
+                          row.time
+                        )
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td
                       lang={activeLanguage}
                       className="py-1.5 pe-3 font-medium text-[var(--text-primary)]"
                     >
-                      {isRubyAst ? <RubyText text={row.label} /> : row.label}
+                      {isRubyAst ? <RubyText text={row.label} lang={activeLanguage} /> : row.label}
                     </td>
                     <td lang={activeLanguage} className="py-1.5 text-[var(--text-secondary)]">
-                      {row.note ? isRubyAst ? <RubyText text={row.note} /> : row.note : '—'}
+                      {row.note ? (
+                        isRubyAst ? (
+                          <RubyText text={row.note} lang={activeLanguage} />
+                        ) : (
+                          row.note
+                        )
+                      ) : (
+                        '—'
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -220,19 +296,25 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
 
       <div
         lang={activeLanguage}
-        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-sm text-[var(--text-primary)]"
+        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3 text-sm text-[var(--text-primary)]"
       >
         <p>
-          {isRubyAst ? <RubyText text={currentQuestion.promptText} /> : currentQuestion.promptText}
+          {isRubyAst ? (
+            <RubyText text={currentQuestion.promptText} lang={activeLanguage} />
+          ) : (
+            currentQuestion.promptText
+          )}
         </p>
         {currentQuestion.cueCardBullets && currentQuestion.cueCardBullets.length > 0 && (
-          <div className="mt-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-            <p className="mb-1 text-xs font-semibold text-[var(--state-ai-speaking)]">
+          <div className="mt-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+            <p className="mb-1 text-xs font-semibold text-[var(--accent-text)]">
               {t('components.examControlHeader.cueCardTitle')}
             </p>
             <ul className="list-disc space-y-1 ps-5 text-xs text-[var(--text-secondary)]">
               {currentQuestion.cueCardBullets.map((bullet, idx) => (
-                <li key={idx}>{isRubyAst ? <RubyText text={bullet} /> : bullet}</li>
+                <li key={idx}>
+                  {isRubyAst ? <RubyText text={bullet} lang={activeLanguage} /> : bullet}
+                </li>
               ))}
             </ul>
           </div>
@@ -247,10 +329,10 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                 type="button"
                 aria-pressed={isPttPressed}
                 onClick={() => toggleA11yPtt()}
-                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                   isPttPressed
                     ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white'
-                    : 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                    : 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                 }`}
               >
                 <Mic className="h-3.5 w-3.5" aria-hidden="true" />
@@ -265,7 +347,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
             <button
               type="button"
               onClick={() => completeFlexibleExamTurn()}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-success)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.examControlHeader.finishAnswerBtn')}</span>
@@ -277,7 +359,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
           <button
             type="button"
             onClick={() => skipExamPrep()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           >
             <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.examControlHeader.skipPrep')}</span>
@@ -287,7 +369,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
         <button
           type="button"
           onClick={onRequestEndExam}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           <Flag className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.examControlHeader.submitEarly')}</span>

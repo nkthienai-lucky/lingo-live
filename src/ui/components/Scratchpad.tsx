@@ -43,7 +43,7 @@ export function Scratchpad() {
     <section
       aria-label={t('components.scratchpad.title')}
       data-scratchpad-key={scratchpadKey}
-      className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex items-center justify-between gap-2">
         <label
@@ -55,7 +55,7 @@ export function Scratchpad() {
         </label>
 
         {isReadOnly && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--state-waiting)] bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
             <Lock className="h-3 w-3" aria-hidden="true" />
             {t('components.scratchpad.lockedBadge')}
           </span>
@@ -73,8 +73,8 @@ export function Scratchpad() {
             updateExamScratchpad(currentQuestion.qNum, e.target.value);
           }
         }}
-        className={`w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
-          isReadOnly ? 'cursor-not-allowed' : ''
+        className={`w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+          isReadOnly ? 'cursor-not-allowed bg-[var(--bg-recessed)]' : ''
         }`}
       />
 

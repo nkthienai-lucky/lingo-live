@@ -32,10 +32,10 @@ export function WarmupScreen({ onOpenKeyVault }: WarmupScreenProps) {
         aria-hidden={isLocalModalBlocking || undefined}
         className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 focus:outline-none"
       >
-        <header className="flex flex-col gap-1">
+        <header className="flex flex-col gap-1.5">
           <h1
             tabIndex={-1}
-            className="text-2xl font-bold text-[var(--text-primary)] focus:outline-none"
+            className="text-2xl font-bold tracking-tight text-[var(--text-primary)] focus:outline-none"
           >
             {t('screens.warmup.title')}
           </h1>

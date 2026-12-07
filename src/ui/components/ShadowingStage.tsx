@@ -128,7 +128,7 @@ export function ShadowingStage() {
   return (
     <section
       aria-label={t('components.shadowingStage.title')}
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -141,10 +141,10 @@ export function ShadowingStage() {
           onClick={() => {
             void toggleSlowModeRate();
           }}
-          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
             slowModeRate === 0.85
-              ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+              ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+              : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
           }`}
         >
           <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
@@ -166,8 +166,8 @@ export function ShadowingStage() {
               aria-current={isActive ? 'step' : undefined}
               className={`rounded-xl border px-2.5 py-2 text-center text-xs font-semibold ${
                 isActive
-                  ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
               }`}
             >
               {phase.label}
@@ -191,10 +191,10 @@ export function ShadowingStage() {
                 disabled={isPttPressed}
                 aria-pressed={selected}
                 onClick={() => selectShadowingSentence(item.index)}
-                className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
+                className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                   selected
-                    ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                    : 'border-[var(--border-control)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {t('components.shadowingStage.sentenceLabel', { index: item.index + 1 })}
@@ -206,7 +206,11 @@ export function ShadowingStage() {
 
       <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
         <p lang={activeLanguage} className="text-base font-semibold text-[var(--text-primary)]">
-          {isRubyAst ? <RubyText text={activeEntry.promptText} /> : activeEntry.promptText}
+          {isRubyAst ? (
+            <RubyText text={activeEntry.promptText} lang={activeLanguage} />
+          ) : (
+            activeEntry.promptText
+          )}
         </p>
         {resolvedPhonetics && (
           <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
@@ -220,7 +224,7 @@ export function ShadowingStage() {
           type="button"
           disabled={!isReady || isPttPressed || isPlaybackBusy}
           onClick={handleModelPlay}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           <Play className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.shadowingStage.playModelBtn')}</span>
@@ -236,10 +240,10 @@ export function ShadowingStage() {
           onPointerCancel={handlePointerRelease}
           onLostPointerCapture={releaseHeldPointerPtt}
           onClick={handleClick}
-          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
             isPttPressed
               ? 'bg-[var(--state-recording-btn)] text-white'
-              : 'border border-[var(--state-success)] bg-[var(--bg-elevated)] text-[var(--state-success)] hover:bg-[var(--bg-canvas)]'
+              : 'border border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] hover:opacity-95'
           }`}
         >
           <Mic className="h-3.5 w-3.5" aria-hidden="true" />
@@ -258,7 +262,7 @@ export function ShadowingStage() {
           onClick={() => {
             void playShadowingAbComparison(activeEntry.index, slowModeRate);
           }}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.shadowingStage.abCompareBtn')}</span>
@@ -268,7 +272,7 @@ export function ShadowingStage() {
           type="button"
           disabled={!isReady}
           onClick={() => stopShadowingPlayback()}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Square className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.shadowingStage.stopBtn')}</span>

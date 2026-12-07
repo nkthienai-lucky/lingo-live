@@ -39,14 +39,16 @@ export function SilenceNudgeBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-col gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3 text-sm"
+      className="flex flex-col gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3 text-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[var(--state-waiting)]">{t('components.silenceNudgeBanner.prompt')}</p>
+        <p className="font-medium text-[var(--state-waiting)]">
+          {t('components.silenceNudgeBanner.prompt')}
+        </p>
         <button
           type="button"
           onClick={handleNudge}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           <Send className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
           <span>{t('components.silenceNudgeBanner.nudgeAi')}</span>

@@ -149,6 +149,8 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     activeMode === 'pronunciation' ||
     activeMode === 'retell';
   const showHintShortcut = !isSpecializedMode;
+  const showGuidedTemplates =
+    activeTrack === 'beginner' && activeMode !== 'exam_sim' && !isSpecializedMode;
   const showReplayShortcut =
     activeMode === 'pronunciation' || activeMode === 'retell' || !isSpecializedMode;
   const isReplayDisabled =
@@ -184,21 +186,21 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         tabIndex={-1}
         inert={hasLocalModal ? true : undefined}
         aria-hidden={hasLocalModal || undefined}
-        className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-32 focus:outline-none lg:pb-6"
+        className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-32 focus:outline-none lg:h-[calc(100vh-4rem)] lg:overflow-hidden lg:pb-6"
       >
         <h1 tabIndex={-1} className="sr-only">
           {t('screens.stage.title')}
         </h1>
 
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 [box-shadow:var(--shadow-card)]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-bold uppercase text-[var(--state-ai-speaking)]">
+            <span className="rounded-lg bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-bold uppercase text-[var(--accent-text)]">
               {activeLanguage}
             </span>
             <span className="text-sm font-semibold text-[var(--text-primary)]">
               {activeTrack} · {activeTargetBand} · {modeLabel}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-recessed)] px-2.5 py-1 text-xs text-[var(--text-secondary)]">
               <Clock className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
               <span className="tabular-nums font-semibold text-[var(--text-primary)]">
                 {t('screens.stage.activeClock', { time: formatClock(activeSpeakingSec) })}
@@ -206,13 +208,13 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <TpmGuardMeter />
 
             <button
               type="button"
               onClick={handleRequestEndSession}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('screens.stage.endSession')} [Esc]</span>
@@ -223,10 +225,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         {inlineReadyError && (
           <div
             role={inlineReadyError.severity === 'INFO' ? 'status' : 'alert'}
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-[var(--bg-elevated)] px-4 py-2.5 text-sm ${
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
               inlineReadyError.severity === 'INFO'
-                ? 'border-[var(--state-waiting)] text-[var(--state-waiting)]'
-                : 'border-[var(--state-recording)] text-[var(--state-recording)]'
+                ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
+                : 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -241,7 +243,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                   <button
                     type="button"
                     onClick={onOpenKeyVault}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                   >
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.waveformStage.openKeyVaultBtn')}</span>
@@ -252,7 +254,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 type="button"
                 aria-label={t('screens.stage.dismissError')}
                 onClick={() => clearError()}
-                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1 hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -260,9 +262,11 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
         )}
 
-        <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 lg:col-span-6">
+        <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:overflow-hidden">
+          <div className="flex flex-col gap-4 lg:col-span-6 lg:overflow-y-auto lg:pr-1">
             <ExamControlHeader onRequestEndExam={handleRequestEndSession} />
+
+            <Scratchpad />
 
             {activeMode === 'shadowing' && (
               <Suspense fallback={null}>
@@ -314,20 +318,23 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
             {!isSpecializedMode && <SilenceNudgeBanner />}
 
-            <Scratchpad />
-
-            {activeTrack === 'beginner' && activeMode !== 'exam_sim' && !isSpecializedMode && (
+            {showGuidedTemplates && (
               <Suspense fallback={null}>
                 <GuidedTemplatesBar />
               </Suspense>
             )}
 
             {showHintShortcut && (
-              <HintRescueSheet isOpen={isHintOpen} onToggle={handleToggleHint} />
+              <HintRescueSheet
+                isOpen={isHintOpen}
+                onToggle={handleToggleHint}
+                hideTemplates={showGuidedTemplates}
+                hideSlowModeToggle={activeMode === 'shadowing'}
+              />
             )}
           </div>
 
-          <div className="order-first flex flex-col lg:order-last lg:col-span-6">
+          <div className="order-first flex flex-col max-lg:max-h-[34vh] max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col">
             <TranscriptPane
               onWordClick={(phrase, contextSentence) =>
                 setLookupTarget({ phrase, contextSentence })
@@ -336,7 +343,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 p-3 backdrop-blur thumb-zone-safe lg:static lg:rounded-2xl lg:border-0 lg:bg-[var(--bg-surface)]">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-2 backdrop-blur thumb-zone-safe lg:static lg:rounded-2xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--bg-surface)] lg:p-3 [box-shadow:var(--shadow-card)]">
           <div className="mx-auto flex max-w-6xl items-center justify-around gap-3">
             {showReplayShortcut && (
               <button
@@ -344,22 +351,22 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 disabled={isReplayDisabled}
                 onClick={handleReplayShortcut}
                 aria-label={t('shortcuts.replay')}
-                className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <RotateCcw className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+                <RotateCcw className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                 <span>[R]</span>
               </button>
             )}
 
             <MicPttControl />
 
-            <div className="flex flex-col gap-1.5 sm:flex-row">
+            <div className="flex flex-row items-center gap-2">
               {showHintShortcut && (
                 <button
                   type="button"
                   onClick={handleToggleHint}
                   aria-label={t('shortcuts.hint')}
-                  className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                  className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                 >
                   <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
                   <span>[H]</span>
@@ -372,7 +379,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                   void cycleTranscriptLevel();
                 }}
                 aria-label={t('shortcuts.transcript')}
-                className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] lg:hidden"
+                className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:hidden"
               >
                 <Subtitles className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>[T]</span>

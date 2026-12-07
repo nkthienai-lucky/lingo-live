@@ -1,11 +1,11 @@
-import { Award, CheckCircle2, Clock, Mic, SkipForward, Square, X } from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, Clock, Mic, SkipForward, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
-import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
+import { ModalShell } from './ModalShell';
 
 export interface QuickPlacementModalProps {
   isOpen: boolean;
@@ -19,6 +19,8 @@ export interface QuickPlacementModalProps {
  */
 export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProps) {
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const placementState = useSessionStore((s) => s.placementState);
   const startPlacement = useSessionStore((s) => s.startPlacement);
   const setPlacementTranscriptDraft = useSessionStore((s) => s.setPlacementTranscriptDraft);
@@ -31,7 +33,6 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   const [localTranscriptDraft, setLocalTranscriptDraft] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const isMountedRef = useRef(true);
   const isOpenRef = useRef(isOpen);
@@ -51,13 +52,6 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
     setLocalError(null);
     onClose();
   }, [resetPlacement, onClose]);
-
-  useDialogFocus({
-    isOpen,
-    dialogRef,
-    initialFocusRef: closeButtonRef,
-    onClose: handleClose,
-  });
 
   useEffect(() => {
     if (!isOpen) {
@@ -97,6 +91,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
     return null;
   }
 
+  const hasActiveKey = apiKeys.some((k) => k.id === activeKeyId || k.isActive);
   const totalRungs = placementState.rungs.length;
   const activeRung = placementState.rungs[placementState.currentRungIndex] ?? null;
   const isEvaluating = placementState.status === 'evaluating';
@@ -153,88 +148,85 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="quick-placement-title"
-        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl focus:outline-none"
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-          <div className="flex items-center gap-2">
-            <h2
-              id="quick-placement-title"
-              className="text-base font-semibold text-[var(--text-primary)]"
-            >
-              {t('components.quickPlacementModal.title')}
-            </h2>
-            <span className="rounded bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-bold uppercase text-[var(--state-ai-speaking)]">
-              {placementState.language}
-            </span>
-          </div>
-
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label={t('components.quickPlacementModal.close')}
-            onClick={handleClose}
-            className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={t('components.quickPlacementModal.title')}
+      icon={<Mic className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />}
+      headerBadge={
+        <span className="rounded bg-[var(--tint-brand-bg)] px-2 py-0.5 text-xs font-bold uppercase text-[var(--accent-text)]">
+          {placementState.language}
+        </span>
+      }
+      closeLabel={t('components.quickPlacementModal.close')}
+      maxWidthClass="max-w-lg"
+      initialFocusRef={closeButtonRef}
+      closeButtonRef={closeButtonRef}
+    >
+      {!hasActiveKey && !isCompleted && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3 text-xs text-[var(--state-waiting)]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Chưa có API key hoạt động — bạn vẫn có thể chọn{' '}
+            <strong>{t('components.quickPlacementModal.skipBtn')}</strong> (0 REST call) hoặc thêm
+            key trong Key Vault để AI chấm trực tiếp.
+          </span>
         </div>
+      )}
 
-        {(localError || placementState.error) && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
-            {localError ?? formatUiError(placementState.error)}
-          </p>
-        )}
+      {(localError || placementState.error) && (
+        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          {localError ?? formatUiError(placementState.error)}
+        </p>
+      )}
 
-        {isCompleted && placementState.outcome ? (
-          <div className="flex flex-col gap-3 rounded-xl border border-[var(--state-success)] bg-[var(--bg-elevated)] p-4">
-            <div className="flex items-center gap-2 text-[var(--state-success)]">
-              <Award className="h-5 w-5" aria-hidden="true" />
-              <h3 className="text-base font-bold">
-                {t('components.quickPlacementModal.resultTitle', {
-                  level: placementState.outcome.recommendedLevel,
-                })}
-              </h3>
-            </div>
-
-            <p className="text-sm font-medium text-[var(--text-primary)]">
-              {t('components.quickPlacementModal.resultTarget', {
-                track: placementState.outcome.recommendedTrack,
-                band: placementState.outcome.recommendedBand,
+      {isCompleted && placementState.outcome ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-[var(--state-success)] bg-[var(--tint-success-bg)] p-4">
+          <div className="flex items-center gap-2 text-[var(--state-success)]">
+            <Award className="h-5 w-5" aria-hidden="true" />
+            <h3 className="text-base font-bold">
+              {t('components.quickPlacementModal.resultTitle', {
+                level: placementState.outcome.recommendedLevel,
               })}
-            </p>
-
-            <p className="text-xs text-[var(--text-secondary)]">
-              {placementState.outcome.rationaleVi}
-            </p>
-
-            {!placementState.outcome.usedRestCall && (
-              <span className="inline-flex w-fit items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)]">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t('components.quickPlacementModal.localZeroRestBadge')}</span>
-              </span>
-            )}
-
-            <div className="flex justify-end pt-1">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="min-h-11 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-              >
-                {t('components.quickPlacementModal.applyCloseBtn')}
-              </button>
-            </div>
+            </h3>
           </div>
-        ) : (
-          <>
+
+          <p className="text-sm font-medium text-[var(--text-primary)]">
+            {t('components.quickPlacementModal.resultTarget', {
+              track: placementState.outcome.recommendedTrack,
+              band: placementState.outcome.recommendedBand,
+            })}
+          </p>
+
+          <p className="text-xs text-[var(--text-secondary)]">
+            {placementState.outcome.rationaleVi}
+          </p>
+
+          {!placementState.outcome.usedRestCall && (
+            <span className="inline-flex w-fit items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('components.quickPlacementModal.localZeroRestBadge')}</span>
+            </span>
+          )}
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={handleClose}
+              className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            >
+              {t('components.quickPlacementModal.applyCloseBtn')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-              <span>
+              <span className="font-medium">
                 {t('components.quickPlacementModal.rungProgress', {
                   current: Math.min(placementState.currentRungIndex + 1, totalRungs),
                   total: totalRungs,
@@ -246,83 +238,102 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               </span>
             </div>
 
-            {activeRung && (
-              <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  {activeRung.labelVi}
-                </p>
-                <p className="text-xs text-[var(--text-secondary)]">{activeRung.promptHintVi}</p>
-
-                <label className="flex flex-col gap-1 text-xs">
-                  <span className="text-[var(--text-secondary)]">
-                    {t('components.quickPlacementModal.transcriptLabel')}
-                  </span>
-                  <textarea
-                    rows={2}
-                    value={effectiveTranscriptDraft}
-                    onChange={(e) => updateTranscriptDraft(e.target.value)}
-                    placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+              {placementState.rungs.map((rung, idx) => {
+                const isDone = idx < placementState.currentRungIndex;
+                const isCurrent = idx === placementState.currentRungIndex;
+                return (
+                  <div
+                    key={rung.rungIndex}
+                    className={`h-1.5 rounded-full ${
+                      isDone
+                        ? 'bg-[var(--state-success)]'
+                        : isCurrent
+                          ? 'bg-[var(--accent-solid-bg)]'
+                          : 'bg-[var(--bg-recessed)]'
+                    }`}
                   />
-                </label>
+                );
+              })}
+            </div>
+          </div>
 
-                <button
-                  type="button"
-                  disabled={isEvaluating}
-                  onClick={() => {
-                    void handleToggleTurnCapture();
-                  }}
-                  className={`min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
-                    isRecordingTurn
-                      ? 'bg-[var(--state-recording-btn)] text-white'
-                      : 'border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)]'
-                  }`}
-                >
-                  {isRecordingTurn ? (
-                    <>
-                      <Square className="h-4 w-4" aria-hidden="true" />
-                      <span>{t('components.quickPlacementModal.stopTurnBtn')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-4 w-4" aria-hidden="true" />
-                      <span>{t('components.quickPlacementModal.startTurnBtn')}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
+          {activeRung && (
+            <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                {activeRung.labelVi}
+              </p>
+              <p className="text-xs text-[var(--text-secondary)]">{activeRung.promptHintVi}</p>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                disabled={isEvaluating}
-                onClick={() => {
-                  void handleSkip();
-                }}
-                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
-              >
-                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t('components.quickPlacementModal.skipBtn')}</span>
-              </button>
+              <label className="flex flex-col gap-1.5 text-xs">
+                <span className="text-[var(--text-secondary)]">
+                  {t('components.quickPlacementModal.transcriptLabel')}
+                </span>
+                <textarea
+                  rows={2}
+                  value={effectiveTranscriptDraft}
+                  onChange={(e) => updateTranscriptDraft(e.target.value)}
+                  placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
+                  className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                />
+              </label>
 
               <button
                 type="button"
                 disabled={isEvaluating}
                 onClick={() => {
-                  void handleFinish();
+                  void handleToggleTurnCapture();
                 }}
-                className="min-h-11 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+                className={`min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                  isRecordingTurn
+                    ? 'bg-[var(--state-recording-btn)] text-white'
+                    : 'border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]'
+                }`}
               >
-                {isEvaluating
-                  ? t('components.quickPlacementModal.evaluating')
-                  : t('components.quickPlacementModal.finishBtn')}
+                {isRecordingTurn ? (
+                  <>
+                    <Square className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('components.quickPlacementModal.stopTurnBtn')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('components.quickPlacementModal.startTurnBtn')}</span>
+                  </>
+                )}
               </button>
             </div>
-          </>
-        )}
-      </div>
-    </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              disabled={isEvaluating}
+              onClick={() => {
+                void handleSkip();
+              }}
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            >
+              <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('components.quickPlacementModal.skipBtn')}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isEvaluating}
+              onClick={() => {
+                void handleFinish();
+              }}
+              className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            >
+              {isEvaluating
+                ? t('components.quickPlacementModal.evaluating')
+                : t('components.quickPlacementModal.finishBtn')}
+            </button>
+          </div>
+        </>
+      )}
+    </ModalShell>
   );
 }
 

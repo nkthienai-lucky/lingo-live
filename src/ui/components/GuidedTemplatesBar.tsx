@@ -69,11 +69,11 @@ export function GuidedTemplatesBar() {
   return (
     <section
       aria-label={t('components.guidedTemplatesBar.title')}
-      className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex items-center gap-2">
-        <BookOpenCheck className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
+        <BookOpenCheck className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-text)]">
           {t('components.guidedTemplatesBar.title')}
         </h2>
       </div>
@@ -89,7 +89,7 @@ export function GuidedTemplatesBar() {
               <div
                 className={`flex flex-wrap items-start justify-between gap-2 rounded-xl border p-3 transition-colors ${
                   isFocused
-                    ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-canvas)]'
+                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                 }`}
               >
@@ -97,16 +97,20 @@ export function GuidedTemplatesBar() {
                   type="button"
                   onClick={() => setFocusedIdx(isFocused ? null : idx)}
                   aria-pressed={isFocused}
-                  className="min-h-11 flex flex-1 flex-col gap-1 text-start focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                  className="min-h-11 flex flex-1 flex-col gap-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                 >
                   <span
                     lang={activeLanguage}
                     className="text-sm font-medium text-[var(--text-primary)]"
                   >
-                    {isRubyAst ? <RubyText text={tpl.pattern} /> : tpl.pattern}
+                    {isRubyAst ? (
+                      <RubyText text={tpl.pattern} lang={activeLanguage} />
+                    ) : (
+                      tpl.pattern
+                    )}
                   </span>
                   {isFocused && (
-                    <span className="inline-flex w-fit rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--state-ai-speaking)]">
+                    <span className="inline-flex w-fit rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
                       {t('components.guidedTemplatesBar.activeFocus')}
                     </span>
                   )}
@@ -115,7 +119,7 @@ export function GuidedTemplatesBar() {
                       {resolvedPhonetics}
                     </span>
                   )}
-                  <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
+                  <span className="text-xs font-medium text-[var(--state-success)]">
                     {tpl.hintVi}
                   </span>
                 </button>
@@ -127,7 +131,7 @@ export function GuidedTemplatesBar() {
                     setFocusedIdx(idx);
                     speakSampleWithBrowserTts(spokenPlain, bcp47);
                   }}
-                  className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                  className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                 >
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t('components.guidedTemplatesBar.listenBtn')}</span>

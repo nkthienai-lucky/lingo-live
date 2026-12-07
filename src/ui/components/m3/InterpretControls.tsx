@@ -11,8 +11,6 @@ export default function InterpretControls() {
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const interpretDirection = useSessionStore((s) => s.interpretDirection);
   const interpretRolloverCount = useSessionStore((s) => s.interpretRolloverCount);
-  const tpmTokens = useSessionStore((s) => s.tpmTokens);
-  const tpmLimit = useSessionStore((s) => s.tpmLimit);
   const swapInterpretDirection = useSessionStore((s) => s.swapInterpretDirection);
 
   const langLabel = activeLanguage.toUpperCase();
@@ -23,10 +21,10 @@ export default function InterpretControls() {
     <section
       aria-label={t('components.interpretControls.title')}
       data-testid="interpret-controls"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex items-center gap-2.5">
-        <Languages className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+        <Languages className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
         <div className="flex flex-col">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.interpretControls.directionLabel')}
@@ -41,12 +39,8 @@ export default function InterpretControls() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className="tabular-nums rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs text-[var(--text-secondary)]">
-          {t('components.interpretControls.tpmStatus', {
-            used: tpmTokens.toLocaleString('en-US'),
-            limit: tpmLimit.toLocaleString('en-US'),
-            rollovers: interpretRolloverCount,
-          })}
+        <span className="tabular-nums rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+          Rollover: {interpretRolloverCount}
         </span>
 
         <button
@@ -54,9 +48,9 @@ export default function InterpretControls() {
           data-testid="interpret-swap-direction-btn"
           disabled={sessionState !== 'Ready'}
           onClick={() => swapInterpretDirection()}
-          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <ArrowLeftRight className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <ArrowLeftRight className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
           <span>{t('components.interpretControls.swapBtn')}</span>
         </button>
       </div>

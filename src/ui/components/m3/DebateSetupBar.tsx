@@ -66,7 +66,7 @@ export default function DebateSetupBar({ disabled }: { disabled?: boolean }) {
             value={debateDraft.motion}
             onChange={(e) => setDebateDraft({ motion: e.target.value })}
             placeholder={t('components.debateSetupBar.motionPlaceholder')}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           />
         </label>
 
@@ -81,7 +81,7 @@ export default function DebateSetupBar({ disabled }: { disabled?: boolean }) {
             onChange={(e) =>
               setDebateDraft({ userStance: e.target.value === 'con' ? 'con' : 'pro' })
             }
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             <option value="pro">{t('components.debateSetupBar.stancePro')}</option>
             <option value="con">{t('components.debateSetupBar.stanceCon')}</option>

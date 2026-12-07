@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Flame, Play, Trash2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, Flame, Play, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -97,10 +97,15 @@ export function MistakeBankPanel() {
     setActiveScreen('home');
   };
 
+  const handleResetFilters = () => {
+    setLanguageFilter('all');
+    setStatusFilter('all');
+  };
+
   return (
     <section
       aria-label={t('components.mistakeBankPanel.title')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-[var(--text-primary)]">
@@ -114,7 +119,7 @@ export function MistakeBankPanel() {
               aria-label={t('components.mistakeBankPanel.languageFilterLabel')}
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="all">{t('components.mistakeBankPanel.languageAll')}</option>
               {languageProfiles.map((profile) => (
@@ -125,7 +130,7 @@ export function MistakeBankPanel() {
             </select>
           </label>
 
-          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5">
+          <div className="inline-flex rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] p-0.5">
             {(
               [
                 ['all', t('components.mistakeBankPanel.filterAll')],
@@ -140,9 +145,9 @@ export function MistakeBankPanel() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(value)}
-                  className={`min-h-11 rounded-md px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+                  className={`min-h-11 rounded-lg px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                     active
-                      ? 'bg-[var(--bg-surface)] text-[var(--state-ai-speaking)]'
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -157,7 +162,7 @@ export function MistakeBankPanel() {
             data-testid="export-anki-mistakes-btn"
             disabled={filteredMistakes.length === 0}
             onClick={() => void handleExportAnkiCsv()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
@@ -178,22 +183,31 @@ export function MistakeBankPanel() {
       )}
 
       {activeMistakes.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-8 text-center">
           <p className="text-sm text-[var(--text-secondary)]">
             {t('components.mistakeBankPanel.empty')}
           </p>
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="min-h-11 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           >
             {t('components.mistakeBankPanel.emptyCta')}
           </button>
         </div>
       ) : filteredMistakes.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
-          {t('components.mistakeBankPanel.noMatchFilter')}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center">
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('components.mistakeBankPanel.noMatchFilter')}
+          </p>
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          >
+            Đặt lại bộ lọc
+          </button>
+        </div>
       ) : (
         <ul className="flex flex-col gap-3">
           {filteredMistakes.map((mistake) => {
@@ -201,6 +215,7 @@ export function MistakeBankPanel() {
             const isConfirming = confirmDeleteId === mistake.id;
             const isResolved = mistake.status === 'resolved';
             const isRubyAst = isRubyAstLanguage(languageRegistry, mistake.language);
+            const clampedResolved = Math.max(0, Math.min(3, mistake.resolvedCount));
 
             return (
               <li
@@ -209,16 +224,16 @@ export function MistakeBankPanel() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-bold uppercase text-[var(--state-ai-speaking)]">
+                    <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 text-xs font-bold uppercase text-[var(--accent-text)]">
                       {mistake.language}
                     </span>
-                    <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+                    <span className="rounded-md bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
                       {categoryLabel}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${
                         isResolved
-                          ? 'bg-[var(--bg-surface)] text-[var(--state-success)]'
+                          ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                           : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                       }`}
                     >
@@ -233,6 +248,22 @@ export function MistakeBankPanel() {
                         })}
                       </span>
                     </span>
+                    <div
+                      className="flex items-center gap-1"
+                      aria-hidden="true"
+                      title={`${clampedResolved}/3`}
+                    >
+                      {[0, 1, 2].map((seg) => (
+                        <span
+                          key={seg}
+                          className={`h-1.5 w-4 rounded-full ${
+                            seg < clampedResolved
+                              ? 'bg-[var(--state-success)]'
+                              : 'bg-[var(--bg-recessed)]'
+                          }`}
+                        />
+                      ))}
+                    </div>
                     <span className="tabular-nums text-xs text-[var(--text-secondary)]">
                       {t('components.mistakeBankPanel.occurrencesCount', {
                         count: mistake.occurrences,
@@ -257,7 +288,7 @@ export function MistakeBankPanel() {
                           });
                           setActiveScreen('stage');
                         }}
-                        className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--state-ai-speaking)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Luyện nói sửa lỗi này</span>
@@ -272,7 +303,7 @@ export function MistakeBankPanel() {
                           setDeleteError(null);
                           setConfirmDeleteId(mistake.id);
                         }}
-                        className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
@@ -282,14 +313,24 @@ export function MistakeBankPanel() {
                 </div>
 
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {isRubyAst ? <RubyText text={mistake.patternSummary} /> : mistake.patternSummary}
+                  {isRubyAst ? (
+                    <RubyText text={mistake.patternSummary} lang={mistake.language} />
+                  ) : (
+                    mistake.patternSummary
+                  )}
                 </h3>
 
-                <p lang={mistake.language} className="text-sm text-[var(--text-secondary)]">
-                  <span className="text-[var(--state-recording)]">
+                <div
+                  lang={mistake.language}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm"
+                >
+                  <del className="text-[var(--state-recording)] decoration-[var(--state-recording)]/70">
                     {isRubyAst ? <RubyText text={mistake.userUtterance} /> : mistake.userUtterance}
-                  </span>
-                  {' → '}
+                  </del>
+                  <ArrowRight
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]"
+                    aria-hidden="true"
+                  />
                   <span className="font-medium text-[var(--state-success)]">
                     {isRubyAst ? (
                       <RubyText text={mistake.correctedUtterance} />
@@ -297,7 +338,7 @@ export function MistakeBankPanel() {
                       mistake.correctedUtterance
                     )}
                   </span>
-                </p>
+                </div>
 
                 <p className="text-xs text-[var(--text-secondary)]">{mistake.explanationVi}</p>
 
@@ -305,7 +346,7 @@ export function MistakeBankPanel() {
                   <div
                     role="alertdialog"
                     aria-label={t('components.mistakeBankPanel.deleteConfirm')}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--state-recording)] bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2.5 text-xs"
                   >
                     <span className="font-medium text-[var(--state-recording)]">
                       {t('components.mistakeBankPanel.deleteConfirm')}
@@ -317,7 +358,7 @@ export function MistakeBankPanel() {
                         onClick={() => {
                           void handleConfirmDelete(mistake.id);
                         }}
-                        className="min-h-11 rounded-md bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.confirmDeleteBtn')}
                       </button>
@@ -329,7 +370,7 @@ export function MistakeBankPanel() {
                           setDeleteError(null);
                           setConfirmDeleteId(null);
                         }}
-                        className="min-h-11 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.cancelDeleteBtn')}
                       </button>

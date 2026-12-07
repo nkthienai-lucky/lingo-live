@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   Bookmark,
   Check,
+  Compass,
   Home,
   KeyRound,
   Mic,
@@ -77,7 +78,10 @@ export function WarmupCard({
   const [fallbackWarmupById, setFallbackWarmupById] = useState<Record<string, SituationWarmupData>>(
     {},
   );
+  const [listenedMap, setListenedMap] = useState<Record<string, true>>({});
+  const [activeSpokenPhrase, setActiveSpokenPhrase] = useState<string | null>(null);
   const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
+  const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const resolvedLanguage = language ?? settings.preferredLanguage;
   const resolvedScenario = useMemo(() => {
@@ -246,6 +250,50 @@ export function WarmupCard({
     return set;
   }, [phrasebook, resolvedLanguage]);
 
+  const resolvedScenarioId = resolvedScenario?.id ?? null;
+  useEffect(() => {
+    setListenedMap({});
+    setActiveSpokenPhrase(null);
+  }, [resolvedScenarioId, resolvedLanguage]);
+
+  useEffect(() => {
+    return () => {
+      if (speechTimerRef.current) {
+        clearTimeout(speechTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleListenPhrase = (phraseKey: string, spokenPlain: string) => {
+    setListenedMap((prev) => (prev[phraseKey] ? prev : { ...prev, [phraseKey]: true }));
+    setActiveSpokenPhrase(phraseKey);
+    if (speechTimerRef.current) {
+      clearTimeout(speechTimerRef.current);
+    }
+    speechTimerRef.current = setTimeout(() => {
+      setActiveSpokenPhrase((curr) => (curr === phraseKey ? null : curr));
+    }, 2200);
+    speakSampleWithBrowserTts(spokenPlain, bcp47);
+  };
+
+  const listenedCount = phrases.reduce(
+    (count, item) => (listenedMap[item.phrase] ? count + 1 : count),
+    0,
+  );
+  const listenedPct = phrases.length > 0 ? Math.round((listenedCount / phrases.length) * 100) : 0;
+
+  const userRoleLabel = matchedCatalogSituation?.userRole ?? 'Bạn';
+  const aiRoleLabel = matchedCatalogSituation?.aiRole ?? resolvedScenario?.aiPersona ?? '';
+  const missionBandLabel = matchedCatalogSituation
+    ? matchedCatalogSituation.level
+    : resolvedScenario
+      ? resolvedScenario.minBand === resolvedScenario.maxBand
+        ? resolvedScenario.minBand
+        : `${resolvedScenario.minBand}–${resolvedScenario.maxBand}`
+      : null;
+  const missionGoal =
+    matchedCatalogSituation?.goalVi ?? resolvedScenario?.objectiveChecklist?.[0] ?? null;
+
   const handleStartLive = () => {
     if (!canStartLive) {
       return;
@@ -296,23 +344,96 @@ export function WarmupCard({
   return (
     <section
       aria-label={t('components.warmupCard.title')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-          {t('components.warmupCard.title')}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+            {t('components.warmupCard.title')}
+          </h2>
+          {phrases.length > 0 && (
+            <span
+              data-testid="warmup-listened-progress"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
+            >
+              <span>
+                Đã nghe {listenedCount}/{phrases.length} cụm
+              </span>
+              <span
+                aria-hidden="true"
+                className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+              >
+                <span
+                  style={{ width: `${listenedPct}%` }}
+                  className="block h-full rounded-full bg-[var(--state-success)] transition-all duration-200"
+                />
+              </span>
+            </span>
+          )}
+        </div>
+
         {resolvedScenario && (
           <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-            {isRubyAst ? <RubyText text={resolvedScenario.titleVi} /> : resolvedScenario.titleVi}
+            {isRubyAst ? (
+              <RubyText text={resolvedScenario.titleVi} lang={resolvedLanguage} />
+            ) : (
+              resolvedScenario.titleVi
+            )}
           </span>
         )}
       </div>
 
+      {resolvedScenario && (
+        <div
+          data-testid="warmup-mission-brief"
+          className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] p-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
+              <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isRubyAst ? (
+                  <RubyText text={userRoleLabel} lang={resolvedLanguage} />
+                ) : (
+                  userRoleLabel
+                )}{' '}
+                ↔{' '}
+                {isRubyAst ? <RubyText text={aiRoleLabel} lang={resolvedLanguage} /> : aiRoleLabel}
+              </span>
+            </div>
+            {missionBandLabel && (
+              <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
+                {missionBandLabel}
+              </span>
+            )}
+          </div>
+
+          {missionGoal && (
+            <p className="text-xs text-[var(--text-primary)]">
+              <span className="font-semibold">Mục tiêu: </span>
+              {isRubyAst ? <RubyText text={missionGoal} lang={resolvedLanguage} /> : missionGoal}
+            </p>
+          )}
+
+          {resolvedScenario.openingPrompt && (
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
+              <span className="font-medium text-[var(--text-secondary)]">Câu mở đầu: </span>
+              <span lang={resolvedLanguage} className="font-medium text-[var(--text-primary)]">
+                {isRubyAst ? (
+                  <RubyText text={resolvedScenario.openingPrompt} lang={resolvedLanguage} />
+                ) : (
+                  resolvedScenario.openingPrompt
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {!isSecureContext && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--state-recording)]"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-sm text-[var(--state-recording)]"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p className="font-medium">{t('components.quickSetupBar.insecureContextBanner')}</p>
@@ -320,7 +441,7 @@ export function WarmupCard({
       )}
 
       {!hasActiveKey && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-elevated)] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3.5">
           <div className="flex items-center gap-2.5 text-sm text-[var(--state-waiting)]">
             <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('components.quickSetupBar.addKeyPrompt')}</span>
@@ -330,7 +451,7 @@ export function WarmupCard({
               type="button"
               data-testid="warmup-empty-key-vault-cta"
               onClick={onOpenKeyVault}
-              className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               {t('components.quickSetupBar.openKeyVault')}
             </button>
@@ -341,7 +462,7 @@ export function WarmupCard({
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--state-recording)]"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-sm text-[var(--state-recording)]"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
@@ -351,16 +472,36 @@ export function WarmupCard({
       {matchedCatalogSituation && selectedSituationTwistIndex !== null && (
         <div
           data-testid="warmup-twist-badge"
-          className="rounded-xl border border-[var(--state-waiting)]/40 bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--state-waiting)]"
+          className="rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3 py-2 text-xs font-medium text-[var(--state-waiting)]"
         >
           Biến cố: {matchedCatalogSituation.twists[selectedSituationTwistIndex]}
         </div>
       )}
 
       {isHydratingWarmup && (
-        <p className="text-xs text-[var(--text-secondary)]">
-          Đang tạo cụm từ khởi động riêng cho tình huống...
-        </p>
+        <div className="flex flex-col gap-3" aria-live="polite">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Đang tạo cụm từ khởi động riêng cho tình huống...
+          </p>
+          {phrases.length === 0 && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
+              {[0, 1, 2, 3].map((idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 animate-pulse motion-reduce:animate-none"
+                >
+                  <div className="h-5 w-2/3 rounded bg-[var(--bg-recessed)]" />
+                  <div className="h-3 w-1/3 rounded bg-[var(--bg-recessed)]" />
+                  <div className="h-4 w-1/2 rounded bg-[var(--bg-recessed)]" />
+                  <div className="mt-1 flex gap-2">
+                    <div className="h-10 w-24 rounded-lg bg-[var(--bg-recessed)]" />
+                    <div className="h-10 w-28 rounded-lg bg-[var(--bg-recessed)]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {fallbackWarmup && (
@@ -373,38 +514,42 @@ export function WarmupCard({
         </p>
       )}
 
-      {phrases.length === 0 ? (
+      {phrases.length === 0 && !isHydratingWarmup ? (
         <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm text-[var(--text-secondary)]">
           {t('components.warmupCard.emptyNotice')}
         </p>
-      ) : (
+      ) : phrases.length > 0 ? (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {phrases.map((item) => {
             const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
+            const isActiveSpoken = activeSpokenPhrase === item.phrase;
             const spokenPlain = isRubyAst ? stripJaRubyAnnotations(item.phrase) : item.phrase;
             return (
               <li
                 key={item.phrase}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+                className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors ${
+                  isActiveSpoken
+                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] [box-shadow:var(--shadow-card)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                }`}
               >
                 <div className="flex flex-col gap-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span
-                      lang={resolvedLanguage}
-                      className="text-base font-semibold text-[var(--text-primary)]"
-                    >
-                      {isRubyAst ? <RubyText text={item.phrase} /> : item.phrase}
-                    </span>
-                    {item.phonetics && (
-                      <span
-                        lang={phoneticsLangAttr}
-                        className="text-xs text-[var(--text-secondary)]"
-                      >
-                        {item.phonetics}
-                      </span>
+                  <span
+                    lang={resolvedLanguage}
+                    className="text-base font-semibold leading-snug text-[var(--text-primary)]"
+                  >
+                    {isRubyAst ? (
+                      <RubyText text={item.phrase} lang={resolvedLanguage} />
+                    ) : (
+                      item.phrase
                     )}
-                  </div>
-                  <p className="text-sm font-medium text-[var(--state-ai-speaking)]">
+                  </span>
+                  {item.phonetics && (
+                    <span lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
+                      {item.phonetics}
+                    </span>
+                  )}
+                  <p className="text-sm font-medium text-[var(--state-success)]">
                     {item.meaningVi}
                   </p>
                   {item.example && (
@@ -412,7 +557,11 @@ export function WarmupCard({
                       lang={resolvedLanguage}
                       className="text-xs italic text-[var(--text-secondary)]"
                     >
-                      {isRubyAst ? <RubyText text={item.example} /> : item.example}
+                      {isRubyAst ? (
+                        <RubyText text={item.example} lang={resolvedLanguage} />
+                      ) : (
+                        item.example
+                      )}
                     </p>
                   )}
                 </div>
@@ -421,8 +570,12 @@ export function WarmupCard({
                   <button
                     type="button"
                     aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
-                    onClick={() => speakSampleWithBrowserTts(spokenPlain, bcp47)}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+                    onClick={() => handleListenPhrase(item.phrase, spokenPlain)}
+                    className={`min-h-11 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                      isActiveSpoken
+                        ? 'border-[var(--accent-text)] bg-[var(--bg-surface)] text-[var(--accent-text)]'
+                        : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+                    }`}
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.warmupCard.listenSample')}</span>
@@ -434,7 +587,7 @@ export function WarmupCard({
                     onClick={() => {
                       void handlePinPhrase(item);
                     }}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)]"
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                   >
                     {isPinned ? (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -452,7 +605,7 @@ export function WarmupCard({
             );
           })}
         </ul>
-      )}
+      ) : null}
 
       {catalogStaticHints.length > 0 && (
         <div
@@ -470,11 +623,11 @@ export function WarmupCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe">
         <button
           type="button"
           onClick={handleGoHome}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           <Home className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.warmupCard.backHomeCta')}</span>
@@ -485,7 +638,7 @@ export function WarmupCard({
             type="button"
             disabled={!canStartLive}
             onClick={handleSkip}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.skipCta')}</span>
@@ -502,7 +655,7 @@ export function WarmupCard({
                   : undefined
             }
             onClick={handleStartLive}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.startLiveCta')}</span>

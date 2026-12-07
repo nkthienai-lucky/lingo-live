@@ -53,13 +53,13 @@ export function PronunciationDrillPanel() {
     <section
       aria-label="Luyện Phát âm & Nhịp"
       data-testid="pronunciation-drill-panel"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="pronunciation-progress"
-            className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--state-ai-speaking)]"
+            className="rounded-lg bg-[var(--tint-brand-bg)] px-2.5 py-1 tabular-nums text-xs font-bold text-[var(--accent-text)]"
           >
             Câu {pronunciationState.currentIndex + 1} / {total}
           </span>
@@ -79,7 +79,7 @@ export function PronunciationDrillPanel() {
           {current.decisionPending && (
             <span
               data-testid="pronunciation-decision-pending"
-              className="rounded-lg border border-[var(--state-ai-speaking)]/50 bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)]"
+              className="rounded-lg border border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)]"
             >
               Đang chấm phát âm...
             </span>
@@ -90,8 +90,8 @@ export function PronunciationDrillPanel() {
               data-testid="pronunciation-decision-badge"
               className={`rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold ${
                 current.decisionPassed
-                  ? 'border-[var(--state-success)] bg-[var(--bg-elevated)] text-[var(--state-success)]'
-                  : 'border-[var(--state-waiting)] bg-[var(--bg-elevated)] text-[var(--state-waiting)]'
+                  ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                  : 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
               }`}
             >
               {current.decisionPassed
@@ -103,7 +103,7 @@ export function PronunciationDrillPanel() {
           {isPassed && (
             <span
               data-testid="pronunciation-passed-badge"
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--state-success)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--state-success)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--state-success)] bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-success)]"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Đã đạt</span>
@@ -118,13 +118,17 @@ export function PronunciationDrillPanel() {
           data-testid="pronunciation-target-sentence"
           className="text-base font-semibold text-[var(--text-primary)]"
         >
-          {isRubyAst ? <RubyText text={current.promptText} /> : current.promptText}
+          {isRubyAst ? (
+            <RubyText text={current.promptText} lang={activeLanguage} />
+          ) : (
+            current.promptText
+          )}
         </p>
 
         {current.feedbackVi && (
           <p
             data-testid="pronunciation-feedback"
-            className="mt-2 text-xs text-[var(--state-waiting)]"
+            className="mt-2 text-xs font-medium text-[var(--state-waiting)]"
           >
             {current.feedbackVi}
           </p>
@@ -137,7 +141,7 @@ export function PronunciationDrillPanel() {
           data-testid="pronunciation-play-1x-btn"
           disabled={!isReady}
           onClick={() => playPronunciationModel(current.index, 1.0)}
-          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
         >
           <Play className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Nghe mẫu (1.0x)</span>
@@ -148,7 +152,7 @@ export function PronunciationDrillPanel() {
           data-testid="pronunciation-play-slow-btn"
           disabled={!isReady}
           onClick={() => playPronunciationModel(current.index, 0.85)}
-          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
         >
           <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
           <span>Nghe chậm (0.85x)</span>
@@ -159,7 +163,7 @@ export function PronunciationDrillPanel() {
           data-testid="pronunciation-retry-btn"
           disabled={!isReady}
           onClick={() => retryCurrentPronunciationSentence()}
-          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Thử lại câu này</span>
@@ -170,7 +174,7 @@ export function PronunciationDrillPanel() {
           data-testid="pronunciation-next-btn"
           disabled={!isReady || pronunciationState.phase === 'done'}
           onClick={() => nextPronunciationSentence()}
-          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
         >
           <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Câu tiếp</span>
@@ -181,10 +185,10 @@ export function PronunciationDrillPanel() {
           data-testid="pronunciation-self-pass-btn"
           aria-pressed={isPassed}
           onClick={() => togglePronunciationSelfPassed(current.index)}
-          className={`min-h-10 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] ${
+          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
             isPassed
-              ? 'border-[var(--state-success)] bg-[var(--state-success)]/15 text-[var(--state-success)]'
-              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+              : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -207,12 +211,12 @@ export function PronunciationDrillPanel() {
                 aria-current={active ? 'step' : undefined}
                 data-testid={`pronunciation-pill-${idx}`}
                 onClick={() => selectPronunciationSentence(idx)}
-                className={`min-h-8 min-w-8 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
+                className={`min-h-10 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                   active
-                    ? 'border-[var(--state-ai-speaking)] bg-[var(--accent-solid-bg)] text-white'
+                    ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
                     : itemPassed
-                      ? 'border-[var(--state-success)] bg-[var(--bg-elevated)] text-[var(--state-success)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                      : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {idx + 1}

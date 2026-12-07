@@ -16,11 +16,17 @@ export default function Drill432Panel() {
     return null;
   }
 
+  const roundTotalSec = Math.max(1, drill432State.roundSeconds);
+  const progressPct = Math.max(
+    0,
+    Math.min(100, Math.round((drill432State.remainingSec / roundTotalSec) * 100)),
+  );
+
   return (
     <section
       aria-label={t('components.drill432Panel.title')}
       data-testid="drill432-panel"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -28,7 +34,7 @@ export default function Drill432Panel() {
           <div className="flex flex-col">
             <span
               data-testid="drill432-round-badge"
-              className="text-sm font-bold text-[var(--text-primary)]"
+              className="tabular-nums text-sm font-bold text-[var(--text-primary)]"
             >
               {t('components.drill432Panel.roundHeading', {
                 round: drill432State.roundIndex,
@@ -50,7 +56,7 @@ export default function Drill432Panel() {
         <div className="flex items-center gap-2.5">
           <span
             data-testid="drill432-clock"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
           >
             <Clock className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
             {formatClock(drill432State.remainingSec)}
@@ -63,7 +69,7 @@ export default function Drill432Panel() {
               onClick={() => {
                 void completeDrill432Round();
               }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <SkipForward className="h-4 w-4" aria-hidden="true" />
               <span>{t('components.drill432Panel.finishRoundBtn')}</span>
@@ -75,7 +81,7 @@ export default function Drill432Panel() {
               type="button"
               data-testid="drill432-next-round-btn"
               onClick={() => startNextDrill432Round()}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <Play className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -86,6 +92,16 @@ export default function Drill432Panel() {
             </button>
           )}
         </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+      >
+        <div
+          style={{ width: `${progressPct}%` }}
+          className="h-full rounded-full bg-[var(--state-waiting)] transition-all duration-300"
+        />
       </div>
 
       {drill432State.currentTips.length > 0 && (

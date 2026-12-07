@@ -166,15 +166,16 @@ export function CloudSyncSettingsPanel() {
   };
 
   const isAuthError = syncError?.code === 'LL-SYNC-801';
+  const isSyncConfigured = settings.syncEnabled && syncTokenConfigured;
 
   return (
     <section
       aria-label={t('components.cloudSyncSettingsPanel.title')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Cloud className="h-5 w-5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <Cloud className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
           <h3 className="text-base font-semibold text-[var(--text-primary)]">
             {t('components.cloudSyncSettingsPanel.title')}
           </h3>
@@ -182,7 +183,7 @@ export function CloudSyncSettingsPanel() {
         <span
           className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
             syncTokenConfigured
-              ? 'bg-[var(--bg-elevated)] text-[var(--state-success)]'
+              ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
               : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
           }`}
         >
@@ -196,20 +197,20 @@ export function CloudSyncSettingsPanel() {
         {t('components.cloudSyncSettingsPanel.localFirstDesc')}
       </p>
 
-      <label className="flex items-center gap-2.5 text-sm font-medium text-[var(--text-primary)]">
+      <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[var(--text-primary)]">
         <input
           type="checkbox"
           checked={settings.syncEnabled}
           onChange={(e) => {
             void handleUpdateSettingsSafe({ syncEnabled: e.target.checked });
           }}
-          className="h-4 w-4 rounded border-[var(--border-subtle)]"
+          className="h-4 w-4 rounded border-[var(--border-control)]"
         />
         <span>{t('components.cloudSyncSettingsPanel.enableToggle')}</span>
       </label>
 
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-1 flex-col gap-1 text-sm">
+        <label className="flex min-w-[200px] flex-1 flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--text-secondary)]">
             {t('components.cloudSyncSettingsPanel.tokenLabel')}
           </span>
@@ -220,7 +221,7 @@ export function CloudSyncSettingsPanel() {
             value={tokenInput}
             placeholder={t('components.cloudSyncSettingsPanel.tokenPlaceholder')}
             onChange={(e) => setTokenInput(e.target.value)}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           />
         </label>
         <button
@@ -228,7 +229,7 @@ export function CloudSyncSettingsPanel() {
           onClick={() => {
             void handleSaveToken();
           }}
-          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           {t('components.cloudSyncSettingsPanel.saveToken')}
         </button>
@@ -239,7 +240,7 @@ export function CloudSyncSettingsPanel() {
             onClick={() => {
               void handleClearToken();
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.cloudSyncSettingsPanel.clearToken')}</span>
@@ -247,7 +248,7 @@ export function CloudSyncSettingsPanel() {
         )}
       </div>
 
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium text-[var(--text-secondary)]">
           {t('components.cloudSyncSettingsPanel.endpointLabel')}
         </span>
@@ -258,25 +259,25 @@ export function CloudSyncSettingsPanel() {
           placeholder={t('components.cloudSyncSettingsPanel.endpointPlaceholder')}
           onChange={(e) => setEndpointDraft(e.target.value)}
           onBlur={handleEndpointBlur}
-          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+          className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         />
       </label>
 
       <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
-        <label className="flex items-center gap-2.5 text-sm text-[var(--text-primary)]">
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text-primary)]">
           <input
             type="checkbox"
             checked={settings.syncIncludeApiKeys}
             onChange={(e) => {
               void handleUpdateSettingsSafe({ syncIncludeApiKeys: e.target.checked });
             }}
-            className="h-4 w-4 rounded border-[var(--border-subtle)]"
+            className="h-4 w-4 rounded border-[var(--border-control)]"
           />
           <span>{t('components.cloudSyncSettingsPanel.includeApiKeysLabel')}</span>
         </label>
 
         {settings.syncIncludeApiKeys && (
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-[var(--text-secondary)]">
               {t('components.cloudSyncSettingsPanel.passphraseLabel')}
             </span>
@@ -287,7 +288,7 @@ export function CloudSyncSettingsPanel() {
               value={passphraseInput}
               placeholder={t('components.cloudSyncSettingsPanel.passphrasePlaceholder')}
               onChange={(e) => setPassphraseInput(e.target.value)}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             />
           </label>
         )}
@@ -296,10 +297,10 @@ export function CloudSyncSettingsPanel() {
       {syncError && (
         <div
           role="alert"
-          className={`flex items-start gap-2.5 rounded-xl border bg-[var(--bg-elevated)] p-3 text-sm ${
+          className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
             isAuthError
-              ? 'border-[var(--state-recording)] text-[var(--state-recording)]'
-              : 'border-[var(--state-waiting)] text-[var(--state-waiting)]'
+              ? 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
+              : 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
           }`}
         >
           {isAuthError ? (
@@ -318,7 +319,7 @@ export function CloudSyncSettingsPanel() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2 rounded-xl border border-[var(--state-success)] bg-[var(--bg-elevated)] p-3 text-sm text-[var(--state-success)]"
+          className="flex items-center gap-2 rounded-xl border border-[var(--state-success)] bg-[var(--tint-success-bg)] p-3 text-sm text-[var(--state-success)]"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{connOkMsg}</span>
@@ -359,7 +360,7 @@ export function CloudSyncSettingsPanel() {
             onClick={() => {
               void handleTestConnection();
             }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
             {testingConn
               ? t('components.cloudSyncSettingsPanel.testing')
@@ -372,9 +373,16 @@ export function CloudSyncSettingsPanel() {
             onClick={() => {
               void handleSyncNow();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              isSyncConfigured
+                ? 'bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
+                : 'border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
           >
-            <RefreshCw className={`h-4 w-4 ${syncBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw
+              className={`h-4 w-4 ${syncBusy ? 'animate-spin motion-reduce:animate-none' : ''}`}
+              aria-hidden="true"
+            />
             <span>
               {syncBusy
                 ? t('components.cloudSyncSettingsPanel.syncing')

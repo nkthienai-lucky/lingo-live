@@ -32,11 +32,11 @@ export function RetellPhaseBar() {
     <section
       aria-label="Tiến trình Nghe & Kể lại"
       data-testid="retell-phase-bar"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BookOpen className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+          <BookOpen className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
           <span className="text-sm font-bold text-[var(--text-primary)]">
             {retellState.passage.titleVi || 'Nghe & Kể lại'}
           </span>
@@ -45,7 +45,7 @@ export function RetellPhaseBar() {
         <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="retell-keypoint-count"
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-2.5 py-1 tabular-nums text-xs font-semibold text-[var(--accent-text)]"
           >
             {retellState.passage.keyPoints.length} ý chính
           </span>
@@ -67,10 +67,10 @@ export function RetellPhaseBar() {
               aria-current={isCurrent ? 'step' : undefined}
               className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
                 isCurrent
-                  ? 'border-[var(--state-ai-speaking)] bg-[var(--bg-elevated)] text-[var(--state-ai-speaking)]'
+                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : isDone
-                    ? 'border-[var(--state-success)]/50 bg-[var(--bg-elevated)] text-[var(--state-success)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
               }`}
             >
               {isDone ? (
@@ -93,9 +93,9 @@ export function RetellPhaseBar() {
             data-testid="retell-replay-slow-btn"
             disabled={!isReady}
             onClick={() => replayRetellStory(0.85)}
-            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>Nghe lại mẫu (0.85x)</span>
           </button>
 
@@ -104,7 +104,7 @@ export function RetellPhaseBar() {
             data-testid="retell-start-speaking-btn"
             disabled={!isReady}
             onClick={() => startRetellSpeaking()}
-            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Bắt đầu kể lại</span>
@@ -113,7 +113,7 @@ export function RetellPhaseBar() {
       )}
 
       {currentPhase === 'user_retell' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)]/40 bg-[var(--bg-elevated)] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
           <span className="text-xs text-[var(--text-primary)]">
             Hãy kể lại toàn bộ nội dung bằng lời của bạn (60–90s), đủ các ý chính vừa nghe.
           </span>
@@ -122,7 +122,7 @@ export function RetellPhaseBar() {
             data-testid="retell-finish-speaking-btn"
             disabled={!isReady}
             onClick={() => finishRetellSpeaking()}
-            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
           >
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Kể xong — Sang Pha 3</span>

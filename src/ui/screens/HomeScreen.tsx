@@ -57,76 +57,84 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         tabIndex={-1}
         inert={isLocalModalBlocking ? true : undefined}
         aria-hidden={isLocalModalBlocking || undefined}
-        className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 focus:outline-none"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:py-5 focus:outline-none"
       >
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <h1
               tabIndex={-1}
-              className="text-2xl font-bold text-[var(--text-primary)] focus:outline-none"
+              className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl focus:outline-none"
             >
               {t('screens.home.title')}
             </h1>
-            <p className="text-sm text-[var(--text-secondary)]">{t('screens.home.subtitle')}</p>
+            <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
+              {t('screens.home.subtitle')}
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleOpenKeyVault}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
+            className="min-h-11 inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-card)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:text-sm"
           >
-            <KeyRound className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <KeyRound className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>{t('screens.home.manageKeysCta')}</span>
           </button>
         </header>
 
         <section
           aria-label={t('screens.home.statsSummary')}
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)]"
         >
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-            <MessageSquare
-              className="h-5 w-5 shrink-0 text-[var(--state-ai-speaking)]"
-              aria-hidden="true"
-            />
-            <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] sm:h-8 sm:w-8">
+              <MessageSquare
+                className="h-4 w-4 text-[var(--state-ai-speaking)]"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col">
               <span
                 data-testid="home-stat-sessions"
-                className="tabular-nums text-lg font-bold text-[var(--text-primary)]"
+                className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
               >
                 {totalSessions}
               </span>
-              <span className="text-xs text-[var(--text-secondary)]">
+              <span className="truncate text-[11px] leading-tight text-[var(--text-secondary)] sm:text-xs">
                 {t('screens.home.totalSessions')}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-            <Flame className="h-5 w-5 shrink-0 text-[var(--state-waiting)]" aria-hidden="true" />
-            <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] sm:h-8 sm:w-8">
+              <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+            </div>
+            <div className="flex min-w-0 flex-col">
               <span
                 data-testid="home-stat-mistakes"
-                className="tabular-nums text-lg font-bold text-[var(--text-primary)]"
+                className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
               >
                 {openMistakes}
               </span>
-              <span className="text-xs text-[var(--text-secondary)]">
+              <span className="truncate text-[11px] leading-tight text-[var(--text-secondary)] sm:text-xs">
                 {t('screens.home.openMistakes')}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
-            <Bookmark className="h-5 w-5 shrink-0 text-[var(--state-success)]" aria-hidden="true" />
-            <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] sm:h-8 sm:w-8">
+              <Bookmark className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
+            </div>
+            <div className="flex min-w-0 flex-col">
               <span
                 data-testid="home-stat-phrases"
-                className="tabular-nums text-lg font-bold text-[var(--text-primary)]"
+                className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
               >
                 {pinnedPhrases}
               </span>
-              <span className="text-xs text-[var(--text-secondary)]">
+              <span className="truncate text-[11px] leading-tight text-[var(--text-secondary)] sm:text-xs">
                 {t('screens.home.pinnedPhrases')}
               </span>
             </div>

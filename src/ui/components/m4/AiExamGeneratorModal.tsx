@@ -1,10 +1,10 @@
-import { CheckCircle2, Play, Sparkles, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Play, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { ExamPack } from '../../../core/storage/types';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
-import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { formatUiError } from '../../utils/formatUiError';
+import { ModalShell } from '../ModalShell';
 import { EXAM_TYPE_OPTIONS } from './catalogDisplay';
 
 const MAX_CUSTOM_EXAMS = 8;
@@ -52,15 +52,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdExam, setCreatedExam] = useState<ExamPack | null>(null);
 
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-
-  useDialogFocus({
-    isOpen,
-    dialogRef,
-    initialFocusRef: closeButtonRef,
-    onClose,
-  });
 
   useEffect(() => {
     if (isOpen) {
@@ -69,10 +61,6 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
       setCreatedExam(null);
     }
   }, [isOpen, defaultExamType]);
-
-  if (!isOpen) {
-    return null;
-  }
 
   const customExams = settings.customExams ?? [];
   const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
@@ -143,183 +131,162 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ai-exam-modal-title"
-        data-testid="ai-exam-modal"
-        className="flex max-h-[90vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xl"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      dialogTestId="ai-exam-modal"
+      title="AI Sinh Đề Thi Mới"
+      subtitle={`Tạo bộ đề thi chuẩn cấu trúc cho 7 kỳ thi bằng Gemini 4 (lưu tối đa ${MAX_CUSTOM_EXAMS} đề AI).`}
+      icon={<Sparkles className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />}
+      closeLabel="Đóng"
+      initialFocusRef={closeButtonRef}
+      closeButtonRef={closeButtonRef}
+    >
+      <form
+        onSubmit={(e) => {
+          void handleSubmit(e);
+        }}
+        className="flex flex-col gap-3.5"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id="ai-exam-modal-title" className="text-lg font-bold text-[var(--text-primary)]">
-              AI Sinh Đề Thi Mới
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Tạo bộ đề thi chuẩn cấu trúc cho 7 kỳ thi bằng Gemini 4 (lưu tối đa {MAX_CUSTOM_EXAMS}{' '}
-              đề AI).
-            </p>
-          </div>
-
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label="Đóng"
-            onClick={onClose}
-            className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            void handleSubmit(e);
-          }}
-          className="flex flex-col gap-3"
-        >
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">Loại kỳ thi chuẩn</span>
-            <select
-              aria-label="Loại kỳ thi chuẩn"
-              data-testid="ai-exam-type-select"
-              value={examType}
-              disabled={isGenerating}
-              onChange={(e) => setExamType(e.target.value as ExamPack['examType'])}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-            >
-              {EXAM_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.examType} value={opt.examType}>
-                  {opt.labelVi}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">
-              Chủ đề / Ngữ cảnh trọng tâm (tùy chọn)
-            </span>
-            <input
-              type="text"
-              aria-label="Chủ đề hoặc ngữ cảnh trọng tâm"
-              data-testid="ai-exam-topic-input"
-              placeholder="Vd: Công nghệ tài chính, môi trường công sở, du lịch bền vững..."
-              value={topicHint}
-              disabled={isGenerating}
-              onChange={(e) => setTopicHint(e.target.value)}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-            />
-          </label>
-
-          {errorMessage && (
-            <p
-              role="alert"
-              className="rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--state-recording)]"
-            >
-              {errorMessage}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            data-testid="ai-exam-submit-btn"
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">Loại kỳ thi chuẩn</span>
+          <select
+            aria-label="Loại kỳ thi chuẩn"
+            data-testid="ai-exam-type-select"
+            value={examType}
             disabled={isGenerating}
-            className="min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+            onChange={(e) => setExamType(e.target.value as ExamPack['examType'])}
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>{isGenerating ? 'Đang tạo bộ đề thi...' : 'Sinh đề thi bằng AI'}</span>
-          </button>
-        </form>
+            {EXAM_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.examType} value={opt.examType}>
+                {opt.labelVi}
+              </option>
+            ))}
+          </select>
+        </label>
 
-        {createdExam && (
-          <div
-            data-testid="ai-exam-created-banner"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-success)] bg-[var(--bg-elevated)] p-3"
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--text-secondary)]">
+            Chủ đề / Ngữ cảnh trọng tâm (tùy chọn)
+          </span>
+          <input
+            type="text"
+            aria-label="Chủ đề hoặc ngữ cảnh trọng tâm"
+            data-testid="ai-exam-topic-input"
+            placeholder="Vd: Công nghệ tài chính, môi trường công sở, du lịch bền vững..."
+            value={topicHint}
+            disabled={isGenerating}
+            onChange={(e) => setTopicHint(e.target.value)}
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          />
+        </label>
+
+        {errorMessage && (
+          <p
+            role="alert"
+            className="rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3 py-2 text-xs font-medium text-[var(--state-recording)]"
           >
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--state-success)]">
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Đã tạo: {createdExam.titleVi}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-testid="ai-exam-launch-now-btn"
-                disabled={!canLaunchExam}
-                onClick={() => handleLaunchExamNow(createdExam)}
-                className="min-h-9 inline-flex items-center gap-1 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
-              >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Thi ngay</span>
-              </button>
-            </div>
-          </div>
+            {errorMessage}
+          </p>
         )}
 
-        <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-            <span>Đề thi AI đã lưu</span>
-            <span data-testid="ai-exam-count" className="tabular-nums">
-              {customExams.length}/{MAX_CUSTOM_EXAMS}
-            </span>
+        <button
+          type="submit"
+          data-testid="ai-exam-submit-btn"
+          disabled={isGenerating}
+          className="min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+        >
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <span>{isGenerating ? 'Đang tạo bộ đề thi...' : 'Sinh đề thi bằng AI'}</span>
+        </button>
+      </form>
+
+      {createdExam && (
+        <div
+          data-testid="ai-exam-created-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-success)] bg-[var(--tint-success-bg)] p-3"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--state-success)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Đã tạo: {createdExam.titleVi}</span>
           </div>
-
-          {customExams.length === 0 ? (
-            <p className="text-xs text-[var(--text-secondary)]">Chưa có đề thi AI nào.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {customExams.map((exam) => (
-                <li
-                  key={exam.id}
-                  data-testid={`custom-exam-item-${exam.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-bold uppercase text-[var(--state-ai-speaking)]">
-                      {exam.language}
-                    </span>
-                    <span className="font-medium text-[var(--text-primary)]">{exam.titleVi}</span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleSelectExam(exam);
-                      }}
-                      className="min-h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-                    >
-                      Chọn dùng
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canLaunchExam}
-                      onClick={() => handleLaunchExamNow(exam)}
-                      className="min-h-9 inline-flex items-center gap-1 rounded-lg bg-[var(--state-recording-btn)] px-2.5 py-1 font-semibold text-white hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
-                    >
-                      <Play className="h-3 w-3" aria-hidden="true" />
-                      <span>Thi ngay</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Xóa đề ${exam.titleVi}`}
-                      onClick={() => {
-                        void deleteCustomExamPack(exam.id);
-                      }}
-                      className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="ai-exam-launch-now-btn"
+              disabled={!canLaunchExam}
+              onClick={() => handleLaunchExamNow(createdExam)}
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Thi ngay</span>
+            </button>
+          </div>
         </div>
+      )}
+
+      <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
+          <span>Đề thi AI đã lưu</span>
+          <span data-testid="ai-exam-count" className="tabular-nums">
+            {customExams.length}/{MAX_CUSTOM_EXAMS}
+          </span>
+        </div>
+
+        {customExams.length === 0 ? (
+          <p className="text-xs text-[var(--text-secondary)]">Chưa có đề thi AI nào.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {customExams.map((exam) => (
+              <li
+                key={exam.id}
+                data-testid={`custom-exam-item-${exam.id}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
+                    {exam.language}
+                  </span>
+                  <span className="font-medium text-[var(--text-primary)]">{exam.titleVi}</span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleSelectExam(exam);
+                    }}
+                    className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  >
+                    Chọn dùng
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canLaunchExam}
+                    onClick={() => handleLaunchExamNow(exam)}
+                    className="min-h-11 inline-flex items-center gap-1 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                  >
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                    <span>Thi ngay</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Xóa đề ${exam.titleVi}`}
+                    onClick={() => {
+                      void deleteCustomExamPack(exam.id);
+                    }}
+                    className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-    </div>
+    </ModalShell>
   );
 }
 

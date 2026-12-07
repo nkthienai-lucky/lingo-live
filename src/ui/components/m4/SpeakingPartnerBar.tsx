@@ -80,20 +80,20 @@ export function SpeakingPartnerBar({
     <section
       aria-label="Tùy chỉnh bạn đối thoại AI"
       data-testid="speaking-partner-bar"
-      className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5"
+      className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3"
     >
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Bạn đối thoại AI</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Mức sửa lỗi</span>
           <div
             role="group"
             aria-label="Mức sửa lỗi"
-            className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+            className="inline-flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5"
           >
             {CORRECTION_OPTIONS.map((opt) => {
               const selected = activeCorrection === opt.value;
@@ -105,7 +105,7 @@ export function SpeakingPartnerBar({
                   aria-pressed={selected}
                   data-testid={`partner-correction-${opt.value}`}
                   onClick={() => applySetting({ correctionIntensity: opt.value })}
-                  className={`min-h-9 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
+                  className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                     selected
                       ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -118,12 +118,12 @@ export function SpeakingPartnerBar({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Tốc độ AI</span>
           <div
             role="group"
             aria-label="Tốc độ AI"
-            className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+            className="inline-flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5"
           >
             {PACE_OPTIONS.map((opt) => {
               const selected = activePace === opt.value;
@@ -135,7 +135,7 @@ export function SpeakingPartnerBar({
                   aria-pressed={selected}
                   data-testid={`partner-pace-${opt.value}`}
                   onClick={() => applySetting({ aiPaceStyle: opt.value })}
-                  className={`min-h-9 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
+                  className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                     selected
                       ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -148,12 +148,12 @@ export function SpeakingPartnerBar({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Tính cách AI</span>
           <div
             role="group"
             aria-label="Tính cách AI"
-            className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+            className="inline-flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5"
           >
             {MOOD_OPTIONS.map((opt) => {
               const selected = activeMood === opt.value;
@@ -165,7 +165,7 @@ export function SpeakingPartnerBar({
                   aria-pressed={selected}
                   data-testid={`partner-mood-${opt.value}`}
                   onClick={() => applySetting({ personaMood: opt.value })}
-                  className={`min-h-9 flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50 ${
+                  className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                     selected
                       ? 'bg-[var(--accent-solid-bg)] text-white'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -178,7 +178,7 @@ export function SpeakingPartnerBar({
           </div>
         </div>
 
-        <label className="flex flex-col gap-1.5 text-xs">
+        <label className="flex min-w-0 flex-col gap-1.5 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Giọng đọc ({activeLanguage.toUpperCase()})</span>
@@ -197,7 +197,7 @@ export function SpeakingPartnerBar({
                 },
               });
             }}
-            className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-60"
+            className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {voiceOptions.map((voice) => (
               <option key={voice} value={voice}>

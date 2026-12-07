@@ -28,11 +28,11 @@ export function DebriefScreen() {
       tabIndex={-1}
       className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 focus:outline-none"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div className="flex flex-col gap-1">
           <h1
             tabIndex={-1}
-            className="text-2xl font-bold text-[var(--text-primary)] focus:outline-none"
+            className="text-2xl font-bold tracking-tight text-[var(--text-primary)] focus:outline-none"
           >
             {t('screens.debrief.title')}
           </h1>
@@ -44,30 +44,30 @@ export function DebriefScreen() {
             type="button"
             disabled={isEvaluating}
             onClick={() => handleNavigate('home')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Home className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <Home className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>{t('screens.debrief.backHome')}</span>
           </button>
 
           <button
             type="button"
             disabled={isEvaluating}
-            onClick={() => handleNavigate('home')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm font-semibold text-[var(--state-success)] hover:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => handleNavigate('library')}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>{t('screens.debrief.newSession')}</span>
+            <BookOpen className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+            <span>{t('screens.debrief.openMistakes')}</span>
           </button>
 
           <button
             type="button"
             disabled={isEvaluating}
-            onClick={() => handleNavigate('library')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => handleNavigate('home')}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <BookOpen className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-            <span>{t('screens.debrief.openMistakes')}</span>
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>{t('screens.debrief.newSession')}</span>
           </button>
         </div>
       </header>

@@ -1,6 +1,7 @@
-import { AlertCircle, Bookmark, Check, Loader2, X } from 'lucide-react';
+import { AlertCircle, Bookmark, BookOpen, Check, Loader2, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../core/errors/AppError';
+import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   resolveModelFallbackCandidates,
@@ -10,9 +11,13 @@ import { lookupWordPhrase, type WordLookupResponse } from '../../core/gemini/Wor
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
-import { useDialogFocus } from '../hooks/useDialogFocus';
 import { formatUiError } from '../utils/formatUiError';
-import { getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
+import {
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+  speakSampleWithBrowserTts,
+} from '../utils/languageHelpers';
+import { ModalShell } from './ModalShell';
 import { RubyText } from './RubyText';
 
 export interface WordLookupModalProps {
@@ -25,7 +30,7 @@ export interface WordLookupModalProps {
 /**
  * Local-first + Gemini REST word lookup dialog (`SPEC-UX-01` §4, `TC-31`).
  * Checks `activeScenario.warmupPhrases` and `phrasebook` before falling back to REST,
- * and allows 1-tap pinning into Phrasebook.
+ * and allows 1-tap TTS sample playback and Phrasebook pinning.
  */
 export function WordLookupModal({
   isOpen,
@@ -45,13 +50,14 @@ export function WordLookupModal({
 
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
+  const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? activeLanguage;
+  const rubyLangAttr = activeLanguage === 'ja' || isRubyAst ? activeLanguage : undefined;
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<WordLookupResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pinning, setPinning] = useState(false);
 
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const targetKey = isOpen && phrase ? `${activeLanguage}::${phrase}` : null;
@@ -71,13 +77,6 @@ export function WordLookupModal({
     pinTargetSeqRef.current += 1;
     setPinning(false);
   }, [targetKey]);
-
-  useDialogFocus({
-    isOpen: isOpen && Boolean(phrase),
-    dialogRef,
-    initialFocusRef: closeButtonRef,
-    onClose,
-  });
 
   useEffect(() => {
     if (!isOpen || !phrase) {
@@ -198,9 +197,9 @@ export function WordLookupModal({
     );
   }, [phrasebook, activeLanguage, result, phrase]);
 
-  if (!isOpen || !phrase) {
-    return null;
-  }
+  const modalOpen = isOpen && Boolean(phrase);
+  const displayPhrase = result?.phrase ?? phrase ?? '';
+  const spokenPhrase = isRubyAst ? stripJaRubyAnnotations(displayPhrase) : displayPhrase;
 
   const handlePin = async () => {
     if (!result || isPinned || pinning || !targetKey) {
@@ -238,120 +237,122 @@ export function WordLookupModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="word-lookup-modal-title"
-        className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl focus:outline-none"
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-          <h2
-            id="word-lookup-modal-title"
-            className="text-base font-semibold text-[var(--text-primary)]"
-          >
-            {t('components.wordLookupModal.title')}
-          </h2>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label={t('components.wordLookupModal.close')}
-            onClick={onClose}
-            className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="flex items-baseline justify-between gap-2">
-          <span lang={activeLanguage} className="text-xl font-bold text-[var(--text-primary)]">
-            {isRubyAst ? <RubyText text={result?.phrase ?? phrase} /> : (result?.phrase ?? phrase)}
+    <ModalShell
+      isOpen={modalOpen}
+      onClose={onClose}
+      title={t('components.wordLookupModal.title')}
+      icon={<BookOpen className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />}
+      closeLabel={t('components.wordLookupModal.close')}
+      maxWidthClass="max-w-md"
+      initialFocusRef={closeButtonRef}
+      closeButtonRef={closeButtonRef}
+      footer={
+        <button
+          type="button"
+          disabled={!result || isPinned || pinning}
+          onClick={() => {
+            void handlePin();
+          }}
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] disabled:shadow-none disabled:opacity-90"
+        >
+          {isPinned ? (
+            <Check className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Bookmark className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>
+            {isPinned
+              ? t('components.wordLookupModal.pinned')
+              : t('components.wordLookupModal.pinPhrasebook')}
           </span>
-          {result && (
-            <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
-              {result.source === 'local'
-                ? t('components.wordLookupModal.localBadge')
-                : t('components.wordLookupModal.restBadge')}
-            </span>
+        </button>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span lang={activeLanguage} className="text-xl font-bold text-[var(--text-primary)]">
+            {isRubyAst ? <RubyText text={displayPhrase} lang={rubyLangAttr} /> : displayPhrase}
+          </span>
+          {displayPhrase && (
+            <button
+              type="button"
+              onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47)}
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            >
+              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('components.warmupCard.listenSample')}</span>
+            </button>
           )}
         </div>
-
-        {loading && (
-          <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            <span>{t('components.wordLookupModal.loading')}</span>
-          </div>
-        )}
-
-        {errorMessage && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--state-recording)]"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
         {result && (
-          <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm">
-            {result.phonetics && (
-              <div>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {t('components.wordLookupModal.phoneticsLabel')}:{' '}
-                </span>
-                <span lang={phoneticsLangAttr} className="font-medium text-[var(--text-primary)]">
-                  {isRubyAst ? <RubyText text={result.phonetics} /> : result.phonetics}
-                </span>
-              </div>
-            )}
+          <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
+            {result.source === 'local'
+              ? t('components.wordLookupModal.localBadge')
+              : t('components.wordLookupModal.restBadge')}
+          </span>
+        )}
+      </div>
 
+      {loading && (
+        <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+          <Loader2
+            className="h-4 w-4 animate-spin text-[var(--accent-text)] motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <span>{t('components.wordLookupModal.loading')}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-xs text-[var(--state-recording)]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {result && (
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm">
+          {result.phonetics && (
             <div>
               <span className="text-xs text-[var(--text-secondary)]">
-                {t('components.wordLookupModal.meaningLabel')}:{' '}
+                {t('components.wordLookupModal.phoneticsLabel')}:{' '}
               </span>
-              <span className="font-semibold text-[var(--state-ai-speaking)]">
-                {result.meaningVi}
+              <span lang={phoneticsLangAttr} className="font-medium text-[var(--text-primary)]">
+                {isRubyAst ? (
+                  <RubyText text={result.phonetics} lang={rubyLangAttr} />
+                ) : (
+                  result.phonetics
+                )}
               </span>
             </div>
+          )}
 
-            {result.example && (
-              <div>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {t('components.wordLookupModal.exampleLabel')}:{' '}
-                </span>
-                <span lang={activeLanguage} className="italic text-[var(--text-primary)]">
-                  {isRubyAst ? <RubyText text={result.example} /> : result.example}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            disabled={!result || isPinned || pinning}
-            onClick={() => {
-              void handlePin();
-            }}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] disabled:opacity-80"
-          >
-            {isPinned ? (
-              <Check className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Bookmark className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>
-              {isPinned
-                ? t('components.wordLookupModal.pinned')
-                : t('components.wordLookupModal.pinPhrasebook')}
+          <div>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {t('components.wordLookupModal.meaningLabel')}:{' '}
             </span>
-          </button>
+            <span className="font-semibold text-[var(--accent-text)]">{result.meaningVi}</span>
+          </div>
+
+          {result.example && (
+            <div>
+              <span className="text-xs text-[var(--text-secondary)]">
+                {t('components.wordLookupModal.exampleLabel')}:{' '}
+              </span>
+              <span lang={activeLanguage} className="italic text-[var(--text-primary)]">
+                {isRubyAst ? (
+                  <RubyText text={result.example} lang={rubyLangAttr} />
+                ) : (
+                  result.example
+                )}
+              </span>
+            </div>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+    </ModalShell>
   );
 }
