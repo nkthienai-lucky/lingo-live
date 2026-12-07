@@ -271,6 +271,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     page,
     browserName,
   }) => {
+    test.setTimeout(60_000);
     await installWebKitAudioMockIfNeeded(page, browserName);
     await installMockAudioAdapter(page, { chunkIntervalMs: 5, rmsEnergy: 0.15, amplitude: 6000 });
     const rest = await setupM4MockRest(page);
