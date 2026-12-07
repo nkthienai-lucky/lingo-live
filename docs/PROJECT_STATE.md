@@ -64,6 +64,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `SPEC-P1-M1` | [2026-12-04-phase-1-m1-core-web-pwa-design.md](superpowers/specs/2026-12-04-phase-1-m1-core-web-pwa-design.md) | `v1.2` | `APPROVED` | Phase 1 Core Web/PWA (`EN+ZH`, TOEIC, D1 Sync, Extension Points) |
 | `SPEC-P2-M2` | [2026-12-04-phase-2-m2-4lang-beginner-exams-design.md](superpowers/specs/2026-12-04-phase-2-m2-4lang-beginner-exams-design.md) | `v1.1` | `APPROVED` | Phase 2 đủ 4 ngôn ngữ, A0, IELTS/HSKK/TOPIK/BJT |
 | `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.2` | `APPROVED` | Phase 3 `M3-A`/`M3-B` split, Gemini 4 Primary Policy, Adapter Parity `M2`, Bundle `< 180 KiB` & 3-Tier Exit Gate; Plan: [2026-12-06-phase-3-m3-advanced-modes-native.md](superpowers/plans/2026-12-06-phase-3-m3-advanced-modes-native.md) |
+| `SPEC-P4-M4` | [2026-12-07-phase-4-m4-speaking-studio-design.md](superpowers/specs/2026-12-07-phase-4-m4-speaking-studio-design.md) | `v1.1` | `APPROVED` | Phase 4 Speaking Studio (`M4-A` Kho 2,400+ tình huống `A0..C1` `1..100` + 14 đề thi + Home Speaking-First; `M4-B` `reflex`/`pronunciation`/`retell` + `Retry Drill` + Partner Controls); Plan: [2026-12-07-phase-4-m4-speaking-studio.md](superpowers/plans/2026-12-07-phase-4-m4-speaking-studio.md) |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL, 17 HIGH & Governance Pass |
 
 ---
@@ -77,6 +78,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `COMPLETED` | Live HTTPS URL `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + `validate:packs` + Lighthouse `>= 0.90` + Live Deploy PASS; Closeout Audit Batches A/B/C hoàn tất (`v0.2.0-m1`) |
 | `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `COMPLETED` | Pass toàn bộ `TC-01..42`, `validate:packs` (12 Scenario Packs + 7 Exam Packs + `.m4a <= 40KB` + `.webp <= 50KB`), Unit/Contract + Chromium E2E (`15/15` specs), Bundle `< 180 KiB` (`v0.3.0-m2`) |
 | `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `GATE_REVIEW` | `SPEC-P3-M3` `v1.2` `APPROVED`; `Gate M3-Auto` PASS (Track `M3-A` live + Mocked Capacitor/Tauri parity + `sync-version.mjs` + Bundle `< 180 KiB` across `web`/`capacitor`/`tauri`), `Gate M3-CI` PASS (`release-mobile.yml` `#47744211273`, `release-desktop.yml` `#47746609721` Ubuntu/macOS/Windows, `test-native-emulators.yml` `#47749894576` Android Emulator API 30/34 & iOS Simulator), chờ `Gate M3-Device` (thiết bị vật lý BT HFP & cuộc gọi thật) |
+| `M4` | Speaking Studio (2,400+ Situations & Deep Speaking Modes) | `IN_PROGRESS` | `SPEC-P4-M4` `v1.1` `APPROVED`; đang triển khai `M4-A` → `M4-B` |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
@@ -100,6 +102,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `DONE` | `TC-48` *(Track `M3-A`: Unit + Chromium E2E `VI ↔ Target` swap, `18.2K` rollover, summary-only Debrief verified)* |
 | `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `IN_QA` | `TC-43..46` *(Track `M3-B`: Capacitor 7 + Tauri v2, `Gate M3-CI` PASS trên Android Emulator API 30/34 & iOS Simulator `#47749894576`, `release-desktop.yml` Linux/macOS/Windows `#47746609721`, `release-mobile.yml` `#47744211273`; chờ `Gate M3-Device` BT HFP & cuộc gọi trên máy thật)* |
 | `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `M1 DONE / M3 IN_QA` | `TC-41, TC-42, TC-44` *(`M1` Web/D1 Sync DONE; `M3` SQLite `sync_meta` & Keystore/Keyring D1 Sync Parity mocked PASS, chờ test thiết bị thật)* |
+| `FR-20` | Kho 2,400+ Tình huống `A0..C1` (`#1..#100` + AI Forge), 14 Đề & Speaking-First Home | `M4` | `IN_DEV` | `Gate M4-A` |
+| `FR-21` | Chế độ Speaking Sâu (`reflex`, `pronunciation`, `retell`), `Retry Drill` & Partner Controls | `M4` | `SPEC_READY` | `Gate M4-B` |
 
 ---
 
