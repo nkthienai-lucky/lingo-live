@@ -66,8 +66,8 @@ const LEVEL_LABELS_BY_LANG: Record<string, Record<CefrLevel, string>> = {
     A0: 'A0 (Hangul)',
     A1: 'A1 (TOPIK 1)',
     A2: 'A2 (TOPIK 2)',
-    B1: 'B1 (TOPIK 3)',
-    B2: 'B2 (TOPIK 4-5)',
+    B1: 'B1 (TOPIK 3-4)',
+    B2: 'B2 (TOPIK 5)',
     C1: 'C1 (TOPIK 6)',
   },
 };

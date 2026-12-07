@@ -20,6 +20,7 @@ import {
   mapCefrToTargetBand,
 } from '../core/languages/LanguageRegistry';
 import type { PackLoader } from '../core/packs/PackLoader';
+import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/MistakeBankManager';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
@@ -203,6 +204,7 @@ export interface AppStoreState {
   switchActiveKey: (id: string) => Promise<void>;
   deleteApiKey: (id: string) => Promise<void>;
   pinPhrase: (input: PinPhraseInput) => Promise<PhrasebookEntry>;
+  markPhrasesPracticed: (phraseIds: string[], now?: number) => Promise<void>;
   deletePhrase: (id: string) => Promise<void>;
   deleteMistake: (id: string) => Promise<void>;
   registerCustomLanguageProfile: (rawJson: string) => Promise<LanguageProfile>;
@@ -311,6 +313,27 @@ export function selectAllExamsForLanguage(
     }
   }
   return merged;
+}
+
+/**
+ * Returns true when a completed `SessionRecord` meets the mastery threshold
+ * required to auto-complete an active Study Path lesson (`>= 15s` active speaking
+ * or structured `pronunciation`/`shadowing`/`retell` drill with at least 1 spoken turn).
+ */
+export function getMasteryThresholdPassed(session: SessionRecord): boolean {
+  if (session.deletedAt) {
+    return false;
+  }
+  const hasSpokenTurn = session.turns.some((t) => t.speaker === 'user');
+  if (!hasSpokenTurn) {
+    return false;
+  }
+  return (
+    session.activeSpeakingSec >= 15 ||
+    session.mode === 'pronunciation' ||
+    session.mode === 'shadowing' ||
+    session.mode === 'retell'
+  );
 }
 
 function readWarmupCacheMap(): Record<string, SituationWarmupData> {
@@ -1666,6 +1689,44 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     return entry;
   },
 
+  async markPhrasesPracticed(phraseIds, now = Date.now()) {
+    const uniqueIds = new Set(phraseIds.map((id) => id.trim()).filter(Boolean));
+    if (uniqueIds.size === 0) {
+      return;
+    }
+    const adapters = get().adapters;
+    const current = get().phrasebook;
+    const updatedEntries: PhrasebookEntry[] = [];
+    const nextPhrasebook = current.map((entry) => {
+      if (!uniqueIds.has(entry.id) || entry.deletedAt) {
+        return entry;
+      }
+      const currentInterval = entry.intervalDays ?? 0;
+      const nextInterval =
+        PHRASE_SRS_INTERVAL_DAYS.find((d) => d > currentInterval) ??
+        PHRASE_SRS_INTERVAL_DAYS[PHRASE_SRS_INTERVAL_DAYS.length - 1];
+      const nextEntry: PhrasebookEntry = {
+        ...entry,
+        practiceCount: (entry.practiceCount ?? 0) + 1,
+        intervalDays: nextInterval,
+        dueAt: now + nextInterval * 86_400_000,
+        lastPracticedAt: now,
+        updatedAt: now,
+      };
+      updatedEntries.push(nextEntry);
+      return nextEntry;
+    });
+    if (updatedEntries.length === 0) {
+      return;
+    }
+    if (adapters) {
+      for (const updated of updatedEntries) {
+        await adapters.localDb.savePhrase(updated);
+      }
+    }
+    set({ phrasebook: nextPhrasebook, lastAppError: null });
+  },
+
   async deletePhrase(id) {
     const adapters = requireAdapters(get());
     const target = get().phrasebook.find((entry) => entry.id === id);
@@ -1887,7 +1948,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   recordCompletedSession(session, updatedMistakes) {
     const activeLessonId = get().activeStudyPathLessonId;
-    const hasSpokenTurn = session.turns.some((t) => t.speaker === 'user');
+    const masteryPassed = getMasteryThresholdPassed(session);
     set((state) => {
       const remaining = state.sessions.filter((item) => item.id !== session.id);
       const mergedMistakesById = new Map(state.mistakes.map((item) => [item.id, item]));
@@ -1898,7 +1959,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       let nextSettings = state.settings;
       let settingsMutated = false;
       const now = Date.now();
-      if (activeLessonId && hasSpokenTurn && !session.deletedAt) {
+      if (activeLessonId && masteryPassed) {
         const currentProgress = nextSettings.studyPathProgress ?? {};
         const prevLangEntry = currentProgress[session.language];
         const prevIds = prevLangEntry?.completedLessonIds ?? [];

@@ -403,7 +403,7 @@ export async function evaluateLiveObjectivesDecision(params: {
 }): Promise<LiveObjectivesDecisionResult> {
   const targetObjectives = params.objectives.slice(0, 6);
   const recentTranscript = params.recentTurns
-    .slice(-8)
+    .slice(-16)
     .map((t) => `${t.speaker === 'user' ? 'Learner' : 'AI'}: ${t.text}`)
     .join('\n');
 

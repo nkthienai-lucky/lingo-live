@@ -386,6 +386,25 @@ export function finishRetellSpeakingOps(deps: SessionRuntimeDeps, rt: SessionRun
   rt.wsClient.sendActivityEnd();
   finalizeActiveUserTurn(deps, rt);
 
+  const keyPointsHint = state.retellState.passage.keyPoints
+    .slice(0, 4)
+    .map((kp, idx) => `(${idx + 1}) ${kp}`)
+    .join('; ');
+  rt.wsClient.sendClientContent(
+    [
+      {
+        role: 'user',
+        parts: [
+          {
+            text: `[Phase 3 Q&A transition] The learner finished retelling. Ask 1–2 concise keypoint verification questions strictly in ${state.activeLanguage}${keyPointsHint ? ` covering: ${keyPointsHint}` : ''}. Do NOT switch to Vietnamese.`,
+          },
+        ],
+      },
+    ],
+    true,
+    true,
+  );
+
   deps.set((prev) => ({
     isPttPressed: false,
     retellState: prev.retellState

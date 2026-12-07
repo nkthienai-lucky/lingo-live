@@ -686,15 +686,17 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       page.getByRole('cell', { name: 'Panel: Voice AI in Everyday Apps' }),
     ).toBeVisible();
 
-    await wsInfo.waitForSent((m) => 'clientContent' in m);
-    await expect(page.getByText('Đang đọc đề...')).toBeVisible();
-    wsInfo.sendJson({ serverContent: { turnComplete: true } });
-
     const q8Scratchpad = page.locator('#scratchpad-q-8');
     await expect(q8Scratchpad).toBeVisible();
     await expect(q8Scratchpad).not.toHaveAttribute('readonly', '');
     await q8Scratchpad.fill('Harborview Hall B 08:30');
     await expect(q8Scratchpad).toHaveValue('Harborview Hall B 08:30');
+
+    // Authentic TOEIC Q8: 45s silent table reading ('info') precedes reading the spoken Q8 prompt
+    await page.getByRole('button', { name: 'Bỏ qua chuẩn bị' }).click();
+    await wsInfo.waitForSent((m) => 'clientContent' in m);
+    await expect(page.getByText('Đang đọc đề...')).toBeVisible();
+    wsInfo.sendJson({ serverContent: { turnComplete: true } });
 
     await page.getByRole('button', { name: 'Bỏ qua chuẩn bị' }).click();
     await expect(page.getByText('Đang trả lời')).toBeVisible();

@@ -1,4 +1,8 @@
-import { Award, Clock, Flame, Gauge, RefreshCw } from 'lucide-react';
+import { AlertCircle, Award, Clock, Flame, Gauge, RefreshCw } from 'lucide-react';
+import {
+  classifyPaceAgainstBenchmark,
+  getCefrPaceBenchmark,
+} from '../../../core/scoring/WpmSpmCpmCalculator';
 import type { SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { formatExamTypeLabel } from '../../../state/sessionHelpers';
@@ -56,6 +60,8 @@ function estimateRingProgressPct(session: SessionRecord): number {
       return 52;
     case 'A1':
       return 38;
+    case 'A0':
+      return 22;
     default:
       return 70;
   }
@@ -81,6 +87,11 @@ export function DebriefHeroCard({
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - ringPct / 100);
+  const paceBenchmark = getCefrPaceBenchmark(session.language, session.targetBand);
+  const paceClass = classifyPaceAgainstBenchmark(session.speedMetric, paceBenchmark);
+  const isTextFallback = session.evaluationMode === 'text_fallback';
+  const fillerDisplay = isTextFallback ? '—' : session.fillerCount;
+  const calibrationDivergenceVi = evaluation?.decisionCalibration?.calibrationDivergenceVi;
 
   return (
     <section className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
@@ -208,6 +219,15 @@ export function DebriefHeroCard({
                   {t('components.debriefScoreCard.cefrLabel', { level: evaluation.cefrEquivalent })}
                 </span>
               )}
+              {calibrationDivergenceVi && (
+                <span
+                  data-testid="debrief-calibration-divergence"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-waiting)]"
+                >
+                  <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{calibrationDivergenceVi}</span>
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -245,6 +265,26 @@ export function DebriefHeroCard({
             >
               {speedDisplay}
             </span>
+            <span
+              data-testid="debrief-pace-benchmark"
+              className={`mt-0.5 inline-flex w-fit rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+                paceClass === 'optimal'
+                  ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                  : paceClass === 'slow'
+                    ? 'bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
+                    : paceClass === 'fast'
+                      ? 'bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
+                      : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {paceClass === 'optimal'
+                ? `Đạt chuẩn ${paceBenchmark.cefr} (${paceBenchmark.minOptimal}–${paceBenchmark.maxOptimal})`
+                : paceClass === 'slow'
+                  ? `Hơi chậm · Chuẩn ${paceBenchmark.cefr}: ${paceBenchmark.minOptimal}–${paceBenchmark.maxOptimal}`
+                  : paceClass === 'fast'
+                    ? `Nhanh · Chuẩn ${paceBenchmark.cefr}: ${paceBenchmark.minOptimal}–${paceBenchmark.maxOptimal}`
+                    : `Chuẩn ${paceBenchmark.cefr}: ${paceBenchmark.minOptimal}–${paceBenchmark.maxOptimal} ${paceBenchmark.unit.toUpperCase()}`}
+            </span>
           </div>
         </div>
 
@@ -260,7 +300,7 @@ export function DebriefHeroCard({
               data-testid="debrief-filler-count"
               className="tabular-nums text-base font-bold text-[var(--text-primary)]"
             >
-              {session.fillerCount}
+              {fillerDisplay}
             </span>
           </div>
         </div>

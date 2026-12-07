@@ -27,6 +27,7 @@ export interface CompileLiveSystemInstructionParams {
   debateConfig?: DebateSessionConfig | null;
   injectedMistakes?: MistakeEntry[];
   targetMistakeIds?: string[];
+  targetPhrases?: string[];
   targetSentences?: string[];
   correctionIntensity?: CorrectionIntensity;
   aiPaceStyle?: AiPaceStyle;
@@ -94,14 +95,14 @@ const EXAM_RUBRIC_INSTRUCTIONS: Record<NonNullable<ExamPack['examType']>, string
     'Rubric: HSKK Advanced (0-100, pass >= 60): tone_pronunciation (35%), fluency (25%), grammar_vocab (25%), task_completion (15%). Each dimension maxScore 100.',
   topik_speaking:
     'Rubric: TOPIK Speaking (0-200 -> Level 1-6): 4 equal criteria (25% each): honorifics_register (높임말), grammar_particles, pronunciation_batchim, fluency_task. Score honorifics_register on overall speech quality BEFORE applying the -15% formal 반말 deduction; set inappropriateBanmal=true ONLY if formal contexts used inappropriate casual/반말 speech (and honorificPenaltyApplied=false so the client scaler applies the -15% deduction once).',
-  bjt: 'Rubric: BJT Business Japanese (0-800 -> J5..J1+): evaluate Keigo accuracy, business appropriateness, fluency, and pronunciation.',
+  bjt: 'Rubric: BJT Business Japanese (0-800 -> J5..J1+): Score 4 dimensions (key: "keigo_accuracy", "business_appropriateness", "fluency", "pronunciation", maxScore: 200 each) evaluating Keigo accuracy, business appropriateness, fluency, and pronunciation.',
 };
 
 const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
   roleplay:
     'Mode Roleplay: Stay strictly in character, advance naturally through the objective checklist, and ask 1 concise follow-up question per turn.',
   coach:
-    'Mode Coach: After each learner turn, identify at most 1–2 core errors (never overwhelm with a long list), clearly read the corrected sentence aloud as a model, and invite the learner to repeat/retry that corrected sentence before moving on.',
+    'Mode Coach: After each learner turn, identify at most 1–2 core errors (never overwhelm with a long list), include [RECAST: <natural sentence>] in your written transcript when gently recasting a learner error, clearly read the corrected sentence aloud as a model, and invite the learner to repeat/retry that corrected sentence before moving on.',
   exam_sim:
     'Mode Exam Sim: Act as a strict official examiner. Read each exam prompt verbatim as instructed. Give NO praise, NO hints, NO error corrections, and NO mid-test feedback.',
   shadowing:
@@ -119,7 +120,7 @@ const MODE_BEHAVIOR_INSTRUCTIONS: Record<TrainingMode, string> = {
   reflex:
     'Mode Reflex (Quick Response): Keep turns short (1–2 sentences) and end with a direct question so the learner must respond spontaneously under time pressure.',
   pronunciation:
-    'Mode Pronunciation & Rhythm: Read target sentences inside <read_aloud>...</read_aloud> clearly when asked; after the learner repeats, point out 1 focused pronunciation or intonation fix.',
+    'Mode Pronunciation & Rhythm: Read target sentences inside <read_aloud>...</read_aloud> clearly when asked; after the learner repeats, give brief target-language praise and point out 1 focused pronunciation or intonation fix. In pronunciation mode only, add 1 ultra-short Vietnamese tip in parentheses naming the exact sound/tone to adjust.',
   retell:
     'Mode Listen & Retell: Read the passage inside <read_aloud>...</read_aloud> clearly in Phase 1, listen silently while the learner retells it in Phase 2, then ask 2 concise verification questions in Phase 3.',
 };
@@ -384,9 +385,11 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
   const block4 =
     params.mode === 'interpret'
       ? '[4. Audio Stream Rule]\nKeep translations concise and natural in the target output language.'
-      : isBeginnerA0
-        ? `[4. Beginner A0 Anti-Accent-Bleed]\nCRITICAL AUDIO RULE: Output PURE ${langName} only on the AI audio stream. NEVER speak Vietnamese or mix Vietnamese words/explanations into audio (Vietnamese scaffolding is shown on UI text only).`
-        : `[4. Audio Language Lock]\nMaintain PURE ${langName} pronunciation on the AI audio stream without switching to Vietnamese.`;
+      : params.mode === 'pronunciation'
+        ? `[4. Pronunciation Audio & Tip Rule]\nRead model sentences in PURE ${langName}. After the learner repeats, give brief ${langName} praise and 1 focused fix; in pronunciation mode only, add 1 ultra-short Vietnamese tip in parentheses naming the exact sound/tone to adjust.`
+        : isBeginnerA0
+          ? `[4. Beginner A0 Anti-Accent-Bleed]\nCRITICAL AUDIO RULE: Output PURE ${langName} only on the AI audio stream. NEVER speak Vietnamese or mix Vietnamese words/explanations into audio (Vietnamese scaffolding is shown on UI text only).`
+          : `[4. Audio Language Lock]\nMaintain PURE ${langName} pronunciation on the AI audio stream without switching to Vietnamese.`;
 
   const blocks = [block1, block2, block3, block4];
 
@@ -400,7 +403,9 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
     params.mode !== 'exam_sim' && params.mode !== 'shadowing' && params.mode !== 'interpret';
   if (allowsPartnerControls) {
     const partnerLines: string[] = [];
-    if (params.correctionIntensity) {
+    const allowsLiveCorrection =
+      params.mode !== 'diary' && params.mode !== 'drill_432' && params.mode !== 'retell';
+    if (params.correctionIntensity && allowsLiveCorrection) {
       partnerLines.push(CORRECTION_INTENSITY_NOTES[params.correctionIntensity]);
     }
     if (params.aiPaceStyle) {
@@ -450,7 +455,10 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
         );
       }
     } else {
-      const topMistakes = selectTopInjectedMistakes(params.injectedMistakes, params.language, 2);
+      const topMistakes = selectTopInjectedMistakes(params.injectedMistakes, params.language, 2, {
+        preferDueSrs: true,
+        includeRetentionCheck: true,
+      });
       if (topMistakes.length > 0) {
         const formattedList = topMistakes
           .map((m, idx) => `[${idx + 1}] ${m.patternSummary}`)
@@ -460,6 +468,17 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
         );
       }
     }
+  }
+
+  const cleanTargetPhrases = (params.targetPhrases ?? [])
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  if (allowsMistakeSteering && cleanTargetPhrases.length > 0) {
+    const formattedPhrases = cleanTargetPhrases.map((p, idx) => `(${idx + 1}) "${p}"`).join(', ');
+    blocks.push(
+      `[6. Active Phrasebook Challenge]\nNaturally create conversational openings encouraging the learner to use these 2–3 pinned phrases (${formattedPhrases}), and gently reinforce them when used accurately.`,
+    );
   }
 
   return blocks.join('\n\n');
@@ -528,6 +547,7 @@ export function buildEvaluatorRequest(
     `Session Context: mode=${params.mode}, track=${params.track}, targetBand=${params.targetBand}${params.examType ? `, examType=${params.examType}` : ''}${params.topicTitle ? `, topic="${params.topicTitle}"` : ''}, evaluationMode=${evalModeLabel}.`,
     buildRubricInstruction(params),
     `Contextual Filler Counting (contextualFillerCount): Count ONLY genuine hesitation fillers (${fillerGuide}) and exclude meaningful lexical uses; output the integer total in contextualFillerCount.`,
+    'Upgrade Ladder Rules (upgradeLadder): Quote userSaid verbatim from the learner transcript, and produce 2–4 upgrades showing clear escalation from naturalTargetBand (natural spoken phrasing at targetBand) to plusOneBand (stronger +1 proficiency band expression), with concise Vietnamese whyBetterVi.',
     'Vietnamese Output Rule: Write labelVi, audioPronunciationNotesVi, whyBetterVi, and explanationVi in natural, constructive Vietnamese.',
   ];
 

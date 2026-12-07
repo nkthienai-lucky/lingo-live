@@ -1,6 +1,7 @@
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { LanguageCode, ScenarioPack } from '../../core/storage/types';
 import { useAppStore } from '../appStore';
+import { expandBracketTemplate, isDrillableTemplatePattern } from '../sessionHelpers';
 import { clearTimer, syncMicGate, transitionReadySubState } from '../sessionStateOps';
 import type {
   PronunciationRuntimeState,
@@ -40,6 +41,22 @@ function appendUniqueSentence(target: string[], seen: Set<string>, raw: string |
   target.push(clean);
 }
 
+function formatDecisionPronunciationFeedback(
+  score: number,
+  passed: boolean,
+  aiText?: string,
+): string {
+  const prefix = `Mức ${score}/4 (${passed ? 'Đạt' : 'Cần đọc rõ hơn'})`;
+  const cleanAi = aiText?.trim();
+  if (!cleanAi) {
+    return prefix;
+  }
+  if (cleanAi.startsWith('Mức ')) {
+    return cleanAi;
+  }
+  return `${prefix} — ${cleanAi}`;
+}
+
 /** Builds 3–8 target sentences for `pronunciation` mode (or exact 1–8 `targetSentences` for Retry Drill). */
 export function buildPronunciationSentences(
   scenario: ScenarioPack | null,
@@ -63,23 +80,19 @@ export function buildPronunciationSentences(
   const collected: string[] = [];
   const seen = new Set<string>();
 
-  if (scenario?.catalogMeta?.starterSentences) {
-    for (const s of scenario.catalogMeta.starterSentences) {
-      appendUniqueSentence(collected, seen, s);
-    }
-  }
   if (scenario) {
     for (const wp of scenario.warmupPhrases) {
-      appendUniqueSentence(collected, seen, wp.example || wp.phrase);
+      appendUniqueSentence(collected, seen, wp.example?.trim() || wp.phrase);
+    }
+    if (scenario.catalogMeta?.starterSentences) {
+      for (const s of scenario.catalogMeta.starterSentences) {
+        appendUniqueSentence(collected, seen, s);
+      }
     }
     for (const tpl of scenario.templates) {
-      appendUniqueSentence(collected, seen, tpl.pattern);
-    }
-    for (const obj of scenario.objectiveChecklist) {
-      if (collected.length >= MAX_PRONUNCIATION_SENTENCES) {
-        break;
+      if (isDrillableTemplatePattern(tpl.pattern)) {
+        appendUniqueSentence(collected, seen, expandBracketTemplate(tpl.pattern));
       }
-      appendUniqueSentence(collected, seen, obj);
     }
   }
 
@@ -238,6 +251,7 @@ export function onPronunciationAiDrainComplete(deps: SessionRuntimeDeps, rt: Ses
     const lastAiTurn = [...state.turns].reverse().find((turn) => turn.speaker === 'ai');
     const idx = state.pronunciationState.currentIndex;
     if (lastAiTurn?.text.trim()) {
+      const aiFeedback = lastAiTurn.text.trim();
       deps.set((prev) => {
         if (!prev.pronunciationState) {
           return {};
@@ -246,7 +260,19 @@ export function onPronunciationAiDrainComplete(deps: SessionRuntimeDeps, rt: Ses
           pronunciationState: {
             ...prev.pronunciationState,
             sentences: prev.pronunciationState.sentences.map((item) =>
-              item.index === idx ? { ...item, feedbackVi: lastAiTurn.text.trim() } : item,
+              item.index === idx
+                ? {
+                    ...item,
+                    feedbackVi:
+                      item.decisionScore !== undefined
+                        ? formatDecisionPronunciationFeedback(
+                            item.decisionScore,
+                            Boolean(item.decisionPassed),
+                            aiFeedback,
+                          )
+                        : aiFeedback,
+                  }
+                : item,
             ),
           },
         };
@@ -398,6 +424,12 @@ async function runPronunciationTurnDecision(
                   decisionPassed: result.passed,
                   decisionConfidence: result.confidence,
                   decisionScore: result.scoreOutOf4,
+                  avoidedMistakeIds: result.avoidedMistakeIds,
+                  feedbackVi: formatDecisionPronunciationFeedback(
+                    result.scoreOutOf4,
+                    result.passed,
+                    item.feedbackVi?.startsWith('Mức ') ? undefined : item.feedbackVi,
+                  ),
                   ...(result.passed ? { passed: true } : {}),
                 }
               : item,

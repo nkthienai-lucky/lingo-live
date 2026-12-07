@@ -5,7 +5,13 @@ import type {
   AudioPlaybackOptions,
   AudioRoute,
 } from '../../core/audio/AudioEngineAdapter';
-import { base64ToPcm16, decodeWavPcm16, pcm16ToBase64 } from '../../core/audio/wavEncoder';
+import {
+  base64ToPcm16,
+  decodeWavPcm16,
+  encodePcm16kToWav,
+  pcm16ToBase64,
+  wavBytesToBlob,
+} from '../../core/audio/wavEncoder';
 import { createAppError, LingoAppError } from '../../core/errors/AppError';
 
 const WORKLET_PROCESSOR_NAME = 'pcm-processor';
@@ -27,6 +33,16 @@ interface WorkletPcmMessage {
   pcmBuffer?: ArrayBuffer;
   rmsEnergy?: number;
   isTailFlush?: boolean;
+}
+
+interface HtmlAudioEntry {
+  ctx: AudioContext;
+  buffer: AudioBuffer;
+  rate: 0.85 | 1.0;
+  genAtStart: number;
+  audio: HTMLAudioElement;
+  url: string;
+  onFinished?: () => void;
 }
 
 type AudioContextConstructor = typeof AudioContext;
@@ -98,6 +114,9 @@ export class WebAudioEngine implements AudioEngineAdapter {
   private nextPlayTime = 0;
 
   private readonly activeSources = new Set<AudioBufferSourceNode>();
+  private readonly activeAudioEntries = new Set<HtmlAudioEntry>();
+  private readonly pendingAudioQueue: HtmlAudioEntry[] = [];
+  private currentHtmlAudioEntry: HtmlAudioEntry | null = null;
   private readonly playbackAbortResolvers = new Set<() => void>();
   private readonly playbackDrainedListeners = new Set<() => void>();
   private readonly interruptionListeners = new Set<(type: AudioInterruptionType) => void>();
@@ -564,6 +583,26 @@ export class WebAudioEngine implements AudioEngineAdapter {
 
   flushPlayback(): void {
     this.playbackGeneration += 1;
+    this.pendingAudioQueue.length = 0;
+    this.currentHtmlAudioEntry = null;
+    const htmlEntries = Array.from(this.activeAudioEntries);
+    this.activeAudioEntries.clear();
+    for (const entry of htmlEntries) {
+      entry.audio.onended = null;
+      entry.audio.onerror = null;
+      try {
+        entry.audio.pause();
+        entry.audio.src = '';
+      } catch {
+        // Ignore HTMLAudio stop errors
+      }
+      try {
+        URL.revokeObjectURL(entry.url);
+      } catch {
+        // Ignore ObjectURL revoke errors
+      }
+    }
+
     const sources = Array.from(this.activeSources);
     this.activeSources.clear();
     this.nextPlayTime = 0;
@@ -605,7 +644,184 @@ export class WebAudioEngine implements AudioEngineAdapter {
     return buffer;
   }
 
+  private audioBufferToPcm16(buffer: AudioBuffer): Int16Array {
+    const floatData = buffer.getChannelData(0);
+    const pcm = new Int16Array(floatData.length);
+    for (let i = 0; i < floatData.length; i += 1) {
+      const clamped = Math.max(-1, Math.min(1, floatData[i]));
+      pcm[i] = clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
+    }
+    return pcm;
+  }
+
+  private cleanupHtmlAudioEntry(entry: HtmlAudioEntry): void {
+    entry.audio.onended = null;
+    entry.audio.onerror = null;
+    this.activeAudioEntries.delete(entry);
+    if (this.currentHtmlAudioEntry === entry) {
+      this.currentHtmlAudioEntry = null;
+    }
+    try {
+      URL.revokeObjectURL(entry.url);
+    } catch {
+      // Ignore ObjectURL revoke errors
+    }
+  }
+
+  private drainRemainingHtmlQueueToWebAudio(initialEntry: HtmlAudioEntry): void {
+    const entries = [
+      initialEntry,
+      ...this.pendingAudioQueue.splice(0, this.pendingAudioQueue.length),
+    ];
+    for (const entry of entries) {
+      this.cleanupHtmlAudioEntry(entry);
+      const started = this.scheduleWebAudioBufferSource(
+        entry.ctx,
+        entry.buffer,
+        entry.rate,
+        entry.onFinished,
+      );
+      if (!started) {
+        entry.onFinished?.();
+      }
+    }
+    if (this.activeAudioEntries.size === 0 && this.activeSources.size === 0) {
+      this.nextPlayTime = 0;
+      this.emitPlaybackDrained();
+    }
+  }
+
+  private startHtmlAudioEntry(entry: HtmlAudioEntry): boolean {
+    this.currentHtmlAudioEntry = entry;
+    const finishAndAdvance = () => {
+      if (!this.activeAudioEntries.has(entry)) {
+        return;
+      }
+      this.cleanupHtmlAudioEntry(entry);
+      entry.onFinished?.();
+      if (entry.genAtStart !== this.playbackGeneration) {
+        return;
+      }
+      this.startNextQueuedHtmlAudio();
+      if (this.activeAudioEntries.size === 0 && this.activeSources.size === 0) {
+        this.nextPlayTime = 0;
+        this.emitPlaybackDrained();
+      }
+    };
+
+    const fallbackToWebAudio = () => {
+      if (!this.activeAudioEntries.has(entry)) {
+        return;
+      }
+      if (entry.genAtStart !== this.playbackGeneration) {
+        this.cleanupHtmlAudioEntry(entry);
+        return;
+      }
+      this.drainRemainingHtmlQueueToWebAudio(entry);
+    };
+
+    entry.audio.onended = finishAndAdvance;
+    entry.audio.onerror = fallbackToWebAudio;
+
+    try {
+      const playResult: unknown = entry.audio.play();
+      if (!playResult || typeof (playResult as { then?: unknown }).then !== 'function') {
+        this.cleanupHtmlAudioEntry(entry);
+        return false;
+      }
+      void (playResult as Promise<void>).catch(() => {
+        fallbackToWebAudio();
+      });
+      return true;
+    } catch {
+      this.cleanupHtmlAudioEntry(entry);
+      return false;
+    }
+  }
+
+  private startNextQueuedHtmlAudio(): void {
+    while (this.pendingAudioQueue.length > 0 && this.currentHtmlAudioEntry === null) {
+      const next = this.pendingAudioQueue.shift()!;
+      if (!this.activeAudioEntries.has(next)) {
+        continue;
+      }
+      const started = this.startHtmlAudioEntry(next);
+      if (!started) {
+        this.drainRemainingHtmlQueueToWebAudio(next);
+      }
+      break;
+    }
+  }
+
+  private trySchedulePitchPreservingAudio(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    rate: 0.85 | 1.0,
+    onFinished?: () => void,
+  ): boolean {
+    if (
+      rate === 1.0 ||
+      typeof HTMLAudioElement === 'undefined' ||
+      typeof Audio !== 'function' ||
+      typeof URL === 'undefined' ||
+      typeof URL.createObjectURL !== 'function' ||
+      typeof URL.revokeObjectURL !== 'function'
+    ) {
+      return false;
+    }
+
+    let url = '';
+    try {
+      const pcm = this.audioBufferToPcm16(buffer);
+      const wavBytes = encodePcm16kToWav(pcm, buffer.sampleRate || PLAYBACK_SAMPLE_RATE);
+      url = URL.createObjectURL(wavBytesToBlob(wavBytes));
+      const audio = new Audio(url);
+      audio.playbackRate = rate;
+      audio.preservesPitch = true;
+      (audio as unknown as { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+
+      const entry: HtmlAudioEntry = {
+        ctx,
+        buffer,
+        rate,
+        genAtStart: this.playbackGeneration,
+        audio,
+        url,
+        onFinished,
+      };
+      this.activeAudioEntries.add(entry);
+
+      if (this.currentHtmlAudioEntry !== null) {
+        this.pendingAudioQueue.push(entry);
+        return true;
+      }
+
+      return this.startHtmlAudioEntry(entry);
+    } catch {
+      if (url) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // Ignore revoke error
+        }
+      }
+      return false;
+    }
+  }
+
   private scheduleBufferSource(
+    ctx: AudioContext,
+    buffer: AudioBuffer,
+    rate: 0.85 | 1.0,
+    onFinished?: () => void,
+  ): boolean {
+    if (this.trySchedulePitchPreservingAudio(ctx, buffer, rate, onFinished)) {
+      return true;
+    }
+    return this.scheduleWebAudioBufferSource(ctx, buffer, rate, onFinished);
+  }
+
+  private scheduleWebAudioBufferSource(
     ctx: AudioContext,
     buffer: AudioBuffer,
     rate: 0.85 | 1.0,
@@ -637,7 +853,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
       } catch {
         // Ignore disconnect error on ended node
       }
-      if (this.activeSources.size === 0) {
+      if (this.activeSources.size === 0 && this.activeAudioEntries.size === 0) {
         this.nextPlayTime = 0;
         this.emitPlaybackDrained();
       }
@@ -703,7 +919,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
   }
 
   isPlaying(): boolean {
-    return this.activeSources.size > 0;
+    return this.activeSources.size > 0 || this.activeAudioEntries.size > 0;
   }
 
   onPlaybackDrained(cb: () => void): () => void {
@@ -807,7 +1023,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
           this.audioContext === ctx &&
           ctx.state !== 'running' &&
           ctx.state !== 'closed' &&
-          (this.capturing || this.activeSources.size > 0)
+          (this.capturing || this.isPlaying())
         ) {
           void ctx.resume().catch(() => {
             this.emitError(createAppError('LL-AUD-304'));

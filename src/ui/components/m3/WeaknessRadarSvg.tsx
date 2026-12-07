@@ -1,8 +1,10 @@
-import { Radar } from 'lucide-react';
+import { Play, Radar } from 'lucide-react';
 import { useMemo } from 'react';
 import { computeWeaknessRadar, type WeaknessAxisId } from '../../../core/scoring/WeaknessRadarCalc';
+import type { TrainingMode } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { useSessionStore } from '../../../state/sessionStore';
 
 export interface WeaknessRadarSvgProps {
   language?: string;
@@ -35,12 +37,26 @@ function getAxisLabel(axis: WeaknessAxisId): string {
   }
 }
 
+function mapWeakestAxisToMode(axis: WeaknessAxisId): TrainingMode {
+  switch (axis) {
+    case 'fluency':
+      return 'drill_432';
+    case 'lexical':
+      return 'retell';
+    case 'grammar':
+      return 'coach';
+    case 'pronunciation':
+      return 'pronunciation';
+  }
+}
+
 /**
  * Lightweight inline 4-axis Weakness Radar SVG + accessible numeric table (`FR-16`, `TC-49`).
  */
 export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
   const sessions = useAppStore((s) => s.sessions);
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const activeLang = language ?? preferredLanguage;
 
   const summary = useMemo(() => computeWeaknessRadar(sessions, activeLang), [sessions, activeLang]);
@@ -266,6 +282,31 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
               <p className="text-[11px] text-[var(--text-secondary)]">
                 {t('components.weaknessRadar.textFallbackNote')}
               </p>
+            )}
+
+            {summary.weakestAxis && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  data-testid="weakness-practice-weakest-btn"
+                  onClick={() => {
+                    const targetMode = mapWeakestAxisToMode(summary.weakestAxis!);
+                    const currentState = useSessionStore.getState().sessionState;
+                    if (currentState === 'Debrief' || currentState === 'ErrorFallback') {
+                      useSessionStore.getState().resetToIdle();
+                    }
+                    void useSessionStore.getState().startSession({
+                      language: activeLang,
+                      mode: targetMode,
+                    });
+                    setActiveScreen('stage');
+                  }}
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Luyện kỹ năng yếu nhất ({getAxisLabel(summary.weakestAxis)})</span>
+                </button>
+              </div>
             )}
           </div>
         </div>

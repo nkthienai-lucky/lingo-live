@@ -158,19 +158,53 @@ export function DebriefModeSummary({
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
             {t('components.debriefScoreCard.drill432Title')}
           </h3>
-          <ul className="flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
-            {session.drill432Rounds.map((round) => (
-              <li key={round.roundIndex} className="tabular-nums">
-                {t('components.debriefScoreCard.drill432RoundRow', {
-                  round: round.roundIndex,
-                  limit: round.durationLimitSec,
-                  speed: round.speedMetric ?? '—',
-                  unit: round.speedUnit.toUpperCase(),
-                  words: round.wordCount,
-                  sec: Math.round(round.activeSpeakingSec),
-                })}
-              </li>
-            ))}
+          <ul className="flex flex-col gap-2 text-xs text-[var(--text-secondary)]">
+            {session.drill432Rounds.map((round, idx) => {
+              const prevRound = idx > 0 ? session.drill432Rounds![idx - 1] : null;
+              const speedDelta =
+                prevRound &&
+                typeof round.speedMetric === 'number' &&
+                typeof prevRound.speedMetric === 'number' &&
+                round.speedUnit === prevRound.speedUnit
+                  ? round.speedMetric - prevRound.speedMetric
+                  : null;
+              return (
+                <li key={round.roundIndex} className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                    <span>
+                      {t('components.debriefScoreCard.drill432RoundRow', {
+                        round: round.roundIndex,
+                        limit: round.durationLimitSec,
+                        speed: round.speedMetric ?? '—',
+                        unit: round.speedUnit.toUpperCase(),
+                        words: round.wordCount,
+                        sec: Math.round(round.activeSpeakingSec),
+                      })}
+                    </span>
+                    {speedDelta !== null && (
+                      <span
+                        data-testid={`debrief-drill432-delta-${round.roundIndex}`}
+                        className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                          speedDelta >= 0
+                            ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                            : 'bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
+                        }`}
+                      >
+                        {speedDelta >= 0 ? `+${speedDelta}` : `${speedDelta}`}{' '}
+                        {round.speedUnit.toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  {round.interRoundTips && round.interRoundTips.length > 0 && (
+                    <ul className="list-disc space-y-0.5 ps-5 text-[11px] text-[var(--text-primary)]">
+                      {round.interRoundTips.map((tip, tipIdx) => (
+                        <li key={tipIdx}>{tip}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -267,7 +301,11 @@ export function DebriefModeSummary({
                 {t('components.debriefScoreCard.diaryNaturalLabel')}
               </span>
               <p lang={session.language} className="mt-0.5 text-[var(--text-primary)]">
-                {evaluation.diaryNaturalRewrite}
+                {isRubyAst ? (
+                  <RubyText text={evaluation.diaryNaturalRewrite} lang={session.language} />
+                ) : (
+                  evaluation.diaryNaturalRewrite
+                )}
               </p>
             </div>
           )}
@@ -277,7 +315,11 @@ export function DebriefModeSummary({
                 {t('components.debriefScoreCard.diaryPlusOneLabel')}
               </span>
               <p lang={session.language} className="mt-0.5 text-[var(--text-primary)]">
-                {evaluation.diaryPlusOneRewrite}
+                {isRubyAst ? (
+                  <RubyText text={evaluation.diaryPlusOneRewrite} lang={session.language} />
+                ) : (
+                  evaluation.diaryPlusOneRewrite
+                )}
               </p>
             </div>
           )}

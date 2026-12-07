@@ -60,9 +60,8 @@ export function mapBandToCefrLevel(band: string): CefrLevel {
   }
   if (
     normalized === 'A2' ||
-    normalized === 'HSK 3' ||
+    normalized === 'HSK 2' ||
     normalized === 'N4' ||
-    normalized === 'TOPIK 3' ||
     normalized === 'J4' ||
     normalized.includes('5.0') ||
     normalized.includes('5.5')
@@ -71,8 +70,10 @@ export function mapBandToCefrLevel(band: string): CefrLevel {
   }
   if (
     normalized === 'B1' ||
+    normalized === 'HSK 3' ||
     normalized === 'HSK 4' ||
     normalized === 'N3' ||
+    normalized === 'TOPIK 3' ||
     normalized === 'TOPIK 4' ||
     normalized === 'TOPIK II' ||
     normalized === 'J3' ||

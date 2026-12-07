@@ -123,7 +123,34 @@ export function buildExamPromptText(question: ExamQuestionItem): string {
   return `Exam Question ${question.qNum}. Read the following prompt aloud clearly and concisely without extra commentary: "${spokenPrompt}"`;
 }
 
-/** Builds ordered Shadowing sample sentence entries from custom sentences, scenario warmup phrases, or defaults. */
+const META_SLOT_RE = /\[[^[\]/]+\]/;
+const VI_BRACKET_CHOICE_RE =
+  /\[[^[\]]*(?:\b(?:tên|thành phố|vấn đề|công ty|ngày|giờ|món|địa điểm|cà phê|nhạc|bóng đá|người|việc|lý do)\b|[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ])[^[\]]*\]/i;
+
+/** Returns true when a template string can be expanded into a clean L2 drill sentence without meta slots or Vietnamese choices. */
+export function isDrillableTemplatePattern(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (META_SLOT_RE.test(trimmed) || VI_BRACKET_CHOICE_RE.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
+/** Expands bracket choice templates (e.g., `"I [like / need] [two books / three cups]."`) into the first option. */
+export function expandBracketTemplate(raw: string): string {
+  return raw
+    .replace(/\[([^[\]]+)\]/g, (_match, inner: string) => {
+      const first = inner.split('/')[0]?.trim() ?? '';
+      return first;
+    })
+    .replace(/ {2,}/g, ' ')
+    .trim();
+}
+
+/** Builds ordered Shadowing sample sentence entries from custom sentences, warmup phrases, starter sentences, cleaned templates, or language defaults. */
 export function buildShadowingTurns(
   scenario: ScenarioPack | null,
   language: LanguageCode,
@@ -155,15 +182,49 @@ export function buildShadowingTurns(
     }));
   }
 
+  if (scenario?.catalogMeta?.starterSentences?.length) {
+    const starterEntries = scenario.catalogMeta.starterSentences
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((promptText, index) => ({
+        index,
+        promptText,
+        modelCacheTurnId: null,
+        userTurnId: null,
+        hasModelAudio: false,
+        hasUserAudio: false,
+      }));
+    if (starterEntries.length > 0) {
+      return starterEntries;
+    }
+  }
+
+  if (scenario?.templates?.length) {
+    const templateEntries = scenario.templates
+      .filter((tpl) => isDrillableTemplatePattern(tpl.pattern))
+      .map((tpl) => expandBracketTemplate(tpl.pattern))
+      .filter(Boolean)
+      .map((promptText, index) => ({
+        index,
+        promptText,
+        modelCacheTurnId: null,
+        userTurnId: null,
+        hasModelAudio: false,
+        hasUserAudio: false,
+      }));
+    if (templateEntries.length > 0) {
+      return templateEntries;
+    }
+  }
+
   const fallbackPrompt =
-    scenario?.openingPrompt?.trim() ||
-    (language === 'zh'
+    language === 'zh'
       ? '你好，很高兴认识你。'
       : language === 'ja'
         ? 'はじめまして、よろしくお{願|ねが}いします。'
         : language === 'ko'
           ? '안녕하세요, 만나서 반갑습니다.'
-          : 'Hello, nice to meet you today.');
+          : 'Hello, nice to meet you today.';
 
   return [
     {
@@ -612,6 +673,9 @@ export function buildPronunciationMetrics(
     attempts: state.attemptsByIndex[entry.index] ?? entry.attempts,
     passed: Boolean(state.completedByIndex[entry.index] ?? entry.passed),
     ...(entry.feedbackVi ? { feedbackVi: entry.feedbackVi } : {}),
+    ...(entry.avoidedMistakeIds !== undefined
+      ? { avoidedMistakeIds: entry.avoidedMistakeIds }
+      : {}),
   }));
   return {
     sentences,

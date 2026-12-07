@@ -149,6 +149,7 @@ export interface PronunciationSentenceEntry {
   decisionConfidence?: number;
   decisionScore?: number;
   decisionPending?: boolean;
+  avoidedMistakeIds?: string[];
 }
 
 export interface PronunciationRuntimeState {
@@ -181,6 +182,7 @@ export interface StartSessionParams {
   debateConfig?: DebateSessionConfig | null;
   customPersona?: string;
   targetMistakeIds?: string[];
+  targetPhrases?: import('../core/storage/types').PhrasebookEntry[];
   targetSentences?: string[];
   situationId?: string;
   twistApplied?: string;
@@ -227,6 +229,7 @@ export interface SessionStoreState {
   emptySession: boolean;
   examState: ExamRuntimeState | null;
   activeScenario: ScenarioPack | null;
+  activeTargetPhrases: import('../core/storage/types').PhrasebookEntry[];
   activeLanguage: LanguageCode;
   activeTrack: TrackId;
   activeMode: TrainingMode;

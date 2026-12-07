@@ -10,6 +10,7 @@ export { compileLiveSystemInstruction } from '../core/gemini/PromptBuilder';
 export { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 export {
   advanceExamAfterReading,
+  beginExamReadingPhase,
   buildInitialExamSetup,
   clearExamTimer,
   clearReadingWatchdog,

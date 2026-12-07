@@ -305,8 +305,8 @@ export function startExamCountdownPhase(
 
     if (nextSec <= 0) {
       clearExamTimer(rt);
-      if (phase === 'info' && question.prepSeconds > 0) {
-        startExamCountdownPhase(deps, rt, question, 'prep', question.prepSeconds, true);
+      if (phase === 'info') {
+        void beginExamReadingPhase(deps, rt, current.questionIndex, true);
       } else {
         enterExamSpeakPhase(deps, rt, question, true);
       }
@@ -328,14 +328,14 @@ export function resumeExamAfterReconnect(deps: SessionRuntimeDeps, rt: SessionRu
   }
 
   if (examState.phase === 'reading') {
-    void startExamQuestion(deps, rt, examState.questionIndex);
+    void beginExamReadingPhase(deps, rt, examState.questionIndex);
     return;
   }
 
   if (examState.phase === 'info' || examState.phase === 'prep') {
     if (examState.remainingSec <= 0) {
-      if (examState.phase === 'info' && question.prepSeconds > 0) {
-        startExamCountdownPhase(deps, rt, question, 'prep', question.prepSeconds, true);
+      if (examState.phase === 'info') {
+        void beginExamReadingPhase(deps, rt, examState.questionIndex, true);
       } else {
         enterExamSpeakPhase(deps, rt, question, true);
       }
@@ -366,7 +366,7 @@ export function resumeExamAfterReconnect(deps: SessionRuntimeDeps, rt: SessionRu
   enterExamSpeakPhase(deps, rt, question, false, examState.remainingSec);
 }
 
-/** Advances from `ReadingPrompt` to `info`, `prep`, or `speak` once prompt playback drains. */
+/** Advances from `ReadingPrompt` to `prep` or `speak` once prompt playback drains. */
 export function advanceExamAfterReading(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
   clearReadingWatchdog(rt);
   const examState = deps.get().examState;
@@ -379,17 +379,15 @@ export function advanceExamAfterReading(deps: SessionRuntimeDeps, rt: SessionRun
     return;
   }
 
-  if (question.infoReadingSeconds && question.infoReadingSeconds > 0) {
-    startExamCountdownPhase(deps, rt, question, 'info', question.infoReadingSeconds);
-  } else if (question.prepSeconds > 0) {
+  if (question.prepSeconds > 0) {
     startExamCountdownPhase(deps, rt, question, 'prep', question.prepSeconds);
   } else {
     enterExamSpeakPhase(deps, rt, question);
   }
 }
 
-/** Starts an Exam Sim question, loading any static image asset and sending `clientContent` prompt. */
-export async function startExamQuestion(
+/** Enters `ReadingPrompt` for the active question, loading any static asset and sending the spoken prompt. */
+export async function beginExamReadingPhase(
   deps: SessionRuntimeDeps,
   rt: SessionRuntime,
   questionIndex: number,
@@ -534,4 +532,58 @@ export async function startExamQuestion(
   parts.push({ text: buildExamPromptText(question) });
   const isSessionIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
   rt.wsClient.sendClientContent([{ role: 'user', parts }], true, isSessionIdle);
+}
+
+/** Starts an Exam Sim question, entering silent `info` reading first for TOEIC Q8 before `ReadingPrompt`. */
+export async function startExamQuestion(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  questionIndex: number,
+  preserveZeroAnnouncement = false,
+): Promise<void> {
+  const examState = deps.get().examState;
+  if (!examState || rt.seq !== deps.getActiveSeq()) {
+    return;
+  }
+  const question = examState.questions[questionIndex];
+  if (!question) {
+    await deps.endSession();
+    return;
+  }
+
+  if (question.infoReadingSeconds && question.infoReadingSeconds > 0) {
+    rt.examQuestionToken += 1;
+    clearExamTimer(rt);
+    clearReadingWatchdog(rt);
+    rt.drainTimer = clearTimer(rt.drainTimer);
+    rt.examActivityOpen = false;
+    rt.adapters.audio.setMicGate(false);
+    rt.adapters.audio.flushPlayback();
+    rt.aiTurnActive = false;
+    rt.aiAudioLock = false;
+    rt.pendingTurnComplete = false;
+    rt.aiCache.discardCurrentTurn();
+
+    deps.set((prev) => ({
+      isPttPressed: false,
+      examState: prev.examState
+        ? {
+            ...prev.examState,
+            questionIndex,
+            activeImagePath: question.imageAssetPath,
+          }
+        : null,
+    }));
+    startExamCountdownPhase(
+      deps,
+      rt,
+      question,
+      'info',
+      question.infoReadingSeconds,
+      preserveZeroAnnouncement,
+    );
+    return;
+  }
+
+  await beginExamReadingPhase(deps, rt, questionIndex, preserveZeroAnnouncement);
 }

@@ -1,5 +1,9 @@
-import { Award, Compass, Flame, Play, Target } from 'lucide-react';
+import { Award, Compass, Flame, Play, Sparkles, Target } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  buildDailySpeakingPlan,
+  type DailyPlanItem,
+} from '../../../core/scoring/DailySpeakingPlanner';
 import {
   computeSpeakingDailySummary,
   DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
@@ -31,6 +35,8 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
   const activeKeyId = useAppStore((s) => s.activeKeyId);
   const settings = useAppStore((s) => s.settings);
   const sessions = useAppStore((s) => s.sessions);
+  const mistakes = useAppStore((s) => s.mistakes);
+  const phrasebook = useAppStore((s) => s.phrasebook);
   const manifest = useAppStore((s) => s.manifest);
   const packLoader = useAppStore((s) => s.packLoader);
   const catalogsByLanguage = useAppStore((s) => s.catalogsByLanguage);
@@ -47,9 +53,9 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
   const [launchingLesson, setLaunchingLesson] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
 
-  const pathLanguage = BUILTIN_PATH_LANGS.has(settings.preferredLanguage.toLowerCase())
-    ? settings.preferredLanguage.toLowerCase()
-    : 'en';
+  const activeLang = settings.preferredLanguage;
+  const isBuiltinPathLang = BUILTIN_PATH_LANGS.has(activeLang.toLowerCase());
+  const pathLanguage = isBuiltinPathLang ? activeLang.toLowerCase() : 'en';
 
   useEffect(() => {
     let cancelled = false;
@@ -101,6 +107,34 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
     const next = sorted.find((l) => !completedLessonIds.has(l.id)) ?? null;
     return { nextLesson: next, completedCount: done, totalLessons: sorted.length };
   }, [studyPathPack, completedLessonIds]);
+
+  const dailyPlan = useMemo(
+    () =>
+      buildDailySpeakingPlan({
+        language: activeLang,
+        preferredBand: settings.preferredBand,
+        sessions,
+        mistakes,
+        phrasebook,
+        studyPathPack: isBuiltinPathLang ? studyPathPack : null,
+        completedLessonIds: isBuiltinPathLang
+          ? (settings.studyPathProgress?.[pathLanguage]?.completedLessonIds ?? [])
+          : [],
+        catalogSituations: isBuiltinPathLang ? (catalogsByLanguage[pathLanguage] ?? []) : [],
+      }),
+    [
+      activeLang,
+      isBuiltinPathLang,
+      pathLanguage,
+      settings.preferredBand,
+      settings.studyPathProgress,
+      sessions,
+      mistakes,
+      phrasebook,
+      studyPathPack,
+      catalogsByLanguage,
+    ],
+  );
 
   const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
   const isSessionLocked =
@@ -155,6 +189,65 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
           track: lesson.track,
           targetBand: lesson.targetBand,
           ...(lesson.mode !== 'placement' ? { mode: lesson.mode } : {}),
+        });
+        setActiveScreen('stage');
+      } else if (!hasActiveKey && onOpenKeyVault) {
+        onOpenKeyVault();
+      }
+    } catch (err) {
+      setLaunchError(formatUiError(err));
+    } finally {
+      setLaunchingLesson(false);
+    }
+  };
+
+  const handleLaunchPlanItem = async (item: DailyPlanItem) => {
+    if (isSessionLocked || launchingLesson) {
+      return;
+    }
+    setLaunchError(null);
+    setLaunchingLesson(true);
+    try {
+      if (canStartLive) {
+        void adapters?.audio.initOnUserGesture().catch(() => undefined);
+      }
+      const currentSessionState = useSessionStore.getState().sessionState;
+      if (currentSessionState === 'Debrief' || currentSessionState === 'ErrorFallback') {
+        useSessionStore.getState().resetToIdle();
+      }
+      if (item.lessonId) {
+        setActiveStudyPathLesson(item.lessonId);
+      }
+      if (item.situationId) {
+        if (!catalogsByLanguage[pathLanguage]) {
+          await loadCatalogForLanguage(pathLanguage);
+        }
+        await selectCatalogSituation(item.situationId);
+        if (item.mode !== 'placement') {
+          await selectSetupAxis({
+            ...(item.track ? { track: item.track } : {}),
+            mode: item.mode,
+          });
+        }
+      } else if (item.scenarioId || item.examId || item.track) {
+        await selectSetupAxis({
+          language: item.language,
+          ...(item.track ? { track: item.track } : {}),
+          band: item.targetBand,
+          ...(item.mode !== 'placement' ? { mode: item.mode } : {}),
+          ...(item.scenarioId ? { scenarioId: item.scenarioId } : {}),
+          ...(item.examId ? { examId: item.examId } : {}),
+        });
+      }
+      if (canStartLive) {
+        void useSessionStore.getState().startSession({
+          language: item.language,
+          ...(item.track ? { track: item.track } : {}),
+          targetBand: item.targetBand,
+          ...(item.mode !== 'placement' ? { mode: item.mode } : {}),
+          ...(item.situationId ? { situationId: item.situationId } : {}),
+          ...(item.targetSentences ? { targetSentences: item.targetSentences } : {}),
+          ...(item.targetMistakeIds ? { targetMistakeIds: item.targetMistakeIds } : {}),
         });
         setActiveScreen('stage');
       } else if (!hasActiveKey && onOpenKeyVault) {
@@ -290,6 +383,42 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
             })}
           </div>
         </div>
+
+        {(dailyPlan.dueMistakesCount > 0 ||
+          dailyPlan.duePhrasesCount > 0 ||
+          dailyPlan.quickDrills.length > 0) && (
+          <div
+            data-testid="home-daily-plan-strip"
+            className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5"
+          >
+            {(dailyPlan.dueMistakesCount > 0 || dailyPlan.duePhrasesCount > 0) && (
+              <span
+                data-testid="home-srs-due-summary"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--state-waiting)]"
+              >
+                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  Đến hạn ôn: {dailyPlan.dueMistakesCount} lỗi · {dailyPlan.duePhrasesCount} cụm
+                </span>
+              </span>
+            )}
+            {dailyPlan.quickDrills.slice(0, 2).map((drill) => (
+              <button
+                key={drill.id}
+                type="button"
+                data-testid={`daily-quick-drill-${drill.id}`}
+                disabled={isSessionLocked || launchingLesson}
+                onClick={() => {
+                  void handleLaunchPlanItem(drill);
+                }}
+                className="min-h-10 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              >
+                <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{drill.titleVi}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div
@@ -337,6 +466,45 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
+            </button>
+
+            {dailyPlan.primary &&
+              dailyPlan.primary.lessonId &&
+              dailyPlan.primary.lessonId !== nextLesson.id && (
+                <button
+                  type="button"
+                  data-testid="daily-plan-level-match-btn"
+                  disabled={isSessionLocked || launchingLesson}
+                  onClick={() => {
+                    void handleLaunchPlanItem(dailyPlan.primary!);
+                  }}
+                  className="text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                >
+                  Đúng trình độ {settings.preferredBand}: {dailyPlan.primary.titleVi} →
+                </button>
+              )}
+          </>
+        ) : dailyPlan.primary ? (
+          <>
+            <div className="flex flex-col gap-0.5">
+              <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                {dailyPlan.primary.titleVi}
+              </p>
+              <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
+                {formatTrainingModeLabel(dailyPlan.primary.mode)} · {dailyPlan.primary.targetBand}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="daily-plan-primary-btn"
+              disabled={isSessionLocked || launchingLesson}
+              onClick={() => {
+                void handleLaunchPlanItem(dailyPlan.primary!);
+              }}
+              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Luyện gợi ý hôm nay</span>
             </button>
           </>
         ) : studyPathPack ? (

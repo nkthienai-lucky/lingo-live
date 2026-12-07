@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, Download, Flame, Play, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isMistakeDue } from '../../core/scoring/MistakeBankManager';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -269,6 +270,21 @@ export function MistakeBankPanel() {
                         count: mistake.occurrences,
                       })}
                     </span>
+                    {(mistake.drillCount ?? 0) > 0 && (
+                      <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
+                        Đã drill {mistake.drillCount} lần
+                      </span>
+                    )}
+                    {isMistakeDue(mistake) ? (
+                      <span className="rounded-md bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
+                        Đến hạn ôn
+                      </span>
+                    ) : mistake.dueAt ? (
+                      <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums text-xs font-medium text-[var(--state-success)]">
+                        Ôn lại sau{' '}
+                        {Math.max(1, Math.ceil((mistake.dueAt - Date.now()) / 86_400_000))} ngày
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">

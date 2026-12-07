@@ -186,6 +186,7 @@ export interface DecisionCalibrationSummary {
   retellCoveredCount?: number;
   inappropriateBanmalProb?: number;
   latencyMs?: number;
+  calibrationDivergenceVi?: string;
 }
 
 /** Listening passage and key points prepared for `retell` mode (`M4-B`). */
@@ -210,6 +211,7 @@ export interface PronunciationMetrics {
     attempts: number;
     passed: boolean;
     feedbackVi?: string;
+    avoidedMistakeIds?: string[];
   }>;
   passedCount: number;
   totalSentences: number;
@@ -315,6 +317,7 @@ export interface SessionRecord {
   twistApplied?: string;
   reflexMetrics?: ReflexMetrics;
   pronunciationMetrics?: PronunciationMetrics;
+  usedPhraseIds?: string[];
 }
 
 /** Local-only 16kHz mono WAV clip associated with a user turn (`audioBlobs` store). */
@@ -341,6 +344,10 @@ export interface MistakeEntry {
   explanationVi: string;
   occurrences: number;
   resolvedCount: number;
+  drillCount?: number;
+  dueAt?: number;
+  intervalDays?: number;
+  lastReviewedAt?: number;
   status: 'open' | 'resolved';
   lastSeenAt: number;
   updatedAt: number;
@@ -356,6 +363,10 @@ export interface PhrasebookEntry {
   meaningVi: string;
   targetBand: string;
   contextNote?: string;
+  practiceCount?: number;
+  dueAt?: number;
+  intervalDays?: number;
+  lastPracticedAt?: number;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null;

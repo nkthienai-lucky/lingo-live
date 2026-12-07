@@ -1,5 +1,5 @@
 import { Clock, Flame, Gauge, TrendingUp } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   computeDailyMinutesHistory,
   DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
@@ -22,18 +22,44 @@ const PAD_B = 24;
 export function SpeakingProgressChart() {
   const sessions = useAppStore((s) => s.sessions);
   const settings = useAppStore((s) => s.settings);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
   const goalMinutes = settings.dailySpeakingGoalMinutes ?? DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
 
-  const dailyHistory = useMemo(() => computeDailyMinutesHistory(sessions, 14), [sessions]);
+  const [languageFilter, setLanguageFilter] = useState<string>('all');
+
+  const availableLanguages = useMemo(() => {
+    const langs = new Set<string>();
+    for (const p of languageRegistry.listProfiles()) {
+      langs.add(p.code);
+    }
+    for (const s of sessions) {
+      if (s.deletedAt == null) {
+        langs.add(s.language);
+      }
+    }
+    return Array.from(langs);
+  }, [languageRegistry, sessions]);
+
+  const filteredSessions = useMemo(
+    () =>
+      sessions.filter(
+        (s) => s.deletedAt == null && (languageFilter === 'all' || s.language === languageFilter),
+      ),
+    [sessions, languageFilter],
+  );
+
+  const dailyHistory = useMemo(
+    () => computeDailyMinutesHistory(filteredSessions, 14),
+    [filteredSessions],
+  );
 
   const recentSessions = useMemo(
     () =>
-      sessions
-        .filter((s) => s.deletedAt == null)
+      filteredSessions
         .slice()
         .sort((a, b) => a.createdAt - b.createdAt)
         .slice(-20),
-    [sessions],
+    [filteredSessions],
   );
 
   const kpiStats = useMemo(() => {
@@ -99,9 +125,28 @@ export function SpeakingProgressChart() {
             Xu hướng Luyện nói (14 ngày &amp; 20 phiên)
           </h2>
         </div>
-        <span className="rounded-lg bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-waiting)]">
-          Mục tiêu: {goalMinutes} phút/ngày
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+            <span>Ngôn ngữ</span>
+            <select
+              aria-label="Lọc ngôn ngữ biểu đồ tiến độ"
+              data-testid="speaking-progress-lang-filter"
+              value={languageFilter}
+              onChange={(e) => setLanguageFilter(e.target.value)}
+              className="min-h-10 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            >
+              <option value="all">Tất cả</option>
+              {availableLanguages.map((code) => (
+                <option key={code} value={code}>
+                  {code.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="rounded-lg bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-waiting)]">
+            Mục tiêu: {goalMinutes} phút/ngày
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

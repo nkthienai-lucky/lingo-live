@@ -1,6 +1,7 @@
-import { Bookmark, Download, Trash2, Volume2 } from 'lucide-react';
+import { Bookmark, Download, Play, Trash2, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
+import { isPhraseDue, selectDuePhrasesForPractice } from '../../core/scoring/MistakeBankManager';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -21,6 +22,7 @@ type LanguageFilter = string;
  */
 export function PhrasebookPanel() {
   const phrasebook = useAppStore((s) => s.phrasebook);
+  const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
   const deletePhrase = useAppStore((s) => s.deletePhrase);
@@ -44,6 +46,24 @@ export function PhrasebookPanel() {
   }, [confirmDeleteId]);
 
   const activePhrases = useMemo(() => phrasebook.filter((p) => p.deletedAt == null), [phrasebook]);
+
+  const duePracticeTarget = useMemo(() => {
+    const candidateLang = languageFilter !== 'all' ? languageFilter : preferredLanguage;
+    const forPreferred = selectDuePhrasesForPractice(activePhrases, candidateLang, 4);
+    if (forPreferred.length > 0) {
+      return { language: candidateLang, entries: forPreferred };
+    }
+    if (languageFilter === 'all') {
+      const anyDue = activePhrases.find((entry) => isPhraseDue(entry));
+      if (anyDue) {
+        return {
+          language: anyDue.language,
+          entries: selectDuePhrasesForPractice(activePhrases, anyDue.language, 4),
+        };
+      }
+    }
+    return { language: candidateLang, entries: [] };
+  }, [activePhrases, languageFilter, preferredLanguage]);
 
   const filteredPhrases = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -150,6 +170,35 @@ export function PhrasebookPanel() {
 
           <button
             type="button"
+            data-testid="phrasebook-practice-due-btn"
+            disabled={duePracticeTarget.entries.length === 0}
+            onClick={() => {
+              if (duePracticeTarget.entries.length === 0) {
+                return;
+              }
+              const currentState = useSessionStore.getState().sessionState;
+              if (currentState === 'Debrief' || currentState === 'ErrorFallback') {
+                useSessionStore.getState().resetToIdle();
+              }
+              void useSessionStore.getState().startSession({
+                language: duePracticeTarget.language,
+                mode: 'coach',
+                targetPhrases: duePracticeTarget.entries,
+                targetSentences: duePracticeTarget.entries.map((p) => p.phrase),
+              });
+              setActiveScreen('stage');
+            }}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              Luyện nói cụm đến hạn
+              {duePracticeTarget.entries.length > 0 ? ` (${duePracticeTarget.entries.length})` : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
             data-testid="export-anki-phrasebook-btn"
             disabled={filteredPhrases.length === 0}
             onClick={() => void handleExportAnkiCsv()}
@@ -222,6 +271,21 @@ export function PhrasebookPanel() {
                         band: entry.targetBand,
                       })}
                     </span>
+                    {isPhraseDue(entry) ? (
+                      <span className="rounded-md bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
+                        Đến hạn ôn
+                      </span>
+                    ) : entry.dueAt ? (
+                      <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums text-xs font-medium text-[var(--state-success)]">
+                        Ôn lại sau {Math.max(1, Math.ceil((entry.dueAt - Date.now()) / 86_400_000))}{' '}
+                        ngày
+                      </span>
+                    ) : null}
+                    {(entry.practiceCount ?? 0) > 0 && (
+                      <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
+                        Đã luyện {entry.practiceCount} lần
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">

@@ -8,7 +8,7 @@ import {
   Subtitles,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -73,6 +73,53 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     phrase: string;
     contextSentence: string;
   } | null>(null);
+  const autoPausedForLookupRef = useRef(false);
+
+  useEffect(() => {
+    const isLookupOpen = lookupTarget !== null;
+    const st = useSessionStore.getState() as ReturnType<typeof useSessionStore.getState> & {
+      setMicPaused?: (paused: boolean) => void;
+    };
+    if (isLookupOpen) {
+      if (st.sessionState === 'Ready' && st.micMode === 'hands_free' && !st.isMicPaused) {
+        autoPausedForLookupRef.current = true;
+        if (typeof st.setMicPaused === 'function') {
+          st.setMicPaused(true);
+        } else {
+          st.toggleHandsFreePause();
+        }
+      }
+      return;
+    }
+    if (autoPausedForLookupRef.current) {
+      autoPausedForLookupRef.current = false;
+      if (st.sessionState === 'Ready' && st.micMode === 'hands_free' && st.isMicPaused) {
+        if (typeof st.setMicPaused === 'function') {
+          st.setMicPaused(false);
+        } else {
+          st.toggleHandsFreePause();
+        }
+      }
+    }
+  }, [lookupTarget]);
+
+  useEffect(() => {
+    return () => {
+      if (autoPausedForLookupRef.current) {
+        autoPausedForLookupRef.current = false;
+        const st = useSessionStore.getState() as ReturnType<typeof useSessionStore.getState> & {
+          setMicPaused?: (paused: boolean) => void;
+        };
+        if (st.sessionState === 'Ready' && st.micMode === 'hands_free' && st.isMicPaused) {
+          if (typeof st.setMicPaused === 'function') {
+            st.setMicPaused(false);
+          } else {
+            st.toggleHandsFreePause();
+          }
+        }
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (sessionState === 'Debrief') {
@@ -316,7 +363,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               <ObjectiveChecklistPanel />
             </Suspense>
 
-            {!isSpecializedMode && <SilenceNudgeBanner />}
+            {!isSpecializedMode && <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />}
 
             {showGuidedTemplates && (
               <Suspense fallback={null}>

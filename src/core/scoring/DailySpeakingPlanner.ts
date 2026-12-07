@@ -1,0 +1,267 @@
+import { deriveTrackFromCatalog, mapCefrToTargetBand } from '../languages/LanguageRegistry';
+import type {
+  CatalogSituation,
+  CefrLevel,
+  LanguageCode,
+  MistakeEntry,
+  PhrasebookEntry,
+  SessionRecord,
+  StudyPathPack,
+  TrackId,
+  TrainingMode,
+} from '../storage/types';
+import { isMistakeDue, selectDuePhrasesForPractice } from './MistakeBankManager';
+import { computeWeaknessRadar, type WeaknessAxisId } from './WeaknessRadarCalc';
+import { mapTargetBandToCefr } from './WpmSpmCpmCalculator';
+
+export interface DailyPlanItem {
+  id: string;
+  kind: 'study_lesson' | 'mistake_drill' | 'phrase_drill' | 'weakness_drill' | 'catalog_situation';
+  titleVi: string;
+  subtitleVi: string;
+  mode: TrainingMode;
+  language: LanguageCode;
+  track?: TrackId;
+  targetBand: string;
+  lessonId?: string;
+  scenarioId?: string;
+  situationId?: string;
+  examId?: string;
+  targetSentences?: string[];
+  targetMistakeIds?: string[];
+}
+
+export interface DailySpeakingPlan {
+  language: LanguageCode;
+  primary: DailyPlanItem | null;
+  quickDrills: DailyPlanItem[];
+  dueMistakesCount: number;
+  duePhrasesCount: number;
+  weakestAxis: WeaknessAxisId | null;
+  weakestScorePct: number | null;
+}
+
+const CEFR_RANK: Record<CefrLevel, number> = {
+  A0: 0,
+  A1: 1,
+  A2: 2,
+  B1: 3,
+  B2: 4,
+  C1: 5,
+};
+
+const AXIS_MODE_MAP: Record<WeaknessAxisId, TrainingMode> = {
+  pronunciation: 'pronunciation',
+  fluency: 'drill_432',
+  grammar: 'coach',
+  lexical: 'retell',
+};
+
+const AXIS_LABEL_VI: Record<WeaknessAxisId, string> = {
+  pronunciation: 'Phát âm & Ngữ điệu',
+  fluency: 'Độ lưu loát & Phản xạ',
+  grammar: 'Ngữ pháp & Cấu trúc',
+  lexical: 'Vốn từ & Diễn đạt',
+};
+
+const AXIS_SUBTITLE_VI: Record<WeaknessAxisId, string> = {
+  pronunciation: 'Luyện đọc chậm và chỉnh phát âm từng câu trọng tâm.',
+  fluency: 'Bài tập 4-3-2 giúp tăng tốc độ và giảm ngập ngừng.',
+  grammar: 'Luyện sửa ngữ pháp trực tiếp với AI Coach.',
+  lexical: 'Nghe & kể lại để mở rộng vốn từ diễn đạt tự nhiên.',
+};
+
+function selectNextCatalogSituation(
+  situations: ReadonlyArray<CatalogSituation>,
+  language: LanguageCode,
+  targetRank: number,
+  sessions: ReadonlyArray<SessionRecord>,
+): CatalogSituation | null {
+  const forLang = situations.filter((sit) => sit.language === language);
+  if (forLang.length === 0) {
+    return null;
+  }
+
+  const completedSitIds = new Set(
+    sessions
+      .filter((s) => !s.deletedAt && s.situationId && s.activeSpeakingSec >= 30)
+      .map((s) => s.situationId!),
+  );
+  const uncompleted = forLang.filter((sit) => !completedSitIds.has(sit.id));
+  const pool = uncompleted.length > 0 ? uncompleted : forLang;
+
+  let best = pool[0]!;
+  let bestDist = Math.abs(CEFR_RANK[best.level] - targetRank);
+  for (let i = 1; i < pool.length; i += 1) {
+    const candidate = pool[i]!;
+    const dist = Math.abs(CEFR_RANK[candidate.level] - targetRank);
+    if (dist < bestDist) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+/**
+ * Builds a personalized daily speaking plan combining Study Path progression,
+ * CEFR-aware placement skip, due SRS Mistakes & Phrasebook active recall,
+ * and Weakness Radar targeted drills.
+ */
+export function buildDailySpeakingPlan(input: {
+  language: LanguageCode;
+  preferredBand: string;
+  sessions: ReadonlyArray<SessionRecord>;
+  mistakes: ReadonlyArray<MistakeEntry>;
+  phrasebook: ReadonlyArray<PhrasebookEntry>;
+  studyPathPack: StudyPathPack | null;
+  completedLessonIds: ReadonlyArray<string>;
+  catalogSituations?: ReadonlyArray<CatalogSituation>;
+  now?: number;
+}): DailySpeakingPlan {
+  const now = input.now ?? Date.now();
+  const targetCefr = mapTargetBandToCefr(input.preferredBand);
+  const targetRank = CEFR_RANK[targetCefr];
+
+  const radar = computeWeaknessRadar(input.sessions, input.language);
+  const weakestAxis = radar.eligible ? radar.weakestAxis : null;
+  const weakestScorePct =
+    radar.eligible && weakestAxis
+      ? (radar.axes.find((a) => a.axis === weakestAxis)?.scorePercent ?? null)
+      : null;
+
+  const completedSet = new Set(input.completedLessonIds);
+  let primary: DailyPlanItem | null = null;
+
+  if (input.studyPathPack && input.studyPathPack.lessons.length > 0) {
+    const orderedLessons = [...input.studyPathPack.lessons].sort((a, b) => a.order - b.order);
+    const uncompleted = orderedLessons.filter((lesson) => !completedSet.has(lesson.id));
+    if (uncompleted.length > 0) {
+      const minRank = Math.max(0, targetRank - 1);
+      const nextLesson =
+        uncompleted.find(
+          (lesson) => CEFR_RANK[mapTargetBandToCefr(lesson.targetBand)] >= minRank,
+        ) ?? uncompleted[0]!;
+      primary = {
+        id: `plan-lesson-${nextLesson.id}`,
+        kind: 'study_lesson',
+        titleVi: `Bài ${nextLesson.order}: ${nextLesson.titleVi}`,
+        subtitleVi: nextLesson.goalVi,
+        mode: nextLesson.mode,
+        language: input.language,
+        track: nextLesson.track,
+        targetBand: nextLesson.targetBand,
+        lessonId: nextLesson.id,
+        ...(nextLesson.scenarioId ? { scenarioId: nextLesson.scenarioId } : {}),
+        ...(nextLesson.situationId ? { situationId: nextLesson.situationId } : {}),
+        ...(nextLesson.examId ? { examId: nextLesson.examId } : {}),
+      };
+    }
+  }
+
+  if (!primary && input.catalogSituations && input.catalogSituations.length > 0) {
+    const situation = selectNextCatalogSituation(
+      input.catalogSituations,
+      input.language,
+      targetRank,
+      input.sessions,
+    );
+    if (situation) {
+      const mode: TrainingMode =
+        weakestAxis !== null
+          ? AXIS_MODE_MAP[weakestAxis]
+          : (situation.recommendedModes?.[0] ?? 'roleplay');
+      primary = {
+        id: `plan-situation-${situation.id}`,
+        kind: 'catalog_situation',
+        titleVi: situation.titleVi,
+        subtitleVi: situation.goalVi,
+        mode,
+        language: input.language,
+        track: deriveTrackFromCatalog(situation.level, situation.domain),
+        targetBand: mapCefrToTargetBand(input.language, situation.level),
+        scenarioId: situation.id,
+        situationId: situation.id,
+      };
+    }
+  }
+
+  const dueOpenMistakes = input.mistakes
+    .filter(
+      (entry) =>
+        entry.language === input.language &&
+        !entry.deletedAt &&
+        entry.status === 'open' &&
+        isMistakeDue(entry, now),
+    )
+    .sort((a, b) => {
+      if (b.occurrences !== a.occurrences) {
+        return b.occurrences - a.occurrences;
+      }
+      return b.lastSeenAt - a.lastSeenAt;
+    });
+
+  const dueMistakesCount = dueOpenMistakes.length;
+  const allDuePhrases = selectDuePhrasesForPractice(input.phrasebook, input.language, 100, now);
+  const duePhrasesCount = allDuePhrases.length;
+
+  const candidateDrills: DailyPlanItem[] = [];
+
+  if (dueOpenMistakes.length > 0) {
+    const drillMistakes = dueOpenMistakes.slice(0, 4);
+    const targetSentences = drillMistakes.map((m) => m.correctedUtterance.trim()).filter(Boolean);
+    candidateDrills.push({
+      id: 'plan-drill-mistakes',
+      kind: 'mistake_drill',
+      titleVi: `Ôn ${drillMistakes.length} lỗi đến hạn SRS`,
+      subtitleVi: drillMistakes
+        .map((m) => m.patternSummary)
+        .slice(0, 2)
+        .join(' · '),
+      mode: 'pronunciation',
+      language: input.language,
+      targetBand: input.preferredBand,
+      ...(targetSentences.length > 0 ? { targetSentences } : {}),
+      targetMistakeIds: drillMistakes.map((m) => m.id),
+    });
+  }
+
+  if (duePhrasesCount > 0) {
+    const drillPhrases = allDuePhrases.slice(0, 4);
+    candidateDrills.push({
+      id: 'plan-drill-phrases',
+      kind: 'phrase_drill',
+      titleVi: `Ôn ${drillPhrases.length} cụm câu Sổ tay`,
+      subtitleVi: drillPhrases
+        .map((p) => p.phrase)
+        .slice(0, 2)
+        .join(' · '),
+      mode: 'coach',
+      language: input.language,
+      targetBand: input.preferredBand,
+      targetSentences: drillPhrases.map((p) => p.phrase),
+    });
+  }
+
+  if (radar.eligible && weakestAxis && weakestScorePct !== null && weakestScorePct < 75) {
+    candidateDrills.push({
+      id: `plan-drill-weakness-${weakestAxis}`,
+      kind: 'weakness_drill',
+      titleVi: `Cải thiện ${AXIS_LABEL_VI[weakestAxis]} (${weakestScorePct}%)`,
+      subtitleVi: AXIS_SUBTITLE_VI[weakestAxis],
+      mode: AXIS_MODE_MAP[weakestAxis],
+      language: input.language,
+      targetBand: input.preferredBand,
+    });
+  }
+
+  return {
+    language: input.language,
+    primary,
+    quickDrills: candidateDrills.slice(0, 2),
+    dueMistakesCount,
+    duePhrasesCount,
+    weakestAxis,
+    weakestScorePct,
+  };
+}

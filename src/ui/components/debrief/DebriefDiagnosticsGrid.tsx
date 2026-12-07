@@ -137,7 +137,7 @@ function DebriefTurnPlaybackItem({
       </div>
 
       <p lang={language} className="text-sm text-[var(--text-primary)]">
-        {turn.text ? isRubyAst ? <RubyText text={turn.text} /> : turn.text : '—'}
+        {turn.text ? isRubyAst ? <RubyText text={turn.text} lang={language} /> : turn.text : '—'}
       </p>
 
       {turn.phonetics && (

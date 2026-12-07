@@ -161,14 +161,30 @@ export function computeWeaknessRadar(
     };
   }
 
-  const totals: Record<WeaknessAxisId, { sumRatio: number; count: number }> = {
-    fluency: { sumRatio: 0, count: 0 },
-    lexical: { sumRatio: 0, count: 0 },
-    grammar: { sumRatio: 0, count: 0 },
-    pronunciation: { sumRatio: 0, count: 0 },
+  const sorted = [...validSessions].sort((a, b) => b.createdAt - a.createdAt);
+  const maxCreatedAt = sorted[0]!.createdAt;
+  const minCreatedAt = sorted[sorted.length - 1]!.createdAt;
+  const applyRecency = sorted.length > MIN_REQUIRED_SESSIONS && maxCreatedAt > minCreatedAt;
+  const windowSessions = applyRecency ? sorted.slice(0, 10) : sorted;
+  const windowLen = windowSessions.length;
+  const hasMultimodalAudio = windowSessions.some((s) => s.evaluationMode === 'multimodal_audio');
+
+  const totals: Record<
+    WeaknessAxisId,
+    { sumWeightedRatio: number; sumWeight: number; count: number }
+  > = {
+    fluency: { sumWeightedRatio: 0, sumWeight: 0, count: 0 },
+    lexical: { sumWeightedRatio: 0, sumWeight: 0, count: 0 },
+    grammar: { sumWeightedRatio: 0, sumWeight: 0, count: 0 },
+    pronunciation: { sumWeightedRatio: 0, sumWeight: 0, count: 0 },
   };
 
-  for (const session of validSessions) {
+  for (let idx = 0; idx < windowLen; idx += 1) {
+    const session = windowSessions[idx]!;
+    const weight = applyRecency
+      ? 1 + (0.5 * (windowLen - 1 - idx)) / Math.max(1, windowLen - 1)
+      : 1;
+
     for (const dim of session.evaluation!.dimensions) {
       if (dim.maxScore <= 0 || !Number.isFinite(dim.score) || !Number.isFinite(dim.maxScore)) {
         continue;
@@ -179,7 +195,15 @@ export function computeWeaknessRadar(
       }
       const normalized = Math.max(0, Math.min(1, dim.score / dim.maxScore));
       for (const axis of mappedAxes) {
-        totals[axis].sumRatio += normalized;
+        if (
+          axis === 'pronunciation' &&
+          hasMultimodalAudio &&
+          session.evaluationMode === 'text_fallback'
+        ) {
+          continue;
+        }
+        totals[axis].sumWeightedRatio += normalized * weight;
+        totals[axis].sumWeight += weight;
         totals[axis].count += 1;
       }
     }
@@ -187,7 +211,8 @@ export function computeWeaknessRadar(
 
   const axes: WeaknessAxisScore[] = AXIS_ORDER.map((axis) => {
     const bucket = totals[axis];
-    const scorePercent = bucket.count > 0 ? Math.round((bucket.sumRatio / bucket.count) * 100) : 0;
+    const scorePercent =
+      bucket.sumWeight > 0 ? Math.round((bucket.sumWeightedRatio / bucket.sumWeight) * 100) : 0;
     return { axis, scorePercent, sampleCount: bucket.count };
   });
 

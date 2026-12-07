@@ -11,9 +11,14 @@ import { getAllowedBandsForTrack } from '../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
 import { BUILTIN_LANGUAGE_CODES } from '../core/storage/constants';
 import type {
+  DebateSessionConfig,
   ExamPack,
+  LanguageCode,
   MistakeEntry,
+  PhrasebookEntry,
+  ScenarioPack,
   SessionRecord,
+  TrackId,
   TrainingMode,
   TurnAudioBlob,
 } from '../core/storage/types';
@@ -171,14 +176,26 @@ async function loadRetellRunner(): Promise<typeof import('./runners/retellRunner
 }
 
 const MAX_TARGETED_RETRY_MISTAKES = 5;
+const MAX_ACTIVE_TARGET_PHRASES = 3;
 
 function resolveStartMistakes(
   mistakes: ReadonlyArray<MistakeEntry>,
   language: string,
   targetMistakeIds: ReadonlyArray<string>,
+  nowMs: number,
 ): MistakeEntry[] {
   if (targetMistakeIds.length === 0) {
-    return selectTopInjectedMistakes([...mistakes], language, 2);
+    type SelectMistakesWithOpts = (
+      entries: MistakeEntry[],
+      lang: LanguageCode,
+      limit?: number,
+      opts?: { now?: number; preferDueSrs?: boolean; includeRetentionCheck?: boolean },
+    ) => MistakeEntry[];
+    return (selectTopInjectedMistakes as SelectMistakesWithOpts)([...mistakes], language, 2, {
+      now: nowMs,
+      preferDueSrs: true,
+      includeRetentionCheck: true,
+    });
   }
   const byId = new Map<string, MistakeEntry>();
   for (const m of mistakes) {
@@ -203,6 +220,78 @@ function resolveStartMistakes(
     }
   }
   return targeted;
+}
+
+function resolveActiveTargetPhrases(
+  phrasebook: ReadonlyArray<PhrasebookEntry>,
+  language: LanguageCode,
+  mode: TrainingMode,
+  nowMs: number,
+  explicitPhrases?: ReadonlyArray<PhrasebookEntry>,
+): PhrasebookEntry[] {
+  if (mode === 'exam_sim' || mode === 'shadowing' || mode === 'interpret') {
+    return [];
+  }
+  const source = explicitPhrases?.length ? explicitPhrases : phrasebook;
+  return source
+    .filter((entry) => !entry.deletedAt && entry.language === language)
+    .sort((a, b) => {
+      const aDue = a.dueAt !== undefined && a.dueAt <= nowMs ? 1 : 0;
+      const bDue = b.dueAt !== undefined && b.dueAt <= nowMs ? 1 : 0;
+      if (bDue !== aDue) {
+        return bDue - aDue;
+      }
+      const aUnpracticed = a.practiceCount === undefined || a.practiceCount === 0 ? 1 : 0;
+      const bUnpracticed = b.practiceCount === undefined || b.practiceCount === 0 ? 1 : 0;
+      if (bUnpracticed !== aUnpracticed) {
+        return bUnpracticed - aUnpracticed;
+      }
+      if ((a.practiceCount ?? 0) !== (b.practiceCount ?? 0)) {
+        return (a.practiceCount ?? 0) - (b.practiceCount ?? 0);
+      }
+      return b.updatedAt - a.updatedAt;
+    })
+    .slice(0, MAX_ACTIVE_TARGET_PHRASES);
+}
+
+function applyDebateObjectivesToScenario(
+  scenario: ScenarioPack | null,
+  mode: TrainingMode,
+  language: LanguageCode,
+  track: TrackId,
+  targetBand: string,
+  debateConfig: DebateSessionConfig | null,
+): ScenarioPack | null {
+  if (mode !== 'debate' || !debateConfig?.motion) {
+    return scenario;
+  }
+  const stanceLabel = debateConfig.userStance === 'pro' ? 'Ủng hộ (PRO)' : 'Phản đối (CON)';
+  const debateObjectives = [
+    `Nêu rõ lập trường ${stanceLabel} và luận điểm mở đầu về: "${debateConfig.motion}"`,
+    'Đưa ra ít nhất 1 dẫn chứng hoặc ví dụ thực tế bảo vệ quan điểm của bạn',
+    'Phản biện trực tiếp luận điểm trái chiều của AI và tóm tắt kết luận',
+  ];
+  if (scenario) {
+    return {
+      ...scenario,
+      titleVi: `Tranh biện: ${debateConfig.motion}`,
+      objectiveChecklist: debateObjectives,
+    };
+  }
+  return {
+    id: 'debate-custom',
+    language,
+    track,
+    minBand: targetBand,
+    maxBand: targetBand,
+    titleVi: `Tranh biện: ${debateConfig.motion}`,
+    aiPersona: `Skilled debate opponent taking the ${debateConfig.userStance === 'pro' ? 'CON' : 'PRO'} stance on "${debateConfig.motion}"`,
+    openingPrompt: '',
+    objectiveChecklist: debateObjectives,
+    warmupPhrases: [],
+    templates: [],
+    staticHints: [],
+  };
 }
 
 function clearRuntime(target: SessionRuntime | null, stopAudio = true): void {
@@ -373,8 +462,9 @@ async function hydratePendingTurnClipsFromBlobs(
  * Zustand store implementing the complete `DOC-03` §3 session state machine,
  * Gemini Live WebSocket orchestration, TOEIC Exam Sim runner, and Debrief persistence.
  */
-export const useSessionStore = create<SessionStoreState>()((set, get) => ({
+export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
   ...buildInitialSessionState(),
+  activeTargetPhrases: [],
 
   enterWarmup() {
     transitionSessionState(set, get, () => Date.now(), 'Warmup', { error: null });
@@ -437,7 +527,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (
       !params.track &&
       (language !== appState.settings.preferredLanguage ||
-        (mode === 'pronunciation' && appState.settings.preferredTrack === 'exam'))
+        (mode !== 'exam_sim' && appState.settings.preferredTrack === 'exam'))
     ) {
       if (profile) {
         track = profile.availableTracks.includes('everyday')
@@ -489,6 +579,21 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
             userStance: 'pro' as const,
           })
         : null;
+    activeScenario = applyDebateObjectivesToScenario(
+      activeScenario,
+      mode,
+      language,
+      track,
+      targetBand,
+      debateConfig,
+    );
+    const activeTargetPhrases = resolveActiveTargetPhrases(
+      appState.phrasebook ?? [],
+      language,
+      mode,
+      nowFn(),
+      params.targetPhrases,
+    );
     const initialInterpretDirection = 'to_target' as const;
     const micMode = appState.settings.micMode;
     const targetMistakeIds = (params.targetMistakeIds ?? [])
@@ -561,6 +666,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         emptySession: false,
         examState,
         activeScenario,
+        activeTargetPhrases,
         activeLanguage: language,
         activeTrack: track,
         activeMode: mode,
@@ -610,15 +716,23 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
           return;
         }
         if (resolvedAsyncScenario !== activeScenario) {
-          activeScenario = resolvedAsyncScenario;
           if (mode === 'debate') {
             debateConfig = params.debateConfig ??
               appState.debateDraft ?? {
                 motion:
-                  activeScenario?.titleVi ?? 'Remote-first work improves engineering productivity.',
+                  resolvedAsyncScenario?.titleVi ??
+                  'Remote-first work improves engineering productivity.',
                 userStance: 'pro' as const,
               };
           }
+          activeScenario = applyDebateObjectivesToScenario(
+            resolvedAsyncScenario,
+            mode,
+            language,
+            track,
+            targetBand,
+            debateConfig,
+          );
           if (mode === 'shadowing') {
             shadowingTurns = buildShadowingTurns(
               activeScenario,
@@ -766,7 +880,13 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         }));
       }
 
-      const injectedMistakes = resolveStartMistakes(appState.mistakes, language, targetMistakeIds);
+      const injectedMistakes = resolveStartMistakes(
+        appState.mistakes,
+        language,
+        targetMistakeIds,
+        nowFn(),
+      );
+      const phraseStrings = activeTargetPhrases.map((p) => p.phrase).filter(Boolean);
       const systemInstruction = runtimeBundle.compileLiveSystemInstruction({
         language,
         ...(profile && !BUILTIN_LANGUAGE_CODES.has(language.toLowerCase())
@@ -781,6 +901,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         ...(debateConfig ? { debateConfig } : {}),
         injectedMistakes,
         ...(targetMistakeIds.length > 0 ? { targetMistakeIds } : {}),
+        ...(phraseStrings.length > 0 ? { targetPhrases: phraseStrings } : {}),
         ...(targetSentences.length > 0 ? { targetSentences } : {}),
         ...(correctionIntensity ? { correctionIntensity } : {}),
         ...(aiPaceStyle ? { aiPaceStyle } : {}),
@@ -1042,15 +1163,23 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         return;
       }
       if (resolvedAsyncScenario !== activeScenario) {
-        activeScenario = resolvedAsyncScenario;
         if (mode === 'debate') {
           debateConfig = params.debateConfig ??
             appState.debateDraft ?? {
               motion:
-                activeScenario?.titleVi ?? 'Remote-first work improves engineering productivity.',
+                resolvedAsyncScenario?.titleVi ??
+                'Remote-first work improves engineering productivity.',
               userStance: 'pro' as const,
             };
         }
+        activeScenario = applyDebateObjectivesToScenario(
+          resolvedAsyncScenario,
+          mode,
+          language,
+          track,
+          targetBand,
+          debateConfig,
+        );
         if (mode === 'shadowing') {
           shadowingTurns = buildShadowingTurns(activeScenario, language, params.shadowingSentences);
         }
@@ -1718,6 +1847,47 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
   },
 
+  bargeInAndSpeak() {
+    const rt = runtime;
+    const state = get();
+    if (
+      !rt ||
+      state.sessionState !== 'Ready' ||
+      state.micMode !== 'hands_free' ||
+      state.activeMode === 'exam_sim' ||
+      state.activeMode === 'shadowing' ||
+      state.activeMode === 'pronunciation' ||
+      state.activeMode === 'diary' ||
+      state.activeMode === 'drill_432' ||
+      (state.activeMode === 'retell' && state.retellState?.phase === 'listen_story')
+    ) {
+      return;
+    }
+    if (
+      state.readySubState !== 'AiSpeaking' &&
+      !rt.aiAudioLock &&
+      !rt.adapters.audio.isPlaying() &&
+      !rt.replayingAi
+    ) {
+      return;
+    }
+
+    const deps = createDeps(set, get);
+    rt.drainTimer = clearTimer(rt.drainTimer);
+    rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+    rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+    rt.replayingAi = false;
+    rt.aiAudioLock = false;
+    rt.aiTurnActive = false;
+    rt.pendingTurnComplete = false;
+    rt.adapters.audio.flushPlayback();
+    rt.aiCache.discardCurrentTurn();
+    commitAiDraftTurn(deps, rt);
+    set(() => ({ isMicPaused: false }));
+    transitionReadySubState(set, get, rt.nowFn, 'Listening');
+    syncMicGate(get, rt);
+  },
+
   sendSilenceNudge() {
     const rt = runtime;
     const state = get();
@@ -1892,6 +2062,14 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return;
     }
     runtimeBundleCache?.clearExamTimer(rt);
+    if (state.examState.phase === 'info') {
+      void runtimeBundleCache?.beginExamReadingPhase(
+        createDeps(set, get),
+        rt,
+        state.examState.questionIndex,
+      );
+      return;
+    }
     runtimeBundleCache?.enterExamSpeakPhase(createDeps(set, get), rt, question);
   },
 
@@ -2128,6 +2306,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
     set(() => ({
       ...buildInitialSessionState(),
+      activeTargetPhrases: [],
       sessionState: 'Debrief',
       activeSessionRecord: session,
       turns: session.turns,
@@ -2153,10 +2332,18 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     activeRuntimeSeq += 1;
     set((prev) => ({
       ...buildInitialSessionState(),
+      activeTargetPhrases: [],
       diagnosticEvents: prev.diagnosticEvents,
     }));
   },
-}));
+})) as import('zustand').StateCreator<SessionStoreState>);
+
+/** Triggers immediate hands-free barge-in during AI speech, flushing playback and opening the mic gate. */
+export function bargeInAndSpeak(): void {
+  (
+    useSessionStore.getState() as SessionStoreState & { bargeInAndSpeak?: () => void }
+  ).bargeInAndSpeak?.();
+}
 
 /** Resets `useSessionStore` and tears down any active runtime/timers for deterministic testing. */
 export function resetSessionStoreForTesting(): void {

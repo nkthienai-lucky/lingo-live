@@ -1,6 +1,17 @@
-import { BookOpen, CheckCircle2, Headphones, Mic, Play, RotateCcw } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Headphones,
+  Lightbulb,
+  Mic,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import type { RetellPhase } from '../../../state/sessionTypes';
 import { useSessionStore } from '../../../state/sessionStore';
+import { formatClock } from '../../utils/formatClock';
 
 const RETELL_PHASES: ReadonlyArray<{ id: RetellPhase; label: string }> = [
   { id: 'listen_story', label: 'Pha 1: Nghe đoạn mẫu' },
@@ -20,12 +31,31 @@ export function RetellPhaseBar() {
   const startRetellSpeaking = useSessionStore((s) => s.startRetellSpeaking);
   const finishRetellSpeaking = useSessionStore((s) => s.finishRetellSpeaking);
 
-  if (!retellState) {
+  const [retellElapsedSec, setRetellElapsedSec] = useState(0);
+  const [showKeyPointsHint, setShowKeyPointsHint] = useState(false);
+
+  const currentPhase = retellState?.phase ?? null;
+
+  useEffect(() => {
+    if (currentPhase !== 'user_retell') {
+      setRetellElapsedSec(0);
+      setShowKeyPointsHint(false);
+      return;
+    }
+    setRetellElapsedSec(0);
+    const interval = setInterval(() => {
+      setRetellElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => {
+      clearInterval(interval);
+    };
+  }, [currentPhase]);
+
+  if (!retellState || !currentPhase) {
     return null;
   }
 
   const isReady = sessionState === 'Ready';
-  const currentPhase = retellState.phase;
   const currentIdx = RETELL_PHASES.findIndex((p) => p.id === currentPhase);
 
   return (
@@ -113,20 +143,61 @@ export function RetellPhaseBar() {
       )}
 
       {currentPhase === 'user_retell' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
-          <span className="text-xs text-[var(--text-primary)]">
-            Hãy kể lại toàn bộ nội dung bằng lời của bạn (60–90s), đủ các ý chính vừa nghe.
-          </span>
-          <button
-            type="button"
-            data-testid="retell-finish-speaking-btn"
-            disabled={!isReady}
-            onClick={() => finishRetellSpeaking()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Kể xong — Sang Pha 3</span>
-          </button>
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                data-testid="retell-elapsed-timer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 tabular-nums text-xs font-bold text-[var(--accent-text)]"
+              >
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{formatClock(retellElapsedSec)} / 01:30</span>
+              </span>
+              <span className="text-xs text-[var(--text-primary)]">
+                Hãy kể lại toàn bộ nội dung bằng lời của bạn (60–90s), đủ các ý chính vừa nghe.
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {retellState.passage.keyPoints.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="retell-keypoints-toggle"
+                  aria-expanded={showKeyPointsHint}
+                  onClick={() => setShowKeyPointsHint((prev) => !prev)}
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                >
+                  <Lightbulb
+                    className="h-3.5 w-3.5 text-[var(--state-waiting)]"
+                    aria-hidden="true"
+                  />
+                  <span>{showKeyPointsHint ? 'Ẩn gợi ý ý chính' : 'Xem gợi ý ý chính'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-testid="retell-finish-speaking-btn"
+                disabled={!isReady}
+                onClick={() => finishRetellSpeaking()}
+                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kể xong — Sang Pha 3</span>
+              </button>
+            </div>
+          </div>
+
+          {showKeyPointsHint && retellState.passage.keyPoints.length > 0 && (
+            <ul
+              data-testid="retell-keypoints-list"
+              className="list-disc space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pe-3 ps-6 text-xs text-[var(--text-primary)]"
+            >
+              {retellState.passage.keyPoints.map((pt, idx) => (
+                <li key={idx}>{pt}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

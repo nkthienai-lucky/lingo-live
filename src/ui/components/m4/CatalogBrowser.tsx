@@ -601,6 +601,22 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   </p>
                   <p className="line-clamp-2 text-xs text-[var(--text-secondary)]">{sit.goalVi}</p>
 
+                  {sit.recommendedModes && sit.recommendedModes.length > 0 && (
+                    <div
+                      data-testid={`catalog-modes-${sit.id}`}
+                      className="flex flex-wrap items-center gap-1 pt-0.5"
+                    >
+                      {sit.recommendedModes.slice(0, 3).map((modeId) => (
+                        <span
+                          key={modeId}
+                          className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
+                        >
+                          {formatTrainingModeLabel(modeId)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {twistIdx !== null && (
                     <div
                       data-testid={`catalog-twist-preview-${sit.id}`}

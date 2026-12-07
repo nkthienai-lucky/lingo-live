@@ -3,6 +3,8 @@ import {
   Bookmark,
   Check,
   Compass,
+  Eye,
+  EyeOff,
   Home,
   KeyRound,
   Mic,
@@ -80,6 +82,9 @@ export function WarmupCard({
   );
   const [listenedMap, setListenedMap] = useState<Record<string, true>>({});
   const [activeSpokenPhrase, setActiveSpokenPhrase] = useState<string | null>(null);
+  const [autoPhoneticsByPhrase, setAutoPhoneticsByPhrase] = useState<Record<string, string>>({});
+  const [activeRecallMode, setActiveRecallMode] = useState(false);
+  const [revealedByPhrase, setRevealedByPhrase] = useState<Record<string, true>>({});
   const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -254,7 +259,34 @@ export function WarmupCard({
   useEffect(() => {
     setListenedMap({});
     setActiveSpokenPhrase(null);
+    setRevealedByPhrase({});
   }, [resolvedScenarioId, resolvedLanguage]);
+
+  useEffect(() => {
+    const missing = phrases.filter(
+      (item) => !item.phonetics && item.phrase.trim() && !autoPhoneticsByPhrase[item.phrase],
+    );
+    if (missing.length === 0 || !languageRegistry.has(resolvedLanguage)) {
+      return;
+    }
+    let cancelled = false;
+    for (const item of missing) {
+      void languageRegistry
+        .getPhonetics(resolvedLanguage, item.phrase)
+        .then((phonetics) => {
+          if (cancelled || !phonetics) {
+            return;
+          }
+          setAutoPhoneticsByPhrase((prev) =>
+            prev[item.phrase] === phonetics ? prev : { ...prev, [item.phrase]: phonetics },
+          );
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [phrases, resolvedLanguage, languageRegistry, autoPhoneticsByPhrase]);
 
   useEffect(() => {
     return () => {
@@ -266,6 +298,9 @@ export function WarmupCard({
 
   const handleListenPhrase = (phraseKey: string, spokenPlain: string) => {
     setListenedMap((prev) => (prev[phraseKey] ? prev : { ...prev, [phraseKey]: true }));
+    if (activeRecallMode) {
+      setRevealedByPhrase((prev) => (prev[phraseKey] ? prev : { ...prev, [phraseKey]: true }));
+    }
     setActiveSpokenPhrase(phraseKey);
     if (speechTimerRef.current) {
       clearTimeout(speechTimerRef.current);
@@ -294,6 +329,16 @@ export function WarmupCard({
   const missionGoal =
     matchedCatalogSituation?.goalVi ?? resolvedScenario?.objectiveChecklist?.[0] ?? null;
 
+  const hasDedicatedWarmupPhrases = Boolean(
+    (hydratedWarmup && hydratedWarmup.warmupPhrases.length > 0) ||
+    (resolvedScenario && resolvedScenario.warmupPhrases.length > 0),
+  );
+  const missionStarter = matchedCatalogSituation
+    ? hasDedicatedWarmupPhrases
+      ? (matchedCatalogSituation.starterSentences?.[0] ?? null)
+      : null
+    : (resolvedScenario?.openingPrompt ?? null);
+
   const handleStartLive = () => {
     if (!canStartLive) {
       return;
@@ -308,11 +353,12 @@ export function WarmupCard({
 
   const handlePinPhrase = async (item: WarmupPhrase) => {
     setErrorMessage(null);
+    const resolvedPhonetics = item.phonetics ?? autoPhoneticsByPhrase[item.phrase];
     try {
       await pinPhrase({
         language: resolvedLanguage,
         phrase: item.phrase,
-        ...(item.phonetics ? { phonetics: item.phonetics } : {}),
+        ...(resolvedPhonetics ? { phonetics: resolvedPhonetics } : {}),
         meaningVi: item.meaningVi,
         ...(item.example ? { contextNote: item.example } : {}),
       });
@@ -372,15 +418,41 @@ export function WarmupCard({
           )}
         </div>
 
-        {resolvedScenario && (
-          <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-            {isRubyAst ? (
-              <RubyText text={resolvedScenario.titleVi} lang={resolvedLanguage} />
-            ) : (
-              resolvedScenario.titleVi
-            )}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {phrases.length > 0 && (
+            <button
+              type="button"
+              data-testid="warmup-active-recall-toggle"
+              aria-pressed={activeRecallMode}
+              onClick={() => {
+                setActiveRecallMode((prev) => !prev);
+                setRevealedByPhrase({});
+              }}
+              className={`min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                activeRecallMode
+                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {activeRecallMode ? (
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>Tự nhớ L2</span>
+            </button>
+          )}
+
+          {resolvedScenario && (
+            <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+              {isRubyAst ? (
+                <RubyText text={resolvedScenario.titleVi} lang={resolvedLanguage} />
+              ) : (
+                resolvedScenario.titleVi
+              )}
+            </span>
+          )}
+        </div>
       </div>
 
       {resolvedScenario && (
@@ -415,14 +487,14 @@ export function WarmupCard({
             </p>
           )}
 
-          {resolvedScenario.openingPrompt && (
+          {missionStarter && (
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
               <span className="font-medium text-[var(--text-secondary)]">Câu mở đầu: </span>
               <span lang={resolvedLanguage} className="font-medium text-[var(--text-primary)]">
                 {isRubyAst ? (
-                  <RubyText text={resolvedScenario.openingPrompt} lang={resolvedLanguage} />
+                  <RubyText text={missionStarter} lang={resolvedLanguage} />
                 ) : (
-                  resolvedScenario.openingPrompt
+                  missionStarter
                 )}
               </span>
             </div>
@@ -524,6 +596,8 @@ export function WarmupCard({
             const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
             const isActiveSpoken = activeSpokenPhrase === item.phrase;
             const spokenPlain = isRubyAst ? stripJaRubyAnnotations(item.phrase) : item.phrase;
+            const resolvedPhonetics = item.phonetics ?? autoPhoneticsByPhrase[item.phrase];
+            const isMasked = activeRecallMode && !revealedByPhrase[item.phrase];
             return (
               <li
                 key={item.phrase}
@@ -536,7 +610,10 @@ export function WarmupCard({
                 <div className="flex flex-col gap-1">
                   <span
                     lang={resolvedLanguage}
-                    className="text-base font-semibold leading-snug text-[var(--text-primary)]"
+                    aria-hidden={isMasked || undefined}
+                    className={`text-base font-semibold leading-snug text-[var(--text-primary)] transition ${
+                      isMasked ? 'blur-sm select-none' : ''
+                    }`}
                   >
                     {isRubyAst ? (
                       <RubyText text={item.phrase} lang={resolvedLanguage} />
@@ -544,9 +621,15 @@ export function WarmupCard({
                       item.phrase
                     )}
                   </span>
-                  {item.phonetics && (
-                    <span lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
-                      {item.phonetics}
+                  {resolvedPhonetics && (
+                    <span
+                      lang={phoneticsLangAttr}
+                      aria-hidden={isMasked || undefined}
+                      className={`text-xs text-[var(--text-secondary)] transition ${
+                        isMasked ? 'blur-sm select-none' : ''
+                      }`}
+                    >
+                      {resolvedPhonetics}
                     </span>
                   )}
                   <p className="text-sm font-medium text-[var(--state-success)]">
@@ -555,7 +638,10 @@ export function WarmupCard({
                   {item.example && (
                     <p
                       lang={resolvedLanguage}
-                      className="text-xs italic text-[var(--text-secondary)]"
+                      aria-hidden={isMasked || undefined}
+                      className={`text-xs italic text-[var(--text-secondary)] transition ${
+                        isMasked ? 'blur-sm select-none' : ''
+                      }`}
                     >
                       {isRubyAst ? (
                         <RubyText text={item.example} lang={resolvedLanguage} />
@@ -580,6 +666,19 @@ export function WarmupCard({
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.warmupCard.listenSample')}</span>
                   </button>
+
+                  {isMasked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedByPhrase((prev) => ({ ...prev, [item.phrase]: true }))
+                      }
+                      className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Hiện câu</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

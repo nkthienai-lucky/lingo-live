@@ -1,9 +1,22 @@
-import { CheckCircle2, Clock, Flag, Lock, Mic, SkipForward, Volume2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Eye,
+  EyeOff,
+  Flag,
+  Headphones,
+  Lock,
+  Mic,
+  SkipForward,
+  Volume2,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatClock } from '../utils/formatClock';
 import { isRubyAstLanguage } from '../utils/languageHelpers';
+import { ExamVisualStimulus } from './ExamVisualStimulus';
 import { RubyText } from './RubyText';
 
 export interface ExamControlHeaderProps {
@@ -26,15 +39,31 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
   const completeFlexibleExamTurn = useSessionStore((s) => s.completeFlexibleExamTurn);
   const toggleA11yPtt = useSessionStore((s) => s.toggleA11yPtt);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const examPacksById = useAppStore((s) => s.examPacksById);
+  const customExams = useAppStore((s) => s.settings.customExams);
 
-  if (activeMode !== 'exam_sim' || !examState) {
+  const [showHskkPromptText, setShowHskkPromptText] = useState(false);
+  const currentQuestion = examState ? examState.questions[examState.questionIndex] : undefined;
+  const activeExamKey = examState ? `${examState.examId}:${currentQuestion?.qNum ?? 0}` : '';
+
+  useEffect(() => {
+    setShowHskkPromptText(false);
+  }, [activeExamKey]);
+
+  if (activeMode !== 'exam_sim' || !examState || !currentQuestion) {
     return null;
   }
 
-  const currentQuestion = examState.questions[examState.questionIndex];
-  if (!currentQuestion) {
-    return null;
-  }
+  const matchedExamType =
+    examPacksById[examState.examId]?.examType ??
+    customExams?.find((e) => e.id === examState.examId)?.examType;
+  const isHskkExam =
+    matchedExamType?.startsWith('hskk_') || examState.examId.toLowerCase().startsWith('hskk');
+  const isHskkAudioMaskedPart =
+    isHskkExam &&
+    (currentQuestion.partId === 'repeat' ||
+      currentQuestion.partId === 'repeat_passage' ||
+      currentQuestion.partId === 'quick_answer');
 
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const isStaticAudio = currentQuestion.promptSource === 'static_audio';
@@ -67,7 +96,6 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
   })();
 
   const canSkipPrep = examState.phase === 'info' || examState.phase === 'prep';
-  const imageSrc = currentQuestion.imageAssetPath ?? examState.activeImagePath;
 
   const phaseTotalSec =
     examState.phase === 'info'
@@ -206,117 +234,61 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
         </div>
       </div>
 
-      {imageSrc && (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-          <img
-            src={imageSrc}
-            alt={t('components.examControlHeader.pictureAlt', { qNum: currentQuestion.qNum })}
-            className="max-h-64 w-full object-contain"
-          />
-        </div>
-      )}
-
-      {currentQuestion.infoCard && (
-        <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-          <div>
-            <h3 lang={activeLanguage} className="text-sm font-semibold text-[var(--text-primary)]">
-              {isRubyAst ? (
-                <RubyText text={currentQuestion.infoCard.title} lang={activeLanguage} />
-              ) : (
-                currentQuestion.infoCard.title
-              )}
-            </h3>
-            {currentQuestion.infoCard.subtitle && (
-              <p lang={activeLanguage} className="text-xs text-[var(--text-secondary)]">
-                {isRubyAst ? (
-                  <RubyText text={currentQuestion.infoCard.subtitle} lang={activeLanguage} />
-                ) : (
-                  currentQuestion.infoCard.subtitle
-                )}
-              </p>
-            )}
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-start text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                  <th className="py-1.5 pe-3 font-medium">
-                    {t('components.examControlHeader.infoTimeCol')}
-                  </th>
-                  <th className="py-1.5 pe-3 font-medium">
-                    {t('components.examControlHeader.infoLabelCol')}
-                  </th>
-                  <th className="py-1.5 font-medium">
-                    {t('components.examControlHeader.infoNoteCol')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentQuestion.infoCard.rows.map((row, idx) => (
-                  <tr
-                    key={`${currentQuestion.qNum}-row-${idx}`}
-                    className="border-b border-[var(--border-subtle)] last:border-b-0"
-                  >
-                    <td className="tabular-nums py-1.5 pe-3 text-[var(--text-secondary)]">
-                      {row.time ? (
-                        isRubyAst ? (
-                          <RubyText text={row.time} lang={activeLanguage} />
-                        ) : (
-                          row.time
-                        )
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td
-                      lang={activeLanguage}
-                      className="py-1.5 pe-3 font-medium text-[var(--text-primary)]"
-                    >
-                      {isRubyAst ? <RubyText text={row.label} lang={activeLanguage} /> : row.label}
-                    </td>
-                    <td lang={activeLanguage} className="py-1.5 text-[var(--text-secondary)]">
-                      {row.note ? (
-                        isRubyAst ? (
-                          <RubyText text={row.note} lang={activeLanguage} />
-                        ) : (
-                          row.note
-                        )
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <ExamVisualStimulus
+        examId={examState.examId}
+        question={currentQuestion}
+        activeLanguage={activeLanguage}
+        isRubyAst={isRubyAst}
+        fallbackImagePath={examState.activeImagePath}
+      />
 
       <div
         lang={activeLanguage}
         className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3 text-sm text-[var(--text-primary)]"
       >
-        <p>
-          {isRubyAst ? (
-            <RubyText text={currentQuestion.promptText} lang={activeLanguage} />
-          ) : (
-            currentQuestion.promptText
-          )}
-        </p>
-        {currentQuestion.cueCardBullets && currentQuestion.cueCardBullets.length > 0 && (
-          <div className="mt-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
-            <p className="mb-1 text-xs font-semibold text-[var(--accent-text)]">
-              {t('components.examControlHeader.cueCardTitle')}
+        {isHskkAudioMaskedPart && !showHskkPromptText ? (
+          <div
+            data-testid="hskk-audio-mask-banner"
+            className="flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--state-ai-speaking)]">
+              <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Nghe đề âm thanh (ẩn chữ như thi thật)</span>
+            </div>
+            <button
+              type="button"
+              data-testid="hskk-toggle-text-btn"
+              aria-pressed={showHskkPromptText}
+              onClick={() => setShowHskkPromptText(true)}
+              className="min-h-10 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hiện chữ (luyện tập)</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <p>
+              {isRubyAst ? (
+                <RubyText text={currentQuestion.promptText} lang={activeLanguage} />
+              ) : (
+                currentQuestion.promptText
+              )}
             </p>
-            <ul className="list-disc space-y-1 ps-5 text-xs text-[var(--text-secondary)]">
-              {currentQuestion.cueCardBullets.map((bullet, idx) => (
-                <li key={idx}>
-                  {isRubyAst ? <RubyText text={bullet} lang={activeLanguage} /> : bullet}
-                </li>
-              ))}
-            </ul>
+            {isHskkAudioMaskedPart && showHskkPromptText && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="hskk-toggle-text-btn"
+                  aria-pressed={showHskkPromptText}
+                  onClick={() => setShowHskkPromptText(false)}
+                  className="min-h-10 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                >
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Ẩn chữ như thi thật</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

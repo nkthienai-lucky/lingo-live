@@ -3,10 +3,40 @@ import type {
   LanguageCode,
   MistakeCategory,
   MistakeEntry,
+  PhrasebookEntry,
+  TrainingMode,
 } from '../storage/types';
 
 const DEFAULT_INJECTION_LIMIT = 2;
 const RESOLVE_CONFIRMATION_THRESHOLD = 3;
+const ONE_DAY_MS = 86_400_000;
+
+export const MISTAKE_SRS_INTERVAL_DAYS = [1, 3, 7, 21] as const;
+export const PHRASE_SRS_INTERVAL_DAYS = [1, 3, 7, 14] as const;
+
+export interface MistakeSelectionOptions {
+  now?: number;
+  preferDueSrs?: boolean;
+  includeRetentionCheck?: boolean;
+}
+
+/** Returns true when a non-deleted mistake is due for review/injection at `now`. */
+export function isMistakeDue(entry: MistakeEntry, now = Date.now()): boolean {
+  if (entry.deletedAt) {
+    return false;
+  }
+  return entry.status === 'open'
+    ? (entry.dueAt ?? 0) <= now
+    : entry.dueAt != null && entry.dueAt <= now;
+}
+
+/** Returns true when a non-deleted phrasebook entry is due for active-recall practice at `now`. */
+export function isPhraseDue(entry: PhrasebookEntry, now = Date.now()): boolean {
+  if (entry.deletedAt) {
+    return false;
+  }
+  return (entry.dueAt ?? 0) <= now;
+}
 
 function normalizePatternSummary(summary: string): string {
   return summary.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -50,14 +80,31 @@ export function findMistakeByExtractedPattern(
   return resolvedMatch;
 }
 
+function nextMistakeIntervalDays(target: MistakeEntry): number {
+  const current = target.intervalDays ?? 0;
+  if (target.resolvedCount >= RESOLVE_CONFIRMATION_THRESHOLD) {
+    return current >= MISTAKE_SRS_INTERVAL_DAYS[2]
+      ? MISTAKE_SRS_INTERVAL_DAYS[3]
+      : MISTAKE_SRS_INTERVAL_DAYS[2];
+  }
+  if (target.resolvedCount === 2) {
+    return Math.max(MISTAKE_SRS_INTERVAL_DAYS[1], current);
+  }
+  const next = MISTAKE_SRS_INTERVAL_DAYS.find((d) => d > current);
+  return next ?? MISTAKE_SRS_INTERVAL_DAYS[MISTAKE_SRS_INTERVAL_DAYS.length - 1];
+}
+
 /**
  * Increments `resolvedCount` for each unique ID in `resolvedMistakeIds` and transitions
  * `status` to `'resolved'` once `resolvedCount >= 3` (`BR-19`, `TC-22`).
+ * In `'pronunciation'` mode, caps `resolvedCount` at 2 so parroting isolated sentences
+ * alone cannot mark a pattern fully `'resolved'` without spontaneous transfer.
  */
 export function applyResolvedMistakes(
   existing: ReadonlyArray<MistakeEntry>,
   resolvedMistakeIds: ReadonlyArray<string>,
   now = Date.now(),
+  opts?: { mode?: TrainingMode },
 ): MistakeEntry[] {
   const cloned = existing.map((entry) => ({ ...entry }));
   const byId = new Map<string, MistakeEntry>();
@@ -65,13 +112,31 @@ export function applyResolvedMistakes(
     byId.set(entry.id, entry);
   }
 
+  const isPronunciationDrill = opts?.mode === 'pronunciation';
   const uniqueResolvedIds = new Set(resolvedMistakeIds);
   for (const resolvedId of uniqueResolvedIds) {
     const target = byId.get(resolvedId);
     if (!target || target.deletedAt) {
       continue;
     }
+
+    if (isPronunciationDrill) {
+      target.drillCount = (target.drillCount ?? 0) + 1;
+      target.lastReviewedAt = now;
+      target.updatedAt = now;
+      if (target.status !== 'resolved') {
+        target.dueAt = now + ONE_DAY_MS;
+        target.intervalDays = Math.max(target.intervalDays ?? 0, MISTAKE_SRS_INTERVAL_DAYS[0]);
+        target.resolvedCount = Math.min(2, target.resolvedCount + 1);
+      }
+      continue;
+    }
+
     target.resolvedCount = Math.min(RESOLVE_CONFIRMATION_THRESHOLD, target.resolvedCount + 1);
+    const intervalDays = nextMistakeIntervalDays(target);
+    target.intervalDays = intervalDays;
+    target.dueAt = now + intervalDays * ONE_DAY_MS;
+    target.lastReviewedAt = now;
     target.updatedAt = now;
     if (target.resolvedCount >= RESOLVE_CONFIRMATION_THRESHOLD) {
       target.status = 'resolved';
@@ -89,26 +154,102 @@ function generateMistakeId(now: number, seq: number): string {
 }
 
 /**
- * Selects up to `limit` (default 2) `open`, non-deleted mistakes for `language`
- * prioritized by `occurrences` descending and `lastSeenAt` descending (`BR-18`, `TC-21`).
+ * Selects up to `limit` (default 2) `open`, non-deleted mistakes for `language`.
+ * When `opts` is omitted, prioritizes strictly by `occurrences` desc then `lastSeenAt` desc (`BR-18`, `TC-21`).
+ * When `opts.preferDueSrs` is true, prioritizes due open mistakes first and optionally fills
+ * remaining slots with due resolved retention checks (`opts.includeRetentionCheck`).
  */
 export function selectTopInjectedMistakes(
-  mistakes: MistakeEntry[],
+  mistakes: ReadonlyArray<MistakeEntry>,
   language: LanguageCode,
   limit = DEFAULT_INJECTION_LIMIT,
+  opts?: MistakeSelectionOptions,
 ): MistakeEntry[] {
   const cappedLimit = Math.max(0, Math.floor(limit));
   if (cappedLimit === 0) {
     return [];
   }
 
-  return mistakes
-    .filter((entry) => entry.language === language && entry.status === 'open' && !entry.deletedAt)
+  const openMistakes = mistakes.filter(
+    (entry) => entry.language === language && entry.status === 'open' && !entry.deletedAt,
+  );
+
+  if (!opts?.preferDueSrs) {
+    return openMistakes
+      .sort((a, b) => {
+        if (b.occurrences !== a.occurrences) {
+          return b.occurrences - a.occurrences;
+        }
+        return b.lastSeenAt - a.lastSeenAt;
+      })
+      .slice(0, cappedLimit);
+  }
+
+  const now = opts.now ?? Date.now();
+  const sortedOpen = openMistakes
     .sort((a, b) => {
+      const aDue = (a.dueAt ?? 0) <= now ? 1 : 0;
+      const bDue = (b.dueAt ?? 0) <= now ? 1 : 0;
+      if (bDue !== aDue) {
+        return bDue - aDue;
+      }
       if (b.occurrences !== a.occurrences) {
         return b.occurrences - a.occurrences;
       }
       return b.lastSeenAt - a.lastSeenAt;
+    })
+    .slice(0, cappedLimit);
+
+  if (sortedOpen.length >= cappedLimit || !opts.includeRetentionCheck) {
+    return sortedOpen;
+  }
+
+  const retentionDue = mistakes
+    .filter(
+      (entry) =>
+        entry.language === language &&
+        entry.status === 'resolved' &&
+        !entry.deletedAt &&
+        entry.dueAt != null &&
+        entry.dueAt <= now,
+    )
+    .sort((a, b) => {
+      const dueDiff = (a.dueAt ?? 0) - (b.dueAt ?? 0);
+      if (dueDiff !== 0) {
+        return dueDiff;
+      }
+      return b.occurrences - a.occurrences;
+    })
+    .slice(0, cappedLimit - sortedOpen.length);
+
+  return [...sortedOpen, ...retentionDue];
+}
+
+/**
+ * Selects up to `limit` (default 3) due non-deleted `PhrasebookEntry` items for active-recall speaking practice.
+ */
+export function selectDuePhrasesForPractice(
+  phrases: ReadonlyArray<PhrasebookEntry>,
+  language: LanguageCode,
+  limit = 3,
+  now = Date.now(),
+): PhrasebookEntry[] {
+  const cappedLimit = Math.max(0, Math.floor(limit));
+  if (cappedLimit === 0) {
+    return [];
+  }
+  return phrases
+    .filter((entry) => entry.language === language && isPhraseDue(entry, now))
+    .sort((a, b) => {
+      const dueDiff = (a.dueAt ?? 0) - (b.dueAt ?? 0);
+      if (dueDiff !== 0) {
+        return dueDiff;
+      }
+      const practiceDiff = (a.practiceCount ?? 0) - (b.practiceCount ?? 0);
+      if (practiceDiff !== 0) {
+        return practiceDiff;
+      }
+      return b.createdAt - a.createdAt;
     })
     .slice(0, cappedLimit);
 }
@@ -116,15 +257,16 @@ export function selectTopInjectedMistakes(
 /**
  * Purely merges post-session `EvaluationResult` updates into the Mistake Bank:
  * - Increments `resolvedCount` for each unique ID in `resolvedMistakeIds` and sets `status = 'resolved'` at `>= 3` (`BR-19`, `TC-22`).
- * - Increments `occurrences` on matching normalized `category + patternSummary`, or appends new `open` entries.
+ * - Increments `occurrences` on matching normalized `category + patternSummary`, partially resets `resolvedCount` on open recurrence, or appends new `open` entries.
  */
 export function mergeEvaluationMistakes(
-  existing: MistakeEntry[],
+  existing: ReadonlyArray<MistakeEntry>,
   evalResult: EvaluationResult,
   language: LanguageCode,
   now = Date.now(),
+  opts?: { mode?: TrainingMode },
 ): MistakeEntry[] {
-  const cloned = applyResolvedMistakes(existing, evalResult.resolvedMistakeIds, now);
+  const cloned = applyResolvedMistakes(existing, evalResult.resolvedMistakeIds, now, opts);
   const byId = new Map<string, MistakeEntry>();
   const byPatternKey = new Map<string, MistakeEntry>();
 
@@ -152,9 +294,13 @@ export function mergeEvaluationMistakes(
       match.userUtterance = extracted.userUtterance;
       match.correctedUtterance = extracted.correctedUtterance;
       match.explanationVi = extracted.explanationVi;
+      match.dueAt = now;
+      match.intervalDays = 0;
       if (match.status === 'resolved') {
         match.status = 'open';
         match.resolvedCount = 0;
+      } else if (match.resolvedCount > 0) {
+        match.resolvedCount = Math.max(0, match.resolvedCount - 1);
       }
       continue;
     }

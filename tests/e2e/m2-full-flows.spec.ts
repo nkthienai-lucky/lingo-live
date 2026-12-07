@@ -472,7 +472,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
     await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A0');
 
-    // 2. Non-silent >= 2s capture on EN -> invokes REST Evaluator and assigns A1 -> everyday / A2
+    // 2. Non-silent >= 2s capture on EN -> invokes REST Evaluator and assigns A1 -> beginner / A1
     await page.getByLabel('Ngôn ngữ').selectOption('en');
     await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('en');
     await page.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }).click();
@@ -487,7 +487,8 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(placementDialog.getByText('Trình độ đề xuất: A1')).toBeVisible();
     expect(rest.getGenerateContentCount()).toBe(initialRestCalls + 1);
     await placementDialog.getByRole('button', { name: 'Áp dụng & Đóng' }).click();
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+    await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
+    await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A1');
 
     // 3. Skip [Bỏ qua — Xếp A0] on KO -> assigns A0 with 0 REST calls & updates Home axis to beginner / A0
     const restBeforeSkip = rest.getGenerateContentCount();

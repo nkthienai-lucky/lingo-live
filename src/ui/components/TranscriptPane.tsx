@@ -1,4 +1,4 @@
-import { ArrowDown, Volume2 } from 'lucide-react';
+import { ArrowDown, Sparkles, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { segmentSentenceWords } from '../../core/gemini/WordLookup';
 import { parseJaRuby } from '../../core/languages/JaRubyParser';
@@ -13,6 +13,22 @@ import {
 import { RubyText } from './RubyText';
 
 const LEVELS: ReadonlyArray<0 | 1 | 2 | 3> = [0, 1, 2, 3];
+const RECAST_REGEX = /\[RECAST:\s*([^\]]+)\]/gi;
+
+function extractRecastSegments(text: string): { mainText: string; recasts: string[] } {
+  const recasts: string[] = [];
+  const mainText = text
+    .replace(RECAST_REGEX, (_match, sentence: string) => {
+      const cleaned = sentence.trim();
+      if (cleaned.length > 0) {
+        recasts.push(cleaned);
+      }
+      return '';
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return { mainText, recasts };
+}
 
 type RubyLevel3Item = { kind: 'ruby'; base: string; raw: string } | { kind: 'word'; word: string };
 
@@ -241,11 +257,15 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
 
             {turns.map((turn) => {
               const isAi = turn.speaker === 'ai';
+              const { mainText, recasts } = isAi
+                ? extractRecastSegments(turn.text)
+                : { mainText: turn.text, recasts: [] as string[] };
+              const displayText = mainText || turn.text;
               const resolvedPhonetics =
                 turn.phonetics ??
                 phoneticsByKey[`${activeLanguage}:${turn.id}:${turn.text}`] ??
                 undefined;
-              const parsedRuby = isRubyAst ? parseJaRuby(turn.text) : null;
+              const parsedRuby = isRubyAst ? parseJaRuby(displayText) : null;
               const hasInlineRuby =
                 parsedRuby !== null && parsedRuby.segments.some((seg) => seg.type === 'ruby');
               const rubyLevel3Items: RubyLevel3Item[] =
@@ -261,7 +281,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   : [];
               const tokens =
                 transcriptLevel === 3 && !parsedRuby
-                  ? segmentSentenceWords(activeLanguage, turn.text)
+                  ? segmentSentenceWords(activeLanguage, displayText)
                   : [];
               const showReplayBtn = isAi && turn.id === latestAiTurnId && canReplayAiTurn;
 
@@ -311,7 +331,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                               <button
                                 key={`${turn.id}-ruby-${idx}`}
                                 type="button"
-                                onClick={() => onWordClick?.(item.base, turn.text)}
+                                onClick={() => onWordClick?.(item.base, displayText)}
                                 className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                               >
                                 <RubyText text={item.raw} lang={activeLanguage} />
@@ -320,7 +340,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                               <button
                                 key={`${turn.id}-tok-${idx}`}
                                 type="button"
-                                onClick={() => onWordClick?.(item.word, turn.text)}
+                                onClick={() => onWordClick?.(item.word, displayText)}
                                 className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                               >
                                 {item.word}
@@ -331,7 +351,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                             <button
                               key={`${turn.id}-tok-${idx}`}
                               type="button"
-                              onClick={() => onWordClick?.(token, turn.text)}
+                              onClick={() => onWordClick?.(token, displayText)}
                               className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                             >
                               {token}
@@ -342,15 +362,37 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                     <p lang={langAttr} className="text-base text-[var(--text-primary)]">
                       {isRubyAst ? (
                         <RubyText
-                          text={turn.text}
+                          text={displayText}
                           showRuby={transcriptLevel >= 2}
                           lang={activeLanguage}
                         />
                       ) : (
-                        turn.text
+                        displayText
                       )}
                     </p>
                   )}
+
+                  {recasts.map((recastSentence, recastIdx) => (
+                    <div
+                      key={`${turn.id}-recast-${recastIdx}`}
+                      data-testid={`transcript-recast-${turn.id}`}
+                      className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--state-success)]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Gợi ý nói tự nhiên hơn:</span>
+                      <span lang={langAttr} className="font-semibold text-[var(--text-primary)]">
+                        {isRubyAst ? (
+                          <RubyText
+                            text={recastSentence}
+                            showRuby={transcriptLevel >= 2}
+                            lang={activeLanguage}
+                          />
+                        ) : (
+                          recastSentence
+                        )}
+                      </span>
+                    </div>
+                  ))}
 
                   {transcriptLevel >= 2 && resolvedPhonetics && !hasInlineRuby && (
                     <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
@@ -361,24 +403,49 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
               );
             })}
 
-            {aiDraftText && (
-              <div className="flex max-w-[92%] flex-col gap-1 self-start rounded-2xl rounded-tl-sm border border-dashed border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] p-3 sm:max-w-[85%]">
-                <span className="text-xs font-semibold text-[var(--state-ai-speaking)]">
-                  {t('components.transcriptPane.aiSpeaker')}
-                </span>
-                <p lang={langAttr} className="text-sm text-[var(--text-primary)]">
-                  {isRubyAst ? (
-                    <RubyText
-                      text={aiDraftText}
-                      showRuby={transcriptLevel >= 2}
-                      lang={activeLanguage}
-                    />
-                  ) : (
-                    aiDraftText
-                  )}
-                </p>
-              </div>
-            )}
+            {aiDraftText &&
+              (() => {
+                const { mainText: draftMain, recasts: draftRecasts } =
+                  extractRecastSegments(aiDraftText);
+                return (
+                  <div className="flex max-w-[92%] flex-col gap-1 self-start rounded-2xl rounded-tl-sm border border-dashed border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] p-3 sm:max-w-[85%]">
+                    <span className="text-xs font-semibold text-[var(--state-ai-speaking)]">
+                      {t('components.transcriptPane.aiSpeaker')}
+                    </span>
+                    <p lang={langAttr} className="text-sm text-[var(--text-primary)]">
+                      {isRubyAst ? (
+                        <RubyText
+                          text={draftMain || aiDraftText}
+                          showRuby={transcriptLevel >= 2}
+                          lang={activeLanguage}
+                        />
+                      ) : (
+                        draftMain || aiDraftText
+                      )}
+                    </p>
+                    {draftRecasts.map((recastSentence, idx) => (
+                      <div
+                        key={`draft-recast-${idx}`}
+                        className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-success)]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Gợi ý nói tự nhiên hơn:</span>
+                        <span lang={langAttr} className="font-semibold text-[var(--text-primary)]">
+                          {isRubyAst ? (
+                            <RubyText
+                              text={recastSentence}
+                              showRuby={transcriptLevel >= 2}
+                              lang={activeLanguage}
+                            />
+                          ) : (
+                            recastSentence
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
             {interimUserText && (
               <div className="flex max-w-[92%] flex-col gap-1 self-end rounded-2xl rounded-tr-sm border border-dashed border-[var(--border-control)] bg-[var(--bg-recessed)] p-3 sm:max-w-[85%]">

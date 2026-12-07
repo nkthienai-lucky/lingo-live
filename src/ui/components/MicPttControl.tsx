@@ -1,4 +1,4 @@
-import { AlertCircle, Lock, Mic, MicOff, Play, RefreshCw } from 'lucide-react';
+import { AlertCircle, Hand, Lock, Mic, MicOff, Play, RefreshCw } from 'lucide-react';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
@@ -26,6 +26,9 @@ export function MicPttControl() {
   const toggleA11yPtt = useSessionStore((s) => s.toggleA11yPtt);
   const toggleHandsFreePause = useSessionStore((s) => s.toggleHandsFreePause);
   const reconnectSession = useSessionStore((s) => s.reconnectSession);
+  const bargeInAndSpeak = useSessionStore(
+    (s) => (s as typeof s & { bargeInAndSpeak?: () => void }).bargeInAndSpeak,
+  );
 
   const isExamMode = activeMode === 'exam_sim' || examState !== null;
   const currentExamQ = examState ? examState.questions[examState.questionIndex] : null;
@@ -155,42 +158,63 @@ export function MicPttControl() {
 
   const subStatus = getSubStatus();
 
+  const showBargeInButton =
+    sessionState === 'Ready' &&
+    micMode === 'hands_free' &&
+    readySubState === 'AiSpeaking' &&
+    !isHardDisabled &&
+    !effectivePttMode;
+
   return (
     <div className="flex flex-col items-center gap-1.5">
       <div className="flex flex-col items-center gap-1">
-        <div className="relative inline-flex items-center justify-center">
-          {isSpeakingActive && !isHardDisabled && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[var(--state-recording)] animate-[lingo-breathe_1.4s_ease-in-out_infinite] motion-reduce:hidden"
-            />
-          )}
-          <button
-            type="button"
-            data-testid="mic-ptt-button"
-            disabled={isHardDisabled}
-            aria-disabled={isHardDisabled}
-            aria-pressed={
-              effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
-            }
-            aria-label={getControlLabel()}
-            onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerRelease}
-            onPointerCancel={handlePointerRelease}
-            onLostPointerCapture={releaseHeldPointerPtt}
-            onClick={handleClick}
-            className={`relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed ${buttonColorClass}`}
-          >
-            {isHardDisabled ? (
-              <Lock className="h-7 w-7" aria-hidden="true" />
-            ) : !effectivePttMode && isMicPaused ? (
-              <MicOff className="h-7 w-7" aria-hidden="true" />
-            ) : isTogglePtt && isPttPressed ? (
-              <Play className="h-7 w-7" aria-hidden="true" />
-            ) : (
-              <Mic className="h-7 w-7" aria-hidden="true" />
+        <div className="relative inline-flex items-center justify-center gap-2">
+          <div className="relative inline-flex items-center justify-center">
+            {isSpeakingActive && !isHardDisabled && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[var(--state-recording)] animate-[lingo-breathe_1.4s_ease-in-out_infinite] motion-reduce:hidden"
+              />
             )}
-          </button>
+            <button
+              type="button"
+              data-testid="mic-ptt-button"
+              disabled={isHardDisabled}
+              aria-disabled={isHardDisabled}
+              aria-pressed={
+                effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
+              }
+              aria-label={getControlLabel()}
+              onPointerDown={handlePointerDown}
+              onPointerUp={handlePointerRelease}
+              onPointerCancel={handlePointerRelease}
+              onLostPointerCapture={releaseHeldPointerPtt}
+              onClick={handleClick}
+              className={`relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed ${buttonColorClass}`}
+            >
+              {isHardDisabled ? (
+                <Lock className="h-7 w-7" aria-hidden="true" />
+              ) : !effectivePttMode && isMicPaused ? (
+                <MicOff className="h-7 w-7" aria-hidden="true" />
+              ) : isTogglePtt && isPttPressed ? (
+                <Play className="h-7 w-7" aria-hidden="true" />
+              ) : (
+                <Mic className="h-7 w-7" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {showBargeInButton && (
+            <button
+              type="button"
+              data-testid="mic-barge-in-btn"
+              onClick={() => bargeInAndSpeak?.()}
+              className="min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            >
+              <Hand className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ngắt lời</span>
+            </button>
+          )}
         </div>
 
         <span className="max-w-[14rem] truncate text-center text-xs font-medium leading-tight text-[var(--text-primary)]">

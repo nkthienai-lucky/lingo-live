@@ -525,6 +525,10 @@ export const DecisionCalibrationSummarySchema: z.ZodType<DecisionCalibrationSumm
     .nonnegative()
     .nullish()
     .transform((v) => v ?? undefined),
+  calibrationDivergenceVi: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export const EvaluationResultSchema = z.object({
@@ -630,6 +634,7 @@ export const PronunciationMetricsSchema: z.ZodType<PronunciationMetrics> = z.obj
       attempts: z.number().int().nonnegative(),
       passed: z.boolean(),
       feedbackVi: z.string().optional(),
+      avoidedMistakeIds: z.array(z.string()).optional(),
     }),
   ),
   passedCount: z.number().int().nonnegative(),
@@ -676,6 +681,10 @@ export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
     .transform((v) => v ?? undefined),
   reflexMetrics: ReflexMetricsSchema.nullish().transform((v) => v ?? undefined),
   pronunciationMetrics: PronunciationMetricsSchema.nullish().transform((v) => v ?? undefined),
+  usedPhraseIds: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({
@@ -688,6 +697,25 @@ export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({
   explanationVi: z.string(),
   occurrences: z.number().int().nonnegative(),
   resolvedCount: z.number().int().nonnegative(),
+  drillCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  dueAt: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  intervalDays: z
+    .number()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  lastReviewedAt: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? undefined),
   status: z.enum(['open', 'resolved']),
   lastSeenAt: z.number(),
   updatedAt: z.number(),
@@ -702,6 +730,25 @@ export const PhrasebookEntrySchema: z.ZodType<PhrasebookEntry> = z.object({
   meaningVi: z.string().min(1),
   targetBand: z.string(),
   contextNote: z.string().optional(),
+  practiceCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  dueAt: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  intervalDays: z
+    .number()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  lastPracticedAt: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? undefined),
   createdAt: z.number(),
   updatedAt: z.number(),
   deletedAt: z.number().nullable().optional(),

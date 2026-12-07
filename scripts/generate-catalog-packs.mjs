@@ -40,16 +40,65 @@ const EXPECTED_DOMAINS = new Set([
 ]);
 
 const RUBY_PAIR_RE = /\{([^|{}]+)\|([^|{}]+)\}/g;
+const BRACKET_RUBY_RE = /\[[^[\]|]+\|[^[\]|]+\]/;
 const KANJI_RE = /[\u4e00-\u9faf\u3400-\u4dbf]/;
 
+function assertValidJaRubyText(text, context) {
+  if (BRACKET_RUBY_RE.test(text)) {
+    throw new Error(`Bracketed [kanji|kana] typo in ${context}: "${text}"`);
+  }
+  const tokens = [...text.matchAll(RUBY_PAIR_RE)];
+  for (const match of tokens) {
+    if (KANJI_RE.test(match[2])) {
+      throw new Error(`Kanji found inside reading part in ${context}: "${text}"`);
+    }
+  }
+  const stripped = text.replace(RUBY_PAIR_RE, '');
+  if (
+    stripped.includes('{') ||
+    stripped.includes('}') ||
+    stripped.includes('|') ||
+    KANJI_RE.test(stripped)
+  ) {
+    throw new Error(`Unwrapped or malformed JA ruby in ${context}: "${text}"`);
+  }
+}
+
 function assertValidRubyIfAnnotated(text, context) {
+  if (BRACKET_RUBY_RE.test(text)) {
+    throw new Error(`Bracketed [kanji|kana] typo in ${context}: "${text}"`);
+  }
   if (!text.includes('{') && !text.includes('}')) {
     return;
   }
-  const stripped = text.replace(RUBY_PAIR_RE, '');
-  if (stripped.includes('{') || stripped.includes('}') || KANJI_RE.test(stripped)) {
-    throw new Error(`Invalid JA ruby annotation in ${context}: "${text}"`);
+  assertValidJaRubyText(text, context);
+}
+
+function deriveRecommendedModes(level, domain) {
+  if (
+    (level === 'B2' || level === 'C1') &&
+    (domain === 'society_debate' || domain === 'culture_media')
+  ) {
+    return ['debate', 'retell'];
   }
+  if (
+    domain === 'workplace_meetings' ||
+    domain === 'job_interview' ||
+    domain === 'business_negotiation' ||
+    domain === 'tech_projects'
+  ) {
+    if (level === 'B2' || level === 'C1') {
+      return ['coach', 'drill_432'];
+    }
+    return level === 'A0' ? ['roleplay'] : ['coach'];
+  }
+  if (
+    (level === 'B2' || level === 'C1') &&
+    (domain === 'food_shopping' || domain === 'travel_transport' || domain === 'health_emergency')
+  ) {
+    return ['roleplay', 'reflex'];
+  }
+  return ['roleplay'];
 }
 
 function buildLanguageCatalog(lang) {
@@ -92,7 +141,11 @@ function buildLanguageCatalog(lang) {
 
       if (lang === 'ja') {
         for (const s of starters) {
-          assertValidRubyIfAnnotated(s, id);
+          if (level.code === 'A0') {
+            assertValidJaRubyText(s, id);
+          } else {
+            assertValidRubyIfAnnotated(s, id);
+          }
         }
       }
 
@@ -109,6 +162,7 @@ function buildLanguageCatalog(lang) {
         goalVi: raw.goalVi.trim(),
         twists: raw.twists.map((t) => t.trim()),
         starterSentences: starters.map((s) => s.trim()),
+        recommendedModes: deriveRecommendedModes(level.code, raw.domain),
       });
     });
   }

@@ -1,9 +1,33 @@
-import { ChevronDown, ChevronUp, Gauge, Lightbulb, RotateCcw } from 'lucide-react';
+import {
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Gauge,
+  Lightbulb,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+  resolveModelFallbackCandidates,
+  runWithEvalModelFallback,
+} from '../../core/gemini/RestClient';
+import { translateViToL2QuickRescue, type ViToL2RescueResult } from '../../core/gemini/WordLookup';
+import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
-import { getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
+import { formatUiError } from '../utils/formatUiError';
+import {
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+  speakSampleWithBrowserTts,
+} from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 
 export interface HintRescueSheetProps {
@@ -26,20 +50,119 @@ export function HintRescueSheet({
   const sessionState = useSessionStore((s) => s.sessionState);
   const activeMode = useSessionStore((s) => s.activeMode);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
+  const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const activeScenario = useSessionStore((s) => s.activeScenario);
+  const activeTargetPhrases = useSessionStore((s) => s.activeTargetPhrases);
   const slowModeRate = useSessionStore((s) => s.slowModeRate);
   const toggleSlowModeRate = useSessionStore((s) => s.toggleSlowModeRate);
   const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
 
+  const adapters = useAppStore((s) => s.adapters);
+  const settings = useAppStore((s) => s.settings);
+  const restClient = useAppStore((s) => s.restClient);
   const mistakes = useAppStore((s) => s.mistakes);
+  const phrasebook = useAppStore((s) => s.phrasebook);
+  const pinPhrase = useAppStore((s) => s.pinPhrase);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const injectedMistakes = selectTopInjectedMistakes(mistakes, activeLanguage, 2);
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
+  const targetProfile = languageRegistry.getProfile(activeLanguage);
+  const bcp47 = targetProfile?.bcp47 ?? activeLanguage;
+
+  const [viQuery, setViQuery] = useState('');
+  const [rescueLoading, setRescueLoading] = useState(false);
+  const [rescueResult, setRescueResult] = useState<ViToL2RescueResult | null>(null);
+  const [rescueError, setRescueError] = useState<string | null>(null);
+  const [pinningRescue, setPinningRescue] = useState(false);
+
+  useEffect(() => {
+    setRescueResult(null);
+    setRescueError(null);
+    setViQuery('');
+  }, [activeLanguage]);
+
+  const pinnedSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of phrasebook) {
+      if (p.deletedAt == null && p.language === activeLanguage) {
+        set.add(p.phrase.trim().toLowerCase());
+      }
+    }
+    return set;
+  }, [phrasebook, activeLanguage]);
 
   const staticHints = activeScenario?.staticHints ?? [];
   const templates = hideTemplates ? [] : (activeScenario?.templates ?? []);
+  const targetPhrases = activeTargetPhrases ?? [];
   const isSlowRepeatDisabled = sessionState !== 'Ready' || activeMode === 'exam_sim';
+
+  const handleViRescueSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanVi = viQuery.trim();
+    if (!cleanVi || rescueLoading) {
+      return;
+    }
+    setRescueLoading(true);
+    setRescueError(null);
+    try {
+      const activeKey = adapters ? await adapters.keyStorage.getActiveKey() : null;
+      const evalModels = activeKey?.profile.discoveredEvalModels ?? [];
+      const liveModels = activeKey?.profile.discoveredLiveModels ?? [];
+      const safeTranslateModel =
+        settings.translateModelId &&
+        !liveModels.includes(settings.translateModelId) &&
+        (evalModels.length === 0 || evalModels.includes(settings.translateModelId))
+          ? settings.translateModelId
+          : '';
+      const evalCandidates = resolveModelFallbackCandidates(
+        settings.evaluatorModelId || safeTranslateModel,
+        evalModels,
+        3,
+        DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
+      );
+      const { result } = await runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
+        translateViToL2QuickRescue({
+          vietnameseText: cleanVi,
+          language: activeLanguage,
+          targetBand: activeTargetBand,
+          apiKey: activeKey?.rawApiKey ?? '',
+          modelId: candidateModelId,
+          restClient,
+          ...(targetProfile ? { targetProfile } : {}),
+        }),
+      );
+      setRescueResult(result);
+    } catch (err) {
+      setRescueError(formatUiError(err));
+    } finally {
+      setRescueLoading(false);
+    }
+  };
+
+  const handlePinRescue = async () => {
+    if (!rescueResult || pinningRescue) {
+      return;
+    }
+    setPinningRescue(true);
+    try {
+      await pinPhrase({
+        language: activeLanguage,
+        phrase: rescueResult.phraseL2,
+        ...(rescueResult.phonetics ? { phonetics: rescueResult.phonetics } : {}),
+        meaningVi: viQuery.trim() || rescueResult.explanationVi,
+        contextNote: rescueResult.usageTipVi,
+      });
+    } catch (err) {
+      setRescueError(formatUiError(err));
+    } finally {
+      setPinningRescue(false);
+    }
+  };
+
+  const isRescuePinned = rescueResult
+    ? pinnedSet.has(rescueResult.phraseL2.trim().toLowerCase())
+    : false;
 
   return (
     <section
@@ -102,11 +225,168 @@ export function HintRescueSheet({
 
       {isOpen && (
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mb-6 max-sm:max-h-[55vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
-          {staticHints.length === 0 && templates.length === 0 && injectedMistakes.length === 0 && (
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t('components.hintRescueSheet.emptyHints')}
-            </p>
+          {targetPhrases.length > 0 && (
+            <div data-testid="hint-target-phrases-row" className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-success)]">
+                Cụm Phrasebook nên dùng
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {targetPhrases.map((entry) => {
+                  const spoken = isRubyAst ? stripJaRubyAnnotations(entry.phrase) : entry.phrase;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      title={entry.meaningVi}
+                      onClick={() => speakSampleWithBrowserTts(spoken, bcp47)}
+                      className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    >
+                      <Volume2
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--state-success)]"
+                        aria-hidden="true"
+                      />
+                      <span lang={activeLanguage} className="font-semibold">
+                        {isRubyAst ? (
+                          <RubyText text={entry.phrase} lang={activeLanguage} />
+                        ) : (
+                          entry.phrase
+                        )}
+                      </span>
+                      <span className="text-[11px] text-[var(--text-secondary)]">
+                        · {entry.meaningVi}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
+
+          <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+            <label
+              htmlFor="hint-vi-rescue-input"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Bí từ? Tiếng Việt → Ngoại ngữ</span>
+            </label>
+            <form
+              data-testid="hint-vi-rescue-form"
+              onSubmit={(e) => {
+                void handleViRescueSubmit(e);
+              }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <input
+                id="hint-vi-rescue-input"
+                data-testid="hint-vi-rescue-input"
+                type="text"
+                value={viQuery}
+                onChange={(e) => setViQuery(e.target.value)}
+                placeholder="Nhập ý tiếng Việt (vd: cho tôi đổi lịch họp)..."
+                disabled={rescueLoading}
+                className="min-h-10 min-w-[180px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              />
+              <button
+                type="submit"
+                data-testid="hint-vi-rescue-submit"
+                disabled={rescueLoading || !viQuery.trim()}
+                className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              >
+                {rescueLoading ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{rescueLoading ? 'Đang dịch...' : 'Dịch nhanh'}</span>
+              </button>
+            </form>
+
+            {rescueError && (
+              <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+                {rescueError}
+              </p>
+            )}
+
+            {rescueResult && (
+              <div
+                data-testid="hint-vi-rescue-result"
+                className="flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-col gap-0.5">
+                    <p
+                      lang={activeLanguage}
+                      className="text-sm font-semibold text-[var(--text-primary)]"
+                    >
+                      {isRubyAst ? (
+                        <RubyText text={rescueResult.phraseL2} lang={activeLanguage} />
+                      ) : (
+                        rescueResult.phraseL2
+                      )}
+                    </p>
+                    {rescueResult.phonetics && (
+                      <p
+                        lang={phoneticsLangAttr}
+                        className="text-[11px] text-[var(--text-secondary)]"
+                      >
+                        {rescueResult.phonetics}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const spoken = isRubyAst
+                          ? stripJaRubyAnnotations(rescueResult.phraseL2)
+                          : rescueResult.phraseL2;
+                        speakSampleWithBrowserTts(spoken, bcp47);
+                      }}
+                      className="min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    >
+                      <Volume2
+                        className="h-3.5 w-3.5 text-[var(--accent-text)]"
+                        aria-hidden="true"
+                      />
+                      <span>Nghe mẫu</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isRescuePinned || pinningRescue}
+                      onClick={() => {
+                        void handlePinRescue();
+                      }}
+                      className="min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                    >
+                      {isRescuePinned ? (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>{isRescuePinned ? 'Đã ghim' : 'Ghim'}</span>
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[var(--text-secondary)]">{rescueResult.explanationVi}</p>
+                <p className="font-medium text-[var(--state-success)]">
+                  Mẹo nói: {rescueResult.usageTipVi}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {staticHints.length === 0 &&
+            templates.length === 0 &&
+            injectedMistakes.length === 0 &&
+            targetPhrases.length === 0 && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('components.hintRescueSheet.emptyHints')}
+              </p>
+            )}
 
           {staticHints.length > 0 && (
             <div className="flex flex-col gap-1.5">

@@ -9,6 +9,7 @@ import {
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
 import { mergeEvaluationMistakes } from '../core/scoring/MistakeBankManager';
 import type { PlatformAdapters } from '../core/storage/ports';
 import { EvaluationResultSchema, parseWithSchema } from '../core/storage/schemas';
@@ -280,11 +281,48 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
           evaluation.pronunciationSentenceResults,
         )
       : baseSession.pronunciationMetrics;
+
+  if (baseSession.mode === 'pronunciation' && mergedPronunciationMetrics) {
+    const avoidedIds = Array.from(
+      new Set(mergedPronunciationMetrics.sentences.flatMap((s) => s.avoidedMistakeIds ?? [])),
+    );
+    if (avoidedIds.length > 0) {
+      evaluation = {
+        ...evaluation,
+        resolvedMistakeIds: Array.from(new Set([...evaluation.resolvedMistakeIds, ...avoidedIds])),
+      };
+    }
+  }
+
+  const normalizePhraseText = (text: string): string =>
+    stripJaRubyAnnotations(text).trim().toLowerCase().replace(/\s+/g, ' ');
+  const activeTargetPhrases = get().activeTargetPhrases ?? [];
+  const detectedUsedPhraseIds: string[] = [];
+  if (activeTargetPhrases.length > 0) {
+    const combinedUserSpeech = baseSession.turns
+      .filter((t) => t.speaker === 'user')
+      .map((t) => normalizePhraseText(t.text))
+      .filter(Boolean)
+      .join(' ');
+    if (combinedUserSpeech) {
+      for (const entry of activeTargetPhrases) {
+        const needle = normalizePhraseText(entry.phrase);
+        if (needle && combinedUserSpeech.includes(needle)) {
+          detectedUsedPhraseIds.push(entry.id);
+        }
+      }
+    }
+  }
+  const usedPhraseIds = Array.from(
+    new Set([...(baseSession.usedPhraseIds ?? []), ...detectedUsedPhraseIds]),
+  );
+
   const finalSession: SessionRecord = {
     ...baseSession,
     updatedAt,
     ...(maxRawScore !== undefined ? { maxRawScore } : {}),
     ...(mergedPronunciationMetrics ? { pronunciationMetrics: mergedPronunciationMetrics } : {}),
+    ...(usedPhraseIds.length > 0 ? { usedPhraseIds } : {}),
     fillerCount: evaluation.contextualFillerCount ?? 0,
     evaluation,
     evaluationMode,
@@ -297,6 +335,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
           evaluation,
           baseSession.language,
           updatedAt,
+          { mode: baseSession.mode },
         )
       : useAppStore.getState().mistakes;
 
@@ -307,6 +346,12 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     }
     if (evalError === null && mergedMistakes.length > 0) {
       await adapters.localDb.upsertMistakes(mergedMistakes);
+      if (isStale()) {
+        return;
+      }
+    }
+    if (usedPhraseIds.length > 0) {
+      await useAppStore.getState().markPhrasesPracticed?.(usedPhraseIds, updatedAt);
       if (isStale()) {
         return;
       }

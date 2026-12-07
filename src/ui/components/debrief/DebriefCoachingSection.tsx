@@ -1,7 +1,22 @@
-import { ArrowRight, BookOpen, CheckCircle2, RefreshCw, Sparkles } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Bookmark,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Gauge,
+  RefreshCw,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import { findMistakeByExtractedPattern } from '../../../core/scoring/MistakeBankManager';
-import type { MistakeEntry, SessionRecord } from '../../../core/storage/types';
+import type { MistakeEntry, SessionRecord, TurnRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
+import { useAppStore } from '../../../state/appStore';
+import { useSessionStore } from '../../../state/sessionStore';
 import { getMistakeCategoryLabel } from '../../utils/mistakeLabels';
 import { RubyText } from '../RubyText';
 
@@ -12,10 +27,62 @@ export interface DebriefCoachingSectionProps {
   onLaunchRetryDrill: (sentences: string[], mistakeIds: string[]) => void;
 }
 
+function speakCoachingSample(text: string, bcp47: string, rate: 1.0 | 0.9, isRubyAst: boolean) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
+    return;
+  }
+  const UtteranceCtor = window.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
+  if (typeof UtteranceCtor !== 'function') {
+    return;
+  }
+  const cleanText = isRubyAst ? stripJaRubyAnnotations(text) : text;
+  if (!cleanText.trim()) {
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new UtteranceCtor(cleanText);
+    utterance.lang = bcp47;
+    utterance.rate = rate;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Gracefully ignore speechSynthesis failures on unsupported environments.
+  }
+}
+
+function findMatchingUserAudioTurn(
+  turns: ReadonlyArray<TurnRecord>,
+  turnAudioBlobsById: Record<string, { blob: Blob }>,
+  utteranceText: string,
+): TurnRecord | null {
+  const audioTurns = turns.filter(
+    (turn) =>
+      turn.speaker === 'user' && (turn.hasAudioClip || Boolean(turnAudioBlobsById[turn.id])),
+  );
+  if (audioTurns.length === 0) {
+    return null;
+  }
+  const normalizedTarget = utteranceText.trim().toLowerCase();
+  if (normalizedTarget) {
+    const exactOrSub = audioTurns.find((turn) => {
+      const normTurn = turn.text.trim().toLowerCase();
+      return (
+        normTurn === normalizedTarget ||
+        (normTurn.length > 0 &&
+          (normTurn.includes(normalizedTarget) || normalizedTarget.includes(normTurn)))
+      );
+    });
+    if (exactOrSub) {
+      return exactOrSub;
+    }
+  }
+  return audioTurns[audioTurns.length - 1] ?? null;
+}
+
 /**
  * Post-session Coaching Section:
- * 1) 3-step Upgrade Ladder cards with Retry Drill CTAs
- * 2) Extracted Mistakes strikethrough/diff cards with 3-segment mastery meter & Retry Drill CTAs
+ * 1) 3-step Upgrade Ladder cards with TTS (`1.0x`/`0.9x`), Pin, A/B Comparison, and Retry Drill CTAs
+ * 2) Extracted Mistakes strikethrough/diff cards with 3-segment mastery meter, TTS, Pin, A/B, & Retry Drill CTAs
  */
 export function DebriefCoachingSection({
   session,
@@ -23,13 +90,141 @@ export function DebriefCoachingSection({
   isRubyAst,
   onLaunchRetryDrill,
 }: DebriefCoachingSectionProps) {
+  const adapters = useAppStore((s) => s.adapters);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const phrasebook = useAppStore((s) => s.phrasebook);
+  const pinPhrase = useAppStore((s) => s.pinPhrase);
+  const turnAudioBlobsById = useSessionStore((s) => s.turnAudioBlobsById);
+  const storeTurns = useSessionStore((s) => s.turns);
+
+  const [pinningKey, setPinningKey] = useState<string | null>(null);
+  const [abPlayingKey, setAbPlayingKey] = useState<string | null>(null);
+  const activeAbAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeAbUrlRef = useRef<string | null>(null);
+  const isMountedRef = useRef(true);
+  const abSeqRef = useRef(0);
+
+  const stopActiveAbAudio = () => {
+    if (activeAbAudioRef.current) {
+      activeAbAudioRef.current.onended = null;
+      activeAbAudioRef.current.onerror = null;
+      activeAbAudioRef.current.pause();
+      activeAbAudioRef.current = null;
+    }
+    if (activeAbUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(activeAbUrlRef.current);
+      activeAbUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      abSeqRef.current += 1;
+      stopActiveAbAudio();
+    };
+  }, []);
+
+  const pinnedPhraseSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of phrasebook) {
+      if (p.deletedAt == null && p.language === session.language) {
+        set.add(p.phrase.trim().toLowerCase());
+      }
+    }
+    return set;
+  }, [phrasebook, session.language]);
+
   if (session.mode === 'interpret') {
     return null;
   }
 
+  const bcp47 = languageRegistry.getProfile(session.language)?.bcp47 ?? session.language;
+  const sessionTurns = session.turns.length > 0 ? session.turns : storeTurns;
   const evaluation = session.evaluation;
   const upgradeLadder = evaluation?.upgradeLadder ?? [];
   const extractedMistakes = evaluation?.extractedMistakes ?? [];
+
+  const handlePinCoachingPhrase = async (
+    key: string,
+    phrase: string,
+    meaningVi: string,
+    contextNote: string,
+  ) => {
+    if (!phrase.trim() || pinningKey === key) {
+      return;
+    }
+    setPinningKey(key);
+    try {
+      await pinPhrase({
+        language: session.language,
+        phrase: phrase.trim(),
+        meaningVi: meaningVi.trim() || phrase.trim(),
+        contextNote,
+      });
+    } catch {
+      // Non-blocking error; phrasebook state stays consistent.
+    } finally {
+      setPinningKey((curr) => (curr === key ? null : curr));
+    }
+  };
+
+  const handleAbCompare = async (abKey: string, userTurn: TurnRecord, upgradedText: string) => {
+    abSeqRef.current += 1;
+    const reqSeq = abSeqRef.current;
+
+    if (abPlayingKey === abKey) {
+      stopActiveAbAudio();
+      setAbPlayingKey(null);
+      return;
+    }
+
+    stopActiveAbAudio();
+
+    let blob: Blob | null = turnAudioBlobsById[userTurn.id]?.blob ?? null;
+    if (!blob && adapters?.localDb) {
+      try {
+        const primary = await adapters.localDb.getAudioBlob(`${session.id}:${userTurn.id}`);
+        const record = primary ?? (await adapters.localDb.getAudioBlob(userTurn.id));
+        blob = record?.blob ?? null;
+      } catch {
+        blob = null;
+      }
+    }
+    if (!isMountedRef.current || reqSeq !== abSeqRef.current) {
+      return;
+    }
+    if (!blob || typeof URL.createObjectURL !== 'function' || typeof Audio !== 'function') {
+      speakCoachingSample(upgradedText, bcp47, 1.0, isRubyAst);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(blob);
+    activeAbUrlRef.current = objectUrl;
+    const audio = new Audio(objectUrl);
+    activeAbAudioRef.current = audio;
+    setAbPlayingKey(abKey);
+    const finishAb = (playUpgrade: boolean) => {
+      if (activeAbAudioRef.current !== audio || reqSeq !== abSeqRef.current) {
+        return;
+      }
+      stopActiveAbAudio();
+      if (!isMountedRef.current) {
+        return;
+      }
+      setAbPlayingKey((curr) => (curr === abKey ? null : curr));
+      if (playUpgrade) {
+        speakCoachingSample(upgradedText, bcp47, 1.0, isRubyAst);
+      }
+    };
+    audio.onended = () => finishAb(true);
+    audio.onerror = () => finishAb(true);
+    try {
+      await audio.play();
+    } catch {
+      finishAb(true);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -49,13 +244,38 @@ export function DebriefCoachingSection({
           <ul className="flex flex-col gap-3">
             {upgradeLadder.map((item, idx) => {
               const normalizedSaid = item.userSaid.trim().toLowerCase();
-              const matchingMistake = mistakes.find(
-                (m) =>
-                  m.deletedAt == null &&
-                  m.status === 'open' &&
-                  m.language === session.language &&
-                  m.userUtterance.trim().toLowerCase() === normalizedSaid,
+              const matchedExtracted = normalizedSaid
+                ? extractedMistakes.find(
+                    (em) => em.userUtterance.trim().toLowerCase() === normalizedSaid,
+                  )
+                : undefined;
+              const matchingMistake =
+                (matchedExtracted
+                  ? findMistakeByExtractedPattern(
+                      mistakes,
+                      session.language,
+                      matchedExtracted.category,
+                      matchedExtracted.patternSummary,
+                    )
+                  : undefined) ??
+                (normalizedSaid
+                  ? mistakes.find(
+                      (m) =>
+                        m.deletedAt == null &&
+                        m.status === 'open' &&
+                        m.language === session.language &&
+                        m.userUtterance.trim().toLowerCase() === normalizedSaid,
+                    )
+                  : undefined);
+              const upgradePhrase = (item.plusOneBand || item.naturalTargetBand).trim();
+              const isPinned = pinnedPhraseSet.has(upgradePhrase.toLowerCase());
+              const pinKey = `upgrade-${idx}`;
+              const abTurn = findMatchingUserAudioTurn(
+                sessionTurns,
+                turnAudioBlobsById,
+                item.userSaid,
               );
+              const abKey = `ab-upgrade-${idx}`;
               return (
                 <li
                   key={`${idx}-${item.userSaid.slice(0, 24)}`}
@@ -107,20 +327,93 @@ export function DebriefCoachingSection({
                       {item.whyBetterVi}
                     </p>
 
-                    <button
-                      type="button"
-                      data-testid={`retry-upgrade-${idx}`}
-                      onClick={() =>
-                        onLaunchRetryDrill(
-                          [item.naturalTargetBand, item.plusOneBand],
-                          matchingMistake ? [matchingMistake.id] : [],
-                        )
-                      }
-                      className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Luyện nói lại câu này</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {upgradePhrase && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakCoachingSample(upgradePhrase, bcp47, 1.0, isRubyAst)
+                            }
+                            className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                          >
+                            <Volume2
+                              className="h-3.5 w-3.5 text-[var(--accent-text)]"
+                              aria-hidden="true"
+                            />
+                            <span>Nghe mẫu</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label="Nghe chậm 0.9x"
+                            onClick={() =>
+                              speakCoachingSample(upgradePhrase, bcp47, 0.9, isRubyAst)
+                            }
+                            className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                          >
+                            <Gauge
+                              className="h-3.5 w-3.5 text-[var(--state-waiting)]"
+                              aria-hidden="true"
+                            />
+                            <span>0.9x</span>
+                          </button>
+
+                          {abTurn && (
+                            <button
+                              type="button"
+                              data-testid={abKey}
+                              aria-pressed={abPlayingKey === abKey}
+                              onClick={() => {
+                                void handleAbCompare(abKey, abTurn, upgradePhrase);
+                              }}
+                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                            >
+                              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {abPlayingKey === abKey ? 'Đang so sánh...' : 'A/B So sánh'}
+                              </span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={isPinned || pinningKey === pinKey}
+                            onClick={() => {
+                              void handlePinCoachingPhrase(
+                                pinKey,
+                                upgradePhrase,
+                                item.whyBetterVi,
+                                item.naturalTargetBand,
+                              );
+                            }}
+                            className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                          >
+                            {isPinned ? (
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>{isPinned ? 'Đã ghim' : 'Ghim'}</span>
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        data-testid={`retry-upgrade-${idx}`}
+                        onClick={() =>
+                          onLaunchRetryDrill(
+                            [item.naturalTargetBand, item.plusOneBand],
+                            matchingMistake ? [matchingMistake.id] : [],
+                          )
+                        }
+                        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Luyện nói lại câu này</span>
+                      </button>
+                    </div>
                   </div>
                 </li>
               );
@@ -156,6 +449,17 @@ export function DebriefCoachingSection({
                 );
                 const resolvedCount = matchedEntry?.resolvedCount ?? 0;
                 const clampedMastery = Math.max(0, Math.min(3, resolvedCount));
+                const correctedPhrase = mistake.correctedUtterance.trim();
+                const isPinned = correctedPhrase
+                  ? pinnedPhraseSet.has(correctedPhrase.toLowerCase())
+                  : false;
+                const pinKey = `mistake-${idx}`;
+                const abTurn = findMatchingUserAudioTurn(
+                  sessionTurns,
+                  turnAudioBlobsById,
+                  mistake.userUtterance,
+                );
+                const abKey = `ab-mistake-${idx}`;
 
                 return (
                   <li
@@ -225,20 +529,93 @@ export function DebriefCoachingSection({
                       <p className="text-xs text-[var(--text-secondary)]">
                         {mistake.explanationVi}
                       </p>
-                      <button
-                        type="button"
-                        data-testid={`retry-mistake-${idx}`}
-                        onClick={() =>
-                          onLaunchRetryDrill(
-                            [mistake.correctedUtterance],
-                            matchedEntry ? [matchedEntry.id] : [],
-                          )
-                        }
-                        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Luyện nói lại câu này</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {correctedPhrase && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speakCoachingSample(correctedPhrase, bcp47, 1.0, isRubyAst)
+                              }
+                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                            >
+                              <Volume2
+                                className="h-3.5 w-3.5 text-[var(--accent-text)]"
+                                aria-hidden="true"
+                              />
+                              <span>Nghe mẫu</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              aria-label="Nghe chậm 0.9x"
+                              onClick={() =>
+                                speakCoachingSample(correctedPhrase, bcp47, 0.9, isRubyAst)
+                              }
+                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                            >
+                              <Gauge
+                                className="h-3.5 w-3.5 text-[var(--state-waiting)]"
+                                aria-hidden="true"
+                              />
+                              <span>0.9x</span>
+                            </button>
+
+                            {abTurn && (
+                              <button
+                                type="button"
+                                data-testid={abKey}
+                                aria-pressed={abPlayingKey === abKey}
+                                onClick={() => {
+                                  void handleAbCompare(abKey, abTurn, correctedPhrase);
+                                }}
+                                className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                              >
+                                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>
+                                  {abPlayingKey === abKey ? 'Đang so sánh...' : 'A/B So sánh'}
+                                </span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={isPinned || pinningKey === pinKey}
+                              onClick={() => {
+                                void handlePinCoachingPhrase(
+                                  pinKey,
+                                  correctedPhrase,
+                                  mistake.explanationVi || mistake.patternSummary,
+                                  mistake.patternSummary,
+                                );
+                              }}
+                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                            >
+                              {isPinned ? (
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span>{isPinned ? 'Đã ghim' : 'Ghim'}</span>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          data-testid={`retry-mistake-${idx}`}
+                          onClick={() =>
+                            onLaunchRetryDrill(
+                              [mistake.correctedUtterance],
+                              matchedEntry ? [matchedEntry.id] : [],
+                            )
+                          }
+                          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Luyện nói lại câu này</span>
+                        </button>
+                      </div>
                     </div>
                   </li>
                 );

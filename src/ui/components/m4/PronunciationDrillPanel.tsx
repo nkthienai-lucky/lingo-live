@@ -1,4 +1,5 @@
-import { CheckCircle2, Gauge, Play, RotateCcw, SkipForward } from 'lucide-react';
+import { CheckCircle2, Gauge, Play, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { isRubyAstLanguage } from '../../utils/languageHelpers';
@@ -26,6 +27,8 @@ export function PronunciationDrillPanel() {
   const sessionState = useSessionStore((s) => s.sessionState);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const pronunciationState = useSessionStore((s) => s.pronunciationState);
+  const turnAudioBlobsById = useSessionStore((s) => s.turnAudioBlobsById);
+  const activeSessionRecord = useSessionStore((s) => s.activeSessionRecord);
   const playPronunciationModel = useSessionStore((s) => s.playPronunciationModel);
   const retryCurrentPronunciationSentence = useSessionStore(
     (s) => s.retryCurrentPronunciationSentence,
@@ -34,20 +37,108 @@ export function PronunciationDrillPanel() {
   const selectPronunciationSentence = useSessionStore((s) => s.selectPronunciationSentence);
   const togglePronunciationSelfPassed = useSessionStore((s) => s.togglePronunciationSelfPassed);
 
+  const adapters = useAppStore((s) => s.adapters);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
 
-  if (!pronunciationState || pronunciationState.sentences.length === 0) {
+  const [lazyUserBlob, setLazyUserBlob] = useState<Blob | null>(null);
+  const [userAudioUrl, setUserAudioUrl] = useState<string | null>(null);
+  const [isPlayingSelf, setIsPlayingSelf] = useState(false);
+  const userAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const currentSentence =
+    pronunciationState && pronunciationState.sentences.length > 0
+      ? (pronunciationState.sentences[pronunciationState.currentIndex] ??
+        pronunciationState.sentences[0] ??
+        null)
+      : null;
+  const lastUserTurnId = currentSentence?.lastUserTurnId ?? null;
+  const storeUserBlob = lastUserTurnId ? (turnAudioBlobsById[lastUserTurnId]?.blob ?? null) : null;
+  const sessionId = activeSessionRecord?.id ?? '';
+
+  useEffect(() => {
+    let cancelled = false;
+    setLazyUserBlob(null);
+    if (storeUserBlob || !lastUserTurnId || !adapters?.localDb) {
+      return;
+    }
+    const loadBlob = async () => {
+      try {
+        const primary = sessionId
+          ? await adapters.localDb.getAudioBlob(`${sessionId}:${lastUserTurnId}`)
+          : null;
+        if (cancelled) {
+          return;
+        }
+        const record = primary ?? (await adapters.localDb.getAudioBlob(lastUserTurnId));
+        if (!cancelled) {
+          setLazyUserBlob(record?.blob ?? null);
+        }
+      } catch {
+        if (!cancelled) {
+          setLazyUserBlob(null);
+        }
+      }
+    };
+    void loadBlob();
+    return () => {
+      cancelled = true;
+    };
+  }, [adapters, sessionId, storeUserBlob, lastUserTurnId]);
+
+  const effectiveUserBlob = storeUserBlob ?? lazyUserBlob;
+
+  useEffect(() => {
+    if (!effectiveUserBlob || typeof URL.createObjectURL !== 'function') {
+      setUserAudioUrl(null);
+      setIsPlayingSelf(false);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(effectiveUserBlob);
+    setUserAudioUrl(objectUrl);
+    return () => {
+      if (userAudioRef.current) {
+        userAudioRef.current.pause();
+        userAudioRef.current = null;
+      }
+      setIsPlayingSelf(false);
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [effectiveUserBlob]);
+
+  if (!pronunciationState || pronunciationState.sentences.length === 0 || !currentSentence) {
     return null;
   }
 
   const total = pronunciationState.sentences.length;
-  const current =
-    pronunciationState.sentences[pronunciationState.currentIndex] ??
-    pronunciationState.sentences[0]!;
+  const current = currentSentence;
   const attempts = pronunciationState.attemptsByIndex[current.index] ?? current.attempts;
   const isPassed = Boolean(pronunciationState.completedByIndex[current.index] ?? current.passed);
   const isReady = sessionState === 'Ready';
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+
+  const handlePlaySelfRecording = () => {
+    if (!userAudioUrl || typeof Audio !== 'function') {
+      return;
+    }
+    if (userAudioRef.current && isPlayingSelf) {
+      userAudioRef.current.pause();
+      userAudioRef.current.currentTime = 0;
+      setIsPlayingSelf(false);
+      return;
+    }
+    try {
+      const audio = new Audio(userAudioUrl);
+      userAudioRef.current = audio;
+      setIsPlayingSelf(true);
+      audio.onended = () => setIsPlayingSelf(false);
+      audio.onerror = () => setIsPlayingSelf(false);
+      void audio.play().catch(() => setIsPlayingSelf(false));
+    } catch {
+      setIsPlayingSelf(false);
+    }
+  };
 
   return (
     <section
@@ -109,6 +200,16 @@ export function PronunciationDrillPanel() {
               <span>Đã đạt</span>
             </span>
           )}
+
+          {current.avoidedMistakeIds && current.avoidedMistakeIds.length > 0 && (
+            <span
+              data-testid="pronunciation-avoided-mistake-badge"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--state-success)] bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-success)]"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Đã tránh lỗi mục tiêu</span>
+            </span>
+          )}
         </div>
       </div>
 
@@ -157,6 +258,20 @@ export function PronunciationDrillPanel() {
           <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
           <span>Nghe chậm (0.85x)</span>
         </button>
+
+        {lastUserTurnId && (
+          <button
+            type="button"
+            data-testid="pronunciation-play-self-btn"
+            disabled={!userAudioUrl}
+            aria-pressed={isPlayingSelf}
+            onClick={handlePlaySelfRecording}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+          >
+            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isPlayingSelf ? 'Dừng phát lại' : 'Nghe lại giọng mình'}</span>
+          </button>
+        )}
 
         <button
           type="button"

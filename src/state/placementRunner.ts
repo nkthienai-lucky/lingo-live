@@ -414,9 +414,13 @@ export async function executePlacementEvaluation(params: {
     const calibratedLevel: PlacementOutcome['recommendedLevel'] =
       decisionResult.cefr === 'A0' || decisionResult.cefr === 'A1' || decisionResult.cefr === 'A2'
         ? decisionResult.cefr
-        : 'B1+';
+        : decisionResult.confidence >= 0.6 &&
+            (decisionResult.cefr === 'B2' || decisionResult.cefr === 'C1')
+          ? decisionResult.cefr
+          : 'B1+';
     const mappedBand = mapCefrToTargetBand(params.state.language, decisionResult.cefr);
-    const preferredTrack: TrackId = calibratedLevel === 'A0' ? 'beginner' : 'everyday';
+    const preferredTrack: TrackId =
+      calibratedLevel === 'A0' || calibratedLevel === 'A1' ? 'beginner' : 'everyday';
     const recommendedTrack =
       targetProfile && targetProfile.availableTracks.length > 0
         ? targetProfile.availableTracks.includes(preferredTrack)

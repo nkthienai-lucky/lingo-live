@@ -261,6 +261,7 @@ export function mergePronunciationResultsIntoMetrics(
       attempts: Math.max(item.attempts, match.attempts ?? 0),
       passed: match.passed,
       ...(feedback ? { feedbackVi: feedback } : {}),
+      ...(item.avoidedMistakeIds?.length ? { avoidedMistakeIds: item.avoidedMistakeIds } : {}),
     };
   });
   return {
@@ -268,6 +269,21 @@ export function mergePronunciationResultsIntoMetrics(
     passedCount: mergedSentences.filter((s) => s.passed).length,
     totalSentences: mergedSentences.length,
   };
+}
+
+const CEFR_STEP_RANK: Record<string, number> = {
+  A0: 0,
+  A1: 1,
+  A2: 2,
+  B1: 3,
+  B2: 4,
+  C1: 5,
+  C2: 6,
+};
+
+function parseCefrStepRank(raw: string): number | null {
+  const match = raw.toUpperCase().match(/\b(A0|A1|A2|B1|B2|C1|C2)\b/);
+  return match ? (CEFR_STEP_RANK[match[1]!] ?? null) : null;
 }
 
 /** Merges parallel Gemini Decision 1 calibration, TOPIK banmal, retell, and BR-19 results into primary evaluation. */
@@ -281,6 +297,17 @@ export function applyDecisionToPrimaryEvaluation(
   const mergedResolved = Array.from(
     new Set([...baseEval.resolvedMistakeIds, ...decisionOutput.resolvedMistakeIds]),
   );
+  const { calibration } = decisionOutput;
+  const primaryRank = parseCefrStepRank(baseEval.cefrEquivalent);
+  const calibratedRank = parseCefrStepRank(calibration.calibratedCefr);
+  const divergenceNote =
+    calibration.cefrConfidence >= 0.72 &&
+    primaryRank !== null &&
+    calibratedRank !== null &&
+    Math.abs(primaryRank - calibratedRank) >= 2
+      ? `Gemini Decision 1 hiệu chuẩn mức ${calibration.calibratedCefr} (${Math.round(calibration.cefrConfidence * 100)}% tin cậy), lệch so với thang sơ bộ ${baseEval.cefrEquivalent} — ưu tiên luyện theo mức thực tế.`
+      : undefined;
+
   return {
     ...baseEval,
     resolvedMistakeIds: mergedResolved,
@@ -294,7 +321,9 @@ export function applyDecisionToPrimaryEvaluation(
     ...(baseEval.pronunciationSentenceResults === undefined && decisionOutput.pronunciationResults
       ? { pronunciationSentenceResults: decisionOutput.pronunciationResults }
       : {}),
-    decisionCalibration: decisionOutput.calibration,
+    decisionCalibration: divergenceNote
+      ? { ...calibration, calibrationDivergenceVi: divergenceNote }
+      : calibration,
   };
 }
 

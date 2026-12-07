@@ -6,7 +6,7 @@ import type { LanguageCode, LanguageProfile, TrackId } from '../storage/types';
 
 z.config({ jitless: true });
 
-export type PlacementLevel = 'A0' | 'A1' | 'A2' | 'B1+';
+export type PlacementLevel = 'A0' | 'A1' | 'A2' | 'B1+' | 'B2' | 'C1';
 
 export interface PlacementRungSpec {
   rungIndex: 1 | 2 | 3 | 4;
@@ -92,27 +92,35 @@ const BAND_MAPPING_BY_LANGUAGE: Record<
 > = {
   en: {
     A0: { track: 'beginner', band: 'A0' },
-    A1: { track: 'everyday', band: 'A2' },
+    A1: { track: 'beginner', band: 'A1' },
     A2: { track: 'everyday', band: 'A2' },
     'B1+': { track: 'everyday', band: 'B1' },
+    B2: { track: 'everyday', band: 'B2' },
+    C1: { track: 'everyday', band: 'C1' },
   },
   zh: {
     A0: { track: 'beginner', band: 'A0' },
     A1: { track: 'beginner', band: 'HSK 1-2' },
     A2: { track: 'everyday', band: 'HSK 3' },
     'B1+': { track: 'everyday', band: 'HSK 4' },
+    B2: { track: 'everyday', band: 'HSK 5' },
+    C1: { track: 'everyday', band: 'HSK 6' },
   },
   ja: {
     A0: { track: 'beginner', band: 'A0' },
     A1: { track: 'beginner', band: 'N5' },
     A2: { track: 'everyday', band: 'N4' },
     'B1+': { track: 'everyday', band: 'N3' },
+    B2: { track: 'everyday', band: 'N2' },
+    C1: { track: 'everyday', band: 'N1' },
   },
   ko: {
     A0: { track: 'beginner', band: 'A0' },
     A1: { track: 'beginner', band: 'TOPIK 1' },
     A2: { track: 'everyday', band: 'TOPIK 2' },
     'B1+': { track: 'everyday', band: 'TOPIK 3' },
+    B2: { track: 'everyday', band: 'TOPIK 5' },
+    C1: { track: 'everyday', band: 'TOPIK 6' },
   },
 };
 
@@ -222,7 +230,21 @@ function buildPlacementPrompt(params: EvaluatePlacementParams): string {
 
 function estimateHeuristicPlacement(params: EvaluatePlacementParams): PlacementLevel {
   const combinedChars = params.turns.map((t) => t.transcript.trim()).join('').length;
-  const maxRung = Math.max(...params.turns.map((t) => t.rungIndex));
+  const maxRung = params.turns.length > 0 ? Math.max(...params.turns.map((t) => t.rungIndex)) : 1;
+  const spokenRungsCount = params.turns.filter(
+    (t) => t.activeSpeakingSec > 0 || Boolean(t.hasAudioClip),
+  ).length;
+
+  if (params.activeSpeakingSec >= 2 && combinedChars === 0) {
+    if (params.activeSpeakingSec >= 45 && spokenRungsCount >= 3) {
+      return 'B1+';
+    }
+    if (params.activeSpeakingSec >= 20 && spokenRungsCount >= 2) {
+      return 'A2';
+    }
+    return 'A1';
+  }
+
   if (params.activeSpeakingSec >= 25 && maxRung >= 3 && combinedChars >= 80) {
     return 'B1+';
   }

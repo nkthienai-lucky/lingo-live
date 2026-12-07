@@ -1,9 +1,12 @@
+import { z } from 'zod';
 import { createAppError } from '../errors/AppError';
 import { stripJaRubyAnnotations } from '../languages/JaRubyParser';
+import { LanguageRegistry } from '../languages/LanguageRegistry';
 import { segmentCjkWordsWithIntl } from '../languages/PhoneticsProvider';
 import { WordLookupResultSchema, parseWithSchema } from '../storage/schemas';
 import type {
   LanguageCode,
+  LanguageProfile,
   PhrasebookEntry,
   WarmupPhrase,
   WordLookupResult,
@@ -189,5 +192,125 @@ export async function lookupWordPhrase(params: WordLookupParams): Promise<WordLo
   return {
     ...validated,
     source: 'rest',
+  };
+}
+
+/** Result of translating a Vietnamese thought into natural spoken L2 for live stage quick-rescue. */
+export interface ViToL2RescueResult {
+  phraseL2: string;
+  phonetics?: string;
+  explanationVi: string;
+  usageTipVi: string;
+}
+
+const MAX_VI_RESCUE_INPUT_CHARS = 240;
+
+const VI_TO_L2_RESCUE_SCHEMA: Record<string, unknown> = {
+  type: 'OBJECT',
+  properties: {
+    phraseL2: { type: 'STRING' },
+    phonetics: { type: 'STRING' },
+    explanationVi: { type: 'STRING' },
+    usageTipVi: { type: 'STRING' },
+  },
+  required: ['phraseL2', 'explanationVi', 'usageTipVi'],
+};
+
+const ViToL2RescueResultSchema = z.object({
+  phraseL2: z.string().trim().min(1),
+  phonetics: z.string().trim().optional(),
+  explanationVi: z.string().trim().min(1),
+  usageTipVi: z.string().trim().min(1),
+});
+
+function buildViToL2RescuePrompt(params: {
+  vietnameseText: string;
+  language: LanguageCode;
+  targetBand: string;
+  targetProfile?: LanguageProfile;
+}): string {
+  const targetLabel = params.targetProfile?.nameVi
+    ? `${params.targetProfile.nameVi} (${params.language})`
+    : params.language;
+  const phoneticsRule =
+    params.language === 'zh'
+      ? 'Include concise tone-marked Pinyin in phonetics.'
+      : params.language === 'ja'
+        ? 'Annotate Kanji in phraseL2 using {kanji|kana} notation with ONE "|" per brace (e.g., {会議|かいぎ}).'
+        : params.language === 'ko'
+          ? 'Include concise Revised Romanization in phonetics.'
+          : 'Include concise IPA or practical pronunciation in phonetics.';
+
+  return [
+    `Translate the learner's Vietnamese thought into 1 natural spoken ${targetLabel} phrase calibrated to proficiency band "${params.targetBand}".`,
+    `Vietnamese input: "${params.vietnameseText}"`,
+    `Return JSON with phraseL2 (natural spoken L2 sentence/phrase only), optional phonetics, explanationVi (brief Vietnamese nuance note), and usageTipVi (1 short Vietnamese speaking tip). ${phoneticsRule}`,
+  ].join('\n');
+}
+
+/**
+ * Translates a short Vietnamese thought into natural spoken L2 via Gemini REST for Stage quick-rescue,
+ * optionally computing phonetics locally via `LanguageRegistry` when omitted by the model.
+ */
+export async function translateViToL2QuickRescue(params: {
+  vietnameseText: string;
+  language: LanguageCode;
+  targetBand: string;
+  apiKey: string;
+  modelId: string;
+  restClient: Pick<GeminiRestClient, 'evaluateJson'>;
+  targetProfile?: LanguageProfile;
+}): Promise<ViToL2RescueResult> {
+  const cleanVi = params.vietnameseText.trim().slice(0, MAX_VI_RESCUE_INPUT_CHARS);
+  if (!cleanVi) {
+    throw createAppError('LL-EVAL-502', {
+      safeContext: { reason: 'empty_vi_rescue_text' },
+    });
+  }
+  if (!params.apiKey?.trim()) {
+    throw createAppError('LL-AUTH-101');
+  }
+  if (!params.modelId?.trim()) {
+    throw createAppError('LL-NET-207');
+  }
+  if (!params.restClient) {
+    throw createAppError('LL-EVAL-506', {
+      safeContext: { operation: 'translateViToL2QuickRescue', reason: 'missing_rest_client' },
+    });
+  }
+
+  const rawResult = await params.restClient.evaluateJson<unknown>({
+    apiKey: params.apiKey,
+    modelId: params.modelId,
+    promptText: buildViToL2RescuePrompt({
+      vietnameseText: cleanVi,
+      language: params.language,
+      targetBand: params.targetBand,
+      targetProfile: params.targetProfile,
+    }),
+    responseSchema: VI_TO_L2_RESCUE_SCHEMA,
+  });
+
+  const validated = parseWithSchema(ViToL2RescueResultSchema, rawResult, 'LL-EVAL-502');
+  let phonetics = validated.phonetics?.trim() || undefined;
+
+  if (!phonetics) {
+    try {
+      const registry = new LanguageRegistry();
+      if (params.targetProfile && !registry.has(params.targetProfile.code)) {
+        registry.register(params.targetProfile);
+      }
+      phonetics =
+        (await registry.getPhonetics(params.language, validated.phraseL2))?.trim() || undefined;
+    } catch {
+      phonetics = undefined;
+    }
+  }
+
+  return {
+    phraseL2: validated.phraseL2,
+    ...(phonetics ? { phonetics } : {}),
+    explanationVi: validated.explanationVi,
+    usageTipVi: validated.usageTipVi,
   };
 }
