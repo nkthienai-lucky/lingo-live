@@ -55,35 +55,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            set -e
-            cd android
-            chmod +x ./gradlew
-            ./gradlew connectedDebugAndroidTest --no-daemon
-
-            adb shell pm grant com.lingolive.app android.permission.RECORD_AUDIO || true
-            if [ "${{ matrix.api-level }}" -ge 31 ]; then
-              adb shell pm grant com.lingolive.app android.permission.BLUETOOTH_CONNECT || true
-            fi
-
-            adb logcat -c
-            adb shell am start -W -n com.lingolive.app/.MainActivity
-            sleep 4
-            adb emu gsm call 5551234 || true
-            sleep 2
-            adb emu gsm cancel 5551234 || true
-            sleep 2
-
-            APP_PID=$(adb shell pidof -s com.lingolive.app || true)
-            echo "Running MainActivity PID: ${APP_PID}"
-            if [ -z "$APP_PID" ]; then
-              adb logcat -d | tail -n 120
-              exit 1
-            fi
-            if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com\.lingolive\.app" ; then
-              echo "Detected fatal crash in logcat"
-              exit 1
-            fi
+          script: bash scripts/run-android-emulator-tests.sh "${{ matrix.api-level }}"
 
   ios-simulator:
     name: iOS Simulator Launch & AVFoundation Verification
@@ -126,48 +98,74 @@ jobs:
           import AVFoundation
           import Foundation
 
-          let assetPath = "ios/App/App/public/packs/audio/zh-hskk-01.m4a"
-          let url = URL(fileURLWithPath: assetPath)
-          let file = try AVAudioFile(forReading: url)
-          let frameCount = AVAudioFrameCount(file.length)
-          guard frameCount > 0,
-                let srcBuf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
-              fatalError("Failed to allocate AVAudioPCMBuffer")
-          }
-          try file.read(into: srcBuf)
-          let dstFmt = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
-          guard let converter = AVAudioConverter(from: srcBuf.format, to: dstFmt) else {
-              fatalError("Failed to allocate AVAudioConverter")
-          }
-          let ratio = dstFmt.sampleRate / srcBuf.format.sampleRate
-          let outCap = AVAudioFrameCount(max(1, ceil(Double(srcBuf.frameLength) * ratio)))
-          guard let outBuf = AVAudioPCMBuffer(pcmFormat: dstFmt, frameCapacity: outCap) else {
-              fatalError("Failed to allocate converted buffer")
-          }
-          var fed = false
-          var convErr: NSError?
-          _ = converter.convert(to: outBuf, error: &convErr) { _, outStatus in
-              if fed { outStatus.pointee = .noDataNow; return nil }
-              fed = true
-              outStatus.pointee = .haveData
-              return srcBuf
-          }
-          assert(convErr == nil && outBuf.frameLength > 1000, "AVAudioConverter failed")
-          let timePitch = AVAudioUnitTimePitch()
-          timePitch.rate = 0.85
-          assert(abs(timePitch.rate - 0.85) < 0.01)
+          @main
+          struct VerifyAudio {
+              static func main() {
+                  do {
+                      let assetPath = "ios/App/App/public/packs/audio/zh-hskk-01.m4a"
+                      guard FileManager.default.fileExists(atPath: assetPath) else {
+                          fputs("Missing audio asset at \(assetPath)\n", stderr)
+                          Foundation.exit(1)
+                      }
+                      let file = try AVAudioFile(forReading: URL(fileURLWithPath: assetPath))
+                      let frameCount = AVAudioFrameCount(file.length)
+                      guard frameCount > 0,
+                            let srcBuf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
+                          fputs("Failed to allocate AVAudioPCMBuffer\n", stderr)
+                          Foundation.exit(1)
+                      }
+                      try file.read(into: srcBuf)
+                      guard let dstFmt = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1),
+                            let converter = AVAudioConverter(from: srcBuf.format, to: dstFmt) else {
+                          fputs("Failed to allocate AVAudioConverter\n", stderr)
+                          Foundation.exit(1)
+                      }
+                      let ratio = dstFmt.sampleRate / srcBuf.format.sampleRate
+                      let outCap = AVAudioFrameCount(max(1, ceil(Double(srcBuf.frameLength) * ratio)))
+                      guard let outBuf = AVAudioPCMBuffer(pcmFormat: dstFmt, frameCapacity: outCap) else {
+                          fputs("Failed to allocate converted buffer\n", stderr)
+                          Foundation.exit(1)
+                      }
+                      var fed = false
+                      var convErr: NSError?
+                      _ = converter.convert(to: outBuf, error: &convErr) { _, outStatus in
+                          if fed { outStatus.pointee = .noDataNow; return nil }
+                          fed = true
+                          outStatus.pointee = .haveData
+                          return srcBuf
+                      }
+                      guard convErr == nil, outBuf.frameLength > 1000 else {
+                          fputs("AVAudioConverter failed: \(String(describing: convErr))\n", stderr)
+                          Foundation.exit(1)
+                      }
+                      let timePitch = AVAudioUnitTimePitch()
+                      timePitch.rate = 0.85
+                      guard abs(timePitch.rate - 0.85) < 0.01 else {
+                          fputs("AVAudioUnitTimePitch rate mismatch\n", stderr)
+                          Foundation.exit(1)
+                      }
 
-          // Unaligned Data slice check
-          let raw = Data([0x00, 0x34, 0x12, 0x9C, 0xFF])
-          let slice = raw.dropFirst()
-          slice.withUnsafeBytes { buf in
-              let lo = UInt16(buf[0])
-              let hi = UInt16(buf[1]) << 8
-              assert(Int16(bitPattern: lo | hi) == 0x1234)
+                      let raw = Data([0x00, 0x34, 0x12, 0x9C, 0xFF])
+                      let slice = raw.dropFirst()
+                      let sample = slice.withUnsafeBytes { buf -> Int16 in
+                          let lo = UInt16(buf[0])
+                          let hi = UInt16(buf[1]) << 8
+                          return Int16(bitPattern: lo | hi)
+                      }
+                      guard sample == 0x1234 else {
+                          fputs("Unaligned Int16 read mismatch: \(sample)\n", stderr)
+                          Foundation.exit(1)
+                      }
+                      print("[ios-audio-verify] OK: M4A decoded \(srcBuf.frameLength) frames -> \(outBuf.frameLength) @ 24kHz; timePitch=0.85x; unaligned Int16 OK")
+                  } catch {
+                      fputs("Unexpected error: \(error)\n", stderr)
+                      Foundation.exit(1)
+                  }
+              }
           }
-          print("[ios-audio-verify] OK: M4A decoded \(srcBuf.frameLength) frames -> \(outBuf.frameLength) @ 24kHz; timePitch=0.85x; unaligned Int16 OK")
           EOF
-          swift /tmp/verify_audio.swift
+          swiftc -parse-as-library /tmp/verify_audio.swift -o /tmp/verify_audio
+          /tmp/verify_audio
 
       - name: Boot iOS Simulator, Launch App & Capture Screenshot
         run: |

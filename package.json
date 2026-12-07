@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:tauri": "node scripts/build-target.mjs tauri dev",
     "build": "vite build",
+    "build:tauri": "node scripts/build-target.mjs tauri build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "typecheck:functions": "tsc -p tsconfig.functions.json --noEmit",

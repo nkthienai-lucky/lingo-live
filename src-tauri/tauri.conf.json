@@ -4,9 +4,9 @@
   "version": "0.3.0",
   "identifier": "com.lingolive.app",
   "build": {
-    "beforeDevCommand": "VITE_TARGET=tauri npm run dev",
+    "beforeDevCommand": "npm run dev:tauri",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "VITE_TARGET=tauri npm run build",
+    "beforeBuildCommand": "npm run build:tauri",
     "frontendDist": "../dist"
   },
   "app": {
