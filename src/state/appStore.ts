@@ -19,17 +19,12 @@ import {
   LanguageRegistry,
   mapCefrToTargetBand,
 } from '../core/languages/LanguageRegistry';
-import { compileCatalogSituationToScenario } from '../core/packs/CatalogCompiler';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
-import {
-  BoundedCustomExamPackSchema,
-  isValidSyncEndpointUrl,
-  parseWithSchema,
-} from '../core/storage/schemas';
+import { isValidSyncEndpointUrl } from '../core/storage/schemas';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
@@ -559,7 +554,7 @@ async function reconcileSnapshotState(params: {
   const selectedMode = resolvePracticeMode(clamped.track, params.selectedMode);
 
   let scenariosByKey = params.scenariosByKey;
-  let examPacksById = hydrateCustomExamsIntoMap(params.examPacksById, customExams);
+  let examPacksById = hydrateCustomExamsIntoMap(params.examPacksById, customExams, params.manifest);
   let selectedScenarioId = params.selectedScenarioId;
   let selectedExamId = params.selectedExamId;
   let packError: LingoAppError | null = null;
@@ -603,18 +598,18 @@ async function reconcileSnapshotState(params: {
 function hydrateCustomExamsIntoMap(
   examPacksById: Record<string, ExamPack>,
   customExams: ExamPack[],
+  manifest: PackManifest | null,
 ): Record<string, ExamPack> {
-  if (customExams.length === 0) {
-    return examPacksById;
-  }
-  let next = examPacksById;
-  for (const exam of customExams) {
-    if (next[exam.id] !== exam) {
-      if (next === examPacksById) {
-        next = { ...examPacksById };
-      }
-      next[exam.id] = exam;
+  const manifestIds = manifest ? new Set(manifest.exams.map((e) => e.id)) : null;
+  const customIds = new Set(customExams.map((e) => e.id));
+  const next: Record<string, ExamPack> = {};
+  for (const [id, pack] of Object.entries(examPacksById)) {
+    if (!manifestIds || manifestIds.has(id) || customIds.has(id)) {
+      next[id] = pack;
     }
+  }
+  for (const exam of customExams) {
+    next[exam.id] = exam;
   }
   return next;
 }
@@ -679,7 +674,7 @@ async function loadPacksForAxis(params: {
     requestedExamId,
   } = params;
 
-  const hydratedExamPacks = hydrateCustomExamsIntoMap(examPacksById, customExams);
+  const hydratedExamPacks = hydrateCustomExamsIntoMap(examPacksById, customExams, manifest);
 
   if (track === 'exam') {
     const customExamsForLang = customExams.filter((e) => e.language === language);
@@ -1194,6 +1189,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async saveAiCatalogSituations(situations) {
     const adapters = requireAdapters(get());
+    const { compileCatalogSituationToScenario } = await import('../core/packs/CatalogCompiler');
     const now = Date.now();
     const records: CustomScenarioRecord[] = situations.map((sit) => ({
       id: sit.id,
@@ -1222,8 +1218,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async generateAiCatalogBatch(opts) {
     const adapters = requireAdapters(get());
-    const state = get();
-    const language = opts.language ?? state.settings.preferredLanguage;
+    const initialLanguage = opts.language ?? get().settings.preferredLanguage;
     const activeKeyData = await adapters.keyStorage.getActiveKey().catch(() => null);
     if (!activeKeyData?.rawApiKey?.trim()) {
       const err = createAppError('LL-AUTH-101');
@@ -1231,16 +1226,27 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       throw err;
     }
 
-    const existingFromCatalog = (state.catalogsByLanguage[language] ?? []).filter(
+    if (!get().catalogsByLanguage[initialLanguage]) {
+      await get()
+        .loadCatalogForLanguage(initialLanguage)
+        .catch(() => []);
+    }
+
+    const state = get();
+    const existingFromCatalog = (state.catalogsByLanguage[initialLanguage] ?? []).filter(
       (s) => s.level === opts.level,
     );
-    const existingFromAi = selectAiCatalogSituations(state.customScenarios, language, opts.level);
+    const existingFromAi = selectAiCatalogSituations(
+      state.customScenarios,
+      initialLanguage,
+      opts.level,
+    );
     const existingSituations = [...existingFromCatalog, ...existingFromAi];
 
     try {
       const { expandCatalogSituations } = await import('../core/gemini/CatalogAiGenerator');
       const result = await expandCatalogSituations({
-        language,
+        language: initialLanguage,
         level: opts.level,
         domain: opts.domain,
         topicHint: opts.topicHint,
@@ -1261,23 +1267,52 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   async saveCustomExamPack(exam) {
+    const { BoundedCustomExamPackSchema, parseWithSchema } =
+      await import('../core/storage/schemas');
     const validated = parseWithSchema(BoundedCustomExamPackSchema, exam, 'LL-CNT-707');
     const existing = get().settings.customExams ?? [];
     const deduped = existing.filter((e) => e.id !== validated.id);
     const nextExams = [...deduped, validated].slice(-MAX_CUSTOM_EXAMS);
 
     await get().updateSettings({ customExams: nextExams });
+    const prevState = get();
+    const manifestIds = new Set((prevState.manifest?.exams ?? []).map((e) => e.id));
+    const activeCustomIds = new Set(nextExams.map((e) => e.id));
+    const selectedWasEvicted =
+      !activeCustomIds.has(prevState.selectedExamId) &&
+      !manifestIds.has(prevState.selectedExamId) &&
+      existing.some((e) => e.id === prevState.selectedExamId);
+
+    let nextSelectedExamId = prevState.selectedExamId;
+    if (selectedWasEvicted) {
+      const available = selectAllExamsForLanguage(
+        prevState.manifest,
+        { customExams: nextExams },
+        prevState.settings.preferredLanguage,
+      );
+      nextSelectedExamId = available[0]?.id ?? DEFAULT_EXAM_ID;
+    }
+
     set((s) => {
       const nextById = { ...s.examPacksById, [validated.id]: validated };
-      const manifestIds = new Set((s.manifest?.exams ?? []).map((e) => e.id));
-      const activeCustomIds = new Set(nextExams.map((e) => e.id));
+      const sManifestIds = new Set((s.manifest?.exams ?? []).map((e) => e.id));
       for (const prev of existing) {
-        if (!activeCustomIds.has(prev.id) && !manifestIds.has(prev.id)) {
+        if (!activeCustomIds.has(prev.id) && !sManifestIds.has(prev.id)) {
           delete nextById[prev.id];
         }
       }
-      return { examPacksById: nextById, lastAppError: null };
+      return {
+        examPacksById: nextById,
+        selectedExamId: nextSelectedExamId,
+        lastAppError: null,
+      };
     });
+
+    if (selectedWasEvicted && get().settings.preferredTrack === 'exam') {
+      await get()
+        .selectSetupAxis({ examId: nextSelectedExamId })
+        .catch(() => undefined);
+    }
     return nextExams;
   },
 
@@ -1289,20 +1324,24 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const nextExams = existing.filter((e) => e.id !== id);
     await get().updateSettings({ customExams: nextExams });
 
+    const prevState = get();
+    const wasSelected = prevState.selectedExamId === id;
+    const available = wasSelected
+      ? selectAllExamsForLanguage(
+          prevState.manifest,
+          { customExams: nextExams },
+          prevState.settings.preferredLanguage,
+        )
+      : [];
+    const nextSelectedExamId = wasSelected
+      ? (available[0]?.id ?? DEFAULT_EXAM_ID)
+      : prevState.selectedExamId;
+
     set((s) => {
       const manifestIds = new Set((s.manifest?.exams ?? []).map((e) => e.id));
       const nextById = { ...s.examPacksById };
       if (!manifestIds.has(id)) {
         delete nextById[id];
-      }
-      let nextSelectedExamId = s.selectedExamId;
-      if (s.selectedExamId === id) {
-        const available = selectAllExamsForLanguage(
-          s.manifest,
-          { customExams: nextExams },
-          s.settings.preferredLanguage,
-        );
-        nextSelectedExamId = available[0]?.id ?? DEFAULT_EXAM_ID;
       }
       return {
         examPacksById: nextById,
@@ -1310,6 +1349,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         lastAppError: null,
       };
     });
+
+    if (wasSelected && get().settings.preferredTrack === 'exam') {
+      await get()
+        .selectSetupAxis({ examId: nextSelectedExamId })
+        .catch(() => undefined);
+    }
   },
 
   async generateCustomExam(opts) {

@@ -27,7 +27,6 @@ import type {
   TurnAudioBlob,
 } from '../core/storage/types';
 import { useAppStore } from './appStore';
-import { runEvaluatorAndPersist } from './evaluationRunner';
 import {
   advanceExamAfterReading,
   buildInitialExamSetup,
@@ -48,22 +47,19 @@ import {
   scheduleDrainTransition,
 } from './liveEventHandler';
 import {
-  abortPlacementCapture,
   appendPlacementTurn,
-  createInitialPlacementState,
-  executePlacementEvaluation,
-  startPlacementCaptureOps,
-  stopPlacementCaptureOps,
-} from './placementRunner';
-import {
   buildBaseSessionRecord,
   buildShadowingTurns,
+  createInitialPlacementState,
   generateSessionId,
   hasValidUserContent,
+  needsCatalogScenarioCompile,
   readBlobBytes,
   resolveExamFromApp,
   resolveIsPartialExam,
+  resolveRestoredShadowingPhase,
   resolveScenarioFromApp,
+  resolveScenarioFromAppAsync,
   toSessionAppError,
 } from './sessionHelpers';
 import {
@@ -79,13 +75,6 @@ import {
   transitionReadySubState,
   transitionSessionState,
 } from './sessionStateOps';
-import {
-  playShadowingSample,
-  resolveRestoredShadowingPhase,
-  selectShadowingSentenceOps,
-  sendShadowingSentencePrompt,
-  stopShadowingPlaybackOps,
-} from './shadowingRunner';
 import {
   buildInitialSessionState,
   type DiagnosticEvent,
@@ -128,8 +117,38 @@ interface LastRetryContext {
 
 let activeRuntimeSeq = 0;
 let placementRequestSeq = 0;
+let placementAbortSeq = 0;
 let runtime: SessionRuntime | null = null;
 let lastRetryContext: LastRetryContext | null = null;
+let loadedPlacementRunner: typeof import('./placementRunner') | null = null;
+let loadedShadowingRunner: typeof import('./shadowingRunner') | null = null;
+let loadedEvaluationRunner: typeof import('./evaluationRunner') | null = null;
+
+async function loadPlacementRunner(): Promise<typeof import('./placementRunner')> {
+  if (!loadedPlacementRunner) {
+    loadedPlacementRunner = await import('./placementRunner');
+  }
+  return loadedPlacementRunner;
+}
+
+function abortPlacementCaptureSafely(): void {
+  placementAbortSeq += 1;
+  loadedPlacementRunner?.abortPlacementCapture();
+}
+
+async function loadShadowingRunner(): Promise<typeof import('./shadowingRunner')> {
+  if (!loadedShadowingRunner) {
+    loadedShadowingRunner = await import('./shadowingRunner');
+  }
+  return loadedShadowingRunner;
+}
+
+async function loadEvaluationRunner(): Promise<typeof import('./evaluationRunner')> {
+  if (!loadedEvaluationRunner) {
+    loadedEvaluationRunner = await import('./evaluationRunner');
+  }
+  return loadedEvaluationRunner;
+}
 
 function clearRuntime(target: SessionRuntime | null, stopAudio = true): void {
   if (!target) {
@@ -172,6 +191,7 @@ async function runPlacementWithGuard(
     },
   }));
   try {
+    const { executePlacementEvaluation } = await loadPlacementRunner();
     const { outcome, nextState } = await executePlacementEvaluation({
       state: current,
       skipped,
@@ -283,7 +303,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async startSession(params = {}) {
-    abortPlacementCapture();
+    abortPlacementCaptureSafely();
     clearRuntime(runtime);
     lastRetryContext = null;
     activeRuntimeSeq += 1;
@@ -337,7 +357,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const targetBand = params.targetBand ?? appState.settings.preferredBand;
     const mode = params.mode ?? (appState.selectedMode as TrainingMode);
     const examPartFilter = params.examPartFilter ?? appState.examPartFilter ?? 'all';
-    const activeScenario = resolveScenarioFromApp(appState, language, track, params.scenario);
+    let activeScenario = resolveScenarioFromApp(appState, language, track, params.scenario);
     const rawExamPack = resolveExamFromApp(appState, mode, params.examPack);
 
     let examPack: ExamPack | null = rawExamPack;
@@ -361,7 +381,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
 
     const strategy = createModeStrategy(mode);
-    const debateConfig =
+    let debateConfig =
       mode === 'debate'
         ? (params.debateConfig ??
           appState.debateDraft ?? {
@@ -378,7 +398,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     });
     const micMode = appState.settings.micMode;
     const tpmLimit = modePatch.tpmLimit ?? strategy.tpmLimit;
-    const shadowingTurns =
+    let shadowingTurns =
       mode === 'shadowing'
         ? buildShadowingTurns(activeScenario, language, params.shadowingSentences)
         : [];
@@ -450,11 +470,60 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         return;
       }
 
+      const evalRunnerPreload = loadedEvaluationRunner
+        ? null
+        : loadEvaluationRunner().catch(() => undefined);
+
+      if (needsCatalogScenarioCompile(appState, language, track, params.scenario)) {
+        const resolvedAsyncScenario = await resolveScenarioFromAppAsync(
+          appState,
+          language,
+          track,
+          params.scenario,
+        );
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+        if (resolvedAsyncScenario !== activeScenario) {
+          activeScenario = resolvedAsyncScenario;
+          if (mode === 'debate') {
+            debateConfig = params.debateConfig ??
+              appState.debateDraft ?? {
+                motion:
+                  activeScenario?.titleVi ?? 'Remote-first work improves engineering productivity.',
+                userStance: 'pro' as const,
+              };
+          }
+          if (mode === 'shadowing') {
+            shadowingTurns = buildShadowingTurns(
+              activeScenario,
+              language,
+              params.shadowingSentences,
+            );
+          }
+          set(() => ({
+            activeScenario,
+            debateConfig,
+            shadowingTurns,
+          }));
+        }
+      }
+      if (mode === 'shadowing' && !loadedShadowingRunner) {
+        await loadShadowingRunner();
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+      }
+
       let activeKeyResult: Awaited<ReturnType<typeof adapters.keyStorage.getActiveKey>>;
       try {
         activeKeyResult = await adapters.keyStorage.getActiveKey();
       } catch (err) {
         throw toSessionAppError(err, 'LL-AUTH-103');
+      }
+
+      if (evalRunnerPreload) {
+        await evalRunnerPreload;
       }
 
       if (seq !== activeRuntimeSeq) {
@@ -719,6 +788,45 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       if (seq !== activeRuntimeSeq) {
         return;
       }
+
+      const resolvedAsyncScenario = await resolveScenarioFromAppAsync(
+        appState,
+        language,
+        track,
+        params.scenario,
+      );
+      if (seq !== activeRuntimeSeq) {
+        return;
+      }
+      if (resolvedAsyncScenario !== activeScenario) {
+        activeScenario = resolvedAsyncScenario;
+        if (mode === 'debate') {
+          debateConfig = params.debateConfig ??
+            appState.debateDraft ?? {
+              motion:
+                activeScenario?.titleVi ?? 'Remote-first work improves engineering productivity.',
+              userStance: 'pro' as const,
+            };
+        }
+        if (mode === 'shadowing') {
+          shadowingTurns = buildShadowingTurns(activeScenario, language, params.shadowingSentences);
+        }
+        set(() => ({
+          activeScenario,
+          debateConfig,
+          shadowingTurns,
+        }));
+      }
+      if (mode === 'shadowing') {
+        await loadShadowingRunner();
+        if (seq !== activeRuntimeSeq) {
+          return;
+        }
+      }
+      await loadEvaluationRunner();
+      if (seq !== activeRuntimeSeq) {
+        return;
+      }
       clearRuntime(runtime);
       const appErr = toSessionAppError(err, 'LL-NET-202');
       transitionSessionState(
@@ -842,7 +950,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     });
 
     evalScorerRegistry = evalScorerRegistry ?? new ExamScorerRegistry();
-    await runEvaluatorAndPersist({
+    const evalRunner = loadedEvaluationRunner ?? (await loadEvaluationRunner());
+    if (seqAtStart !== activeRuntimeSeq) {
+      return;
+    }
+    await evalRunner.runEvaluatorAndPersist({
       set,
       get,
       seqAtStart,
@@ -936,7 +1048,11 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       examPack,
     });
 
-    await runEvaluatorAndPersist({
+    const evalRunner = loadedEvaluationRunner ?? (await loadEvaluationRunner());
+    if (seqAtStart !== activeRuntimeSeq) {
+      return;
+    }
+    await evalRunner.runEvaluatorAndPersist({
       set,
       get,
       seqAtStart,
@@ -1322,7 +1438,15 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (!rt) {
       return;
     }
-    sendShadowingSentencePrompt(createDeps(set, get), rt, sentenceIndex);
+    if (loadedShadowingRunner) {
+      loadedShadowingRunner.sendShadowingSentencePrompt(createDeps(set, get), rt, sentenceIndex);
+      return;
+    }
+    void loadShadowingRunner().then((m) => {
+      if (runtime === rt) {
+        m.sendShadowingSentencePrompt(createDeps(set, get), rt, sentenceIndex);
+      }
+    });
   },
 
   selectShadowingSentence(sentenceIndex) {
@@ -1330,12 +1454,24 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (!rt) {
       return;
     }
-    selectShadowingSentenceOps(createDeps(set, get), rt, sentenceIndex);
+    if (loadedShadowingRunner) {
+      loadedShadowingRunner.selectShadowingSentenceOps(createDeps(set, get), rt, sentenceIndex);
+      return;
+    }
+    void loadShadowingRunner().then((m) => {
+      if (runtime === rt) {
+        m.selectShadowingSentenceOps(createDeps(set, get), rt, sentenceIndex);
+      }
+    });
   },
 
   async playShadowingModel(turnId, rate) {
     const rt = runtime;
     if (!rt) {
+      return;
+    }
+    const { playShadowingSample } = await loadShadowingRunner();
+    if (runtime !== rt) {
       return;
     }
     await playShadowingSample(createDeps(set, get), rt, { mode: 'model', turnId, rate });
@@ -1346,6 +1482,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (!rt) {
       return;
     }
+    const { playShadowingSample } = await loadShadowingRunner();
+    if (runtime !== rt) {
+      return;
+    }
     await playShadowingSample(createDeps(set, get), rt, { mode: 'ab', turnIndex, rate });
   },
 
@@ -1354,14 +1494,23 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     if (!rt) {
       return;
     }
-    stopShadowingPlaybackOps(createDeps(set, get), rt);
+    if (loadedShadowingRunner) {
+      loadedShadowingRunner.stopShadowingPlaybackOps(createDeps(set, get), rt);
+      return;
+    }
+    void loadShadowingRunner().then((m) => {
+      if (runtime === rt) {
+        m.stopShadowingPlaybackOps(createDeps(set, get), rt);
+      }
+    });
   },
 
   startPlacement(language) {
-    abortPlacementCapture();
+    abortPlacementCaptureSafely();
     placementRequestSeq += 1;
     const targetLang = language ?? useAppStore.getState().settings.preferredLanguage;
     set(() => ({ placementState: createInitialPlacementState(targetLang) }));
+    void loadPlacementRunner().catch(() => undefined);
   },
 
   setPlacementTranscriptDraft(draft) {
@@ -1373,10 +1522,30 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async startPlacementTurnRecording() {
-    await startPlacementCaptureOps(set, get);
+    const abortSeqAtStart = placementAbortSeq;
+    const state = get();
+    const placement = state.placementState;
+    const appState = useAppStore.getState();
+    const canPreInit =
+      Boolean(placement && placement.status === 'active' && !placement.isRecordingTurn) &&
+      placement!.currentRungIndex < placement!.rungs.length &&
+      state.sessionState !== 'Connecting' &&
+      state.sessionState !== 'SetupPending' &&
+      state.sessionState !== 'Ready' &&
+      state.sessionState !== 'Reconnecting' &&
+      appState.isSecureContext &&
+      Boolean(appState.adapters);
+    const preInitPromise = canPreInit ? appState.adapters!.audio.initOnUserGesture() : undefined;
+
+    const { startPlacementCaptureOps } = await loadPlacementRunner();
+    if (abortSeqAtStart !== placementAbortSeq) {
+      return;
+    }
+    await startPlacementCaptureOps(set, get, preInitPromise);
   },
 
   async stopPlacementTurnRecording(transcript) {
+    const { stopPlacementCaptureOps } = await loadPlacementRunner();
     await stopPlacementCaptureOps(set, get, transcript);
   },
 
@@ -1387,7 +1556,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   async skipPlacement() {
-    abortPlacementCapture();
+    abortPlacementCaptureSafely();
     return runPlacementWithGuard(set, get, true);
   },
 
@@ -1398,6 +1567,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       return CANCELLED_PLACEMENT_OUTCOME;
     }
     if (stateBeforeStop.isRecordingTurn) {
+      const { stopPlacementCaptureOps } = await loadPlacementRunner();
       await stopPlacementCaptureOps(set, get);
     }
     const stateAfterStop = get().placementState;
@@ -1412,7 +1582,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
   },
 
   resetPlacement() {
-    abortPlacementCapture();
+    abortPlacementCaptureSafely();
     placementRequestSeq += 1;
     set(() => ({ placementState: null }));
   },
@@ -1424,6 +1594,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     const seqAtStart = activeRuntimeSeq;
 
     const adapters = useAppStore.getState().adapters;
+    void loadEvaluationRunner().catch(() => undefined);
     const blobsByTurnId: Record<string, TurnAudioBlob> = {};
     const savedBlobs: TurnAudioBlob[] = [];
 
@@ -1515,7 +1686,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
 
 /** Resets `useSessionStore` and tears down any active runtime/timers for deterministic testing. */
 export function resetSessionStoreForTesting(): void {
-  abortPlacementCapture();
+  abortPlacementCaptureSafely();
   clearRuntime(runtime);
   lastRetryContext = null;
   activeRuntimeSeq += 1;

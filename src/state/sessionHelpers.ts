@@ -1,12 +1,15 @@
+import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError, LingoAppError } from '../core/errors/AppError';
 import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
-import { compileCatalogSituationToScenario } from '../core/packs/CatalogCompiler';
+import type { CompileCatalogOptions } from '../core/packs/CatalogCompiler';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
+import type { PlacementRungSpec, PlacementTurnInput } from '../core/scoring/PlacementEvaluator';
 import { hasPositiveBanmalEvidence } from '../core/scoring/TopikScaler';
 import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
 import { scrubObject } from '../core/storage/DiagnosticsScrubber';
 import { t } from '../locales';
 import type {
+  CatalogSituation,
   EvaluationDimensionScore,
   EvaluationResult,
   ExamPack,
@@ -20,11 +23,15 @@ import type {
   TrainingMode,
   TurnRecord,
 } from '../core/storage/types';
+import type { TurnAudioInput } from '../core/gemini/RestClient';
 import type { useAppStore } from './appStore';
 import type {
   DiagnosticEvent,
+  PlacementRuntimeState,
+  PlacementTurnSubmission,
   SessionRuntime,
   SessionStoreState,
+  ShadowingPhase,
   ShadowingTurnEntry,
 } from './sessionTypes';
 
@@ -463,12 +470,18 @@ export function resolveIsPartialExam(params: {
   );
 }
 
-/** Resolves the active ScenarioPack from override or appStore selection (`scenariosByKey`, BYO / `#101+` `catalogMeta`, and `catalogsByLanguage`). */
+export type CompileCatalogFn = (
+  situation: CatalogSituation,
+  opts?: CompileCatalogOptions,
+) => ScenarioPack;
+
+/** Resolves the active ScenarioPack synchronously across `scenariosByKey` and `customScenarios`, optionally compiling catalog items when `compileCatalog` is supplied. */
 export function resolveScenarioFromApp(
   appState: ReturnType<typeof useAppStore.getState>,
   language: LanguageCode,
   track: TrackId,
   override?: ScenarioPack | null,
+  compileCatalog?: CompileCatalogFn,
 ): ScenarioPack | null {
   if (override !== undefined) {
     return override;
@@ -501,8 +514,8 @@ export function resolveScenarioFromApp(
     );
     if (aiCatalogMatch?.pack.catalogMeta) {
       const basePack =
-        twistIndex != null || personaMood !== undefined
-          ? compileCatalogSituationToScenario(aiCatalogMatch.pack.catalogMeta, {
+        compileCatalog && (twistIndex != null || personaMood !== undefined)
+          ? compileCatalog(aiCatalogMatch.pack.catalogMeta, {
               twistIndex,
               personaMood,
             })
@@ -520,8 +533,8 @@ export function resolveScenarioFromApp(
     const catalogMatch = (appState.catalogsByLanguage?.[language] ?? []).find(
       (sit) => sit.id === selectedId,
     );
-    if (catalogMatch) {
-      const compiled = compileCatalogSituationToScenario(catalogMatch, {
+    if (catalogMatch && compileCatalog) {
+      const compiled = compileCatalog(catalogMatch, {
         twistIndex,
         personaMood,
       });
@@ -537,6 +550,169 @@ export function resolveScenarioFromApp(
   }
 
   return list[0] ?? null;
+}
+
+/** Returns true when `resolveScenarioFromAppAsync` requires dynamically loading `CatalogCompiler`. */
+export function needsCatalogScenarioCompile(
+  appState: ReturnType<typeof useAppStore.getState>,
+  language: LanguageCode,
+  track: TrackId,
+  override?: ScenarioPack | null,
+): boolean {
+  if (override !== undefined || track === 'byo') {
+    return false;
+  }
+  const selectedId = appState.selectedScenarioId;
+  if (!selectedId) {
+    return false;
+  }
+  const syncMatch = resolveScenarioFromApp(appState, language, track, override);
+  const matchedSelectedId = syncMatch?.id === selectedId;
+  return (
+    !matchedSelectedId ||
+    (Boolean(syncMatch?.catalogMeta) &&
+      (appState.selectedSituationTwistIndex != null ||
+        appState.settings?.personaMood !== undefined))
+  );
+}
+
+/** Lazily loads `CatalogCompiler` only when a catalog situation or twist/mood override needs compilation. */
+export async function resolveScenarioFromAppAsync(
+  appState: ReturnType<typeof useAppStore.getState>,
+  language: LanguageCode,
+  track: TrackId,
+  override?: ScenarioPack | null,
+): Promise<ScenarioPack | null> {
+  if (override !== undefined) {
+    return override;
+  }
+  if (!needsCatalogScenarioCompile(appState, language, track, override)) {
+    return resolveScenarioFromApp(appState, language, track, override);
+  }
+  const { compileCatalogSituationToScenario } = await import('../core/packs/CatalogCompiler');
+  return resolveScenarioFromApp(
+    appState,
+    language,
+    track,
+    override,
+    compileCatalogSituationToScenario,
+  );
+}
+
+/** Resolves the clean non-playing Shadowing phase for a sentence entry. */
+export function resolveRestoredShadowingPhase(
+  entry: ShadowingTurnEntry | undefined,
+): ShadowingPhase {
+  if (!entry) {
+    return 'ShadowingUser';
+  }
+  if (entry.hasUserAudio) {
+    return 'ShadowingCompare';
+  }
+  if (entry.hasModelAudio) {
+    return 'ShadowingUser';
+  }
+  return 'ShadowingModel';
+}
+
+const PLACEMENT_RUNGS_SPEC: ReadonlyArray<PlacementRungSpec> = [
+  {
+    rungIndex: 1,
+    durationLimitSec: 20,
+    labelVi: 'Nấc 1 · Chào hỏi & giới thiệu (20s)',
+    promptHintVi: 'Nói tên, nghề nghiệp hoặc nơi sống trong 1–2 câu ngắn.',
+  },
+  {
+    rungIndex: 2,
+    durationLimitSec: 30,
+    labelVi: 'Nấc 2 · Thói quen hằng ngày (30s)',
+    promptHintVi: 'Kể bạn thường làm gì vào buổi sáng hoặc cuối tuần.',
+  },
+  {
+    rungIndex: 3,
+    durationLimitSec: 45,
+    labelVi: 'Nấc 3 · Kể chuyện quá khứ (45s)',
+    promptHintVi: 'Kể ngắn một trải nghiệm hoặc chuyến đi đáng nhớ gần đây.',
+  },
+  {
+    rungIndex: 4,
+    durationLimitSec: 60,
+    labelVi: 'Nấc 4 · Ý kiến ngắn (60s)',
+    promptHintVi: 'Nêu quan điểm và 1 lý do về thói quen học hoặc làm việc từ xa.',
+  },
+];
+
+/** Creates an active 4-rung (`20s/30s/45s/60s`) Quick Placement session state (`TC-37`). */
+export function createInitialPlacementState(language: LanguageCode): PlacementRuntimeState {
+  return {
+    status: 'active',
+    language,
+    rungs: PLACEMENT_RUNGS_SPEC,
+    currentRungIndex: 0,
+    turns: [],
+    clips: [],
+    activeSpeakingSec: 0,
+    isRecordingTurn: false,
+    recordingElapsedSec: 0,
+    transcriptDraft: '',
+    outcome: null,
+    error: null,
+  };
+}
+
+function buildPlacementClip(
+  rungIndex: number,
+  submission: PlacementTurnSubmission,
+): TurnAudioInput | null {
+  let pcm: Int16Array | null = null;
+  if (submission.pcm16k && submission.pcm16k.length > 0) {
+    pcm = submission.pcm16k.slice();
+  } else if (submission.wavBytes && submission.wavBytes.byteLength > 0) {
+    const decoded = decodeWavPcm16(submission.wavBytes);
+    if (decoded.length > 0) {
+      pcm = decoded;
+    }
+  }
+  if (!pcm) {
+    return null;
+  }
+  return {
+    turnId: `placement-rung-${rungIndex}`,
+    pcm16k: pcm,
+  };
+}
+
+/** Appends a single Quick Placement rung turn and optional audio clip, advancing `currentRungIndex`. */
+export function appendPlacementTurn(
+  current: PlacementRuntimeState,
+  submission: PlacementTurnSubmission,
+): PlacementRuntimeState {
+  if (current.status !== 'active' || current.currentRungIndex >= current.rungs.length) {
+    return current;
+  }
+
+  const rung = current.rungs[current.currentRungIndex];
+  const activeSec = Math.max(0, submission.activeSpeakingSec);
+  const clip = buildPlacementClip(rung.rungIndex, submission);
+
+  const turn: PlacementTurnInput = {
+    rungIndex: rung.rungIndex,
+    durationLimitSec: rung.durationLimitSec,
+    transcript: submission.transcript,
+    activeSpeakingSec: activeSec,
+    hasAudioClip: Boolean(clip),
+  };
+
+  return {
+    ...current,
+    currentRungIndex: current.currentRungIndex + 1,
+    turns: [...current.turns, turn],
+    clips: clip ? [...current.clips, clip].slice(0, 4) : current.clips,
+    activeSpeakingSec: Number((current.activeSpeakingSec + activeSec).toFixed(2)),
+    isRecordingTurn: false,
+    recordingElapsedSec: 0,
+    transcriptDraft: '',
+  };
 }
 
 /** Resolves the active ExamPack from override, `examPacksById`, or `settings.customExams` when `mode === 'exam_sim'`. */

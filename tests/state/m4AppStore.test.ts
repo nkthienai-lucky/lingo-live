@@ -22,7 +22,11 @@ import {
   selectByoScenarios,
   useAppStore,
 } from '../../src/state/appStore';
-import { resolveExamFromApp, resolveScenarioFromApp } from '../../src/state/sessionHelpers';
+import {
+  resolveExamFromApp,
+  resolveScenarioFromApp,
+  resolveScenarioFromAppAsync,
+} from '../../src/state/sessionHelpers';
 
 function makeCatalogSituations(): CatalogSituation[] {
   return [
@@ -250,7 +254,7 @@ describe('M4 appStore & sessionHelpers integration (SPEC-P4-M4)', () => {
     expect(state.selectedScenarioId).toBe('en-a1-001');
     expect(state.selectedSituationTwistIndex).toBe(1);
 
-    const resolved = resolveScenarioFromApp(state, 'en', 'beginner');
+    const resolved = await resolveScenarioFromAppAsync(state, 'en', 'beginner');
     expect(resolved?.id).toBe('en-a1-001');
     expect(resolved?.catalogMeta?.id).toBe('en-a1-001');
     expect(resolved?.aiPersona).toContain('Máy thẻ bị lỗi');
@@ -398,7 +402,7 @@ describe('M4 appStore & sessionHelpers integration (SPEC-P4-M4)', () => {
     await useAppStore.getState().selectCatalogSituation(aiBatch[0]!.id, 2);
     const afterSelect = useAppStore.getState();
     expect(afterSelect.settings.preferredTrack).toBe('workplace');
-    const resolvedAi = resolveScenarioFromApp(afterSelect, 'en', 'workplace');
+    const resolvedAi = await resolveScenarioFromAppAsync(afterSelect, 'en', 'workplace');
     expect(resolvedAi?.id).toBe(aiBatch[0]!.id);
     expect(resolvedAi?.aiPersona).toContain('Thiếu người vận hành');
 
@@ -444,9 +448,27 @@ describe('M4 appStore & sessionHelpers integration (SPEC-P4-M4)', () => {
     const resolvedExam = resolveExamFromApp(useAppStore.getState(), 'exam_sim');
     expect(resolvedExam?.id).toBe('custom-exam-9');
 
+    // Deleting active IELTS custom exam falls back to manifest TOEIC exam and re-clamps band
     await useAppStore.getState().deleteCustomExamPack('custom-exam-9');
     expect(useAppStore.getState().settings.customExams).toHaveLength(7);
-    expect(useAppStore.getState().selectedExamId).not.toBe('custom-exam-9');
+    expect(useAppStore.getState().selectedExamId).toBe('toeic-speaking-01');
+    expect(useAppStore.getState().settings.preferredBand).toBe('TOEIC 140+');
+
+    // Evicting the currently selected custom exam via FIFO cap triggers fallback selection + band re-clamp
+    await useAppStore.getState().selectSetupAxis({
+      language: 'en',
+      track: 'exam',
+      examId: 'custom-exam-2',
+      band: 'IELTS 6.5',
+    });
+    expect(useAppStore.getState().selectedExamId).toBe('custom-exam-2');
+    await useAppStore.getState().saveCustomExamPack(makeExam('custom-exam-10', 'ielts_speaking'));
+    await useAppStore.getState().saveCustomExamPack(makeExam('custom-exam-11', 'ielts_speaking'));
+    expect(useAppStore.getState().settings.customExams?.some((e) => e.id === 'custom-exam-2')).toBe(
+      false,
+    );
+    expect(useAppStore.getState().selectedExamId).toBe('toeic-speaking-01');
+    expect(useAppStore.getState().settings.preferredBand).toBe('TOEIC 140+');
   });
 
   it('updates dailySpeakingGoalMinutes, favorites, and auto-marks completedSituationIds >= 30s', async () => {
@@ -547,5 +569,52 @@ describe('M4 appStore & sessionHelpers integration (SPEC-P4-M4)', () => {
       true,
     );
     expect(useAppStore.getState().examPacksById[generated.id]?.id).toBe(generated.id);
+  });
+
+  it('auto-loads static catalog in generateAiCatalogBatch so #1..#100 title dedupe works even before CatalogBrowser opens', async () => {
+    const evaluateJson = vi.fn().mockResolvedValueOnce({
+      situations: [
+        {
+          domain: 'food_shopping',
+          titleVi: 'Đặt cà phê sáng', // matches en-a1-001 in un-preloaded catalog
+          setting: 'Cafe',
+          userRole: 'Khách',
+          aiRole: 'Barista',
+          goalVi: 'Gọi đồ',
+          twists: ['T1', 'T2', 'T3'],
+          starterSentences: ['S1', 'S2', 'S3'],
+        },
+        {
+          domain: 'food_shopping',
+          titleVi: 'Mua bánh mì buổi sáng',
+          setting: 'Local bakery',
+          userRole: 'Khách mua bánh',
+          aiRole: 'Baker',
+          goalVi: 'Chọn bánh và thanh toán.',
+          twists: ['T1', 'T2', 'T3'],
+          starterSentences: ['S1', 'S2', 'S3'],
+        },
+      ],
+    });
+    const restClient = {
+      discoverModels: vi.fn(async () => makeDiscoveredModels()),
+      evaluateJson,
+    } as unknown as GeminiRestClient;
+
+    const { db, adapters, packLoader } = await createHarness(restClient);
+    openDbs.push(db);
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    await useAppStore.getState().addAndTestApiKey('Main', 'AIzaTestKey123456789');
+
+    expect(useAppStore.getState().catalogsByLanguage.en).toBeUndefined();
+    const added = await useAppStore.getState().generateAiCatalogBatch({
+      language: 'en',
+      level: 'A1',
+      domain: 'food_shopping',
+    });
+
+    expect(useAppStore.getState().catalogsByLanguage.en).toHaveLength(2);
+    expect(added).toHaveLength(1);
+    expect(added[0]?.titleVi).toBe('Mua bánh mì buổi sáng');
   });
 });

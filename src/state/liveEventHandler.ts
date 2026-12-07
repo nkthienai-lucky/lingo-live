@@ -17,6 +17,7 @@ import {
   appendDiagnosticEvent,
   appendTranscriptChunk,
   hasValidUserContent,
+  resolveRestoredShadowingPhase,
   toSessionAppError,
 } from './sessionHelpers';
 import {
@@ -33,7 +34,6 @@ import {
   transitionReadySubState,
   transitionSessionState,
 } from './sessionStateOps';
-import { resolveRestoredShadowingPhase, sendShadowingSentencePrompt } from './shadowingRunner';
 import type { ReadySubState, SessionRuntime, SessionRuntimeDeps } from './sessionTypes';
 
 const PLAYBACK_DRAIN_GUARD_MS = 150;
@@ -584,7 +584,11 @@ export function handleLiveWsEvent(
           if (deps.get().activeMode === 'exam_sim' && deps.get().examState) {
             void startExamQuestion(deps, rt, 0);
           } else if (deps.get().activeMode === 'shadowing') {
-            sendShadowingSentencePrompt(deps, rt, 0);
+            void import('./shadowingRunner').then((m) => {
+              if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
+                m.sendShadowingSentencePrompt(deps, rt, 0);
+              }
+            });
           } else if (deps.get().activeMode === 'diary') {
             void import('./runners/diaryRunner').then((m) => {
               if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {

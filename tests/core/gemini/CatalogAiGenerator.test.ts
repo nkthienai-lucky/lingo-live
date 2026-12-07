@@ -122,6 +122,33 @@ describe('CatalogAiGenerator (SPEC-P4-M4 §3.1, §5.2)', () => {
       expect(res.modelUsed).toBe('gemini-4-hydrogen');
     });
 
+    it('strips gemini-4-argon when passed as primary modelId and uses Gemini 4 fallback instead', async () => {
+      const evaluateJson = vi.fn().mockResolvedValueOnce({
+        warmupPhrases: [
+          { phrase: 'slot', meaningVi: 'khung giờ', example: 'Any open slot tomorrow?' },
+          { phrase: 'reschedule', meaningVi: 'dời lịch', example: 'I need to reschedule.' },
+          { phrase: 'stylist', meaningVi: 'thợ cắt tóc', example: 'Is my stylist free?' },
+        ],
+        templates: [
+          { pattern: 'Would [time] work for you?', hintVi: 'Đề xuất giờ mới' },
+          { pattern: 'How much does [service] cost?', hintVi: 'Hỏi giá dịch vụ' },
+        ],
+      });
+
+      const res = await hydrateSituationWarmup({
+        situation: makeSituation(),
+        apiKey: 'AIzaTestKey',
+        modelId: 'models/gemini-4-argon',
+        discoveredEvalModels: ['gemini-4-argon', 'gemini-4-flash'],
+        restClient: makeMockRestClient(evaluateJson),
+      });
+
+      expect(res.fallbackUsed).toBe(false);
+      expect(evaluateJson).toHaveBeenCalledTimes(1);
+      expect(evaluateJson.mock.calls[0]?.[0].modelId).toBe('gemini-4-flash');
+      expect(res.modelUsed).toBe('gemini-4-flash');
+    });
+
     it('falls back to starterSentences + buildStaticLevelHints when offline or on 429', async () => {
       const evaluateJson = vi
         .fn()

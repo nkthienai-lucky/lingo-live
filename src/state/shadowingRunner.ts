@@ -1,5 +1,5 @@
 import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
-import { readBlobBytes, toSessionAppError } from './sessionHelpers';
+import { readBlobBytes, resolveRestoredShadowingPhase, toSessionAppError } from './sessionHelpers';
 import {
   clearTimer,
   recordDiagnostic,
@@ -13,21 +13,7 @@ import type {
   ShadowingTurnEntry,
 } from './sessionTypes';
 
-/** Resolves the clean non-playing Shadowing phase for a sentence entry. */
-export function resolveRestoredShadowingPhase(
-  entry: ShadowingTurnEntry | undefined,
-): ShadowingPhase {
-  if (!entry) {
-    return 'ShadowingUser';
-  }
-  if (entry.hasUserAudio) {
-    return 'ShadowingCompare';
-  }
-  if (entry.hasModelAudio) {
-    return 'ShadowingUser';
-  }
-  return 'ShadowingModel';
-}
+export { resolveRestoredShadowingPhase };
 
 function resetShadowingTurnTransport(rt: SessionRuntime): void {
   rt.shadowingPlaybackToken += 1;

@@ -786,6 +786,13 @@ async function callGeminiWithFallback<T>(params: {
     throw createAppError('LL-AUTH-101');
   }
 
+  const safePrimaryModel =
+    params.modelId
+      ?.trim()
+      .replace(/^models\//, '')
+      .toLowerCase() === 'gemini-4-argon'
+      ? undefined
+      : params.modelId;
   const safeDiscovered = (params.discoveredEvalModels ?? []).filter(
     (m) =>
       m
@@ -794,7 +801,7 @@ async function callGeminiWithFallback<T>(params: {
         .toLowerCase() !== 'gemini-4-argon',
   );
   const candidates = resolveModelFallbackCandidates(
-    params.modelId,
+    safePrimaryModel,
     safeDiscovered,
     3,
     DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,

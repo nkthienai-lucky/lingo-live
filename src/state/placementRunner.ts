@@ -1,6 +1,5 @@
 import type { AudioEngineAdapter } from '../core/audio/AudioEngineAdapter';
 import { TurnWavRecorder } from '../core/audio/TurnWavRecorder';
-import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
@@ -8,50 +7,18 @@ import {
   runWithEvalModelFallback,
   selectAndTrimEvaluatorClips,
   type GeminiRestClient,
-  type TurnAudioInput,
 } from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
-import type {
-  PlacementOutcome,
-  PlacementRungSpec,
-  PlacementTurnInput,
-} from '../core/scoring/PlacementEvaluator';
-import type { LanguageCode } from '../core/storage/types';
+import type { PlacementOutcome } from '../core/scoring/PlacementEvaluator';
 import { useAppStore } from './appStore';
-import { toSessionAppError } from './sessionHelpers';
-import type {
-  PlacementRuntimeState,
-  PlacementTurnSubmission,
-  StoreGet,
-  StoreSet,
-} from './sessionTypes';
+import {
+  appendPlacementTurn,
+  createInitialPlacementState,
+  toSessionAppError,
+} from './sessionHelpers';
+import type { PlacementRuntimeState, StoreGet, StoreSet } from './sessionTypes';
 
-const PLACEMENT_RUNGS_SPEC: ReadonlyArray<PlacementRungSpec> = [
-  {
-    rungIndex: 1,
-    durationLimitSec: 20,
-    labelVi: 'Nấc 1 · Chào hỏi & giới thiệu (20s)',
-    promptHintVi: 'Nói tên, nghề nghiệp hoặc nơi sống trong 1–2 câu ngắn.',
-  },
-  {
-    rungIndex: 2,
-    durationLimitSec: 30,
-    labelVi: 'Nấc 2 · Thói quen hằng ngày (30s)',
-    promptHintVi: 'Kể bạn thường làm gì vào buổi sáng hoặc cuối tuần.',
-  },
-  {
-    rungIndex: 3,
-    durationLimitSec: 45,
-    labelVi: 'Nấc 3 · Kể chuyện quá khứ (45s)',
-    promptHintVi: 'Kể ngắn một trải nghiệm hoặc chuyến đi đáng nhớ gần đây.',
-  },
-  {
-    rungIndex: 4,
-    durationLimitSec: 60,
-    labelVi: 'Nấc 4 · Ý kiến ngắn (60s)',
-    promptHintVi: 'Nêu quan điểm và 1 lý do về thói quen học hoặc làm việc từ xa.',
-  },
-];
+export { appendPlacementTurn, createInitialPlacementState };
 
 interface ActivePlacementCapture {
   seq: number;
@@ -109,85 +76,16 @@ function isLiveSessionOwningAudio(sessionState: string): boolean {
   );
 }
 
-/** Creates an active 4-rung (`20s/30s/45s/60s`) Quick Placement session state (`TC-37`). */
-export function createInitialPlacementState(language: LanguageCode): PlacementRuntimeState {
-  return {
-    status: 'active',
-    language,
-    rungs: PLACEMENT_RUNGS_SPEC,
-    currentRungIndex: 0,
-    turns: [],
-    clips: [],
-    activeSpeakingSec: 0,
-    isRecordingTurn: false,
-    recordingElapsedSec: 0,
-    transcriptDraft: '',
-    outcome: null,
-    error: null,
-  };
-}
-
-function buildPlacementClip(
-  rungIndex: number,
-  submission: PlacementTurnSubmission,
-): TurnAudioInput | null {
-  let pcm: Int16Array | null = null;
-  if (submission.pcm16k && submission.pcm16k.length > 0) {
-    pcm = submission.pcm16k.slice();
-  } else if (submission.wavBytes && submission.wavBytes.byteLength > 0) {
-    const decoded = decodeWavPcm16(submission.wavBytes);
-    if (decoded.length > 0) {
-      pcm = decoded;
-    }
-  }
-  if (!pcm) {
-    return null;
-  }
-  return {
-    turnId: `placement-rung-${rungIndex}`,
-    pcm16k: pcm,
-  };
-}
-
-/** Appends a single Quick Placement rung turn and optional audio clip, advancing `currentRungIndex`. */
-export function appendPlacementTurn(
-  current: PlacementRuntimeState,
-  submission: PlacementTurnSubmission,
-): PlacementRuntimeState {
-  if (current.status !== 'active' || current.currentRungIndex >= current.rungs.length) {
-    return current;
-  }
-
-  const rung = current.rungs[current.currentRungIndex];
-  const activeSec = Math.max(0, submission.activeSpeakingSec);
-  const clip = buildPlacementClip(rung.rungIndex, submission);
-
-  const turn: PlacementTurnInput = {
-    rungIndex: rung.rungIndex,
-    durationLimitSec: rung.durationLimitSec,
-    transcript: submission.transcript,
-    activeSpeakingSec: activeSec,
-    hasAudioClip: Boolean(clip),
-  };
-
-  return {
-    ...current,
-    currentRungIndex: current.currentRungIndex + 1,
-    turns: [...current.turns, turn],
-    clips: clip ? [...current.clips, clip].slice(0, 4) : current.clips,
-    activeSpeakingSec: Number((current.activeSpeakingSec + activeSec).toFixed(2)),
-    isRecordingTurn: false,
-    recordingElapsedSec: 0,
-    transcriptDraft: '',
-  };
-}
-
 /**
  * Starts real microphone capture via `adapters.audio` for the active Quick Placement rung (`TC-37`).
  * Tracks genuine non-silent active speech via `ActiveSpeakingCalculator`, records 16kHz PCM via
  * `TurnWavRecorder`, enforces the rung duration cap (`20s/30s/45s/60s`), and surfaces `LL-AUD-*` errors.
  */
-export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Promise<void> {
+export async function startPlacementCaptureOps(
+  set: StoreSet,
+  get: StoreGet,
+  preInitPromise?: Promise<void>,
+): Promise<void> {
   const state = get();
   const placement = state.placementState;
   if (
@@ -254,7 +152,7 @@ export async function startPlacementCaptureOps(set: StoreSet, get: StoreGet): Pr
 
   try {
     // Must invoke initOnUserGesture synchronously inside user click turn for iOS Safari autoplay policy.
-    const initPromise = adapters.audio.initOnUserGesture();
+    const initPromise = preInitPromise ?? adapters.audio.initOnUserGesture();
     await initPromise;
     if (seq !== placementCaptureSeq || activeCapture !== capture) {
       clearCaptureResources(capture, false);
