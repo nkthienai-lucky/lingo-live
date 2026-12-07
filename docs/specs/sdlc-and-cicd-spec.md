@@ -39,7 +39,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 - **Android (`android/app/build.gradle`)**: `versionName = "X.Y.Z"`, `versionCode` dùng công thức đơn điệu hỗ trợ RC (với `Y, Z, RC < 100`):
   $$\text{versionCode} = X \times 1{,}000{,}000 + Y \times 10{,}000 + Z \times 100 + \text{RC}$$
   *(Trong đó bản phát hành chính thức GA dùng `RC = 99`, `rc.1` dùng `1`, đảm bảo `v1.0.0-rc.1` < `v1.0.0-rc.2` < `v1.0.0`.)*
-- **iOS (`Info.plist`)**: `CFBundleShortVersionString = "X.Y.Z"`, `CFBundleVersion` đồng bộ từ script `scripts/sync-version.mjs` trong CI trước `npx cap sync`.
+- **iOS (`Info.plist` & `project.pbxproj`) & Tauri (`src-tauri/tauri.conf.json` & `Cargo.toml`)**: Đồng bộ đồng thời qua `scripts/sync-version.mjs` trong CI trước `npx cap sync` và `tauri-action`.
 - **Chính sách Di trú `IndexedDB` & Chống lỗi `VersionError` khi Rollback**:
   1. Tách riêng `DB_VERSION` (số nguyên của `IndexedDB`) khỏi `BackupExportPayload.schemaVersion`. Thêm trường optional vào object trong store hiện có **không** tăng `DB_VERSION` (`IndexedDB` không ràng buộc schema cho non-indexed fields).
   2. **Pre-Upgrade Backup**: Trước khi gọi `openDB(DB_NAME, TARGET_DB_VERSION)`, kiểm tra version hiện có bằng `indexedDB.open(DB_NAME)` (version-less). Nếu `existingVersion < TARGET_DB_VERSION`, đọc xuất snapshot JSON tạm trên bộ nhớ để user tải dự phòng, gọi `db.close()`, rồi mới mở `TARGET_DB_VERSION`.
@@ -76,7 +76,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 - **Post-Deploy Gate**: Chạy Lighthouse CI kiểm tra `categories.performance >= 90`, `categories.accessibility >= 90` *(lưu ý Lighthouse 12+ đã bỏ category `pwa`)* kết hợp Playwright assert `manifest.webmanifest`, icons (`192`, `512`) và `serviceWorker.controller` active.
 
 ### Workflow 3: `release-mobile.yml` — Đóng gói Capacitor Android & iOS (M3)
-- **Trigger**: Push tag `v*-mobile.*` hoặc `v[0-9]+.[0-9]+.[0-9]+*` (chỉ chạy job nếu thư mục `android/` hoặc `ios/` đã tồn tại) hoặc `workflow_dispatch`.
+- **Trigger**: Push tag `v*-mobile.*` hoặc `v[0-9]*.[0-9]*.[0-9]*` (chỉ chạy job nếu thư mục `android/` hoặc `ios/` đã tồn tại) hoặc `workflow_dispatch`.
 - **Chuẩn bị**: Build bằng `VITE_TARGET=capacitor vite build` (tắt đăng ký Service Worker PWA, loại bỏ `sw.js` & `_headers` khỏi `cap sync`) và chạy `scripts/sync-version.mjs`.
 - **Android Job (`ubuntu-latest`, JDK 17/21)**: `npx cap sync android` → `./gradlew assembleRelease` (`.apk` sideload) + `./gradlew bundleRelease` (`.aab` Play Store) ký bằng 4 secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) + `SHA256SUMS.txt`.
 - **iOS Job (`macos-latest`, CocoaPods/SPM)**: `npx cap sync ios` → nếu có secrets Apple Developer thì archive + upload TestFlight; nếu chưa có signing secrets thì build artifact `.app` cho iOS Simulator (hoặc dự án ký cục bộ qua Xcode), không phát hành `.ipa` unsigned gây hiểu nhầm chạy trực tiếp trên iPhone.

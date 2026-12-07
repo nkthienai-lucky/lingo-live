@@ -17,6 +17,17 @@ test-results/
 .vite/
 .worktrees/
 .superpowers/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/assets/public/
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+ios/App/App/public/
+src-tauri/target/
+src-tauri/gen/
 
 # OS & Editor Noise
 .DS_Store

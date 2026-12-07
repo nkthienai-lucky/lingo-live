@@ -132,6 +132,19 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(segments.join(''));
 }
 
+/** Decodes a Base64 string into a raw Uint8Array. */
+export function base64ToBytes(base64: string): Uint8Array {
+  if (base64.length === 0) {
+    return new Uint8Array(0);
+  }
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
 /** Converts 16-bit PCM samples to Base64 using chunked encoding to avoid stack overflow. */
 export function pcm16ToBase64(pcm: Int16Array): string {
   if (pcm.length === 0) {

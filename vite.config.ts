@@ -35,11 +35,13 @@ function nativeTargetPrepPlugin(isNativeTarget: boolean): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
-  const isNativeTarget = env.VITE_TARGET === 'capacitor' || env.VITE_TARGET === 'tauri';
+  const target = (env.VITE_TARGET || 'web').trim();
+  const isNativeTarget = target === 'capacitor' || target === 'tauri';
 
   return {
     define: {
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version ?? '0.3.0'),
+      'import.meta.env.VITE_TARGET': JSON.stringify(target),
     },
     plugins: [
       react(),

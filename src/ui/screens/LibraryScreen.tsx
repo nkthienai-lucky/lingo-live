@@ -176,7 +176,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
           : { includeApiKeys: false },
       );
       setExportPassphrase('');
-      downloadJsonFile(result.json, result.filename);
+      await downloadJsonFile(result.json, result.filename);
       setBackupFeedback({
         kind: 'success',
         message: t('screens.library.settingsPanel.exportSuccess', { filename: result.filename }),
@@ -237,13 +237,17 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     setBackupFeedback(null);
   };
 
-  const handleExportDiagnostics = () => {
+  const handleExportDiagnostics = async () => {
     const events = useSessionStore.getState().diagnosticEvents;
     const result = exportDiagnostics(events);
-    downloadJsonFile(result.json, result.filename);
-    setDiagMessage(
-      t('screens.library.settingsPanel.diagnosticsSuccess', { filename: result.filename }),
-    );
+    try {
+      await downloadJsonFile(result.json, result.filename);
+      setDiagMessage(
+        t('screens.library.settingsPanel.diagnosticsSuccess', { filename: result.filename }),
+      );
+    } catch (err) {
+      setDiagMessage(formatUiError(err));
+    }
   };
 
   const tabs: Array<{ id: LibraryTabId; label: string; icon: typeof ShieldAlert }> = [

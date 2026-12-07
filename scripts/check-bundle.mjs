@@ -26,7 +26,17 @@ const REQUIRED_DIST_FILES = IS_NATIVE_TARGET
 const FORBIDDEN_NATIVE_FILES = ['_headers', 'manifest.webmanifest', 'sw.js', 'registerSW.js'];
 const EXPECTED_CSP =
   "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
-const FORBIDDEN_ENTRY_MARKERS = ['pinyin-pro', 'getNumOfTone', 'addDict'];
+const FORBIDDEN_ENTRY_MARKERS = IS_NATIVE_TARGET
+  ? ['pinyin-pro', 'getNumOfTone', 'addDict']
+  : [
+      'pinyin-pro',
+      'getNumOfTone',
+      'addDict',
+      '@capacitor',
+      '@tauri-apps',
+      'LingoAudioPlugin',
+      'CapacitorSqliteAdapter',
+    ];
 
 function assertRequiredFilesExist() {
   for (const relPath of REQUIRED_DIST_FILES) {

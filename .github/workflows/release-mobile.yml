@@ -1,0 +1,184 @@
+name: Release Mobile (Capacitor Android & iOS)
+
+on:
+  push:
+    tags:
+      - 'v*-mobile.*'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version or SemVer tag to build (e.g. 0.3.0-mobile.1)'
+        required: true
+        default: '0.3.0-mobile.1'
+
+permissions:
+  contents: read
+
+jobs:
+  store-compliance-check:
+    name: Store Compliance & Manifest Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Store Compliance Static Requirements
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const manifest = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
+            if (!manifest.includes("android:allowBackup=\"false\"")) throw new Error("Missing android:allowBackup=\"false\"");
+            if (!manifest.includes("android:maxSdkVersion=\"30\"")) throw new Error("Missing API 29-30 BLUETOOTH maxSdkVersion=\"30\"");
+            if (!manifest.includes("BLUETOOTH_CONNECT")) throw new Error("Missing BLUETOOTH_CONNECT permission");
+            const proguard = fs.readFileSync("android/app/proguard-rules.pro", "utf8");
+            if (!proguard.includes("@com.getcapacitor.annotation.CapacitorPlugin")) throw new Error("Missing CapacitorPlugin keep rule in proguard-rules.pro");
+            if (!proguard.includes("@com.getcapacitor.PluginMethod")) throw new Error("Missing PluginMethod keep rule in proguard-rules.pro");
+            const plist = fs.readFileSync("ios/App/App/Info.plist", "utf8");
+            if (!plist.includes("ITSAppUsesNonExemptEncryption")) throw new Error("Missing ITSAppUsesNonExemptEncryption in Info.plist");
+            if (!plist.includes("NSAllowsArbitraryLoads")) throw new Error("Missing ATS NSAllowsArbitraryLoads in Info.plist");
+            if (!plist.includes("NSMicrophoneUsageDescription")) throw new Error("Missing NSMicrophoneUsageDescription in Info.plist");
+            const privacy = fs.readFileSync("ios/App/App/PrivacyInfo.xcprivacy", "utf8");
+            for (const code of ["CA92.1", "C617.1", "E174.1", "85F4.1"]) {
+              if (!privacy.includes(code)) throw new Error("Missing required reason API code " + code + " in PrivacyInfo.xcprivacy");
+            }
+            console.log("[store-compliance] OK");
+          '
+
+  android:
+    name: Build Android (arm64-v8a APK < 12MB + AAB)
+    needs: [store-compliance-check]
+    if: hashFiles('android/app/build.gradle') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Synchronize Version
+        run: |
+          TARGET_VER="${{ github.event.inputs.version || github.ref_name }}"
+          node scripts/sync-version.mjs "$TARGET_VER"
+
+      - name: Build & Verify Capacitor Web Assets
+        run: |
+          VITE_TARGET=capacitor npm run build
+          VITE_TARGET=capacitor npm run check:bundle
+          npx cap sync android
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Prepare Optional Android Keystore
+        id: keystore
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "${{ runner.temp }}/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android Release APK (arm64-v8a) & AAB
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Verify APK Size (< 12 MB) & Collect Checksums
+        run: |
+          mkdir -p dist-mobile/android
+          APK_PATH=$(find android/app/build/outputs/apk/release -name "*arm64-v8a*.apk" | head -n 1)
+          AAB_PATH=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          if [ -z "$APK_PATH" ] || [ -z "$AAB_PATH" ]; then
+            echo "Missing Android APK or AAB output"
+            exit 1
+          fi
+          APK_BYTES=$(stat -c%s "$APK_PATH")
+          echo "Built arm64-v8a APK size: ${APK_BYTES} bytes"
+          if [ "$APK_BYTES" -ge 12582912 ]; then
+            echo "APK size ${APK_BYTES} B exceeds 12 MB budget (12582912 B)"
+            exit 1
+          fi
+          cp "$APK_PATH" dist-mobile/android/
+          cp "$AAB_PATH" dist-mobile/android/
+          (cd dist-mobile/android && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Upload Android Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingo-live-android-release
+          path: dist-mobile/android/
+          retention-days: 14
+
+  ios:
+    name: Build iOS (Simulator .app / Optional TestFlight)
+    needs: [store-compliance-check]
+    if: hashFiles('ios/App/App.xcodeproj/project.pbxproj') != ''
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Synchronize Version
+        run: |
+          TARGET_VER="${{ github.event.inputs.version || github.ref_name }}"
+          node scripts/sync-version.mjs "$TARGET_VER"
+
+      - name: Build & Sync Capacitor iOS Project
+        run: |
+          VITE_TARGET=capacitor npm run build
+          VITE_TARGET=capacitor npm run check:bundle
+          npx cap sync ios
+          cd ios/App && pod install
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Build iOS Simulator Release App
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p dist-mobile/ios
+          ditto -c -k --sequesterRsrc --keepParent \
+            ios/build/Build/Products/Release-iphonesimulator/App.app \
+            dist-mobile/ios/LingoLive-iOS-Simulator.app.zip
+          (cd dist-mobile/ios && shasum -a 256 * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Upload iOS Simulator Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingo-live-ios-simulator
+          path: dist-mobile/ios/
+          retention-days: 14

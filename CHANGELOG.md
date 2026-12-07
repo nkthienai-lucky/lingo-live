@@ -3,7 +3,14 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-- Chuẩn bị khởi động **Phase 3 (`M3`)**: `SPEC-P3-M3` (Native Mobile Capacitor, Tauri Desktop, D1 Parity & Advanced Drills `Diary`/`4-3-2`/`Debate`/`Live Interpret`/`Study Path`).
+### Phase 3 (`M3` = `GATE_REVIEW`: `M3-A` Web Live + `M3-B` Native Mobile Capacitor 7, Tauri v2 Desktop & Release CI)
+- **Track `M3-B` — Native Mobile (`Capacitor 7`), Desktop (`Tauri v2`) & Release CI (`FR-18`, `FR-19`, `TC-43..46`)**:
+  - Triển khai project `Capacitor 7` (`android/`, `ios/`, `capacitor.config.ts`), plugin âm thanh gốc `LingoAudioPlugin.kt` (Android API 29–35 HFP/SCO vs `setCommunicationDevice`, `BLUETOOTH_CONNECT` denial fallback, `AudioFocus`, null-safe AEC, `PlaybackParams` `0.85x`, `MediaExtractor`+`MediaCodec` cho `.m4a`) & `LingoAudioPlugin.swift` (iOS `AVAudioSession.voiceChat`, VPIO, `AVAudioConverter`, `AVAudioUnitTimePitch`, hardware `.dataPlayedBack`), cùng `NativeCapacitorAudioEngine` giữ JS shadow state (`flushPlayback() < 100ms`).
+  - Triển khai `LingoSecureStoragePlugin` (`AndroidKeyStore` AES-GCM + `android:allowBackup="false"`, `iOS Keychain` `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), `CapacitorKeyVault` & `TauriKeyringVault` dùng chung `KvSecretVault`, và `CapacitorSqliteAdapter` (SQLite + `@capacitor/filesystem` WAV sanitize & FIFO physical cleanup, tái sử dụng `WebCloudSyncAdapter` qua bảng `sync_meta` và `settingsSync.ts`).
+  - Triển khai tùy chọn Desktop `Tauri v2` (`src-tauri/`, `useHttpsScheme: true`, CSP riêng, Rust `keyring` commands, `TauriHotkeyAdapter` với `CommandOrControl+Shift+Space` + Wayland degrade êm, native save dialog/share `exportFile.ts`).
+  - Triển khai `scripts/sync-version.mjs`, Store Compliance (`PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = false`, `NSAllowsArbitraryLoads = false`, `proguard-rules.pro`, ABI-split `arm64-v8a < 12MB`), `.github/workflows/release-mobile.yml` và `.github/workflows/release-desktop.yml`.
+- **Track `M3-A` — Web Advanced Modes, `Live Interpret` & Canary Ops (`FR-16`, `FR-17`, `TC-47..50`)**:
+  - Triển khai `Daily Voice Diary` 120s (cấm Auto-VAD/AI audio + offline WAV fallback), `4-3-2 Fluency Drill` (`180s → 120s → 90s`, tip 5s skip 429), `Debate Mode`, `Live Interpret` (`Gemini 4 Live Translate`, `VI ↔ Target` swap, `18.2K` TPM rollover), `Study Path` (60 bài/4 ngôn ngữ, set-union sync), `Weakness Radar` SVG thuần, `AnkiCsvExporter` chống CSV injection OWASP, `scripts/canary-models.mjs` và `.github/workflows/maintenance.yml`.
 
 ## [0.3.0-m2] - 2026-12-06
 ### Phase 2 (`M2`) Full 4-Language, Beginner `A0→A1`, Exam Suite (`IELTS`/`HSKK`/`TOPIK`/`BJT`), `BYO Content` & `Shadowing Drill` (`M2 = COMPLETED`)

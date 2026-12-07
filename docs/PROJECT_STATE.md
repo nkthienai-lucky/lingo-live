@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Doc ID** | `STATE-01` |
 | **Phiên bản** | `v1.4` |
-| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = COMPLETED`, `M2 = COMPLETED`, `M3 = IN_PROGRESS`: `M3-A Web Advanced DONE`, `M3-B Native` sẵn sàng triển khai)* |
+| **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = COMPLETED`, `M2 = COMPLETED`, `M3 = GATE_REVIEW`: `M3-A Web DONE`, `M3-B Native/Tauri/Release CI = IN_QA`, chờ `Gate M3-Device`)* |
 | **Cập nhật lần cuối** | `2026-12-07` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) · [end-to-end-playbook.md](specs/end-to-end-playbook.md) |
 
@@ -14,9 +14,9 @@
 
 | Trường | Giá trị thực tế |
 | :--- | :--- |
-| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build (M3-A Web Advanced & Live Interpret DONE → M3-B Native Mobile/Tauri)` |
-| **Cột mốc đang mở** | `M3 — Native Mobile (Capacitor), Tauri & Advanced Modes` (`IN_PROGRESS`; Track `M3-A` Web Advanced hoàn tất; Track `M3-B` Native sẵn sàng theo `SPEC-P3-M3` `v1.2`) |
-| **Phiên bản Release / Tag** | `v0.3.0-m3a` *(Track `M3-A`: `Diary`, `4-3-2`, `Debate`, `Live Interpret`, `Study Path`, `Weakness Radar`, `Anki CSV`, `Canary Ops` — Unit/Contract + Chromium E2E + Bundle `< 180 KiB` PASS)* |
+| **Giai đoạn PLM hiện tại** | `Phase 3: Core Build & Native Packaging (M3 = GATE_REVIEW: M3-A DONE, M3-B Release CI & Mock Parity IN_QA)` |
+| **Cột mốc đang mở** | `M3 — Native Mobile (Capacitor), Tauri & Advanced Modes` (`GATE_REVIEW`; `Gate M3-Auto` & Release CI workflows hoàn tất; chờ `Gate M3-Device` trên thiết bị Android/iOS thật) |
+| **Phiên bản Release / Tag** | `0.3.0-m3` *(Track `M3-A` live tại Cloudflare Pages + Track `M3-B` Capacitor 7 Android/iOS, Tauri v2, `sync-version.mjs`, Store Compliance & Release CI)* |
 | **Remote Repository** | `git@github.com:nkthienai-lucky/lingo-live.git` |
 | **Nhánh chính** | `main` |
 | **Kênh Deploy** | Web/PWA + D1 Sync: `Cloudflare Pages` (`https://lingo-live-ea1.pages.dev`) · Mobile: `Capacitor Android/iOS` (`M3`) · Desktop: `Tauri v2` (tùy chọn `M3`) |
@@ -76,7 +76,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `M0` | Foundational Scaffold & Production Core Spike | `COMPLETED` | Pass `Gate M0-Auto` (72 tests, 93.1% core) & `Gate M0-Live` API (`gemini-4-live` 1,063ms, `gemini-3.8-live` 890ms, `gemini-3.6-flash` 3,221ms, `gemini-3.5-flash` 3,349ms, `gemini-3.5-flash-lite` 1,230ms; Safari iOS device check chuyển sang Preview `M1`) |
 | `M1` | Phase 1 Web/PWA Vertical Slice (`EN+ZH`, TOEIC, D1 Sync) | `COMPLETED` | Live HTTPS URL `https://lingo-live-ea1.pages.dev`; Automated `Gate M1` Unit/Contract + Chromium/WebKit E2E + Bundle `< 180KB` + `validate:packs` + Lighthouse `>= 0.90` + Live Deploy PASS; Closeout Audit Batches A/B/C hoàn tất (`v0.2.0-m1`) |
 | `M2` | Phase 1B Full 4-Lang, Beginner A0 & Exams | `COMPLETED` | Pass toàn bộ `TC-01..42`, `validate:packs` (12 Scenario Packs + 7 Exam Packs + `.m4a <= 40KB` + `.webp <= 50KB`), Unit/Contract + Chromium E2E (`15/15` specs), Bundle `< 180 KiB` (`v0.3.0-m2`) |
-| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `IN_PROGRESS` | `SPEC-P3-M3` `v1.2` `APPROVED`; Track `M3-A` Web Advanced hoàn tất (`FR-16`/`FR-17` DONE, `TC-47..50` PASS, Bundle `< 180 KiB`); tiếp theo là Track `M3-B` (`Gate M3-CI` & `Gate M3-Device`: `TC-43..46`, APK `< 12MB`, Store Compliance) |
+| `M3` | Native Mobile (Capacitor), Tauri & Advanced Modes | `GATE_REVIEW` | `SPEC-P3-M3` `v1.2` `APPROVED`; `Gate M3-Auto` PASS (Track `M3-A` live + Mocked Capacitor/Tauri parity + `sync-version.mjs` + Bundle `< 180 KiB` across `web`/`capacitor`/`tauri`), `Gate M3-CI` (`release-mobile.yml` / `release-desktop.yml`), chờ `Gate M3-Device` |
 
 ### Theo dõi Yêu cầu Chức năng (`Feature Delivery Tracker`)
 | FR ID | Tính năng | Milestone | Trạng thái | Test Gate |
@@ -98,8 +98,8 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `FR-15` | Shadowing Drill (A/B Replay) | `M2` | `DONE` | `TC-35` *(`ShadowingModel -> ShadowingUser (PTT) -> ShadowingCompare` A/B + `0.85x` DONE)* |
 | `FR-16` | Advanced Drills (`Diary`, `4-3-2`, `Debate`, `Path`, `Anki`) | `M3` | `DONE` | `TC-47, TC-49` *(Track `M3-A`: Unit + Chromium E2E + `validate:packs` 60 lessons + OWASP Anki CSV verified)* |
 | `FR-17` | Live Interpret (`Gemini 4 Live Translate`) | `M3` | `DONE` | `TC-48` *(Track `M3-A`: Unit + Chromium E2E `VI ↔ Target` swap, `18.2K` rollover, summary-only Debrief verified)* |
-| `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `PLANNED` | `TC-43..46` |
-| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `M1 DONE` | `TC-41, TC-42, TC-44` *(`M1` Web/D1 Sync DONE; `M3` Mobile Parity `PLANNED`)* |
+| `FR-18` | Native Mobile (`Capacitor`) & Desktop (`Tauri`) | `M3` | `IN_QA` | `TC-43..46` *(Track `M3-B`: Capacitor 7 Android/iOS `LingoAudioPlugin` & `LingoSecureStoragePlugin`, `CapacitorSqliteAdapter`, Tauri v2 + `CommandOrControl+Shift+Space`, Store Compliance & Mocked Parity PASS; chờ `Gate M3-Device`)* |
+| `FR-19` | Optional Cloud Sync (`Cloudflare Pages Functions + D1`) | `M1` / `M3` | `M1 DONE / M3 IN_QA` | `TC-41, TC-42, TC-44` *(`M1` Web/D1 Sync DONE; `M3` SQLite `sync_meta` & Keystore/Keyring D1 Sync Parity mocked PASS, chờ test thiết bị thật)* |
 
 ---
 

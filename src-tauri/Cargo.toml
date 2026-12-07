@@ -1,0 +1,22 @@
+[package]
+name = "lingo-live"
+version = "0.3.0"
+description = "LingoLive Desktop (Tauri v2)"
+authors = ["LingoLive"]
+edition = "2021"
+
+[lib]
+name = "lingo_live_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

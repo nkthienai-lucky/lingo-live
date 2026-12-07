@@ -1,0 +1,95 @@
+name: Release Desktop (Tauri v2 Optional)
+
+on:
+  push:
+    tags:
+      - 'v*-desktop.*'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version or SemVer tag to build (e.g. 0.3.0)'
+        required: true
+        default: '0.3.0'
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    name: Build Tauri (${{ matrix.os }})
+    if: >-
+      (github.event_name == 'workflow_dispatch' || vars.ENABLE_DESKTOP_RELEASE == 'true') &&
+      hashFiles('src-tauri/tauri.conf.json') != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux System Dependencies (WebKitGTK & libsecret-1-dev)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libsecret-1-dev
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Synchronize Version
+        shell: bash
+        run: |
+          TARGET_VER="${{ github.event.inputs.version || github.ref_name }}"
+          node scripts/sync-version.mjs "$TARGET_VER"
+
+      - name: Verify Tauri Web Bundle Gate
+        shell: bash
+        run: |
+          VITE_TARGET=tauri npm run build
+          VITE_TARGET=tauri npm run check:bundle
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Build Tauri Application (Release on Tag)
+        if: github.ref_type == 'tag'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_TARGET: tauri
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+        with:
+          projectPath: .
+          tagName: ${{ github.ref_name }}
+          releaseName: 'LingoLive Desktop ${{ github.ref_name }}'
+          prerelease: ${{ contains(github.ref_name, '-') }}
+
+      - name: Build Tauri Bundle (Workflow Dispatch / PR Check)
+        if: github.ref_type != 'tag'
+        shell: bash
+        run: npx --yes @tauri-apps/cli@^2 build
+        env:
+          VITE_TARGET: tauri
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Upload Desktop Bundle Artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingo-live-desktop-${{ matrix.os }}
+          path: src-tauri/target/release/bundle/
+          retention-days: 14

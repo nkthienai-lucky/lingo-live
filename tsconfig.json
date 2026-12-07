@@ -17,6 +17,13 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vitest/globals", "vite/client"]
   },
-  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
+  "include": [
+    "src",
+    "tests",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "capacitor.config.ts"
+  ],
   "exclude": ["functions"]
 }

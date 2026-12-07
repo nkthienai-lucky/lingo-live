@@ -11,7 +11,8 @@ function resolveDefaultTarget(): PlatformTarget {
 
 /**
  * Dynamically instantiates platform-specific adapters (`web`, `capacitor`, `tauri`) behind
- * `PlatformAdapters` so `src/core/`, `src/ui/`, and the Web entry bundle contain 0 native bytes.
+ * `PlatformAdapters` while constant-folding `import.meta.env.VITE_TARGET` so Web builds
+ * contain 0 bytes of `@capacitor/*` or `@tauri-apps/*`.
  */
 export async function createPlatformAdapters(target?: PlatformTarget): Promise<PlatformAdapters> {
   const resolvedTarget = target ?? resolveDefaultTarget();
@@ -43,11 +44,22 @@ export async function createPlatformAdapters(target?: PlatformTarget): Promise<P
     };
   }
 
-  if (resolvedTarget === 'capacitor' || resolvedTarget === 'tauri') {
-    throw createAppError('LL-DB-606', {
-      userMessageVi: `Native adapters require M3 build (target: ${resolvedTarget}).`,
-      safeContext: { target: resolvedTarget },
-    });
+  if (
+    resolvedTarget === 'capacitor' &&
+    import.meta.env?.VITE_TARGET !== 'web' &&
+    import.meta.env?.VITE_TARGET !== 'tauri'
+  ) {
+    const { createCapacitorAdapters } = await import('./capacitor/createCapacitorAdapters');
+    return createCapacitorAdapters();
+  }
+
+  if (
+    resolvedTarget === 'tauri' &&
+    import.meta.env?.VITE_TARGET !== 'web' &&
+    import.meta.env?.VITE_TARGET !== 'capacitor'
+  ) {
+    const { createTauriAdapters } = await import('./tauri/createTauriAdapters');
+    return createTauriAdapters();
   }
 
   throw createAppError('LL-DB-606', {

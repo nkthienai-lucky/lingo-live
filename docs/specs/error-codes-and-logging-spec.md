@@ -73,7 +73,7 @@ export interface AppError {
 | `LL-AUTH-101` | `RECOVERABLE` | `false` | Chưa có API key nào đang `isActive` trong Vault | `SWITCH_KEY` |
 | `LL-AUTH-102` | `RECOVERABLE` | `false` | Key không hợp lệ / bị từ chối (`HTTP 401/403` hoặc `WS 1008` lỗi auth/quyền) | `SWITCH_KEY` |
 | `LL-AUTH-103` | `FATAL` | `false` | Lỗi mã hóa/giải mã `WebCrypto AES-GCM` trên trình duyệt | `EXPORT_BACKUP` |
-| `LL-AUTH-104` | `RECOVERABLE` | `true` | Lỗi đọc/ghi `iOS Keychain` hoặc `Android Keystore` (`M3`) | `RETRY` |
+| `LL-AUTH-104` | `RECOVERABLE` | `true` | Lỗi đọc/ghi `iOS Keychain`, `Android Keystore`, hoặc `Tauri OS Keyring` (`M3`) | `RETRY` |
 | `LL-AUTH-105` | `RECOVERABLE` | `false` | Sai mật khẩu giải mã `encryptedApiKeys` khi Import Backup | `RETRY` |
 
 ### 3.2. `NET` — Mạng, WebSocket & REST chung (`LL-NET-2xx`)
@@ -127,7 +127,7 @@ export interface AppError {
 | `LL-DB-603` | `RECOVERABLE` | `false` | Bộ nhớ trình duyệt đầy (`QuotaExceededError`), cần dọn audio hoặc export | `EXPORT_BACKUP` |
 | `LL-DB-604` | `INFO` | `false` | Đã tự động xóa clip WAV cũ nhất theo FIFO (`> 50MB / 15 phiên`) | `NONE` |
 | `LL-DB-605` | `RECOVERABLE` | `false` | File JSON Import sai `Zod` schema hoặc `schemaVersion` không tương thích | `EXPORT_BACKUP` |
-| `LL-DB-606` | `FATAL` | `true` | Lỗi khởi tạo `@capacitor-community/sqlite` trên thiết bị Mobile (`M3`) | `RETRY` |
+| `LL-DB-606` | `FATAL` | `true` | Lỗi khởi tạo hoặc mở `@capacitor-community/sqlite` / Filesystem trên Mobile (`M3`) | `RETRY` |
 | `LL-DB-607` | `FATAL` | `false` | Gặp `VersionError` khi rollback nhưng **thiếu core store bắt buộc** → chặn chạy và yêu cầu Export JSON | `EXPORT_BACKUP` |
 
 ### 3.7. `CNT` — Gói Nội dung, Tài nguyên, BYO & PWA (`LL-CNT-7xx`)

@@ -3,7 +3,16 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'coverage/', '.worktrees/', '.superpowers/', 'node_modules/'],
+    ignores: [
+      'dist/',
+      'coverage/',
+      '.worktrees/',
+      '.superpowers/',
+      'node_modules/',
+      'android/',
+      'ios/',
+      'src-tauri/',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

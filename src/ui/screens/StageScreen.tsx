@@ -58,6 +58,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const cycleTranscriptLevel = useSessionStore((s) => s.cycleTranscriptLevel);
 
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const hotkeyAdapter = useAppStore((s) => s.adapters?.hotkey);
 
   const [isHintOpen, setIsHintOpen] = useState(false);
   const [isConfirmEndOpen, setIsConfirmEndOpen] = useState(false);
@@ -126,6 +127,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     enabled: true,
     hasBlockingDialog: hasLocalModal || isKeyVaultOpen,
     isHintOpen,
+    hotkeyAdapter,
     onToggleHint: handleToggleHint,
     onCloseActiveModal: handleCloseActiveModal,
     onRequestEndSession: handleRequestEndSession,

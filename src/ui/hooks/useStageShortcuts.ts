@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
+import type { GlobalHotkeyAdapter } from '../../core/storage/ports';
 import { useSessionStore } from '../../state/sessionStore';
+import { DEFAULT_TAURI_PTT_SHORTCUT } from '../../adapters/tauri/TauriHotkeyAdapter';
 
 export interface UseStageShortcutsOptions {
   enabled?: boolean;
   hasBlockingDialog: boolean;
   isHintOpen: boolean;
+  hotkeyAdapter?: GlobalHotkeyAdapter;
   onToggleHint: () => void;
   onCloseActiveModal: () => void;
   onRequestEndSession: () => void;
@@ -72,6 +75,7 @@ export function useStageShortcuts({
   enabled = true,
   hasBlockingDialog,
   isHintOpen,
+  hotkeyAdapter,
   onToggleHint,
   onCloseActiveModal,
   onRequestEndSession,
@@ -243,4 +247,48 @@ export function useStageShortcuts({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !hotkeyAdapter) {
+      return;
+    }
+
+    let cancelled = false;
+    let unregister: (() => Promise<void> | void) | undefined;
+
+    void hotkeyAdapter
+      .registerPttToggle(DEFAULT_TAURI_PTT_SHORTCUT, () => {
+        if (latestRef.current.hasBlockingDialog) {
+          return;
+        }
+        const state = useSessionStore.getState();
+        if (state.sessionState !== 'Ready' || isExamAutoMicMode()) {
+          return;
+        }
+        if (usesSpacePttControl(state)) {
+          if (state.a11yTapToTogglePtt) {
+            state.toggleA11yPtt();
+          } else {
+            state.setPttPressed(!state.isPttPressed);
+          }
+        } else {
+          state.toggleHandsFreePause();
+        }
+      })
+      .then((unsub) => {
+        if (cancelled) {
+          void unsub();
+        } else {
+          unregister = unsub;
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      if (unregister) {
+        void unregister();
+      }
+    };
+  }, [enabled, hotkeyAdapter]);
 }
