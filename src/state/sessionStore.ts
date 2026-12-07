@@ -880,6 +880,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       runtime?.examPack ??
       prevContext?.examPack ??
       appState.examPacksById[baseSession.scenarioId] ??
+      appState.settings?.customExams?.find((e) => e.id === baseSession.scenarioId) ??
       null;
     const examPartFilter =
       baseSession.examPartFilter ?? runtime?.examPartFilter ?? prevContext?.examPartFilter;
@@ -1458,7 +1459,10 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
     }
 
     const appState = useAppStore.getState();
-    const examPack = appState.examPacksById[session.scenarioId] ?? null;
+    const examPack =
+      appState.examPacksById[session.scenarioId] ??
+      appState.settings?.customExams?.find((e) => e.id === session.scenarioId) ??
+      null;
     const hydratedClips =
       session.evaluationMode === 'text_fallback'
         ? await hydratePendingTurnClipsFromBlobs(

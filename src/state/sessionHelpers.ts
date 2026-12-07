@@ -1,5 +1,6 @@
 import { createAppError, LingoAppError } from '../core/errors/AppError';
 import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
+import { compileCatalogSituationToScenario } from '../core/packs/CatalogCompiler';
 import { type ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { hasPositiveBanmalEvidence } from '../core/scoring/TopikScaler';
 import { calculateSpeedMetric } from '../core/scoring/WpmSpmCpmCalculator';
@@ -462,7 +463,7 @@ export function resolveIsPartialExam(params: {
   );
 }
 
-/** Resolves the active ScenarioPack from override or appStore selection. */
+/** Resolves the active ScenarioPack from override or appStore selection (`scenariosByKey`, BYO / `#101+` `catalogMeta`, and `catalogsByLanguage`). */
 export function resolveScenarioFromApp(
   appState: ReturnType<typeof useAppStore.getState>,
   language: LanguageCode,
@@ -475,15 +476,70 @@ export function resolveScenarioFromApp(
   const selectedId = appState.selectedScenarioId;
   if (track === 'byo') {
     const byos = appState.customScenarios.filter(
-      (c) => !c.deletedAt && c.pack.language === language,
+      (c) => !c.deletedAt && !c.pack.catalogMeta && c.pack.language === language,
     );
     return byos.find((c) => c.pack.id === selectedId)?.pack ?? byos[0]?.pack ?? null;
   }
+
   const list = appState.scenariosByKey[`${language}:${track}`] ?? [];
-  return list.find((s) => s.id === selectedId) ?? list[0] ?? null;
+  if (selectedId) {
+    const staticMatch = list.find((s) => s.id === selectedId);
+    if (staticMatch) {
+      return staticMatch;
+    }
+
+    const twistIndex = appState.selectedSituationTwistIndex ?? null;
+    const personaMood = appState.settings?.personaMood;
+    const cachedWarmup = appState.catalogWarmupById?.[selectedId];
+
+    const aiCatalogMatch = appState.customScenarios.find(
+      (c) =>
+        !c.deletedAt &&
+        Boolean(c.pack.catalogMeta) &&
+        c.pack.language === language &&
+        c.pack.id === selectedId,
+    );
+    if (aiCatalogMatch?.pack.catalogMeta) {
+      const basePack =
+        twistIndex != null || personaMood !== undefined
+          ? compileCatalogSituationToScenario(aiCatalogMatch.pack.catalogMeta, {
+              twistIndex,
+              personaMood,
+            })
+          : aiCatalogMatch.pack;
+      return cachedWarmup
+        ? {
+            ...basePack,
+            warmupPhrases: cachedWarmup.warmupPhrases,
+            templates: cachedWarmup.templates,
+            staticHints: cachedWarmup.staticHints,
+          }
+        : basePack;
+    }
+
+    const catalogMatch = (appState.catalogsByLanguage?.[language] ?? []).find(
+      (sit) => sit.id === selectedId,
+    );
+    if (catalogMatch) {
+      const compiled = compileCatalogSituationToScenario(catalogMatch, {
+        twistIndex,
+        personaMood,
+      });
+      return cachedWarmup
+        ? {
+            ...compiled,
+            warmupPhrases: cachedWarmup.warmupPhrases,
+            templates: cachedWarmup.templates,
+            staticHints: cachedWarmup.staticHints,
+          }
+        : compiled;
+    }
+  }
+
+  return list[0] ?? null;
 }
 
-/** Resolves the active ExamPack from override or appStore selection when `mode === 'exam_sim'`. */
+/** Resolves the active ExamPack from override, `examPacksById`, or `settings.customExams` when `mode === 'exam_sim'`. */
 export function resolveExamFromApp(
   appState: ReturnType<typeof useAppStore.getState>,
   mode: TrainingMode,
@@ -495,7 +551,11 @@ export function resolveExamFromApp(
   if (mode !== 'exam_sim') {
     return null;
   }
-  return appState.examPacksById[appState.selectedExamId] ?? null;
+  return (
+    appState.examPacksById[appState.selectedExamId] ??
+    appState.settings?.customExams?.find((exam) => exam.id === appState.selectedExamId) ??
+    null
+  );
 }
 
 function buildInterpretMetrics(rt: SessionRuntime, turns: TurnRecord[]): InterpretMetrics {

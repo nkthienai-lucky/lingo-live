@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import type { ByoAiAttitude } from '../core/gemini/ByoGenerator';
+import type {
+  HydrateSituationWarmupResult,
+  SituationWarmupData,
+} from '../core/gemini/CatalogAiGenerator';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   GeminiRestClient,
@@ -9,18 +13,30 @@ import {
   resolveModelFallbackCandidates,
   type DiscoveredModels,
 } from '../core/gemini/RestClient';
-import { getAllowedBandsForTrack, LanguageRegistry } from '../core/languages/LanguageRegistry';
+import {
+  deriveTrackFromCatalog,
+  getAllowedBandsForTrack,
+  LanguageRegistry,
+  mapCefrToTargetBand,
+} from '../core/languages/LanguageRegistry';
+import { compileCatalogSituationToScenario } from '../core/packs/CatalogCompiler';
 import { createPackLoader, type PackLoader } from '../core/packs/PackLoader';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
-import { isValidSyncEndpointUrl } from '../core/storage/schemas';
+import {
+  BoundedCustomExamPackSchema,
+  isValidSyncEndpointUrl,
+  parseWithSchema,
+} from '../core/storage/schemas';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
   AppSettings,
   BackupExportPayload,
+  CatalogSituation,
+  CefrLevel,
   CustomScenarioRecord,
   DebateSessionConfig,
   ExamPack,
@@ -31,6 +47,7 @@ import type {
   PhrasebookEntry,
   ScenarioPack,
   SessionRecord,
+  SpeakingDomainId,
   TrackId,
   TrainingMode,
 } from '../core/storage/types';
@@ -96,6 +113,30 @@ export interface CloudSyncResult {
   vaultPendingPassphrase?: boolean;
 }
 
+export interface GenerateAiCatalogBatchOptions {
+  language?: LanguageCode;
+  level: CefrLevel;
+  domain?: SpeakingDomainId;
+  topicHint?: string;
+  count?: number;
+}
+
+export interface GenerateCustomExamOptions {
+  examType: ExamPack['examType'];
+  language?: LanguageCode;
+  topicHint?: string;
+}
+
+export interface MergedExamEntry {
+  id: string;
+  examType: ExamPack['examType'];
+  language: LanguageCode;
+  titleVi: string;
+  source: 'manifest' | 'custom';
+  path?: string;
+  pack?: ExamPack;
+}
+
 export interface AppStoreState {
   adapters: PlatformAdapters | null;
   bootstrapped: boolean;
@@ -118,6 +159,9 @@ export interface AppStoreState {
   manifest: PackManifest | null;
   scenariosByKey: Record<string, ScenarioPack[]>;
   examPacksById: Record<string, ExamPack>;
+  catalogsByLanguage: Record<LanguageCode, CatalogSituation[]>;
+  selectedSituationTwistIndex: number | null;
+  catalogWarmupById: Record<string, SituationWarmupData>;
   selectedScenarioId: string | null;
   selectedExamId: string;
   examPartFilter: string;
@@ -145,6 +189,17 @@ export interface AppStoreState {
   triggerPwaUpdate: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   selectSetupAxis: (patch: SetupAxisPatch) => Promise<void>;
+  loadCatalogForLanguage: (lang: LanguageCode) => Promise<CatalogSituation[]>;
+  selectCatalogSituation: (situationId: string, twistIndex?: number | null) => Promise<void>;
+  hydrateCatalogWarmup: (situation: CatalogSituation) => Promise<HydrateSituationWarmupResult>;
+  saveAiCatalogSituations: (situations: CatalogSituation[]) => Promise<CustomScenarioRecord[]>;
+  generateAiCatalogBatch: (opts: GenerateAiCatalogBatchOptions) => Promise<CatalogSituation[]>;
+  saveCustomExamPack: (exam: ExamPack) => Promise<ExamPack[]>;
+  deleteCustomExamPack: (id: string) => Promise<void>;
+  generateCustomExam: (opts: GenerateCustomExamOptions) => Promise<ExamPack>;
+  markSituationCompleted: (id: string) => Promise<void>;
+  toggleFavoriteSituation: (id: string) => Promise<void>;
+  setDailySpeakingGoal: (minutes: 5 | 10 | 15 | 20 | 30) => Promise<void>;
   addAndTestApiKey: (
     label: string,
     rawKey: string,
@@ -179,7 +234,142 @@ export interface AppStoreState {
 }
 
 const DEFAULT_EXAM_ID = 'toeic-speaking-01';
+const MAX_CUSTOM_EXAMS = 8;
+const MAX_LOCAL_WARMUP_ENTRIES = 200;
+const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
 let axisSelectionSeq = 0;
+
+/** Returns active BYO scenarios (`!c.pack.catalogMeta`), isolated from `#101+` AI Catalog situations. */
+export function selectByoScenarios(
+  customScenarios: CustomScenarioRecord[],
+  language?: LanguageCode,
+): CustomScenarioRecord[] {
+  return customScenarios.filter(
+    (c) =>
+      !c.deletedAt &&
+      !c.pack.catalogMeta &&
+      (language === undefined || c.pack.language === language),
+  );
+}
+
+/** Returns active `#101+` AI Catalog `CustomScenarioRecord` items (`Boolean(c.pack.catalogMeta)`). */
+export function selectAiCatalogScenarios(
+  customScenarios: CustomScenarioRecord[],
+  language?: LanguageCode,
+): CustomScenarioRecord[] {
+  return customScenarios.filter(
+    (c) =>
+      !c.deletedAt &&
+      Boolean(c.pack.catalogMeta) &&
+      (language === undefined || c.pack.language === language),
+  );
+}
+
+/** Returns active `#101+` AI Catalog `CatalogSituation` items filtered by optional language and CEFR level. */
+export function selectAiCatalogSituations(
+  customScenarios: CustomScenarioRecord[],
+  language?: LanguageCode,
+  level?: CefrLevel,
+): CatalogSituation[] {
+  const results: CatalogSituation[] = [];
+  for (const record of selectAiCatalogScenarios(customScenarios, language)) {
+    const meta = record.pack.catalogMeta;
+    if (meta && (level === undefined || meta.level === level)) {
+      results.push(meta);
+    }
+  }
+  return results;
+}
+
+/** Merges manifest exams and `settings.customExams` for a target language without duplicates. */
+export function selectAllExamsForLanguage(
+  manifest: PackManifest | null,
+  settings: Pick<AppSettings, 'customExams'>,
+  language: LanguageCode,
+): MergedExamEntry[] {
+  const seen = new Set<string>();
+  const merged: MergedExamEntry[] = [];
+  for (const entry of manifest?.exams ?? []) {
+    if (entry.language === language && !seen.has(entry.id)) {
+      seen.add(entry.id);
+      merged.push({
+        id: entry.id,
+        examType: entry.examType,
+        language: entry.language,
+        titleVi: entry.titleVi,
+        source: 'manifest',
+        path: entry.path,
+      });
+    }
+  }
+  for (const custom of settings.customExams ?? []) {
+    if (custom.language === language && !seen.has(custom.id)) {
+      seen.add(custom.id);
+      merged.push({
+        id: custom.id,
+        examType: custom.examType,
+        language: custom.language,
+        titleVi: custom.titleVi,
+        source: 'custom',
+        pack: custom,
+      });
+    }
+  }
+  return merged;
+}
+
+function readWarmupCacheMap(): Record<string, SituationWarmupData> {
+  try {
+    const raw = globalThis.localStorage?.getItem(WARMUP_LOCAL_CACHE_KEY);
+    if (!raw) {
+      return {};
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return {};
+    }
+    return parsed as Record<string, SituationWarmupData>;
+  } catch {
+    return {};
+  }
+}
+
+function readWarmupFromLocalStorage(situationId: string): SituationWarmupData | null {
+  const map = readWarmupCacheMap();
+  const entry = map[situationId];
+  if (
+    !entry ||
+    !Array.isArray(entry.warmupPhrases) ||
+    !Array.isArray(entry.templates) ||
+    !Array.isArray(entry.staticHints)
+  ) {
+    return null;
+  }
+  return entry;
+}
+
+function writeWarmupToLocalStorage(situationId: string, data: SituationWarmupData): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) {
+      return;
+    }
+    const map = readWarmupCacheMap();
+    const keys = Object.keys(map).filter((k) => k !== situationId);
+    const trimmedKeys =
+      keys.length >= MAX_LOCAL_WARMUP_ENTRIES
+        ? keys.slice(keys.length - MAX_LOCAL_WARMUP_ENTRIES + 1)
+        : keys;
+    const nextMap: Record<string, SituationWarmupData> = {};
+    for (const k of trimmedKeys) {
+      nextMap[k] = map[k];
+    }
+    nextMap[situationId] = data;
+    storage.setItem(WARMUP_LOCAL_CACHE_KEY, JSON.stringify(nextMap));
+  } catch {
+    // Ignore localStorage quota / private browsing errors cleanly.
+  }
+}
 
 function createDefaultSettings(): AppSettings {
   return {
@@ -255,12 +445,15 @@ function clampLanguageAxis(
   candidateBand: string,
   manifest: PackManifest | null = null,
   examId?: string,
+  customExams: ExamPack[] = [],
 ): { language: LanguageCode; track: TrackId; band: string } {
   const profile = registry.getProfile(candidateLanguage) ?? registry.requireProfile('en');
   const language = profile.code;
 
   const hasExamsForLang =
-    manifest === null || manifest.exams.some((exam) => exam.language === language);
+    manifest === null ||
+    manifest.exams.some((exam) => exam.language === language) ||
+    customExams.some((exam) => exam.language === language);
   const trackAllowed =
     (candidateTrack === 'byo' || profile.availableTracks.includes(candidateTrack)) &&
     (candidateTrack !== 'exam' || hasExamsForLang);
@@ -270,9 +463,11 @@ function clampLanguageAxis(
       profile.availableTracks[0]);
 
   const matchingExam =
-    track === 'exam' && manifest
-      ? (manifest.exams.find((e) => e.language === language && e.id === examId) ??
-        manifest.exams.find((e) => e.language === language))
+    track === 'exam'
+      ? (manifest?.exams.find((e) => e.language === language && e.id === examId) ??
+        customExams.find((e) => e.language === language && e.id === examId) ??
+        manifest?.exams.find((e) => e.language === language) ??
+        customExams.find((e) => e.language === language))
       : undefined;
   const allowedBands = getAllowedBandsForTrack(profile, track, matchingExam?.examType);
 
@@ -333,10 +528,12 @@ async function reconcileSnapshotState(params: {
   manifest: PackManifest | null;
   scenariosByKey: Record<string, ScenarioPack[]>;
   examPacksById: Record<string, ExamPack>;
+  catalogsByLanguage: Record<LanguageCode, CatalogSituation[]>;
   selectedScenarioId: string | null;
   selectedExamId: string;
   selectedMode: M1PracticeMode;
 }) {
+  const customExams = params.snapshot.settings.customExams ?? [];
   const customLanguageProfiles = syncCustomProfilesIntoRegistry(
     params.languageRegistry,
     params.snapshot.settings.customLanguageProfiles,
@@ -348,6 +545,7 @@ async function reconcileSnapshotState(params: {
     params.snapshot.settings.preferredBand,
     params.manifest,
     params.selectedExamId,
+    customExams,
   );
   const normalizedSettings: AppSettings = {
     ...params.snapshot.settings,
@@ -361,7 +559,7 @@ async function reconcileSnapshotState(params: {
   const selectedMode = resolvePracticeMode(clamped.track, params.selectedMode);
 
   let scenariosByKey = params.scenariosByKey;
-  let examPacksById = params.examPacksById;
+  let examPacksById = hydrateCustomExamsIntoMap(params.examPacksById, customExams);
   let selectedScenarioId = params.selectedScenarioId;
   let selectedExamId = params.selectedExamId;
   let packError: LingoAppError | null = null;
@@ -374,6 +572,8 @@ async function reconcileSnapshotState(params: {
         scenariosByKey,
         examPacksById,
         customScenarios: params.snapshot.customScenarios,
+        customExams,
+        catalogsByLanguage: params.catalogsByLanguage,
         language: clamped.language,
         track: clamped.track,
         requestedScenarioId: selectedScenarioId,
@@ -398,6 +598,25 @@ async function reconcileSnapshotState(params: {
     selectedExamId,
     packError,
   };
+}
+
+function hydrateCustomExamsIntoMap(
+  examPacksById: Record<string, ExamPack>,
+  customExams: ExamPack[],
+): Record<string, ExamPack> {
+  if (customExams.length === 0) {
+    return examPacksById;
+  }
+  let next = examPacksById;
+  for (const exam of customExams) {
+    if (next[exam.id] !== exam) {
+      if (next === examPacksById) {
+        next = { ...examPacksById };
+      }
+      next[exam.id] = exam;
+    }
+  }
+  return next;
 }
 
 async function loadDomainSnapshot(adapters: PlatformAdapters) {
@@ -432,6 +651,8 @@ async function loadPacksForAxis(params: {
   scenariosByKey: Record<string, ScenarioPack[]>;
   examPacksById: Record<string, ExamPack>;
   customScenarios: CustomScenarioRecord[];
+  customExams?: ExamPack[];
+  catalogsByLanguage?: Record<LanguageCode, CatalogSituation[]>;
   language: LanguageCode;
   track: TrackId;
   requestedScenarioId?: string | null;
@@ -449,6 +670,8 @@ async function loadPacksForAxis(params: {
     scenariosByKey,
     examPacksById,
     customScenarios,
+    customExams = [],
+    catalogsByLanguage = {},
     language,
     track,
     requestedScenarioId,
@@ -456,23 +679,37 @@ async function loadPacksForAxis(params: {
     requestedExamId,
   } = params;
 
+  const hydratedExamPacks = hydrateCustomExamsIntoMap(examPacksById, customExams);
+
   if (track === 'exam') {
+    const customExamsForLang = customExams.filter((e) => e.language === language);
+    const requestedCustomExam = customExamsForLang.find((e) => e.id === requestedExamId);
+    if (requestedCustomExam) {
+      return {
+        scenariosByKey,
+        examPacksById: hydratedExamPacks,
+        selectedScenarioId: requestedScenarioId ?? null,
+        selectedExamId: requestedCustomExam.id,
+      };
+    }
+
     const matchingExams = manifest.exams.filter((e) => e.language === language);
     const examEntry = matchingExams.find((e) => e.id === requestedExamId) ?? matchingExams[0];
 
     if (!examEntry) {
+      const fallbackCustom = customExamsForLang[0];
       return {
         scenariosByKey,
-        examPacksById,
+        examPacksById: hydratedExamPacks,
         selectedScenarioId: requestedScenarioId ?? null,
-        selectedExamId: requestedExamId,
+        selectedExamId: fallbackCustom?.id ?? requestedExamId,
       };
     }
 
-    let nextExamPacks = examPacksById;
-    if (!examPacksById[examEntry.id]) {
+    let nextExamPacks = hydratedExamPacks;
+    if (!nextExamPacks[examEntry.id]) {
       const loadedExam = await packLoader.loadExamPack(examEntry.path);
-      nextExamPacks = { ...examPacksById, [examEntry.id]: loadedExam };
+      nextExamPacks = { ...nextExamPacks, [examEntry.id]: loadedExam };
     }
 
     return {
@@ -484,9 +721,7 @@ async function loadPacksForAxis(params: {
   }
 
   if (track === 'byo') {
-    const byoPacks = customScenarios
-      .filter((c) => !c.deletedAt && c.pack.language === language)
-      .map((c) => c.pack);
+    const byoPacks = selectByoScenarios(customScenarios, language).map((c) => c.pack);
     const matchingRequested =
       requestedScenarioId && byoPacks.some((s) => s.id === requestedScenarioId)
         ? requestedScenarioId
@@ -494,7 +729,7 @@ async function loadPacksForAxis(params: {
 
     return {
       scenariosByKey,
-      examPacksById,
+      examPacksById: hydratedExamPacks,
       selectedScenarioId: explicitNullScenario ? null : matchingRequested,
       selectedExamId: requestedExamId,
     };
@@ -515,10 +750,21 @@ async function loadPacksForAxis(params: {
     nextScenariosByKey = { ...scenariosByKey, [key]: trackScenarios };
   }
 
+  const matchesCatalogOrAi = Boolean(
+    requestedScenarioId &&
+    (selectAiCatalogScenarios(customScenarios, language).some(
+      (c) => c.pack.id === requestedScenarioId,
+    ) ||
+      (catalogsByLanguage[language] ?? []).some((sit) => sit.id === requestedScenarioId)),
+  );
+
   let nextScenarioId: string | null;
   if (explicitNullScenario) {
     nextScenarioId = null;
-  } else if (requestedScenarioId && trackScenarios.some((s) => s.id === requestedScenarioId)) {
+  } else if (
+    requestedScenarioId &&
+    (trackScenarios.some((s) => s.id === requestedScenarioId) || matchesCatalogOrAi)
+  ) {
     nextScenarioId = requestedScenarioId;
   } else {
     nextScenarioId = trackScenarios[0]?.id ?? null;
@@ -526,7 +772,7 @@ async function loadPacksForAxis(params: {
 
   return {
     scenariosByKey: nextScenariosByKey,
-    examPacksById,
+    examPacksById: hydratedExamPacks,
     selectedScenarioId: nextScenarioId,
     selectedExamId: requestedExamId,
   };
@@ -555,6 +801,9 @@ function buildInitialDataState() {
     manifest: null as PackManifest | null,
     scenariosByKey: {} as Record<string, ScenarioPack[]>,
     examPacksById: {} as Record<string, ExamPack>,
+    catalogsByLanguage: {} as Record<LanguageCode, CatalogSituation[]>,
+    selectedSituationTwistIndex: null as number | null,
+    catalogWarmupById: {} as Record<string, SituationWarmupData>,
     selectedScenarioId: null as string | null,
     selectedExamId: DEFAULT_EXAM_ID,
     examPartFilter: 'all',
@@ -619,6 +868,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       manifest,
       scenariosByKey: get().scenariosByKey,
       examPacksById: get().examPacksById,
+      catalogsByLanguage: get().catalogsByLanguage,
       selectedScenarioId: get().selectedScenarioId,
       selectedExamId: get().selectedExamId,
       selectedMode: get().selectedMode,
@@ -744,6 +994,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         patch.band ?? latestForClamp.settings.preferredBand,
         manifest,
         patch.examId ?? latestForClamp.selectedExamId,
+        latestForClamp.settings.customExams ?? [],
       );
 
       const nextMode = resolvePracticeMode(
@@ -759,6 +1010,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         scenariosByKey: latestBeforeLoad.scenariosByKey,
         examPacksById: latestBeforeLoad.examPacksById,
         customScenarios: latestBeforeLoad.customScenarios,
+        customExams: latestBeforeLoad.settings.customExams ?? [],
+        catalogsByLanguage: latestBeforeLoad.catalogsByLanguage,
         language: clamped.language,
         track: clamped.track,
         requestedScenarioId:
@@ -800,6 +1053,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         scenariosByKey: loaded.scenariosByKey,
         examPacksById: loaded.examPacksById,
         selectedScenarioId: loaded.selectedScenarioId,
+        selectedSituationTwistIndex:
+          loaded.selectedScenarioId !== latest.selectedScenarioId
+            ? null
+            : latest.selectedSituationTwistIndex,
         selectedExamId: loaded.selectedExamId,
         examPartFilter: nextExamPartFilter,
         lastAppError: null,
@@ -812,6 +1069,306 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       set({ lastAppError: appErr });
       throw appErr;
     }
+  },
+
+  async loadCatalogForLanguage(lang) {
+    const cached = get().catalogsByLanguage[lang];
+    if (cached) {
+      return cached;
+    }
+    try {
+      const state = get();
+      const manifest = state.manifest ?? (await state.packLoader.loadManifest());
+      if (!get().manifest) {
+        set({ manifest });
+      }
+      const catalogEntry = manifest.catalogs?.find((c) => c.language === lang);
+      if (!catalogEntry || !state.packLoader.loadCatalogPack) {
+        return [];
+      }
+      const items = await state.packLoader.loadCatalogPack(catalogEntry.path);
+      set((prev) => ({
+        catalogsByLanguage: {
+          ...prev.catalogsByLanguage,
+          [lang]: items,
+        },
+        lastAppError: null,
+      }));
+      return items;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-701');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async selectCatalogSituation(situationId, twistIndex = null) {
+    const state = get();
+    const prefLang = state.settings.preferredLanguage;
+    let found =
+      (state.catalogsByLanguage[prefLang] ?? []).find((sit) => sit.id === situationId) ?? null;
+    if (!found) {
+      for (const items of Object.values(state.catalogsByLanguage)) {
+        const match = items.find((sit) => sit.id === situationId);
+        if (match) {
+          found = match;
+          break;
+        }
+      }
+    }
+    if (!found) {
+      found =
+        selectAiCatalogSituations(state.customScenarios).find((sit) => sit.id === situationId) ??
+        null;
+    }
+    if (!found) {
+      const err = createAppError('LL-CNT-702', { safeContext: { situationId } });
+      set({ lastAppError: err });
+      throw err;
+    }
+
+    const derivedTrack = deriveTrackFromCatalog(found.level, found.domain);
+    const targetBand = mapCefrToTargetBand(found.language, found.level);
+    await get().selectSetupAxis({
+      language: found.language,
+      track: derivedTrack,
+      band: targetBand,
+      scenarioId: found.id,
+    });
+    set({ selectedSituationTwistIndex: twistIndex ?? null });
+  },
+
+  async hydrateCatalogWarmup(situation) {
+    const state = get();
+    const memCached = state.catalogWarmupById[situation.id];
+    if (memCached) {
+      return { ...memCached, fromCache: true, fallbackUsed: false };
+    }
+    const localCached = readWarmupFromLocalStorage(situation.id);
+    if (localCached) {
+      set((prev) => ({
+        catalogWarmupById: {
+          ...prev.catalogWarmupById,
+          [situation.id]: localCached,
+        },
+      }));
+      return { ...localCached, fromCache: true, fallbackUsed: false };
+    }
+
+    const activeKeyData = state.adapters
+      ? await state.adapters.keyStorage.getActiveKey().catch(() => null)
+      : null;
+
+    try {
+      const { hydrateSituationWarmup } = await import('../core/gemini/CatalogAiGenerator');
+      const result = await hydrateSituationWarmup({
+        situation,
+        apiKey: activeKeyData?.rawApiKey,
+        modelId: state.settings.evaluatorModelId,
+        discoveredEvalModels: activeKeyData?.profile.discoveredEvalModels,
+        restClient: state.restClient,
+      });
+
+      if (!result.fallbackUsed) {
+        const warmupData: SituationWarmupData = {
+          warmupPhrases: result.warmupPhrases,
+          templates: result.templates,
+          staticHints: result.staticHints,
+        };
+        writeWarmupToLocalStorage(situation.id, warmupData);
+        set((prev) => ({
+          catalogWarmupById: {
+            ...prev.catalogWarmupById,
+            [situation.id]: warmupData,
+          },
+          lastAppError: null,
+        }));
+      }
+      return result;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-707');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async saveAiCatalogSituations(situations) {
+    const adapters = requireAdapters(get());
+    const now = Date.now();
+    const records: CustomScenarioRecord[] = situations.map((sit) => ({
+      id: sit.id,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      pack: compileCatalogSituationToScenario(sit),
+    }));
+
+    try {
+      for (const record of records) {
+        await adapters.localDb.saveCustomScenario(record);
+      }
+      const reloaded = await adapters.localDb.listCustomScenarios();
+      set({
+        customScenarios: reloaded.filter((c) => c.deletedAt == null),
+        lastAppError: null,
+      });
+      return records;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-DB-603');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async generateAiCatalogBatch(opts) {
+    const adapters = requireAdapters(get());
+    const state = get();
+    const language = opts.language ?? state.settings.preferredLanguage;
+    const activeKeyData = await adapters.keyStorage.getActiveKey().catch(() => null);
+    if (!activeKeyData?.rawApiKey?.trim()) {
+      const err = createAppError('LL-AUTH-101');
+      set({ lastAppError: err });
+      throw err;
+    }
+
+    const existingFromCatalog = (state.catalogsByLanguage[language] ?? []).filter(
+      (s) => s.level === opts.level,
+    );
+    const existingFromAi = selectAiCatalogSituations(state.customScenarios, language, opts.level);
+    const existingSituations = [...existingFromCatalog, ...existingFromAi];
+
+    try {
+      const { expandCatalogSituations } = await import('../core/gemini/CatalogAiGenerator');
+      const result = await expandCatalogSituations({
+        language,
+        level: opts.level,
+        domain: opts.domain,
+        topicHint: opts.topicHint,
+        count: opts.count,
+        existingSituations,
+        apiKey: activeKeyData.rawApiKey,
+        modelId: state.settings.evaluatorModelId,
+        discoveredEvalModels: activeKeyData.profile.discoveredEvalModels,
+        restClient: state.restClient,
+      });
+      await get().saveAiCatalogSituations(result.situations);
+      return result.situations;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-707');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async saveCustomExamPack(exam) {
+    const validated = parseWithSchema(BoundedCustomExamPackSchema, exam, 'LL-CNT-707');
+    const existing = get().settings.customExams ?? [];
+    const deduped = existing.filter((e) => e.id !== validated.id);
+    const nextExams = [...deduped, validated].slice(-MAX_CUSTOM_EXAMS);
+
+    await get().updateSettings({ customExams: nextExams });
+    set((s) => {
+      const nextById = { ...s.examPacksById, [validated.id]: validated };
+      const manifestIds = new Set((s.manifest?.exams ?? []).map((e) => e.id));
+      const activeCustomIds = new Set(nextExams.map((e) => e.id));
+      for (const prev of existing) {
+        if (!activeCustomIds.has(prev.id) && !manifestIds.has(prev.id)) {
+          delete nextById[prev.id];
+        }
+      }
+      return { examPacksById: nextById, lastAppError: null };
+    });
+    return nextExams;
+  },
+
+  async deleteCustomExamPack(id) {
+    const existing = get().settings.customExams ?? [];
+    if (!existing.some((e) => e.id === id)) {
+      return;
+    }
+    const nextExams = existing.filter((e) => e.id !== id);
+    await get().updateSettings({ customExams: nextExams });
+
+    set((s) => {
+      const manifestIds = new Set((s.manifest?.exams ?? []).map((e) => e.id));
+      const nextById = { ...s.examPacksById };
+      if (!manifestIds.has(id)) {
+        delete nextById[id];
+      }
+      let nextSelectedExamId = s.selectedExamId;
+      if (s.selectedExamId === id) {
+        const available = selectAllExamsForLanguage(
+          s.manifest,
+          { customExams: nextExams },
+          s.settings.preferredLanguage,
+        );
+        nextSelectedExamId = available[0]?.id ?? DEFAULT_EXAM_ID;
+      }
+      return {
+        examPacksById: nextById,
+        selectedExamId: nextSelectedExamId,
+        lastAppError: null,
+      };
+    });
+  },
+
+  async generateCustomExam(opts) {
+    const adapters = requireAdapters(get());
+    const state = get();
+    const activeKeyData = await adapters.keyStorage.getActiveKey().catch(() => null);
+    if (!activeKeyData?.rawApiKey?.trim()) {
+      const err = createAppError('LL-AUTH-101');
+      set({ lastAppError: err });
+      throw err;
+    }
+
+    try {
+      const { generateAiExamPack } = await import('../core/gemini/CatalogAiGenerator');
+      const exam = await generateAiExamPack({
+        examType: opts.examType,
+        language: opts.language,
+        topicHint: opts.topicHint,
+        apiKey: activeKeyData.rawApiKey,
+        modelId: state.settings.evaluatorModelId,
+        discoveredEvalModels: activeKeyData.profile.discoveredEvalModels,
+        restClient: state.restClient,
+      });
+      await get().saveCustomExamPack(exam);
+      return exam;
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-CNT-707');
+      set({ lastAppError: appErr });
+      throw appErr;
+    }
+  },
+
+  async markSituationCompleted(id) {
+    const cleanId = id.trim();
+    if (!cleanId) {
+      return;
+    }
+    const prev = get().settings.completedSituationIds ?? [];
+    if (prev.includes(cleanId)) {
+      return;
+    }
+    const next = [...prev, cleanId].slice(-5000);
+    await get().updateSettings({ completedSituationIds: next });
+  },
+
+  async toggleFavoriteSituation(id) {
+    const cleanId = id.trim();
+    if (!cleanId) {
+      return;
+    }
+    const prev = get().settings.favoriteSituationIds ?? [];
+    const next = prev.includes(cleanId)
+      ? prev.filter((item) => item !== cleanId)
+      : [...prev, cleanId].slice(-5000);
+    await get().updateSettings({ favoriteSituationIds: next });
+  },
+
+  async setDailySpeakingGoal(minutes) {
+    await get().updateSettings({ dailySpeakingGoalMinutes: minutes });
   },
 
   async addAndTestApiKey(label, rawKey, customLiveModelId) {
@@ -1178,10 +1735,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     await adapters.localDb.saveCustomScenario(tombstone);
     set((state) => {
       const remaining = state.customScenarios.filter((entry) => entry.id !== id);
+      const isTargetAiCatalog = Boolean(target.pack.catalogMeta);
       const nextSelected =
         state.selectedScenarioId === id
-          ? (remaining.find((c) => c.pack.language === state.settings.preferredLanguage)?.pack.id ??
-            null)
+          ? (remaining.find(
+              (c) =>
+                c.pack.language === state.settings.preferredLanguage &&
+                Boolean(c.pack.catalogMeta) === isTargetAiCatalog,
+            )?.pack.id ?? null)
           : state.selectedScenarioId;
       return {
         customScenarios: remaining,
@@ -1218,14 +1779,15 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       let nextSettings = state.settings;
+      let settingsMutated = false;
+      const now = Date.now();
       if (activeLessonId && hasSpokenTurn && !session.deletedAt) {
-        const currentProgress = state.settings.studyPathProgress ?? {};
+        const currentProgress = nextSettings.studyPathProgress ?? {};
         const prevLangEntry = currentProgress[session.language];
         const prevIds = prevLangEntry?.completedLessonIds ?? [];
         const nextIds = prevIds.includes(activeLessonId) ? prevIds : [...prevIds, activeLessonId];
-        const now = Date.now();
         nextSettings = {
-          ...state.settings,
+          ...nextSettings,
           studyPathProgress: {
             ...currentProgress,
             [session.language]: {
@@ -1235,6 +1797,22 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           },
           updatedAt: now,
         };
+        settingsMutated = true;
+      }
+
+      if (session.situationId && session.activeSpeakingSec >= 30 && !session.deletedAt) {
+        const prevCompleted = nextSettings.completedSituationIds ?? [];
+        if (!prevCompleted.includes(session.situationId)) {
+          nextSettings = {
+            ...nextSettings,
+            completedSituationIds: [...prevCompleted, session.situationId].slice(-5000),
+            updatedAt: now,
+          };
+          settingsMutated = true;
+        }
+      }
+
+      if (settingsMutated) {
         void state.adapters?.localDb.saveSettings(nextSettings).catch(() => undefined);
       }
 
@@ -1319,6 +1897,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         manifest: curState.manifest,
         scenariosByKey: curState.scenariosByKey,
         examPacksById: curState.examPacksById,
+        catalogsByLanguage: curState.catalogsByLanguage,
         selectedScenarioId: curState.selectedScenarioId,
         selectedExamId: curState.selectedExamId,
         selectedMode: curState.selectedMode,
@@ -1348,6 +1927,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
             manifest: curState.manifest,
             scenariosByKey: curState.scenariosByKey,
             examPacksById: curState.examPacksById,
+            catalogsByLanguage: curState.catalogsByLanguage,
             selectedScenarioId: curState.selectedScenarioId,
             selectedExamId: curState.selectedExamId,
             selectedMode: curState.selectedMode,
@@ -1453,6 +2033,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         manifest: curState.manifest,
         scenariosByKey: curState.scenariosByKey,
         examPacksById: curState.examPacksById,
+        catalogsByLanguage: curState.catalogsByLanguage,
         selectedScenarioId: curState.selectedScenarioId,
         selectedExamId: curState.selectedExamId,
         selectedMode: curState.selectedMode,
