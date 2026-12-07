@@ -1353,7 +1353,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Báo cáo tiến độ Daily Standup 1 phút',
     setting: 'Morning sync',
-    userRole: 'Dev',
+    userRole: 'Lập trình viên',
     aiRole: 'Scrum lead',
     goalVi: 'Nêu việc xong, hôm nay, 1 điểm vướng',
     twists: [
@@ -1382,7 +1382,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Nhờ phòng khác duyệt gấp hồ sơ khách',
     setting: 'Accounting',
-    userRole: 'Sales',
+    userRole: 'Nhân viên kinh doanh',
     aiRole: 'Accountant',
     goalVi: 'Nêu lý do gấp và hỏi giờ xử lý',
     twists: [
@@ -1411,7 +1411,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Dẫn thực tập sinh mới tham quan văn phòng',
     setting: 'Office hall',
-    userRole: 'Buddy',
+    userRole: 'Người hướng dẫn',
     aiRole: 'Intern',
     goalVi: 'Chỉ phòng họp, bếp, giờ trưa, cách hỏi',
     twists: [
@@ -1817,7 +1817,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Thương lượng giảm 10% cơm văn phòng tháng',
     setting: 'Vendor shop',
-    userRole: 'Admin',
+    userRole: 'Quản trị viên',
     aiRole: 'Caterer',
     goalVi: 'Đặt 25 suất/ngày xin giảm hoặc trái cây',
     twists: [
@@ -1896,7 +1896,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Hỏi thăm khách sau 1 tuần dùng thử app',
     setting: 'Client call',
-    userRole: 'CS rep',
+    userRole: 'Chăm sóc khách hàng',
     aiRole: 'Client',
     goalVi: 'Hỏi vướng mắc thử và mời gia hạn',
     twists: [
@@ -1983,7 +1983,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Chốt hợp đồng và cọc chụp ảnh sự kiện',
     setting: 'Cafe talk',
-    userRole: 'Event lead',
+    userRole: 'Điều phối sự kiện',
     aiRole: 'Photographer',
     goalVi: 'Chốt cọc 30%, giao 10 ảnh tối đó',
     twists: [
@@ -2037,7 +2037,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Báo lỗi nút thanh toán bị che trên mobile',
     setting: 'Dev desk',
-    userRole: 'QA tester',
+    userRole: 'Kiểm thử viên',
     aiRole: 'Dev',
     goalVi: 'Chỉ lỗi nút khuất và gửi ảnh chụp',
     twists: [
@@ -2066,7 +2066,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Hướng dẫn khách lớn tuổi đăng nhập OTP',
     setting: 'Support call',
-    userRole: 'Agent',
+    userRole: 'Nhân viên hỗ trợ',
     aiRole: 'Elder user',
     goalVi: 'Chỉ chậm nhập số và mã OTP 6 số',
     twists: [
@@ -2124,7 +2124,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Báo Wi-Fi chậm do sao lưu, đưa mạng phụ',
     setting: 'Office floor',
-    userRole: 'IT staff',
+    userRole: 'Nhân viên IT',
     aiRole: 'Coworker',
     goalVi: 'Báo sao lưu xong 20p, dùng mạng 5G',
     twists: [
@@ -2182,7 +2182,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Kiểm tra âm thanh, chia sẻ màn Webinar',
     setting: 'Meeting room',
-    userRole: 'Tech host',
+    userRole: 'Kỹ thuật viên',
     aiRole: 'Speaker',
     goalVi: 'Thử mic, âm thanh video, góc camera',
     twists: [
@@ -2211,7 +2211,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Hỏi quy tắc dùng bảng việc Trello/Notion',
     setting: 'Onboarding',
-    userRole: 'New hire',
+    userRole: 'Nhân viên mới',
     aiRole: 'Coordinator',
     goalVi: 'Hỏi kéo thẻ, gắn duyệt, tắt thông báo',
     twists: [
@@ -2240,7 +2240,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Đề xuất Google Form thay nhập tay dữ liệu',
     setting: 'Afternoon sync',
-    userRole: 'Staff',
+    userRole: 'Nhân viên',
     aiRole: 'Manager',
     goalVi: 'Dùng form tự động giảm 1h nhập/ngày',
     twists: [
@@ -2298,7 +2298,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'So sánh đón năm mới Việt Nam và nước bạn',
     setting: 'Cultural dinner',
-    userRole: 'Host',
+    userRole: 'Chủ trì',
     aiRole: 'Guest',
     goalVi: 'Kể dọn nhà, hoa Tết và phong bao lì xì',
     twists: [
@@ -2327,7 +2327,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'So sánh đọc tin video ngắn và báo đầy đủ',
     setting: 'Morning cafe',
-    userRole: 'Reader',
+    userRole: 'Độc giả',
     aiRole: 'Friend',
     goalVi: 'Nêu tiện xem nhanh và cần đọc bài đủ',
     twists: [
@@ -2356,7 +2356,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Hỏi giờ vắng và audio triển lãm số',
     setting: 'Venue desk',
-    userRole: 'Visitor',
+    userRole: 'Khách tham quan',
     aiRole: 'Staff',
     goalVi: 'Hỏi khung giờ vắng, thời gian, QR audio',
     twists: [
@@ -2385,7 +2385,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Chia sẻ cuốn sách dễ áp dụng hàng ngày',
     setting: 'Book club',
-    userRole: 'Member',
+    userRole: 'Thành viên',
     aiRole: 'Host',
     goalVi: 'Nêu tên sách, bài học hay và cách làm',
     twists: [
@@ -2414,7 +2414,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Giới thiệu văn hóa cà phê phin vỉa hè',
     setting: 'Street cafe',
-    userRole: 'Local',
+    userRole: 'Người bản xứ',
     aiRole: 'Visitor',
     goalVi: 'Kể cách pha phin chậm, cà phê sữa đá',
     twists: [
@@ -2443,7 +2443,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Nghe nhạc không lời hay yên tĩnh khi học',
     setting: 'Study cafe',
-    userRole: 'Student',
+    userRole: 'Sinh viên',
     aiRole: 'Friend',
     goalVi: 'So sánh nhạc nền nhẹ và yên tĩnh hẳn',
     twists: [
@@ -2472,7 +2472,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Hỏi phép lịch sự khi ăn tối nhà bạn mới',
     setting: 'Transit walk',
-    userRole: 'Guest',
+    userRole: 'Khách mời',
     aiRole: 'Friend',
     goalVi: 'Hỏi cởi giày, mang quà gì, giờ chuẩn',
     twists: [
@@ -2501,7 +2501,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Bàn ranh giới chỉnh ảnh đẹp và ảnh giả AI',
     setting: 'Photo club',
-    userRole: 'Member',
+    userRole: 'Thành viên',
     aiRole: 'Peer',
     goalVi: 'Phân biệt xóa vật thừa và tạo ảnh giả',
     twists: [
@@ -2530,7 +2530,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Thảo luận lợi, hại tuần làm việc 4 ngày',
     setting: 'Office break',
-    userRole: 'Advocate',
+    userRole: 'Người ủng hộ',
     aiRole: 'Colleague',
     goalVi: 'Nêu phục hồi sức và chia ca dịch vụ',
     twists: [
@@ -2559,7 +2559,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Thuyết phục hàng xóm phân loại rác nhựa',
     setting: 'Hall meeting',
-    userRole: 'Resident',
+    userRole: 'Cư dân',
     aiRole: 'Neighbor',
     goalVi: 'Nêu giảm mùi và phân loại đơn giản',
     twists: [
@@ -2588,7 +2588,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'So sánh ở một mình với ở ghép chia tiền',
     setting: 'Dinner chat',
-    userRole: 'Roommate',
+    userRole: 'Bạn cùng phòng',
     aiRole: 'Solo friend',
     goalVi: 'Cân nhắc tiết kiệm 40% và riêng tư',
     twists: [
@@ -2617,7 +2617,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Đặt giới hạn dùng mạng xã hội 45p/ngày',
     setting: 'Cafe chat',
-    userRole: 'User',
+    userRole: 'Người dùng',
     aiRole: 'Friend',
     goalVi: 'Nêu lợi ích ngủ sâu, giữ việc ban ngày',
     twists: [
@@ -2646,7 +2646,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Ủng hộ phố đi bộ cấm xe dịp cuối tuần',
     setting: 'Street walk',
-    userRole: 'Walker',
+    userRole: 'Người đi bộ',
     aiRole: 'Driver',
     goalVi: 'Nêu an toàn đi bộ và bãi xe rìa khu',
     twists: [
@@ -2675,7 +2675,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Cân bằng học kỹ năng mới tối sau giờ làm',
     setting: 'Coffee chat',
-    userRole: 'Learner',
+    userRole: 'Người học',
     aiRole: 'Colleague',
     goalVi: 'Cách học 3h/tuần đều không kiệt sức',
     twists: [
@@ -2704,7 +2704,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Lập quỹ dự phòng trước khi đầu tư nhỏ',
     setting: 'Lunch talk',
-    userRole: 'Planner',
+    userRole: 'Người lập kế hoạch',
     aiRole: 'Peer',
     goalVi: 'Giải thích quỹ khẩn cấp 3–6 tháng trước',
     twists: [
@@ -2733,7 +2733,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Vai trò công viên xanh giữa đô thị đông',
     setting: 'Park walk',
-    userRole: 'Resident',
+    userRole: 'Cư dân',
     aiRole: 'Visitor',
     goalVi: 'Nêu giảm nhiệt hè và chỗ sinh hoạt chung',
     twists: [
@@ -2762,7 +2762,7 @@ export const LEVEL_A2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Góp ý thẳng thắn hay gián tiếp đa văn hóa',
     setting: 'Workshop',
-    userRole: 'Trainee',
+    userRole: 'Học viên',
     aiRole: 'Colleague',
     goalVi: 'So sánh giữ thể diện và nói thẳng việc',
     twists: [

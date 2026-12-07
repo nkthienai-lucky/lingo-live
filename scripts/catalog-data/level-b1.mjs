@@ -1047,7 +1047,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'social_friends',
     titleVi: 'Kể kinh nghiệm vượt qua sốc văn hóa',
     setting: 'Campus cafe',
-    userRole: 'Mentor',
+    userRole: 'Người cố vấn',
     aiRole: 'Newcomer',
     goalVi: 'Nêu 2 khó khăn đầu, mẹo kết bạn nhanh',
     twists: [
@@ -1399,7 +1399,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Điều phối họp tuần khi thảo luận lạc đề',
     setting: 'Meeting room',
-    userRole: 'Host',
+    userRole: 'Chủ trì',
     aiRole: 'Team',
     goalVi: 'Ghi nhận ý phụ và kéo về chốt ngân sách',
     twists: [
@@ -1457,7 +1457,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Báo dự án trễ 5 ngày và đưa 2 phương án',
     setting: 'Status sync',
-    userRole: 'PM',
+    userRole: 'Quản lý dự án',
     aiRole: 'Director',
     goalVi: 'Cắt tính năng phụ kịp ra mắt ngày 15',
     twists: [
@@ -1515,7 +1515,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Xin ngân sách 50$/tháng mua tool tự động',
     setting: 'Manager desk',
-    userRole: 'Analyst',
+    userRole: 'Chuyên viên phân tích',
     aiRole: 'Manager',
     goalVi: 'Chứng minh tiết kiệm 12h tay mỗi tuần',
     twists: [
@@ -1573,7 +1573,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Báo khẩn sự cố gửi nhầm bảng giá VIP',
     setting: 'Urgent call',
-    userRole: 'AM',
+    userRole: 'Quản lý tài khoản',
     aiRole: 'VP Sales',
     goalVi: 'Nêu lỗi, cách sửa và biện pháp chặn',
     twists: [
@@ -1631,7 +1631,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Cải tiến hướng dẫn khách bằng video ngắn',
     setting: 'Team sync',
-    userRole: 'Onboarding',
+    userRole: 'Chuyên viên hướng dẫn',
     aiRole: 'Lead',
     goalVi: '3 clip 2p giảm nửa thời gian họp đầu',
     twists: [
@@ -1921,7 +1921,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Thương lượng giá theo báo giá đối thủ',
     setting: 'Sales room',
-    userRole: 'Buyer',
+    userRole: 'Người mua hàng',
     aiRole: 'Vendor',
     goalVi: 'Ưu tiên dịch vụ họ, xin tặng bảo hành',
     twists: [
@@ -1950,7 +1950,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Chốt khách B2B từ dùng thử sang trả phí',
     setting: 'Sales call',
-    userRole: 'AE',
+    userRole: 'Chuyên viên kinh doanh',
     aiRole: 'Client VP',
     goalVi: 'Chứng minh giảm 30% giờ, tặng đào tạo',
     twists: [
@@ -1979,7 +1979,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Xử lý yêu cầu tính năng ngoài hợp đồng',
     setting: 'Client sync',
-    userRole: 'PM',
+    userRole: 'Quản lý dự án',
     aiRole: 'Client',
     goalVi: 'Tách ngoài phạm vi, báo giá pha 2',
     twists: [
@@ -2008,7 +2008,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Gia hạn thuê văn phòng thêm 2 năm',
     setting: 'Landlord call',
-    userRole: 'Tenant',
+    userRole: 'Người thuê',
     aiRole: 'Landlord',
     goalVi: 'Giữ giá năm 1, giới hạn tăng năm 2',
     twists: [
@@ -2037,7 +2037,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Đổi hạn thanh toán từ 15 sang 30 ngày',
     setting: 'Partner call',
-    userRole: 'Finance',
+    userRole: 'Nhân viên tài chính',
     aiRole: 'Supplier',
     goalVi: 'Chu kỳ duyệt chi và cam kết cọc đơn 1',
     twists: [
@@ -2066,7 +2066,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Từ chối tài trợ sự kiện nhưng giữ thiện chí',
     setting: 'Partner sync',
-    userRole: 'Brand',
+    userRole: 'Đại diện thương hiệu',
     aiRole: 'Organizer',
     goalVi: 'Giải thích khóa ngân sách, hỗ trợ chéo',
     twists: [
@@ -2095,7 +2095,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Đàm phán hoa hồng bậc thang nhà phân phối',
     setting: 'Partner desk',
-    userRole: 'BD',
+    userRole: 'Phát triển kinh doanh',
     aiRole: 'Partner',
     goalVi: 'Đề xuất 15–20% sản lượng và ads đầu',
     twists: [
@@ -2124,7 +2124,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Xử lý phàn nàn đối tác phản hồi chậm',
     setting: 'Client call',
-    userRole: 'CS lead',
+    userRole: 'Trưởng nhóm CSKH',
     aiRole: 'Partner',
     goalVi: 'Nhận lỗi, thêm dự phòng, SLA 4 giờ',
     twists: [
@@ -2153,7 +2153,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Chia đợt thanh toán theo mốc nghiệm thu',
     setting: 'Contract sync',
-    userRole: 'PM',
+    userRole: 'Quản lý dự án',
     aiRole: 'Client',
     goalVi: 'Đề xuất 30%-40%-30% cho dự án 3 tháng',
     twists: [
@@ -2182,7 +2182,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Báo sự cố hệ thống cho sếp không kỹ thuật',
     setting: 'Exec call',
-    userRole: 'Eng lead',
+    userRole: 'Trưởng nhóm kỹ thuật',
     aiRole: 'Exec',
     goalVi: 'Nêu ảnh hưởng, dữ liệu an toàn, giờ xong',
     twists: [
@@ -2211,7 +2211,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Xin 2 ngày dọn nợ kỹ thuật trước tính năng',
     setting: 'Sprint plan',
-    userRole: 'Tech lead',
+    userRole: 'Trưởng nhóm kỹ thuật',
     aiRole: 'PM',
     goalVi: 'Chứng minh sửa code cũ tránh lỗi khẩn',
     twists: [
@@ -2240,7 +2240,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Góp ý code review cho đồng nghiệp mới',
     setting: 'Desk pairing',
-    userRole: 'Senior',
+    userRole: 'Nhân viên kỳ cựu',
     aiRole: 'Junior',
     goalVi: 'Khen logic sạch, chỉ lỗi biên mạng chậm',
     twists: [
@@ -2269,7 +2269,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Thuyết phục khách giữ xác thực 2 lớp 2FA',
     setting: 'Security call',
-    userRole: 'AM',
+    userRole: 'Quản lý tài khoản',
     aiRole: 'Client IT',
     goalVi: 'Chứng minh chặn 99% hack, nhớ máy 30d',
     twists: [
@@ -2298,7 +2298,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Tổng kết Retrospective sau ra mắt',
     setting: 'Retro room',
-    userRole: 'Scrum',
+    userRole: 'Điều phối viên',
     aiRole: 'Team',
     goalVi: 'Nêu 1 điều tốt, 1 điểm nghẽn, 1 hành động',
     twists: [
@@ -2327,7 +2327,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Cân bằng ảnh đẹp và tốc độ tải trang',
     setting: 'Design sync',
-    userRole: 'Eng',
+    userRole: 'Kỹ sư phần mềm',
     aiRole: 'Designer',
     goalVi: 'Đổi PNG sang WebP, tải lười giữ độ nét',
     twists: [
@@ -2356,7 +2356,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Giải thích giới hạn mẫu số liệu cho Sales',
     setting: 'Weekly sync',
-    userRole: 'Analyst',
+    userRole: 'Chuyên viên phân tích',
     aiRole: 'Sales lead',
     goalVi: 'Nêu chưa đủ dữ liệu kết luận quảng cáo',
     twists: [
@@ -2385,7 +2385,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Chuyển dữ liệu nâng cấp không gián đoạn',
     setting: 'Tech call',
-    userRole: 'Lead',
+    userRole: 'Trưởng nhóm',
     aiRole: 'Client IT',
     goalVi: '3 bước chuyển 1h sáng Chủ Nhật an toàn',
     twists: [
@@ -2414,7 +2414,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'So sánh tự code nội bộ và mua SaaS sẵn',
     setting: 'Arch sync',
-    userRole: 'Eng',
+    userRole: 'Kỹ sư phần mềm',
     aiRole: 'Founder',
     goalVi: 'SaaS có API mở hợp đội 4 kỹ sư',
     twists: [
@@ -2443,7 +2443,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Phân tích thông điệp và cảnh quay bộ phim',
     setting: 'Cafe chat',
-    userRole: 'Critic',
+    userRole: 'Nhà phê bình',
     aiRole: 'Friend',
     goalVi: 'Chủ đề gia đình và ánh sáng chuyển cảm',
     twists: [
@@ -2472,7 +2472,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Bảo tồn ẩm thực truyền thống thời đồ nhanh',
     setting: 'Food panel',
-    userRole: 'Chef',
+    userRole: 'Đầu bếp',
     aiRole: 'Reviewer',
     goalVi: 'Khó giữ nghề nấu chậm, cách giới trẻ bán',
     twists: [
@@ -2501,7 +2501,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'So sánh du lịch chậm và check-in dày đặc',
     setting: 'Travel chat',
-    userRole: 'Traveler',
+    userRole: 'Du khách',
     aiRole: 'Friend',
     goalVi: 'Ở lâu 1 thị trấn thú vị hơn chạy điểm',
     twists: [
@@ -2530,7 +2530,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Tác động thuật toán gợi ý đến góc nhìn',
     setting: 'Media chat',
-    userRole: 'Reader',
+    userRole: 'Độc giả',
     aiRole: 'Peer',
     goalVi: 'Buồng vang thông tin và mở rộng nguồn',
     twists: [
@@ -2559,7 +2559,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Giới thiệu văn học Việt cho bạn quốc tế',
     setting: 'Book cafe',
-    userRole: 'Reader',
+    userRole: 'Độc giả',
     aiRole: 'Visitor',
     goalVi: 'Tóm tắt chủ đề nhân văn, gợi ý bản dịch',
     twists: [
@@ -2588,7 +2588,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Giữ khu phố cổ giữa làn sóng xây cao ốc',
     setting: 'City talk',
-    userRole: 'Architect',
+    userRole: 'Kiến trúc sư',
     aiRole: 'Developer',
     goalVi: 'Cải tạo nhà cũ thành không gian sáng tạo',
     twists: [
@@ -2617,7 +2617,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'So sánh nghe nhạc sống Live và trực tuyến',
     setting: 'Music chat',
-    userRole: 'Listener',
+    userRole: 'Người nghe nhạc',
     aiRole: 'Friend',
     goalVi: 'Năng lượng sân khấu nhỏ tai nghe thiếu',
     twists: [
@@ -2646,7 +2646,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Học ngoại ngữ qua phim kết hợp ngữ pháp',
     setting: 'Study talk',
-    userRole: 'Learner',
+    userRole: 'Người học',
     aiRole: 'Tutor',
     goalVi: 'Xem 1 cảnh 2 lần và nhại giọng theo',
     twists: [
@@ -2675,7 +2675,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Cân bằng du lịch và bảo tồn thiên nhiên',
     setting: 'Eco forum',
-    userRole: 'Guide',
+    userRole: 'Hướng dẫn viên',
     aiRole: 'Hotelier',
     goalVi: 'Giới hạn khách/ngày và thu phí bảo tồn',
     twists: [
@@ -2704,7 +2704,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Áp lực online ngoài giờ làm thời đại số',
     setting: 'Team chat',
-    userRole: 'Staff',
+    userRole: 'Nhân viên',
     aiRole: 'Manager',
     goalVi: 'Quyền ngắt kết nối tối, hẹn giờ sáng',
     twists: [
@@ -2733,7 +2733,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Khác biệt quan điểm nghề giữa hai thế hệ',
     setting: 'Dinner chat',
-    userRole: 'Young pro',
+    userRole: 'Nhân viên trẻ',
     aiRole: 'Elder',
     goalVi: 'Đổi việc 2–3 năm cập nhật kỹ năng nhanh',
     twists: [
@@ -2762,7 +2762,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Có nên miễn phí hoàn toàn xe buýt, tàu',
     setting: 'City forum',
-    userRole: 'Planner',
+    userRole: 'Người lập kế hoạch',
     aiRole: 'Tax rep',
     goalVi: 'Giảm kẹt xe, bù phí từ xe ô tô vào phố',
     twists: [
@@ -2791,7 +2791,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Tiêu dùng bền vững trước thời trang nhanh',
     setting: 'Cafe talk',
-    userRole: 'Advocate',
+    userRole: 'Người ủng hộ',
     aiRole: 'Shopper',
     goalVi: 'Đồ bền lâu so với rác dệt may giá rẻ',
     twists: [
@@ -2820,7 +2820,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Dạy quản lý tài chính cho học sinh cấp 3',
     setting: 'School panel',
-    userRole: 'Advisor',
+    userRole: 'Cố vấn',
     aiRole: 'Principal',
     goalVi: '4 buổi ngoại khóa tránh bẫy nợ thẻ',
     twists: [
@@ -2849,7 +2849,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Cân bằng an ninh và riêng tư camera phố',
     setting: 'Hall meeting',
-    userRole: 'Resident',
+    userRole: 'Cư dân',
     aiRole: 'Neighbor',
     goalVi: 'Lắp cổng chính, xóa dữ liệu sau 30 ngày',
     twists: [
@@ -2878,7 +2878,7 @@ export const LEVEL_B1_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Cơ hội và thách thức làm từ xa toàn cầu',
     setting: 'Coffee chat',
-    userRole: 'Remote pro',
+    userRole: 'Nhân viên từ xa',
     aiRole: 'Friend',
     goalVi: 'Thu nhập tốt và cách chống cô đơn tối',
     twists: [
@@ -2891,7 +2891,7 @@ export const LEVEL_B1_ITEMS = [
       'Hard parts are late calls, isolation.',
       'Coworking twice weekly keeps me connected.',
     ],
-    zh: ['远程接国际流程留在家乡。', '难在跨时区晚会缺交流。', '每周两次共享办公保连接。'],
+    zh: ['远程接国际项目留在家乡。', '难在跨时区晚会缺交流。', '每周两次共享办公保连接。'],
     ja: [
       '海外リモートは地元で経験積めます。',
       '時差会議と孤独感が大変です。',

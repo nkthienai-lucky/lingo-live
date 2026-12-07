@@ -574,7 +574,7 @@ export function validatePackCollection(
 
   const seenExamIds = new Set<string>();
   const seenExamFiles = new Set<string>();
-  const coveredExamTypes = new Set<string>();
+  const examTypeCounts = new Map<string, number>();
   const examPacks = new Map<string, ExamPack>();
   const referencedImages = new Set<string>();
   const referencedAudio = new Set<string>();
@@ -602,7 +602,7 @@ export function validatePackCollection(
     ) {
       throw new Error(`Exam ${exam.id} metadata mismatches manifest entry ${entry.id}`);
     }
-    coveredExamTypes.add(exam.examType);
+    examTypeCounts.set(exam.examType, (examTypeCounts.get(exam.examType) ?? 0) + 1);
     if (exam.language === 'ja') {
       validateJaExamStrings(exam);
     }
@@ -645,8 +645,9 @@ export function validatePackCollection(
   }
 
   for (const examType of REQUIRED_EXAM_TYPES) {
-    if (!coveredExamTypes.has(examType)) {
-      throw new Error(`Manifest missing required examType coverage: ${examType}`);
+    const count = examTypeCounts.get(examType) ?? 0;
+    if (count < 2) {
+      throw new Error(`Manifest requires >= 2 exam packs for examType ${examType}, got ${count}`);
     }
   }
 
@@ -657,152 +658,147 @@ export function validatePackCollection(
   const seenStudyPathFiles = new Set<string>();
   let studyPathLessonCount = 0;
 
-  if (manifest.studyPaths || input.studyPathsByPath) {
-    const entries = manifest.studyPaths ?? [];
-    if (entries.length < EXPECTED_STUDY_PATH_PACK_COUNT) {
+  const studyPathEntries = manifest.studyPaths ?? [];
+  if (studyPathEntries.length < EXPECTED_STUDY_PATH_PACK_COUNT) {
+    throw new Error(
+      `Manifest studyPaths length must be >= ${EXPECTED_STUDY_PATH_PACK_COUNT}, got ${studyPathEntries.length}`,
+    );
+  }
+
+  const seenStudyPathIds = new Set<string>();
+  const coveredStudyLanguages = new Set<string>();
+  const seenLessonIds = new Set<string>();
+
+  for (const entry of studyPathEntries) {
+    if (seenStudyPathIds.has(entry.id)) {
+      throw new Error(`Duplicate studyPath id: ${entry.id}`);
+    }
+    seenStudyPathIds.add(entry.id);
+    if (seenStudyPathFiles.has(entry.path)) {
+      throw new Error(`Duplicate studyPath path: ${entry.path}`);
+    }
+    seenStudyPathFiles.add(entry.path);
+    coveredStudyLanguages.add(entry.language);
+
+    const raw = input.studyPathsByPath?.get(entry.path);
+    if (raw === undefined) {
+      throw new Error(`Missing studyPath JSON file: ${entry.path}`);
+    }
+    const pack = StudyPathPackSchema.parse(raw);
+    if (pack.id !== entry.id || pack.language !== entry.language) {
+      throw new Error(`StudyPath ${pack.id} metadata mismatches manifest entry ${entry.id}`);
+    }
+    if (pack.lessons.length < MIN_STUDY_PATH_LESSONS || pack.lessons.length !== entry.lessonCount) {
       throw new Error(
-        `Manifest studyPaths length must be >= ${EXPECTED_STUDY_PATH_PACK_COUNT}, got ${entries.length}`,
+        `StudyPath ${pack.id} lesson count invalid: expected ${entry.lessonCount} (>= ${MIN_STUDY_PATH_LESSONS}), got ${pack.lessons.length}`,
       );
     }
 
-    const seenStudyPathIds = new Set<string>();
-    const coveredStudyLanguages = new Set<string>();
-    const seenLessonIds = new Set<string>();
+    const sortedOrders = pack.lessons.map((l) => l.order).sort((a, b) => a - b);
+    const seenTargetKeysInPath = new Set<string>();
+    for (let i = 0; i < pack.lessons.length; i += 1) {
+      const lesson = pack.lessons[i]!;
+      if (sortedOrders[i] !== i + 1) {
+        throw new Error(`StudyPath ${pack.id} has non-sequential order at index ${i}`);
+      }
+      if (seenLessonIds.has(lesson.id)) {
+        throw new Error(`Duplicate StudyPath lesson id: ${lesson.id}`);
+      }
+      seenLessonIds.add(lesson.id);
 
-    for (const entry of entries) {
-      if (seenStudyPathIds.has(entry.id)) {
-        throw new Error(`Duplicate studyPath id: ${entry.id}`);
-      }
-      seenStudyPathIds.add(entry.id);
-      if (seenStudyPathFiles.has(entry.path)) {
-        throw new Error(`Duplicate studyPath path: ${entry.path}`);
-      }
-      seenStudyPathFiles.add(entry.path);
-      coveredStudyLanguages.add(entry.language);
-
-      const raw = input.studyPathsByPath?.get(entry.path);
-      if (raw === undefined) {
-        throw new Error(`Missing studyPath JSON file: ${entry.path}`);
-      }
-      const pack = StudyPathPackSchema.parse(raw);
-      if (pack.id !== entry.id || pack.language !== entry.language) {
-        throw new Error(`StudyPath ${pack.id} metadata mismatches manifest entry ${entry.id}`);
-      }
-      if (
-        pack.lessons.length < MIN_STUDY_PATH_LESSONS ||
-        pack.lessons.length !== entry.lessonCount
-      ) {
+      if (lesson.track === 'byo') {
         throw new Error(
-          `StudyPath ${pack.id} lesson count invalid: expected ${entry.lessonCount} (>= ${MIN_STUDY_PATH_LESSONS}), got ${pack.lessons.length}`,
+          `StudyPath ${pack.id} lesson ${lesson.id} cannot use track "byo" (must be beginner/everyday/workplace/exam)`,
         );
       }
 
-      const sortedOrders = pack.lessons.map((l) => l.order).sort((a, b) => a - b);
-      const seenTargetKeysInPath = new Set<string>();
-      for (let i = 0; i < pack.lessons.length; i += 1) {
-        const lesson = pack.lessons[i]!;
-        if (sortedOrders[i] !== i + 1) {
-          throw new Error(`StudyPath ${pack.id} has non-sequential order at index ${i}`);
-        }
-        if (seenLessonIds.has(lesson.id)) {
-          throw new Error(`Duplicate StudyPath lesson id: ${lesson.id}`);
-        }
-        seenLessonIds.add(lesson.id);
-
-        if (lesson.track === 'byo') {
+      if (lesson.scenarioId) {
+        const scenario = scenarioById.get(lesson.scenarioId);
+        if (!scenario) {
           throw new Error(
-            `StudyPath ${pack.id} lesson ${lesson.id} cannot use track "byo" (must be beginner/everyday/workplace/exam)`,
+            `StudyPath ${pack.id} lesson ${lesson.id} references unknown scenarioId "${lesson.scenarioId}"`,
           );
         }
-
-        if (lesson.scenarioId) {
-          const scenario = scenarioById.get(lesson.scenarioId);
-          if (!scenario) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} references unknown scenarioId "${lesson.scenarioId}"`,
-            );
-          }
-          if (scenario.language !== pack.language) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} scenarioId "${lesson.scenarioId}" language mismatch`,
-            );
-          }
-        }
-        if (lesson.situationId) {
-          const situation = catalogById.get(lesson.situationId);
-          if (!situation) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} references unknown situationId "${lesson.situationId}"`,
-            );
-          }
-          if (situation.language !== pack.language) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} situationId "${lesson.situationId}" language mismatch`,
-            );
-          }
-        }
-        if (lesson.examId) {
-          const exam = examPacks.get(lesson.examId);
-          if (!exam) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} references unknown examId "${lesson.examId}"`,
-            );
-          }
-          if (exam.language !== pack.language) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} examId "${lesson.examId}" language mismatch`,
-            );
-          }
-          if (lesson.track !== 'exam') {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} with examId must use track "exam"`,
-            );
-          }
-        } else if (lesson.track === 'exam') {
+        if (scenario.language !== pack.language) {
           throw new Error(
-            `StudyPath ${pack.id} lesson ${lesson.id} with track "exam" must reference examId`,
+            `StudyPath ${pack.id} lesson ${lesson.id} scenarioId "${lesson.scenarioId}" language mismatch`,
           );
         }
-
-        const refCount =
-          (lesson.scenarioId ? 1 : 0) + (lesson.situationId ? 1 : 0) + (lesson.examId ? 1 : 0);
-        if (refCount !== 1) {
+      }
+      if (lesson.situationId) {
+        const situation = catalogById.get(lesson.situationId);
+        if (!situation) {
           throw new Error(
-            `StudyPath ${pack.id} lesson ${lesson.id} must reference exactly one of scenarioId, situationId, or examId`,
+            `StudyPath ${pack.id} lesson ${lesson.id} references unknown situationId "${lesson.situationId}"`,
           );
         }
-        const targetKey = lesson.scenarioId
-          ? `scenario:${lesson.scenarioId}`
-          : lesson.situationId
-            ? `situation:${lesson.situationId}`
-            : `exam:${lesson.examId}`;
-        if (seenTargetKeysInPath.has(targetKey)) {
+        if (situation.language !== pack.language) {
           throw new Error(
-            `StudyPath ${pack.id} lesson ${lesson.id} duplicates target "${targetKey}"`,
+            `StudyPath ${pack.id} lesson ${lesson.id} situationId "${lesson.situationId}" language mismatch`,
           );
         }
-        seenTargetKeysInPath.add(targetKey);
-
-        const profile = BUILTIN_PROFILES_BY_LANG[pack.language];
-        if (profile) {
-          const examType = lesson.examId ? examPacks.get(lesson.examId)?.examType : undefined;
-          const allowedBands = getAllowedBandsForTrack(profile, lesson.track, examType);
-          if (!allowedBands.includes(lesson.targetBand)) {
-            throw new Error(
-              `StudyPath ${pack.id} lesson ${lesson.id} targetBand "${lesson.targetBand}" is not valid for track "${lesson.track}" (allowed: ${allowedBands.join(', ')})`,
-            );
-          }
+      }
+      if (lesson.examId) {
+        const exam = examPacks.get(lesson.examId);
+        if (!exam) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} references unknown examId "${lesson.examId}"`,
+          );
         }
-        studyPathLessonCount += 1;
+        if (exam.language !== pack.language) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} examId "${lesson.examId}" language mismatch`,
+          );
+        }
+        if (lesson.track !== 'exam') {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} with examId must use track "exam"`,
+          );
+        }
+      } else if (lesson.track === 'exam') {
+        throw new Error(
+          `StudyPath ${pack.id} lesson ${lesson.id} with track "exam" must reference examId`,
+        );
       }
 
-      studyPathPacks.set(pack.language, pack);
+      const refCount =
+        (lesson.scenarioId ? 1 : 0) + (lesson.situationId ? 1 : 0) + (lesson.examId ? 1 : 0);
+      if (refCount !== 1) {
+        throw new Error(
+          `StudyPath ${pack.id} lesson ${lesson.id} must reference exactly one of scenarioId, situationId, or examId`,
+        );
+      }
+      const targetKey = lesson.scenarioId
+        ? `scenario:${lesson.scenarioId}`
+        : lesson.situationId
+          ? `situation:${lesson.situationId}`
+          : `exam:${lesson.examId}`;
+      if (seenTargetKeysInPath.has(targetKey)) {
+        throw new Error(
+          `StudyPath ${pack.id} lesson ${lesson.id} duplicates target "${targetKey}"`,
+        );
+      }
+      seenTargetKeysInPath.add(targetKey);
+
+      const profile = BUILTIN_PROFILES_BY_LANG[pack.language];
+      if (profile) {
+        const examType = lesson.examId ? examPacks.get(lesson.examId)?.examType : undefined;
+        const allowedBands = getAllowedBandsForTrack(profile, lesson.track, examType);
+        if (!allowedBands.includes(lesson.targetBand)) {
+          throw new Error(
+            `StudyPath ${pack.id} lesson ${lesson.id} targetBand "${lesson.targetBand}" is not valid for track "${lesson.track}" (allowed: ${allowedBands.join(', ')})`,
+          );
+        }
+      }
+      studyPathLessonCount += 1;
     }
 
-    for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
-      if (!coveredStudyLanguages.has(lang)) {
-        throw new Error(`Manifest missing required studyPath language: ${lang}`);
-      }
+    studyPathPacks.set(pack.language, pack);
+  }
+
+  for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
+    if (!coveredStudyLanguages.has(lang)) {
+      throw new Error(`Manifest missing required studyPath language: ${lang}`);
     }
   }
 

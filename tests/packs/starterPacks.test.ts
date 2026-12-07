@@ -377,6 +377,10 @@ describe('M2-M4 public/packs content & asset budgets', () => {
           expect(globalIds.has(item.id)).toBe(false);
           globalIds.add(item.id);
           expect(item.titleVi).not.toMatch(/^(?:Tình huống|Situation)\s*#\d+/i);
+          expect(item.userRole).toMatch(/[^\u0020-\u007E]/);
+          expect(item.userRole).not.toMatch(
+            /\b(?:lead|rep|founder|manager|director|head|advisor|advocate|host|buddy|staff|dev|tester|buyer|seller|reader|writer|editor|curator|planner)\b/i,
+          );
           titles.add(item.titleVi.trim().toLocaleLowerCase('vi'));
           expect(item.twists).toHaveLength(3);
           expect(new Set(item.twists).size).toBe(3);
@@ -533,5 +537,45 @@ describe('M2-M4 public/packs content & asset budgets', () => {
         ],
       }),
     ).toThrow(/Unindexed catalog pack file/);
+
+    // Rejects examType with < 2 packs even when total exams >= 14
+    const manifestObj = inputs.manifestRaw as {
+      exams: Array<Record<string, unknown>>;
+      studyPaths?: Array<Record<string, unknown>>;
+    };
+    const skewedManifest = {
+      ...manifestObj,
+      exams: manifestObj.exams.map((ex) =>
+        ex.id === 'bjt-02'
+          ? { ...ex, id: 'toeic-speaking-03', examType: 'toeic_speaking', language: 'en' }
+          : ex,
+      ),
+    };
+    const skewedExams = new Map(inputs.examsByPath);
+    const bjt02Raw = skewedExams.get('/packs/exams/bjt-02.json') as Record<string, unknown>;
+    skewedExams.set('/packs/exams/bjt-02.json', {
+      ...bjt02Raw,
+      id: 'toeic-speaking-03',
+      examType: 'toeic_speaking',
+      language: 'en',
+    });
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        manifestRaw: skewedManifest,
+        examsByPath: skewedExams,
+      }),
+    ).toThrow(/requires >= 2 exam packs for examType bjt/);
+
+    // Rejects missing manifest.studyPaths unconditionally
+    const { studyPaths: _omit, ...manifestNoStudy } = manifestObj;
+    void _omit;
+    expect(() =>
+      validatePackCollection({
+        ...inputs,
+        manifestRaw: manifestNoStudy,
+        studyPathsByPath: undefined,
+      }),
+    ).toThrow(/Manifest studyPaths length must be >= 4/);
   });
 });

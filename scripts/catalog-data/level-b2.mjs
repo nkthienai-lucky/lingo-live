@@ -114,7 +114,7 @@ export const LEVEL_B2_ITEMS = [
       '再審査へ上げていただけますか。',
     ],
     ko: [
-      '약관 4B항상 보장 대상 질환입니다.',
+      '약관 4B항에 따라 보장 대상 질환입니다.',
       '가입 전 무증상 소견서도 첨부했어요.',
       '2차 의료 재심사로 올려 주세요.',
     ],
@@ -746,7 +746,7 @@ export const LEVEL_B2_ITEMS = [
     en: [
       'Let us compare surgery and rehab.',
       'Does six-week therapy risk worsening?',
-      'When could I jog each way?',
+      'When could I jog again?',
     ],
     zh: ['手术前想对比保守康复方案。', '六周理疗会加重撕裂吗？', '两种方案各多久能恢复慢跑？'],
     ja: [
@@ -1492,7 +1492,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Bảo vệ ngân sách giữ khách trước cắt giảm',
     setting: 'Finance review',
-    userRole: 'CS lead',
+    userRole: 'Trưởng nhóm CSKH',
     aiRole: 'CFO',
     goalVi: 'Cắt phần mềm thừa 18%, giữ đội chăm sóc',
     twists: [
@@ -1521,7 +1521,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Xin phòng khác chia sẻ số liệu ẩn danh',
     setting: 'Sync meeting',
-    userRole: 'Data lead',
+    userRole: 'Trưởng nhóm dữ liệu',
     aiRole: 'Sales lead',
     goalVi: 'Tự động xuất 4 chỉ số ẩn danh mỗi tuần',
     twists: [
@@ -1583,7 +1583,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Hòa giải hai kỹ sư bất đồng giải pháp',
     setting: 'Design review',
-    userRole: 'Tech lead',
+    userRole: 'Trưởng nhóm kỹ thuật',
     aiRole: 'Engineers',
     goalVi: 'Chấm điểm theo tốc độ, rủi ro, mở rộng',
     twists: [
@@ -1612,7 +1612,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Thông báo thay đổi chính sách phụ cấp',
     setting: 'Team all-hands',
-    userRole: 'Manager',
+    userRole: 'Quản lý',
     aiRole: 'Staff',
     goalVi: 'Giải thích minh bạch, thêm 1 tháng đệm',
     twists: [
@@ -1641,7 +1641,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Khởi động dự án xuyên nhiều múi giờ',
     setting: 'Video call',
-    userRole: 'PM',
+    userRole: 'Quản lý dự án',
     aiRole: 'Partners',
     goalVi: 'Chốt họp thứ Ba, video thứ Năm, người duyệt',
     twists: [
@@ -1670,7 +1670,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Đào tạo nội bộ thay vì tuyển mới hoàn toàn',
     setting: 'Exec review',
-    userRole: 'Lead',
+    userRole: 'Trưởng nhóm',
     aiRole: 'VP Ops',
     goalVi: 'So sánh 7 tháng tuyển và 6 tuần đào tạo',
     twists: [
@@ -1699,7 +1699,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Từ chối nhận thêm khi đạt 100% công suất',
     setting: 'Director sync',
-    userRole: 'Eng lead',
+    userRole: 'Trưởng nhóm kỹ thuật',
     aiRole: 'Director',
     goalVi: 'Đổi thứ tự ưu tiên thay vì làm ẩu',
     twists: [
@@ -1728,7 +1728,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'workplace_meetings',
     titleVi: 'Góp ý slide ban giám đốc cho sếp',
     setting: 'Prep meeting',
-    userRole: 'Analyst',
+    userRole: 'Chuyên viên phân tích',
     aiRole: 'Director',
     goalVi: 'Chỉ chỗ dễ bị hỏi về quý 4, thêm phụ lục',
     twists: [
@@ -1856,7 +1856,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'job_interview',
     titleVi: 'Trình bày kế hoạch 30-60-90 ngày mới',
     setting: 'Final interview',
-    userRole: 'Tân lead',
+    userRole: 'Tân trưởng nhóm',
     aiRole: 'VP Ops',
     goalVi: 'Chia 3 mốc: Nghe - Gỡ nghẽn - Tối ưu KPI',
     twists: [
@@ -2046,7 +2046,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Đàm phán phạt vi phạm SLA hợp đồng B2B',
     setting: 'Legal call',
-    userRole: 'Vendor lead',
+    userRole: 'Đại diện đối tác',
     aiRole: 'Client lawyer',
     goalVi: 'Thay bồi thường vô hạn bằng credit theo bậc',
     twists: [
@@ -2079,7 +2079,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Thuyết phục khách tăng giá 8% gia hạn năm 2',
     setting: 'Renewal call',
-    userRole: 'AM',
+    userRole: 'Quản lý tài khoản',
     aiRole: 'Client VP',
     goalVi: 'Nêu tính năng mới tặng, khóa 4% nếu ký 2y',
     twists: [
@@ -2112,7 +2112,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Đàm phán độc quyền khu vực gắn KPI',
     setting: 'Partner room',
-    userRole: 'BD lead',
+    userRole: 'Trưởng nhóm đối tác',
     aiRole: 'Distributor',
     goalVi: 'Từ chối 3 năm vô điều kiện, gắn KPI quý',
     twists: [
@@ -2145,7 +2145,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Xử lý tàu trễ đứt chuỗi cung ứng khách',
     setting: 'Crisis call',
-    userRole: 'Supply lead',
+    userRole: 'Trưởng nhóm cung ứng',
     aiRole: 'Factory buyer',
     goalVi: 'Chịu phí bay khẩn 20% hàng tối nay',
     twists: [
@@ -2174,7 +2174,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Phân chia sở hữu trí tuệ IP hợp tác',
     setting: 'Contract call',
-    userRole: 'Tech founder',
+    userRole: 'Nhà sáng lập',
     aiRole: 'Partner legal',
     goalVi: 'Tách nền tảng sẵn có và mẫu tùy chỉnh mới',
     twists: [
@@ -2207,7 +2207,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Thuyết phục nhà đầu tư mô hình kiếm tiền',
     setting: 'Pitch room',
-    userRole: 'Founder',
+    userRole: 'Nhà sáng lập',
     aiRole: 'Angel investor',
     goalVi: 'Nêu CAC, biên 78% và hoàn vốn 4 tháng',
     twists: [
@@ -2236,7 +2236,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Chấm dứt hợp tác nhà cung cấp kém',
     setting: 'Review call',
-    userRole: 'Ops manager',
+    userRole: 'Quản lý vận hành',
     aiRole: 'Vendor',
     goalVi: 'Dẫn 3 tháng lỗi KPI, bàn giao 30 ngày',
     twists: [
@@ -2269,7 +2269,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Xin tài trợ địa điểm cho hội thảo',
     setting: 'Partner lunch',
-    userRole: 'Organizer',
+    userRole: 'Người tổ chức',
     aiRole: 'Employer brand',
     goalVi: 'Đổi hội trường lấy tuyển dụng 300 kỹ sư',
     twists: [
@@ -2302,7 +2302,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'business_negotiation',
     titleVi: 'Cân bằng quyền lợi chiến dịch đồng thương hiệu',
     setting: 'Marketing sync',
-    userRole: 'Partner lead',
+    userRole: 'Trưởng nhóm đối tác',
     aiRole: 'Brand manager',
     goalVi: 'Thêm tick opt-in dữ liệu và chia 50-50 phí',
     twists: [
@@ -2335,7 +2335,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Chọn Modular Monolith thay Microservices',
     setting: 'Arch review',
-    userRole: 'Principal eng',
+    userRole: 'Kỹ sư chính',
     aiRole: 'Architect',
     goalVi: 'Monolith chia module gọn cho đội 8 người',
     twists: [
@@ -2364,7 +2364,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Ra mắt Beta giới hạn giữ uy tín báo chí',
     setting: 'Launch room',
-    userRole: 'Eng lead',
+    userRole: 'Trưởng nhóm kỹ thuật',
     aiRole: 'CEO',
     goalVi: 'Mở 50 khách thứ Sáu, vá lỗi mở rộng Tư',
     twists: [
@@ -2397,7 +2397,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Dẫn dắt Post-Mortem không đổ lỗi',
     setting: 'Retro room',
-    userRole: 'Eng lead',
+    userRole: 'Trưởng nhóm kỹ thuật',
     aiRole: 'Junior dev',
     goalVi: 'Sửa hàng rào hệ thống thay vì trách người',
     twists: [
@@ -2430,7 +2430,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Áp dụng Accessibility ngay lúc thiết kế',
     setting: 'Design critique',
-    userRole: 'Frontend lead',
+    userRole: 'Trưởng nhóm giao diện',
     aiRole: 'UI designer',
     goalVi: 'Tăng đậm tương phản giữ đẹp, hỗ trợ phím',
     twists: [
@@ -2459,7 +2459,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Cắt phạm vi giữ cứng ngày triển lãm',
     setting: 'Sprint triage',
-    userRole: 'PM',
+    userRole: 'Quản lý dự án',
     aiRole: 'Sales lead',
     goalVi: 'Giữ 4 tính năng demo ngày 1, dời quản trị',
     twists: [
@@ -2488,7 +2488,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Bảo mật PII khi gọi API mô hình AI',
     setting: 'Security review',
-    userRole: 'AI lead',
+    userRole: 'Trưởng nhóm AI',
     aiRole: 'Legal counsel',
     goalVi: 'Lọc ẩn danh trước gửi, gói không train',
     twists: [
@@ -2521,7 +2521,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Kết hợp kiểm thử E2E và QA thủ công',
     setting: 'QA planning',
-    userRole: 'QA lead',
+    userRole: 'Trưởng nhóm QA',
     aiRole: 'Tech lead',
     goalVi: 'Khóa 15 luồng cốt bằng E2E, QA tìm UX',
     twists: [
@@ -2554,7 +2554,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'tech_projects',
     titleVi: 'Chuyển đổi DB lớn không gián đoạn',
     setting: 'Infra review',
-    userRole: 'DBA lead',
+    userRole: 'Trưởng nhóm dữ liệu',
     aiRole: 'CTO',
     goalVi: 'Ghi song song 48h, kiểm checksum, quay lui',
     twists: [
@@ -2587,7 +2587,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Tranh luận bản quyền khi AI học phong cách',
     setting: 'Art panel',
-    userRole: 'Creator rep',
+    userRole: 'Đại diện sáng tạo',
     aiRole: 'AI founder',
     goalVi: 'Đề xuất xin phép opt-in và quỹ bản quyền',
     twists: [
@@ -2616,7 +2616,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Giải mã sức hút phim, nhạc châu Á mới',
     setting: 'Culture panel',
-    userRole: 'Critic',
+    userRole: 'Nhà phê bình',
     aiRole: 'Film buyer',
     goalVi: 'Bản sắc địa phương sâu + sản xuất chuẩn',
     twists: [
@@ -2649,7 +2649,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Cân bằng tự do báo chí và kiểm soát tin giả',
     setting: 'Media forum',
-    userRole: 'Editor',
+    userRole: 'Biên tập viên',
     aiRole: 'Platform lead',
     goalVi: 'Kiểm chứng kép, gắn nhãn và làm chậm tin',
     twists: [
@@ -2682,7 +2682,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Đánh giá xu hướng chuyển thể tiểu thuyết',
     setting: 'Book club',
-    userRole: 'Reader',
+    userRole: 'Độc giả',
     aiRole: 'Screenwriter',
     goalVi: 'Cô đọng tuyến phụ giữ nhịp và tinh thần gốc',
     twists: [
@@ -2711,7 +2711,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Đổi mới bảo tàng thành không gian cộng đồng',
     setting: 'City seminar',
-    userRole: 'Curator',
+    userRole: 'Giám tuyển',
     aiRole: 'Art director',
     goalVi: 'Giữ phòng tĩnh, mở tối Sáu và khu workshop',
     twists: [
@@ -2740,7 +2740,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Thay đổi ngôn ngữ trẻ: Từ mượn và emoji',
     setting: 'Language talk',
-    userRole: 'Linguist',
+    userRole: 'Nhà ngôn ngữ học',
     aiRole: 'Teacher',
     goalVi: 'Chuyển ngữ cảnh linh hoạt giữa chat và văn',
     twists: [
@@ -2769,7 +2769,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Sự trở lại của Podcast giữa thời video ngắn',
     setting: 'Media panel',
-    userRole: 'Podcaster',
+    userRole: 'Người làm podcast',
     aiRole: 'Marketer',
     goalVi: 'Nêu nhu cầu rảnh mắt và nghe sâu 45 phút',
     twists: [
@@ -2798,7 +2798,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'culture_media',
     titleVi: 'Du lịch ẩm thực quảng bá văn hóa quốc gia',
     setting: 'Tourism summit',
-    userRole: 'Chef',
+    userRole: 'Đầu bếp',
     aiRole: 'Tourism board',
     goalVi: 'Kết hợp chợ sáng, lớp nấu ăn và vùng miền',
     twists: [
@@ -2827,7 +2827,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Tác động làm từ xa lên nhà ở và trung tâm',
     setting: 'Urban forum',
-    userRole: 'Planner',
+    userRole: 'Người lập kế hoạch',
     aiRole: 'Retail rep',
     goalVi: 'Đổi cao ốc văn phòng trống thành căn hộ',
     twists: [
@@ -2856,7 +2856,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Trách nhiệm pháp lý khi xe tự lái gây tai nạn',
     setting: 'Policy debate',
-    userRole: 'Legal expert',
+    userRole: 'Chuyên gia pháp lý',
     aiRole: 'Auto eng',
     goalVi: 'Gắn trách nhiệm hãng phần mềm và hộp đen',
     twists: [
@@ -2889,7 +2889,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Cân bằng tăng tuổi hưu và cơ hội người trẻ',
     setting: 'Labor forum',
-    userRole: 'Policy lead',
+    userRole: 'Chuyên viên chính sách',
     aiRole: 'Union rep',
     goalVi: 'Nghỉ hưu linh hoạt, chuyển sang cố vấn',
     twists: [
@@ -2922,7 +2922,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Chuyển chảy máu chất xám thành tuần hoàn',
     setting: 'Global forum',
-    userRole: 'Researcher',
+    userRole: 'Nhà nghiên cứu',
     aiRole: 'Policy advisor',
     goalVi: 'Biến mạng lưới nước ngoài thành cố vấn, quỹ',
     twists: [
@@ -2951,7 +2951,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Đánh thuế đồ uống có đường bảo vệ sức khỏe',
     setting: 'Health debate',
-    userRole: 'Doctor',
+    userRole: 'Bác sĩ',
     aiRole: 'Beverage rep',
     goalVi: 'Thuế bậc thang ép hãng tự giảm 30% đường',
     twists: [
@@ -2980,7 +2980,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Chuẩn bị kỹ năng nghề trước tự động hóa AI',
     setting: 'Career panel',
-    userRole: 'Strategist',
+    userRole: 'Chuyên gia chiến lược',
     aiRole: 'HR head',
     goalVi: 'Chuyển từ gõ tay sang kiểm chứng AI',
     twists: [
@@ -3013,7 +3013,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Giảm rác thực phẩm cuối ngày ở siêu thị',
     setting: 'Green panel',
-    userRole: 'Startup lead',
+    userRole: 'Nhà sáng lập',
     aiRole: 'Grocer',
     goalVi: 'Bán túi giảm 50% tối và quyên góp lạnh',
     twists: [
@@ -3042,7 +3042,7 @@ export const LEVEL_B2_ITEMS = [
     domain: 'society_debate',
     titleVi: 'Học tập suốt đời khi kiến thức cũ nhanh',
     setting: 'Edu summit',
-    userRole: 'Educator',
+    userRole: 'Nhà giáo dục',
     aiRole: 'Industry lead',
     goalVi: 'Dạy nền tảng tư duy và vi chứng chỉ 3 năm',
     twists: [
