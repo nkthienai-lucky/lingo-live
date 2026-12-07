@@ -734,7 +734,7 @@ class LingoAudioPlugin : Plugin() {
         }
     }
 
-    private fun createStreamingAudioTrack(sampleRate: Int): AudioTrack {
+    internal fun createStreamingAudioTrack(sampleRate: Int): AudioTrack {
         val minBuf = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
@@ -760,7 +760,7 @@ class LingoAudioPlugin : Plugin() {
             .build()
     }
 
-    private fun applyPlaybackSpeed(track: AudioTrack, speed: Float) {
+    internal fun applyPlaybackSpeed(track: AudioTrack, speed: Float) {
         try {
             val params = PlaybackParams().apply {
                 setSpeed(speed)
@@ -772,7 +772,7 @@ class LingoAudioPlugin : Plugin() {
         }
     }
 
-    private fun decodeCompressedAssetToPcm(assetPath: String): Pair<ByteArray, Int> {
+    internal fun decodeCompressedAssetToPcm(assetPath: String): Pair<ByteArray, Int> {
         val afd = context.assets.openFd(assetPath)
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null

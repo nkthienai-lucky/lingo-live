@@ -71,8 +71,25 @@ class LingoSecureStoragePlugin : Plugin() {
         return String(plaintextBytes, StandardCharsets.UTF_8)
     }
 
-    private fun prefs() =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context = context) =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    internal fun setForContext(ctx: Context, key: String, value: String) {
+        val encrypted = encryptValue(value)
+        prefs(ctx).edit().putString(key, encrypted).commit()
+    }
+
+    internal fun getForContext(ctx: Context, key: String): String? {
+        val encoded = prefs(ctx).getString(key, null) ?: return null
+        return decryptValue(encoded)
+    }
+
+    internal fun removeForContext(ctx: Context, key: String) {
+        prefs(ctx).edit().remove(key).commit()
+    }
+
+    internal fun keysForContext(ctx: Context): List<String> =
+        prefs(ctx).all.keys.sorted()
 
     @PluginMethod
     fun set(call: PluginCall) {
@@ -82,8 +99,7 @@ class LingoSecureStoragePlugin : Plugin() {
             ?: return call.reject("Missing value", "LL-AUTH-104")
 
         try {
-            val encrypted = encryptValue(value)
-            prefs().edit().putString(key, encrypted).apply()
+            setForContext(context, key, value)
             call.resolve()
         } catch (err: Exception) {
             call.reject("Keystore encrypt failed: ${err.message}", "LL-AUTH-104", err)
@@ -96,12 +112,12 @@ class LingoSecureStoragePlugin : Plugin() {
             ?: return call.reject("Missing key", "LL-AUTH-104")
 
         try {
-            val encoded = prefs().getString(key, null)
+            val plaintext = getForContext(context, key)
             val result = JSObject()
-            if (encoded == null) {
+            if (plaintext == null) {
                 result.put("value", JSObject.NULL)
             } else {
-                result.put("value", decryptValue(encoded))
+                result.put("value", plaintext)
             }
             call.resolve(result)
         } catch (err: Exception) {
@@ -115,7 +131,7 @@ class LingoSecureStoragePlugin : Plugin() {
             ?: return call.reject("Missing key", "LL-AUTH-104")
 
         try {
-            prefs().edit().remove(key).apply()
+            removeForContext(context, key)
             call.resolve()
         } catch (err: Exception) {
             call.reject("Keystore remove failed: ${err.message}", "LL-AUTH-104", err)
@@ -126,7 +142,7 @@ class LingoSecureStoragePlugin : Plugin() {
     fun keys(call: PluginCall) {
         try {
             val arr = JSArray()
-            for (k in prefs().all.keys.sorted()) {
+            for (k in keysForContext(context)) {
                 arr.put(k)
             }
             call.resolve(JSObject().put("keys", arr))

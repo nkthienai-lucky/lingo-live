@@ -46,3 +46,17 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running LingoLive Tauri application");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_empty_keys_for_all_keyring_commands() {
+        assert!(get_secret("".to_string()).is_err());
+        assert!(get_secret("   ".to_string()).is_err());
+        assert!(set_secret("".to_string(), "val".to_string()).is_err());
+        assert!(delete_secret("\t".to_string()).is_err());
+        assert_eq!(KEYRING_SERVICE, "com.lingolive.app");
+    }
+}

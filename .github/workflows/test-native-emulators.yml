@@ -1,0 +1,214 @@
+name: Test Native Emulators (Android Emulators & iOS Simulator)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-emulator:
+    name: Android Emulator (API ${{ matrix.api-level }})
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [30, 34]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Dependencies & Sync Capacitor Android
+        run: |
+          npm ci
+          VITE_TARGET=capacitor npm run build
+          VITE_TARGET=capacitor npm run check:bundle
+          npx cap sync android
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Enable KVM Acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm || true
+
+      - name: Run Android Instrumented Tests & Call Interruption Smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -e
+            cd android
+            chmod +x ./gradlew
+            ./gradlew connectedDebugAndroidTest --no-daemon
+
+            adb shell pm grant com.lingolive.app android.permission.RECORD_AUDIO || true
+            if [ "${{ matrix.api-level }}" -ge 31 ]; then
+              adb shell pm grant com.lingolive.app android.permission.BLUETOOTH_CONNECT || true
+            fi
+
+            adb logcat -c
+            adb shell am start -W -n com.lingolive.app/.MainActivity
+            sleep 4
+            adb emu gsm call 5551234 || true
+            sleep 2
+            adb emu gsm cancel 5551234 || true
+            sleep 2
+
+            APP_PID=$(adb shell pidof -s com.lingolive.app || true)
+            echo "Running MainActivity PID: ${APP_PID}"
+            if [ -z "$APP_PID" ]; then
+              adb logcat -d | tail -n 120
+              exit 1
+            fi
+            if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime.*com\.lingolive\.app" ; then
+              echo "Detected fatal crash in logcat"
+              exit 1
+            fi
+
+  ios-simulator:
+    name: iOS Simulator Launch & AVFoundation Verification
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Dependencies & Sync Capacitor iOS
+        run: |
+          npm ci
+          VITE_TARGET=capacitor npm run build
+          VITE_TARGET=capacitor npm run check:bundle
+          npx cap sync ios
+          cd ios/App && pod install
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
+
+      - name: Build App for iOS Simulator
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify Swift AVFoundation M4A Decode, Resampling & Unaligned PCM16
+        run: |
+          cat << 'EOF' > /tmp/verify_audio.swift
+          import AVFoundation
+          import Foundation
+
+          let assetPath = "ios/App/App/public/packs/audio/zh-hskk-01.m4a"
+          let url = URL(fileURLWithPath: assetPath)
+          let file = try AVAudioFile(forReading: url)
+          let frameCount = AVAudioFrameCount(file.length)
+          guard frameCount > 0,
+                let srcBuf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
+              fatalError("Failed to allocate AVAudioPCMBuffer")
+          }
+          try file.read(into: srcBuf)
+          let dstFmt = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
+          guard let converter = AVAudioConverter(from: srcBuf.format, to: dstFmt) else {
+              fatalError("Failed to allocate AVAudioConverter")
+          }
+          let ratio = dstFmt.sampleRate / srcBuf.format.sampleRate
+          let outCap = AVAudioFrameCount(max(1, ceil(Double(srcBuf.frameLength) * ratio)))
+          guard let outBuf = AVAudioPCMBuffer(pcmFormat: dstFmt, frameCapacity: outCap) else {
+              fatalError("Failed to allocate converted buffer")
+          }
+          var fed = false
+          var convErr: NSError?
+          _ = converter.convert(to: outBuf, error: &convErr) { _, outStatus in
+              if fed { outStatus.pointee = .noDataNow; return nil }
+              fed = true
+              outStatus.pointee = .haveData
+              return srcBuf
+          }
+          assert(convErr == nil && outBuf.frameLength > 1000, "AVAudioConverter failed")
+          let timePitch = AVAudioUnitTimePitch()
+          timePitch.rate = 0.85
+          assert(abs(timePitch.rate - 0.85) < 0.01)
+
+          // Unaligned Data slice check
+          let raw = Data([0x00, 0x34, 0x12, 0x9C, 0xFF])
+          let slice = raw.dropFirst()
+          slice.withUnsafeBytes { buf in
+              let lo = UInt16(buf[0])
+              let hi = UInt16(buf[1]) << 8
+              assert(Int16(bitPattern: lo | hi) == 0x1234)
+          }
+          print("[ios-audio-verify] OK: M4A decoded \(srcBuf.frameLength) frames -> \(outBuf.frameLength) @ 24kHz; timePitch=0.85x; unaligned Int16 OK")
+          EOF
+          swift /tmp/verify_audio.swift
+
+      - name: Boot iOS Simulator, Launch App & Capture Screenshot
+        run: |
+          UDID=$(node -e '
+            const { execSync } = require("node:child_process");
+            const json = JSON.parse(execSync("xcrun simctl list devices available -j").toString());
+            const runtimes = Object.entries(json.devices)
+              .filter(([k]) => k.includes("iOS"))
+              .sort(([a], [b]) => b.localeCompare(a));
+            for (const [, devs] of runtimes) {
+              const iphone = devs.find((d) => d.isAvailable && d.name.includes("iPhone"));
+              if (iphone) { console.log(iphone.udid); process.exit(0); }
+            }
+            process.exit(1);
+          ')
+          echo "Using Simulator UDID: $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl privacy "$UDID" grant microphone com.lingolive.app || true
+          xcrun simctl install "$UDID" ios/build/Build/Products/Release-iphonesimulator/App.app
+          LAUNCH_OUT=$(xcrun simctl launch "$UDID" com.lingolive.app)
+          echo "$LAUNCH_OUT"
+          APP_PID=$(echo "$LAUNCH_OUT" | awk '{print $2}')
+          sleep 8
+          RUNNING_CHECK=$(xcrun simctl spawn "$UDID" launchctl list | grep -E "com\.lingolive\.app|${APP_PID}" || true)
+          echo "Simulator process status: $RUNNING_CHECK"
+          if [ -z "$RUNNING_CHECK" ]; then
+            echo "App process exited unexpectedly in iOS Simulator"
+            exit 1
+          fi
+          CRASHES=$(find "$HOME/Library/Logs/DiagnosticReports" -name "*App*" -o -name "*Lingo*" 2>/dev/null || true)
+          if [ -n "$CRASHES" ]; then
+            echo "Found crash reports: $CRASHES"
+            exit 1
+          fi
+          xcrun simctl io "$UDID" screenshot ios-sim-launch.png
+          xcrun simctl shutdown "$UDID" || true
+
+      - name: Upload iOS Simulator Verification Screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-launch-proof
+          path: ios-sim-launch.png
+          retention-days: 7

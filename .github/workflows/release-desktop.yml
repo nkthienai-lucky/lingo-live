@@ -63,6 +63,10 @@ jobs:
         env:
           VITE_APP_COMMIT_SHA: ${{ github.sha }}
 
+      - name: Run Rust Keyring & Unit Tests
+        shell: bash
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build Tauri Application (Release on Tag)
         if: github.ref_type == 'tag'
         uses: tauri-apps/tauri-action@v0
