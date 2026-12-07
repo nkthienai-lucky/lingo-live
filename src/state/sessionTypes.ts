@@ -145,6 +145,10 @@ export interface PronunciationSentenceEntry {
   passed: boolean;
   feedbackVi?: string;
   lastUserTurnId: string | null;
+  decisionPassed?: boolean;
+  decisionConfidence?: number;
+  decisionScore?: number;
+  decisionPending?: boolean;
 }
 
 export interface PronunciationRuntimeState {
@@ -240,6 +244,7 @@ export interface SessionStoreState {
   targetSentences: string[];
   targetMistakeIds: string[];
   checkedObjectives: boolean[];
+  autoCheckedObjectives: Record<number, { confidence: number }>;
   debateConfig: DebateSessionConfig | null;
   error: LingoAppError | null;
   canReplayAiTurn: boolean;
@@ -370,6 +375,7 @@ export interface SessionRuntime {
   awaitingPronunciationModel: boolean;
   awaitingRetellStory: boolean;
   retellStoryCacheTurnId: string | null;
+  objectiveDecisionInFlight?: boolean;
   situationId?: string;
   twistApplied?: string;
   targetMistakeIds: string[];
@@ -447,6 +453,7 @@ export function buildInitialSessionState() {
     targetSentences: [] as string[],
     targetMistakeIds: [] as string[],
     checkedObjectives: [] as boolean[],
+    autoCheckedObjectives: {} as Record<number, { confidence: number }>,
     debateConfig: null as DebateSessionConfig | null,
     error: null as LingoAppError | null,
     canReplayAiTurn: false,

@@ -1,3 +1,5 @@
+import type { SessionDecisionEvaluationOutput } from '../core/gemini/DecisionClient';
+import { mapCefrToTargetBand } from '../core/languages/LanguageRegistry';
 import type { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { hasPositiveBanmalEvidence } from '../core/scoring/TopikScaler';
 import type {
@@ -266,4 +268,92 @@ export function mergePronunciationResultsIntoMetrics(
     passedCount: mergedSentences.filter((s) => s.passed).length,
     totalSentences: mergedSentences.length,
   };
+}
+
+/** Merges parallel Gemini Decision 1 calibration, TOPIK banmal, retell, and BR-19 results into primary evaluation. */
+export function applyDecisionToPrimaryEvaluation(
+  baseEval: EvaluationResult,
+  decisionOutput: SessionDecisionEvaluationOutput | null,
+): EvaluationResult {
+  if (!decisionOutput) {
+    return baseEval;
+  }
+  const mergedResolved = Array.from(
+    new Set([...baseEval.resolvedMistakeIds, ...decisionOutput.resolvedMistakeIds]),
+  );
+  return {
+    ...baseEval,
+    resolvedMistakeIds: mergedResolved,
+    ...(baseEval.inappropriateBanmal === undefined &&
+    decisionOutput.inappropriateBanmal !== undefined
+      ? { inappropriateBanmal: decisionOutput.inappropriateBanmal }
+      : {}),
+    ...(baseEval.retellKeyPointsCovered === undefined && decisionOutput.retellKeyPointsCovered
+      ? { retellKeyPointsCovered: decisionOutput.retellKeyPointsCovered }
+      : {}),
+    ...(baseEval.pronunciationSentenceResults === undefined && decisionOutput.pronunciationResults
+      ? { pronunciationSentenceResults: decisionOutput.pronunciationResults }
+      : {}),
+    decisionCalibration: decisionOutput.calibration,
+  };
+}
+
+/**
+ * Upgrades a local `text_fallback` evaluation using calibrated Gemini Decision 1 results
+ * when the primary text-generation Evaluator failed (`429`/timeout), preserving exam scoring rules.
+ */
+export function applyDecisionToFallbackEvaluation(params: {
+  fallbackEval: EvaluationResult;
+  decisionOutput: SessionDecisionEvaluationOutput | null;
+  language: LanguageCode;
+  examType?: ExamPack['examType'];
+  examScorerRegistry: ExamScorerRegistry;
+  isPartialPart: boolean;
+}): { evaluation: EvaluationResult; maxRawScore?: number } {
+  const { fallbackEval, decisionOutput, language, examType, examScorerRegistry, isPartialPart } =
+    params;
+  if (!decisionOutput) {
+    return { evaluation: fallbackEval };
+  }
+
+  const { calibration } = decisionOutput;
+  const calibratedBand = mapCefrToTargetBand(language, calibration.calibratedCefr);
+
+  const canReplaceDimensions = examType !== 'toeic_speaking' && calibration.rubricScores.length > 0;
+  const dimensions: EvaluationDimensionScore[] = canReplaceDimensions
+    ? calibration.rubricScores.map((r) => ({
+        key: r.key,
+        labelVi: r.labelVi,
+        maxScore: r.maxScore,
+        score:
+          examType === 'ielts_speaking'
+            ? Math.min(r.maxScore, Math.max(1, Math.round(r.score)))
+            : r.score,
+      }))
+    : fallbackEval.dimensions;
+
+  const pct = Math.round(calibration.cefrConfidence * 100);
+  const upgradedBase: EvaluationResult = {
+    ...fallbackEval,
+    overallBand: calibratedBand,
+    cefrEquivalent: calibration.calibratedCefr,
+    dimensions,
+    resolvedMistakeIds: [...decisionOutput.resolvedMistakeIds],
+    ...(decisionOutput.inappropriateBanmal !== undefined
+      ? { inappropriateBanmal: decisionOutput.inappropriateBanmal }
+      : {}),
+    ...(decisionOutput.retellKeyPointsCovered
+      ? { retellKeyPointsCovered: decisionOutput.retellKeyPointsCovered }
+      : {}),
+    ...(decisionOutput.pronunciationResults
+      ? { pronunciationSentenceResults: decisionOutput.pronunciationResults }
+      : {}),
+    decisionCalibration: calibration,
+    audioPronunciationNotesVi: `Đã hiệu chuẩn điểm nói & phát âm bằng Gemini Decision 1 (CEFR ${calibration.calibratedCefr} · ${pct}% tin cậy). Bộ nhận xét văn bản chi tiết đang quá tải; bạn có thể bấm "Chấm lại bằng audio" để lấy thêm gợi ý sửa câu.`,
+  };
+
+  if (examType && examScorerRegistry.has(examType)) {
+    return applyExamScoring(upgradedBase, examType, examScorerRegistry, isPartialPart);
+  }
+  return { evaluation: upgradedBase };
 }

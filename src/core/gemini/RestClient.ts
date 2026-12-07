@@ -18,9 +18,11 @@ export interface DiscoveredModels {
   liveModels: string[];
   evalModels: string[];
   translateModels: string[];
+  decisionModels?: string[];
   recommendedLiveModel: string | null;
   recommendedEvalModel: string | null;
   recommendedTranslateModel: string | null;
+  recommendedDecisionModel?: string | null;
 }
 
 export const DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL = 'gemini-4-hydrogen';
@@ -402,8 +404,14 @@ function scoreLiveModel(modelId: string): number {
   if (/^gemini-3\.8.*live/.test(lower) && !lower.includes('thinking')) {
     return 11;
   }
+  if (lower === 'gemini-3.8-live-extended-thinking') {
+    return 14;
+  }
   if (lower.includes('thinking')) {
     return 15;
+  }
+  if (lower === 'gemini-3.1-flash-live-preview') {
+    return 17;
   }
   if (lower.includes('flash-live')) {
     return 18;
@@ -412,6 +420,17 @@ function scoreLiveModel(modelId: string): number {
     return 20;
   }
   return 30;
+}
+
+function scoreDecisionModel(modelId: string): number {
+  const lower = modelId.toLowerCase();
+  if (lower === 'gemini-decision-1') {
+    return 0;
+  }
+  if (/^gemini-decision/.test(lower)) {
+    return 1;
+  }
+  return 10;
 }
 
 function scoreTranslateModel(modelId: string): number {
@@ -479,7 +498,10 @@ function scoreEvalModel(modelId: string): number {
   if (/^gemini-4\b/.test(lower)) {
     return 6;
   }
-  // Fallback Tier: Older Gemini versions (3.6 -> 3.5 -> 3.x -> 2.5)
+  // Fallback Tier: Older Gemini versions (3.8 -> 3.6 -> 3.5 -> 3.x -> 2.5)
+  if (lower === 'gemini-3.8-flash') {
+    return 9;
+  }
   if (lower === 'gemini-3.6-flash') {
     return 10;
   }
@@ -626,6 +648,7 @@ export class GeminiRestClient {
     const liveSet = new Set<string>();
     const translateSet = new Set<string>();
     const evalSet = new Set<string>();
+    const decisionSet = new Set<string>();
     const seenTokens = new Set<string>();
     let pageToken: string | undefined;
 
@@ -693,6 +716,9 @@ export class GeminiRestClient {
         if (methods.includes('generateContent') && !NON_EVAL_MODEL_RE.test(modelId)) {
           evalSet.add(modelId);
         }
+        if (methods.includes('createDecision')) {
+          decisionSet.add(modelId);
+        }
       }
 
       const nextToken = payload.nextPageToken?.trim();
@@ -718,14 +744,19 @@ export class GeminiRestClient {
     const translateModels = Array.from(translateSet).sort(
       (a, b) => scoreTranslateModel(a) - scoreTranslateModel(b) || a.localeCompare(b),
     );
+    const decisionModels = Array.from(decisionSet).sort(
+      (a, b) => scoreDecisionModel(a) - scoreDecisionModel(b) || a.localeCompare(b),
+    );
 
     return {
       liveModels,
       evalModels,
       translateModels,
+      decisionModels,
       recommendedLiveModel: pickRecommendedLiveModel(liveModels, customLive),
       recommendedEvalModel: pickRecommendedEvalModel(evalModels),
       recommendedTranslateModel: translateModels[0] ?? null,
+      recommendedDecisionModel: decisionModels[0] ?? null,
     };
   }
 

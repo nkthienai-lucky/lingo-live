@@ -1496,6 +1496,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       discoveredLiveModels: discovered.liveModels,
       discoveredEvalModels: discovered.evalModels,
       discoveredTranslateModels: discovered.translateModels,
+      ...(discovered.decisionModels && discovered.decisionModels.length > 0
+        ? { discoveredDecisionModels: discovered.decisionModels }
+        : {}),
       updatedAt: Date.now(),
     };
 
@@ -1503,6 +1506,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       await adapters.keyStorage.saveKey(profile);
       const keys = await adapters.keyStorage.listKeys();
       const currentSettings = get().settings;
+      const discoveredDecision = discovered.decisionModels ?? [];
+      const recommendedDecision =
+        discovered.recommendedDecisionModel ?? discoveredDecision[0] ?? '';
+      const nextDecisionModelId =
+        currentSettings.decisionModelId &&
+        discoveredDecision.includes(currentSettings.decisionModelId)
+          ? currentSettings.decisionModelId
+          : recommendedDecision || currentSettings.decisionModelId;
       const nextSettings: AppSettings = {
         ...currentSettings,
         liveModelId: customModel || discovered.recommendedLiveModel || currentSettings.liveModelId,
@@ -1511,6 +1522,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           discovered.recommendedTranslateModel ||
           discovered.translateModels[0] ||
           currentSettings.translateModelId,
+        ...(nextDecisionModelId ? { decisionModelId: nextDecisionModelId } : {}),
+        ...(recommendedDecision
+          ? { decisionEnabled: currentSettings.decisionEnabled ?? true }
+          : {}),
         updatedAt: Date.now(),
       };
       await adapters.localDb.saveSettings(nextSettings);
@@ -1562,16 +1577,23 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           nextSettings.translateModelId,
           activeKey.discoveredTranslateModels ?? [],
         );
+        const discoveredDecision = activeKey.discoveredDecisionModels ?? [];
+        const nextDecision =
+          discoveredDecision.length > 0
+            ? pickReconciledModel(nextSettings.decisionModelId ?? '', discoveredDecision)
+            : nextSettings.decisionModelId;
         if (
           nextLive !== nextSettings.liveModelId ||
           nextEval !== nextSettings.evaluatorModelId ||
-          nextTranslate !== nextSettings.translateModelId
+          nextTranslate !== nextSettings.translateModelId ||
+          nextDecision !== nextSettings.decisionModelId
         ) {
           nextSettings = {
             ...nextSettings,
             liveModelId: nextLive,
             evaluatorModelId: nextEval,
             translateModelId: nextTranslate,
+            ...(nextDecision !== undefined ? { decisionModelId: nextDecision } : {}),
             updatedAt: Date.now(),
           };
           await adapters.localDb.saveSettings(nextSettings);

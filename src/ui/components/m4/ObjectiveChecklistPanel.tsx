@@ -10,6 +10,7 @@ import { useSessionStore } from '../../../state/sessionStore';
 export function ObjectiveChecklistPanel() {
   const activeScenario = useSessionStore((s) => s.activeScenario);
   const checkedObjectives = useSessionStore((s) => s.checkedObjectives);
+  const autoCheckedObjectives = useSessionStore((s) => s.autoCheckedObjectives);
   const toggleObjectiveChecked = useSessionStore((s) => s.toggleObjectiveChecked);
   const [mobileExpanded, setMobileExpanded] = useState(false);
 
@@ -59,6 +60,7 @@ export function ObjectiveChecklistPanel() {
       <ul className={`${mobileExpanded ? 'flex' : 'hidden'} flex-col gap-2 lg:flex`}>
         {objectives.map((item, idx) => {
           const checked = Boolean(checkedObjectives[idx]);
+          const autoInfo = autoCheckedObjectives[idx];
           return (
             <li key={`${idx}-${item.slice(0, 20)}`}>
               <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]">
@@ -68,8 +70,18 @@ export function ObjectiveChecklistPanel() {
                   onChange={() => toggleObjectiveChecked(idx)}
                   className="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--border-subtle)]"
                 />
-                <span className={checked ? 'line-through text-[var(--text-secondary)]' : ''}>
-                  {item}
+                <span className="flex flex-1 flex-wrap items-center justify-between gap-1.5">
+                  <span className={checked ? 'line-through text-[var(--text-secondary)]' : ''}>
+                    {item}
+                  </span>
+                  {checked && autoInfo && (
+                    <span
+                      data-testid={`objective-auto-badge-${idx}`}
+                      className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--state-success)]"
+                    >
+                      AI xác nhận · {Math.round(autoInfo.confidence * 100)}%
+                    </span>
+                  )}
                 </span>
               </label>
             </li>

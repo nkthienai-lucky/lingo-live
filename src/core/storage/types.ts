@@ -90,6 +90,7 @@ export interface ApiKeyProfile {
   discoveredLiveModels: string[];
   discoveredEvalModels: string[];
   discoveredTranslateModels?: string[];
+  discoveredDecisionModels?: string[];
   lastError?: string;
   updatedAt: number;
 }
@@ -100,6 +101,8 @@ export interface AppSettings {
   liveModelId: string;
   evaluatorModelId: string;
   translateModelId: string;
+  decisionModelId?: string;
+  decisionEnabled?: boolean;
   preferredLanguage: LanguageCode;
   preferredTrack: TrackId;
   preferredBand: string;
@@ -166,6 +169,25 @@ export interface RetellKeyPointsCovered {
   missedPointsVi: string[];
 }
 
+/** Calibrated probability & rubric summary produced by Gemini Decision 1 (`gemini-decision-1`). */
+export interface DecisionCalibrationSummary {
+  modelUsed: string;
+  calibratedCefr: CefrLevel;
+  cefrConfidence: number;
+  cefrProbabilities: Record<string, number>;
+  rubricScores: Array<{
+    key: string;
+    labelVi: string;
+    score: number;
+    maxScore: number;
+    confidence: number;
+  }>;
+  resolvedMistakeIdsConfirmed: string[];
+  retellCoveredCount?: number;
+  inappropriateBanmalProb?: number;
+  latencyMs?: number;
+}
+
 /** Listening passage and key points prepared for `retell` mode (`M4-B`). */
 export interface RetellPassage {
   titleVi?: string;
@@ -222,6 +244,7 @@ export interface EvaluationResult {
   diaryPlusOneRewrite?: string;
   pronunciationSentenceResults?: PronunciationSentenceResult[];
   retellKeyPointsCovered?: RetellKeyPointsCovered;
+  decisionCalibration?: DecisionCalibrationSummary;
 }
 
 /** One user-translated utterance pair recorded during `Live Interpret` (`FR-17`). */

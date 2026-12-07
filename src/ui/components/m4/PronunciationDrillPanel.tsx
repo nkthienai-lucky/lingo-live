@@ -76,6 +76,30 @@ export function PronunciationDrillPanel() {
             {attempts} lượt thử
           </span>
 
+          {current.decisionPending && (
+            <span
+              data-testid="pronunciation-decision-pending"
+              className="rounded-lg border border-[var(--state-ai-speaking)]/50 bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)]"
+            >
+              Đang chấm phát âm...
+            </span>
+          )}
+
+          {!current.decisionPending && current.decisionPassed !== undefined && (
+            <span
+              data-testid="pronunciation-decision-badge"
+              className={`rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold ${
+                current.decisionPassed
+                  ? 'border-[var(--state-success)] bg-[var(--bg-elevated)] text-[var(--state-success)]'
+                  : 'border-[var(--state-waiting)] bg-[var(--bg-elevated)] text-[var(--state-waiting)]'
+              }`}
+            >
+              {current.decisionPassed
+                ? `AI Decision: Đạt · ${Math.round((current.decisionConfidence ?? 0) * 100)}% (${current.decisionScore ?? 0}/4)`
+                : `AI Decision: Cần thử lại · ${current.decisionScore ?? 0}/4`}
+            </span>
+          )}
+
           {isPassed && (
             <span
               data-testid="pronunciation-passed-badge"

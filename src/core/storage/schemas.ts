@@ -55,6 +55,7 @@ import type {
   CatalogPack,
   CatalogSituation,
   CustomScenarioRecord,
+  DecisionCalibrationSummary,
   EncryptedVaultEnvelope,
   ExamPack,
   ExamQuestionItem,
@@ -381,6 +382,7 @@ export const ApiKeyProfileSchema: z.ZodType<ApiKeyProfile> = z.object({
   discoveredLiveModels: z.array(z.string()),
   discoveredEvalModels: z.array(z.string()),
   discoveredTranslateModels: z.array(z.string()).optional(),
+  discoveredDecisionModels: z.array(z.string()).optional(),
   lastError: z.string().optional(),
   updatedAt: z.number(),
 });
@@ -390,6 +392,14 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
   liveModelId: z.string(),
   evaluatorModelId: z.string(),
   translateModelId: z.string(),
+  decisionModelId: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  decisionEnabled: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
   preferredLanguage: z.string().min(1),
   preferredTrack: TrackIdSchema,
   preferredBand: z.string().min(1),
@@ -483,6 +493,40 @@ export const RetellKeyPointsCoveredSchema: z.ZodType<RetellKeyPointsCovered> = z
   missedPointsVi: z.array(z.string()),
 });
 
+export const DecisionCalibrationSummarySchema: z.ZodType<DecisionCalibrationSummary> = z.object({
+  modelUsed: z.string().min(1),
+  calibratedCefr: CefrLevelSchema,
+  cefrConfidence: z.number().min(0).max(1),
+  cefrProbabilities: safeRecord(z.number()),
+  rubricScores: z.array(
+    z.object({
+      key: z.string().min(1),
+      labelVi: z.string().min(1),
+      score: z.number(),
+      maxScore: z.number().positive(),
+      confidence: z.number().min(0).max(1),
+    }),
+  ),
+  resolvedMistakeIdsConfirmed: z.array(z.string()),
+  retellCoveredCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  inappropriateBanmalProb: z
+    .number()
+    .min(0)
+    .max(1)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  latencyMs: z
+    .number()
+    .nonnegative()
+    .nullish()
+    .transform((v) => v ?? undefined),
+});
+
 export const EvaluationResultSchema = z.object({
   overallBand: z.string().min(1),
   cefrEquivalent: z.string().min(1),
@@ -538,6 +582,7 @@ export const EvaluationResultSchema = z.object({
     .nullish()
     .transform((v) => v ?? undefined),
   retellKeyPointsCovered: RetellKeyPointsCoveredSchema.nullish().transform((v) => v ?? undefined),
+  decisionCalibration: DecisionCalibrationSummarySchema.nullish().transform((v) => v ?? undefined),
 });
 
 export const InterpretBilingualPairSchema = z.object({

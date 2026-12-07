@@ -576,6 +576,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         targetSentences,
         targetMistakeIds,
         checkedObjectives: activeScenario?.objectiveChecklist.map(() => false) ?? [],
+        autoCheckedObjectives: {},
         error: null,
         canReplayAiTurn: false,
         evaluatingOrigin: null,
@@ -719,7 +720,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
       const liveCandidates = resolveModelFallbackCandidates(
         primaryConfiguredModel,
         discoveredForMode,
-        3,
+        4,
       );
       const liveModelId = liveCandidates[0] ?? '';
 
@@ -882,6 +883,7 @@ export const useSessionStore = create<SessionStoreState>()((set, get) => ({
         awaitingPronunciationModel: false,
         awaitingRetellStory: false,
         retellStoryCacheTurnId: null,
+        objectiveDecisionInFlight: false,
         ...(situationId ? { situationId } : {}),
         ...(twistApplied ? { twistApplied } : {}),
         targetMistakeIds,

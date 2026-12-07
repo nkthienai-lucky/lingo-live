@@ -9,7 +9,9 @@ import {
   type GeminiRestClient,
 } from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
-import type { PlacementOutcome } from '../core/scoring/PlacementEvaluator';
+import { mapCefrToTargetBand } from '../core/languages/LanguageRegistry';
+import { PLACEMENT_RUNGS, type PlacementOutcome } from '../core/scoring/PlacementEvaluator';
+import type { TrackId } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
   appendPlacementTurn,
@@ -321,6 +323,7 @@ export async function executePlacementEvaluation(params: {
 
   let apiKey: string | undefined;
   let modelId: string | undefined;
+  let decisionModelId = '';
   const needsRestLookup = !params.skipped && params.state.activeSpeakingSec >= 2;
 
   let evalCandidates: string[] = [];
@@ -334,6 +337,12 @@ export async function executePlacementEvaluation(params: {
       DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
     );
     modelId = evalCandidates[0];
+    if (appState.settings.decisionEnabled !== false && activeKeyData?.rawApiKey.trim()) {
+      decisionModelId =
+        appState.settings.decisionModelId?.trim() ||
+        activeKeyData.profile.discoveredDecisionModels?.[0]?.trim() ||
+        '';
+    }
   }
 
   const baseRestClient = params.restClient ?? appState.restClient;
@@ -357,18 +366,74 @@ export async function executePlacementEvaluation(params: {
       ? selectAndTrimEvaluatorClips(params.state.clips).clips
       : undefined;
 
+  const decisionPromise =
+    decisionModelId && apiKey?.trim()
+      ? import('../core/gemini/DecisionClient')
+          .then((mod) =>
+            mod.evaluatePlacementDecision({
+              apiKey: apiKey!,
+              modelId: decisionModelId,
+              language: params.state.language,
+              turns: params.state.turns.map((t) => ({
+                rungLevel:
+                  PLACEMENT_RUNGS.find((r) => r.rungIndex === t.rungIndex)?.labelVi ??
+                  `Rung ${t.rungIndex}`,
+                promptText:
+                  PLACEMENT_RUNGS.find((r) => r.rungIndex === t.rungIndex)?.promptHintVi ?? '',
+                transcript: t.transcript,
+                activeSpeakingSec: t.activeSpeakingSec,
+              })),
+              clips: selectedClips,
+            }),
+          )
+          .catch(() => null)
+      : Promise.resolve(null);
+
   const { evaluatePlacementResponse } = await import('../core/scoring/PlacementEvaluator');
-  const outcome = await evaluatePlacementResponse({
-    language: params.state.language,
-    targetProfile,
-    turns: params.state.turns,
-    skipped: params.skipped,
-    activeSpeakingSec: params.state.activeSpeakingSec,
-    clips: selectedClips,
-    apiKey,
-    modelId,
-    restClient: fallbackRestClient,
-  });
+  const [rawOutcome, decisionResult] = await Promise.all([
+    evaluatePlacementResponse({
+      language: params.state.language,
+      targetProfile,
+      turns: params.state.turns,
+      skipped: params.skipped,
+      activeSpeakingSec: params.state.activeSpeakingSec,
+      clips: selectedClips,
+      apiKey,
+      modelId,
+      restClient: fallbackRestClient,
+    }),
+    decisionPromise,
+  ]);
+
+  let outcome = rawOutcome;
+  if (
+    decisionResult &&
+    !params.skipped &&
+    (outcome.fallbackUsed || decisionResult.confidence >= 0.6)
+  ) {
+    const calibratedLevel: PlacementOutcome['recommendedLevel'] =
+      decisionResult.cefr === 'A0' || decisionResult.cefr === 'A1' || decisionResult.cefr === 'A2'
+        ? decisionResult.cefr
+        : 'B1+';
+    const mappedBand = mapCefrToTargetBand(params.state.language, decisionResult.cefr);
+    const preferredTrack: TrackId = calibratedLevel === 'A0' ? 'beginner' : 'everyday';
+    const recommendedTrack =
+      targetProfile && targetProfile.availableTracks.length > 0
+        ? targetProfile.availableTracks.includes(preferredTrack)
+          ? preferredTrack
+          : targetProfile.availableTracks[0]
+        : preferredTrack;
+    const pct = Math.round(decisionResult.confidence * 100);
+    outcome = {
+      ...outcome,
+      recommendedLevel: calibratedLevel,
+      recommendedBand: mappedBand,
+      recommendedTrack,
+      usedRestCall: true,
+      ...(outcome.fallbackUsed ? { fallbackUsed: undefined } : {}),
+      rationaleVi: `${outcome.rationaleVi} (Gemini Decision 1 hiệu chuẩn: ${decisionResult.cefr} · ${pct}% tin cậy)`,
+    };
+  }
 
   const nextState: PlacementRuntimeState = {
     ...params.state,

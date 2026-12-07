@@ -1,5 +1,6 @@
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { LanguageCode, ScenarioPack } from '../../core/storage/types';
+import { useAppStore } from '../appStore';
 import { clearTimer, syncMicGate, transitionReadySubState } from '../sessionStateOps';
 import type {
   PronunciationRuntimeState,
@@ -299,6 +300,126 @@ export function onPronunciationUserTurnFinished(
     };
   });
   syncMicGate(deps.get, rt);
+  if (lastUserTurn) {
+    void runPronunciationTurnDecision(deps, rt, idx, lastUserTurn.id);
+  }
+}
+
+async function runPronunciationTurnDecision(
+  deps: SessionRuntimeDeps,
+  rt: SessionRuntime,
+  sentenceIndex: number,
+  turnId: string,
+): Promise<void> {
+  const seqAtStart = deps.getActiveSeq();
+  const appState = useAppStore.getState();
+  if (appState.settings.decisionEnabled === false) {
+    return;
+  }
+  const activeKeyProfile =
+    appState.apiKeys.find((k) => k.id === appState.activeKeyId || k.isActive) ?? null;
+  const configuredOrDiscovered =
+    appState.settings.decisionModelId?.trim() ||
+    activeKeyProfile?.discoveredDecisionModels?.[0]?.trim();
+  if (!configuredOrDiscovered) {
+    return;
+  }
+
+  const keyResult = await rt.adapters.keyStorage.getActiveKey().catch(() => null);
+  if (seqAtStart !== deps.getActiveSeq() || rt.isEnding || !keyResult?.rawApiKey.trim()) {
+    return;
+  }
+
+  const cur = deps.get();
+  const entry = cur.pronunciationState?.sentences[sentenceIndex];
+  if (!entry) {
+    return;
+  }
+  const turnText = cur.turns.find((t) => t.id === turnId)?.text ?? '';
+  const clip = cur.pendingTurnClips.find((c) => c.turnId === turnId);
+  if (!turnText.trim() && !clip) {
+    return;
+  }
+
+  deps.set((prev) => ({
+    pronunciationState: prev.pronunciationState
+      ? {
+          ...prev.pronunciationState,
+          sentences: prev.pronunciationState.sentences.map((item) =>
+            item.index === sentenceIndex ? { ...item, decisionPending: true } : item,
+          ),
+        }
+      : null,
+  }));
+
+  try {
+    const { evaluateTurnPronunciationDecision, resolveActiveDecisionModel } =
+      await import('../../core/gemini/DecisionClient');
+    const modelId = resolveActiveDecisionModel(appState.settings, keyResult.profile);
+    if (!modelId || seqAtStart !== deps.getActiveSeq() || rt.isEnding) {
+      return;
+    }
+
+    const result = await evaluateTurnPronunciationDecision({
+      apiKey: keyResult.rawApiKey,
+      modelId,
+      language: cur.activeLanguage,
+      targetBand: cur.activeTargetBand,
+      targetSentence: stripJaRubyAnnotations(entry.promptText),
+      userTranscript: turnText,
+      ...(clip ? { pcm16k: clip.pcm16k } : {}),
+      targetMistakes: rt.injectedMistakes.slice(0, 3),
+    });
+
+    if (seqAtStart !== deps.getActiveSeq() || rt.isEnding) {
+      return;
+    }
+
+    deps.set((prev) => {
+      if (!prev.pronunciationState) {
+        return {};
+      }
+      return {
+        pronunciationState: {
+          ...prev.pronunciationState,
+          ...(result.passed
+            ? {
+                completedByIndex: {
+                  ...prev.pronunciationState.completedByIndex,
+                  [sentenceIndex]: true,
+                },
+              }
+            : {}),
+          sentences: prev.pronunciationState.sentences.map((item) =>
+            item.index === sentenceIndex
+              ? {
+                  ...item,
+                  decisionPending: false,
+                  decisionPassed: result.passed,
+                  decisionConfidence: result.confidence,
+                  decisionScore: result.scoreOutOf4,
+                  ...(result.passed ? { passed: true } : {}),
+                }
+              : item,
+          ),
+        },
+      };
+    });
+  } catch {
+    if (seqAtStart !== deps.getActiveSeq() || rt.isEnding) {
+      return;
+    }
+    deps.set((prev) => ({
+      pronunciationState: prev.pronunciationState
+        ? {
+            ...prev.pronunciationState,
+            sentences: prev.pronunciationState.sentences.map((item) =>
+              item.index === sentenceIndex ? { ...item, decisionPending: false } : item,
+            ),
+          }
+        : null,
+    }));
+  }
 }
 
 /** Re-arms PTT speaking for the current pronunciation sentence. */

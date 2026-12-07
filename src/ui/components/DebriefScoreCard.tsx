@@ -727,6 +727,76 @@ export function DebriefScoreCard() {
             </div>
           </div>
         )}
+
+        {session.mode !== 'interpret' && evaluation?.decisionCalibration && (
+          <div
+            data-testid="debrief-decision-calibration"
+            className="flex flex-col gap-3 rounded-xl border border-[var(--state-ai-speaking)]/35 bg-[var(--bg-elevated)] p-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+                <span className="text-sm font-semibold text-[var(--text-primary)]">
+                  Hiệu chuẩn bởi Gemini Decision 1
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[var(--text-secondary)]">
+                <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
+                  CEFR {evaluation.decisionCalibration.calibratedCefr} ·{' '}
+                  {Math.round(evaluation.decisionCalibration.cefrConfidence * 100)}% tin cậy
+                </span>
+                <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums">
+                  0 output tokens
+                  {evaluation.decisionCalibration.latencyMs !== undefined
+                    ? ` · ${evaluation.decisionCalibration.latencyMs}ms`
+                    : ''}
+                </span>
+              </div>
+            </div>
+
+            {Object.keys(evaluation.decisionCalibration.cefrProbabilities).length > 0 && (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {(['A0', 'A1', 'A2', 'B1', 'B2', 'C1'] as const).map((lvl) => {
+                  const prob = evaluation.decisionCalibration!.cefrProbabilities[lvl] ?? 0;
+                  const pct = Math.round(prob * 100);
+                  return (
+                    <div
+                      key={lvl}
+                      className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+                    >
+                      <div className="flex items-center justify-between font-medium">
+                        <span className="text-[var(--text-primary)]">{lvl}</span>
+                        <span className="tabular-nums text-[var(--text-secondary)]">{pct}%</span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-canvas)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--state-ai-speaking)]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {evaluation.decisionCalibration.rubricScores.length > 0 && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {evaluation.decisionCalibration.rubricScores.map((rs) => (
+                  <div
+                    key={rs.key}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"
+                  >
+                    <span className="font-medium text-[var(--text-secondary)]">{rs.labelVi}</span>
+                    <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                      {rs.score}/{rs.maxScore} · {Math.round(rs.confidence * 100)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">

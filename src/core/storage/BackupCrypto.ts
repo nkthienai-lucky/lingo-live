@@ -158,6 +158,12 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
     liveModelId: settings.liveModelId,
     evaluatorModelId: settings.evaluatorModelId,
     translateModelId: settings.translateModelId,
+    ...(settings.decisionModelId !== undefined
+      ? { decisionModelId: settings.decisionModelId }
+      : {}),
+    ...(settings.decisionEnabled !== undefined
+      ? { decisionEnabled: settings.decisionEnabled }
+      : {}),
     preferredLanguage: settings.preferredLanguage,
     preferredTrack: settings.preferredTrack,
     preferredBand: settings.preferredBand,
@@ -255,6 +261,9 @@ function normalizeVaultKeys(keys: VaultKeyInput[]): ApiKeyProfile[] {
       ...(Array.isArray(rest.discoveredTranslateModels)
         ? { discoveredTranslateModels: [...rest.discoveredTranslateModels] }
         : {}),
+      ...(Array.isArray(rest.discoveredDecisionModels)
+        ? { discoveredDecisionModels: [...rest.discoveredDecisionModels] }
+        : {}),
       updatedAt: rest.updatedAt,
     };
     if (rest.lastError !== undefined) {
@@ -283,6 +292,18 @@ function cloneEvaluationResult(evaluation: EvaluationResult): EvaluationResult {
           retellKeyPointsCovered: {
             ...evaluation.retellKeyPointsCovered,
             missedPointsVi: [...evaluation.retellKeyPointsCovered.missedPointsVi],
+          },
+        }
+      : {}),
+    ...(evaluation.decisionCalibration !== undefined
+      ? {
+          decisionCalibration: {
+            ...evaluation.decisionCalibration,
+            cefrProbabilities: { ...evaluation.decisionCalibration.cefrProbabilities },
+            rubricScores: evaluation.decisionCalibration.rubricScores.map((r) => ({ ...r })),
+            resolvedMistakeIdsConfirmed: [
+              ...evaluation.decisionCalibration.resolvedMistakeIdsConfirmed,
+            ],
           },
         }
       : {}),

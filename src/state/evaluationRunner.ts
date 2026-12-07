@@ -21,6 +21,8 @@ import type {
 } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
+  applyDecisionToFallbackEvaluation,
+  applyDecisionToPrimaryEvaluation,
   applyExamScoring,
   buildTextFallbackEvaluation,
   mergePronunciationResultsIntoMetrics,
@@ -138,20 +140,51 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
   let maxRawScore: number | undefined;
   let evalError: LingoAppError | null = null;
 
+  const evalProfile = appState.languageRegistry.getProfile(baseSession.language);
+  const curState = get();
+  const pronunciationTargetSentences =
+    baseSession.mode === 'pronunciation'
+      ? (baseSession.pronunciationMetrics?.sentences.map((s) => s.promptText) ??
+        curState.pronunciationState?.sentences.map((s) => s.promptText))
+      : undefined;
+  const retellKeyPoints =
+    baseSession.mode === 'retell' ? curState.retellState?.passage.keyPoints : undefined;
+
+  const decisionModelId =
+    appState.settings.decisionEnabled === false
+      ? ''
+      : appState.settings.decisionModelId?.trim() ||
+        activeKeyData?.profile.discoveredDecisionModels?.[0]?.trim() ||
+        '';
+  const decisionPromise =
+    decisionModelId && activeKeyData?.rawApiKey.trim()
+      ? import('../core/gemini/DecisionClient')
+          .then((mod) =>
+            mod.evaluateSessionDecisionRubric({
+              apiKey: activeKeyData.rawApiKey,
+              modelId: decisionModelId,
+              language: baseSession.language,
+              track: baseSession.track,
+              targetBand: baseSession.targetBand,
+              mode: baseSession.mode,
+              examType: baseSession.examType,
+              turns: baseSession.turns,
+              clips,
+              injectedMistakes,
+              ...(pronunciationTargetSentences?.length
+                ? { pronunciationSentences: pronunciationTargetSentences }
+                : {}),
+              ...(retellKeyPoints?.length ? { retellKeyPoints } : {}),
+            }),
+          )
+          .catch(() => null)
+      : Promise.resolve(null);
+
   try {
     if (!activeKeyData?.rawApiKey.trim()) {
       throw createAppError('LL-AUTH-101');
     }
 
-    const evalProfile = appState.languageRegistry.getProfile(baseSession.language);
-    const curState = get();
-    const pronunciationTargetSentences =
-      baseSession.mode === 'pronunciation'
-        ? (baseSession.pronunciationMetrics?.sentences.map((s) => s.promptText) ??
-          curState.pronunciationState?.sentences.map((s) => s.promptText))
-        : undefined;
-    const retellKeyPoints =
-      baseSession.mode === 'retell' ? curState.retellState?.passage.keyPoints : undefined;
     const req = buildEvaluatorRequest({
       language: baseSession.language,
       ...(evalProfile && !BUILTIN_LANGUAGE_CODES.has(baseSession.language.toLowerCase())
@@ -171,22 +204,26 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       textOnlyFallback: clips.length === 0,
     });
 
-    const { result: rawEval } = await runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
-      restClient.evaluateJson<unknown>({
-        apiKey: activeKeyData.rawApiKey,
-        modelId: candidateModelId,
-        promptText: req.promptText,
-        responseSchema: req.responseSchema,
-        clips: req.clips,
-      }),
-    );
+    const [{ result: rawEval }, decisionOutput] = await Promise.all([
+      runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
+        restClient.evaluateJson<unknown>({
+          apiKey: activeKeyData.rawApiKey,
+          modelId: candidateModelId,
+          promptText: req.promptText,
+          responseSchema: req.responseSchema,
+          clips: req.clips,
+        }),
+      ),
+      decisionPromise,
+    ]);
     if (isStale()) {
       return;
     }
 
     const validated = parseWithSchema(EvaluationResultSchema, rawEval, 'LL-EVAL-502');
+    const mergedDecision = applyDecisionToPrimaryEvaluation(validated, decisionOutput);
     const scored = applyExamScoring(
-      validated,
+      mergedDecision,
       baseSession.examType,
       examScorerRegistry,
       isPartialExam,
@@ -200,9 +237,13 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       return;
     }
     evalError = toSessionAppError(err, 'LL-EVAL-506');
+    const decisionOutput = await decisionPromise.catch(() => null);
+    if (isStale()) {
+      return;
+    }
     evaluationMode = 'text_fallback';
     evaluationNotice = 'text_fallback';
-    evaluation = buildTextFallbackEvaluation({
+    const baseFallback = buildTextFallbackEvaluation({
       language: baseSession.language,
       track: baseSession.track,
       targetBand: baseSession.targetBand,
@@ -213,6 +254,18 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       examScorerRegistry,
       isPartialPart: isPartialExam,
     });
+    const upgraded = applyDecisionToFallbackEvaluation({
+      fallbackEval: baseFallback,
+      decisionOutput,
+      language: baseSession.language,
+      examType: baseSession.examType,
+      examScorerRegistry,
+      isPartialPart: isPartialExam,
+    });
+    evaluation = upgraded.evaluation;
+    if (upgraded.maxRawScore !== undefined) {
+      maxRawScore = upgraded.maxRawScore;
+    }
   }
 
   if (isStale()) {

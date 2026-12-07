@@ -66,6 +66,107 @@ async function loadRetellRunner(): Promise<typeof import('./runners/retellRunner
   return loadedRetellRunner;
 }
 
+const OBJECTIVE_CHECK_MODES = new Set(['roleplay', 'coach', 'reflex', 'debate']);
+
+function scheduleLiveObjectivesDecisionCheck(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  const curState = deps.get();
+  if (
+    rt.isEnding ||
+    rt.objectiveDecisionInFlight ||
+    curState.sessionState !== 'Ready' ||
+    !OBJECTIVE_CHECK_MODES.has(curState.activeMode)
+  ) {
+    return;
+  }
+  const checklist = curState.activeScenario?.objectiveChecklist ?? [];
+  if (checklist.length === 0) {
+    return;
+  }
+  const unchecked = checklist
+    .map((text, index) => ({ index, text }))
+    .filter((item) => !curState.checkedObjectives[item.index]);
+  if (unchecked.length === 0) {
+    return;
+  }
+  const hasUserSpeech = curState.turns.some(
+    (t) => t.speaker === 'user' && t.text.trim().length > 0,
+  );
+  if (!hasUserSpeech) {
+    return;
+  }
+
+  const appState = useAppStore.getState();
+  if (appState.settings.decisionEnabled === false) {
+    return;
+  }
+  const activeKeyProfile =
+    appState.apiKeys.find((k) => k.id === appState.activeKeyId || k.isActive) ?? null;
+  const candidateModel =
+    appState.settings.decisionModelId?.trim() ||
+    activeKeyProfile?.discoveredDecisionModels?.[0]?.trim();
+  if (!candidateModel) {
+    return;
+  }
+
+  const seqAtStart = deps.getActiveSeq();
+  rt.objectiveDecisionInFlight = true;
+
+  void (async () => {
+    try {
+      const keyResult = await rt.adapters.keyStorage.getActiveKey().catch(() => null);
+      if (seqAtStart !== deps.getActiveSeq() || rt.isEnding || !keyResult?.rawApiKey.trim()) {
+        return;
+      }
+      const { evaluateLiveObjectivesDecision, resolveActiveDecisionModel } =
+        await import('../core/gemini/DecisionClient');
+      const modelId = resolveActiveDecisionModel(appState.settings, keyResult.profile);
+      if (!modelId || seqAtStart !== deps.getActiveSeq() || rt.isEnding) {
+        return;
+      }
+
+      const latestState = deps.get();
+      const stillUnchecked = (latestState.activeScenario?.objectiveChecklist ?? [])
+        .map((text, index) => ({ index, text }))
+        .filter((item) => !latestState.checkedObjectives[item.index]);
+      if (stillUnchecked.length === 0) {
+        return;
+      }
+
+      const res = await evaluateLiveObjectivesDecision({
+        apiKey: keyResult.rawApiKey,
+        modelId,
+        language: latestState.activeLanguage,
+        scenarioTitle: latestState.activeScenario?.titleVi ?? '',
+        objectives: stillUnchecked,
+        recentTurns: latestState.turns,
+      });
+
+      if (seqAtStart !== deps.getActiveSeq() || rt.isEnding || res.completedIndices.length === 0) {
+        return;
+      }
+
+      deps.set((prev) => {
+        const nextChecked = [...prev.checkedObjectives];
+        const nextAuto = { ...prev.autoCheckedObjectives };
+        for (const hit of res.completedIndices) {
+          if (hit.index >= 0 && hit.index < nextChecked.length) {
+            nextChecked[hit.index] = true;
+            nextAuto[hit.index] = { confidence: hit.confidence };
+          }
+        }
+        return {
+          checkedObjectives: nextChecked,
+          autoCheckedObjectives: nextAuto,
+        };
+      });
+    } catch {
+      // Never disturb live voice session if optional objective decision fails.
+    } finally {
+      rt.objectiveDecisionInFlight = false;
+    }
+  })();
+}
+
 /**
  * Cleanly replaces the WebSocket transport without sending `resumptionHandle` and without
  * incrementing `reconnectAttempts`, preserving all turns, speaking stats, and WAV clips.
@@ -1008,6 +1109,7 @@ export function handleLiveWsEvent(
         deps.set(() => ({ canReplayAiTurn: canReplay }));
       }
       rt.strategy.onTurnComplete?.();
+      scheduleLiveObjectivesDecisionCheck(deps, rt);
 
       if (!rt.adapters.audio.isPlaying()) {
         rt.pendingTurnComplete = false;

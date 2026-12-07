@@ -98,6 +98,14 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
     return Array.from(list);
   }, [activeKey, settings.translateModelId]);
 
+  const decisionModelOptions = useMemo(() => {
+    const list = new Set<string>(activeKey?.discoveredDecisionModels ?? []);
+    if (settings.decisionModelId) {
+      list.add(settings.decisionModelId);
+    }
+    return Array.from(list);
+  }, [activeKey, settings.decisionModelId]);
+
   if (!isOpen) {
     return null;
   }
@@ -159,6 +167,8 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
     liveModelId?: string;
     evaluatorModelId?: string;
     translateModelId?: string;
+    decisionModelId?: string;
+    decisionEnabled?: boolean;
   }) => {
     setErrorMessage(null);
     try {
@@ -368,7 +378,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
               >
                 {liveModelOptions.map((modelId) => (
                   <option key={modelId} value={modelId}>
-                    {modelId}
+                    {modelId.includes('extended-thinking') ? `${modelId} (Suy luận sâu)` : modelId}
                   </option>
                 ))}
               </select>
@@ -414,6 +424,43 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
               </select>
             </label>
           </div>
+
+          {decisionModelOptions.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-ai-speaking)]/35 bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm">
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  data-testid="toggle-decision-enabled"
+                  checked={settings.decisionEnabled !== false}
+                  onChange={(e) => {
+                    void handleUpdateModelSetting({ decisionEnabled: e.target.checked });
+                  }}
+                  className="h-4 w-4 rounded border-[var(--border-subtle)]"
+                />
+                <span>Bật Gemini Decision 1 (chấm tức thì &amp; hiệu chuẩn)</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-xs">
+                <span className="text-[var(--text-secondary)]">Decision Model</span>
+                <select
+                  aria-label="Decision Model"
+                  data-testid="select-decision-model"
+                  disabled={settings.decisionEnabled === false}
+                  value={settings.decisionModelId || decisionModelOptions[0] || ''}
+                  onChange={(e) => {
+                    void handleUpdateModelSetting({ decisionModelId: e.target.value });
+                  }}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--state-ai-speaking)] disabled:opacity-50"
+                >
+                  {decisionModelOptions.map((modelId) => (
+                    <option key={modelId} value={modelId}>
+                      {modelId}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-1 flex-col gap-1 text-sm">
