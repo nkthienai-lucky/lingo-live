@@ -12,3 +12,7 @@
 -keepclassmembers class * extends com.getcapacitor.Plugin {
     @com.getcapacitor.PluginMethod public void *(com.getcapacitor.PluginCall);
 }
+
+# Compile-only annotations referenced by Tink/AndroidX Security (transitive via SQLite plugin).
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
