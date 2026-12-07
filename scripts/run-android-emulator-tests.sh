@@ -7,6 +7,7 @@ API_LEVEL="${1:-34}"
   cd android
   chmod +x ./gradlew
   ./gradlew :app:connectedDebugAndroidTest --no-daemon
+  ./gradlew :app:installDebug --no-daemon
 )
 
 adb shell pm grant com.lingolive.app android.permission.RECORD_AUDIO || true
