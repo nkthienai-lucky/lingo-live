@@ -134,12 +134,12 @@ export function CloudSyncSettingsPanel() {
       )}
 
       {isGoogleSignedIn && googleUser ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-[var(--state-success)]/35 bg-gradient-to-br from-[var(--tint-success-bg)]/45 via-[var(--bg-elevated)] to-[var(--bg-elevated)] p-4">
+        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-sm font-bold text-white ring-2 ring-[var(--state-success)]/35 ring-offset-2 ring-offset-[var(--bg-elevated)]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-sm font-bold text-white ring-2 ring-[var(--state-success)]/35 ring-offset-2 ring-offset-[var(--bg-surface)]"
               >
                 {avatarLetter}
               </span>
@@ -195,7 +195,7 @@ export function CloudSyncSettingsPanel() {
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium text-[var(--text-primary)]">
               Đăng nhập bằng Google để sao lưu tự động
@@ -212,7 +212,7 @@ export function CloudSyncSettingsPanel() {
             data-testid="google-signin-btn"
             disabled={isNonWebTarget || googleAuthStatus === 'unconfigured'}
             onClick={() => signInWithGoogle('/?screen=settings')}
-            className="lingo-press lingo-focusable min-h-11 shrink-0 inline-flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-55"
+            className="lingo-press lingo-focusable min-h-11 w-full shrink-0 inline-flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
           >
             <GoogleMarkIcon />
             <span>Đăng nhập với Google</span>

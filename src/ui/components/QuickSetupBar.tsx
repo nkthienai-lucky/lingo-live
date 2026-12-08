@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   X,
+  Zap,
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
@@ -50,6 +51,20 @@ const AiExamGeneratorModal = lazy(() => import('./m4/AiExamGeneratorModal'));
 const SpeakingPartnerBar = lazy(() => import('./m4/SpeakingPartnerBar'));
 
 const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace', 'exam', 'byo'];
+
+const MODE_OPTION_DESCRIPTIONS: Record<M1PracticeMode, string> = {
+  roleplay: 'Nhập vai hội thoại thực tế với AI theo bối cảnh.',
+  coach: 'Gia sư sửa lỗi nhẹ nhàng và gợi ý cách nói tự nhiên.',
+  shadowing: 'Nghe mẫu bản xứ và nhại lại đúng ngữ điệu, tốc độ.',
+  diary: 'Độc thoại nhật ký 120s rèn phản xạ kể chuyện liền mạch.',
+  drill_432: 'Nói cùng chủ đề qua 3 vòng 4p → 3p → 2p để tăng trôi chảy.',
+  debate: 'Tranh luận 2 chiều bảo vệ quan điểm cùng AI phản biện.',
+  interpret: 'Dịch nói song ngữ Việt ↔ ngoại ngữ theo từng lượt.',
+  reflex: 'Trả lời câu hỏi nhanh dưới áp lực đồng hồ đếm ngược.',
+  pronunciation: 'Luyện phát âm chuẩn, trọng âm và nhịp điệu từng câu.',
+  retell: 'Nghe đoạn ngắn rồi tóm tắt, kể lại bằng lời của bạn.',
+  exam_sim: 'Mô phỏng bài thi nói chuẩn áp lực thời gian thật.',
+};
 
 const TOEIC_PARTS: ReadonlyArray<
   'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion'
@@ -392,7 +407,7 @@ export function QuickSetupBar({
   return (
     <section
       aria-label={t('components.quickSetupBar.title')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)]"
     >
       {!isSecureContext && (
         <div
@@ -405,16 +420,30 @@ export function QuickSetupBar({
       )}
 
       {!hasActiveKey && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)]/50 bg-[var(--tint-wait-bg)] p-3.5">
-          <div className="flex items-center gap-2.5 text-sm font-medium text-[var(--state-waiting)]">
-            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('components.quickSetupBar.addKeyPrompt')}</span>
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--accent-text)]/30 bg-gradient-to-r from-[var(--tint-brand-bg)]/60 via-[var(--bg-elevated)] to-[var(--bg-surface)] p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <KeyRound
+                className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
+                aria-hidden="true"
+              />
+              <span>Bắt đầu nói trong 60 giây</span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                1. Kết nối Gemini Key
+              </span>
+              {' → '}
+              <span>2. Kiểm tra trình độ</span>
+              {' → '}
+              <span>3. Nói 60s đầu tiên</span>
+            </p>
           </div>
           <button
             type="button"
             data-testid="empty-key-vault-cta"
             onClick={onOpenKeyVault}
-            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            className="lingo-press lingo-focusable min-h-11 shrink-0 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
             {t('components.quickSetupBar.openKeyVault')}
           </button>
@@ -477,7 +506,7 @@ export function QuickSetupBar({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.languageLabel')}
@@ -549,6 +578,7 @@ export function QuickSetupBar({
             aria-label={t('components.quickSetupBar.modeLabel')}
             value={isExamTrack ? 'exam_sim' : selectedMode}
             disabled={isSessionLocked || isExamTrack}
+            optionDescriptions={isExamTrack ? undefined : MODE_OPTION_DESCRIPTIONS}
             onChange={(e) => {
               void selectSetupAxis({ mode: e.target.value as M1PracticeMode });
             }}
@@ -771,7 +801,7 @@ export function QuickSetupBar({
                 onClick={handleWarmup}
                 className="lingo-press lingo-focusable min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <Zap className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
                 <span>{t('components.quickSetupBar.warmupCta')}</span>
               </button>
             )}
@@ -920,7 +950,7 @@ export function QuickSetupBar({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)] pt-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"

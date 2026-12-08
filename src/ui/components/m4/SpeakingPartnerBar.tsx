@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Volume2 } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import type {
   AiPaceStyle,
@@ -38,6 +38,55 @@ const MOOD_OPTIONS: ReadonlyArray<{ value: PersonaMood; label: string }> = [
   { value: 'friendly', label: 'Thân thiện' },
   { value: 'busy', label: 'Bận rộn' },
   { value: 'skeptical', label: 'Khó tính' },
+];
+
+const VOICE_DESCRIPTIONS: Record<string, string> = {
+  Aoede: 'Nữ · Ấm áp, rõ chữ',
+  Charon: 'Nam · Trầm, điềm tĩnh',
+  Fenrir: 'Nam · Mạnh mẽ, dứt khoát',
+  Kore: 'Nữ · Sáng, tự nhiên',
+  Puck: 'Trẻ · Nhanh nhẹn, thân thiện',
+  Leda: 'Nữ · Nhẹ nhàng, thư thái',
+  Orus: 'Nam · Chững chạc, chuẩn mực',
+  Zephyr: 'Trung tính · Tươi sáng, mượt mà',
+};
+
+const COACH_PRESETS: ReadonlyArray<{
+  id: 'gentle_tutor' | 'natural_native' | 'strict_interviewer';
+  label: string;
+  hint: string;
+  correction: CorrectionIntensity;
+  pace: AiPaceStyle;
+  mood: PersonaMood;
+  voice: string;
+}> = [
+  {
+    id: 'gentle_tutor',
+    label: 'Gia sư nhẹ',
+    hint: 'Sửa nhẹ · Chậm rõ · Aoede',
+    correction: 'gentle',
+    pace: 'slow_clear',
+    mood: 'friendly',
+    voice: 'Aoede',
+  },
+  {
+    id: 'natural_native',
+    label: 'Bản xứ tự nhiên',
+    hint: 'Cân bằng · Tự nhiên · Puck',
+    correction: 'balanced',
+    pace: 'natural',
+    mood: 'friendly',
+    voice: 'Puck',
+  },
+  {
+    id: 'strict_interviewer',
+    label: 'Phỏng vấn gắt',
+    hint: 'Sửa gắt · Nhanh · Charon',
+    correction: 'strict',
+    pace: 'fast_challenging',
+    mood: 'skeptical',
+    voice: 'Charon',
+  },
 ];
 
 export interface SpeakingPartnerBarProps {
@@ -84,9 +133,48 @@ export function SpeakingPartnerBar({
       data-testid="speaking-partner-bar"
       className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-3"
     >
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
-        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Bạn đối thoại AI</span>
+      <div
+        role="group"
+        aria-label="Gợi ý nhanh bạn đối thoại"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        <span className="mr-1 text-[11px] font-medium text-[var(--text-secondary)]">
+          Chế độ nhanh:
+        </span>
+        {COACH_PRESETS.map((preset) => {
+          const isActive =
+            activeCorrection === preset.correction &&
+            activePace === preset.pace &&
+            activeMood === preset.mood;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`partner-preset-${preset.id}`}
+              aria-pressed={isActive}
+              disabled={disabled}
+              title={preset.hint}
+              onClick={() =>
+                applySetting({
+                  correctionIntensity: preset.correction,
+                  aiPaceStyle: preset.pace,
+                  personaMood: preset.mood,
+                  voiceByLanguage: {
+                    ...settings.voiceByLanguage,
+                    [activeLanguage]: preset.voice,
+                  },
+                })
+              }
+              className={`lingo-press lingo-focusable min-h-9 rounded-full border px-3 py-1 text-xs font-medium disabled:opacity-50 ${
+                isActive
+                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] font-semibold text-[var(--accent-text)]'
+                  : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-control-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -152,6 +240,7 @@ export function SpeakingPartnerBar({
             data-testid="partner-voice-select"
             value={currentVoice}
             disabled={disabled}
+            optionDescriptions={VOICE_DESCRIPTIONS}
             onChange={(e) => {
               const nextVoice = e.target.value;
               applySetting({

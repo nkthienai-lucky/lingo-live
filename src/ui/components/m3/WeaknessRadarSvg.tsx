@@ -12,17 +12,17 @@ export interface WeaknessRadarSvgProps {
 }
 
 const CENTER_X = 210;
-const CENTER_Y = 135;
-const MAX_RADIUS = 64;
+const CENTER_Y = 140;
+const MAX_RADIUS = 82;
 
 const AXIS_VECTORS: Record<
   WeaknessAxisId,
   { dx: number; dy: number; lx: number; ly: number; anchor: 'middle' | 'start' | 'end' }
 > = {
-  fluency: { dx: 0, dy: -1, lx: 210, ly: 32, anchor: 'middle' },
-  lexical: { dx: 1, dy: 0, lx: 288, ly: 131, anchor: 'start' },
-  grammar: { dx: 0, dy: 1, lx: 210, ly: 222, anchor: 'middle' },
-  pronunciation: { dx: -1, dy: 0, lx: 132, ly: 131, anchor: 'end' },
+  fluency: { dx: 0, dy: -1, lx: 210, ly: 24, anchor: 'middle' },
+  lexical: { dx: 1, dy: 0, lx: 306, ly: 136, anchor: 'start' },
+  grammar: { dx: 0, dy: 1, lx: 210, ly: 244, anchor: 'middle' },
+  pronunciation: { dx: -1, dy: 0, lx: 114, ly: 136, anchor: 'end' },
 };
 
 function getAxisLabel(axis: WeaknessAxisId): string {
@@ -138,9 +138,71 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
       {!showRadar ? (
         <div
           data-testid="weakness-radar-empty"
-          className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center"
+          className="flex flex-col items-center gap-3.5 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center"
         >
-          <p className="text-sm text-[var(--text-secondary)]">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 164"
+            className="h-36 w-full max-w-[240px] opacity-85"
+          >
+            {[0.35, 0.68, 1].map((scale) => {
+              const r = 52 * scale;
+              const pts = `120,${82 - r} ${120 + r},82 120,${82 + r} ${120 - r},82`;
+              return (
+                <polygon
+                  key={scale}
+                  points={pts}
+                  fill="none"
+                  stroke="var(--border-control)"
+                  strokeOpacity={0.55}
+                  strokeDasharray="3 3"
+                  strokeWidth={1}
+                />
+              );
+            })}
+            <line
+              x1={120}
+              y1={30}
+              x2={120}
+              y2={134}
+              stroke="var(--border-control)"
+              strokeOpacity={0.45}
+              strokeDasharray="2 3"
+              strokeWidth={1}
+            />
+            <line
+              x1={68}
+              y1={82}
+              x2={172}
+              y2={82}
+              stroke="var(--border-control)"
+              strokeOpacity={0.45}
+              strokeDasharray="2 3"
+              strokeWidth={1}
+            />
+            <polygon
+              points="120,42 158,82 120,114 82,82"
+              fill="var(--state-ai-speaking)"
+              fillOpacity={0.12}
+              stroke="var(--state-ai-speaking)"
+              strokeOpacity={0.45}
+              strokeDasharray="4 3"
+              strokeWidth={1.5}
+            />
+            <text x={120} y={18} textAnchor="middle" fontSize="9.5" fill="var(--text-secondary)">
+              {getAxisLabel('fluency')}
+            </text>
+            <text x={180} y={85} textAnchor="start" fontSize="9.5" fill="var(--text-secondary)">
+              {getAxisLabel('lexical')}
+            </text>
+            <text x={120} y={152} textAnchor="middle" fontSize="9.5" fill="var(--text-secondary)">
+              {getAxisLabel('grammar')}
+            </text>
+            <text x={60} y={85} textAnchor="end" fontSize="9.5" fill="var(--text-secondary)">
+              {getAxisLabel('pronunciation')}
+            </text>
+          </svg>
+          <p className="max-w-sm text-sm text-[var(--text-secondary)]">
             {t('components.weaknessRadar.notEnoughSessions', {
               count: summary.sessionCount,
               min: summary.minRequired,
@@ -150,7 +212,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
             <div className="flex justify-between text-xs font-medium text-[var(--text-secondary)]">
               <span>Tiến độ mở khóa Radar</span>
               <span className="tabular-nums">
-                {summary.sessionCount}/{summary.minRequired}
+                {summary.sessionCount}/{summary.minRequired} buổi
               </span>
             </div>
             <div
@@ -186,8 +248,8 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 grammar: axisScoreMap.grammar,
                 pronunciation: axisScoreMap.pronunciation,
               })}
-              viewBox="0 0 420 270"
-              className="h-60 w-full max-w-[420px]"
+              viewBox="0 0 420 276"
+              className="h-64 w-full max-w-[420px]"
             >
               {[0.33, 0.66, 1].map((scale) => {
                 const r = MAX_RADIUS * scale;

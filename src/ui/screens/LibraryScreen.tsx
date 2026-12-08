@@ -1,5 +1,5 @@
 import { AlertTriangle, Bookmark, Compass, History, ShieldAlert, X } from 'lucide-react';
-import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { LibraryTabId } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -12,6 +12,27 @@ const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
 const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
 const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
 const SpeakingProgressChart = lazy(() => import('../components/m4/SpeakingProgressChart'));
+
+function scrollToTopRespectingMotion(): void {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.scrollTo !== 'function' ||
+    (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))
+  ) {
+    return;
+  }
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try {
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  } catch {
+    // Fallback for environments without smooth scroll support.
+  }
+}
 
 export interface LibraryScreenProps {
   onOpenKeyVault?: () => void;
@@ -33,12 +54,21 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const setActiveTab = useAppStore((s) => s.setActiveLibraryTab);
   const [progressSubTab, setProgressSubTab] = useState<'charts' | 'study_path'>('charts');
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
+  const hasMountedScrollRef = useRef(false);
   const tabRefs = useRef<Record<LibraryTabId, HTMLButtonElement | null>>({
     mistakes: null,
     phrasebook: null,
     progress: null,
     history: null,
   });
+
+  useEffect(() => {
+    if (!hasMountedScrollRef.current) {
+      hasMountedScrollRef.current = true;
+      return;
+    }
+    scrollToTopRespectingMotion();
+  }, [activeTab, progressSubTab]);
 
   const visibleSessions = useMemo(
     () =>

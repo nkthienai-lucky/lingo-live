@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, Circle, Compass, Loader2, Play } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Circle, Compass, Loader2, Play } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -383,7 +383,11 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                     inert={isExpanded ? undefined : true}
                     className="lingo-collapse-inner"
                   >
-                    <ol start={group.startOrder} className="flex flex-col gap-2.5 pt-1">
+                    <ol start={group.startOrder} className="relative flex flex-col gap-3 pt-2 pl-7">
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-6 left-[11px] top-6 w-0.5 rounded-full bg-[var(--border-subtle)]"
+                      />
                       {group.lessons.map((lesson) => {
                         const isDone = completedSet.has(lesson.id);
                         const isNext = lesson.id === nextLessonId;
@@ -392,12 +396,30 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                           <li
                             key={lesson.id}
                             data-testid={`study-lesson-${lesson.id}`}
-                            className={`lingo-card-hover flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                            className={`lingo-card-hover relative flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 sm:p-4 ${
                               isNext
                                 ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                             }`}
                           >
+                            <span
+                              aria-hidden="true"
+                              className={`absolute -left-7 top-4 flex h-6 w-6 items-center justify-center rounded-full ${
+                                isDone
+                                  ? 'bg-[var(--state-success)] text-white shadow-sm'
+                                  : isNext
+                                    ? 'border-2 border-[var(--accent-solid-bg)] bg-[var(--bg-surface)] ring-4 ring-[var(--accent-solid-bg)]/20'
+                                    : 'border-2 border-[var(--border-control)] bg-[var(--bg-surface)]'
+                              }`}
+                            >
+                              {isDone ? (
+                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                              ) : isNext ? (
+                                <span className="h-2 w-2 rounded-full bg-[var(--accent-solid-bg)]" />
+                              ) : (
+                                <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-secondary)]/50" />
+                              )}
+                            </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
                               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                 <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">

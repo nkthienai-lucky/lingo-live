@@ -75,6 +75,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const [page, setPage] = useState(1);
   const [twistByCardId, setTwistByCardId] = useState<Record<string, number | null>>({});
   const [twistSpinSeqById, setTwistSpinSeqById] = useState<Record<string, number>>({});
+  const [favPopSeqById, setFavPopSeqById] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (prevBandRef.current !== settings.preferredBand) {
@@ -328,12 +329,12 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       id="catalog-browser"
       aria-label="Kho bài luyện nói"
       data-testid="catalog-browser"
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">
+            <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
               Kho Tình huống Nói ({activeLevelBadge} ·{' '}
               <span data-testid="catalog-level-completion">
                 {levelCompletedCount}/{levelSituations.length}
@@ -354,28 +355,109 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-[var(--state-ai-speaking)]/30 bg-[var(--tint-ai-bg)]/45 p-3 sm:flex-row sm:items-center">
-        <input
-          type="text"
-          aria-label="Từ khóa gợi ý kịch bản AI"
-          placeholder="Gợi ý riêng (vd: bán hàng B2B)..."
-          value={topicHint}
-          disabled={isGeneratingAi || isSessionLocked}
-          onChange={(e) => setTopicHint(e.target.value)}
-          className="lingo-field min-h-11 w-full flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] sm:text-sm"
-        />
-        <button
-          type="button"
-          data-testid="catalog-ai-expand-btn"
-          disabled={isGeneratingAi || isSessionLocked}
-          onClick={() => {
-            void handleExpandAiCatalog();
-          }}
-          className="lingo-press lingo-focusable min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
-        >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
-        </button>
+      <div
+        role="group"
+        aria-label="Cấp độ luyện nói"
+        className="no-scrollbar scroll-fade-x flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+      >
+        {levelSpecs.map((spec) => {
+          const active = selectedLevelKey === spec.key;
+          return (
+            <button
+              key={spec.key}
+              type="button"
+              data-testid={`catalog-level-tab-${spec.key}`}
+              aria-pressed={active}
+              onClick={() => {
+                setSelectedLevelKey(spec.key);
+                setPage(1);
+              }}
+              className={`lingo-press lingo-focusable h-9 max-sm:h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold ${
+                active
+                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
+              }`}
+            >
+              {spec.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[1.15fr_1fr] lg:items-center">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_minmax(148px,auto)] sm:items-center">
+          <div className="relative w-full min-w-0">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Tìm kiếm bài luyện nói"
+              data-testid="catalog-search-input"
+              placeholder="Tìm tên, vai, mục tiêu hoặc #001..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="lingo-field h-10 max-sm:h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-1.5 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setPage(1);
+                }}
+                className="lingo-press lingo-focusable absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <SelectField
+            aria-label="Lọc trạng thái hoàn thành"
+            data-testid="catalog-status-filter"
+            value={statusFilter}
+            selectClassName="h-10 max-sm:h-11 min-w-[144px]"
+            onChange={(e) => {
+              setStatusFilter(e.target.value as CatalogStatusFilter);
+              setPage(1);
+            }}
+          >
+            <option value="all">Tất cả</option>
+            <option value="uncompleted">Chưa nói</option>
+            <option value="completed">Đã xong</option>
+            <option value="favorite">Yêu thích</option>
+          </SelectField>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-[var(--state-ai-speaking)]/25 bg-[var(--tint-ai-bg)]/35 p-1.5">
+          <input
+            type="text"
+            aria-label="Từ khóa gợi ý kịch bản AI"
+            placeholder="Gợi ý AI (vd: bán hàng B2B)..."
+            value={topicHint}
+            disabled={isGeneratingAi || isSessionLocked}
+            onChange={(e) => setTopicHint(e.target.value)}
+            className="lingo-field h-9 max-sm:h-10 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+          />
+          <button
+            type="button"
+            data-testid="catalog-ai-expand-btn"
+            disabled={isGeneratingAi || isSessionLocked}
+            onClick={() => {
+              void handleExpandAiCatalog();
+            }}
+            className="lingo-press lingo-focusable h-9 max-sm:h-10 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
+          </button>
+        </div>
       </div>
 
       {aiStatus && (
@@ -403,87 +485,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
 
       <div
         role="group"
-        aria-label="Cấp độ luyện nói"
-        className="no-scrollbar scroll-fade-x flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
-      >
-        {levelSpecs.map((spec) => {
-          const active = selectedLevelKey === spec.key;
-          return (
-            <button
-              key={spec.key}
-              type="button"
-              data-testid={`catalog-level-tab-${spec.key}`}
-              aria-pressed={active}
-              onClick={() => {
-                setSelectedLevelKey(spec.key);
-                setPage(1);
-              }}
-              className={`lingo-press lingo-focusable h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold ${
-                active
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
-              }`}
-            >
-              {spec.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_minmax(176px,auto)] sm:items-center">
-        <div className="relative w-full min-w-0">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Tìm kiếm bài luyện nói"
-            data-testid="catalog-search-input"
-            placeholder="Tìm tên, vai, mục tiêu hoặc #001..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              aria-label="Xóa từ khóa tìm kiếm"
-              onClick={() => {
-                setSearchQuery('');
-                setPage(1);
-              }}
-              className="lingo-press lingo-focusable absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        <SelectField
-          aria-label="Lọc trạng thái hoàn thành"
-          data-testid="catalog-status-filter"
-          value={statusFilter}
-          selectClassName="min-w-[160px]"
-          onChange={(e) => {
-            setStatusFilter(e.target.value as CatalogStatusFilter);
-            setPage(1);
-          }}
-        >
-          <option value="all">Tất cả</option>
-          <option value="uncompleted">Chưa nói</option>
-          <option value="completed">Đã xong</option>
-          <option value="favorite">Yêu thích</option>
-        </SelectField>
-      </div>
-
-      <div
-        role="group"
         aria-label="Bộ lọc lĩnh vực giao tiếp"
-        className="no-scrollbar scroll-fade-x flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+        className="no-scrollbar scroll-fade-x flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 pr-6"
       >
         <button
           type="button"
@@ -538,6 +541,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           {pagedSituations.map((sit) => {
             const twistIdx = twistByCardId[sit.id] ?? null;
             const spinSeq = twistSpinSeqById[sit.id] ?? 0;
+            const favPopSeq = favPopSeqById[sit.id] ?? 0;
             const isFav = favoriteSet.has(sit.id);
             const isDone = completedSet.has(sit.id);
             const isSelected = selectedScenarioId === sit.id;
@@ -548,7 +552,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               <li
                 key={sit.id}
                 data-testid={`catalog-card-${sit.id}`}
-                className={`lingo-card-hover flex h-full flex-col justify-between gap-3 rounded-2xl border p-4 ${
+                className={`lingo-card-hover flex h-full flex-col justify-between gap-2.5 rounded-2xl border p-3.5 sm:p-4 ${
                   isSelected
                     ? 'border-[var(--accent-text)]/65 bg-gradient-to-b from-[var(--tint-brand-bg)]/35 to-[var(--bg-elevated)]/90 [box-shadow:var(--shadow-control)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 [box-shadow:var(--shadow-control)]'
@@ -557,11 +561,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="font-mono font-semibold text-[var(--accent-text)]">
+                      <span className="rounded-md bg-[var(--tint-brand-bg)]/70 px-1.5 py-0.5 font-mono font-semibold text-[var(--accent-text)]">
                         {numLabel}
-                      </span>
-                      <span className="text-[var(--text-secondary)]" aria-hidden="true">
-                        ·
                       </span>
                       <span className="font-semibold text-[var(--state-ai-speaking)]">
                         {formatCatalogLevelBadge(sit.language, resolveSituationNativeLevel(sit))}
@@ -607,6 +608,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                         aria-pressed={isFav}
                         aria-label={isFav ? `Bỏ yêu thích ${numLabel}` : `Yêu thích ${numLabel}`}
                         onClick={() => {
+                          setFavPopSeqById((prev) => ({
+                            ...prev,
+                            [sit.id]: (prev[sit.id] ?? 0) + 1,
+                          }));
                           void toggleFavoriteSituation(sit.id);
                         }}
                         className={`lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border bg-[var(--bg-surface)] ${
@@ -616,7 +621,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                         }`}
                       >
                         <Star
-                          className="h-4 w-4"
+                          key={favPopSeq}
+                          className={isFav && favPopSeq > 0 ? 'h-4 w-4 lingo-pop' : 'h-4 w-4'}
                           fill={isFav ? 'currentColor' : 'none'}
                           aria-hidden="true"
                         />
@@ -626,7 +632,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
 
                   <h3
                     lang={sit.language}
-                    className="text-sm font-semibold text-[var(--text-primary)]"
+                    className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
                   >
                     {isRubyAstActive ? (
                       <RubyText text={sit.titleVi} lang={activeLang} />
@@ -638,7 +644,9 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   <p className="text-xs font-medium text-[var(--text-secondary)]">
                     Vai: <span className="text-[var(--text-primary)]">{sit.userRole}</span>
                   </p>
-                  <p className="line-clamp-2 text-xs text-[var(--text-secondary)]">{sit.goalVi}</p>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {sit.goalVi}
+                  </p>
 
                   {sit.recommendedModes && sit.recommendedModes.length > 0 && (
                     <div
@@ -675,7 +683,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   )}
                 </div>
 
-                <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:justify-between sm:gap-2">
+                <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 border-t border-[var(--border-subtle)]/60 pt-2.5 sm:flex sm:justify-between sm:gap-2">
                   <button
                     type="button"
                     data-testid={`catalog-twist-btn-${sit.id}`}

@@ -5,7 +5,8 @@ import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 
 const BAR_WEIGHTS = [0.45, 0.72, 0.95, 1.0, 0.88, 0.65, 0.42];
-const AI_WAVE_DELAYS_MS = [0, 140, 280, 140, 0];
+const AI_WAVE_DELAYS_MS = [0, 120, 240, 160, 280, 100, 40];
+const AI_WAVE_HEIGHTS = ['h-6', 'h-8', 'h-10', 'h-11', 'h-10', 'h-8', 'h-6'];
 const WAITING_DOT_DELAYS_MS = [0, 180, 360];
 
 export interface WaveformStageProps {
@@ -207,75 +208,130 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   }
 
   const stateSurfaceClass = isUserSpeaking
-    ? 'border-[var(--state-recording)] bg-[radial-gradient(ellipse_at_center,var(--tint-rec-bg)_0%,var(--bg-surface)_72%)]'
+    ? 'border-[var(--state-recording)]/45 bg-[radial-gradient(ellipse_at_center,var(--tint-rec-bg)_0%,transparent_72%)]'
     : isAiSpeaking
-      ? 'border-[var(--state-ai-speaking)] bg-[radial-gradient(ellipse_at_center,var(--tint-ai-bg)_0%,var(--bg-surface)_72%)]'
+      ? 'border-[var(--state-ai-speaking)]/45 bg-[radial-gradient(ellipse_at_center,var(--tint-ai-bg)_0%,transparent_72%)]'
       : isConnecting || isEvaluating
-        ? 'border-[var(--accent-text)] bg-[radial-gradient(ellipse_at_center,var(--tint-brand-bg)_0%,var(--bg-surface)_72%)]'
+        ? 'border-[var(--accent-text)]/40 bg-[radial-gradient(ellipse_at_center,var(--tint-brand-bg)_0%,transparent_72%)]'
         : isReconnecting || isWaitingAi || isHandsFreePaused
-          ? 'border-[var(--state-waiting)] bg-[radial-gradient(ellipse_at_center,var(--tint-wait-bg)_0%,var(--bg-surface)_72%)]'
+          ? 'border-[var(--state-waiting)]/45 bg-[radial-gradient(ellipse_at_center,var(--tint-wait-bg)_0%,transparent_72%)]'
           : isExamLocked
-            ? 'border-[var(--border-subtle)] bg-[var(--bg-recessed)] opacity-80'
-            : 'border-[var(--border-subtle)] bg-[radial-gradient(ellipse_at_center,var(--tint-success-bg)_0%,var(--bg-surface)_74%)]';
+            ? 'border-[var(--border-subtle)]/60 bg-[var(--bg-recessed)]/70 opacity-85'
+            : 'border-[var(--border-subtle)]/70 bg-[radial-gradient(ellipse_at_center,var(--tint-success-bg)_0%,transparent_74%)]';
+
+  const orbRingClass = isUserSpeaking
+    ? 'border-[var(--state-recording)]/75 bg-[var(--tint-rec-bg)]/90'
+    : isAiSpeaking
+      ? 'border-[var(--state-ai-speaking)]/75 bg-[var(--tint-ai-bg)]/90'
+      : isConnecting || isEvaluating
+        ? 'border-[var(--accent-text)]/55 bg-[var(--tint-brand-bg)]/80'
+        : isReconnecting || isWaitingAi || isHandsFreePaused
+          ? 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)]/80'
+          : isExamLocked
+            ? 'border-[var(--border-control)]/70 bg-[var(--bg-recessed)]'
+            : 'border-[var(--state-success)]/55 bg-[var(--tint-success-bg)]/80';
+
+  const orbMicroStatus = isUserSpeaking
+    ? rmsEnergy > 0.02
+      ? 'Tín hiệu giọng nói rõ'
+      : 'Đang thu micro'
+    : isAiSpeaking
+      ? 'Phản hồi trực tiếp'
+      : isConnecting
+        ? 'Thiết lập kênh âm thanh'
+        : isEvaluating
+          ? 'Đang tổng hợp đánh giá'
+          : null;
 
   return (
     <section
       aria-label={getStatusText()}
-      className={`flex flex-col items-center justify-center gap-3 rounded-2xl border px-5 py-6 transition-[border-color,background,box-shadow] duration-300 ease-out [box-shadow:var(--shadow-card)] ${stateSurfaceClass}`}
+      className={`flex min-h-[144px] sm:min-h-[164px] flex-col items-center justify-center gap-3 rounded-2xl border px-5 py-5 transition-[border-color,background-color] duration-300 ease-out ${stateSurfaceClass}`}
     >
-      <div className="flex h-14 items-center justify-center gap-1.5" aria-hidden="true">
-        {isUserSpeaking ? (
-          BAR_WEIGHTS.map((weight, idx) => {
-            const scale = Number(Math.max(0.22, Math.min(1, weight * normalizedEnergy)).toFixed(3));
-            return (
-              <span
-                key={idx}
-                data-testid="waveform-bar"
-                style={{ transform: `scaleY(${scale})` }}
-                className="h-12 w-2 origin-center rounded-full bg-[var(--state-recording)] transition-transform duration-75 motion-reduce:transition-none"
-              />
-            );
-          })
-        ) : isAiSpeaking ? (
-          <div className="flex h-12 items-center gap-1.5">
-            {AI_WAVE_DELAYS_MS.map((delayMs, idx) => (
-              <span
-                key={idx}
-                style={{ animationDelay: `${delayMs}ms` }}
-                className="h-10 w-1.5 origin-center rounded-full bg-[var(--state-ai-speaking)] animate-[lingo-wave_1.1s_ease-in-out_infinite] motion-reduce:animate-none"
-              />
-            ))}
-          </div>
-        ) : isConnecting || isEvaluating ? (
-          <Radio className="h-8 w-8 animate-pulse motion-reduce:animate-none text-[var(--accent-text)]" />
-        ) : isReconnecting ? (
-          <RefreshCw className="h-7 w-7 animate-spin motion-reduce:animate-none text-[var(--state-waiting)]" />
-        ) : isWaitingAi ? (
-          <div className="flex items-center gap-2">
-            {WAITING_DOT_DELAYS_MS.map((delayMs, idx) => (
-              <span
-                key={idx}
-                style={{ animationDelay: `${delayMs}ms` }}
-                className="h-2.5 w-2.5 rounded-full bg-[var(--state-waiting)] animate-[lingo-dot-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
-              />
-            ))}
-          </div>
-        ) : isHandsFreePaused ? (
-          <MicOff className="h-7 w-7 text-[var(--state-waiting)]" />
-        ) : isExamLocked ? (
-          <Lock className="h-7 w-7 text-[var(--text-secondary)]" />
-        ) : (
-          <div className="relative flex h-11 w-11 items-center justify-center">
-            <span className="absolute inset-0 rounded-full border-2 border-[var(--state-success)] bg-[var(--tint-success-bg)] animate-[lingo-breathe_2.4s_ease-in-out_infinite] motion-reduce:animate-none" />
-            <span className="relative h-3.5 w-3.5 rounded-full bg-[var(--state-success)]" />
-          </div>
+      <div
+        className="relative flex h-[104px] w-[104px] items-center justify-center"
+        aria-hidden="true"
+      >
+        {(isUserSpeaking || isAiSpeaking) && (
+          <span
+            className={`lingo-orb-halo pointer-events-none absolute -inset-2.5 rounded-full border motion-reduce:animate-none ${
+              isUserSpeaking
+                ? 'border-[var(--state-recording)]/45 bg-[var(--state-recording)]/12'
+                : 'border-[var(--state-ai-speaking)]/45 bg-[var(--state-ai-speaking)]/12'
+            }`}
+          />
         )}
+
+        {(isConnecting || isEvaluating) && (
+          <span className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-transparent border-t-[var(--accent-text)]/80 border-r-[var(--accent-text)]/35 animate-spin motion-reduce:animate-none" />
+        )}
+
+        <div
+          className={`relative flex h-[104px] w-[104px] items-center justify-center rounded-full border-2 transition-[border-color,background-color] duration-300 ${orbRingClass}`}
+        >
+          <span className="pointer-events-none absolute inset-1.5 rounded-full border border-white/10" />
+
+          {isUserSpeaking ? (
+            <div className="relative flex h-12 items-center justify-center gap-1.5">
+              {BAR_WEIGHTS.map((weight, idx) => {
+                const scale = Number(
+                  Math.max(0.22, Math.min(1, weight * normalizedEnergy)).toFixed(3),
+                );
+                return (
+                  <span
+                    key={idx}
+                    data-testid="waveform-bar"
+                    style={{ transform: `scaleY(${scale})` }}
+                    className="h-11 w-1.5 origin-center rounded-full bg-[var(--state-recording)] transition-transform duration-75 motion-reduce:transition-none"
+                  />
+                );
+              })}
+            </div>
+          ) : isAiSpeaking ? (
+            <div className="relative flex h-12 items-center justify-center gap-1.5">
+              {AI_WAVE_DELAYS_MS.map((delayMs, idx) => (
+                <span
+                  key={idx}
+                  data-testid="waveform-bar"
+                  style={{ animationDelay: `${delayMs}ms` }}
+                  className={`${AI_WAVE_HEIGHTS[idx] ?? 'h-8'} w-1.5 origin-center rounded-full bg-[var(--state-ai-speaking)] animate-[lingo-wave_1.1s_ease-in-out_infinite] motion-reduce:animate-none`}
+                />
+              ))}
+            </div>
+          ) : isConnecting || isEvaluating ? (
+            <div className="relative flex h-14 w-14 items-center justify-center">
+              <span className="absolute inset-0 rounded-full border border-[var(--accent-text)]/40 animate-[lingo-breathe_2.2s_ease-in-out_infinite] motion-reduce:animate-none" />
+              <Radio className="relative h-7 w-7 animate-pulse motion-reduce:animate-none text-[var(--accent-text)]" />
+            </div>
+          ) : isReconnecting ? (
+            <RefreshCw className="h-7 w-7 animate-spin motion-reduce:animate-none text-[var(--state-waiting)]" />
+          ) : isWaitingAi ? (
+            <div className="flex items-center gap-2">
+              {WAITING_DOT_DELAYS_MS.map((delayMs, idx) => (
+                <span
+                  key={idx}
+                  style={{ animationDelay: `${delayMs}ms` }}
+                  className="h-2.5 w-2.5 rounded-full bg-[var(--state-waiting)] animate-[lingo-dot-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+                />
+              ))}
+            </div>
+          ) : isHandsFreePaused ? (
+            <MicOff className="h-7 w-7 text-[var(--state-waiting)]" />
+          ) : isExamLocked ? (
+            <Lock className="h-7 w-7 text-[var(--text-secondary)]" />
+          ) : (
+            <div className="relative flex h-12 w-12 items-center justify-center">
+              <span className="absolute inset-0 rounded-full border-2 border-[var(--state-success)]/70 bg-[var(--tint-success-bg)] animate-[lingo-breathe_2.4s_ease-in-out_infinite] motion-reduce:animate-none" />
+              <span className="relative h-3.5 w-3.5 rounded-full bg-[var(--state-success)]" />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col items-center gap-1 text-center">
         <p
           aria-live="polite"
-          className={`text-sm font-medium ${
+          className={`text-sm font-semibold tracking-tight ${
             isUserSpeaking
               ? 'text-[var(--state-recording)]'
               : isAiSpeaking
@@ -288,8 +344,14 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
           {getStatusText()}
         </p>
 
+        {orbMicroStatus && (
+          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+            {orbMicroStatus}
+          </span>
+        )}
+
         {isReconnecting && resumptionHandle && (
-          <span className="rounded-full border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+          <span className="rounded-full bg-[var(--tint-wait-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
             Giữ nguyên hội thoại
           </span>
         )}

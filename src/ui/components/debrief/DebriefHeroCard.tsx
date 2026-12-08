@@ -86,6 +86,43 @@ function estimateRingProgressPct(session: SessionRecord): number {
   }
 }
 
+function shouldSkipHeroAnimation(): boolean {
+  if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') {
+    return true;
+  }
+  const maybeProcess = (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process;
+  if (maybeProcess?.env?.NODE_ENV === 'test') {
+    return true;
+  }
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function formatScoreProgress(rawScore: string, progress: number): string {
+  if (progress >= 1) {
+    return rawScore;
+  }
+  const match = /^(\d+(?:\.\d+)?)(.*)$/.exec(rawScore.trim());
+  if (!match) {
+    return rawScore;
+  }
+  const numStr = match[1]!;
+  const suffix = match[2] ?? '';
+  const targetVal = Number.parseFloat(numStr);
+  if (!Number.isFinite(targetVal) || targetVal <= 0) {
+    return rawScore;
+  }
+  const dotIdx = numStr.indexOf('.');
+  const decimals = dotIdx >= 0 ? numStr.length - dotIdx - 1 : 0;
+  const current = targetVal * Math.max(0, Math.min(1, progress));
+  return `${decimals > 0 ? current.toFixed(decimals) : Math.round(current)}${suffix}`;
+}
+
 /**
  * Celebratory Debrief hero score ring, exam calibration badges, 3-KPI strip, and batch retry CTA.
  */
@@ -118,26 +155,44 @@ export function DebriefHeroCard({
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - ringPct / 100);
-  const [ringAnimated, setRingAnimated] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+  const rawOverallScore = evaluation?.overallBand ?? session.targetBand;
+  const skipAnimation = shouldSkipHeroAnimation();
+  const [ringAnimated, setRingAnimated] = useState(skipAnimation);
+  const [scoreAnimProgress, setScoreAnimProgress] = useState(() => (skipAnimation ? 1 : 0));
 
   useEffect(() => {
-    if (ringAnimated) {
+    if (shouldSkipHeroAnimation()) {
+      setRingAnimated(true);
+      setScoreAnimProgress(1);
       return;
     }
-    if (typeof requestAnimationFrame !== 'function') {
-      setRingAnimated(true);
-      return;
-    }
-    const rafId = requestAnimationFrame(() => {
-      setRingAnimated(true);
-    });
+    setRingAnimated(false);
+    setScoreAnimProgress(0);
+
+    let rafId = 0;
+    const durationMs = 450;
+    let startTs: number | null = null;
+
+    const tick = (now: number) => {
+      if (startTs === null) {
+        startTs = now;
+        setRingAnimated(true);
+      }
+      const elapsed = now - startTs;
+      const linear = Math.min(1, elapsed / durationMs);
+      // Cubic ease-out for crisp studio count-up
+      const eased = 1 - Math.pow(1 - linear, 3);
+      setScoreAnimProgress(eased);
+      if (linear < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [ringAnimated]);
+  }, [session.id, rawOverallScore]);
+
+  const animatedScoreLabel = formatScoreProgress(rawOverallScore, scoreAnimProgress);
   const paceBenchmark = getCefrPaceBenchmark(session.language, session.targetBand);
   const paceClass = classifyPaceAgainstBenchmark(session.speedMetric, paceBenchmark);
   const isTextFallback = session.evaluationMode === 'text_fallback';
@@ -349,6 +404,16 @@ export function DebriefHeroCard({
               <circle
                 cx="42"
                 cy="42"
+                r={40}
+                fill="none"
+                stroke="var(--border-control)"
+                strokeOpacity={0.55}
+                strokeWidth="2"
+                strokeDasharray="2 6"
+              />
+              <circle
+                cx="42"
+                cy="42"
                 r={radius}
                 fill="none"
                 stroke="var(--bg-recessed)"
@@ -375,7 +440,7 @@ export function DebriefHeroCard({
               <div className="flex items-baseline gap-1.5">
                 <Award className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
                 <span className="tabular-nums text-2xl font-bold text-[var(--state-success)]">
-                  {evaluation?.overallBand ?? session.targetBand}
+                  {animatedScoreLabel}
                 </span>
               </div>
               {session.examType === 'toeic_speaking' &&

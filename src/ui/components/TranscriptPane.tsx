@@ -12,6 +12,7 @@ import {
   isRubyAstLanguage,
 } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
+import { SegmentedControl } from './ui/SegmentedControl';
 
 const LEVELS: ReadonlyArray<0 | 1 | 2 | 3> = [0, 1, 2, 3];
 const RECAST_REGEX = /\[RECAST:\s*([^\]]+)\]/gi;
@@ -288,39 +289,28 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
   return (
     <section
       aria-label={t('components.transcriptPane.title')}
-      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
+      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-4 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]/80 pb-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
           {t('components.transcriptPane.title')}
         </h2>
 
-        <div
-          className="inline-flex flex-wrap items-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-recessed)] p-0.5"
-          role="group"
-          aria-label="Transcript"
-        >
-          {LEVELS.map((lvl) => {
-            const active = transcriptLevel === lvl;
-            return (
-              <button
-                key={lvl}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  void setTranscriptLevel(lvl);
-                }}
-                className={`min-h-10 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
-                  active
-                    ? 'bg-[var(--accent-solid-bg)] text-white'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {levelLabel(lvl)}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel="Transcript"
+          size="sm"
+          variant="accent"
+          scrollable
+          options={LEVELS.map((lvl) => ({
+            value: lvl,
+            label: levelLabel(lvl),
+          }))}
+          value={transcriptLevel}
+          onChange={(lvl) => {
+            void setTranscriptLevel(lvl);
+          }}
+          className="sm:flex-wrap"
+        />
       </div>
 
       {isDisconnected && turns.length > 0 && (
@@ -352,8 +342,10 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
               </p>
             )}
 
-            {turns.map((turn) => {
+            {turns.map((turn, index) => {
               const isAi = turn.speaker === 'ai';
+              const isLatestTurn = index === turns.length - 1;
+              const isLatestAiTurn = isAi && turn.id === latestAiTurnId;
               const { mainText, recasts } = isAi
                 ? extractRecastSegments(turn.text)
                 : { mainText: turn.text, recasts: [] as string[] };
@@ -380,11 +372,14 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                 transcriptLevel === 3 && !parsedRuby
                   ? segmentSentenceWords(activeLanguage, displayText)
                   : [];
-              const showReplayBtn = isAi && turn.id === latestAiTurnId && canReplayAiTurn;
+              const showReplayBtn = isLatestAiTurn && canReplayAiTurn;
               const hasTurnAudio =
-                Boolean(turn.audioCacheTurnId) || (turn.id === latestAiTurnId && canReplayAiTurn);
+                Boolean(turn.audioCacheTurnId) || (isLatestAiTurn && canReplayAiTurn);
               const isMaskedStory = isAi && isRetellListenPhase && !showStoryText;
               const isTranslating = Boolean(translatingTurnIds[turn.id]);
+              const turnTextClass = isLatestTurn
+                ? 'text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]'
+                : 'text-sm sm:text-[15px] leading-relaxed text-[var(--text-primary)]';
 
               const handleTranslateTurn = async () => {
                 if (isTranslating) {
@@ -407,10 +402,14 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
               return (
                 <article
                   key={turn.id}
-                  className={`flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3 sm:max-w-[85%] ${
+                  className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 sm:max-w-[85%] transition-opacity duration-200 ${
+                    isLatestTurn
+                      ? 'opacity-100'
+                      : 'opacity-75 hover:opacity-100 focus-within:opacity-100'
+                  } ${
                     isAi
-                      ? 'self-start rounded-tl-sm border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
-                      : 'self-end rounded-tr-sm border-[var(--border-subtle)] bg-[var(--tint-brand-bg)]'
+                      ? 'self-start rounded-tl-sm border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)]'
+                      : 'self-end rounded-tr-sm border-[var(--accent-text)]/20 bg-[var(--tint-brand-bg)]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -425,7 +424,13 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                     </span>
 
                     {isAi && (
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div
+                        className={`flex flex-wrap items-center gap-1 transition-opacity duration-150 ${
+                          isLatestAiTurn
+                            ? 'opacity-100'
+                            : 'opacity-60 group-hover:opacity-100 group-focus-within:opacity-100'
+                        }`}
+                      >
                         {isRetellListenPhase && (
                           <button
                             type="button"
@@ -531,7 +536,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   ) : transcriptLevel === 3 && (rubyLevel3Items.length > 0 || tokens.length > 0) ? (
                     <div
                       lang={langAttr}
-                      className={`flex flex-wrap text-base text-[var(--text-primary)] ${
+                      className={`flex flex-wrap ${turnTextClass} ${
                         isCjkTight ? 'gap-x-0.5 gap-y-1' : 'gap-1'
                       }`}
                     >
@@ -569,7 +574,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                           ))}
                     </div>
                   ) : onWordClick ? (
-                    <p lang={langAttr} className="text-base text-[var(--text-primary)]">
+                    <p lang={langAttr} className={turnTextClass}>
                       {parsedRuby
                         ? parsedRuby.segments.map((seg, idx) =>
                             seg.type === 'ruby' ? (
@@ -606,7 +611,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                           )}
                     </p>
                   ) : (
-                    <p lang={langAttr} className="text-base text-[var(--text-primary)]">
+                    <p lang={langAttr} className={turnTextClass}>
                       {isRubyAst ? (
                         <RubyText
                           text={displayText}
@@ -624,9 +629,11 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                       <div
                         key={`${turn.id}-recast-${recastIdx}`}
                         data-testid={`transcript-recast-${turn.id}`}
-                        className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--state-success)]"
+                        className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-1 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
                       >
-                        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--state-success)]/15">
+                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        </span>
                         <span>Gợi ý nói tự nhiên hơn:</span>
                         <span lang={langAttr} className="font-semibold text-[var(--text-primary)]">
                           {isRubyAst ? (
@@ -669,12 +676,18 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   return (
                     <div
                       data-testid="retell-masked-draft"
-                      className="flex max-w-[92%] flex-col gap-1.5 self-start rounded-2xl rounded-tl-sm border border-dashed border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] p-3 sm:max-w-[85%]"
+                      className="flex max-w-[92%] flex-col gap-1.5 self-start rounded-2xl rounded-tl-sm border border-[var(--state-ai-speaking)]/35 bg-[var(--tint-ai-bg)]/75 p-3.5 sm:max-w-[85%]"
                     >
                       <span className="text-xs font-semibold text-[var(--state-ai-speaking)]">
                         {t('components.transcriptPane.aiSpeaker')}
                       </span>
-                      <p className="text-xs text-[var(--text-secondary)]">Đang phát đoạn mẫu...</p>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        Đang phát đoạn mẫu...
+                        <span
+                          aria-hidden="true"
+                          className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"
+                        />
+                      </p>
                     </div>
                   );
                 }
@@ -686,12 +699,15 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                   return null;
                 }
                 return (
-                  <div className="flex max-w-[92%] flex-col gap-1 self-start rounded-2xl rounded-tl-sm border border-dashed border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] p-3 sm:max-w-[85%]">
+                  <div className="flex max-w-[92%] flex-col gap-1.5 self-start rounded-2xl rounded-tl-sm border border-[var(--state-ai-speaking)]/35 bg-[var(--tint-ai-bg)]/75 p-3.5 sm:max-w-[85%]">
                     <span className="text-xs font-semibold text-[var(--state-ai-speaking)]">
                       {t('components.transcriptPane.aiSpeaker')}
                     </span>
                     {draftMain && (
-                      <p lang={langAttr} className="text-sm text-[var(--text-primary)]">
+                      <p
+                        lang={langAttr}
+                        className="text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]"
+                      >
                         {isRubyAst ? (
                           <RubyText
                             text={draftMain}
@@ -701,14 +717,20 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
                         ) : (
                           draftMain
                         )}
+                        <span
+                          aria-hidden="true"
+                          className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"
+                        />
                       </p>
                     )}
                     {draftRecasts.map((recastSentence, idx) => (
                       <div
                         key={`draft-recast-${idx}`}
-                        className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-success)]"
+                        className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-1 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
                       >
-                        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--state-success)]/15">
+                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        </span>
                         <span>Gợi ý nói tự nhiên hơn:</span>
                         <span lang={langAttr} className="font-semibold text-[var(--text-primary)]">
                           {isRubyAst ? (
@@ -728,12 +750,19 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
               })()}
 
             {interimUserText && (
-              <div className="flex max-w-[92%] flex-col gap-1 self-end rounded-2xl rounded-tr-sm border border-dashed border-[var(--border-control)] bg-[var(--bg-recessed)] p-3 sm:max-w-[85%]">
+              <div className="flex max-w-[92%] flex-col gap-1 self-end rounded-2xl rounded-tr-sm border border-[var(--accent-text)]/25 bg-[var(--tint-brand-bg)]/60 p-3.5 sm:max-w-[85%]">
                 <span className="text-xs font-semibold text-[var(--accent-text)]">
                   {t('components.transcriptPane.userSpeaker')}
                 </span>
-                <p lang={langAttr} className="text-sm italic text-[var(--text-secondary)]">
+                <p
+                  lang={langAttr}
+                  className="text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]/90"
+                >
                   {interimUserText}
+                  <span
+                    aria-hidden="true"
+                    className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"
+                  />
                 </p>
               </div>
             )}

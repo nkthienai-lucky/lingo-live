@@ -1,5 +1,5 @@
 import { Clock, Flame, Gauge, TrendingUp } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
   computeDailyMinutesHistory,
@@ -15,6 +15,47 @@ const PAD_R = 12;
 const PAD_T = 14;
 const PAD_B = 24;
 
+interface SpeedTrendPoint {
+  x: number;
+  y: number;
+  speed: number;
+  unit: string;
+  dateLabel: string;
+  minutes: number;
+  topic: string;
+}
+
+function buildSmoothCurvePaths(
+  points: ReadonlyArray<SpeedTrendPoint>,
+  baselineY: number,
+  minY: number,
+): { strokePath: string; areaPath: string } {
+  if (points.length === 0) {
+    return { strokePath: '', areaPath: '' };
+  }
+  if (points.length === 1) {
+    const p = points[0]!;
+    return { strokePath: `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`, areaPath: '' };
+  }
+  const clampY = (val: number) => Math.max(minY, Math.min(baselineY, val));
+  let strokePath = `M ${points[0]!.x.toFixed(1)} ${points[0]!.y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[Math.max(0, i - 1)]!;
+    const p1 = points[i]!;
+    const p2 = points[i + 1]!;
+    const p3 = points[Math.min(points.length - 1, i + 2)]!;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    strokePath += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const areaPath = `${strokePath} L ${last.x.toFixed(1)} ${baselineY} L ${first.x.toFixed(1)} ${baselineY} Z`;
+  return { strokePath, areaPath };
+}
+
 /**
  * Pure-SVG lazy progress chart (`<= 300` lines, zero external chart libs) mounted inside `LibraryScreen`:
  * 1) 3-KPI strip (14-day total minutes, goal days achieved, latest speaking pace)
@@ -25,11 +66,15 @@ export function SpeakingProgressChart() {
   const sessions = useAppStore((s) => s.sessions);
   const settings = useAppStore((s) => s.settings);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const gradientId = useId();
   const goalMinutes = settings.dailySpeakingGoalMinutes ?? DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
 
   const [languageFilter, setLanguageFilter] = useState<string>(
     () => settings.preferredLanguage || 'all',
   );
+  const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
+  const [hoveredSpeedIdx, setHoveredSpeedIdx] = useState<number | null>(null);
 
   const availableLanguages = useMemo(() => {
     const langs = new Set<string>();
@@ -115,19 +160,24 @@ export function SpeakingProgressChart() {
   const speedPoints = useMemo(() => {
     if (hasMixedSpeedUnits) {
       return {
-        polyline: '',
-        points: [] as Array<{ x: number; y: number; speed: number }>,
+        strokePath: '',
+        areaPath: '',
+        points: [] as SpeedTrendPoint[],
         minSpeed: 0,
         maxSpeed: 0,
       };
     }
     const valid = recentSessions
-      .map((s, idx) => ({ idx, speed: s.speedMetric }))
-      .filter((p): p is { idx: number; speed: number } => typeof p.speed === 'number');
+      .map((s, idx) => ({ idx, session: s, speed: s.speedMetric }))
+      .filter(
+        (p): p is { idx: number; session: (typeof recentSessions)[number]; speed: number } =>
+          typeof p.speed === 'number',
+      );
     if (valid.length === 0) {
       return {
-        polyline: '',
-        points: [] as Array<{ x: number; y: number; speed: number }>,
+        strokePath: '',
+        areaPath: '',
+        points: [] as SpeedTrendPoint[],
         minSpeed: 0,
         maxSpeed: 0,
       };
@@ -135,18 +185,38 @@ export function SpeakingProgressChart() {
     const minSpeed = Math.min(...valid.map((v) => v.speed));
     const maxSpeed = Math.max(...valid.map((v) => v.speed), minSpeed + 1);
     const total = Math.max(1, recentSessions.length - 1);
-    const points = valid.map((pt) => {
+    const points: SpeedTrendPoint[] = valid.map((pt) => {
       const x =
         valid.length === 1
           ? PAD_L + plotW / 2
           : PAD_L + (pt.idx / total) * (DAILY_SVG_W - PAD_L - PAD_R);
       const norm = valid.length === 1 ? 0.5 : (pt.speed - minSpeed) / (maxSpeed - minSpeed);
       const y = 76 - norm * 54;
-      return { x, y, speed: pt.speed };
+      const dateLabel = new Date(pt.session.createdAt).toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+      });
+      const minutes = Math.round((pt.session.activeSpeakingSec / 60) * 10) / 10;
+      const topic = pt.session.topicTitle.includes('{')
+        ? stripJaRubyAnnotations(pt.session.topicTitle)
+        : pt.session.topicTitle;
+      return {
+        x,
+        y,
+        speed: pt.speed,
+        unit: pt.session.speedUnit.toUpperCase(),
+        dateLabel,
+        minutes,
+        topic,
+      };
     });
-    const polyline = points.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
-    return { polyline, points, minSpeed, maxSpeed };
+    const { strokePath, areaPath } = buildSmoothCurvePaths(points, 76, 22);
+    return { strokePath, areaPath, points, minSpeed, maxSpeed };
   }, [hasMixedSpeedUnits, plotW, recentSessions]);
+
+  const activeDay = hoveredDayIdx !== null ? (dailyHistory[hoveredDayIdx] ?? null) : null;
+  const activeSpeedPoint =
+    hoveredSpeedIdx !== null ? (speedPoints.points[hoveredSpeedIdx] ?? null) : null;
 
   return (
     <section
@@ -216,9 +286,19 @@ export function SpeakingProgressChart() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-          Phút nói thực tế 14 ngày gần nhất
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            Phút nói thực tế 14 ngày gần nhất
+          </h3>
+          {activeDay && (
+            <span
+              data-testid="speaking-daily-tooltip"
+              className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2 py-0.5 tabular-nums text-[11px] font-medium text-[var(--text-primary)]"
+            >
+              {activeDay.dateKey.slice(5)} · {Math.round(activeDay.activeMinutes * 10) / 10} phút
+            </span>
+          )}
+        </div>
         <svg
           role="img"
           data-testid="speaking-minutes-14d-svg"
@@ -283,7 +363,9 @@ export function SpeakingProgressChart() {
                   height={clampedBarH}
                   rx={3}
                   fill={metGoal ? 'var(--state-success)' : 'var(--state-ai-speaking)'}
-                  className={`transition-opacity duration-150 ${
+                  onMouseEnter={() => setHoveredDayIdx(idx)}
+                  onMouseLeave={() => setHoveredDayIdx((curr) => (curr === idx ? null : curr))}
+                  className={`cursor-pointer transition-opacity duration-150 ${
                     day.activeMinutes > 0
                       ? 'opacity-90 hover:opacity-100'
                       : 'opacity-25 hover:opacity-55'
@@ -307,17 +389,46 @@ export function SpeakingProgressChart() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-          Độ trôi chảy &amp; chất lượng (20 phiên gần nhất)
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            Độ trôi chảy &amp; chất lượng (20 phiên gần nhất)
+          </h3>
+          {activeSpeedPoint && (
+            <span
+              data-testid="speaking-fluency-tooltip"
+              className="rounded-md border border-[var(--state-ai-speaking)]/40 bg-[var(--tint-ai-bg)] px-2 py-0.5 tabular-nums text-[11px] font-medium text-[var(--state-ai-speaking)]"
+            >
+              {activeSpeedPoint.dateLabel} · {activeSpeedPoint.speed} {activeSpeedPoint.unit} ·{' '}
+              {activeSpeedPoint.minutes} phút
+            </span>
+          )}
+        </div>
 
         {recentSessions.length === 0 ? (
-          <p
+          <div
             data-testid="speaking-progress-empty"
-            className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-center text-sm text-[var(--text-secondary)]"
+            className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center"
           >
-            Chưa có phiên luyện nói nào để vẽ xu hướng WPM và từ đệm.
-          </p>
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
+              <TrendingUp className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="flex max-w-sm flex-col gap-1">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Chưa có dữ liệu xu hướng tốc độ nói
+              </p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Hoàn thành buổi luyện đầu tiên để theo dõi biểu đồ WPM/SPM/CPM, từ đệm và tiến bộ
+                qua từng phiên.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveScreen('home')}
+              className="lingo-press lingo-focusable min-h-10 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+            >
+              Về trang chủ để luyện
+            </button>
+          </div>
         ) : (
           <div className="flex flex-col gap-3">
             {hasMixedSpeedUnits ? (
@@ -337,6 +448,12 @@ export function SpeakingProgressChart() {
                   viewBox={`0 0 ${DAILY_SVG_W} 92`}
                   className="h-24 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
                 >
+                  <defs>
+                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--state-ai-speaking)" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="var(--state-ai-speaking)" stopOpacity="0.01" />
+                    </linearGradient>
+                  </defs>
                   {[22, 49, 76].map((gridY) => (
                     <line
                       key={gridY}
@@ -350,24 +467,42 @@ export function SpeakingProgressChart() {
                       strokeWidth={1}
                     />
                   ))}
-                  <polyline
-                    fill="none"
-                    stroke="var(--state-ai-speaking)"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    points={speedPoints.polyline}
-                  />
-                  {speedPoints.points.map((pt, idx) => (
-                    <circle
-                      key={`${idx}-${pt.x.toFixed(1)}`}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={3}
-                      fill="var(--state-ai-speaking)"
-                      className="opacity-90 transition-opacity duration-150 hover:opacity-100"
+                  {speedPoints.areaPath && (
+                    <path d={speedPoints.areaPath} fill={`url(#${gradientId})`} />
+                  )}
+                  {speedPoints.points.length >= 2 && (
+                    <path
+                      d={speedPoints.strokePath}
+                      fill="none"
+                      stroke="var(--state-ai-speaking)"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
-                  ))}
+                  )}
+                  {speedPoints.points.map((pt, idx) => {
+                    const isActive = hoveredSpeedIdx === idx;
+                    return (
+                      <circle
+                        key={`${idx}-${pt.x.toFixed(1)}`}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isActive ? 4.5 : 3}
+                        tabIndex={0}
+                        aria-label={`${pt.dateLabel}: ${pt.speed} ${pt.unit}, ${pt.minutes} phút`}
+                        fill={isActive ? 'var(--accent-text)' : 'var(--state-ai-speaking)'}
+                        stroke="var(--bg-surface)"
+                        strokeWidth={isActive ? 1.5 : 0}
+                        onMouseEnter={() => setHoveredSpeedIdx(idx)}
+                        onMouseLeave={() =>
+                          setHoveredSpeedIdx((curr) => (curr === idx ? null : curr))
+                        }
+                        onFocus={() => setHoveredSpeedIdx(idx)}
+                        onBlur={() => setHoveredSpeedIdx((curr) => (curr === idx ? null : curr))}
+                        className="cursor-pointer opacity-90 outline-none transition-all duration-150 hover:opacity-100"
+                      />
+                    );
+                  })}
                   <text x={4} y={22} fontSize="10" fill="var(--text-secondary)">
                     {speedPoints.maxSpeed}
                   </text>

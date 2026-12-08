@@ -85,6 +85,10 @@ export function LibrarySettingsPanel() {
             <SelectField
               aria-label={t('screens.library.settingsPanel.micModeLabel')}
               value={settings.micMode}
+              optionDescriptions={{
+                hands_free: 'Thu âm liên tục và tự động ngắt câu khi bạn ngừng nói',
+                push_to_talk: 'Nhấn giữ nút Mic hoặc phím Space trong lúc nói',
+              }}
               onChange={(e) => {
                 void applyPreferenceUpdate({
                   micMode: e.target.value as 'hands_free' | 'push_to_talk',
@@ -106,6 +110,10 @@ export function LibrarySettingsPanel() {
             <SelectField
               aria-label={t('screens.library.settingsPanel.slowModeLabel')}
               value={settings.slowModeRate}
+              optionDescriptions={{
+                '1': 'Tốc độ trò chuyện tự nhiên như người bản xứ',
+                '0.85': 'Chậm hơn 15% giúp nghe rõ âm cuối và ngữ điệu',
+              }}
               onChange={(e) => {
                 void applyPreferenceUpdate({
                   slowModeRate: Number(e.target.value) as 0.85 | 1.0,
@@ -125,6 +133,12 @@ export function LibrarySettingsPanel() {
             <SelectField
               aria-label={t('screens.library.settingsPanel.transcriptLevelLabel')}
               value={settings.transcriptLevel}
+              optionDescriptions={{
+                '0': 'Ẩn chữ hoàn toàn để tập trung luyện nghe phản xạ',
+                '1': 'Hiện phụ đề sau khi lượt nói kết thúc',
+                '2': 'Hiển thị trực tiếp lời nói và gợi ý sửa lỗi ngắn gọn',
+                '3': 'Hiển thị đầy đủ phụ đề, phiên âm/Furigana và giải thích',
+              }}
               onChange={(e) => {
                 void applyPreferenceUpdate({
                   transcriptLevel: Number(e.target.value) as 0 | 1 | 2 | 3,
@@ -146,6 +160,11 @@ export function LibrarySettingsPanel() {
             <SelectField
               aria-label={t('screens.library.settingsPanel.themeLabel')}
               value={theme}
+              optionDescriptions={{
+                system: 'Tự động đồng bộ theo giao diện Sáng/Tối của thiết bị',
+                dark: 'Nền tối Studio dịu mắt khi luyện tập thiếu sáng',
+                light: 'Nền sáng tương phản cao, rõ nét ban ngày',
+              }}
               onChange={(e) => setTheme(e.target.value as AppTheme)}
             >
               <option value="system">{t('screens.library.settingsPanel.themeSystem')}</option>

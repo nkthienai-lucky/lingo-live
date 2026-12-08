@@ -294,9 +294,9 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
     <section
       aria-label="Mục tiêu nói hôm nay và Lộ trình"
       data-testid="home-speaking-hub"
-      className="grid grid-cols-1 items-stretch gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)] lg:grid-cols-12"
+      className="grid grid-cols-1 items-stretch divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)] lg:grid-cols-12 lg:divide-x lg:divide-y-0"
     >
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 sm:p-4 lg:col-span-7">
+      <div className="flex flex-col justify-between gap-3 p-3.5 sm:p-4 lg:col-span-7">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div
@@ -511,7 +511,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
 
       <div
         data-testid="continue-study-path-card"
-        className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--accent-text)]/35 bg-gradient-to-br from-[var(--tint-brand-bg)]/55 via-[var(--bg-elevated)] to-[var(--bg-surface)] p-3.5 sm:p-4 lg:col-span-5"
+        className="flex flex-col justify-between gap-3 bg-gradient-to-br from-[var(--tint-brand-bg)]/45 via-[var(--bg-elevated)]/70 to-[var(--bg-surface)] p-3.5 sm:p-4 lg:col-span-5"
       >
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
@@ -566,7 +566,11 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleLaunchPlanItem(dailyPlan.primary!);
                 }}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
+                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
+                  hasActiveKey
+                    ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                    : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                }`}
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
@@ -609,7 +613,11 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleContinueLesson(nextLesson);
                 }}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
+                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
+                  hasActiveKey
+                    ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                    : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                }`}
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
@@ -649,7 +657,11 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               onClick={() => {
                 void handleLaunchPlanItem(dailyPlan.primary!);
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
+              className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${
+                hasActiveKey
+                  ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                  : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+              }`}
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Luyện gợi ý hôm nay</span>

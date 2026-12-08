@@ -27,7 +27,7 @@ export interface DebriefCoachingSectionProps {
   onLaunchRetryDrill: (sentences: string[], mistakeIds: string[]) => void;
 }
 
-function speakCoachingSample(text: string, bcp47: string, rate: 1.0 | 0.9, isRubyAst: boolean) {
+function speakCoachingSample(text: string, bcp47: string, rate: 1.0 | 0.85, isRubyAst: boolean) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
     return;
   }
@@ -48,6 +48,120 @@ function speakCoachingSample(text: string, bcp47: string, rate: 1.0 | 0.9, isRub
   } catch {
     // Gracefully ignore speechSynthesis failures on unsupported environments.
   }
+}
+
+interface CoachingActionClusterProps {
+  phrase: string;
+  bcp47: string;
+  isRubyAst: boolean;
+  abTurn: TurnRecord | null;
+  abKey: string;
+  abPlayingKey: string | null;
+  onAbCompare: (abKey: string, userTurn: TurnRecord, upgradedText: string) => Promise<void>;
+  isPinned: boolean;
+  isPinning: boolean;
+  onPin: () => Promise<void>;
+  retryTestId: string;
+  onRetry: () => void;
+}
+
+function CoachingActionCluster({
+  phrase,
+  bcp47,
+  isRubyAst,
+  abTurn,
+  abKey,
+  abPlayingKey,
+  onAbCompare,
+  isPinned,
+  isPinning,
+  onPin,
+  retryTestId,
+  onRetry,
+}: CoachingActionClusterProps) {
+  const isAbPlaying = abPlayingKey === abKey;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] p-1">
+      {phrase && (
+        <>
+          <div
+            role="group"
+            aria-label="Nghe mẫu và tốc độ chậm"
+            className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => speakCoachingSample(phrase, bcp47, 1.0, isRubyAst)}
+              className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>Nghe mẫu</span>
+            </button>
+            <span aria-hidden="true" className="h-4 w-px bg-[var(--border-subtle)]" />
+            <button
+              type="button"
+              aria-label="Nghe chậm 0.85x"
+              onClick={() => speakCoachingSample(phrase, bcp47, 0.85, isRubyAst)}
+              className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+            >
+              <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
+              <span>0.85x</span>
+            </button>
+          </div>
+
+          {abTurn && (
+            <button
+              type="button"
+              data-testid={abKey}
+              aria-pressed={isAbPlaying}
+              onClick={() => {
+                void onAbCompare(abKey, abTurn, phrase);
+              }}
+              className={`lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium ${
+                isAbPlaying
+                  ? 'bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)] ring-1 ring-[var(--state-ai-speaking)]/40'
+                  : 'text-[var(--state-ai-speaking)] hover:bg-[var(--bg-elevated)]'
+              }`}
+            >
+              <ArrowLeftRight
+                className={`h-3.5 w-3.5 ${
+                  isAbPlaying ? 'animate-pulse motion-reduce:animate-none' : ''
+                }`}
+                aria-hidden="true"
+              />
+              <span>{isAbPlaying ? 'Đang so sánh...' : 'A/B So sánh'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={isPinned || isPinning}
+            onClick={() => {
+              void onPin();
+            }}
+            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+          >
+            {isPinned ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{isPinned ? 'Đã ghim' : 'Ghim'}</span>
+          </button>
+        </>
+      )}
+
+      <button
+        type="button"
+        data-testid={retryTestId}
+        onClick={onRetry}
+        className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1.5 rounded-lg bg-[var(--tint-brand-bg)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-90"
+      >
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Luyện nói lại câu này</span>
+      </button>
+    </div>
+  );
 }
 
 function findMatchingUserAudioTurn(
@@ -327,104 +441,32 @@ export function DebriefCoachingSection({
                       {item.whyBetterVi}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {upgradePhrase && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speakCoachingSample(upgradePhrase, bcp47, 1.0, isRubyAst)
-                            }
-                            className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-                          >
-                            <Volume2
-                              className="h-3.5 w-3.5 text-[var(--accent-text)]"
-                              aria-hidden="true"
-                            />
-                            <span>Nghe mẫu</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            aria-label="Nghe chậm 0.9x"
-                            onClick={() =>
-                              speakCoachingSample(upgradePhrase, bcp47, 0.9, isRubyAst)
-                            }
-                            className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                          >
-                            <Gauge
-                              className="h-3.5 w-3.5 text-[var(--state-waiting)]"
-                              aria-hidden="true"
-                            />
-                            <span>0.9x</span>
-                          </button>
-
-                          {abTurn && (
-                            <button
-                              type="button"
-                              data-testid={abKey}
-                              aria-pressed={abPlayingKey === abKey}
-                              onClick={() => {
-                                void handleAbCompare(abKey, abTurn, upgradePhrase);
-                              }}
-                              className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium ${
-                                abPlayingKey === abKey
-                                  ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
-                                  : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)]'
-                              }`}
-                            >
-                              <ArrowLeftRight
-                                className={`h-3.5 w-3.5 ${
-                                  abPlayingKey === abKey
-                                    ? 'animate-pulse motion-reduce:animate-none'
-                                    : ''
-                                }`}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {abPlayingKey === abKey ? 'Đang so sánh...' : 'A/B So sánh'}
-                              </span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            disabled={isPinned || pinningKey === pinKey}
-                            onClick={() => {
-                              void handlePinCoachingPhrase(
-                                pinKey,
-                                upgradePhrase,
-                                item.meaningVi ?? item.naturalTargetBand,
-                                item.whyBetterVi,
-                              );
-                            }}
-                            className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
-                          >
-                            {isPinned ? (
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            ) : (
-                              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            <span>{isPinned ? 'Đã ghim' : 'Ghim'}</span>
-                          </button>
-                        </>
-                      )}
-
-                      <button
-                        type="button"
-                        data-testid={`retry-upgrade-${idx}`}
-                        onClick={() =>
-                          onLaunchRetryDrill(
-                            [item.naturalTargetBand, item.plusOneBand],
-                            matchingMistake ? [matchingMistake.id] : [],
-                          )
-                        }
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Luyện nói lại câu này</span>
-                      </button>
-                    </div>
+                    <CoachingActionCluster
+                      phrase={upgradePhrase}
+                      bcp47={bcp47}
+                      isRubyAst={isRubyAst}
+                      abTurn={abTurn}
+                      abKey={abKey}
+                      abPlayingKey={abPlayingKey}
+                      onAbCompare={handleAbCompare}
+                      isPinned={isPinned}
+                      isPinning={pinningKey === pinKey}
+                      onPin={() =>
+                        handlePinCoachingPhrase(
+                          pinKey,
+                          upgradePhrase,
+                          item.meaningVi ?? item.naturalTargetBand,
+                          item.whyBetterVi,
+                        )
+                      }
+                      retryTestId={`retry-upgrade-${idx}`}
+                      onRetry={() =>
+                        onLaunchRetryDrill(
+                          [item.naturalTargetBand, item.plusOneBand],
+                          matchingMistake ? [matchingMistake.id] : [],
+                        )
+                      }
+                    />
                   </div>
                 </li>
               );
@@ -540,104 +582,32 @@ export function DebriefCoachingSection({
                       <p className="text-xs text-[var(--text-secondary)]">
                         {mistake.explanationVi}
                       </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {correctedPhrase && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                speakCoachingSample(correctedPhrase, bcp47, 1.0, isRubyAst)
-                              }
-                              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-                            >
-                              <Volume2
-                                className="h-3.5 w-3.5 text-[var(--accent-text)]"
-                                aria-hidden="true"
-                              />
-                              <span>Nghe mẫu</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              aria-label="Nghe chậm 0.9x"
-                              onClick={() =>
-                                speakCoachingSample(correctedPhrase, bcp47, 0.9, isRubyAst)
-                              }
-                              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                            >
-                              <Gauge
-                                className="h-3.5 w-3.5 text-[var(--state-waiting)]"
-                                aria-hidden="true"
-                              />
-                              <span>0.9x</span>
-                            </button>
-
-                            {abTurn && (
-                              <button
-                                type="button"
-                                data-testid={abKey}
-                                aria-pressed={abPlayingKey === abKey}
-                                onClick={() => {
-                                  void handleAbCompare(abKey, abTurn, correctedPhrase);
-                                }}
-                                className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium ${
-                                  abPlayingKey === abKey
-                                    ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
-                                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)]'
-                                }`}
-                              >
-                                <ArrowLeftRight
-                                  className={`h-3.5 w-3.5 ${
-                                    abPlayingKey === abKey
-                                      ? 'animate-pulse motion-reduce:animate-none'
-                                      : ''
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  {abPlayingKey === abKey ? 'Đang so sánh...' : 'A/B So sánh'}
-                                </span>
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              disabled={isPinned || pinningKey === pinKey}
-                              onClick={() => {
-                                void handlePinCoachingPhrase(
-                                  pinKey,
-                                  correctedPhrase,
-                                  mistake.explanationVi || mistake.patternSummary,
-                                  mistake.patternSummary,
-                                );
-                              }}
-                              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
-                            >
-                              {isPinned ? (
-                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : (
-                                <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                              <span>{isPinned ? 'Đã ghim' : 'Ghim'}</span>
-                            </button>
-                          </>
-                        )}
-
-                        <button
-                          type="button"
-                          data-testid={`retry-mistake-${idx}`}
-                          onClick={() =>
-                            onLaunchRetryDrill(
-                              [mistake.correctedUtterance],
-                              matchedEntry ? [matchedEntry.id] : [],
-                            )
-                          }
-                          className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Luyện nói lại câu này</span>
-                        </button>
-                      </div>
+                      <CoachingActionCluster
+                        phrase={correctedPhrase}
+                        bcp47={bcp47}
+                        isRubyAst={isRubyAst}
+                        abTurn={abTurn}
+                        abKey={abKey}
+                        abPlayingKey={abPlayingKey}
+                        onAbCompare={handleAbCompare}
+                        isPinned={isPinned}
+                        isPinning={pinningKey === pinKey}
+                        onPin={() =>
+                          handlePinCoachingPhrase(
+                            pinKey,
+                            correctedPhrase,
+                            mistake.explanationVi || mistake.patternSummary,
+                            mistake.patternSummary,
+                          )
+                        }
+                        retryTestId={`retry-mistake-${idx}`}
+                        onRetry={() =>
+                          onLaunchRetryDrill(
+                            [mistake.correctedUtterance],
+                            matchedEntry ? [matchedEntry.id] : [],
+                          )
+                        }
+                      />
                     </div>
                   </li>
                 );

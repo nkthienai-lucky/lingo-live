@@ -1,5 +1,5 @@
-import { Award, Volume2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Award, ChevronDown, Pause, Play, Volume2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type {
   LanguageCode,
   SessionRecord,
@@ -10,6 +10,89 @@ import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { formatClock } from '../../utils/formatClock';
 import { RubyText } from '../RubyText';
+
+const WAVEFORM_BAR_COUNT = 32;
+const FALLBACK_WAVEFORM_BARS: ReadonlyArray<number> = Array.from(
+  { length: WAVEFORM_BAR_COUNT },
+  (_, idx) => {
+    const wave = 0.28 + 0.34 * Math.abs(Math.sin(idx * 0.55 + 0.4));
+    return Math.round(wave * 100) / 100;
+  },
+);
+
+function findWavDataOffset(bytes: Uint8Array): number {
+  if (bytes.byteLength < 12) {
+    return 0;
+  }
+  // RIFF/WAVE header check
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) {
+    let offset = 12;
+    while (offset + 8 <= bytes.byteLength) {
+      const isData =
+        bytes[offset] === 0x64 &&
+        bytes[offset + 1] === 0x61 &&
+        bytes[offset + 2] === 0x74 &&
+        bytes[offset + 3] === 0x61;
+      if (isData) {
+        return offset + 8;
+      }
+      const chunkSize =
+        bytes[offset + 4]! |
+        (bytes[offset + 5]! << 8) |
+        (bytes[offset + 6]! << 16) |
+        (bytes[offset + 7]! << 24);
+      if (chunkSize <= 0) {
+        break;
+      }
+      offset += 8 + chunkSize + (chunkSize % 2);
+    }
+    return Math.min(44, bytes.byteLength);
+  }
+  return 0;
+}
+
+function computeWaveformPeaksFromBuffer(buffer: ArrayBuffer): number[] {
+  const bytes = new Uint8Array(buffer);
+  const dataStart = findWavDataOffset(bytes);
+  const pcmBytes = bytes.byteLength - dataStart;
+  const totalSamples = Math.floor(pcmBytes / 2);
+  if (totalSamples < WAVEFORM_BAR_COUNT) {
+    return [...FALLBACK_WAVEFORM_BARS];
+  }
+  const view = new DataView(buffer, dataStart, totalSamples * 2);
+  const samplesPerBar = Math.max(1, Math.floor(totalSamples / WAVEFORM_BAR_COUNT));
+  const rawPeaks: number[] = [];
+  let maxPeak = 0;
+
+  for (let b = 0; b < WAVEFORM_BAR_COUNT; b += 1) {
+    const startSample = b * samplesPerBar;
+    const endSample =
+      b === WAVEFORM_BAR_COUNT - 1
+        ? totalSamples
+        : Math.min(totalSamples, startSample + samplesPerBar);
+    const step = Math.max(1, Math.floor((endSample - startSample) / 48));
+    let peak = 0;
+    for (let s = startSample; s < endSample; s += step) {
+      const amplitude = Math.abs(view.getInt16(s * 2, true)) / 32768;
+      if (amplitude > peak) {
+        peak = amplitude;
+      }
+    }
+    rawPeaks.push(peak);
+    if (peak > maxPeak) {
+      maxPeak = peak;
+    }
+  }
+
+  if (maxPeak < 0.005) {
+    return [...FALLBACK_WAVEFORM_BARS];
+  }
+
+  return rawPeaks.map((peak) => {
+    const normalized = Math.pow(peak / maxPeak, 0.75);
+    return Math.max(0.14, Math.min(1, normalized));
+  });
+}
 
 interface DebriefTurnPlaybackItemProps {
   sessionId: string;
@@ -34,6 +117,10 @@ function DebriefTurnPlaybackItem({
   const [lazyBlob, setLazyBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [playbackRate, setPlaybackRate] = useState<1 | 0.85>(1);
+  const [waveformBars, setWaveformBars] = useState<number[]>(() => [...FALLBACK_WAVEFORM_BARS]);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState<number>(turn.durationSec);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -69,6 +156,9 @@ function DebriefTurnPlaybackItem({
   const effectiveBlob = storeBlob ?? lazyBlob;
 
   useEffect(() => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setAudioDuration(turn.durationSec);
     if (!effectiveBlob || typeof URL.createObjectURL !== 'function') {
       setAudioUrl(null);
       return;
@@ -82,6 +172,29 @@ function DebriefTurnPlaybackItem({
         URL.revokeObjectURL(objectUrl);
       }
     };
+  }, [effectiveBlob, turn.durationSec]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!effectiveBlob || typeof effectiveBlob.arrayBuffer !== 'function') {
+      setWaveformBars([...FALLBACK_WAVEFORM_BARS]);
+      return;
+    }
+    void effectiveBlob
+      .arrayBuffer()
+      .then((buf) => {
+        if (!cancelled) {
+          setWaveformBars(computeWaveformPeaksFromBuffer(buf));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWaveformBars([...FALLBACK_WAVEFORM_BARS]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [effectiveBlob]);
 
   useEffect(() => {
@@ -94,6 +207,80 @@ function DebriefTurnPlaybackItem({
     setPlaybackRate(nextRate);
     if (audioRef.current) {
       audioRef.current.playbackRate = nextRate;
+    }
+  };
+
+  const totalDuration = useMemo(() => {
+    if (Number.isFinite(audioDuration) && audioDuration > 0) {
+      return audioDuration;
+    }
+    return Math.max(1, turn.durationSec || 1);
+  }, [audioDuration, turn.durationSec]);
+
+  const progressRatio = Math.max(
+    0,
+    Math.min(1, totalDuration > 0 ? currentTime / totalDuration : 0),
+  );
+
+  const handleTogglePlay = () => {
+    const audioEl = audioRef.current;
+    if (!audioEl) {
+      return;
+    }
+    if (!audioEl.paused) {
+      audioEl.pause();
+      setIsPlaying(false);
+      return;
+    }
+    try {
+      const playPromise = audioEl.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        void playPromise
+          .then(() => {
+            setIsPlaying(true);
+          })
+          .catch(() => {
+            setIsPlaying(false);
+          });
+      } else {
+        setIsPlaying(true);
+      }
+    } catch {
+      setIsPlaying(false);
+    }
+  };
+
+  const seekToRatio = (ratio: number) => {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const nextTime = clamped * totalDuration;
+    setCurrentTime(nextTime);
+    if (audioRef.current) {
+      audioRef.current.currentTime = nextTime;
+    }
+  };
+
+  const handleWaveformClick = (event: MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) {
+      return;
+    }
+    seekToRatio((event.clientX - rect.left) / rect.width);
+  };
+
+  const handleWaveformKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const stepRatio = Math.min(0.25, 2 / Math.max(1, totalDuration));
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      seekToRatio(progressRatio + stepRatio);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      seekToRatio(progressRatio - stepRatio);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      seekToRatio(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      seekToRatio(1);
     }
   };
 
@@ -166,13 +353,89 @@ function DebriefTurnPlaybackItem({
       )}
 
       {audioUrl ? (
-        <audio
-          ref={audioRef}
-          controls
-          src={audioUrl}
-          aria-label={t('components.debriefScoreCard.turnAudioLabel', { index: turnNumber })}
-          className="h-9 w-full"
-        />
+        <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-2">
+          <audio
+            ref={audioRef}
+            src={audioUrl}
+            preload="metadata"
+            aria-label={t('components.debriefScoreCard.turnAudioLabel', { index: turnNumber })}
+            onLoadedMetadata={(e) => {
+              const dur = e.currentTarget.duration;
+              if (Number.isFinite(dur) && dur > 0) {
+                setAudioDuration(dur);
+              }
+            }}
+            onTimeUpdate={(e) => {
+              setCurrentTime(e.currentTarget.currentTime);
+            }}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            onEnded={() => {
+              setIsPlaying(false);
+              setCurrentTime(0);
+            }}
+            className="sr-only"
+          />
+
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            aria-label={
+              isPlaying ? `Tạm dừng lượt nói #${turnNumber}` : `Phát lượt nói #${turnNumber}`
+            }
+            className="lingo-press lingo-focusable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+          >
+            {isPlaying ? (
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
+            )}
+          </button>
+
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label={`Thanh tua sóng âm lượt nói #${turnNumber}`}
+            aria-valuemin={0}
+            aria-valuemax={Math.round(totalDuration)}
+            aria-valuenow={Math.round(currentTime)}
+            onClick={handleWaveformClick}
+            onKeyDown={handleWaveformKeyDown}
+            className="lingo-focusable relative flex h-8 min-w-0 flex-1 cursor-pointer items-center rounded-md px-0.5"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 160 28"
+              preserveAspectRatio="none"
+              className="h-7 w-full"
+            >
+              {waveformBars.map((amp, barIdx) => {
+                const barProgress = (barIdx + 0.5) / WAVEFORM_BAR_COUNT;
+                const played = progressRatio > 0 && barProgress <= progressRatio;
+                const h = Math.max(4, amp * 24);
+                const y = (28 - h) / 2;
+                const x = barIdx * 5 + 1;
+                return (
+                  <rect
+                    key={barIdx}
+                    x={x}
+                    y={y}
+                    width={3}
+                    height={h}
+                    rx={1.5}
+                    fill={played ? 'var(--state-ai-speaking)' : 'var(--border-control)'}
+                    fillOpacity={played ? 1 : 0.72}
+                    className="transition-colors duration-100"
+                  />
+                );
+              })}
+            </svg>
+          </div>
+
+          <span className="shrink-0 tabular-nums text-[11px] font-medium text-[var(--text-secondary)]">
+            {formatClock(isPlaying || currentTime > 0 ? currentTime : totalDuration)}
+          </span>
+        </div>
       ) : turn.hasAudioClip ? (
         <p className="text-xs text-[var(--text-secondary)]">
           {t('components.debriefScoreCard.wavMissing')}
@@ -258,74 +521,90 @@ export function DebriefDiagnosticsGrid({
                     Hiệu chuẩn bởi Gemini Decision 1
                   </h3>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[var(--text-secondary)]">
-                  <span className="rounded-md bg-[var(--tint-ai-bg)] px-2 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                    CEFR {evaluation.decisionCalibration.calibratedCefr} ·{' '}
-                    {Math.round(evaluation.decisionCalibration.cefrConfidence * 100)}% tin cậy
+                <span className="rounded-md bg-[var(--tint-ai-bg)] px-2 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
+                  CEFR {evaluation.decisionCalibration.calibratedCefr} ·{' '}
+                  {Math.round(evaluation.decisionCalibration.cefrConfidence * 100)}% tin cậy
+                </span>
+              </div>
+
+              <details className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-2">
+                <summary className="lingo-focusable flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>Chi tiết kỹ thuật AI ▾</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180"
+                    />
                   </span>
-                  <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 tabular-nums">
+                  <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-secondary)]">
                     0 output tokens
                     {evaluation.decisionCalibration.latencyMs !== undefined
                       ? ` · ${evaluation.decisionCalibration.latencyMs}ms`
                       : ''}
                   </span>
-                </div>
-              </div>
+                </summary>
 
-              {Object.keys(evaluation.decisionCalibration.cefrProbabilities).length > 0 && (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                  {(['A0', 'A1', 'A2', 'B1', 'B2', 'C1'] as const).map((lvl) => {
-                    const prob = evaluation.decisionCalibration!.cefrProbabilities[lvl] ?? 0;
-                    const pct = Math.round(prob * 100);
-                    const isCalibrated = evaluation.decisionCalibration!.calibratedCefr === lvl;
-                    return (
-                      <div
-                        key={lvl}
-                        className={`flex flex-col gap-1 rounded-lg border p-2 transition-colors ${
-                          isCalibrated
-                            ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between font-medium">
-                          <span
-                            className={
-                              isCalibrated
-                                ? 'font-bold text-[var(--state-ai-speaking)]'
-                                : 'text-[var(--text-primary)]'
-                            }
-                          >
-                            {lvl}
-                          </span>
-                          <span className="tabular-nums text-[var(--text-secondary)]">{pct}%</span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
+                <div className="mt-3 flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3">
+                  {Object.keys(evaluation.decisionCalibration.cefrProbabilities).length > 0 && (
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                      {(['A0', 'A1', 'A2', 'B1', 'B2', 'C1'] as const).map((lvl) => {
+                        const prob = evaluation.decisionCalibration!.cefrProbabilities[lvl] ?? 0;
+                        const pct = Math.round(prob * 100);
+                        const isCalibrated = evaluation.decisionCalibration!.calibratedCefr === lvl;
+                        return (
                           <div
-                            className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {evaluation.decisionCalibration.rubricScores.length > 0 && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {evaluation.decisionCalibration.rubricScores.map((rs) => (
-                    <div
-                      key={rs.key}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-2"
-                    >
-                      <span className="font-medium text-[var(--text-secondary)]">{rs.labelVi}</span>
-                      <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                        {rs.score}/{rs.maxScore} · {Math.round(rs.confidence * 100)}%
-                      </span>
+                            key={lvl}
+                            className={`flex flex-col gap-1 rounded-lg border p-2 transition-colors ${
+                              isCalibrated
+                                ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)]'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between font-medium">
+                              <span
+                                className={
+                                  isCalibrated
+                                    ? 'font-bold text-[var(--state-ai-speaking)]'
+                                    : 'text-[var(--text-primary)]'
+                                }
+                              >
+                                {lvl}
+                              </span>
+                              <span className="tabular-nums text-[var(--text-secondary)]">
+                                {pct}%
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
+                              <div
+                                className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  ))}
+                  )}
+
+                  {evaluation.decisionCalibration.rubricScores.length > 0 && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {evaluation.decisionCalibration.rubricScores.map((rs) => (
+                        <div
+                          key={rs.key}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"
+                        >
+                          <span className="font-medium text-[var(--text-secondary)]">
+                            {rs.labelVi}
+                          </span>
+                          <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                            {rs.score}/{rs.maxScore} · {Math.round(rs.confidence * 100)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
+              </details>
             </section>
           )}
         </div>

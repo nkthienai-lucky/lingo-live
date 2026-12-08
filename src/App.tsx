@@ -1,15 +1,4 @@
-import {
-  AlertCircle,
-  BookOpen,
-  Home,
-  LogIn,
-  Monitor,
-  Moon,
-  Settings,
-  Sparkles,
-  Sun,
-  X,
-} from 'lucide-react';
+import { AlertCircle, BookOpen, Home, LogIn, Monitor, Moon, Settings, Sun, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createAppError, LingoAppError } from './core/errors/AppError';
 import { createPlatformAdapters } from './adapters';
@@ -168,6 +157,13 @@ export function App() {
       return;
     }
     prevScreenRef.current = activeScreen;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function' &&
+      !/jsdom/i.test(navigator.userAgent)
+    ) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
 
     const container = screenShellRef.current;
     if (!container) {
@@ -250,7 +246,19 @@ export function App() {
               className="lingo-press lingo-focusable min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)] ring-1 ring-inset ring-white/10">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 10v4" />
+                  <path d="M12 5v14" />
+                  <path d="M19 9v6" />
+                </svg>
               </span>
               <span className="tracking-tight">{t('app.name')}</span>
             </button>

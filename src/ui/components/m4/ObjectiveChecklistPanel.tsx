@@ -26,15 +26,26 @@ export function ObjectiveChecklistPanel() {
     <section
       aria-label="Mục tiêu cần đạt"
       data-testid="objective-checklist-panel"
-      className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)]/75 bg-[var(--bg-surface)]/75 p-3.5"
     >
       <div className="hidden items-center justify-between gap-2 lg:flex">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
           <ListChecks className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
           <span>Mục tiêu cần đạt</span>
         </div>
-        <span className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
-          {completedCount}/{objectives.length}
+        <span className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-recessed)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)]">
+          <span className="tabular-nums">
+            {completedCount}/{objectives.length} mục tiêu
+          </span>
+          <span
+            aria-hidden="true"
+            className="inline-block h-1.5 w-12 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+          >
+            <span
+              style={{ transform: `scaleX(${completionPct / 100})` }}
+              className="block h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-200"
+            />
+          </span>
         </span>
       </div>
 
@@ -47,38 +58,40 @@ export function ObjectiveChecklistPanel() {
       >
         <span className="inline-flex items-center gap-2">
           <ListChecks className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
-          <span className="tabular-nums">
-            Mục tiêu cần đạt ({completedCount}/{objectives.length})
-          </span>
+          <span>Mục tiêu cần đạt</span>
         </span>
-        {mobileExpanded ? (
-          <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-        )}
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]">
+            <span>
+              {completedCount}/{objectives.length} mục tiêu
+            </span>
+            <span
+              aria-hidden="true"
+              className="inline-block h-1.5 w-8 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+            >
+              <span
+                style={{ transform: `scaleX(${completionPct / 100})` }}
+                className="block h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-200"
+              />
+            </span>
+          </span>
+          {mobileExpanded ? (
+            <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+          )}
+        </span>
       </button>
 
-      <div
-        aria-hidden="true"
-        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
-      >
-        <div
-          style={{ width: `${completionPct}%` }}
-          className="h-full rounded-full bg-[var(--state-success)] transition-all duration-200"
-        />
-      </div>
-
-      <ul className={`${mobileExpanded ? 'flex lingo-panel-in' : 'hidden'} flex-col gap-2 lg:flex`}>
+      <ul className={`${mobileExpanded ? 'flex lingo-panel-in' : 'hidden'} flex-col gap-1 lg:flex`}>
         {objectives.map((item, idx) => {
           const checked = Boolean(checkedObjectives[idx]);
           const autoInfo = autoCheckedObjectives[idx];
           return (
             <li key={`${idx}-${item.slice(0, 20)}`}>
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2 text-xs text-[var(--text-primary)] transition-colors ${
-                  checked
-                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-1.5 text-xs text-[var(--text-primary)] transition-colors ${
+                  checked ? 'bg-[var(--tint-success-bg)]/60' : 'hover:bg-[var(--bg-elevated)]/60'
                 }`}
               >
                 <input
@@ -94,7 +107,7 @@ export function ObjectiveChecklistPanel() {
                   {checked && autoInfo && (
                     <span
                       data-testid={`objective-auto-badge-${idx}`}
-                      className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--state-success)]"
+                      className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--state-success)]"
                     >
                       AI xác nhận · {Math.round(autoInfo.confidence * 100)}%
                     </span>

@@ -2,6 +2,9 @@ import { AlertCircle, Hand, Lock, Mic, MicOff, Play, RefreshCw, Send } from 'luc
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
+import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
+
+type MicModeOptionValue = 'hands_free' | 'ptt_hold' | 'ptt_toggle';
 
 /**
  * Primary microphone / Push-to-Talk control (`SPEC-UX-01` §3–§4, `TC-09`, `TC-10`, `TC-27`).
@@ -149,12 +152,12 @@ export function MicPttControl() {
   const buttonColorClass = isHardDisabled
     ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
     : isSpeakingActive
-      ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white shadow-lg ring-4 ring-[var(--state-recording)]/45 ring-offset-2 ring-offset-[var(--bg-surface)]'
+      ? 'border-[var(--accent-coral)] bg-[var(--state-recording-btn)] text-white ring-4 ring-[var(--accent-coral)]/35 ring-offset-2 ring-offset-[var(--bg-surface)]'
       : !effectivePttMode && isMicPaused
         ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
         : !effectivePttMode
           ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-2 ring-[var(--state-success)]/40'
-          : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]';
+          : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]';
 
   const subStatus = getSubStatus();
 
@@ -186,15 +189,47 @@ export function MicPttControl() {
     isRetellListenLocked ||
     isRetellUserSpeaking;
 
+  const currentMicModeValue: MicModeOptionValue =
+    micMode === 'hands_free' ? 'hands_free' : a11yTapToTogglePtt ? 'ptt_toggle' : 'ptt_hold';
+
+  const micModeOptions: ReadonlyArray<SegmentedOption<MicModeOptionValue>> = [
+    {
+      value: 'hands_free',
+      label: 'Rảnh tay',
+      testId: 'mic-mode-hands-free',
+      disabled: isMicModeSelectorLocked,
+    },
+    {
+      value: 'ptt_hold',
+      label: 'Nhấn giữ',
+      testId: 'mic-mode-ptt-hold',
+      disabled: isMicModeSelectorLocked,
+    },
+    {
+      value: 'ptt_toggle',
+      label: 'Chạm bật-tắt',
+      testId: 'mic-mode-ptt-toggle',
+      disabled: isMicModeSelectorLocked,
+    },
+  ];
+
+  const handleMicModeChange = (next: MicModeOptionValue) => {
+    if (next === 'hands_free') {
+      setLiveMicMode({ micMode: 'hands_free', tapToToggle: false });
+      return;
+    }
+    setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: next === 'ptt_toggle' });
+  };
+
   return (
     <div className="flex flex-col items-center gap-1.5">
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-1.5">
         <div className="relative inline-flex items-center justify-center gap-2">
           <div className="relative inline-flex items-center justify-center">
             {isSpeakingActive && !isHardDisabled && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[var(--state-recording)] animate-[lingo-breathe_1.4s_ease-in-out_infinite] motion-reduce:hidden"
+                className="lingo-orb-halo pointer-events-none absolute -inset-2 rounded-full border border-[var(--accent-coral)]/70 bg-[var(--accent-coral)]/15 motion-reduce:hidden"
               />
             )}
             <button
@@ -260,55 +295,16 @@ export function MicPttControl() {
           </span>
         )}
 
-        <div
-          role="group"
-          aria-label="Chế độ micro"
-          data-testid="mic-mode-pill-group"
-          className="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-0.5"
-        >
-          <button
-            type="button"
-            data-testid="mic-mode-hands-free"
-            disabled={isMicModeSelectorLocked}
-            aria-pressed={micMode === 'hands_free'}
-            onClick={() => setLiveMicMode({ micMode: 'hands_free', tapToToggle: false })}
-            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
-              micMode === 'hands_free'
-                ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Rảnh tay
-          </button>
-          <button
-            type="button"
-            data-testid="mic-mode-ptt-hold"
-            disabled={isMicModeSelectorLocked}
-            aria-pressed={micMode === 'push_to_talk' && !a11yTapToTogglePtt}
-            onClick={() => setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: false })}
-            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
-              micMode === 'push_to_talk' && !a11yTapToTogglePtt
-                ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Nhấn giữ
-          </button>
-          <button
-            type="button"
-            data-testid="mic-mode-ptt-toggle"
-            disabled={isMicModeSelectorLocked}
-            aria-pressed={micMode === 'push_to_talk' && a11yTapToTogglePtt}
-            onClick={() => setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: true })}
-            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
-              micMode === 'push_to_talk' && a11yTapToTogglePtt
-                ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Chạm bật-tắt
-          </button>
-        </div>
+        <SegmentedControl
+          ariaLabel="Chế độ micro"
+          testId="mic-mode-pill-group"
+          size="sm"
+          variant="accent"
+          options={micModeOptions}
+          value={currentMicModeValue}
+          onChange={handleMicModeChange}
+          className="rounded-full [&>span]:rounded-full [&_button]:rounded-full [&_button]:text-[11px]"
+        />
       </div>
 
       {isMicError && micErrorGuidance && (

@@ -181,120 +181,138 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <button
-              type="button"
-              data-testid="phrasebook-recall-toggle-btn"
-              aria-pressed={isRecallHidden}
-              onClick={() => {
-                setIsRecallHidden((prev) => !prev);
-                setRevealedIds({});
-              }}
-              className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium ${
-                isRecallHidden
-                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-chip)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]'
-              }`}
-            >
-              {isRecallHidden ? (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>Tự nhớ L2</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="export-anki-phrasebook-btn"
-              disabled={filteredPhrases.length === 0}
-              onClick={() => void handleExportAnkiCsv()}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--surface-control)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('components.phrasebookPanel.exportAnkiCsv')}</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="phrasebook-practice-due-btn"
-              disabled={duePracticeTarget.entries.length === 0}
-              onClick={() => {
-                if (duePracticeTarget.entries.length === 0) {
-                  return;
-                }
-                if (!hasActiveKey) {
-                  setDeleteError(
-                    'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện cụm câu.',
-                  );
-                  onOpenKeyVault?.();
-                  return;
-                }
-                const currentState = useSessionStore.getState().sessionState;
-                if (currentState === 'Debrief' || currentState === 'ErrorFallback') {
-                  useSessionStore.getState().resetToIdle();
-                }
-                void useSessionStore.getState().startSession({
-                  language: duePracticeTarget.language,
-                  mode: 'coach',
-                  targetPhrases: duePracticeTarget.entries,
-                  targetSentences: duePracticeTarget.entries.map((p) => p.phrase),
-                });
-                setActiveScreen('stage');
-              }}
-              className="lingo-press lingo-focusable col-span-2 sm:col-span-1 min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                Luyện nói cụm đến hạn
-                {duePracticeTarget.entries.length > 0
-                  ? ` (${duePracticeTarget.entries.length})`
-                  : ''}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_minmax(184px,auto)] sm:items-center">
-          <div className="relative flex items-center">
-            <Search
-              className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-secondary)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label={t('components.phrasebookPanel.searchPlaceholder')}
-              placeholder={t('components.phrasebookPanel.searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
-            />
-            {searchQuery && (
+          {activePhrases.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <button
                 type="button"
-                aria-label="Xóa từ khóa tìm kiếm"
-                onClick={() => setSearchQuery('')}
-                className="lingo-press lingo-focusable absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                data-testid="phrasebook-recall-toggle-btn"
+                aria-pressed={isRecallHidden}
+                onClick={() => {
+                  setIsRecallHidden((prev) => !prev);
+                  setRevealedIds({});
+                }}
+                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium ${
+                  isRecallHidden
+                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                    : 'border-[var(--border-chip)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]'
+                }`}
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                {isRecallHidden ? (
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>Tự nhớ L2</span>
               </button>
-            )}
-          </div>
 
-          <SelectField
-            aria-label={t('components.phrasebookPanel.languageFilterLabel')}
-            wrapperClassName="sm:w-auto sm:min-w-[184px]"
-            value={languageFilter}
-            onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
-          >
-            <option value="all">{t('components.phrasebookPanel.languageAll')}</option>
-            {languageProfiles.map((profile) => (
-              <option key={profile.code} value={profile.code}>
-                Ngôn ngữ: {profile.code.toUpperCase()}
-              </option>
-            ))}
-          </SelectField>
+              <button
+                type="button"
+                data-testid="export-anki-phrasebook-btn"
+                disabled={filteredPhrases.length === 0}
+                onClick={() => void handleExportAnkiCsv()}
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--surface-control)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('components.phrasebookPanel.exportAnkiCsv')}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="phrasebook-practice-due-btn"
+                disabled={duePracticeTarget.entries.length === 0}
+                onClick={() => {
+                  if (duePracticeTarget.entries.length === 0) {
+                    return;
+                  }
+                  if (!hasActiveKey) {
+                    setDeleteError(
+                      'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện cụm câu.',
+                    );
+                    onOpenKeyVault?.();
+                    return;
+                  }
+                  const currentState = useSessionStore.getState().sessionState;
+                  if (currentState === 'Debrief' || currentState === 'ErrorFallback') {
+                    useSessionStore.getState().resetToIdle();
+                  }
+                  void useSessionStore.getState().startSession({
+                    language: duePracticeTarget.language,
+                    mode: 'coach',
+                    targetPhrases: duePracticeTarget.entries,
+                    targetSentences: duePracticeTarget.entries.map((p) => p.phrase),
+                  });
+                  setActiveScreen('stage');
+                }}
+                className="lingo-press lingo-focusable col-span-2 sm:col-span-1 min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Luyện nói cụm đến hạn
+                  {duePracticeTarget.entries.length > 0
+                    ? ` (${duePracticeTarget.entries.length})`
+                    : ''}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <SelectField
+              aria-label={t('components.phrasebookPanel.languageFilterLabel')}
+              wrapperClassName="w-full sm:w-auto sm:min-w-[184px]"
+              value={languageFilter}
+              onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
+            >
+              <option value="all">{t('components.phrasebookPanel.languageAll')}</option>
+              {languageProfiles.map((profile) => (
+                <option key={profile.code} value={profile.code}>
+                  Ngôn ngữ: {profile.code.toUpperCase()}
+                </option>
+              ))}
+            </SelectField>
+          )}
         </div>
+
+        {activePhrases.length > 0 && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_minmax(184px,auto)] sm:items-center">
+            <div className="relative flex items-center">
+              <Search
+                className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-secondary)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label={t('components.phrasebookPanel.searchPlaceholder')}
+                placeholder={t('components.phrasebookPanel.searchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={() => setSearchQuery('')}
+                  className="lingo-press lingo-focusable absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <SelectField
+              aria-label={t('components.phrasebookPanel.languageFilterLabel')}
+              wrapperClassName="sm:w-auto sm:min-w-[184px]"
+              value={languageFilter}
+              onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
+            >
+              <option value="all">{t('components.phrasebookPanel.languageAll')}</option>
+              {languageProfiles.map((profile) => (
+                <option key={profile.code} value={profile.code}>
+                  Ngôn ngữ: {profile.code.toUpperCase()}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
       </div>
 
       {exportNotice && (
@@ -310,13 +328,18 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
       )}
 
       {activePhrases.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+        <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[linear-gradient(165deg,var(--tint-success-bg)_0%,var(--bg-elevated)_48%,var(--bg-surface)_100%)] p-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-1 ring-[var(--state-success)]/25">
             <Bookmark className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-sm text-[var(--text-secondary)]">
-            {t('components.phrasebookPanel.empty')}
-          </p>
+          <div className="flex max-w-md flex-col gap-1">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Sổ tay cụm câu đắt giá đang sẵn sàng
+            </p>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              {t('components.phrasebookPanel.empty')}
+            </p>
+          </div>
           <button
             type="button"
             onClick={handleGoHomeToPractice}

@@ -171,8 +171,8 @@ export function GeminiApiKeyPanel({
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-[var(--text-secondary)]">
+        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             Chưa có key?{' '}
             <a
               href="https://aistudio.google.com/apikey"
@@ -188,7 +188,7 @@ export function GeminiApiKeyPanel({
           <button
             type="submit"
             disabled={busy}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-60"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-60 sm:w-auto"
           >
             {busy && (
               <Loader2

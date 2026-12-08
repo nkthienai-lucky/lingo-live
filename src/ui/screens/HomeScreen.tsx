@@ -52,9 +52,9 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         tabIndex={-1}
         inert={isLocalModalBlocking ? true : undefined}
         aria-hidden={isLocalModalBlocking || undefined}
-        className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 pb-24 sm:py-5 sm:pb-10 focus:outline-none"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-3.5 px-4 py-3 pb-24 sm:gap-4 sm:py-4 sm:pb-10 focus:outline-none"
       >
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h1
               tabIndex={-1}
@@ -66,104 +66,84 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
               {t('screens.home.subtitle')}
             </p>
           </div>
-        </header>
 
-        <section
-          aria-label={t('screens.home.statsSummary')}
-          className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)]"
-        >
-          <button
-            type="button"
-            onClick={() => openLibraryTab('history')}
-            className="lingo-press lingo-focusable group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center hover:bg-[var(--bg-elevated)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
+          <section
+            aria-label={t('screens.home.statsSummary')}
+            className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 [box-shadow:var(--shadow-control)] sm:shrink-0 sm:rounded-full"
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] ring-1 ring-inset ring-white/10 transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8">
-              <MessageSquare
-                className="h-4 w-4 text-[var(--state-ai-speaking)]"
-                aria-hidden="true"
-              />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col">
+            <button
+              type="button"
+              onClick={() => openLibraryTab('history')}
+              className="lingo-press lingo-focusable group inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] sm:rounded-full"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-ai-bg)]">
+                <MessageSquare
+                  className="h-3 w-3 text-[var(--state-ai-speaking)]"
+                  aria-hidden="true"
+                />
+              </span>
               <span
                 data-testid="home-stat-sessions"
-                className="tabular-nums text-base font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-lg"
+                className="tabular-nums font-bold text-[var(--text-primary)]"
               >
                 {totalSessions}
               </span>
-              <span className="truncate text-[11px] leading-tight text-[var(--text-secondary)] sm:text-xs">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 {t('screens.home.totalSessions')}
               </span>
-            </div>
-            <ChevronRight
-              className="hidden h-4 w-4 shrink-0 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
-              aria-hidden="true"
-            />
-          </button>
+              <ChevronRight
+                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+                aria-hidden="true"
+              />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => openLibraryTab('mistakes')}
-            className="lingo-press lingo-focusable group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center hover:bg-[var(--bg-elevated)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
-          >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] ring-1 ring-inset ring-white/10 transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8">
-              <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col">
+            <button
+              type="button"
+              onClick={() => openLibraryTab('mistakes')}
+              className="lingo-press lingo-focusable group inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] sm:rounded-full"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-wait-bg)]">
+                <Flame className="h-3 w-3 text-[var(--state-waiting)]" aria-hidden="true" />
+              </span>
               <span
                 data-testid="home-stat-mistakes"
-                className="tabular-nums text-base font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-lg"
+                className="tabular-nums font-bold text-[var(--text-primary)]"
               >
                 {openMistakes}
               </span>
-              <span className="truncate text-[11px] leading-tight text-[var(--text-secondary)] sm:text-xs">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 {t('screens.home.openMistakes')}
               </span>
-            </div>
-            <ChevronRight
-              className="hidden h-4 w-4 shrink-0 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
-              aria-hidden="true"
-            />
-          </button>
+              <ChevronRight
+                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+                aria-hidden="true"
+              />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => openLibraryTab('phrasebook')}
-            className="lingo-press lingo-focusable group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center hover:bg-[var(--bg-elevated)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
-          >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] ring-1 ring-inset ring-white/10 transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8">
-              <Bookmark className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col">
+            <button
+              type="button"
+              onClick={() => openLibraryTab('phrasebook')}
+              className="lingo-press lingo-focusable group inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] sm:rounded-full"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-success-bg)]">
+                <Bookmark className="h-3 w-3 text-[var(--state-success)]" aria-hidden="true" />
+              </span>
               <span
                 data-testid="home-stat-phrases"
-                className="tabular-nums text-base font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-lg"
+                className="tabular-nums font-bold text-[var(--text-primary)]"
               >
                 {pinnedPhrases}
               </span>
-              <span className="truncate text-[11px] leading-tight text-[var(--text-secondary)] sm:text-xs">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 {t('screens.home.pinnedPhrases')}
               </span>
-            </div>
-            <ChevronRight
-              className="hidden h-4 w-4 shrink-0 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
-              aria-hidden="true"
-            />
-          </button>
-        </section>
-
-        <Suspense
-          fallback={
-            <div
-              aria-hidden="true"
-              className="grid min-h-[300px] grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)] lg:min-h-[224px] lg:grid-cols-12"
-            >
-              <div className="lingo-shimmer min-h-[156px] rounded-xl lg:col-span-7" />
-              <div className="lingo-shimmer min-h-[120px] rounded-xl lg:col-span-5" />
-            </div>
-          }
-        >
-          <HomeSpeakingHub onOpenKeyVault={handleOpenKeyVault} />
-        </Suspense>
+              <ChevronRight
+                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+                aria-hidden="true"
+              />
+            </button>
+          </section>
+        </header>
 
         <QuickSetupBar
           onOpenKeyVault={handleOpenKeyVault}
@@ -171,6 +151,20 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           onOpenPlacement={() => setIsPlacementOpen(true)}
           onOpenAiExam={() => setIsAiExamOpen(true)}
         />
+
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="grid min-h-[260px] grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)] lg:min-h-[208px] lg:grid-cols-12"
+            >
+              <div className="lingo-shimmer min-h-[140px] rounded-xl lg:col-span-7" />
+              <div className="lingo-shimmer min-h-[112px] rounded-xl lg:col-span-5" />
+            </div>
+          }
+        >
+          <HomeSpeakingHub onOpenKeyVault={handleOpenKeyVault} />
+        </Suspense>
 
         <Suspense
           fallback={
