@@ -39,6 +39,7 @@ import type {
   ExamPack,
   LanguageCode,
   LanguageProfile,
+  LibraryTabId,
   MistakeEntry,
   PackManifest,
   PhrasebookEntry,
@@ -141,6 +142,7 @@ export interface AppStoreState {
   dbMode: 'normal' | 'versionless_fallback';
   isSecureContext: boolean;
   activeScreen: AppScreen;
+  activeLibraryTab: LibraryTabId;
   theme: AppTheme;
   appVersion: string;
 
@@ -181,6 +183,8 @@ export interface AppStoreState {
 
   bootstrap: (adapters: PlatformAdapters, options?: BootstrapOptions) => Promise<void>;
   setActiveScreen: (screen: AppScreen) => void;
+  setActiveLibraryTab: (tab: LibraryTabId) => void;
+  openLibraryTab: (tab: LibraryTabId) => void;
   setTheme: (theme: AppTheme) => void;
   clearLastError: () => void;
   setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
@@ -206,7 +210,10 @@ export interface AppStoreState {
   switchActiveKey: (id: string) => Promise<void>;
   deleteApiKey: (id: string) => Promise<void>;
   pinPhrase: (input: PinPhraseInput) => Promise<PhrasebookEntry>;
-  markPhrasesPracticed: (phraseIds: string[], now?: number) => Promise<void>;
+  markPhrasesPracticed: (
+    phraseIds: string[],
+    nowOrOpts?: number | { now?: number; regressedIds?: string[] },
+  ) => Promise<void>;
   deletePhrase: (id: string) => Promise<void>;
   deleteMistake: (id: string) => Promise<void>;
   registerCustomLanguageProfile: (rawJson: string) => Promise<LanguageProfile>;
@@ -872,6 +879,7 @@ function buildInitialDataState() {
     dbMode: 'normal' as const,
     isSecureContext: detectIsSecureContext(),
     activeScreen: 'home' as AppScreen,
+    activeLibraryTab: 'mistakes' as LibraryTabId,
     theme: 'system' as AppTheme,
     appVersion: detectDefaultAppVersion(),
 
@@ -990,6 +998,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   setActiveScreen(screen) {
     set({ activeScreen: screen });
+  },
+
+  setActiveLibraryTab(tab) {
+    set({ activeLibraryTab: tab });
+  },
+
+  openLibraryTab(tab) {
+    set({ activeLibraryTab: tab, activeScreen: 'library' });
   },
 
   setTheme(theme) {
@@ -1717,8 +1733,17 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     return entry;
   },
 
-  async markPhrasesPracticed(phraseIds, now = Date.now()) {
-    const uniqueIds = new Set(phraseIds.map((id) => id.trim()).filter(Boolean));
+  async markPhrasesPracticed(phraseIds, nowOrOpts = Date.now()) {
+    const now = typeof nowOrOpts === 'number' ? nowOrOpts : (nowOrOpts?.now ?? Date.now());
+    const regressedSet = new Set(
+      typeof nowOrOpts === 'object' && Array.isArray(nowOrOpts?.regressedIds)
+        ? nowOrOpts.regressedIds.map((id) => id.trim()).filter(Boolean)
+        : [],
+    );
+    const uniqueIds = new Set([
+      ...phraseIds.map((id) => id.trim()).filter(Boolean),
+      ...regressedSet,
+    ]);
     if (uniqueIds.size === 0) {
       return;
     }
@@ -1728,6 +1753,18 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const nextPhrasebook = current.map((entry) => {
       if (!uniqueIds.has(entry.id) || entry.deletedAt) {
         return entry;
+      }
+      if (regressedSet.has(entry.id)) {
+        const nextEntry: PhrasebookEntry = {
+          ...entry,
+          practiceCount: (entry.practiceCount ?? 0) + 1,
+          intervalDays: 1,
+          dueAt: now,
+          lastPracticedAt: now,
+          updatedAt: now,
+        };
+        updatedEntries.push(nextEntry);
+        return nextEntry;
       }
       const currentInterval = entry.intervalDays ?? 0;
       const nextInterval =
@@ -2006,7 +2043,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         settingsMutated = true;
       }
 
-      if (session.situationId && session.activeSpeakingSec >= 30 && !session.deletedAt) {
+      if (session.situationId && masteryPassed && !session.deletedAt) {
         const prevCompleted = nextSettings.completedSituationIds ?? [];
         if (!prevCompleted.includes(session.situationId)) {
           nextSettings = {

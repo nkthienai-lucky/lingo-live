@@ -1,5 +1,6 @@
 import { Clock, Flame, Gauge, TrendingUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
   computeDailyMinutesHistory,
   DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
@@ -25,7 +26,9 @@ export function SpeakingProgressChart() {
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const goalMinutes = settings.dailySpeakingGoalMinutes ?? DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
 
-  const [languageFilter, setLanguageFilter] = useState<string>('all');
+  const [languageFilter, setLanguageFilter] = useState<string>(
+    () => settings.preferredLanguage || 'all',
+  );
 
   const availableLanguages = useMemo(() => {
     const langs = new Set<string>();
@@ -84,7 +87,28 @@ export function SpeakingProgressChart() {
   const goalY = PAD_T + plotH * (1 - Math.min(1, goalMinutes / maxMinutes));
   const hideMaxLabel = Math.abs(goalY - (PAD_T + 4)) < 14;
 
+  const hasMixedSpeedUnits = useMemo(() => {
+    if (languageFilter !== 'all') {
+      return false;
+    }
+    const units = new Set<string>();
+    for (const s of recentSessions) {
+      if (typeof s.speedMetric === 'number') {
+        units.add(s.speedUnit);
+      }
+    }
+    return units.size > 1;
+  }, [languageFilter, recentSessions]);
+
   const speedPoints = useMemo(() => {
+    if (hasMixedSpeedUnits) {
+      return {
+        polyline: '',
+        points: [] as Array<{ x: number; y: number; speed: number }>,
+        minSpeed: 0,
+        maxSpeed: 0,
+      };
+    }
     const valid = recentSessions
       .map((s, idx) => ({ idx, speed: s.speedMetric }))
       .filter((p): p is { idx: number; speed: number } => typeof p.speed === 'number');
@@ -110,7 +134,7 @@ export function SpeakingProgressChart() {
     });
     const polyline = points.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
     return { polyline, points, minSpeed, maxSpeed };
-  }, [plotW, recentSessions]);
+  }, [hasMixedSpeedUnits, plotW, recentSessions]);
 
   return (
     <section
@@ -272,36 +296,46 @@ export function SpeakingProgressChart() {
           </p>
         ) : (
           <div className="flex flex-col gap-3">
-            {speedPoints.points.length > 0 && (
-              <svg
-                role="img"
-                data-testid="speaking-fluency-20s-svg"
-                aria-label="Biểu đồ đường tốc độ nói qua 20 phiên gần nhất"
-                viewBox={`0 0 ${DAILY_SVG_W} 92`}
-                className="h-24 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
+            {hasMixedSpeedUnits ? (
+              <p
+                data-testid="speaking-mixed-units-note"
+                className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3.5 py-2.5 text-xs text-[var(--text-secondary)]"
               >
-                <polyline
-                  fill="none"
-                  stroke="var(--state-ai-speaking)"
-                  strokeWidth={2}
-                  points={speedPoints.polyline}
-                />
-                {speedPoints.points.map((pt, idx) => (
-                  <circle
-                    key={`${idx}-${pt.x.toFixed(1)}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={3}
-                    fill="var(--state-ai-speaking)"
+                Đang xem tất cả ngôn ngữ (WPM / SPM / CPM dùng đơn vị khác nhau nên không gộp trên 1
+                trục). Chọn từng ngôn ngữ ở bộ lọc trên để xem biểu đồ đường tốc độ.
+              </p>
+            ) : (
+              speedPoints.points.length > 0 && (
+                <svg
+                  role="img"
+                  data-testid="speaking-fluency-20s-svg"
+                  aria-label="Biểu đồ đường tốc độ nói qua 20 phiên gần nhất"
+                  viewBox={`0 0 ${DAILY_SVG_W} 92`}
+                  className="h-24 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
+                >
+                  <polyline
+                    fill="none"
+                    stroke="var(--state-ai-speaking)"
+                    strokeWidth={2}
+                    points={speedPoints.polyline}
                   />
-                ))}
-                <text x={4} y={22} fontSize="10" fill="var(--text-secondary)">
-                  {speedPoints.maxSpeed}
-                </text>
-                <text x={4} y={80} fontSize="10" fill="var(--text-secondary)">
-                  {speedPoints.minSpeed}
-                </text>
-              </svg>
+                  {speedPoints.points.map((pt, idx) => (
+                    <circle
+                      key={`${idx}-${pt.x.toFixed(1)}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={3}
+                      fill="var(--state-ai-speaking)"
+                    />
+                  ))}
+                  <text x={4} y={22} fontSize="10" fill="var(--text-secondary)">
+                    {speedPoints.maxSpeed}
+                  </text>
+                  <text x={4} y={80} fontSize="10" fill="var(--text-secondary)">
+                    {speedPoints.minSpeed}
+                  </text>
+                </svg>
+              )
             )}
 
             <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-xl border border-[var(--border-subtle)]">
@@ -325,7 +359,9 @@ export function SpeakingProgressChart() {
                       return (
                         <tr key={session.id}>
                           <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
-                            {session.topicTitle}
+                            {session.topicTitle.includes('{')
+                              ? stripJaRubyAnnotations(session.topicTitle)
+                              : session.topicTitle}
                           </td>
                           <td className="px-3 py-2 tabular-nums text-[var(--text-primary)]">
                             {session.speedMetric !== null

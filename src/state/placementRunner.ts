@@ -415,7 +415,9 @@ export async function executePlacementEvaluation(params: {
       decisionResult.cefr === 'A0' || decisionResult.cefr === 'A1' || decisionResult.cefr === 'A2'
         ? decisionResult.cefr
         : decisionResult.confidence >= 0.6 &&
-            (decisionResult.cefr === 'B2' || decisionResult.cefr === 'C1')
+            (decisionResult.cefr === 'B2' ||
+              decisionResult.cefr === 'C1' ||
+              decisionResult.cefr === 'C2')
           ? decisionResult.cefr
           : 'B1+';
     const mappedBand = mapCefrToTargetBand(params.state.language, decisionResult.cefr);

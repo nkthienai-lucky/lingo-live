@@ -1,4 +1,4 @@
-import { Award, Compass, Flame, Play, Sparkles, Target } from 'lucide-react';
+import { Award, Check, Compass, Flame, Play, ShieldCheck, Sparkles, Target } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   buildDailySpeakingPlan,
@@ -6,8 +6,10 @@ import {
 } from '../../../core/scoring/DailySpeakingPlanner';
 import {
   computeSpeakingDailySummary,
+  computeSpeakingStreakSummary,
   DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
 } from '../../../core/scoring/SpeakingStreakCalculator';
+import type { WeaknessAxisId } from '../../../core/scoring/WeaknessRadarCalc';
 import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
@@ -18,6 +20,12 @@ const GOAL_MINUTES_OPTIONS = [5, 10, 15, 20, 30] as const;
 const BUILTIN_PATH_LANGS = new Set(['en', 'zh', 'ja', 'ko']);
 const RING_RADIUS = 19;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const WEAKEST_AXIS_LABELS_VI: Record<WeaknessAxisId, string> = {
+  fluency: 'Độ lưu loát',
+  lexical: 'Vốn từ',
+  grammar: 'Ngữ pháp',
+  pronunciation: 'Phát âm',
+};
 
 export interface HomeSpeakingHubProps {
   onOpenKeyVault?: () => void;
@@ -46,6 +54,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
   const loadCatalogForLanguage = useAppStore((s) => s.loadCatalogForLanguage);
   const setActiveStudyPathLesson = useAppStore((s) => s.setActiveStudyPathLesson);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const openLibraryTab = useAppStore((s) => s.openLibraryTab);
 
   const sessionState = useSessionStore((s) => s.sessionState);
 
@@ -92,6 +101,23 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
     () => computeSpeakingDailySummary(sessions, goalMinutes),
     [sessions, goalMinutes],
   );
+  const streakSummary = useMemo(
+    () => computeSpeakingStreakSummary(sessions, goalMinutes),
+    [sessions, goalMinutes],
+  );
+  const consistencyDays = useMemo(
+    () =>
+      streakSummary.last7Days.map((day, idx, arr) => ({
+        dateKey: day.dateKey,
+        label: day.dayLabelVi,
+        qualified: day.metStreak,
+        freezeUsed: day.frozen,
+        isToday: idx === arr.length - 1,
+      })),
+    [streakSummary.last7Days],
+  );
+  const streakFreezesEarned = streakSummary.streakFreezesEarned;
+  const streakFreezeUsed = streakSummary.streakFreezeUsed;
 
   const completedLessonIds = useMemo(
     () => new Set(settings.studyPathProgress?.[pathLanguage]?.completedLessonIds ?? []),
@@ -113,6 +139,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
       buildDailySpeakingPlan({
         language: activeLang,
         preferredBand: settings.preferredBand,
+        preferredTrack: settings.preferredTrack,
         sessions,
         mistakes,
         phrasebook,
@@ -127,6 +154,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
       isBuiltinPathLang,
       pathLanguage,
       settings.preferredBand,
+      settings.preferredTrack,
       settings.studyPathProgress,
       sessions,
       mistakes,
@@ -162,7 +190,6 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
       if (currentSessionState === 'Debrief' || currentSessionState === 'ErrorFallback') {
         useSessionStore.getState().resetToIdle();
       }
-      setActiveStudyPathLesson(lesson.id);
 
       if (lesson.situationId) {
         if (!catalogsByLanguage[pathLanguage]) {
@@ -184,6 +211,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
       }
 
       if (canStartLive) {
+        setActiveStudyPathLesson(lesson.id);
         void useSessionStore.getState().startSession({
           language: pathLanguage,
           track: lesson.track,
@@ -215,9 +243,6 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
       if (currentSessionState === 'Debrief' || currentSessionState === 'ErrorFallback') {
         useSessionStore.getState().resetToIdle();
       }
-      if (item.lessonId) {
-        setActiveStudyPathLesson(item.lessonId);
-      }
       if (item.situationId) {
         if (!catalogsByLanguage[pathLanguage]) {
           await loadCatalogForLanguage(pathLanguage);
@@ -240,12 +265,16 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
         });
       }
       if (canStartLive) {
+        if (item.lessonId) {
+          setActiveStudyPathLesson(item.lessonId);
+        }
         void useSessionStore.getState().startSession({
           language: item.language,
           ...(item.track ? { track: item.track } : {}),
           targetBand: item.targetBand,
           ...(item.mode !== 'placement' ? { mode: item.mode } : {}),
           ...(item.situationId ? { situationId: item.situationId } : {}),
+          ...(item.targetPhrases?.length ? { targetPhrases: item.targetPhrases } : {}),
           ...(item.targetSentences ? { targetSentences: item.targetSentences } : {}),
           ...(item.targetMistakeIds ? { targetMistakeIds: item.targetMistakeIds } : {}),
         });
@@ -296,6 +325,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   strokeLinecap="round"
                   strokeDasharray={RING_CIRCUMFERENCE}
                   strokeDashoffset={ringOffset}
+                  className="transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
                 />
               </svg>
               <span
@@ -313,24 +343,40 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   <span>Mục tiêu nói hôm nay</span>
                 </div>
 
-                <div
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${
-                    summary.todayActiveSec >= 60
-                      ? 'border-[var(--state-waiting)]/35 bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <Flame
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--state-waiting)]"
-                    aria-hidden="true"
-                  />
-                  <span
-                    data-testid="speaking-streak-count"
-                    className="font-bold tabular-nums text-[var(--text-primary)]"
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${
+                      summary.todayActiveSec >= 60
+                        ? 'border-[var(--state-waiting)]/35 bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
+                        : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                    }`}
                   >
-                    {summary.streakDays} ngày
-                  </span>
-                  <span className="text-[11px] text-[var(--text-secondary)]">· ≥ 60s/ngày</span>
+                    <Flame
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--state-waiting)]"
+                      aria-hidden="true"
+                    />
+                    <span
+                      data-testid="speaking-streak-count"
+                      className="font-bold tabular-nums text-[var(--text-primary)]"
+                    >
+                      {streakSummary.streakDays} ngày
+                    </span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">· ≥ 60s/ngày</span>
+                  </div>
+
+                  {(streakFreezesEarned > 0 || streakFreezeUsed) && (
+                    <span
+                      data-testid="streak-freeze-pill"
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--tint-ai-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-ai-speaking)]"
+                    >
+                      <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {streakFreezeUsed
+                          ? 'Đã dùng Freeze hôm qua'
+                          : `${streakFreezesEarned} Freeze`}
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -352,55 +398,105 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-            Mục tiêu mỗi ngày:
-          </span>
           <div
-            role="group"
-            aria-label="Chọn mục tiêu phút mỗi ngày"
-            className="inline-flex w-full items-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5 sm:w-auto"
+            data-testid="streak-7d-strip"
+            aria-label="Chuỗi 7 ngày gần nhất"
+            className="flex items-center gap-1.5"
           >
-            {GOAL_MINUTES_OPTIONS.map((minutes) => {
-              const active = goalMinutes === minutes;
-              return (
-                <button
-                  key={minutes}
-                  type="button"
-                  aria-pressed={active}
-                  aria-label={`Mục tiêu ${minutes} phút mỗi ngày`}
-                  onClick={() => {
-                    void setDailySpeakingGoal(minutes);
-                  }}
-                  className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:flex-initial sm:px-3 ${
-                    active
-                      ? 'bg-[var(--accent-solid-bg)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            {consistencyDays.map((day) => (
+              <div
+                key={day.dateKey}
+                title={`${day.label} (${day.dateKey})`}
+                className="flex flex-col items-center gap-0.5"
+              >
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold ${
+                    day.qualified
+                      ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                      : day.freezeUsed
+                        ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
+                        : day.isToday
+                          ? 'border-[var(--accent-text)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                          : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  {minutes}p
-                </button>
-              );
-            })}
+                  {day.qualified ? (
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                  ) : day.freezeUsed ? (
+                    '❄'
+                  ) : (
+                    day.label
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">Mục tiêu:</span>
+            <div
+              role="group"
+              aria-label="Chọn mục tiêu phút mỗi ngày"
+              className="inline-flex items-center rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
+            >
+              {GOAL_MINUTES_OPTIONS.map((minutes) => {
+                const active = goalMinutes === minutes;
+                return (
+                  <button
+                    key={minutes}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`Mục tiêu ${minutes} phút mỗi ngày`}
+                    onClick={() => {
+                      void setDailySpeakingGoal(minutes);
+                    }}
+                    className={`min-h-10 sm:min-h-9 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                      active
+                        ? 'bg-[var(--accent-solid-bg)] text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {minutes}p
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {(dailyPlan.dueMistakesCount > 0 ||
           dailyPlan.duePhrasesCount > 0 ||
-          dailyPlan.quickDrills.length > 0) && (
+          dailyPlan.quickDrills.length > 0 ||
+          dailyPlan.weakestAxis !== null) && (
           <div
             data-testid="home-daily-plan-strip"
             className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5"
           >
             {(dailyPlan.dueMistakesCount > 0 || dailyPlan.duePhrasesCount > 0) && (
-              <span
+              <button
+                type="button"
                 data-testid="home-srs-due-summary"
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--state-waiting)]"
+                onClick={() => openLibraryTab('mistakes')}
+                className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--state-waiting)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
               >
                 <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>
-                  Đến hạn ôn: {dailyPlan.dueMistakesCount} lỗi · {dailyPlan.duePhrasesCount} cụm
+                  Đến hạn ôn: {dailyPlan.dueMistakesCount} lỗi · {dailyPlan.duePhrasesCount} cụm →
                 </span>
-              </span>
+              </button>
+            )}
+            {dailyPlan.weakestAxis && dailyPlan.weakestScorePct !== null && (
+              <button
+                type="button"
+                data-testid="home-weakest-axis-pill"
+                onClick={() => openLibraryTab('progress')}
+                className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              >
+                <span>
+                  Trọng tâm: {WEAKEST_AXIS_LABELS_VI[dailyPlan.weakestAxis]} ·{' '}
+                  {dailyPlan.weakestScorePct}% →
+                </span>
+              </button>
             )}
             {dailyPlan.quickDrills.slice(0, 2).map((drill) => (
               <button
@@ -411,7 +507,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleLaunchPlanItem(drill);
                 }}
-                className="min-h-10 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                className="min-h-9 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
               >
                 <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{drill.titleVi}</span>
@@ -438,52 +534,99 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
         </div>
 
         {nextLesson ? (
-          <>
-            <div className="flex flex-col gap-0.5">
-              <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
-                Bài #{nextLesson.order}: {nextLesson.titleVi}
-              </p>
-              <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
-                {formatTrainingModeLabel(nextLesson.mode)} · {nextLesson.targetBand} ·{' '}
-                {nextLesson.estimatedMinutes} phút
-              </p>
-            </div>
+          nextLesson.order === 1 &&
+          dailyPlan.primary?.lessonId &&
+          dailyPlan.primary.lessonId !== nextLesson.id ? (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                  {dailyPlan.primary.titleVi}
+                </p>
+                <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
+                  Đúng trình độ {settings.preferredBand} ·{' '}
+                  {formatTrainingModeLabel(dailyPlan.primary.mode)} · {dailyPlan.primary.targetBand}
+                </p>
+              </div>
 
-            {launchError && (
-              <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
-                {launchError}
-              </p>
-            )}
-
-            <button
-              type="button"
-              data-testid="continue-study-path-btn"
-              disabled={isSessionLocked || launchingLesson}
-              onClick={() => {
-                void handleContinueLesson(nextLesson);
-              }}
-              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
-            </button>
-
-            {dailyPlan.primary &&
-              dailyPlan.primary.lessonId &&
-              dailyPlan.primary.lessonId !== nextLesson.id && (
-                <button
-                  type="button"
-                  data-testid="daily-plan-level-match-btn"
-                  disabled={isSessionLocked || launchingLesson}
-                  onClick={() => {
-                    void handleLaunchPlanItem(dailyPlan.primary!);
-                  }}
-                  className="text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                >
-                  Đúng trình độ {settings.preferredBand}: {dailyPlan.primary.titleVi} →
-                </button>
+              {launchError && (
+                <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+                  {launchError}
+                </p>
               )}
-          </>
+
+              <button
+                type="button"
+                data-testid="continue-study-path-btn"
+                disabled={isSessionLocked || launchingLesson}
+                onClick={() => {
+                  void handleLaunchPlanItem(dailyPlan.primary!);
+                }}
+                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)]/45 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--tint-brand-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="daily-plan-level-match-btn"
+                disabled={isSessionLocked || launchingLesson}
+                onClick={() => {
+                  void handleContinueLesson(nextLesson);
+                }}
+                className="min-h-9 py-1.5 text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              >
+                Hoặc bắt đầu từ Bài #{nextLesson.order}: {nextLesson.titleVi} →
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                  Bài #{nextLesson.order}: {nextLesson.titleVi}
+                </p>
+                <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
+                  {formatTrainingModeLabel(nextLesson.mode)} · {nextLesson.targetBand} ·{' '}
+                  {nextLesson.estimatedMinutes} phút
+                </p>
+              </div>
+
+              {launchError && (
+                <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+                  {launchError}
+                </p>
+              )}
+
+              <button
+                type="button"
+                data-testid="continue-study-path-btn"
+                disabled={isSessionLocked || launchingLesson}
+                onClick={() => {
+                  void handleContinueLesson(nextLesson);
+                }}
+                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)]/45 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--tint-brand-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
+              </button>
+
+              {dailyPlan.primary &&
+                dailyPlan.primary.lessonId &&
+                dailyPlan.primary.lessonId !== nextLesson.id && (
+                  <button
+                    type="button"
+                    data-testid="daily-plan-level-match-btn"
+                    disabled={isSessionLocked || launchingLesson}
+                    onClick={() => {
+                      void handleLaunchPlanItem(dailyPlan.primary!);
+                    }}
+                    className="min-h-9 py-1.5 text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                  >
+                    Đúng trình độ {settings.preferredBand}: {dailyPlan.primary.titleVi} →
+                  </button>
+                )}
+            </>
+          )
         ) : dailyPlan.primary ? (
           <>
             <div className="flex flex-col gap-0.5">
@@ -501,7 +644,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               onClick={() => {
                 void handleLaunchPlanItem(dailyPlan.primary!);
               }}
-              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)]/45 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--tint-brand-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Luyện gợi ý hôm nay</span>

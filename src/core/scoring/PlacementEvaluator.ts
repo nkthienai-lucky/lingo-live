@@ -73,14 +73,14 @@ export interface PlacementOutcome {
 }
 
 const PlacementRestOutputSchema = z.object({
-  recommendedLevel: z.enum(['A0', 'A1', 'A2', 'B1+']),
+  recommendedLevel: z.enum(['A0', 'A1', 'A2', 'B1+', 'B2', 'C1', 'C2']),
   rationaleVi: z.string().min(1),
 });
 
 const PLACEMENT_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: 'OBJECT',
   properties: {
-    recommendedLevel: { type: 'STRING', enum: ['A0', 'A1', 'A2', 'B1+'] },
+    recommendedLevel: { type: 'STRING', enum: ['A0', 'A1', 'A2', 'B1+', 'B2', 'C1', 'C2'] },
     rationaleVi: { type: 'STRING' },
   },
   required: ['recommendedLevel', 'rationaleVi'],
@@ -235,7 +235,7 @@ function buildPlacementPrompt(params: EvaluatePlacementParams): string {
 
   return [
     `Assess the learner's Quick Placement speaking sample for language="${params.language}" (total activeSpeakingSec=${params.activeSpeakingSec.toFixed(1)}s).`,
-    'Assign recommendedLevel strictly as one of: "A0" (cannot form basic phrases), "A1" (isolated memorized phrases), "A2" (simple everyday sentences), or "B1+" (connected speech with past/opinion).',
+    'Assign recommendedLevel strictly as one of: "A0" (cannot form basic phrases), "A1" (isolated memorized phrases), "A2" (simple everyday sentences), "B1+" (connected speech with past/opinion), "B2" (fluent varied structures and reasoning), "C1" (natural near-native nuance and idioms), or "C2" (effortless mastery).',
     'Write rationaleVi in concise, encouraging Vietnamese (1–2 sentences).',
     `Placement Turns:\n${turnsSummary}`,
   ].join('\n\n');

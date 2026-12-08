@@ -12,6 +12,8 @@ export interface WeaknessAxisScore {
 export interface WeaknessRadarSummary {
   language: LanguageCode;
   eligible: boolean;
+  hasEnoughData: boolean;
+  isProvisional: boolean;
   sessionCount: number;
   minRequired: number;
   axes: WeaknessAxisScore[];
@@ -148,10 +150,15 @@ export function computeWeaknessRadar(
   );
 
   const sessionCount = validSessions.length;
-  if (sessionCount < MIN_REQUIRED_SESSIONS) {
+  const hasEnoughData = sessionCount >= MIN_REQUIRED_SESSIONS;
+  const isProvisional = sessionCount >= 1 && sessionCount < MIN_REQUIRED_SESSIONS;
+
+  if (sessionCount === 0) {
     return {
       language,
       eligible: false,
+      hasEnoughData: false,
+      isProvisional: false,
       sessionCount,
       minRequired: MIN_REQUIRED_SESSIONS,
       axes: AXIS_ORDER.map((axis) => ({ axis, scorePercent: 0, sampleCount: 0 })),
@@ -219,7 +226,7 @@ export function computeWeaknessRadar(
   const populated = axes.filter((item) => item.sampleCount > 0);
   let weakestAxis: WeaknessAxisId | null = null;
   let strongestAxis: WeaknessAxisId | null = null;
-  if (populated.length > 0) {
+  if (populated.length >= 2) {
     weakestAxis = populated.reduce((min, cur) =>
       cur.scorePercent < min.scorePercent ? cur : min,
     ).axis;
@@ -230,7 +237,9 @@ export function computeWeaknessRadar(
 
   return {
     language,
-    eligible: true,
+    eligible: hasEnoughData,
+    hasEnoughData,
+    isProvisional,
     sessionCount,
     minRequired: MIN_REQUIRED_SESSIONS,
     axes,

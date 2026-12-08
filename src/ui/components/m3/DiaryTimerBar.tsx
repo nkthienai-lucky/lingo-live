@@ -75,6 +75,21 @@ export default function DiaryTimerBar() {
           className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-all duration-300"
         />
       </div>
+
+      <ul
+        data-testid="diary-reflection-prompts"
+        className="flex flex-wrap gap-1.5 text-xs text-[var(--text-secondary)]"
+      >
+        <li className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1">
+          • Hôm nay có gì đáng nhớ?
+        </li>
+        <li className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1">
+          • Cảm xúc &amp; nguyên nhân?
+        </li>
+        <li className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1">
+          • Dự định tiếp theo?
+        </li>
+      </ul>
     </section>
   );
 }

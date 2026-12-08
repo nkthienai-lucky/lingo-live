@@ -65,6 +65,7 @@ export function App() {
   const theme = useAppStore((s) => s.theme);
   const apiKeys = useAppStore((s) => s.apiKeys);
   const activeKeyId = useAppStore((s) => s.activeKeyId);
+  const pwaUpdateAvailable = useAppStore((s) => s.pwaUpdateAvailable);
   const lastAppError = useAppStore((s) => s.lastAppError);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
@@ -224,35 +225,74 @@ export function App() {
         : 'Đang dùng giao diện Hệ thống — bấm để chuyển Tối';
 
   const isCompactStageHeader = activeScreen === 'stage' && isBusyLiveSession;
+  const showPwaBanner =
+    pwaUpdateAvailable && (sessionState === 'Idle' || sessionState === 'Debrief');
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <div inert={isKeyVaultOpen ? true : undefined} aria-hidden={isKeyVaultOpen || undefined}>
         <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
-          <div
-            className={`mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 sm:px-4 ${
-              isCompactStageHeader ? 'py-1.5' : 'py-2.5'
-            }`}
-          >
+          <div className="mx-auto flex min-h-14 max-w-6xl flex-nowrap items-center justify-between gap-1.5 px-3 py-1 sm:gap-2 sm:px-4">
             <button
               type="button"
+              aria-label={t('app.name')}
               disabled={isBusyLiveSession}
               onClick={() => navigateTopNav('home')}
-              className="min-h-11 inline-flex items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-60 md:order-1"
+              className="min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1 py-1 text-base font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="tracking-tight">{t('app.name')}</span>
+              <span className="hidden tracking-tight sm:inline">{t('app.name')}</span>
             </button>
 
-            <div className="flex items-center gap-2 md:order-3">
+            <nav
+              aria-label={t('app.name')}
+              className={`${
+                isCompactStageHeader ? 'hidden md:inline-flex' : 'inline-flex min-w-0 shrink'
+              } order-2 items-center gap-0.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-0.5 sm:gap-1 sm:p-1 md:ml-auto`}
+            >
+              <button
+                type="button"
+                aria-label={t('nav.home')}
+                disabled={isBusyLiveSession}
+                aria-current={activeScreen === 'home' ? 'page' : undefined}
+                onClick={() => navigateTopNav('home')}
+                className={`min-h-9 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm sm:font-medium ${
+                  activeScreen === 'home'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Home className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" aria-hidden="true" />
+                <span className="truncate">{t('nav.home')}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label={t('nav.libraryAndSettings')}
+                disabled={isBusyLiveSession}
+                aria-current={activeScreen === 'library' ? 'page' : undefined}
+                onClick={() => navigateTopNav('library')}
+                className={`min-h-9 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm sm:font-medium ${
+                  activeScreen === 'library'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" aria-hidden="true" />
+                <span className="sm:hidden">{t('nav.library')}</span>
+                <span className="hidden truncate sm:inline">{t('nav.libraryAndSettings')}</span>
+              </button>
+            </nav>
+
+            <div className="order-3 flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 aria-label={themeAriaLabel}
                 title={themeAriaLabel}
                 onClick={cycleTheme}
-                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="min-h-10 min-w-10 sm:min-h-11 sm:min-w-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
               >
                 {theme === 'dark' ? (
                   <Moon className="h-4 w-4" aria-hidden="true" />
@@ -265,92 +305,56 @@ export function App() {
 
               <button
                 type="button"
+                aria-label="Quản lý API Key — Key Vault"
                 onClick={() => setIsKeyVaultOpen(true)}
-                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`min-h-10 min-w-10 sm:min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:px-3 ${
                   activeKey
-                    ? 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+                    ? 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
                     : 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)] text-[var(--state-waiting)] hover:opacity-95'
                 }`}
               >
                 <KeyRound
-                  className={`h-4 w-4 ${
+                  className={`h-4 w-4 shrink-0 ${
                     activeKey ? 'text-[var(--state-success)]' : 'text-[var(--state-waiting)]'
                   }`}
                   aria-hidden="true"
                 />
-                <span className="whitespace-nowrap">{t('nav.keyVault')}</span>
+                <span className="hidden whitespace-nowrap sm:inline">{t('nav.keyVault')}</span>
                 {activeKey && (
-                  <span className="hidden rounded-md bg-[var(--tint-success-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--state-success)] sm:inline">
+                  <span className="hidden rounded-md bg-[var(--tint-success-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--state-success)] md:inline">
                     {activeKey.label}
                   </span>
                 )}
               </button>
             </div>
-
-            <nav
-              aria-label={t('app.name')}
-              className={`${
-                isCompactStageHeader
-                  ? 'hidden md:inline-flex'
-                  : 'grid w-full grid-cols-2 md:inline-flex md:w-auto'
-              } items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-1 md:order-2 md:ml-auto`}
-            >
-              <button
-                type="button"
-                disabled={isBusyLiveSession}
-                aria-current={activeScreen === 'home' ? 'page' : undefined}
-                onClick={() => navigateTopNav('home')}
-                className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9 md:text-sm md:font-medium ${
-                  activeScreen === 'home'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Home className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
-                <span className="truncate">{t('nav.home')}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isBusyLiveSession}
-                aria-current={activeScreen === 'library' ? 'page' : undefined}
-                onClick={() => navigateTopNav('library')}
-                className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9 md:text-sm md:font-medium ${
-                  activeScreen === 'library'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
-                <span className="truncate">{t('nav.libraryAndSettings')}</span>
-              </button>
-            </nav>
           </div>
         </header>
 
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-3">
-          <PwaUpdateBanner />
+        {(showPwaBanner || Boolean(lastAppError)) && (
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-3">
+            <PwaUpdateBanner />
 
-          {lastAppError && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-4 py-2.5 text-sm text-[var(--state-recording)]"
-            >
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{formatUiError(lastAppError)}</span>
-              </div>
-              <button
-                type="button"
-                aria-label={t('nav.closeError')}
-                onClick={() => clearLastError()}
-                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            {lastAppError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-4 py-2.5 text-sm text-[var(--state-recording)]"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        </div>
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{formatUiError(lastAppError)}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={t('nav.closeError')}
+                  onClick={() => clearLastError()}
+                  className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <div ref={screenShellRef}>
           <AppErrorBoundary>

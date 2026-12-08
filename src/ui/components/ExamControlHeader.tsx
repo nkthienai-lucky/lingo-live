@@ -37,6 +37,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
   const a11yTapToTogglePtt = useSessionStore((s) => s.a11yTapToTogglePtt);
   const skipExamPrep = useSessionStore((s) => s.skipExamPrep);
   const completeFlexibleExamTurn = useSessionStore((s) => s.completeFlexibleExamTurn);
+  const setPttPressed = useSessionStore((s) => s.setPttPressed);
   const toggleA11yPtt = useSessionStore((s) => s.toggleA11yPtt);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const examPacksById = useAppStore((s) => s.examPacksById);
@@ -296,10 +297,15 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {isFlexibleSpeakActive && (
           <>
-            {a11yTapToTogglePtt && (
+            {a11yTapToTogglePtt ? (
               <button
                 type="button"
                 aria-pressed={isPttPressed}
+                aria-label={
+                  isPttPressed
+                    ? t('components.micPttControl.tapActiveStop')
+                    : `Bắt đầu trả lời (${t('components.micPttControl.tapToToggle')})`
+                }
                 onClick={() => toggleA11yPtt()}
                 className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                   isPttPressed
@@ -308,11 +314,22 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                 }`}
               >
                 <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {isPttPressed
-                    ? t('components.micPttControl.tapActiveStop')
-                    : t('components.micPttControl.tapToToggle')}
-                </span>
+                <span>{isPttPressed ? 'Tạm dừng trả lời' : 'Bắt đầu trả lời'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="exam-flexible-start-btn"
+                aria-pressed={isPttPressed}
+                onClick={() => setPttPressed(!isPttPressed)}
+                className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                  isPttPressed
+                    ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white'
+                    : 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                }`}
+              >
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isPttPressed ? 'Đang trả lời (Tạm dừng)' : 'Bắt đầu trả lời'}</span>
               </button>
             )}
 

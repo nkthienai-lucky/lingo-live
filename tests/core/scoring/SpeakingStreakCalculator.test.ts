@@ -4,6 +4,7 @@ import {
   computeDailyMinutesHistory,
   computeSpeakingDailySummary,
   computeSpeakingStreak,
+  computeSpeakingStreakSummary,
   toLocalDateKey,
 } from '../../../src/core/scoring/SpeakingStreakCalculator';
 import type { SessionRecord } from '../../../src/core/storage/types';
@@ -121,5 +122,24 @@ describe('SpeakingStreakCalculator', () => {
       activeMinutes: 5,
       activeSec: 300,
     });
+  });
+
+  it('computes 7-day strip and Streak Freeze preservation across a single missed day after 7 consecutive days', () => {
+    // 7 consecutive streak days Nov 29..Dec 5 (earns 1 freeze), miss Dec 6, active Dec 7 -> 8-day streak preserved!
+    const sessions = [
+      makeLocalSession('s1', 2026, 11, 29, 90),
+      makeLocalSession('s2', 2026, 11, 30, 90),
+      makeLocalSession('s3', 2026, 12, 1, 90),
+      makeLocalSession('s4', 2026, 12, 2, 90),
+      makeLocalSession('s5', 2026, 12, 3, 90),
+      makeLocalSession('s6', 2026, 12, 4, 90),
+      makeLocalSession('s7', 2026, 12, 5, 90),
+      makeLocalSession('s8', 2026, 12, 7, 120),
+    ];
+    const summary = computeSpeakingStreakSummary(sessions, 10, nowMs);
+    expect(summary.last7Days).toHaveLength(7);
+    expect(summary.streakFreezeUsed).toBe(true);
+    expect(summary.streakDays).toBe(8);
+    expect(summary.longestStreakDays).toBe(8);
   });
 });

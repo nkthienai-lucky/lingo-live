@@ -119,7 +119,7 @@ export function compileCatalogSituationToScenario(
 
   const moodNote = opts?.personaMood ? ` ${PERSONA_MOOD_NOTES_EN[opts.personaMood]}` : '';
   const twistNote = selectedTwist
-    ? ` Mid-conversation twist to introduce naturally: ${selectedTwist}.`
+    ? ` [MID-SESSION TWIST (wait until Turn 2 or [MID-SESSION TWIST] cue before springing this complication): ${selectedTwist}]`
     : '';
 
   const aiPersona =

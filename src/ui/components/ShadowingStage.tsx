@@ -232,32 +232,6 @@ export function ShadowingStage() {
 
         <button
           type="button"
-          data-testid="shadowing-ptt-button"
-          disabled={!isMicAllowed}
-          aria-pressed={isPttPressed}
-          onPointerDown={handlePointerDown}
-          onPointerUp={handlePointerRelease}
-          onPointerCancel={handlePointerRelease}
-          onLostPointerCapture={releaseHeldPointerPtt}
-          onClick={handleClick}
-          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
-            isPttPressed
-              ? 'bg-[var(--state-recording-btn)] text-white'
-              : 'border border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] hover:opacity-95'
-          }`}
-        >
-          <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>
-            {isPttPressed
-              ? t('components.shadowingStage.pttActiveBtn')
-              : a11yTapToTogglePtt
-                ? t('components.shadowingStage.pttToggleBtn')
-                : t('components.shadowingStage.pttHoldBtn')}
-          </span>
-        </button>
-
-        <button
-          type="button"
           disabled={!isReady || isPttPressed || isPlaybackBusy || !activeEntry.hasUserAudio}
           onClick={() => {
             void playShadowingAbComparison(activeEntry.index, slowModeRate);
@@ -277,7 +251,39 @@ export function ShadowingStage() {
           <Square className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.shadowingStage.stopBtn')}</span>
         </button>
+
+        <button
+          type="button"
+          data-testid="shadowing-ptt-button"
+          disabled={!isMicAllowed}
+          aria-pressed={isPttPressed}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerRelease}
+          onPointerCancel={handlePointerRelease}
+          onLostPointerCapture={releaseHeldPointerPtt}
+          onClick={handleClick}
+          className={`min-h-9 ms-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-45 ${
+            isPttPressed
+              ? 'bg-[var(--state-recording-btn)] text-white'
+              : 'border border-[var(--border-control)] bg-[var(--bg-recessed)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Mic className="h-3 w-3" aria-hidden="true" />
+          <span>
+            {isPttPressed
+              ? t('components.shadowingStage.pttActiveBtn')
+              : a11yTapToTogglePtt
+                ? t('components.shadowingStage.pttToggleBtn')
+                : t('components.shadowingStage.pttHoldBtn')}
+          </span>
+        </button>
       </div>
+
+      {isMicAllowed && (
+        <p className="text-[11px] text-[var(--text-secondary)]">
+          Dùng nút Micro chính bên dưới hoặc giữ [Space] để nhại lại câu mẫu.
+        </p>
+      )}
     </section>
   );
 }

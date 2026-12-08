@@ -244,6 +244,7 @@ export interface SessionStoreState {
   retellState: RetellRuntimeState | null;
   activeSituationId: string | null;
   activeTwistApplied: string | null;
+  twistRevealedOnStage: boolean;
   targetSentences: string[];
   targetMistakeIds: string[];
   checkedObjectives: boolean[];
@@ -264,6 +265,14 @@ export interface SessionStoreState {
   toggleHandsFreePause: () => void;
   sendSilenceNudge: () => void;
   replayLastAiTurn: () => void;
+  replayAiTurnById: (turnId: string, rate?: 1 | 0.85) => Promise<void>;
+  translateAiTurn: (turnId: string) => Promise<void>;
+  flushUserTurnNow: () => void;
+  triggerMidSessionTwist: () => void;
+  setLiveMicMode: (opts: {
+    micMode?: 'hands_free' | 'push_to_talk';
+    tapToToggle?: boolean;
+  }) => void;
   requestSlowRepeat: () => void;
   toggleSlowModeRate: () => Promise<void>;
   cycleTranscriptLevel: () => Promise<void>;
@@ -341,6 +350,8 @@ export interface SessionRuntime {
   activeUserTurn: ActiveUserTurnDraft | null;
   pendingTranscriptUserTurnId: string | null;
   activeAiStartedAtMs: number | null;
+  activeAiCacheTurnSeq: number | null;
+  lastCompletedAiCacheTurnSeq: number | null;
   aiTurnActive: boolean;
   aiAudioLock: boolean;
   pendingTurnComplete: boolean;
@@ -375,6 +386,8 @@ export interface SessionRuntime {
   reflexTimer: ReturnType<typeof setInterval> | null;
   reflexTurnMeasured: boolean;
   reflexTurnExpired: boolean;
+  reflexInitialPromptSent: boolean;
+  reflexActiveFrameStreak: number;
   awaitingPronunciationModel: boolean;
   awaitingRetellStory: boolean;
   retellStoryCacheTurnId: string | null;
@@ -453,6 +466,7 @@ export function buildInitialSessionState() {
     retellState: null as RetellRuntimeState | null,
     activeSituationId: null as string | null,
     activeTwistApplied: null as string | null,
+    twistRevealedOnStage: false,
     targetSentences: [] as string[],
     targetMistakeIds: [] as string[],
     checkedObjectives: [] as boolean[],

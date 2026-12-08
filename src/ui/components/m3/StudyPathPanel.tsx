@@ -9,6 +9,7 @@ import { formatTrainingModeLabel } from '../../utils/languageHelpers';
 
 export interface StudyPathPanelProps {
   language?: string;
+  onOpenKeyVault?: () => void;
 }
 
 const BUILTIN_PATH_LANGS = ['en', 'zh', 'ja', 'ko'] as const;
@@ -16,16 +17,22 @@ const BUILTIN_PATH_LANGS = ['en', 'zh', 'ja', 'ko'] as const;
 /**
  * Guided 15-lesson Study Path navigator & progress tracker (`FR-16`, `TC-49`).
  */
-export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) {
+export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: StudyPathPanelProps) {
+  const isSecureContext = useAppStore((s) => s.isSecureContext);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
+  const adapters = useAppStore((s) => s.adapters);
   const settings = useAppStore((s) => s.settings);
   const manifest = useAppStore((s) => s.manifest);
   const packLoader = useAppStore((s) => s.packLoader);
   const selectSetupAxis = useAppStore((s) => s.selectSetupAxis);
   const loadCatalogForLanguage = useAppStore((s) => s.loadCatalogForLanguage);
   const selectCatalogSituation = useAppStore((s) => s.selectCatalogSituation);
+  const hydrateCatalogWarmup = useAppStore((s) => s.hydrateCatalogWarmup);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const setActiveStudyPathLesson = useAppStore((s) => s.setActiveStudyPathLesson);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
 
   const initialLang = BUILTIN_PATH_LANGS.includes(
     (propLanguage ?? settings.preferredLanguage) as (typeof BUILTIN_PATH_LANGS)[number],
@@ -151,21 +158,47 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
   };
 
   const handleStartLesson = async (lesson: StudyPathLesson) => {
+    const launchesDirectStage = Boolean(
+      lesson.examId ||
+      lesson.mode === 'exam_sim' ||
+      lesson.mode === 'interpret' ||
+      lesson.mode === 'placement',
+    );
+    if (launchesDirectStage && !hasActiveKey) {
+      setLoadError(
+        'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi bắt đầu bài học.',
+      );
+      onOpenKeyVault?.();
+      return;
+    }
+    if (launchesDirectStage && !isSecureContext) {
+      setLoadError(
+        'Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Cần HTTPS hoặc localhost để bật Micro.',
+      );
+      return;
+    }
+
     setLaunchingId(lesson.id);
     setLoadError(null);
     try {
+      void adapters?.audio.initOnUserGesture().catch(() => undefined);
       const sessionState = useSessionStore.getState().sessionState;
       if (sessionState === 'Debrief' || sessionState === 'ErrorFallback') {
         useSessionStore.getState().resetToIdle();
       }
       setActiveStudyPathLesson(lesson.id);
       if (lesson.situationId) {
-        if (!useAppStore.getState().catalogsByLanguage[selectedLang]) {
-          await loadCatalogForLanguage(selectedLang);
+        let langCatalog = useAppStore.getState().catalogsByLanguage[selectedLang];
+        if (!langCatalog) {
+          langCatalog = await loadCatalogForLanguage(selectedLang);
         }
         await selectCatalogSituation(lesson.situationId);
         if (lesson.mode !== 'placement') {
           await selectSetupAxis({ mode: lesson.mode });
+        }
+        const matchedSituation = langCatalog?.find((item) => item.id === lesson.situationId);
+        if (matchedSituation) {
+          void hydrateCatalogWarmup(matchedSituation);
         }
       } else {
         await selectSetupAxis({
@@ -177,7 +210,24 @@ export function StudyPathPanel({ language: propLanguage }: StudyPathPanelProps) 
           ...(lesson.examId ? { examId: lesson.examId } : {}),
         });
       }
-      setActiveScreen('home');
+
+      if (
+        lesson.examId ||
+        lesson.mode === 'exam_sim' ||
+        lesson.mode === 'interpret' ||
+        lesson.mode === 'placement'
+      ) {
+        void useSessionStore.getState().startSession({
+          language: selectedLang,
+          track: lesson.track,
+          targetBand: lesson.targetBand,
+          ...(lesson.mode !== 'placement' ? { mode: lesson.mode } : {}),
+        });
+        setActiveScreen('stage');
+      } else {
+        useSessionStore.getState().enterWarmup();
+        setActiveScreen('warmup');
+      }
     } catch (err) {
       setLoadError(formatUiError(err));
     } finally {

@@ -236,10 +236,20 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
           </label>
         </div>
 
-        <details
-          open
-          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3"
-        >
+        <p className="text-xs text-[var(--text-secondary)]">
+          Chưa có key?{' '}
+          <a
+            href="https://aistudio.google.com/apikey"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-[var(--accent-text)] underline underline-offset-2 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          >
+            Lấy key miễn phí tại Google AI Studio
+          </a>
+          .
+        </p>
+
+        <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
           <summary className="cursor-pointer text-xs font-semibold text-[var(--text-secondary)]">
             Tùy chọn nâng cao (Custom Model ID)
           </summary>
@@ -371,7 +381,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
             >
               {liveModelOptions.length === 0 ? (
                 <option value="" disabled>
-                  Thêm hoặc chọn API key để tải danh sách model
+                  Chưa có key — thêm key trước
                 </option>
               ) : (
                 liveModelOptions.map((modelId) => (
@@ -397,7 +407,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
             >
               {evalModelOptions.length === 0 ? (
                 <option value="" disabled>
-                  Thêm hoặc chọn API key để tải danh sách model
+                  Chưa có key — thêm key trước
                 </option>
               ) : (
                 evalModelOptions.map((modelId) => (
@@ -423,7 +433,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
             >
               {translateModelOptions.length === 0 ? (
                 <option value="" disabled>
-                  Thêm hoặc chọn API key để tải danh sách model
+                  Chưa có key — thêm key trước
                 </option>
               ) : (
                 translateModelOptions.map((modelId) => (
@@ -473,10 +483,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
           </div>
         )}
 
-        <details
-          open
-          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3"
-        >
+        <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
           <summary className="cursor-pointer text-xs font-semibold text-[var(--text-secondary)]">
             Ghi đè thủ công Live Model
           </summary>

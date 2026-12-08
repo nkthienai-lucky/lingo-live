@@ -1,4 +1,5 @@
-import { CalendarClock, FileText, Image as ImageIcon, Layers } from 'lucide-react';
+import { CalendarClock, FileText, Layers } from 'lucide-react';
+import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { ExamQuestionItem, LanguageCode } from '../../core/storage/types';
 import { t } from '../../locales';
 import { RubyText } from './RubyText';
@@ -54,6 +55,61 @@ function isTopikPictureSequenceQuestion(examId: string, question: ExamQuestionIt
   );
 }
 
+const FOUR_PANEL_TITLES = [
+  'Bối cảnh ban đầu',
+  'Sự việc phát sinh',
+  'Hành động xử lý',
+  'Kết quả / Kết luận',
+] as const;
+
+const FOUR_PANEL_FALLBACK_GUIDES = [
+  'Giới thiệu nhân vật, địa điểm và tình huống mở đầu.',
+  'Mô tả sự cố hoặc tình huống bất ngờ xảy ra.',
+  'Nêu cách nhân vật giải quyết hoặc trao đổi.',
+  'Kết thúc câu chuyện và nêu kết quả cuối cùng.',
+] as const;
+
+function stripStepPrefix(text: string): string {
+  return text.replace(/^(?:[①②③④]|\(?[1-4][).:]|[-•])\s*/u, '').trim();
+}
+
+function parseFourPanelScenes(
+  question: ExamQuestionItem,
+): Array<{ step: string; title: string; scenePrompt: string; fromSource: boolean }> {
+  const bullets = (question.cueCardBullets ?? [])
+    .map((b) => stripStepPrefix(b))
+    .filter((b) => b.length > 0);
+
+  let segments: string[] = bullets;
+  if (segments.length === 0) {
+    const rawPrompt = question.promptText.trim();
+    const numberedParts = rawPrompt
+      .split(/(?=(?:^|\s)(?:[①②③④]|\(?[1-4][).]))/u)
+      .map((s) => stripStepPrefix(s))
+      .filter((s) => s.length > 0);
+
+    if (numberedParts.length >= 2) {
+      segments = numberedParts;
+    } else {
+      const sentenceParts = rawPrompt
+        .split(/(?<=[.!?。！？])\s+|\s*;\s*|\n+/)
+        .map((s) => stripStepPrefix(s))
+        .filter((s) => s.length > 0);
+      segments = sentenceParts;
+    }
+  }
+
+  return FOUR_PANEL_TITLES.map((title, idx) => {
+    const parsed = segments[idx];
+    return {
+      step: String(idx + 1),
+      title,
+      scenePrompt: parsed ?? FOUR_PANEL_FALLBACK_GUIDES[idx]!,
+      fromSource: Boolean(parsed),
+    };
+  });
+}
+
 /**
  * Rich visual stimulus renderer for `exam_sim`:
  * - Picture prompt (`imageAssetPath`)
@@ -79,7 +135,9 @@ export function ExamVisualStimulus({
       examId.toLowerCase().includes('topik') ||
       numericRows.every((r) => r.displayValue.includes('%')));
   const isFourPanel = isTopikPictureSequenceQuestion(examId, question);
-  const hasCueCard = Boolean(question.cueCardBullets && question.cueCardBullets.length > 0);
+  const fourPanelScenes = isFourPanel ? parseFourPanelScenes(question) : [];
+  const hasCueCard =
+    !isFourPanel && Boolean(question.cueCardBullets && question.cueCardBullets.length > 0);
 
   if (!imageSrc && !infoCard && !isFourPanel && !hasCueCard) {
     return null;
@@ -110,24 +168,31 @@ export function ExamVisualStimulus({
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Trình tự câu chuyện 4 bước (4-Panel Storyboard)</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              { step: '1', label: 'Bối cảnh ban đầu' },
-              { step: '2', label: 'Sự việc phát sinh' },
-              { step: '3', label: 'Hành động xử lý' },
-              { step: '4', label: 'Kết quả / Kết luận' },
-            ].map((panel) => (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {fourPanelScenes.map((panel) => (
               <div
                 key={panel.step}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border-control)] bg-[var(--bg-surface)] p-3 text-center"
+                data-testid={`exam-storyboard-panel-${panel.step}`}
+                className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-start"
               >
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tint-brand-bg)] text-xs font-bold text-[var(--accent-text)]">
-                  {panel.step}
-                </span>
-                <ImageIcon className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-                <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  {panel.label}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--tint-brand-bg)] text-xs font-bold text-[var(--accent-text)]">
+                    {panel.step}
+                  </span>
+                  <span className="text-xs font-semibold text-[var(--accent-text)]">
+                    {panel.title}
+                  </span>
+                </div>
+                <p
+                  lang={panel.fromSource ? activeLanguage : undefined}
+                  className="text-xs leading-relaxed text-[var(--text-primary)]"
+                >
+                  {panel.fromSource && isRubyAst ? (
+                    <RubyText text={panel.scenePrompt} lang={activeLanguage} />
+                  ) : (
+                    panel.scenePrompt
+                  )}
+                </p>
               </div>
             ))}
           </div>
@@ -183,7 +248,11 @@ export function ExamVisualStimulus({
                 const y = 8 + idx * 32;
                 const barMaxW = 210;
                 const barW = Math.max(10, Math.round((row.value / maxNumericValue) * barMaxW));
-                const shortLabel = row.label.length > 18 ? `${row.label.slice(0, 17)}…` : row.label;
+                const cleanLabel = row.label.includes('{')
+                  ? stripJaRubyAnnotations(row.label)
+                  : row.label;
+                const shortLabel =
+                  cleanLabel.length > 18 ? `${cleanLabel.slice(0, 17)}…` : cleanLabel;
                 return (
                   <g key={`${question.qNum}-bar-${idx}`}>
                     <text

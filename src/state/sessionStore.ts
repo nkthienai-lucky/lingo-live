@@ -679,6 +679,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         retellState: null,
         activeSituationId: situationId ?? null,
         activeTwistApplied: twistApplied ?? null,
+        twistRevealedOnStage: false,
         targetSentences,
         targetMistakeIds,
         checkedObjectives: activeScenario?.objectiveChecklist.map(() => false) ?? [],
@@ -969,6 +970,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         activeUserTurn: null,
         pendingTranscriptUserTurnId: null,
         activeAiStartedAtMs: null,
+        activeAiCacheTurnSeq: null,
+        lastCompletedAiCacheTurnSeq: null,
         aiTurnActive: false,
         aiAudioLock: false,
         pendingTurnComplete: false,
@@ -1001,6 +1004,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         reflexTimer: null,
         reflexTurnMeasured: false,
         reflexTurnExpired: false,
+        reflexInitialPromptSent: false,
+        reflexActiveFrameStreak: 0,
         awaitingPronunciationModel: false,
         awaitingRetellStory: false,
         retellStoryCacheTurnId: null,
@@ -1071,6 +1076,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
             }
             finalizeActiveUserTurn(deps, nextRuntime);
             nextRuntime.aiCache.discardCurrentTurn();
+            nextRuntime.activeAiCacheTurnSeq = null;
+            nextRuntime.lastCompletedAiCacheTurnSeq = null;
             commitAiDraftTurn(deps, nextRuntime);
             recordDiagnostic(set, nowFn, {
               fromState: get().sessionState,
@@ -1882,6 +1889,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     rt.pendingTurnComplete = false;
     rt.adapters.audio.flushPlayback();
     rt.aiCache.discardCurrentTurn();
+    rt.activeAiCacheTurnSeq = null;
+    rt.lastCompletedAiCacheTurnSeq = null;
     commitAiDraftTurn(deps, rt);
     set(() => ({ isMicPaused: false }));
     transitionReadySubState(set, get, rt.nowFn, 'Listening');
@@ -1926,7 +1935,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     if (!rt || state.sessionState !== 'Ready') {
       return;
     }
-    if (rt.replayingAi || rt.adapters.audio.isPlaying()) {
+    if (rt.aiAudioLock || rt.replayingAi || rt.adapters.audio.isPlaying()) {
       return;
     }
     const chunks = rt.aiCache.getLastCompletedTurnChunks();
@@ -1942,6 +1951,296 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     if (!rt.adapters.audio.isPlaying()) {
       rt.replayingAi = false;
       syncMicGate(get, rt);
+    }
+  },
+
+  async replayAiTurnById(turnId, rate) {
+    const rt = runtime;
+    const state = get();
+    if (!rt || state.sessionState !== 'Ready') {
+      return;
+    }
+    if (rt.aiAudioLock || rt.replayingAi || rt.adapters.audio.isPlaying()) {
+      return;
+    }
+    const targetTurn = state.turns.find((t) => t.id === turnId && t.speaker === 'ai');
+    let chunks: string[] | null =
+      targetTurn?.audioCacheTurnId !== undefined
+        ? rt.aiCache.getTurnChunks(`ai-turn-${targetTurn.audioCacheTurnId}`)
+        : null;
+    if (!chunks || chunks.length === 0) {
+      const latestAiTurn = [...state.turns].reverse().find((t) => t.speaker === 'ai');
+      if (latestAiTurn && latestAiTurn.id === turnId) {
+        chunks = rt.aiCache.getLastCompletedTurnChunks();
+      }
+    }
+    if (!chunks || chunks.length === 0) {
+      return;
+    }
+
+    const seqAtStart = rt.seq;
+    const effectiveRate = rate ?? state.slowModeRate;
+    rt.replayingAi = true;
+    rt.adapters.audio.setMicGate(false);
+    rt.adapters.audio.setPlaybackRate(effectiveRate);
+    try {
+      await rt.adapters.audio.playPcm24kChunks(chunks, { rate: effectiveRate });
+    } finally {
+      if (runtime === rt && rt.seq === seqAtStart && !rt.isEnding) {
+        rt.replayingAi = false;
+        rt.adapters.audio.setPlaybackRate(get().slowModeRate);
+        syncMicGate(get, rt);
+      }
+    }
+  },
+
+  async translateAiTurn(turnId) {
+    const seqAtStart = activeRuntimeSeq;
+    const state = get();
+    const targetTurn = state.turns.find((t) => t.id === turnId);
+    if (!targetTurn || !targetTurn.text.trim()) {
+      return;
+    }
+    if (targetTurn.translationVi?.trim()) {
+      return;
+    }
+
+    const appState = useAppStore.getState();
+    const adapters = runtime?.adapters ?? appState.adapters;
+    const restClient = runtime?.restClient ?? appState.restClient;
+    if (!adapters) {
+      return;
+    }
+    const keyResult = await adapters.keyStorage.getActiveKey().catch(() => null);
+    if (seqAtStart !== activeRuntimeSeq || !keyResult?.rawApiKey.trim()) {
+      return;
+    }
+
+    const { translateTurnToVi } = await import('../core/gemini/WordLookup');
+    const translationVi = await translateTurnToVi({
+      text: targetTurn.text,
+      language: state.activeLanguage,
+      apiKey: keyResult.rawApiKey,
+      modelId: appState.settings.evaluatorModelId,
+      discoveredEvalModels: keyResult.profile.discoveredEvalModels,
+      restClient,
+    });
+    if (seqAtStart !== activeRuntimeSeq) {
+      return;
+    }
+    const cleanTranslation = translationVi.trim();
+    if (!cleanTranslation) {
+      return;
+    }
+    set((prev) => ({
+      turns: prev.turns.map((turn) =>
+        turn.id === turnId ? { ...turn, translationVi: cleanTranslation } : turn,
+      ),
+    }));
+  },
+
+  flushUserTurnNow() {
+    const rt = runtime;
+    const state = get();
+    if (!rt || state.sessionState !== 'Ready') {
+      return;
+    }
+    if (
+      state.activeMode === 'exam_sim' ||
+      state.activeMode === 'shadowing' ||
+      state.activeMode === 'pronunciation' ||
+      state.activeMode === 'diary' ||
+      state.activeMode === 'drill_432'
+    ) {
+      return;
+    }
+    if (state.activeMode === 'retell' && state.retellState?.phase !== 'qa') {
+      return;
+    }
+    if (rt.aiAudioLock || rt.replayingAi || rt.adapters.audio.isPlaying()) {
+      return;
+    }
+
+    const deps = createDeps(set, get);
+    rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+    rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+
+    if (state.isPttPressed) {
+      get().setPttPressed(false);
+      return;
+    }
+
+    if (
+      state.readySubState === 'UserSpeaking' ||
+      state.readySubState === 'Listening' ||
+      state.readySubState === 'SilenceNudge' ||
+      rt.activeUserTurn !== null
+    ) {
+      rt.wsClient.sendAudioStreamEnd();
+      finalizeActiveUserTurn(deps, rt);
+      transitionReadySubState(set, get, rt.nowFn, 'WaitingAI');
+      armSilenceNudgeTimer(deps, rt);
+    }
+  },
+
+  triggerMidSessionTwist() {
+    const rt = runtime;
+    const state = get();
+    if (
+      !rt ||
+      state.sessionState !== 'Ready' ||
+      (state.activeMode !== 'roleplay' && state.activeMode !== 'coach') ||
+      !state.activeTwistApplied ||
+      state.twistRevealedOnStage ||
+      !rt.strategy.allowClientContent
+    ) {
+      return;
+    }
+    const deps = createDeps(set, get);
+    rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+    rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
+    if (state.isPttPressed) {
+      rt.wsClient.sendActivityEnd();
+    }
+    finalizeActiveUserTurn(deps, rt);
+    const isIdle = !rt.aiAudioLock && !rt.adapters.audio.isPlaying();
+    const sent = rt.wsClient.sendClientContent(
+      [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `[MID-SESSION TWIST NOW]: Introduce this complication naturally now: ${state.activeTwistApplied}`,
+            },
+          ],
+        },
+      ],
+      true,
+      isIdle,
+    );
+    if (sent) {
+      transitionReadySubState(set, get, rt.nowFn, 'WaitingAI', {
+        isPttPressed: false,
+        twistRevealedOnStage: true,
+      });
+      syncMicGate(get, rt);
+      armSilenceNudgeTimer(deps, rt);
+    }
+  },
+
+  setLiveMicMode(opts) {
+    const rt = runtime;
+    const prev = get();
+    if (
+      prev.sessionState === 'Ready' &&
+      (prev.activeMode === 'diary' ||
+        prev.activeMode === 'drill_432' ||
+        prev.activeMode === 'interpret' ||
+        prev.activeMode === 'shadowing' ||
+        prev.activeMode === 'pronunciation' ||
+        (prev.activeMode === 'exam_sim' &&
+          prev.examState?.questions[prev.examState.questionIndex]?.turnControlMode !==
+            'flexible_ptt') ||
+        (prev.activeMode === 'retell' && prev.retellState?.phase !== 'qa'))
+    ) {
+      return;
+    }
+    const nextMicMode = opts.micMode ?? prev.micMode;
+    const nextTapToToggle = opts.tapToToggle ?? prev.a11yTapToTogglePtt;
+    const micModeChanged = nextMicMode !== prev.micMode;
+
+    const settingsPatch: {
+      micMode?: 'hands_free' | 'push_to_talk';
+      a11yTapToTogglePtt?: boolean;
+    } = {};
+    if (opts.micMode !== undefined) {
+      settingsPatch.micMode = nextMicMode;
+    }
+    if (opts.tapToToggle !== undefined) {
+      settingsPatch.a11yTapToTogglePtt = nextTapToToggle;
+    }
+
+    if (Object.keys(settingsPatch).length > 0) {
+      void useAppStore
+        .getState()
+        .updateSettings(settingsPatch)
+        .catch(() => undefined);
+    }
+
+    if (rt && prev.sessionState === 'Ready') {
+      if (micModeChanged && nextMicMode === 'push_to_talk') {
+        rt.vadSilenceTimer = clearTimer(rt.vadSilenceTimer);
+        if (prev.readySubState === 'UserSpeaking' || rt.activeUserTurn !== null) {
+          rt.wsClient.sendAudioStreamEnd();
+          finalizeActiveUserTurn(createDeps(set, get), rt);
+        }
+        if (prev.readySubState === 'UserSpeaking') {
+          transitionReadySubState(set, get, rt.nowFn, 'Listening', {
+            micMode: nextMicMode,
+            a11yTapToTogglePtt: nextTapToToggle,
+            isPttPressed: false,
+            isMicPaused: false,
+          });
+        } else {
+          set(() => ({
+            micMode: nextMicMode,
+            a11yTapToTogglePtt: nextTapToToggle,
+            isPttPressed: false,
+            isMicPaused: false,
+          }));
+        }
+      } else if (micModeChanged && nextMicMode === 'hands_free') {
+        if (prev.isPttPressed) {
+          rt.wsClient.sendActivityEnd();
+          finalizeActiveUserTurn(createDeps(set, get), rt);
+        }
+        if (prev.readySubState === 'UserSpeaking') {
+          transitionReadySubState(set, get, rt.nowFn, 'Listening', {
+            micMode: nextMicMode,
+            a11yTapToTogglePtt: nextTapToToggle,
+            isPttPressed: false,
+            isMicPaused: false,
+          });
+        } else {
+          set(() => ({
+            micMode: nextMicMode,
+            a11yTapToTogglePtt: nextTapToToggle,
+            isPttPressed: false,
+            isMicPaused: false,
+          }));
+        }
+      } else {
+        set(() => ({
+          micMode: nextMicMode,
+          a11yTapToTogglePtt: nextTapToToggle,
+        }));
+      }
+
+      const prevDisableAutoVad = Boolean(rt.setupOpts.disableAutoVad);
+      const nextDisableAutoVad =
+        !rt.strategy.disableAutoVadDefault && nextMicMode === 'push_to_talk';
+      if (!rt.strategy.disableAutoVadDefault) {
+        rt.setupOpts = {
+          ...rt.setupOpts,
+          disableAutoVad: nextDisableAutoVad,
+        };
+      }
+      if (
+        micModeChanged &&
+        nextDisableAutoVad !== prevDisableAutoVad &&
+        rt.wsClient.isSetupComplete()
+      ) {
+        runtimeBundleCache?.resetTransportCleanly(createDeps(set, get), rt, {
+          reason: 'mic_mode_switch',
+        });
+      } else {
+        syncMicGate(get, rt);
+      }
+    } else {
+      set(() => ({
+        micMode: nextMicMode,
+        a11yTapToTogglePtt: nextTapToToggle,
+      }));
     }
   },
 

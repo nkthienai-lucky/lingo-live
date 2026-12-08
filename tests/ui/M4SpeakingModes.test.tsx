@@ -445,8 +445,8 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     fireEvent.click(btn);
     expect(toggleHandsFreePause).toHaveBeenCalledTimes(1);
 
-    // retell qa enforces PTT under hands_free
-    setPttPressed.mockClear();
+    // retell qa respects hands_free so learner can answer naturally without forced PTT
+    toggleHandsFreePause.mockClear();
     useSessionStore.setState({
       micMode: 'hands_free',
       retellState: {
@@ -457,8 +457,8 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     });
     rerender(<MicPttControl />);
     expect(btn).toBeEnabled();
-    fireEvent.pointerDown(btn, { pointerId: 2 });
-    expect(setPttPressed).toHaveBeenCalledWith(true);
+    fireEvent.click(btn);
+    expect(toggleHandsFreePause).toHaveBeenCalledTimes(1);
   });
 
   it('StageScreen mounts lazy M4 mode panels, checklist, suppresses SilenceNudgeBanner & [H], and wires [R] locally', async () => {
@@ -630,7 +630,7 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     fireEvent.click(screen.getByTestId('mistake-retry-drill-mistake-en-1'));
     expect(startSession).toHaveBeenCalledWith({
       language: 'en',
-      mode: 'pronunciation',
+      mode: 'coach',
       targetMistakeIds: ['mistake-en-1'],
       targetSentences: ['Yesterday I went to work late.'],
     });

@@ -1,7 +1,9 @@
-import { Clock, Flame, Play, SkipForward } from 'lucide-react';
+import { Clock, Flame, Play, SkipForward, Target } from 'lucide-react';
 import { t } from '../../../locales';
+import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatClock } from '../../utils/formatClock';
+import { formatSpeedUnit } from '../../utils/languageHelpers';
 
 /**
  * Lazy-loaded control panel for `4-3-2 Fluency Drill` (`180s -> 120s -> 90s`, `FR-16`, `TC-47`):
@@ -9,8 +11,10 @@ import { formatClock } from '../../utils/formatClock';
  */
 export default function Drill432Panel() {
   const drill432State = useSessionStore((s) => s.drill432State);
+  const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const completeDrill432Round = useSessionStore((s) => s.completeDrill432Round);
   const startNextDrill432Round = useSessionStore((s) => s.startNextDrill432Round);
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
 
   if (!drill432State) {
     return null;
@@ -21,6 +25,30 @@ export default function Drill432Panel() {
     0,
     Math.min(100, Math.round((drill432State.remainingSec / roundTotalSec) * 100)),
   );
+
+  const priorRoundsWithSpeed = drill432State.rounds.filter(
+    (r) =>
+      r.roundIndex < drill432State.roundIndex &&
+      typeof r.speedMetric === 'number' &&
+      Number.isFinite(r.speedMetric),
+  );
+  const bestPriorRound = priorRoundsWithSpeed.reduce<(typeof priorRoundsWithSpeed)[number] | null>(
+    (best, r) => {
+      if (!best || (r.speedMetric ?? 0) > (best.speedMetric ?? 0)) {
+        return r;
+      }
+      return best;
+    },
+    null,
+  );
+  const targetSpeedToBeat =
+    drill432State.roundIndex >= 2 && bestPriorRound?.speedMetric != null
+      ? {
+          value: bestPriorRound.speedMetric,
+          unit: formatSpeedUnit(languageRegistry, activeLanguage, bestPriorRound.speedUnit),
+          fromRound: bestPriorRound.roundIndex,
+        }
+      : null;
 
   return (
     <section
@@ -103,6 +131,19 @@ export default function Drill432Panel() {
           className="h-full rounded-full bg-[var(--state-waiting)] transition-all duration-300"
         />
       </div>
+
+      {targetSpeedToBeat && (
+        <div
+          data-testid="drill432-target-speed"
+          className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--state-success)]"
+        >
+          <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="tabular-nums">
+            Mục tiêu vượt Vòng {targetSpeedToBeat.fromRound}: &gt; {targetSpeedToBeat.value}{' '}
+            {targetSpeedToBeat.unit}
+          </span>
+        </div>
+      )}
 
       {drill432State.currentTips.length > 0 && (
         <ul

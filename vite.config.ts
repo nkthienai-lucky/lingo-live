@@ -84,9 +84,10 @@ export default defineConfig(({ mode }) => {
           runtimeCaching: [
             {
               urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/packs/'),
-              handler: 'StaleWhileRevalidate',
+              handler: 'NetworkFirst',
               options: {
-                cacheName: 'lingo-packs-cache',
+                cacheName: 'lingo-packs-cache-v2',
+                networkTimeoutSeconds: 4,
                 expiration: {
                   maxEntries: 128,
                   maxAgeSeconds: 60 * 60 * 24 * 30,

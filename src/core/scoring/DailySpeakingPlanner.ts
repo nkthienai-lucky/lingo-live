@@ -15,7 +15,11 @@ import type {
   TrackId,
   TrainingMode,
 } from '../storage/types';
-import { isMistakeDue, selectDuePhrasesForPractice } from './MistakeBankManager';
+import {
+  isMistakeDue,
+  isPhonologicalMistakeCategory,
+  selectDuePhrasesForPractice,
+} from './MistakeBankManager';
 import { computeWeaknessRadar, type WeaknessAxisId } from './WeaknessRadarCalc';
 import { mapTargetBandToCefr } from './WpmSpmCpmCalculator';
 
@@ -34,6 +38,7 @@ export interface DailyPlanItem {
   examId?: string;
   targetSentences?: string[];
   targetMistakeIds?: string[];
+  targetPhrases?: PhrasebookEntry[];
 }
 
 export interface DailySpeakingPlan {
@@ -124,6 +129,7 @@ function selectNextCatalogSituation(
  */
 export function buildDailySpeakingPlan(input: {
   language: LanguageCode;
+  preferredTrack?: TrackId;
   preferredBand: string;
   sessions: ReadonlyArray<SessionRecord>;
   mistakes: ReadonlyArray<MistakeEntry>;
@@ -152,10 +158,20 @@ export function buildDailySpeakingPlan(input: {
     const uncompleted = orderedLessons.filter((lesson) => !completedSet.has(lesson.id));
     if (uncompleted.length > 0) {
       const minRank = Math.max(0, targetRank - 1);
+      const preferredExamLesson =
+        input.preferredTrack === 'exam'
+          ? (uncompleted.find(
+              (lesson) =>
+                lesson.track === 'exam' &&
+                CEFR_RANK[mapTargetBandToCefr(lesson.targetBand)] >= minRank,
+            ) ?? uncompleted.find((lesson) => lesson.track === 'exam'))
+          : undefined;
       const nextLesson =
+        preferredExamLesson ??
         uncompleted.find(
           (lesson) => CEFR_RANK[mapTargetBandToCefr(lesson.targetBand)] >= minRank,
-        ) ?? uncompleted[0]!;
+        ) ??
+        uncompleted[0]!;
       primary = {
         id: `plan-lesson-${nextLesson.id}`,
         kind: 'study_lesson',
@@ -221,33 +237,67 @@ export function buildDailySpeakingPlan(input: {
       return b.lastSeenAt - a.lastSeenAt;
     });
 
-  const dueMistakesCount = dueOpenMistakes.length;
+  const dueRetentionMistakes = input.mistakes
+    .filter(
+      (entry) =>
+        entry.language === input.language &&
+        !entry.deletedAt &&
+        entry.status === 'resolved' &&
+        isMistakeDue(entry, now),
+    )
+    .sort((a, b) => {
+      const dueDiff = (a.dueAt ?? 0) - (b.dueAt ?? 0);
+      if (dueDiff !== 0) {
+        return dueDiff;
+      }
+      return b.occurrences - a.occurrences;
+    });
+
+  const dueMistakesCount = dueOpenMistakes.length + dueRetentionMistakes.length;
+  const allDueMistakes = [...dueOpenMistakes, ...dueRetentionMistakes];
   const allDuePhrases = selectDuePhrasesForPractice(input.phrasebook, input.language, 100, now);
   const duePhrasesCount = allDuePhrases.length;
 
   const candidateDrills: DailyPlanItem[] = [];
 
-  if (dueOpenMistakes.length > 0) {
-    const drillMistakes = dueOpenMistakes.slice(0, 4);
-    const targetSentences = drillMistakes.map((m) => m.correctedUtterance.trim()).filter(Boolean);
-    candidateDrills.push({
-      id: 'plan-drill-mistakes',
-      kind: 'mistake_drill',
-      titleVi: `Ôn ${drillMistakes.length} lỗi đến hạn SRS`,
-      subtitleVi: drillMistakes
-        .map((m) => m.patternSummary)
-        .slice(0, 2)
-        .join(' · '),
-      mode: 'pronunciation',
-      language: input.language,
-      targetBand: input.preferredBand,
-      ...(targetSentences.length > 0 ? { targetSentences } : {}),
-      targetMistakeIds: drillMistakes.map((m) => m.id),
-    });
+  if (allDueMistakes.length > 0) {
+    const drillMistakes = allDueMistakes.slice(0, 4);
+    const topMistake = drillMistakes[0]!;
+    const isPhonological = isPhonologicalMistakeCategory(topMistake.category);
+    const patternHints = drillMistakes
+      .map((m) => m.patternSummary)
+      .slice(0, 2)
+      .join(' · ');
+
+    if (isPhonological) {
+      const corrected = topMistake.correctedUtterance.trim();
+      candidateDrills.push({
+        id: 'plan-drill-mistakes',
+        kind: 'mistake_drill',
+        titleVi: `Ôn ${drillMistakes.length} lỗi đến hạn SRS`,
+        subtitleVi: patternHints,
+        mode: 'pronunciation',
+        language: input.language,
+        targetBand: input.preferredBand,
+        ...(corrected ? { targetSentences: [corrected] } : {}),
+        targetMistakeIds: drillMistakes.map((m) => m.id),
+      });
+    } else {
+      candidateDrills.push({
+        id: 'plan-drill-mistakes',
+        kind: 'mistake_drill',
+        titleVi: `Ôn ${drillMistakes.length} lỗi đến hạn SRS`,
+        subtitleVi: `Gợi nhớ chủ động: ${patternHints} — tự nói lại mẫu câu đúng với Coach.`,
+        mode: 'coach',
+        language: input.language,
+        targetBand: input.preferredBand,
+        targetMistakeIds: drillMistakes.map((m) => m.id),
+      });
+    }
   }
 
   if (duePhrasesCount > 0) {
-    const drillPhrases = allDuePhrases.slice(0, 4);
+    const drillPhrases = allDuePhrases.slice(0, 3);
     candidateDrills.push({
       id: 'plan-drill-phrases',
       kind: 'phrase_drill',
@@ -260,6 +310,7 @@ export function buildDailySpeakingPlan(input: {
       language: input.language,
       targetBand: input.preferredBand,
       targetSentences: drillPhrases.map((p) => p.phrase),
+      targetPhrases: drillPhrases,
     });
   }
 
@@ -272,6 +323,74 @@ export function buildDailySpeakingPlan(input: {
       mode: AXIS_MODE_MAP[weakestAxis],
       language: input.language,
       targetBand: input.preferredBand,
+    });
+  }
+
+  if (candidateDrills.length < 2) {
+    const normalizePhrase = (text: string): string =>
+      text
+        .replace(/\{([^|{}]+)\|[^|{}]+\}/g, '$1')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+    const pinnedSet = new Set(
+      input.phrasebook
+        .filter((p) => !p.deletedAt && p.language === input.language)
+        .map((p) => normalizePhrase(p.phrase)),
+    );
+    const latestSessionWithUpgrades = [...input.sessions]
+      .filter(
+        (s) =>
+          s.deletedAt == null &&
+          s.language === input.language &&
+          (s.evaluation?.upgradeLadder?.length ?? 0) > 0,
+      )
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+
+    const unpinnedUpgrades: string[] = [];
+    const seenUpgrades = new Set<string>();
+    for (const item of latestSessionWithUpgrades?.evaluation?.upgradeLadder ?? []) {
+      const candidate = item.naturalTargetBand.trim();
+      const norm = normalizePhrase(candidate);
+      if (!norm || pinnedSet.has(norm) || seenUpgrades.has(norm)) {
+        continue;
+      }
+      seenUpgrades.add(norm);
+      unpinnedUpgrades.push(candidate);
+      if (unpinnedUpgrades.length >= 2) {
+        break;
+      }
+    }
+
+    if (unpinnedUpgrades.length > 0) {
+      candidateDrills.push({
+        id: 'upgrade-transfer',
+        kind: 'weakness_drill',
+        titleVi: 'Nâng cấp diễn đạt buổi trước',
+        subtitleVi: unpinnedUpgrades.join(' · '),
+        mode: 'coach',
+        language: input.language,
+        targetBand: input.preferredBand,
+        targetSentences: unpinnedUpgrades,
+      });
+    }
+  }
+
+  if (input.preferredTrack === 'exam' && candidateDrills.length < 2) {
+    const examLessons = (input.studyPathPack?.lessons ?? []).filter((l) => l.track === 'exam');
+    const examLesson = examLessons.find((l) => !completedSet.has(l.id)) ?? examLessons[0];
+    candidateDrills.push({
+      id: 'plan-drill-exam-readiness',
+      kind: 'study_lesson',
+      titleVi: examLesson ? `Luyện đề: ${examLesson.titleVi}` : 'Luyện đề thi Speaking chuẩn giờ',
+      subtitleVi: examLesson
+        ? examLesson.goalVi
+        : `Ôn phản xạ & trả lời đúng cấu trúc đề ${input.preferredBand}.`,
+      mode: 'exam_sim',
+      language: input.language,
+      track: 'exam',
+      targetBand: examLesson?.targetBand ?? input.preferredBand,
+      ...(examLesson?.examId ? { examId: examLesson.examId } : {}),
     });
   }
 

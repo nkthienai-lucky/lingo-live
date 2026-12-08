@@ -64,7 +64,7 @@ export function ModalShell({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid={dialogTestId}
-        className={`flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl focus:outline-none`}
+        className={`lingo-modal-in flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl focus:outline-none`}
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
           <div className="flex min-w-0 items-start gap-3">

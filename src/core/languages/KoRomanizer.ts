@@ -69,7 +69,27 @@ const P_TAILS = new Set([17, 26, 18, 14]);
 
 type Syllable = [lead: number, vowel: number, tail: number];
 
-function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
+export interface KoPhonologyNote {
+  rule: string;
+  labelVi: string;
+}
+
+type KoPhonologyRuleKey =
+  'liaison' | 'nasalization' | 'liquidization' | 'aspiration' | 'palatalization';
+
+const PHONOLOGY_NOTE_BY_KEY: Record<KoPhonologyRuleKey, KoPhonologyNote> = {
+  liaison: { rule: '연음', labelVi: 'Nối âm (연음)' },
+  nasalization: { rule: '비음화', labelVi: 'Biến âm mũi (비음화)' },
+  liquidization: { rule: '유음화', labelVi: 'Âm l/r (유음화)' },
+  aspiration: { rule: '거센소리되기', labelVi: 'Âm bật hơi (거센소리)' },
+  palatalization: { rule: '구개음화', labelVi: 'Âm vòm hóa (구개음화)' },
+};
+
+function applyPairwisePhonology(
+  cur: Syllable,
+  next: Syllable,
+  triggeredRules?: Set<KoPhonologyRuleKey>,
+): void {
   const t = cur[2];
   if (t === 0) {
     return;
@@ -94,18 +114,21 @@ function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
         cur[2] = split[0];
         next[0] = split[1];
       }
+      triggeredRules?.add('liaison');
       return;
     }
     // Palatalization (구개음화): ㄷ/ㅌ + ㅣ -> ㅈ/ㅊ
     if (next[1] === 20 && (t === 7 || t === 25)) {
       cur[2] = 0;
       next[0] = t === 7 ? 12 : 14;
+      triggeredRules?.add('palatalization');
       return;
     }
     const moved = TAIL_TO_LEAD[t];
     if (moved !== undefined) {
       cur[2] = 0;
       next[0] = moved;
+      triggeredRules?.add('liaison');
     }
     return;
   }
@@ -117,14 +140,19 @@ function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
     if (aspirated !== undefined) {
       cur[2] = baseTail;
       next[0] = aspirated;
+      triggeredRules?.add('aspiration');
       return;
     }
     if (l === 2) {
       if (t === 15) {
         cur[2] = 8;
         next[0] = 19; // ㅀ + ㄴ -> l-l
+        triggeredRules?.add('liquidization');
       } else {
         cur[2] = 4; // ㅎ/ㄶ + ㄴ -> n-n
+        if (t === 27) {
+          triggeredRules?.add('nasalization');
+        }
       }
       return;
     }
@@ -136,32 +164,39 @@ function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
     if (next[1] === 20 && (t === 7 || t === 25)) {
       cur[2] = 0;
       next[0] = 14; // ㄷ/ㅌ + 히 -> 치 (e.g., 닫히다 -> da-chi-da)
+      triggeredRules?.add('aspiration');
+      triggeredRules?.add('palatalization');
       return;
     }
     if (t === 9 || t === 5 || t === 11 || t === 14) {
       const split = DOUBLE_SPLIT[t];
       cur[2] = split[0];
       next[0] = t === 9 ? 15 : t === 5 ? 14 : 17;
+      triggeredRules?.add('aspiration');
       return;
     }
     if (K_TAILS.has(t)) {
       cur[2] = 0;
       next[0] = 15;
+      triggeredRules?.add('aspiration');
       return;
     }
     if (t === 22 || t === 23) {
       cur[2] = 0;
       next[0] = 14;
+      triggeredRules?.add('aspiration');
       return;
     }
     if (T_TAILS.has(t)) {
       cur[2] = 0;
       next[0] = 16;
+      triggeredRules?.add('aspiration');
       return;
     }
     if (P_TAILS.has(t)) {
       cur[2] = 0;
       next[0] = 17;
+      triggeredRules?.add('aspiration');
       return;
     }
   }
@@ -179,12 +214,16 @@ function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
   if (l === 2 || l === 6) {
     if (K_TAILS.has(coda)) {
       cur[2] = 21;
+      triggeredRules?.add('nasalization');
     } else if (T_TAILS.has(coda)) {
       cur[2] = 4;
+      triggeredRules?.add('nasalization');
     } else if (P_TAILS.has(coda)) {
       cur[2] = 16;
+      triggeredRules?.add('nasalization');
     } else if (coda === 8 && l === 2) {
       next[0] = 19; // ㄹ + ㄴ -> l-l
+      triggeredRules?.add('liquidization');
     }
     return;
   }
@@ -194,24 +233,30 @@ function applyPairwisePhonology(cur: Syllable, next: Syllable): void {
     if (coda === 4) {
       cur[2] = 8;
       next[0] = 19; // ㄴ + ㄹ -> l-l
+      triggeredRules?.add('liquidization');
     } else if (coda === 8) {
       next[0] = 19; // ㄹ + ㄹ -> l-l
+      triggeredRules?.add('liquidization');
     } else if (coda === 16 || coda === 21) {
       next[0] = 2; // ㅁ/ㅇ + ㄹ -> ㅁ/ㅇ + ㄴ
+      triggeredRules?.add('nasalization');
     } else if (K_TAILS.has(coda)) {
       cur[2] = 21;
       next[0] = 2;
+      triggeredRules?.add('nasalization');
     } else if (P_TAILS.has(coda)) {
       cur[2] = 16;
       next[0] = 2;
+      triggeredRules?.add('nasalization');
     } else if (T_TAILS.has(coda)) {
       cur[2] = 4;
       next[0] = 2;
+      triggeredRules?.add('nasalization');
     }
   }
 }
 
-function romanizeHangulRun(run: string): string {
+function romanizeHangulRun(run: string, triggeredRules?: Set<KoPhonologyRuleKey>): string {
   const syls: Syllable[] = [];
   for (let i = 0; i < run.length; i += 1) {
     const offset = run.charCodeAt(i) - HANGUL_BASE;
@@ -222,7 +267,7 @@ function romanizeHangulRun(run: string): string {
   }
 
   for (let i = 0; i < syls.length - 1; i += 1) {
-    applyPairwisePhonology(syls[i], syls[i + 1]);
+    applyPairwisePhonology(syls[i], syls[i + 1], triggeredRules);
   }
 
   return syls
@@ -231,15 +276,18 @@ function romanizeHangulRun(run: string): string {
 }
 
 /**
- * Pure TypeScript Hangul-to-Revised-Romanization (국립국어원) converter (`FR-08`, `TC-25`, `ADR-004`).
- * Supports liaison (`연음`), nasalization (`비음화`), liquid assimilation (`유음화`),
- * and aspiration (`거센소리되기`), while leaving non-Hangul text untouched.
+ * Converts Hangul text to Revised Romanization while returning deduplicated
+ * phonological rules (`연음`, `비음화`, `유음화`, `거센소리되기`, `구개음화`) triggered across syllable boundaries.
  */
-export function romanizeKorean(text: string): string {
+export function romanizeKoreanWithRules(text: string): {
+  romanized: string;
+  rules: KoPhonologyNote[];
+} {
   if (text.length === 0) {
-    return '';
+    return { romanized: '', rules: [] };
   }
 
+  const triggeredRules = new Set<KoPhonologyRuleKey>();
   let out = '';
   let runStart = -1;
 
@@ -255,15 +303,27 @@ export function romanizeKorean(text: string): string {
     }
 
     if (runStart !== -1) {
-      out += romanizeHangulRun(text.slice(runStart, i));
+      out += romanizeHangulRun(text.slice(runStart, i), triggeredRules);
       runStart = -1;
     }
     out += text[i];
   }
 
   if (runStart !== -1) {
-    out += romanizeHangulRun(text.slice(runStart));
+    out += romanizeHangulRun(text.slice(runStart), triggeredRules);
   }
 
-  return out;
+  return {
+    romanized: out,
+    rules: Array.from(triggeredRules, (key) => PHONOLOGY_NOTE_BY_KEY[key]),
+  };
+}
+
+/**
+ * Pure TypeScript Hangul-to-Revised-Romanization (국립국어원) converter (`FR-08`, `TC-25`, `ADR-004`).
+ * Supports liaison (`연음`), nasalization (`비음화`), liquid assimilation (`유음화`),
+ * and aspiration (`거센소리되기`), while leaving non-Hangul text untouched.
+ */
+export function romanizeKorean(text: string): string {
+  return romanizeKoreanWithRules(text).romanized;
 }

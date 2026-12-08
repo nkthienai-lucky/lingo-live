@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, MessageSquare, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { findMistakeByExtractedPattern } from '../../core/scoring/MistakeBankManager';
 import { t } from '../../locales';
@@ -39,19 +39,50 @@ export function DebriefScoreCard() {
   const [pinnedPairIndices, setPinnedPairIndices] = useState<Set<number>>(() => new Set());
 
   if (sessionState === 'Evaluating' && !isRetrying) {
+    const steps = [
+      'Tổng hợp transcript & tốc độ nói (WPM/SPM/CPM)',
+      'Phân tích phát âm, ngữ điệu & từ đệm từ Audio',
+      'Chấm điểm tiêu chí & gợi ý nâng cấp câu (+1 Band)',
+    ];
     return (
       <section
         role="status"
         aria-live="polite"
-        className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center [box-shadow:var(--shadow-card)]"
+        data-testid="debrief-evaluating-checklist"
+        className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 [box-shadow:var(--shadow-card)]"
       >
-        <Loader2
-          className="h-7 w-7 animate-spin text-[var(--accent-text)] motion-reduce:animate-none"
-          aria-hidden="true"
-        />
-        <p className="text-sm font-medium text-[var(--text-secondary)]">
-          {t('components.debriefScoreCard.analyzing')}
-        </p>
+        <div className="flex items-center gap-2.5">
+          <Loader2
+            className="h-6 w-6 animate-spin text-[var(--accent-text)] motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <p className="text-base font-semibold text-[var(--text-primary)]">
+            {t('components.debriefScoreCard.analyzing')}
+          </p>
+        </div>
+        <ol className="flex w-full max-w-md flex-col gap-2 text-xs text-[var(--text-secondary)]">
+          {steps.map((label, idx) => (
+            <li
+              key={label}
+              className="flex items-center gap-2.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
+            >
+              {idx === 0 ? (
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-[var(--state-success)]"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-[var(--accent-text)] motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              )}
+              <span className={idx === 0 ? 'font-medium text-[var(--text-primary)]' : ''}>
+                {label}
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
     );
   }
@@ -136,7 +167,8 @@ export function DebriefScoreCard() {
   };
 
   const batchSentences = [
-    ...(evaluation?.upgradeLadder.map((item) => item.naturalTargetBand) ?? []),
+    ...(evaluation?.upgradeLadder.flatMap((item) => [item.naturalTargetBand, item.plusOneBand]) ??
+      []),
     ...(evaluation?.extractedMistakes.map((item) => item.correctedUtterance) ?? []),
   ]
     .map((s) => s.trim())

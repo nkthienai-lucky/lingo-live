@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isPhonologicalMistakeCategory,
   mergeEvaluationMistakes,
   selectTopInjectedMistakes,
 } from '../../../src/core/scoring/MistakeBankManager';
@@ -256,6 +257,29 @@ describe('MistakeBankManager', () => {
       expect(merged[0].status).toBe('open');
       expect(merged[0].resolvedCount).toBe(0);
       expect(merged[0].updatedAt).toBe(9_000);
+    });
+
+    it('classifies phonological categories cleanly and reserves 1 retention slot when due resolved mistake exists', () => {
+      expect(isPhonologicalMistakeCategory('ending_sound')).toBe(true);
+      expect(isPhonologicalMistakeCategory('tone')).toBe(true);
+      expect(isPhonologicalMistakeCategory('pitch_mora')).toBe(true);
+      expect(isPhonologicalMistakeCategory('grammar_tense')).toBe(false);
+
+      const now = 2_000_000_000;
+      const open1 = makeMistake({ id: 'open-1', occurrences: 5, lastSeenAt: now - 10_000 });
+      const open2 = makeMistake({ id: 'open-2', occurrences: 4, lastSeenAt: now - 20_000 });
+      const dueResolved = makeMistake({
+        id: 'resolved-due',
+        status: 'resolved',
+        resolvedCount: 3,
+        dueAt: now - 1_000,
+      });
+
+      const selected = selectTopInjectedMistakes([open1, open2, dueResolved], 'en', 2, {
+        now,
+        includeRetentionCheck: true,
+      });
+      expect(selected.map((m) => m.id)).toEqual(['open-1', 'resolved-due']);
     });
   });
 });

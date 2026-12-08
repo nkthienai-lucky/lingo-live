@@ -455,6 +455,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await expect(page.getByTestId('weakness-radar-panel')).toBeVisible();
     await expect(page.getByRole('img', { name: /Biểu đồ Radar 4 kỹ năng cho EN/i })).toBeVisible();
     await expect(page.getByRole('table', { name: /Bảng điểm Radar kỹ năng/i })).toBeVisible();
+    await page.getByRole('button', { name: /Lộ trình 15 bài/i }).click();
     await expect(page.getByTestId('study-path-panel')).toBeVisible();
     await expect(page.getByTestId('study-lesson-en-sp-15')).toBeVisible();
 

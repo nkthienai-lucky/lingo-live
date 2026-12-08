@@ -20,6 +20,11 @@ export interface MistakeSelectionOptions {
   includeRetentionCheck?: boolean;
 }
 
+/** Returns true when `category` represents a phonological/prosodic error suited for `pronunciation` drill. */
+export function isPhonologicalMistakeCategory(category: MistakeCategory): boolean {
+  return category === 'ending_sound' || category === 'tone' || category === 'pitch_mora';
+}
+
 /** Returns true when a non-deleted mistake is due for review/injection at `now`. */
 export function isMistakeDue(entry: MistakeEntry, now = Date.now()): boolean {
   if (entry.deletedAt) {
@@ -174,7 +179,7 @@ export function selectTopInjectedMistakes(
     (entry) => entry.language === language && entry.status === 'open' && !entry.deletedAt,
   );
 
-  if (!opts?.preferDueSrs) {
+  if (!opts?.preferDueSrs && !opts?.includeRetentionCheck) {
     return openMistakes
       .sort((a, b) => {
         if (b.occurrences !== a.occurrences) {
@@ -186,32 +191,28 @@ export function selectTopInjectedMistakes(
   }
 
   const now = opts.now ?? Date.now();
-  const sortedOpen = openMistakes
-    .sort((a, b) => {
+  const allSortedOpen = openMistakes.sort((a, b) => {
+    if (opts?.preferDueSrs) {
       const aDue = (a.dueAt ?? 0) <= now ? 1 : 0;
       const bDue = (b.dueAt ?? 0) <= now ? 1 : 0;
       if (bDue !== aDue) {
         return bDue - aDue;
       }
-      if (b.occurrences !== a.occurrences) {
-        return b.occurrences - a.occurrences;
-      }
-      return b.lastSeenAt - a.lastSeenAt;
-    })
-    .slice(0, cappedLimit);
+    }
+    if (b.occurrences !== a.occurrences) {
+      return b.occurrences - a.occurrences;
+    }
+    return b.lastSeenAt - a.lastSeenAt;
+  });
 
-  if (sortedOpen.length >= cappedLimit || !opts.includeRetentionCheck) {
-    return sortedOpen;
+  if (!opts.includeRetentionCheck) {
+    return allSortedOpen.slice(0, cappedLimit);
   }
 
   const retentionDue = mistakes
     .filter(
       (entry) =>
-        entry.language === language &&
-        entry.status === 'resolved' &&
-        !entry.deletedAt &&
-        entry.dueAt != null &&
-        entry.dueAt <= now,
+        entry.language === language && entry.status === 'resolved' && isMistakeDue(entry, now),
     )
     .sort((a, b) => {
       const dueDiff = (a.dueAt ?? 0) - (b.dueAt ?? 0);
@@ -219,10 +220,19 @@ export function selectTopInjectedMistakes(
         return dueDiff;
       }
       return b.occurrences - a.occurrences;
-    })
-    .slice(0, cappedLimit - sortedOpen.length);
+    });
 
-  return [...sortedOpen, ...retentionDue];
+  if (retentionDue.length === 0) {
+    return allSortedOpen.slice(0, cappedLimit);
+  }
+  if (allSortedOpen.length === 0) {
+    return retentionDue.slice(0, cappedLimit);
+  }
+
+  const maxOpen = cappedLimit >= 2 ? cappedLimit - 1 : cappedLimit;
+  const openSlice = allSortedOpen.slice(0, maxOpen);
+  const remainingSlots = cappedLimit - openSlice.length;
+  return [...openSlice, ...retentionDue.slice(0, remainingSlots)];
 }
 
 /**

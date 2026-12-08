@@ -1,10 +1,14 @@
 import {
   AlertCircle,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Clock,
   KeyRound,
   Lightbulb,
   LogOut,
   RotateCcw,
+  Sparkles,
   Subtitles,
   X,
 } from 'lucide-react';
@@ -36,6 +40,8 @@ const ReflexStageBar = lazy(() => import('../components/m4/ReflexStageBar'));
 const PronunciationDrillPanel = lazy(() => import('../components/m4/PronunciationDrillPanel'));
 const RetellPhaseBar = lazy(() => import('../components/m4/RetellPhaseBar'));
 const ObjectiveChecklistPanel = lazy(() => import('../components/m4/ObjectiveChecklistPanel'));
+const CoachRecastSpotlight = lazy(() => import('../components/m4/CoachRecastSpotlight'));
+const DebateStagePanel = lazy(() => import('../components/m4/DebateStagePanel'));
 
 export interface StageScreenProps {
   isKeyVaultOpen?: boolean;
@@ -55,6 +61,9 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const activeSpeakingSec = useSessionStore((s) => s.activeSpeakingSec);
   const examState = useSessionStore((s) => s.examState);
   const retellState = useSessionStore((s) => s.retellState);
+  const activeTwistApplied = useSessionStore((s) => s.activeTwistApplied);
+  const twistRevealedOnStage = useSessionStore((s) => s.twistRevealedOnStage);
+  const triggerMidSessionTwist = useSessionStore((s) => s.triggerMidSessionTwist);
   const error = useSessionStore((s) => s.error);
   const endSession = useSessionStore((s) => s.endSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
@@ -69,6 +78,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
   const [isHintOpen, setIsHintOpen] = useState(false);
   const [isConfirmEndOpen, setIsConfirmEndOpen] = useState(false);
+  const [isTranscriptExpanded, setIsTranscriptExpanded] = useState(false);
   const [lookupTarget, setLookupTarget] = useState<{
     phrase: string;
     contextSentence: string;
@@ -199,7 +209,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const showGuidedTemplates =
     activeTrack === 'beginner' && activeMode !== 'exam_sim' && !isSpecializedMode;
   const showReplayShortcut =
-    activeMode === 'pronunciation' || activeMode === 'retell' || !isSpecializedMode;
+    activeMode === 'pronunciation' ||
+    activeMode === 'retell' ||
+    activeMode === 'reflex' ||
+    !isSpecializedMode;
   const isReplayDisabled =
     sessionState !== 'Ready' ||
     activeMode === 'exam_sim' ||
@@ -357,6 +370,63 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               </Suspense>
             )}
 
+            {activeMode === 'coach' && (
+              <Suspense fallback={null}>
+                <CoachRecastSpotlight />
+              </Suspense>
+            )}
+
+            {activeMode === 'debate' && (
+              <Suspense fallback={null}>
+                <DebateStagePanel />
+              </Suspense>
+            )}
+
+            {activeTwistApplied && (activeMode === 'roleplay' || activeMode === 'coach') && (
+              <div
+                data-testid="stage-twist-card"
+                role={twistRevealedOnStage ? 'status' : undefined}
+                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs ${
+                  twistRevealedOnStage
+                    ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)] [box-shadow:var(--shadow-card)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {twistRevealedOnStage ? (
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-bold uppercase tracking-wide">
+                        Biến cố bất ngờ đã kích hoạt
+                      </span>
+                      <span className="text-sm font-medium text-[var(--text-primary)]">
+                        {activeTwistApplied}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--text-secondary)]">
+                      <Sparkles
+                        className="h-3.5 w-3.5 text-[var(--state-waiting)]"
+                        aria-hidden="true"
+                      />
+                      <span>Biến cố ẩn (Chờ lượt 2)</span>
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="stage-twist-trigger-btn"
+                      disabled={sessionState !== 'Ready'}
+                      onClick={() => triggerMidSessionTwist?.()}
+                      className="min-h-10 max-sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3 py-1 font-semibold text-[var(--state-waiting)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                    >
+                      <span>Tung biến cố!</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
             <WaveformStage onOpenKeyVault={onOpenKeyVault} />
 
             <Suspense fallback={null}>
@@ -381,12 +451,39 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
             )}
           </div>
 
-          <div className="order-first flex flex-col max-lg:max-h-[34vh] max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col">
-            <TranscriptPane
-              onWordClick={(phrase, contextSentence) =>
-                setLookupTarget({ phrase, contextSentence })
-              }
-            />
+          <div
+            className={`order-first flex flex-col ${
+              isTranscriptExpanded ? 'max-lg:max-h-[58vh]' : 'max-lg:max-h-[34vh]'
+            } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col`}
+          >
+            <div className="mb-1 flex justify-end lg:hidden">
+              <button
+                type="button"
+                data-testid="mobile-transcript-expand-btn"
+                aria-expanded={isTranscriptExpanded}
+                onClick={() => setIsTranscriptExpanded((prev) => !prev)}
+                className="min-h-10 sm:min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              >
+                {isTranscriptExpanded ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Thu gọn (34vh)</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Mở rộng (58vh)</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <TranscriptPane
+                onWordClick={(phrase, contextSentence) =>
+                  setLookupTarget({ phrase, contextSentence })
+                }
+              />
+            </div>
           </div>
         </div>
 

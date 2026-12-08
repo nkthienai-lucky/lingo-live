@@ -417,9 +417,10 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     expect(useSessionStore.getState().readySubState).toBe('Listening');
     expect(useSessionStore.getState().reflexState?.turnStartedAtMs).toBe(10_000);
 
-    // User responds after 2,000ms (< 8s) -> recorded as on-time!
+    // User responds after 2,000ms (< 8s) with >= 2 active frames -> recorded as on-time!
     now = 12_000;
     await vi.advanceTimersByTimeAsync(2_000);
+    h.audio.emitCaptureChunk(makeSpeechChunk());
     h.audio.emitCaptureChunk(makeSpeechChunk());
     ws.emitServerJson({
       serverContent: { inputTranscription: { text: 'I had toast and coffee.' } },
@@ -1150,6 +1151,7 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     await vi.advanceTimersByTimeAsync(2_000);
     expect(useSessionStore.getState().reflexState?.remainingSec).toBe(18);
     now = 22_000;
+    hReflex.audio.emitCaptureChunk(makeSpeechChunk());
     hReflex.audio.emitCaptureChunk(makeSpeechChunk());
     expect(useSessionStore.getState().reflexState?.onTimeTurns).toBe(1);
     expect(useSessionStore.getState().reflexState?.lateWarning).toBe(false);

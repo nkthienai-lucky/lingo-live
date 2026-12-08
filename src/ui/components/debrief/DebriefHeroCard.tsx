@@ -1,11 +1,30 @@
-import { AlertCircle, Award, Clock, Flame, Gauge, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  Award,
+  Bookmark,
+  Clock,
+  Flame,
+  Gauge,
+  RefreshCw,
+  Shuffle,
+  TrendingUp,
+} from 'lucide-react';
+import { useMemo } from 'react';
+import { compileCatalogSituationToScenario } from '../../../core/packs/CatalogCompiler';
+import {
+  computeSpeakingDailySummary,
+  computeSpeakingStreakSummary,
+  DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
+} from '../../../core/scoring/SpeakingStreakCalculator';
 import {
   classifyPaceAgainstBenchmark,
   getCefrPaceBenchmark,
 } from '../../../core/scoring/WpmSpmCpmCalculator';
-import type { SessionRecord } from '../../../core/storage/types';
+import type { CatalogSituation, LibraryTabId, SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
+import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore';
 import { formatExamTypeLabel } from '../../../state/sessionHelpers';
+import { useSessionStore } from '../../../state/sessionStore';
 import { formatClock } from '../../utils/formatClock';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
@@ -77,6 +96,18 @@ export function DebriefHeroCard({
   canBatchRetry,
   onBatchRetry,
 }: DebriefHeroCardProps) {
+  const sessions = useAppStore((s) => s.sessions);
+  const settings = useAppStore((s) => s.settings);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
+  const isSecureContext = useAppStore((s) => s.isSecureContext);
+  const catalogsByLanguage = useAppStore((s) => s.catalogsByLanguage);
+  const customScenarios = useAppStore((s) => s.customScenarios);
+  const setActiveLibraryTab = useAppStore((s) => s.setActiveLibraryTab);
+  const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const startSession = useSessionStore((s) => s.startSession);
+  const resetToIdle = useSessionStore((s) => s.resetToIdle);
+
   const evaluation = session.evaluation;
   const isHskkExam =
     session.examType === 'hskk_basic' ||
@@ -92,6 +123,159 @@ export function DebriefHeroCard({
   const isTextFallback = session.evaluationMode === 'text_fallback';
   const fillerDisplay = isTextFallback ? '—' : session.fillerCount;
   const calibrationDivergenceVi = evaluation?.decisionCalibration?.calibrationDivergenceVi;
+
+  const hasActiveKey = apiKeys.some((k) => k.id === activeKeyId || k.isActive);
+  const canReplayNow = isSecureContext && hasActiveKey && session.mode !== 'interpret';
+
+  const impact = useMemo(() => {
+    const goalMinutes = settings.dailySpeakingGoalMinutes ?? DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
+    const hasCurrentSession = sessions.some((s) => s.id === session.id);
+    const sessionsWithCurrent = hasCurrentSession ? sessions : [...sessions, session];
+    const dailySummary = computeSpeakingDailySummary(sessionsWithCurrent, goalMinutes);
+    const streakSummary = computeSpeakingStreakSummary(sessionsWithCurrent, goalMinutes);
+    const sessionDeltaMin = Math.round((session.activeSpeakingSec / 60) * 10) / 10;
+
+    const prior5 = sessions
+      .filter(
+        (s) =>
+          s.deletedAt == null &&
+          s.id !== session.id &&
+          s.language === session.language &&
+          s.createdAt <= session.createdAt,
+      )
+      .slice()
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 5);
+
+    const priorSpeeds = prior5.filter(
+      (s) => typeof s.speedMetric === 'number' && s.speedUnit === session.speedUnit,
+    );
+    let speedDelta: number | null = null;
+    if (typeof session.speedMetric === 'number' && priorSpeeds.length > 0) {
+      const avgSpeed =
+        priorSpeeds.reduce((sum, item) => sum + (item.speedMetric ?? 0), 0) / priorSpeeds.length;
+      speedDelta = Math.round(session.speedMetric - avgSpeed);
+    }
+
+    const priorFillers = prior5.filter((s) => s.evaluationMode !== 'text_fallback');
+    const currentFiller = evaluation?.contextualFillerCount ?? session.fillerCount;
+    let fillerDelta: number | null = null;
+    if (!isTextFallback && priorFillers.length > 0) {
+      const avgFiller =
+        priorFillers.reduce(
+          (sum, item) => sum + (item.evaluation?.contextualFillerCount ?? item.fillerCount ?? 0),
+          0,
+        ) / priorFillers.length;
+      fillerDelta = Math.round((currentFiller - avgFiller) * 10) / 10;
+    }
+
+    const resolvedIds = new Set<string>(evaluation?.resolvedMistakeIds ?? []);
+    for (const s of session.pronunciationMetrics?.sentences ?? []) {
+      for (const id of s.avoidedMistakeIds ?? []) {
+        resolvedIds.add(id);
+      }
+    }
+
+    return {
+      sessionDeltaMin,
+      todayMinutes: dailySummary.todayMinutes,
+      goalMinutes: dailySummary.goalMinutes,
+      streakDays: streakSummary.streakDays,
+      resolvedCount: resolvedIds.size,
+      speedDelta,
+      fillerDelta,
+    };
+  }, [evaluation, isTextFallback, session, sessions, settings.dailySpeakingGoalMinutes]);
+
+  const handleOpenLibrary = (tab: LibraryTabId) => {
+    resetToIdle();
+    setActiveLibraryTab(tab);
+    setActiveScreen('library');
+  };
+
+  const handleReplayWithNewTwist = () => {
+    if (!canReplayNow) {
+      return;
+    }
+    let catalogSit: CatalogSituation | undefined;
+    if (session.situationId) {
+      catalogSit =
+        (catalogsByLanguage[session.language] ?? []).find((s) => s.id === session.situationId) ??
+        selectAiCatalogSituations(customScenarios, session.language).find(
+          (s) => s.id === session.situationId,
+        );
+    }
+    if (catalogSit) {
+      const candidates = [0, 1, 2].filter(
+        (idx) => catalogSit!.twists[idx] && catalogSit!.twists[idx] !== session.twistApplied,
+      );
+      const nextTwistIdx = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+      const compiled = compileCatalogSituationToScenario(catalogSit, {
+        twistIndex: nextTwistIdx,
+        personaMood: settings.personaMood,
+      });
+      void startSession({
+        language: session.language,
+        track: session.track,
+        targetBand: session.targetBand,
+        mode: session.mode,
+        scenario: compiled,
+        situationId: catalogSit.id,
+        twistApplied: compiled.catalogMeta?.twists[nextTwistIdx],
+      });
+      setActiveScreen('stage');
+      return;
+    }
+
+    const appState = useAppStore.getState();
+    const matchedExam = session.examType ? appState.examPacksById?.[session.scenarioId] : undefined;
+    const matchedScenario = !session.examType
+      ? (Object.values(appState.scenariosByKey ?? {})
+          .flat()
+          .find((item) => item.id === session.scenarioId) ??
+        (appState.customScenarios ?? []).find(
+          (item) => item.id === session.scenarioId || item.pack.id === session.scenarioId,
+        )?.pack)
+      : undefined;
+
+    if (matchedExam || matchedScenario) {
+      void startSession({
+        language: session.language,
+        track: session.track,
+        targetBand: session.targetBand,
+        mode: session.mode,
+        ...(matchedExam ? { examPack: matchedExam } : {}),
+        ...(matchedScenario ? { scenario: matchedScenario } : {}),
+      });
+      setActiveScreen('stage');
+      return;
+    }
+
+    void (async () => {
+      try {
+        void appState.adapters?.audio.initOnUserGesture().catch(() => undefined);
+        if (typeof appState.selectSetupAxis === 'function' && session.mode !== 'placement') {
+          await appState.selectSetupAxis({
+            language: session.language,
+            track: session.track,
+            band: session.targetBand,
+            mode: session.mode,
+            ...(session.examType
+              ? { examId: session.scenarioId }
+              : { scenarioId: session.scenarioId }),
+          });
+        }
+      } finally {
+        void startSession({
+          language: session.language,
+          track: session.track,
+          targetBand: session.targetBand,
+          mode: session.mode,
+        });
+        setActiveScreen('stage');
+      }
+    })();
+  };
 
   return (
     <section className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
@@ -112,8 +296,8 @@ export function DebriefHeroCard({
               session.topicTitle
             )}
           </h2>
-          {canBatchRetry && (
-            <div className="pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {canBatchRetry && (
               <button
                 type="button"
                 onClick={onBatchRetry}
@@ -122,8 +306,21 @@ export function DebriefHeroCard({
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Luyện nói lại tất cả câu cần sửa</span>
               </button>
-            </div>
-          )}
+            )}
+
+            {session.mode !== 'interpret' && (
+              <button
+                type="button"
+                data-testid="debrief-replay-new-twist-btn"
+                disabled={!canReplayNow}
+                onClick={handleReplayWithNewTwist}
+                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Shuffle className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
+                <span>Nói lại ngay (+ Biến cố mới)</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {session.mode !== 'interpret' && (
@@ -303,6 +500,78 @@ export function DebriefHeroCard({
               {fillerDisplay}
             </span>
           </div>
+        </div>
+      </div>
+
+      <div
+        data-testid="debrief-impact-banner"
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3.5 py-2.5 text-xs"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-semibold tabular-nums text-[var(--text-primary)]">
+            <Clock className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
+            <span>
+              +{impact.sessionDeltaMin} phút → {impact.todayMinutes}/{impact.goalMinutes} phút
+            </span>
+          </span>
+
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--tint-wait-bg)] px-2.5 py-1 font-semibold tabular-nums text-[var(--state-waiting)]">
+            <Flame className="h-3 w-3" aria-hidden="true" />
+            <span>Streak {impact.streakDays} ngày</span>
+          </span>
+
+          {impact.resolvedCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--tint-success-bg)] px-2.5 py-1 font-semibold tabular-nums text-[var(--state-success)]">
+              <span>Đã xử lý {impact.resolvedCount} lỗi</span>
+            </span>
+          )}
+
+          {impact.speedDelta !== null && (
+            <span
+              className={`rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium tabular-nums ${
+                impact.speedDelta >= 0
+                  ? 'text-[var(--state-success)]'
+                  : 'text-[var(--state-waiting)]'
+              }`}
+            >
+              Tốc độ {impact.speedDelta >= 0 ? `+${impact.speedDelta}` : impact.speedDelta}{' '}
+              {session.speedUnit.toUpperCase()} vs 5 buổi trước
+            </span>
+          )}
+
+          {impact.fillerDelta !== null && (
+            <span
+              className={`rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium tabular-nums ${
+                impact.fillerDelta <= 0
+                  ? 'text-[var(--state-success)]'
+                  : 'text-[var(--state-waiting)]'
+              }`}
+            >
+              Từ đệm {impact.fillerDelta > 0 ? `+${impact.fillerDelta}` : impact.fillerDelta} vs 5
+              buổi trước
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="debrief-open-phrasebook-pill"
+            onClick={() => handleOpenLibrary('phrasebook')}
+            className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          >
+            <Bookmark className="h-3 w-3" aria-hidden="true" />
+            <span>Sổ cụm từ →</span>
+          </button>
+          <button
+            type="button"
+            data-testid="debrief-open-progress-pill"
+            onClick={() => handleOpenLibrary('progress')}
+            className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          >
+            <TrendingUp className="h-3 w-3" aria-hidden="true" />
+            <span>Tiến độ &amp; Radar →</span>
+          </button>
         </div>
       </div>
     </section>

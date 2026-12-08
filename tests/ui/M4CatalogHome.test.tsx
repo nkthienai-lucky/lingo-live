@@ -806,7 +806,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       );
       await waitFor(() => {
         expect(selectCatalogSituation).toHaveBeenCalledWith('en-a1-001');
-        expect(setActiveScreen).toHaveBeenCalledWith('home');
+        expect(setActiveScreen).toHaveBeenCalledWith('warmup');
       });
     });
 
@@ -836,7 +836,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       render(<QuickSetupBar />);
 
       const jumpBtn = screen.getByTestId('jump-to-catalog-btn');
-      expect(jumpBtn).toHaveTextContent('Kho 3 tình huống (A0–C1)');
+      expect(jumpBtn).toHaveTextContent('Kho 3 tình huống (A0–C2)');
 
       const scenarioSelect = screen.getByLabelText(/Tình huống/i);
       expect(within(scenarioSelect).getByText(/#001 Tình huống mẫu 001/)).toBeInTheDocument();

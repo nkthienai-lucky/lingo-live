@@ -1,4 +1,4 @@
-import { AlertCircle, Hand, Lock, Mic, MicOff, Play, RefreshCw } from 'lucide-react';
+import { AlertCircle, Hand, Lock, Mic, MicOff, Play, RefreshCw, Send } from 'lucide-react';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
@@ -26,6 +26,8 @@ export function MicPttControl() {
   const toggleA11yPtt = useSessionStore((s) => s.toggleA11yPtt);
   const toggleHandsFreePause = useSessionStore((s) => s.toggleHandsFreePause);
   const reconnectSession = useSessionStore((s) => s.reconnectSession);
+  const flushUserTurnNow = useSessionStore((s) => s.flushUserTurnNow);
+  const setLiveMicMode = useSessionStore((s) => s.setLiveMicMode);
   const bargeInAndSpeak = useSessionStore(
     (s) => (s as typeof s & { bargeInAndSpeak?: () => void }).bargeInAndSpeak,
   );
@@ -47,7 +49,6 @@ export function MicPttControl() {
   const isRetell = activeMode === 'retell';
   const isRetellListenLocked = isRetell && (!retellState || retellState.phase === 'listen_story');
   const isRetellUserSpeaking = isRetell && retellState?.phase === 'user_retell';
-  const isRetellQa = isRetell && retellState?.phase === 'qa';
 
   const isHardDisabled =
     sessionState !== 'Ready' ||
@@ -61,8 +62,7 @@ export function MicPttControl() {
     (micMode === 'push_to_talk' && !isRetellUserSpeaking) ||
     isFlexibleExam ||
     isShadowing ||
-    isPronunciation ||
-    isRetellQa;
+    isPronunciation;
   const isHoldPtt = effectivePttMode && !a11yTapToTogglePtt;
   const isTogglePtt = effectivePttMode && a11yTapToTogglePtt;
   const isSpeakingActive =
@@ -165,6 +165,27 @@ export function MicPttControl() {
     !isHardDisabled &&
     !effectivePttMode;
 
+  const showFlushTurnButton =
+    sessionState === 'Ready' &&
+    readySubState === 'UserSpeaking' &&
+    !isExamMode &&
+    !isShadowing &&
+    !isPronunciation &&
+    activeMode !== 'diary' &&
+    activeMode !== 'drill_432' &&
+    !isRetellUserSpeaking;
+
+  const isMicModeSelectorLocked =
+    sessionState !== 'Ready' ||
+    isExamMode ||
+    activeMode === 'diary' ||
+    activeMode === 'drill_432' ||
+    activeMode === 'interpret' ||
+    isShadowing ||
+    isPronunciation ||
+    isRetellListenLocked ||
+    isRetellUserSpeaking;
+
   return (
     <div className="flex flex-col items-center gap-1.5">
       <div className="flex flex-col items-center gap-1">
@@ -215,6 +236,18 @@ export function MicPttControl() {
               <span>Ngắt lời</span>
             </button>
           )}
+
+          {showFlushTurnButton && (
+            <button
+              type="button"
+              data-testid="mic-flush-turn-btn"
+              onClick={() => flushUserTurnNow?.()}
+              className="min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Gửi AI ngay</span>
+            </button>
+          )}
         </div>
 
         <span className="max-w-[14rem] truncate text-center text-xs font-medium leading-tight text-[var(--text-primary)]">
@@ -226,6 +259,56 @@ export function MicPttControl() {
             {subStatus}
           </span>
         )}
+
+        <div
+          role="group"
+          aria-label="Chế độ micro"
+          data-testid="mic-mode-pill-group"
+          className="inline-flex flex-wrap items-center justify-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-0.5"
+        >
+          <button
+            type="button"
+            data-testid="mic-mode-hands-free"
+            disabled={isMicModeSelectorLocked}
+            aria-pressed={micMode === 'hands_free'}
+            onClick={() => setLiveMicMode({ micMode: 'hands_free', tapToToggle: false })}
+            className={`min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              micMode === 'hands_free'
+                ? 'bg-[var(--accent-solid-bg)] text-white'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Rảnh tay
+          </button>
+          <button
+            type="button"
+            data-testid="mic-mode-ptt-hold"
+            disabled={isMicModeSelectorLocked}
+            aria-pressed={micMode === 'push_to_talk' && !a11yTapToTogglePtt}
+            onClick={() => setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: false })}
+            className={`min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              micMode === 'push_to_talk' && !a11yTapToTogglePtt
+                ? 'bg-[var(--accent-solid-bg)] text-white'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Nhấn giữ
+          </button>
+          <button
+            type="button"
+            data-testid="mic-mode-ptt-toggle"
+            disabled={isMicModeSelectorLocked}
+            aria-pressed={micMode === 'push_to_talk' && a11yTapToTogglePtt}
+            onClick={() => setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: true })}
+            className={`min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              micMode === 'push_to_talk' && a11yTapToTogglePtt
+                ? 'bg-[var(--accent-solid-bg)] text-white'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Chạm bật-tắt
+          </button>
+        </div>
       </div>
 
       {isMicError && micErrorGuidance && (

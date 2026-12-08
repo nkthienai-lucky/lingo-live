@@ -80,7 +80,7 @@ export function SpeakingPartnerBar({
     <section
       aria-label="Tùy chỉnh bạn đối thoại AI"
       data-testid="speaking-partner-bar"
-      className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3"
+      className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-3"
     >
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--state-ai-speaking)]">
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -93,7 +93,7 @@ export function SpeakingPartnerBar({
           <div
             role="group"
             aria-label="Mức sửa lỗi"
-            className="inline-flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5"
+            className="inline-flex w-full rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
           >
             {CORRECTION_OPTIONS.map((opt) => {
               const selected = activeCorrection === opt.value;
@@ -123,7 +123,7 @@ export function SpeakingPartnerBar({
           <div
             role="group"
             aria-label="Tốc độ AI"
-            className="inline-flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5"
+            className="inline-flex w-full rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
           >
             {PACE_OPTIONS.map((opt) => {
               const selected = activePace === opt.value;
@@ -153,7 +153,7 @@ export function SpeakingPartnerBar({
           <div
             role="group"
             aria-label="Tính cách AI"
-            className="inline-flex w-full rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] p-0.5"
+            className="inline-flex w-full rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
           >
             {MOOD_OPTIONS.map((opt) => {
               const selected = activeMood === opt.value;

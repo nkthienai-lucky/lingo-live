@@ -261,6 +261,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     // TC-01 & TC-03: Add valid key with custom Live model override
     await dialog.getByLabel('Tên gợi nhớ').fill('Key Chinh');
     await dialog.getByLabel('Gemini API Key').fill(MOCK_KEY_PRIMARY);
+    await dialog.locator('summary', { hasText: /Custom Model ID|Tùy chọn nâng cao/i }).click();
     await dialog.getByLabel('Custom Model ID (tùy chọn)').fill('gemini-4-live');
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
 
@@ -272,6 +273,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     );
 
     // Also test manual Live override field
+    await dialog.locator('summary', { hasText: /Ghi đè thủ công Live Model/i }).click();
     await dialog.getByLabel('Ghi đè Live Model thủ công').fill('gemini-4-live');
     await dialog.getByRole('button', { name: 'Áp dụng' }).click();
     await expect(dialog.getByLabel('Live Model', { exact: true })).toHaveValue('gemini-4-live');

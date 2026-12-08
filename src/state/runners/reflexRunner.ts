@@ -1,4 +1,4 @@
-import { clearTimer } from '../sessionStateOps';
+import { clearTimer, syncMicGate, transitionReadySubState } from '../sessionStateOps';
 import type { ReflexRuntimeState, SessionRuntime, SessionRuntimeDeps } from '../sessionTypes';
 
 const DEFAULT_REFLEX_LIMIT_SEC: 8 | 12 | 20 = 12;
@@ -103,6 +103,7 @@ export function initReflexSession(
   clearReflexTimer(rt);
   rt.reflexTurnMeasured = false;
   rt.reflexTurnExpired = false;
+  rt.reflexActiveFrameStreak = 0;
   const initial: ReflexRuntimeState = {
     turnTimeLimitSec,
     remainingSec: turnTimeLimitSec,
@@ -113,6 +114,33 @@ export function initReflexSession(
     lateWarning: false,
   };
   deps.set(() => ({ reflexState: initial }));
+
+  if (
+    !rt.reflexInitialPromptSent &&
+    rt.strategy.allowClientContent &&
+    !rt.aiAudioLock &&
+    !rt.adapters.audio.isPlaying()
+  ) {
+    const sent = rt.wsClient.sendClientContent(
+      [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: 'Please ask your first very brief 1-sentence spontaneous question in the target language to start the reflex drill.',
+            },
+          ],
+        },
+      ],
+      true,
+      true,
+    );
+    if (sent) {
+      rt.reflexInitialPromptSent = true;
+      transitionReadySubState(deps.set, deps.get, rt.nowFn, 'WaitingAI');
+      syncMicGate(deps.get, rt);
+    }
+  }
 }
 
 /** Starts the turn countdown as soon as the AI finishes speaking and enters `Listening`. */
@@ -123,6 +151,7 @@ export function onReflexListeningReady(deps: SessionRuntimeDeps, rt: SessionRunt
   }
   rt.reflexTurnMeasured = false;
   rt.reflexTurnExpired = false;
+  rt.reflexActiveFrameStreak = 0;
   deps.set((prev) => {
     if (!prev.reflexState) {
       return {};
@@ -152,11 +181,11 @@ export function onReflexUserSpeechStart(deps: SessionRuntimeDeps, rt: SessionRun
   ) {
     return;
   }
-  rt.reflexTurnMeasured = true;
   const startedAt = state.reflexState.turnStartedAtMs;
   if (startedAt === null) {
     return;
   }
+  rt.reflexTurnMeasured = true;
   const latencyMs = Math.max(0, rt.nowFn() - startedAt);
   const isOnTime = !rt.reflexTurnExpired && latencyMs <= state.reflexState.turnTimeLimitSec * 1000;
   deps.set((prev) => {
@@ -179,6 +208,7 @@ export function onReflexUserSpeechStart(deps: SessionRuntimeDeps, rt: SessionRun
 /** Pauses the countdown when AI begins a new audio turn and logs any unreturned expired turn. */
 export function onReflexAiTurnStart(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
   clearReflexTimer(rt);
+  rt.reflexActiveFrameStreak = 0;
   if (rt.reflexTurnExpired && !rt.reflexTurnMeasured) {
     recordMissedReflexTurn(deps, rt);
   }

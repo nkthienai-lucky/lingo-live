@@ -1,4 +1,4 @@
-import { Bookmark, Flame, KeyRound, MessageSquare } from 'lucide-react';
+import { Bookmark, ChevronRight, Flame, MessageSquare } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -25,6 +25,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   const sessions = useAppStore((s) => s.sessions);
   const mistakes = useAppStore((s) => s.mistakes);
   const phrasebook = useAppStore((s) => s.phrasebook);
+  const openLibraryTab = useAppStore((s) => s.openLibraryTab);
 
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
   const [isByoOpen, setIsByoOpen] = useState(false);
@@ -71,29 +72,24 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
               {t('screens.home.subtitle')}
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={handleOpenKeyVault}
-            className="min-h-11 inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-card)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:text-sm"
-          >
-            <KeyRound className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>{t('screens.home.manageKeysCta')}</span>
-          </button>
         </header>
 
         <section
           aria-label={t('screens.home.statsSummary')}
-          className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)]"
+          className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)]"
         >
-          <div className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+          <button
+            type="button"
+            onClick={() => openLibraryTab('history')}
+            className="group flex min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3"
+          >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] sm:h-8 sm:w-8">
               <MessageSquare
                 className="h-4 w-4 text-[var(--state-ai-speaking)]"
                 aria-hidden="true"
               />
             </div>
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
               <span
                 data-testid="home-stat-sessions"
                 className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
@@ -104,13 +100,21 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
                 {t('screens.home.totalSessions')}
               </span>
             </div>
-          </div>
+            <ChevronRight
+              className="hidden h-4 w-4 shrink-0 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+              aria-hidden="true"
+            />
+          </button>
 
-          <div className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+          <button
+            type="button"
+            onClick={() => openLibraryTab('mistakes')}
+            className="group flex min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3"
+          >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] sm:h-8 sm:w-8">
               <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
             </div>
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
               <span
                 data-testid="home-stat-mistakes"
                 className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
@@ -121,13 +125,21 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
                 {t('screens.home.openMistakes')}
               </span>
             </div>
-          </div>
+            <ChevronRight
+              className="hidden h-4 w-4 shrink-0 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+              aria-hidden="true"
+            />
+          </button>
 
-          <div className="flex min-w-0 flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+          <button
+            type="button"
+            onClick={() => openLibraryTab('phrasebook')}
+            className="group flex min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3"
+          >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] sm:h-8 sm:w-8">
               <Bookmark className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
             </div>
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col">
               <span
                 data-testid="home-stat-phrases"
                 className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
@@ -138,14 +150,18 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
                 {t('screens.home.pinnedPhrases')}
               </span>
             </div>
-          </div>
+            <ChevronRight
+              className="hidden h-4 w-4 shrink-0 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+              aria-hidden="true"
+            />
+          </button>
         </section>
 
         <Suspense
           fallback={
             <div
               aria-hidden="true"
-              className="min-h-[252px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)] lg:min-h-[136px]"
+              className="min-h-[300px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)] lg:min-h-[224px]"
             />
           }
         >
@@ -160,7 +176,21 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           onOpenAiExam={() => setIsAiExamOpen(true)}
         />
 
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="flex min-h-[420px] flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 [box-shadow:var(--shadow-card)]"
+            >
+              <div className="h-6 w-56 rounded-lg bg-[var(--bg-elevated)]" />
+              <div className="h-11 w-full rounded-xl bg-[var(--bg-elevated)]" />
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="h-36 rounded-xl bg-[var(--bg-elevated)]" />
+                <div className="h-36 rounded-xl bg-[var(--bg-elevated)]" />
+              </div>
+            </div>
+          }
+        >
           <CatalogBrowser onOpenKeyVault={handleOpenKeyVault} />
         </Suspense>
       </main>

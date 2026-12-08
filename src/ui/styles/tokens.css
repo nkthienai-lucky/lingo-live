@@ -17,6 +17,7 @@
   --state-waiting: #fbbf24;
   --state-success: #34d399;
   --border-subtle: #233046;
+  --border-chip: rgb(148 163 184 / 0.22);
   --border-control: #64748b;
   --tint-brand-bg: #172542;
   --tint-ai-bg: #122d42;
@@ -46,6 +47,7 @@
     --state-waiting: #92400e;
     --state-success: #046c4e;
     --border-subtle: #cbd5e1;
+    --border-chip: rgb(100 116 139 / 0.24);
     --border-control: #78869b;
     --tint-brand-bg: #dbeafe;
     --tint-ai-bg: #e0f2fe;
@@ -174,9 +176,40 @@ body {
   }
 }
 
+@keyframes lingo-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lingo-modal-in {
+  animation: lingo-modal-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
+
+@media (min-width: 640px) {
+  .scroll-fade-x.sm\:flex-wrap {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
+  }
+
+  .lingo-modal-in {
+    animation: none !important;
   }
 
   *,

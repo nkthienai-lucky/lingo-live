@@ -383,8 +383,8 @@ export function DebriefCoachingSection({
                               void handlePinCoachingPhrase(
                                 pinKey,
                                 upgradePhrase,
+                                item.meaningVi ?? item.naturalTargetBand,
                                 item.whyBetterVi,
-                                item.naturalTargetBand,
                               );
                             }}
                             className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"

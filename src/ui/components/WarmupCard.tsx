@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   Bookmark,
   Check,
+  CheckCircle2,
   Compass,
   Eye,
   EyeOff,
@@ -14,6 +15,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SituationWarmupData } from '../../core/gemini/CatalogAiGenerator';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
+import { romanizeKoreanWithRules } from '../../core/languages/KoRomanizer';
 import {
   buildStaticLevelHints,
   compileCatalogSituationToScenario,
@@ -71,6 +73,7 @@ export function WarmupCard({
   const hydrateCatalogWarmup = useAppStore((s) => s.hydrateCatalogWarmup);
   const pinPhrase = useAppStore((s) => s.pinPhrase);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const adapters = useAppStore((s) => s.adapters);
 
   const startSession = useSessionStore((s) => s.startSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
@@ -85,8 +88,18 @@ export function WarmupCard({
   const [autoPhoneticsByPhrase, setAutoPhoneticsByPhrase] = useState<Record<string, string>>({});
   const [activeRecallMode, setActiveRecallMode] = useState(false);
   const [revealedByPhrase, setRevealedByPhrase] = useState<Record<string, true>>({});
+  const [micCheckStatus, setMicCheckStatus] = useState<
+    'idle' | 'checking' | 'ready' | 'quiet' | 'denied' | 'error'
+  >('idle');
+  const [micCheckRms, setMicCheckRms] = useState(0);
+  const [micCheckMessage, setMicCheckMessage] = useState<string | null>(null);
   const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const micCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const micCheckRunIdRef = useRef(0);
+  const micCheckActiveRef = useRef(false);
+  const micCheckPeakRmsRef = useRef(0);
+  const micCheckChunkCountRef = useRef(0);
 
   const resolvedLanguage = language ?? settings.preferredLanguage;
   const resolvedScenario = useMemo(() => {
@@ -293,8 +306,132 @@ export function WarmupCard({
       if (speechTimerRef.current) {
         clearTimeout(speechTimerRef.current);
       }
+      if (micCheckTimerRef.current) {
+        clearTimeout(micCheckTimerRef.current);
+        micCheckTimerRef.current = null;
+      }
+      micCheckRunIdRef.current += 1;
+      if (micCheckActiveRef.current) {
+        micCheckActiveRef.current = false;
+        void adapters?.audio?.stopCapture?.().catch(() => undefined);
+      }
     };
-  }, []);
+  }, [adapters]);
+
+  const finishMicCaptureCheck = (runId: number) => {
+    if (micCheckRunIdRef.current !== runId) {
+      return;
+    }
+    if (micCheckTimerRef.current) {
+      clearTimeout(micCheckTimerRef.current);
+      micCheckTimerRef.current = null;
+    }
+    micCheckActiveRef.current = false;
+    try {
+      adapters?.audio?.setMicGate?.(false);
+    } catch {
+      // Ignore optional mic gate cleanup errors in stubbed test environments
+    }
+    void adapters?.audio?.stopCapture?.().catch(() => undefined);
+
+    if (micCheckChunkCountRef.current > 0 && micCheckPeakRmsRef.current < 0.008) {
+      setMicCheckStatus('quiet');
+      setMicCheckMessage('Đã nhận micro nhưng tín hiệu hơi nhỏ — hãy nói gần micro hơn.');
+    } else {
+      setMicCheckStatus('ready');
+      setMicCheckMessage('Micro sẵn sàng thu âm.');
+    }
+  };
+
+  const handleMicCheck = async () => {
+    if (micCheckStatus === 'checking') {
+      finishMicCaptureCheck(micCheckRunIdRef.current);
+      return;
+    }
+
+    const runId = micCheckRunIdRef.current + 1;
+    micCheckRunIdRef.current = runId;
+    micCheckPeakRmsRef.current = 0;
+    micCheckChunkCountRef.current = 0;
+    setMicCheckRms(0);
+    setMicCheckStatus('checking');
+    setMicCheckMessage('Đang kiểm tra micro trong 3 giây...');
+
+    const audioAdapter = adapters?.audio;
+    if (!audioAdapter?.requestPermission) {
+      setMicCheckStatus('ready');
+      setMicCheckMessage('Chưa có trình thu trực tiếp — kiểm tra quyền khi vào nói.');
+      return;
+    }
+
+    let granted = false;
+    try {
+      granted = await audioAdapter.requestPermission();
+    } catch {
+      if (micCheckRunIdRef.current !== runId) {
+        return;
+      }
+      setMicCheckStatus('error');
+      setMicCheckMessage('Không thể kiểm tra quyền Micro trên trình duyệt này.');
+      return;
+    }
+
+    if (micCheckRunIdRef.current !== runId) {
+      return;
+    }
+
+    if (!granted) {
+      setMicCheckStatus('denied');
+      setMicCheckMessage('Chưa được cấp quyền Micro — hãy cho phép truy cập trong trình duyệt.');
+      return;
+    }
+
+    if (typeof audioAdapter.startCapture !== 'function') {
+      setMicCheckStatus('ready');
+      setMicCheckMessage('Đã cấp quyền Micro — sẵn sàng thu âm.');
+      return;
+    }
+
+    try {
+      await audioAdapter.initOnUserGesture?.();
+    } catch {
+      // Ignore AudioContext init failure in non-gesture test stubs
+    }
+
+    try {
+      audioAdapter.setMicGate?.(true);
+      micCheckActiveRef.current = true;
+      await audioAdapter.startCapture((chunk) => {
+        if (micCheckRunIdRef.current !== runId) {
+          return;
+        }
+        micCheckChunkCountRef.current += 1;
+        const energy = Number.isFinite(chunk.rmsEnergy) ? Math.max(0, chunk.rmsEnergy) : 0;
+        if (energy > micCheckPeakRmsRef.current) {
+          micCheckPeakRmsRef.current = energy;
+        }
+        setMicCheckRms(energy);
+      });
+    } catch {
+      micCheckActiveRef.current = false;
+      if (micCheckRunIdRef.current !== runId) {
+        return;
+      }
+      setMicCheckStatus('ready');
+      setMicCheckMessage('Đã cấp quyền Micro (chưa đo được mức âm thanh thử nghiệm).');
+      return;
+    }
+
+    if (micCheckRunIdRef.current !== runId) {
+      micCheckActiveRef.current = false;
+      void audioAdapter.stopCapture?.().catch(() => undefined);
+      return;
+    }
+
+    micCheckTimerRef.current = setTimeout(() => {
+      finishMicCaptureCheck(runId);
+    }, 3000);
+  };
 
   const handleListenPhrase = (phraseKey: string, spokenPlain: string) => {
     setListenedMap((prev) => (prev[phraseKey] ? prev : { ...prev, [phraseKey]: true }));
@@ -455,6 +592,67 @@ export function WarmupCard({
         </div>
       </div>
 
+      <div
+        data-testid="warmup-mic-check-bar"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="warmup-mic-check-btn"
+            onClick={() => {
+              void handleMicCheck();
+            }}
+            className={`min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              micCheckStatus === 'checking'
+                ? 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
+                : micCheckStatus === 'ready'
+                  ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                  : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+            }`}
+          >
+            {micCheckStatus === 'ready' ? (
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {micCheckStatus === 'checking' ? 'Đang kiểm tra micro (3s)...' : 'Kiểm tra micro'}
+            </span>
+          </button>
+
+          {micCheckMessage && (
+            <span
+              role="status"
+              data-testid="warmup-mic-check-status"
+              className={`text-xs font-medium ${
+                micCheckStatus === 'denied' || micCheckStatus === 'error'
+                  ? 'text-[var(--state-recording)]'
+                  : micCheckStatus === 'quiet'
+                    ? 'text-[var(--state-waiting)]'
+                    : micCheckStatus === 'ready'
+                      ? 'text-[var(--state-success)]'
+                      : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {micCheckMessage}
+            </span>
+          )}
+        </div>
+
+        {micCheckStatus === 'checking' && (
+          <div
+            aria-hidden="true"
+            className="h-2 w-24 overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+          >
+            <div
+              style={{ width: `${Math.min(100, Math.max(8, Math.round(micCheckRms * 300)))}%` }}
+              className="h-full rounded-full bg-[var(--state-success)] transition-all duration-100"
+            />
+          </div>
+        )}
+      </div>
+
       {resolvedScenario && (
         <div
           data-testid="warmup-mission-brief"
@@ -596,7 +794,15 @@ export function WarmupCard({
             const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
             const isActiveSpoken = activeSpokenPhrase === item.phrase;
             const spokenPlain = isRubyAst ? stripJaRubyAnnotations(item.phrase) : item.phrase;
-            const resolvedPhonetics = item.phonetics ?? autoPhoneticsByPhrase[item.phrase];
+            const koPhonology =
+              resolvedLanguage === 'ko' ? romanizeKoreanWithRules(item.phrase) : null;
+            const resolvedPhonetics =
+              item.phonetics ??
+              autoPhoneticsByPhrase[item.phrase] ??
+              (koPhonology && koPhonology.romanized !== item.phrase
+                ? koPhonology.romanized
+                : undefined);
+            const koRules = koPhonology?.rules ?? [];
             const isMasked = activeRecallMode && !revealedByPhrase[item.phrase];
             return (
               <li
@@ -631,6 +837,24 @@ export function WarmupCard({
                     >
                       {resolvedPhonetics}
                     </span>
+                  )}
+                  {koRules.length > 0 && (
+                    <div
+                      data-testid="warmup-ko-rules"
+                      aria-hidden={isMasked || undefined}
+                      className={`flex flex-wrap gap-1 pt-0.5 transition ${
+                        isMasked ? 'blur-sm select-none' : ''
+                      }`}
+                    >
+                      {koRules.map((note) => (
+                        <span
+                          key={note.rule}
+                          className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-text)]"
+                        >
+                          {note.labelVi}
+                        </span>
+                      ))}
+                    </div>
                   )}
                   <p className="text-sm font-medium text-[var(--state-success)]">
                     {item.meaningVi}

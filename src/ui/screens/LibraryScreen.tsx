@@ -1,5 +1,6 @@
 import { AlertTriangle, Bookmark, Compass, History, Settings, ShieldAlert, X } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type { LibraryTabId } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { MistakeBankPanel } from '../components/MistakeBankPanel';
@@ -14,8 +15,6 @@ const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal
 const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
 const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
 const SpeakingProgressChart = lazy(() => import('../components/m4/SpeakingProgressChart'));
-
-type LibraryTabId = 'mistakes' | 'phrasebook' | 'progress' | 'history' | 'settings';
 
 export interface LibraryScreenProps {
   onOpenKeyVault?: () => void;
@@ -33,7 +32,9 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const byoFallbackNotice = useAppStore((s) => s.byoFallbackNotice);
   const clearByoFallbackNotice = useAppStore((s) => s.clearByoFallbackNotice);
 
-  const [activeTab, setActiveTab] = useState<LibraryTabId>('mistakes');
+  const activeTab = useAppStore((s) => s.activeLibraryTab);
+  const setActiveTab = useAppStore((s) => s.setActiveLibraryTab);
+  const [progressSubTab, setProgressSubTab] = useState<'charts' | 'study_path'>('charts');
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
   const [isByoOpen, setIsByoOpen] = useState(false);
   const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
@@ -209,7 +210,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
 
         {activeTab === 'mistakes' && (
           <div role="tabpanel" id="library-panel-mistakes" aria-labelledby="library-tab-mistakes">
-            <MistakeBankPanel />
+            <MistakeBankPanel onOpenKeyVault={handleOpenKeyVault} />
           </div>
         )}
 
@@ -219,7 +220,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
             id="library-panel-phrasebook"
             aria-labelledby="library-tab-phrasebook"
           >
-            <PhrasebookPanel />
+            <PhrasebookPanel onOpenKeyVault={handleOpenKeyVault} />
           </div>
         )}
 
@@ -230,10 +231,52 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
             aria-labelledby="library-tab-progress"
             className="flex flex-col gap-5"
           >
+            <div
+              role="group"
+              aria-label="Phân mục Tiến độ"
+              className="inline-flex w-fit items-center gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={progressSubTab === 'charts'}
+                onClick={() => setProgressSubTab('charts')}
+                className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                  progressSubTab === 'charts'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Biểu đồ &amp; Radar
+              </button>
+              <button
+                type="button"
+                aria-pressed={progressSubTab === 'study_path'}
+                onClick={() => setProgressSubTab('study_path')}
+                className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                  progressSubTab === 'study_path'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Lộ trình 15 bài
+              </button>
+            </div>
+
             <Suspense fallback={null}>
-              <SpeakingProgressChart />
-              <WeaknessRadarSvg language={settings.preferredLanguage} />
-              <StudyPathPanel language={settings.preferredLanguage} />
+              {progressSubTab === 'charts' ? (
+                <>
+                  <SpeakingProgressChart />
+                  <WeaknessRadarSvg
+                    language={settings.preferredLanguage}
+                    onOpenKeyVault={handleOpenKeyVault}
+                  />
+                </>
+              ) : (
+                <StudyPathPanel
+                  language={settings.preferredLanguage}
+                  onOpenKeyVault={handleOpenKeyVault}
+                />
+              )}
             </Suspense>
           </div>
         )}

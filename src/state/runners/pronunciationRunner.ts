@@ -237,6 +237,7 @@ export function onPronunciationAiDrainComplete(deps: SessionRuntimeDeps, rt: Ses
 
   if (rt.awaitingPronunciationModel) {
     rt.awaitingPronunciationModel = false;
+    rt.adapters.audio.setPlaybackRate(state.slowModeRate);
     deps.set((prev) => ({
       pronunciationState: prev.pronunciationState
         ? { ...prev.pronunciationState, phase: 'user_speak' }
@@ -248,36 +249,53 @@ export function onPronunciationAiDrainComplete(deps: SessionRuntimeDeps, rt: Ses
   }
 
   if (state.pronunciationState.phase === 'ai_feedback') {
-    const lastAiTurn = [...state.turns].reverse().find((turn) => turn.speaker === 'ai');
-    const idx = state.pronunciationState.currentIndex;
-    if (lastAiTurn?.text.trim()) {
-      const aiFeedback = lastAiTurn.text.trim();
-      deps.set((prev) => {
-        if (!prev.pronunciationState) {
-          return {};
-        }
-        return {
-          pronunciationState: {
-            ...prev.pronunciationState,
-            sentences: prev.pronunciationState.sentences.map((item) =>
-              item.index === idx
-                ? {
-                    ...item,
-                    feedbackVi:
-                      item.decisionScore !== undefined
-                        ? formatDecisionPronunciationFeedback(
-                            item.decisionScore,
-                            Boolean(item.decisionPassed),
-                            aiFeedback,
-                          )
-                        : aiFeedback,
-                  }
-                : item,
-            ),
-          },
-        };
-      });
+    rt.adapters.audio.setPlaybackRate(state.slowModeRate);
+    let lastUserIdx = -1;
+    let lastAiTurn: (typeof state.turns)[number] | undefined;
+    for (let i = state.turns.length - 1; i >= 0; i -= 1) {
+      if (state.turns[i]!.speaker === 'user') {
+        lastUserIdx = i;
+        break;
+      }
     }
+    for (let i = state.turns.length - 1; i > lastUserIdx; i -= 1) {
+      if (state.turns[i]!.speaker === 'ai') {
+        lastAiTurn = state.turns[i];
+        break;
+      }
+    }
+    const idx = state.pronunciationState.currentIndex;
+    const aiFeedback = lastAiTurn?.text.trim();
+    deps.set((prev) => {
+      if (!prev.pronunciationState) {
+        return {};
+      }
+      return {
+        pronunciationState: {
+          ...prev.pronunciationState,
+          phase: 'user_speak',
+          ...(aiFeedback
+            ? {
+                sentences: prev.pronunciationState.sentences.map((item) =>
+                  item.index === idx
+                    ? {
+                        ...item,
+                        feedbackVi:
+                          item.decisionScore !== undefined
+                            ? formatDecisionPronunciationFeedback(
+                                item.decisionScore,
+                                Boolean(item.decisionPassed),
+                                aiFeedback,
+                              )
+                            : aiFeedback,
+                      }
+                    : item,
+                ),
+              }
+            : {}),
+        },
+      };
+    });
     transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');
     syncMicGate(deps.get, rt);
     return;
@@ -521,8 +539,6 @@ export function selectPronunciationSentenceOps(
     return;
   }
   resetPronunciationTransport(rt);
-  const attempts = state.pronunciationState.attemptsByIndex[sentenceIndex] ?? 0;
-  const nextPhase = attempts > 0 ? 'ai_feedback' : 'user_speak';
   deps.set((prev) => ({
     selectedSentenceIndex: sentenceIndex,
     isPttPressed: false,
@@ -530,7 +546,7 @@ export function selectPronunciationSentenceOps(
       ? {
           ...prev.pronunciationState,
           currentIndex: sentenceIndex,
-          phase: nextPhase,
+          phase: 'user_speak',
         }
       : null,
   }));

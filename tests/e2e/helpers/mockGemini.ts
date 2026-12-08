@@ -325,7 +325,11 @@ export async function seedActiveKeyViaUi(
   await dialog.getByLabel('Tên gợi nhớ').fill(label);
   await dialog.getByLabel('Gemini API Key').fill(rawKey);
   if (customModel) {
-    await dialog.getByLabel('Custom Model ID (tùy chọn)').fill(customModel);
+    const customInput = dialog.getByLabel('Custom Model ID (tùy chọn)');
+    if (!(await customInput.isVisible())) {
+      await dialog.locator('summary', { hasText: /Custom Model ID|Tùy chọn nâng cao/i }).click();
+    }
+    await customInput.fill(customModel);
   }
   await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
   await expect(dialog.getByText('Đang dùng')).toBeVisible();

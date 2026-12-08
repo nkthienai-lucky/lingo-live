@@ -175,7 +175,7 @@ export function resetTransportCleanly(
   deps: SessionRuntimeDeps,
   rt: SessionRuntime,
   options: {
-    reason: 'direction_swap' | 'tpm_rollover';
+    reason: 'direction_swap' | 'tpm_rollover' | 'mic_mode_switch';
     nextDirection?: InterpretDirection;
   },
 ): void {
@@ -192,6 +192,8 @@ export function resetTransportCleanly(
   rt.drainTimer = clearTimer(rt.drainTimer);
   rt.reconnectTimer = clearTimer(rt.reconnectTimer);
   finalizeActiveUserTurn(deps, rt);
+  rt.activeAiCacheTurnSeq = null;
+  rt.lastCompletedAiCacheTurnSeq = null;
   commitAiDraftTurn(deps, rt);
   rt.adapters.audio.setMicGate(false);
   rt.adapters.audio.flushPlayback();
@@ -330,6 +332,8 @@ function finalizeInFlightTurnsForInterruptOrClose(
   rt.replayingAi = false;
   rt.adapters.audio.flushPlayback();
   rt.aiCache.discardCurrentTurn();
+  rt.activeAiCacheTurnSeq = null;
+  rt.lastCompletedAiCacheTurnSeq = null;
   rt.aiTurnActive = false;
   rt.aiAudioLock = false;
   rt.pendingTurnComplete = false;
@@ -589,8 +593,15 @@ export function handleCaptureChunk(
   if (frameActive) {
     rt.lastVoiceFrameAtMs = rt.nowFn();
     if (state.activeMode === 'reflex' && isGateOpen && !isAiPlaying) {
-      loadedReflexRunner?.onReflexUserSpeechStart(deps, rt);
+      rt.reflexActiveFrameStreak += 1;
+      if (rt.reflexActiveFrameStreak >= 2) {
+        loadedReflexRunner?.onReflexUserSpeechStart(deps, rt);
+      }
+    } else {
+      rt.reflexActiveFrameStreak = 0;
     }
+  } else {
+    rt.reflexActiveFrameStreak = 0;
   }
 
   deps.set(() => ({
@@ -867,6 +878,7 @@ export function handleLiveWsEvent(
           rt.pendingInterpretUserEndMs = null;
         }
         rt.turnSeq += 1;
+        rt.activeAiCacheTurnSeq = rt.turnSeq;
         rt.aiCache.beginTurn(`ai-turn-${rt.turnSeq}`);
         if (curState.examState?.phase !== 'reading' && curState.activeMode !== 'shadowing') {
           transitionReadySubState(deps.set, deps.get, rt.nowFn, 'AiSpeaking');
@@ -1013,6 +1025,8 @@ export function handleLiveWsEvent(
       rt.drainTimer = clearTimer(rt.drainTimer);
       rt.adapters.audio.flushPlayback();
       rt.aiCache.discardCurrentTurn();
+      rt.activeAiCacheTurnSeq = null;
+      rt.lastCompletedAiCacheTurnSeq = null;
       commitAiDraftTurn(deps, rt);
 
       const state = deps.get();
@@ -1054,6 +1068,9 @@ export function handleLiveWsEvent(
             state.micMode === 'push_to_talk' && state.isPttPressed ? 'UserSpeaking' : 'Listening';
           transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSub);
           syncMicGate(deps.get, rt);
+          if (state.activeMode === 'reflex' && nextSub === 'Listening') {
+            loadedReflexRunner?.onReflexListeningReady(deps, rt);
+          }
         }
       }
       break;
@@ -1067,14 +1084,49 @@ export function handleLiveWsEvent(
         rt.aiAudioLock = false;
         rt.pendingTurnComplete = false;
         rt.aiCache.discardCurrentTurn();
+        rt.activeAiCacheTurnSeq = null;
+        rt.lastCompletedAiCacheTurnSeq = null;
         deps.set(() => ({ aiDraftText: '' }));
         break;
       }
 
       const completedCacheTurnId = rt.aiCache.getCurrentTurnId();
       rt.aiCache.completeTurn();
+      const hasCompletedAudio = Boolean(
+        completedCacheTurnId && rt.aiCache.getTurnChunks(completedCacheTurnId)?.length,
+      );
+      rt.lastCompletedAiCacheTurnSeq = hasCompletedAudio ? rt.activeAiCacheTurnSeq : null;
+      rt.activeAiCacheTurnSeq = null;
       const canReplay = Boolean(rt.aiCache.getLastCompletedTurnChunks()?.length);
       commitAiDraftTurn(deps, rt);
+
+      const latestAfterCommit = deps.get();
+      const userTurnsCount = latestAfterCommit.turns.filter((t) => t.speaker === 'user').length;
+      if (
+        latestAfterCommit.activeTwistApplied &&
+        !latestAfterCommit.twistRevealedOnStage &&
+        userTurnsCount >= 2 &&
+        (latestAfterCommit.activeMode === 'roleplay' || latestAfterCommit.activeMode === 'coach') &&
+        rt.strategy.allowClientContent
+      ) {
+        const sentTwist = rt.wsClient.sendClientContent(
+          [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `[MID-SESSION TWIST NOW]: Introduce this complication naturally now: ${latestAfterCommit.activeTwistApplied}`,
+                },
+              ],
+            },
+          ],
+          false,
+          true,
+        );
+        if (sentTwist) {
+          deps.set(() => ({ twistRevealedOnStage: true }));
+        }
+      }
 
       if (curState.activeMode === 'shadowing') {
         rt.awaitingShadowingModelPrompt = false;

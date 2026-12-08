@@ -186,6 +186,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       throw createAppError('LL-AUTH-101');
     }
 
+    const activeTargetPhrases = get().activeTargetPhrases ?? [];
     const req = buildEvaluatorRequest({
       language: baseSession.language,
       ...(evalProfile && !BUILTIN_LANGUAGE_CODES.has(baseSession.language.toLowerCase())
@@ -199,6 +200,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       turns: baseSession.turns,
       clips,
       injectedMistakes,
+      ...(activeTargetPhrases.length > 0 ? { targetPhrases: activeTargetPhrases } : {}),
       ...(pronunciationTargetSentences?.length ? { pronunciationTargetSentences } : {}),
       ...(retellKeyPoints?.length ? { retellKeyPoints } : {}),
       topicTitle: baseSession.topicTitle,
@@ -297,6 +299,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
   const normalizePhraseText = (text: string): string =>
     stripJaRubyAnnotations(text).trim().toLowerCase().replace(/\s+/g, ' ');
   const activeTargetPhrases = get().activeTargetPhrases ?? [];
+  const activePhraseIds = new Set(activeTargetPhrases.map((entry) => entry.id));
   const detectedUsedPhraseIds: string[] = [];
   if (activeTargetPhrases.length > 0) {
     const combinedUserSpeech = baseSession.turns
@@ -313,8 +316,15 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       }
     }
   }
+  const evaluatorMatchedIds = (evaluation.matchedPhraseIds ?? [])
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0 && (activePhraseIds.size === 0 || activePhraseIds.has(id)));
   const usedPhraseIds = Array.from(
-    new Set([...(baseSession.usedPhraseIds ?? []), ...detectedUsedPhraseIds]),
+    new Set([
+      ...(baseSession.usedPhraseIds ?? []),
+      ...evaluatorMatchedIds,
+      ...detectedUsedPhraseIds,
+    ]),
   );
 
   const finalSession: SessionRecord = {

@@ -4,6 +4,9 @@ export type LanguageCode = 'en' | 'zh' | 'ja' | 'ko' | string;
 /** Curriculum track identifiers across all training flows. */
 export type TrackId = 'beginner' | 'everyday' | 'workplace' | 'exam' | 'byo';
 
+/** Tab identifiers for `LibraryScreen` deep-linking. */
+export type LibraryTabId = 'mistakes' | 'phrasebook' | 'progress' | 'history' | 'settings';
+
 /** Supported live and structured practice training modes (`M1`–`M4`). */
 export type TrainingMode =
   | 'roleplay'
@@ -140,6 +143,8 @@ export interface TurnRecord {
   speaker: 'user' | 'ai';
   text: string;
   phonetics?: string;
+  translationVi?: string;
+  audioCacheTurnId?: number;
   durationSec: number;
   hasAudioClip: boolean;
   examQuestionNum?: number;
@@ -234,6 +239,7 @@ export interface EvaluationResult {
     userSaid: string;
     naturalTargetBand: string;
     plusOneBand: string;
+    meaningVi?: string;
     whyBetterVi: string;
   }>;
   extractedMistakes: Array<{
@@ -244,6 +250,7 @@ export interface EvaluationResult {
     explanationVi: string;
   }>;
   resolvedMistakeIds: string[];
+  matchedPhraseIds?: string[];
   diaryNaturalRewrite?: string;
   diaryPlusOneRewrite?: string;
   pronunciationSentenceResults?: PronunciationSentenceResult[];

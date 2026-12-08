@@ -500,7 +500,7 @@ describe('M4 appStore & sessionHelpers integration (SPEC-P4-M4)', () => {
       scenarioId: 'en-a1-002',
       situationId: 'en-a1-002',
       topicTitle: 'Short',
-      activeSpeakingSec: 25,
+      activeSpeakingSec: 10,
       totalWordCount: 10,
       speedMetric: 60,
       speedUnit: 'wpm',

@@ -458,6 +458,8 @@ export const TurnRecordSchema = z.object({
   speaker: z.enum(['user', 'ai']),
   text: z.string(),
   phonetics: z.string().optional(),
+  translationVi: z.string().optional(),
+  audioCacheTurnId: z.number().int().nonnegative().optional(),
   durationSec: z.number().nonnegative(),
   hasAudioClip: z.boolean(),
   examQuestionNum: z.number().int().positive().optional(),
@@ -561,6 +563,10 @@ export const EvaluationResultSchema = z.object({
       userSaid: z.string(),
       naturalTargetBand: z.string(),
       plusOneBand: z.string(),
+      meaningVi: z
+        .string()
+        .nullish()
+        .transform((v) => v ?? undefined),
       whyBetterVi: z.string(),
     }),
   ),
@@ -574,6 +580,10 @@ export const EvaluationResultSchema = z.object({
     }),
   ),
   resolvedMistakeIds: z.array(z.string()),
+  matchedPhraseIds: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? undefined),
   diaryNaturalRewrite: z
     .string()
     .nullish()

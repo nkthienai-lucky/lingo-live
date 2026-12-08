@@ -118,7 +118,7 @@ function DebriefTurnPlaybackItem({
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleSpeedChange(rate)}
-                    className={`rounded-md px-2 py-0.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                    className={`min-h-9 min-w-9 rounded-md px-2 py-0.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                       active
                         ? 'bg-[var(--accent-solid-bg)] text-white'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -135,6 +135,25 @@ function DebriefTurnPlaybackItem({
           </span>
         </div>
       </div>
+
+      {(turn.examQuestionNum != null || turn.targetPromptText) && (
+        <div className="rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)]">
+          {turn.examQuestionNum != null && (
+            <span className="me-1.5 font-semibold text-[var(--state-ai-speaking)]">
+              Câu #{turn.examQuestionNum}
+            </span>
+          )}
+          {turn.targetPromptText && (
+            <span lang={language}>
+              {isRubyAst ? (
+                <RubyText text={turn.targetPromptText} lang={language} />
+              ) : (
+                turn.targetPromptText
+              )}
+            </span>
+          )}
+        </div>
+      )}
 
       <p lang={language} className="text-sm text-[var(--text-primary)]">
         {turn.text ? isRubyAst ? <RubyText text={turn.text} lang={language} /> : turn.text : '—'}

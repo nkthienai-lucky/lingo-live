@@ -1,5 +1,5 @@
 import { Play, Radar } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { computeWeaknessRadar, type WeaknessAxisId } from '../../../core/scoring/WeaknessRadarCalc';
 import type { TrainingMode } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -8,6 +8,7 @@ import { useSessionStore } from '../../../state/sessionStore';
 
 export interface WeaknessRadarSvgProps {
   language?: string;
+  onOpenKeyVault?: () => void;
 }
 
 const CENTER_X = 180;
@@ -53,13 +54,19 @@ function mapWeakestAxisToMode(axis: WeaknessAxisId): TrainingMode {
 /**
  * Lightweight inline 4-axis Weakness Radar SVG + accessible numeric table (`FR-16`, `TC-49`).
  */
-export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
+export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgProps) {
   const sessions = useAppStore((s) => s.sessions);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
+  const [guardError, setGuardError] = useState<string | null>(null);
   const activeLang = language ?? preferredLanguage;
+  const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
 
   const summary = useMemo(() => computeWeaknessRadar(sessions, activeLang), [sessions, activeLang]);
+  const isProvisional = summary.isProvisional;
+  const showRadar = summary.eligible || isProvisional;
 
   const axisScoreMap = useMemo(() => {
     const map: Record<WeaknessAxisId, number> = {
@@ -105,14 +112,30 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
           </h2>
         </div>
 
-        {summary.eligible && (
-          <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-            {t('components.weaknessRadar.sessionCountBadge', { count: summary.sessionCount })}
-          </span>
+        {showRadar && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isProvisional && (
+              <span
+                data-testid="weakness-radar-provisional-badge"
+                className="rounded-lg border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)]"
+              >
+                Sơ bộ — cần thêm 1–2 buổi để ổn định
+              </span>
+            )}
+            <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+              {t('components.weaknessRadar.sessionCountBadge', { count: summary.sessionCount })}
+            </span>
+          </div>
         )}
       </div>
 
-      {!summary.eligible ? (
+      {guardError && (
+        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          {guardError}
+        </p>
+      )}
+
+      {!showRadar ? (
         <div
           data-testid="weakness-radar-empty"
           className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center"
@@ -252,7 +275,7 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
                       {getAxisLabel(item.axis)}
                     </td>
                     <td className="py-2.5 text-right tabular-nums font-semibold text-[var(--accent-text)]">
-                      {item.scorePercent}%
+                      {item.sampleCount > 0 ? `${item.scorePercent}%` : '—'}
                     </td>
                   </tr>
                 ))}
@@ -290,6 +313,14 @@ export function WeaknessRadarSvg({ language }: WeaknessRadarSvgProps) {
                   type="button"
                   data-testid="weakness-practice-weakest-btn"
                   onClick={() => {
+                    if (!hasActiveKey) {
+                      setGuardError(
+                        'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện kỹ năng yếu nhất.',
+                      );
+                      onOpenKeyVault?.();
+                      return;
+                    }
+                    setGuardError(null);
                     const targetMode = mapWeakestAxisToMode(summary.weakestAxis!);
                     const currentState = useSessionStore.getState().sessionState;
                     if (currentState === 'Debrief' || currentState === 'ErrorFallback') {

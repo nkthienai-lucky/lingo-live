@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { GlobalHotkeyAdapter } from '../../core/storage/ports';
-import { useSessionStore } from '../../state/sessionStore';
+import { bargeInAndSpeak, useSessionStore } from '../../state/sessionStore';
 import { DEFAULT_TAURI_PTT_SHORTCUT } from '../../adapters/tauri/TauriHotkeyAdapter';
 
 export interface UseStageShortcutsOptions {
@@ -35,7 +35,8 @@ function isInteractiveNonMicElement(el: Element | null): boolean {
   if (!interactive) {
     return false;
   }
-  return interactive.getAttribute('data-testid') !== 'mic-ptt-button';
+  const testId = interactive.getAttribute('data-testid');
+  return testId !== 'mic-ptt-button' && testId !== 'shadowing-ptt-button';
 }
 
 function isExamAutoMicMode(): boolean {
@@ -168,6 +169,8 @@ export function useStageShortcuts({
           } else {
             state.setPttPressed(true);
           }
+        } else if (state.micMode === 'hands_free' && state.readySubState === 'AiSpeaking') {
+          bargeInAndSpeak();
         } else {
           state.toggleHandsFreePause();
         }
@@ -216,8 +219,7 @@ export function useStageShortcuts({
           state.activeMode !== 'exam_sim' &&
           state.activeMode !== 'interpret' &&
           state.activeMode !== 'diary' &&
-          state.activeMode !== 'drill_432' &&
-          state.activeMode !== 'reflex'
+          state.activeMode !== 'drill_432'
         ) {
           event.preventDefault();
           state.requestSlowRepeat();
@@ -243,7 +245,11 @@ export function useStageShortcuts({
       const { hasBlockingDialog: blockingDialogOpen } = latestRef.current;
       const editableFocused = isEditableElement(document.activeElement);
 
+      const activeElTestId = document.activeElement?.getAttribute?.('data-testid');
       if (state.isPttPressed) {
+        if (activeElTestId === 'exam-flexible-start-btn') {
+          return;
+        }
         if (!blockingDialogOpen && !editableFocused) {
           event.preventDefault();
         }
@@ -307,6 +313,8 @@ export function useStageShortcuts({
           } else {
             state.setPttPressed(!state.isPttPressed);
           }
+        } else if (state.micMode === 'hands_free' && state.readySubState === 'AiSpeaking') {
+          bargeInAndSpeak();
         } else {
           state.toggleHandsFreePause();
         }

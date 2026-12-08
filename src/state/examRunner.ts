@@ -1,5 +1,6 @@
 import { createAppError, LingoAppError } from '../core/errors/AppError';
 import type { LiveClientContentTurn } from '../core/gemini/LiveWsClient';
+import { isSafePackAssetPath } from '../core/storage/schemas';
 import type { ExamPack, ExamQuestionItem } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
@@ -22,6 +23,55 @@ import {
 import type { ExamRuntimeState, SessionRuntime, SessionRuntimeDeps } from './sessionTypes';
 
 const EXAM_READING_WATCHDOG_MS = 15_000;
+const MAX_PREFETCHED_STATIC_AUDIO = 24;
+const prefetchedStaticAudioCache = new Map<string, ArrayBuffer>();
+const prefetchedStaticAudioInFlight = new Set<string>();
+
+function prefetchUpcomingExamAudio(
+  questions: ReadonlyArray<ExamQuestionItem>,
+  startIndex: number,
+): void {
+  if (typeof globalThis.fetch !== 'function') {
+    return;
+  }
+  const endIndex = Math.min(questions.length, Math.max(0, startIndex) + 2);
+  for (let i = Math.max(0, startIndex); i < endIndex; i += 1) {
+    const q = questions[i];
+    if (q.promptSource !== 'static_audio' || !q.audioAssetPath) {
+      continue;
+    }
+    const assetPath = q.audioAssetPath.trim();
+    if (
+      !isSafePackAssetPath(assetPath) ||
+      prefetchedStaticAudioCache.has(assetPath) ||
+      prefetchedStaticAudioInFlight.has(assetPath)
+    ) {
+      continue;
+    }
+    prefetchedStaticAudioInFlight.add(assetPath);
+    void Promise.resolve()
+      .then(() => globalThis.fetch(assetPath))
+      .then(async (res) => {
+        if (!res || !res.ok || typeof res.arrayBuffer !== 'function') {
+          return;
+        }
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength > 0) {
+          if (prefetchedStaticAudioCache.size >= MAX_PREFETCHED_STATIC_AUDIO) {
+            const oldest = prefetchedStaticAudioCache.keys().next().value;
+            if (oldest !== undefined) {
+              prefetchedStaticAudioCache.delete(oldest);
+            }
+          }
+          prefetchedStaticAudioCache.set(assetPath, buf);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        prefetchedStaticAudioInFlight.delete(assetPath);
+      });
+  }
+}
 
 /** Ends the active Gemini Live exam activity stream only if one is currently open. */
 export function closeExamActivity(rt: SessionRuntime): void {
@@ -403,11 +453,16 @@ export async function beginExamReadingPhase(
     return;
   }
 
+  prefetchUpcomingExamAudio(examState.questions, questionIndex + 1);
+
   rt.examQuestionToken += 1;
   const questionToken = rt.examQuestionToken;
 
   clearExamTimer(rt);
   clearReadingWatchdog(rt);
+  if (questionIndex === 0) {
+    prefetchedStaticAudioCache.clear();
+  }
   rt.drainTimer = clearTimer(rt.drainTimer);
   rt.examActivityOpen = false;
   rt.adapters.audio.setMicGate(false);
@@ -456,8 +511,20 @@ export async function beginExamReadingPhase(
     rt.lastAudioErrorCode = null;
     armReadingWatchdog(deps, rt, questionToken);
 
-    void rt.adapters.audio
-      .playStaticAudioUrl(question.audioAssetPath, { rate: 1.0 })
+    const cachedBuf = prefetchedStaticAudioCache.get(question.audioAssetPath.trim());
+    const playPromise =
+      cachedBuf && typeof rt.adapters.audio.playWavBytes === 'function'
+        ? Promise.resolve()
+            .then(() => {
+              prefetchedStaticAudioCache.delete(question.audioAssetPath!.trim());
+              return rt.adapters.audio.playWavBytes(new Uint8Array(cachedBuf), { rate: 1.0 });
+            })
+            .catch(() =>
+              rt.adapters.audio.playStaticAudioUrl(question.audioAssetPath!, { rate: 1.0 }),
+            )
+        : rt.adapters.audio.playStaticAudioUrl(question.audioAssetPath, { rate: 1.0 });
+
+    void playPromise
       .then(() => {
         if (
           rt.seq !== deps.getActiveSeq() ||
@@ -552,6 +619,7 @@ export async function startExamQuestion(
   }
 
   if (question.infoReadingSeconds && question.infoReadingSeconds > 0) {
+    prefetchUpcomingExamAudio(examState.questions, questionIndex);
     rt.examQuestionToken += 1;
     clearExamTimer(rt);
     clearReadingWatchdog(rt);

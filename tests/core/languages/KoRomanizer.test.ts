@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { romanizeKorean } from '../../../src/core/languages/KoRomanizer';
+import { romanizeKorean, romanizeKoreanWithRules } from '../../../src/core/languages/KoRomanizer';
 
 describe('KoRomanizer (TC-25, FR-08)', () => {
   const GOLDEN_FIXTURE: ReadonlyArray<{ ko: string; rr: string; rule: string }> = [
@@ -54,5 +54,18 @@ describe('KoRomanizer (TC-25, FR-08)', () => {
     expect(romanizeKorean('   ')).toBe('   ');
     expect(romanizeKorean('Hello, 123!')).toBe('Hello, 123!');
     expect(romanizeKorean('서울 -> 부산 (KTX)')).toBe('seo-ul -> bu-san (KTX)');
+  });
+
+  it('exposes triggered Korean phonological rules cleanly via romanizeKoreanWithRules', () => {
+    const nasal = romanizeKoreanWithRules('감사합니다');
+    expect(nasal.romanized).toBe('gam-sa-ham-ni-da');
+    expect(nasal.rules.map((r) => r.rule)).toContain('비음화');
+
+    const liaisonAndPalatal = romanizeKoreanWithRules('같이 가요');
+    expect(liaisonAndPalatal.romanized).toBe('ga-chi ga-yo');
+    expect(liaisonAndPalatal.rules.some((r) => r.rule === '구개음화')).toBe(true);
+
+    const liquid = romanizeKoreanWithRules('연락 주세요');
+    expect(liquid.rules.some((r) => r.rule === '유음화')).toBe(true);
   });
 });

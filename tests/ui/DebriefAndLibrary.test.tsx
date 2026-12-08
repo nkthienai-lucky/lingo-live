@@ -1318,6 +1318,10 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
           screen.getByRole('img', { name: /Biểu đồ Radar 4 kỹ năng cho EN/i }),
         ).toBeInTheDocument();
         expect(screen.getByRole('table', { name: /Bảng điểm Radar kỹ năng/i })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Lộ trình 15 bài/i }));
+      await waitFor(() => {
         expect(screen.getByTestId('study-path-panel')).toBeInTheDocument();
         expect(screen.getByTestId('study-lesson-en-sp-15')).toBeInTheDocument();
       });
@@ -1336,7 +1340,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
             scenarioId: 'en-everyday-coffee-order',
           }),
         );
-        expect(setScreenSpy).toHaveBeenCalledWith('home');
+        expect(setScreenSpy).toHaveBeenCalledWith('warmup');
       });
     });
 

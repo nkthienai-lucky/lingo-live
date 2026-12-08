@@ -503,6 +503,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
     if (wavBytes.byteLength === 0) {
       return;
     }
+    this.flushPlayback();
     const genAtStart = this.playbackGeneration;
     const ctx = this.resolveReadyAudioContext();
     if (ctx.state === 'suspended') {
@@ -546,6 +547,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
     if (chunks.length === 0) {
       return;
     }
+    this.flushPlayback();
     const genAtStart = this.playbackGeneration;
     const ctx = this.resolveReadyAudioContext();
     if (ctx.state === 'suspended') {
@@ -555,22 +557,40 @@ export class WebAudioEngine implements AudioEngineAdapter {
       }
     }
 
-    const buffers: AudioBuffer[] = [];
+    const decodedChunks: Int16Array[] = [];
+    let totalSamples = 0;
     for (const chunk of chunks) {
       if (!chunk) {
         continue;
       }
       const pcm = base64ToPcm16(chunk);
       if (pcm.length > 0) {
-        buffers.push(this.createPcmBuffer(ctx, pcm, PLAYBACK_SAMPLE_RATE));
+        decodedChunks.push(pcm);
+        totalSamples += pcm.length;
       }
     }
 
-    if (buffers.length === 0) {
+    if (totalSamples === 0) {
       return;
     }
 
-    await this.awaitBufferPlayback(ctx, buffers, opts?.rate ?? this.playbackRate, genAtStart);
+    const effectiveRate = opts?.rate ?? this.playbackRate;
+    if (effectiveRate === 0.85) {
+      const merged = new Int16Array(totalSamples);
+      let offset = 0;
+      for (const pcm of decodedChunks) {
+        merged.set(pcm, offset);
+        offset += pcm.length;
+      }
+      const mergedBuffer = this.createPcmBuffer(ctx, merged, PLAYBACK_SAMPLE_RATE);
+      await this.awaitMergedSlowPlayback(ctx, mergedBuffer, decodedChunks, genAtStart);
+      return;
+    }
+
+    const buffers = decodedChunks.map((pcm) =>
+      this.createPcmBuffer(ctx, pcm, PLAYBACK_SAMPLE_RATE),
+    );
+    await this.awaitBufferPlayback(ctx, buffers, effectiveRate, genAtStart);
   }
 
   private async resumeContextIfSuspended(ctx: AudioContext): Promise<void> {
@@ -657,6 +677,12 @@ export class WebAudioEngine implements AudioEngineAdapter {
   private cleanupHtmlAudioEntry(entry: HtmlAudioEntry): void {
     entry.audio.onended = null;
     entry.audio.onerror = null;
+    try {
+      entry.audio.pause();
+      entry.audio.src = '';
+    } catch {
+      // Ignore HTMLAudio cleanup errors
+    }
     this.activeAudioEntries.delete(entry);
     if (this.currentHtmlAudioEntry === entry) {
       this.currentHtmlAudioEntry = null;
@@ -879,6 +905,53 @@ export class WebAudioEngine implements AudioEngineAdapter {
     }
   }
 
+  private awaitMergedSlowPlayback(
+    ctx: AudioContext,
+    mergedBuffer: AudioBuffer,
+    fallbackChunks: Int16Array[],
+    genAtStart: number,
+  ): Promise<void> {
+    if (genAtStart !== this.playbackGeneration) {
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const settle = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        this.playbackAbortResolvers.delete(settle);
+        resolve();
+      };
+
+      this.playbackAbortResolvers.add(settle);
+
+      if (this.trySchedulePitchPreservingAudio(ctx, mergedBuffer, 0.85, settle)) {
+        return;
+      }
+
+      const fallbackBuffers = fallbackChunks.map((pcm) =>
+        this.createPcmBuffer(ctx, pcm, PLAYBACK_SAMPLE_RATE),
+      );
+      for (let i = 0; i < fallbackBuffers.length; i += 1) {
+        const isLast = i === fallbackBuffers.length - 1;
+        const started = this.scheduleWebAudioBufferSource(
+          ctx,
+          fallbackBuffers[i],
+          0.85,
+          isLast ? settle : undefined,
+        );
+        if (!started) {
+          this.flushPlayback();
+          settle();
+          return;
+        }
+      }
+    });
+  }
+
   private awaitBufferPlayback(
     ctx: AudioContext,
     buffers: AudioBuffer[],
@@ -911,6 +984,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
           isLast ? settle : undefined,
         );
         if (!started) {
+          this.flushPlayback();
           settle();
           return;
         }

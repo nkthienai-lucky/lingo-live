@@ -1,8 +1,13 @@
-import { CheckCircle2, Gauge, Play, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Gauge, Play, Repeat, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { romanizeKoreanWithRules } from '../../../core/languages/KoRomanizer';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
-import { isRubyAstLanguage } from '../../utils/languageHelpers';
+import {
+  getLanguagePhoneticsMode,
+  getPhoneticsLangAttr,
+  isRubyAstLanguage,
+} from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
 
 function phaseLabel(phase: 'model_audio' | 'user_speak' | 'ai_feedback' | 'done'): string {
@@ -43,7 +48,12 @@ export function PronunciationDrillPanel() {
   const [lazyUserBlob, setLazyUserBlob] = useState<Blob | null>(null);
   const [userAudioUrl, setUserAudioUrl] = useState<string | null>(null);
   const [isPlayingSelf, setIsPlayingSelf] = useState(false);
+  const [isAbComparing, setIsAbComparing] = useState(false);
+  const [resolvedPhoneticsByKey, setResolvedPhoneticsByKey] = useState<Record<string, string>>({});
   const userAudioRef = useRef<HTMLAudioElement | null>(null);
+  const abTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abCompareTriggeredRef = useRef(false);
+  const prevPhaseRef = useRef<string | null>(null);
 
   const currentSentence =
     pronunciationState && pronunciationState.sentences.length > 0
@@ -86,6 +96,7 @@ export function PronunciationDrillPanel() {
   }, [adapters, sessionId, storeUserBlob, lastUserTurnId]);
 
   const effectiveUserBlob = storeUserBlob ?? lazyUserBlob;
+  const hasUserAudio = Boolean(effectiveUserBlob);
 
   useEffect(() => {
     if (!effectiveUserBlob || typeof URL.createObjectURL !== 'function') {
@@ -107,6 +118,147 @@ export function PronunciationDrillPanel() {
     };
   }, [effectiveUserBlob]);
 
+  const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
+  const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
+  const needsLazyPhonetics = phoneticsMode === 'hangul_rr' || phoneticsMode === 'pinyin_lazy';
+  const currentSentenceKey = currentSentence
+    ? `${activeLanguage}:${currentSentence.index}:${currentSentence.promptText}`
+    : null;
+
+  useEffect(() => {
+    setResolvedPhoneticsByKey({});
+  }, [activeLanguage, pronunciationState?.sentences]);
+
+  useEffect(() => {
+    if (!currentSentence || !currentSentenceKey || !needsLazyPhonetics) {
+      return;
+    }
+    if (resolvedPhoneticsByKey[currentSentenceKey]) {
+      return;
+    }
+    let cancelled = false;
+    void languageRegistry
+      .getPhonetics(activeLanguage, currentSentence.promptText)
+      .then((phonetics) => {
+        if (!cancelled && phonetics) {
+          setResolvedPhoneticsByKey((prev) =>
+            prev[currentSentenceKey] === phonetics
+              ? prev
+              : { ...prev, [currentSentenceKey]: phonetics },
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeLanguage,
+    currentSentence,
+    currentSentenceKey,
+    languageRegistry,
+    needsLazyPhonetics,
+    resolvedPhoneticsByKey,
+  ]);
+
+  const playUserRecordingSequentially = useCallback(async () => {
+    if (abTimerRef.current) {
+      clearTimeout(abTimerRef.current);
+      abTimerRef.current = null;
+    }
+    if (userAudioUrl && typeof Audio === 'function') {
+      try {
+        const audio = new Audio(userAudioUrl);
+        userAudioRef.current = audio;
+        setIsPlayingSelf(true);
+        audio.onended = () => {
+          setIsPlayingSelf(false);
+          setIsAbComparing(false);
+        };
+        audio.onerror = () => {
+          setIsPlayingSelf(false);
+          setIsAbComparing(false);
+        };
+        await audio.play();
+        return;
+      } catch {
+        setIsPlayingSelf(false);
+      }
+    }
+    if (effectiveUserBlob && adapters?.audio?.playWavBytes) {
+      try {
+        const bytes = new Uint8Array(await effectiveUserBlob.arrayBuffer());
+        await adapters.audio.playWavBytes(bytes, { rate: 1.0 });
+      } catch {
+        // Ignore playback failures cleanly
+      }
+    }
+    setIsAbComparing(false);
+  }, [adapters, effectiveUserBlob, userAudioUrl]);
+
+  useEffect(() => {
+    if (!isAbComparing) {
+      abCompareTriggeredRef.current = false;
+      if (abTimerRef.current) {
+        clearTimeout(abTimerRef.current);
+        abTimerRef.current = null;
+      }
+      return;
+    }
+
+    const triggerUserPart = () => {
+      if (abCompareTriggeredRef.current) {
+        return;
+      }
+      abCompareTriggeredRef.current = true;
+      void playUserRecordingSequentially();
+    };
+
+    const unsub = adapters?.audio?.onPlaybackDrained?.(() => {
+      triggerUserPart();
+    });
+
+    const currentPhase = pronunciationState?.phase ?? null;
+    if (prevPhaseRef.current === 'model_audio' && currentPhase === 'user_speak') {
+      triggerUserPart();
+    }
+    prevPhaseRef.current = currentPhase;
+
+    if (!abTimerRef.current) {
+      abTimerRef.current = setTimeout(() => {
+        if (!adapters?.audio?.isPlaying?.() && pronunciationState?.phase !== 'model_audio') {
+          triggerUserPart();
+        }
+      }, 350);
+    }
+
+    return () => {
+      unsub?.();
+    };
+  }, [adapters, isAbComparing, playUserRecordingSequentially, pronunciationState?.phase]);
+
+  useEffect(() => {
+    prevPhaseRef.current = pronunciationState?.phase ?? null;
+  }, [pronunciationState?.phase]);
+
+  useEffect(() => {
+    setIsAbComparing(false);
+    abCompareTriggeredRef.current = false;
+    if (abTimerRef.current) {
+      clearTimeout(abTimerRef.current);
+      abTimerRef.current = null;
+    }
+  }, [pronunciationState?.currentIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (abTimerRef.current) {
+        clearTimeout(abTimerRef.current);
+        abTimerRef.current = null;
+      }
+    };
+  }, []);
+
   if (!pronunciationState || pronunciationState.sentences.length === 0 || !currentSentence) {
     return null;
   }
@@ -117,6 +269,32 @@ export function PronunciationDrillPanel() {
   const isPassed = Boolean(pronunciationState.completedByIndex[current.index] ?? current.passed);
   const isReady = sessionState === 'Ready';
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
+  const koPhonology = activeLanguage === 'ko' ? romanizeKoreanWithRules(current.promptText) : null;
+  const resolvedPhonetics =
+    (currentSentenceKey ? resolvedPhoneticsByKey[currentSentenceKey] : undefined) ??
+    (koPhonology && koPhonology.romanized !== current.promptText
+      ? koPhonology.romanized
+      : undefined);
+  const koRules = koPhonology?.rules ?? [];
+
+  const stopSelfPlayback = () => {
+    if (userAudioRef.current) {
+      userAudioRef.current.pause();
+      userAudioRef.current.currentTime = 0;
+    }
+    setIsPlayingSelf(false);
+  };
+
+  const handleAbCompare = () => {
+    if (!isReady || !hasUserAudio || isAbComparing) {
+      return;
+    }
+    stopSelfPlayback();
+    abCompareTriggeredRef.current = false;
+    prevPhaseRef.current = pronunciationState.phase;
+    setIsAbComparing(true);
+    playPronunciationModel(current.index, 1.0);
+  };
 
   const handlePlaySelfRecording = () => {
     if (!userAudioUrl || typeof Audio !== 'function') {
@@ -226,6 +404,29 @@ export function PronunciationDrillPanel() {
           )}
         </p>
 
+        {resolvedPhonetics && (
+          <p
+            lang={phoneticsLangAttr}
+            data-testid="pronunciation-phonetics"
+            className="mt-1 text-xs text-[var(--text-secondary)]"
+          >
+            {resolvedPhonetics}
+          </p>
+        )}
+
+        {koRules.length > 0 && (
+          <div data-testid="pronunciation-ko-rules" className="mt-1.5 flex flex-wrap gap-1">
+            {koRules.map((note) => (
+              <span
+                key={note.rule}
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-text)]"
+              >
+                {note.labelVi}
+              </span>
+            ))}
+          </div>
+        )}
+
         {current.feedbackVi && (
           <p
             data-testid="pronunciation-feedback"
@@ -241,7 +442,10 @@ export function PronunciationDrillPanel() {
           type="button"
           data-testid="pronunciation-play-1x-btn"
           disabled={!isReady}
-          onClick={() => playPronunciationModel(current.index, 1.0)}
+          onClick={() => {
+            stopSelfPlayback();
+            playPronunciationModel(current.index, 1.0);
+          }}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
         >
           <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -252,7 +456,10 @@ export function PronunciationDrillPanel() {
           type="button"
           data-testid="pronunciation-play-slow-btn"
           disabled={!isReady}
-          onClick={() => playPronunciationModel(current.index, 0.85)}
+          onClick={() => {
+            stopSelfPlayback();
+            playPronunciationModel(current.index, 0.85);
+          }}
           className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
         >
           <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
@@ -270,6 +477,19 @@ export function PronunciationDrillPanel() {
           >
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isPlayingSelf ? 'Dừng phát lại' : 'Nghe lại giọng mình'}</span>
+          </button>
+        )}
+
+        {hasUserAudio && (
+          <button
+            type="button"
+            data-testid="pronunciation-ab-compare-btn"
+            disabled={!isReady || isAbComparing}
+            onClick={handleAbCompare}
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+          >
+            <Repeat className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+            <span>{isAbComparing ? 'Đang phát A/B...' : 'A/B So sánh'}</span>
           </button>
         )}
 
@@ -298,16 +518,20 @@ export function PronunciationDrillPanel() {
         <button
           type="button"
           data-testid="pronunciation-self-pass-btn"
+          disabled={attempts < 1 && !isPassed}
+          title={attempts < 1 && !isPassed ? 'Đọc ít nhất 1 lần' : undefined}
           aria-pressed={isPassed}
           onClick={() => togglePronunciationSelfPassed(current.index)}
-          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
             isPassed
               ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
               : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isPassed ? 'Đã đánh dấu đạt' : 'Tự đánh dấu đạt'}</span>
+          <span>
+            {isPassed ? 'Đã đánh dấu đạt' : attempts < 1 ? 'Đọc ít nhất 1 lần' : 'Tự đánh dấu đạt'}
+          </span>
         </button>
       </div>
 

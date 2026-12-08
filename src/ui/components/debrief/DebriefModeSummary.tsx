@@ -1,6 +1,11 @@
+import { Bookmark, Check, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import type { PhrasebookEntry, SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
+import { useAppStore } from '../../../state/appStore';
 import { formatUiError } from '../../utils/formatUiError';
+import { isRubyAstLanguage, speakSampleWithBrowserTts } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
 
 export interface PronunciationRow {
@@ -37,6 +42,46 @@ export function DebriefModeSummary({
   onPinPair,
 }: DebriefModeSummaryProps) {
   const evaluation = session.evaluation;
+  const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const pinPhrase = useAppStore((s) => s.pinPhrase);
+  const [pinningDiaryKey, setPinningDiaryKey] = useState<string | null>(null);
+  const [pinnedDiaryLocal, setPinnedDiaryLocal] = useState<Record<string, boolean>>({});
+  const bcp47 = languageRegistry.getProfile(session.language)?.bcp47 ?? session.language;
+  const useRubyStrip = isRubyAst || isRubyAstLanguage(languageRegistry, session.language);
+
+  const isDiaryPhrasePinned = (key: string, text: string): boolean => {
+    if (pinnedDiaryLocal[key]) {
+      return true;
+    }
+    const norm = text.trim().toLowerCase();
+    return phrasebook.some(
+      (p) =>
+        p.deletedAt == null &&
+        p.language === session.language &&
+        p.phrase.trim().toLowerCase() === norm,
+    );
+  };
+
+  const handlePinDiaryRewrite = async (key: string, text: string, label: string) => {
+    const clean = text.trim();
+    if (!clean || pinningDiaryKey === key) {
+      return;
+    }
+    setPinningDiaryKey(key);
+    try {
+      await pinPhrase({
+        language: session.language,
+        phrase: clean,
+        meaningVi: label,
+        contextNote: 'Daily Voice Diary',
+      });
+      setPinnedDiaryLocal((prev) => ({ ...prev, [key]: true }));
+    } catch {
+      // Non-blocking error; phrasebook remains consistent.
+    } finally {
+      setPinningDiaryKey((curr) => (curr === key ? null : curr));
+    }
+  };
   const hasInterpret = session.mode === 'interpret' && Boolean(session.interpretMetrics);
   const hasDrill432 = Boolean(session.drill432Rounds && session.drill432Rounds.length > 0);
   const hasReflex = Boolean(session.reflexMetrics);
@@ -297,10 +342,55 @@ export function DebriefModeSummary({
           </h3>
           {evaluation.diaryNaturalRewrite && (
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
-                {t('components.debriefScoreCard.diaryNaturalLabel')}
-              </span>
-              <p lang={session.language} className="mt-0.5 text-[var(--text-primary)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
+                  {t('components.debriefScoreCard.diaryNaturalLabel')}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakSampleWithBrowserTts(
+                        useRubyStrip
+                          ? stripJaRubyAnnotations(evaluation.diaryNaturalRewrite!)
+                          : evaluation.diaryNaturalRewrite!,
+                        bcp47,
+                      )
+                    }
+                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                    <span>Nghe mẫu</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isDiaryPhrasePinned('natural', evaluation.diaryNaturalRewrite) ||
+                      pinningDiaryKey === 'natural'
+                    }
+                    onClick={() => {
+                      void handlePinDiaryRewrite(
+                        'natural',
+                        evaluation.diaryNaturalRewrite!,
+                        t('components.debriefScoreCard.diaryNaturalLabel'),
+                      );
+                    }}
+                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                  >
+                    {isDiaryPhrasePinned('natural', evaluation.diaryNaturalRewrite) ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isDiaryPhrasePinned('natural', evaluation.diaryNaturalRewrite)
+                        ? 'Đã ghim'
+                        : 'Ghim'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <p lang={session.language} className="mt-1 text-[var(--text-primary)]">
                 {isRubyAst ? (
                   <RubyText text={evaluation.diaryNaturalRewrite} lang={session.language} />
                 ) : (
@@ -311,10 +401,55 @@ export function DebriefModeSummary({
           )}
           {evaluation.diaryPlusOneRewrite && (
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <span className="text-xs font-medium text-[var(--state-success)]">
-                {t('components.debriefScoreCard.diaryPlusOneLabel')}
-              </span>
-              <p lang={session.language} className="mt-0.5 text-[var(--text-primary)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--state-success)]">
+                  {t('components.debriefScoreCard.diaryPlusOneLabel')}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakSampleWithBrowserTts(
+                        useRubyStrip
+                          ? stripJaRubyAnnotations(evaluation.diaryPlusOneRewrite!)
+                          : evaluation.diaryPlusOneRewrite!,
+                        bcp47,
+                      )
+                    }
+                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                    <span>Nghe mẫu</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isDiaryPhrasePinned('plusone', evaluation.diaryPlusOneRewrite) ||
+                      pinningDiaryKey === 'plusone'
+                    }
+                    onClick={() => {
+                      void handlePinDiaryRewrite(
+                        'plusone',
+                        evaluation.diaryPlusOneRewrite!,
+                        t('components.debriefScoreCard.diaryPlusOneLabel'),
+                      );
+                    }}
+                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                  >
+                    {isDiaryPhrasePinned('plusone', evaluation.diaryPlusOneRewrite) ? (
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isDiaryPhrasePinned('plusone', evaluation.diaryPlusOneRewrite)
+                        ? 'Đã ghim'
+                        : 'Ghim'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <p lang={session.language} className="mt-1 text-[var(--text-primary)]">
                 {isRubyAst ? (
                   <RubyText text={evaluation.diaryPlusOneRewrite} lang={session.language} />
                 ) : (

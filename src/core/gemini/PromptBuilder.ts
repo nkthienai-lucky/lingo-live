@@ -48,6 +48,7 @@ export interface BuildEvaluatorRequestParams {
   clips?: SelectedAudioClip[];
   injectedMistakeIds?: string[];
   injectedMistakes?: Array<Pick<MistakeEntry, 'id' | 'category' | 'patternSummary'>>;
+  targetPhrases?: Array<{ id: string; phrase: string }>;
   pronunciationTargetSentences?: string[];
   retellKeyPoints?: string[];
   topicTitle?: string;
@@ -157,9 +158,10 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
           userSaid: { type: 'STRING' },
           naturalTargetBand: { type: 'STRING' },
           plusOneBand: { type: 'STRING' },
+          meaningVi: { type: 'STRING' },
           whyBetterVi: { type: 'STRING' },
         },
-        required: ['userSaid', 'naturalTargetBand', 'plusOneBand', 'whyBetterVi'],
+        required: ['userSaid', 'naturalTargetBand', 'plusOneBand', 'meaningVi', 'whyBetterVi'],
       },
     },
     extractedMistakes: {
@@ -195,6 +197,7 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     resolvedMistakeIds: { type: 'ARRAY', items: { type: 'STRING' } },
+    matchedPhraseIds: { type: 'ARRAY', items: { type: 'STRING' } },
     diaryNaturalRewrite: { type: 'STRING' },
     diaryPlusOneRewrite: { type: 'STRING' },
     pronunciationSentenceResults: {
@@ -386,6 +389,13 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
   const objectiveLine = params.scenario?.objectiveChecklist?.length
     ? `\nConversation Objectives: ${params.scenario.objectiveChecklist.map((o, i) => `(${i + 1}) ${o}`).join(' ')}`
     : '';
+  const openingPromptLine =
+    params.scenario?.openingPrompt?.trim() &&
+    params.mode !== 'shadowing' &&
+    params.mode !== 'interpret' &&
+    params.mode !== 'exam_sim'
+      ? `\nSuggested Opening Turn: ${params.scenario.openingPrompt.trim()}`
+      : '';
   const examLine = params.examPack
     ? `\nExam Context: ${params.examPack.titleVi} (${params.examPack.examType}).`
     : '';
@@ -393,7 +403,7 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
     ? `\nDebate Motion: "${params.debateConfig.motion}". Learner stance: ${params.debateConfig.userStance.toUpperCase()}; AI stance (MANDATORY OPPOSING): ${params.debateConfig.userStance === 'pro' ? 'CON' : 'PRO'}.`
     : '';
 
-  const block1 = `[1. Role & Language Lock]\n${languageLock}${objectiveLine}${examLine}${debateLine}`;
+  const block1 = `[1. Role & Language Lock]\n${languageLock}${objectiveLine}${openingPromptLine}${examLine}${debateLine}`;
 
   const block2 = `[2. Band Calibration]\nTarget Band: ${params.targetBand} (Track: ${params.track}). ${describeBandCalibration(params.track, params.targetBand)}`;
 
@@ -565,8 +575,8 @@ export function buildEvaluatorRequest(
     `Session Context: mode=${params.mode}, track=${params.track}, targetBand=${params.targetBand}${params.examType ? `, examType=${params.examType}` : ''}${params.topicTitle ? `, topic="${params.topicTitle}"` : ''}, evaluationMode=${evalModeLabel}.`,
     buildRubricInstruction(params),
     `Contextual Filler Counting (contextualFillerCount): Count ONLY genuine hesitation fillers (${fillerGuide}) and exclude meaningful lexical uses; output the integer total in contextualFillerCount.`,
-    'Upgrade Ladder Rules (upgradeLadder): Quote userSaid verbatim from the learner transcript, and produce 2–4 upgrades showing clear escalation from naturalTargetBand (natural spoken phrasing at targetBand) to plusOneBand (stronger +1 proficiency band expression), with concise Vietnamese whyBetterVi.',
-    'Vietnamese Output Rule: Write labelVi, audioPronunciationNotesVi, whyBetterVi, and explanationVi in natural, constructive Vietnamese.',
+    'Upgrade Ladder Rules (upgradeLadder): Quote userSaid verbatim from the learner transcript, and produce 2–4 upgrades showing clear escalation from naturalTargetBand (natural spoken phrasing at targetBand) to plusOneBand (stronger +1 proficiency band expression), with meaningVi (concise Vietnamese translation/meaning of naturalTargetBand) and concise Vietnamese whyBetterVi.',
+    'Vietnamese Output Rule: Write labelVi, audioPronunciationNotesVi, meaningVi, whyBetterVi, and explanationVi in natural, constructive Vietnamese.',
   ];
 
   if (params.language === 'ja') {
@@ -606,6 +616,17 @@ export function buildEvaluatorRequest(
   } else {
     sections.push(
       'Injected Mistake Verification: No prior mistakes injected; return resolvedMistakeIds as [].',
+    );
+  }
+
+  const activePhrases = (params.targetPhrases ?? [])
+    .map((p) => ({ id: p.id.trim(), phrase: p.phrase.trim() }))
+    .filter((p) => p.id.length > 0 && p.phrase.length > 0)
+    .slice(0, 3);
+  if (activePhrases.length > 0) {
+    const phraseList = activePhrases.map((p) => `- ${p.id}: "${p.phrase}"`).join('\n');
+    sections.push(
+      `[6. Active Phrasebook Challenge] (matchedPhraseIds): Check the learner's turns against these pinned target phrases:\n${phraseList}\nReturn in matchedPhraseIds the IDs of any target phrases the learner actually used naturally in their speech (including conjugated, inflected, or Kana forms of the phrase).`,
     );
   }
 

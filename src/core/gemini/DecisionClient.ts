@@ -291,6 +291,23 @@ export interface TurnPronunciationDecisionResult {
   latencyMs: number;
 }
 
+function getLanguagePronunciationFocus(language: LanguageCode): string {
+  const norm = language.trim().toLowerCase();
+  if (norm === 'zh') {
+    return 'Focus on Mandarin tone contours (1st–4th tones, neutral tone) and Tone-3 sandhi transitions.';
+  }
+  if (norm === 'ja') {
+    return 'Focus on Japanese mora timing (long vowels, geminate sokuon っ, moraic nasal ん) and pitch accent.';
+  }
+  if (norm === 'ko') {
+    return 'Focus on Korean batchim assimilation/liaison and tense vs. aspirated vs. plain stop contrasts.';
+  }
+  if (norm === 'en') {
+    return 'Focus on English final consonant clusters (-s/-ed endings), word stress, and rhythm.';
+  }
+  return `Focus on accurate ${language} pronunciation, stress/tone clarity, and natural rhythm.`;
+}
+
 /**
  * Workflow A: Instant Stage evaluation of one spoken pronunciation drill turn
  * returning calibrated pass/fail probability, 0..4 clarity score, and mistake avoidance.
@@ -308,12 +325,14 @@ export async function evaluateTurnPronunciationDecision(params: {
   fetchFn?: typeof fetch;
 }): Promise<TurnPronunciationDecisionResult> {
   const mistakes = (params.targetMistakes ?? []).slice(0, 3);
+  const languageFocus = getLanguagePronunciationFocus(params.language);
   const input: DecisionInputBlock[] = [
     {
       type: 'text',
       text: [
         `Target Language: ${params.language}`,
         `Target Band: ${params.targetBand}`,
+        `Pronunciation Criteria: ${languageFocus}`,
         `Expected Target Sentence: ${params.targetSentence}`,
         `Learner ASR Transcript: ${params.userTranscript || '(audio only)'}`,
         '',
@@ -327,12 +346,11 @@ export async function evaluateTurnPronunciationDecision(params: {
   const questions: Record<string, DecisionQuestion> = {
     pronunciation_pass: {
       type: 'noul',
-      instructions:
-        'Did the learner pronounce and deliver the Expected Target Sentence clearly and accurately enough to pass at the Target Band?',
+      instructions: `Did the learner pronounce and deliver the Expected Target Sentence clearly and accurately enough to pass at the Target Band? ${languageFocus}`,
     },
     clarity_score: {
       type: 'score',
-      instructions: 'Rate pronunciation clarity, stress/tone accuracy, and rhythm from 0 to 4.',
+      instructions: `Rate pronunciation clarity, stress/tone accuracy, and rhythm from 0 to 4. ${languageFocus}`,
       criteria: [
         'Unintelligible or completely off-target sentence',
         'Heavy pronunciation or word errors making meaning unclear',
@@ -555,7 +573,7 @@ function getRubricSpecs(examType?: ExamPack['examType']): RubricQuestionSpec[] {
     ];
     return [
       {
-        key: 'keigo',
+        key: 'keigo_accuracy',
         labelVi: 'Kính ngữ (Keigo)',
         scaleMax: 200,
         instructions: 'Rate Business Japanese Keigo accuracy (0 to 5).',

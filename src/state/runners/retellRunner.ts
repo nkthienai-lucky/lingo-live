@@ -280,6 +280,7 @@ export function replayRetellStoryOps(
     }
     if (!rt.adapters.audio.isPlaying()) {
       rt.replayingAi = false;
+      rt.adapters.audio.setPlaybackRate(deps.get().slowModeRate);
       transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');
       syncMicGate(deps.get, rt);
     }
@@ -330,6 +331,7 @@ export function onRetellAiDrainComplete(deps: SessionRuntimeDeps, rt: SessionRun
   if (rt.awaitingRetellStory) {
     rt.awaitingRetellStory = false;
   }
+  rt.adapters.audio.setPlaybackRate(state.slowModeRate);
   const nextSub =
     state.retellState.phase === 'qa' && state.isPttPressed ? 'UserSpeaking' : 'Listening';
   transitionReadySubState(deps.set, deps.get, rt.nowFn, nextSub);

@@ -1,4 +1,14 @@
-import { Bookmark, Download, Play, Trash2, Volume2 } from 'lucide-react';
+import {
+  Bookmark,
+  Check,
+  Download,
+  Eye,
+  EyeOff,
+  Play,
+  RotateCcw,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { isPhraseDue, selectDuePhrasesForPractice } from '../../core/scoring/MistakeBankManager';
@@ -15,24 +25,35 @@ import { RubyText } from './RubyText';
 
 type LanguageFilter = string;
 
+export interface PhrasebookPanelProps {
+  onOpenKeyVault?: () => void;
+}
+
 /**
  * Phrasebook management panel (`SPEC-UX-01` §4).
  * Filters by language and search text, formats ZH items with `lang="zh"`,
- * supports 1-tap TTS sample playback, and deletes via accessible 2-step confirmation.
+ * supports active-recall blur/SRS grading, 1-tap TTS playback, and accessible 2-step delete.
  */
-export function PhrasebookPanel() {
+export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
   const phrasebook = useAppStore((s) => s.phrasebook);
+  const apiKeys = useAppStore((s) => s.apiKeys);
+  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
   const deletePhrase = useAppStore((s) => s.deletePhrase);
+  const markPhrasesPracticed = useAppStore((s) => s.markPhrasesPracticed);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
 
   void customLanguageProfiles.length;
   const languageProfiles = languageRegistry.listProfiles();
+  const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
 
   const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isRecallHidden, setIsRecallHidden] = useState(false);
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [gradingId, setGradingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -49,7 +70,7 @@ export function PhrasebookPanel() {
 
   const duePracticeTarget = useMemo(() => {
     const candidateLang = languageFilter !== 'all' ? languageFilter : preferredLanguage;
-    const forPreferred = selectDuePhrasesForPractice(activePhrases, candidateLang, 4);
+    const forPreferred = selectDuePhrasesForPractice(activePhrases, candidateLang, 3);
     if (forPreferred.length > 0) {
       return { language: candidateLang, entries: forPreferred };
     }
@@ -58,7 +79,7 @@ export function PhrasebookPanel() {
       if (anyDue) {
         return {
           language: anyDue.language,
-          entries: selectDuePhrasesForPractice(activePhrases, anyDue.language, 4),
+          entries: selectDuePhrasesForPractice(activePhrases, anyDue.language, 3),
         };
       }
     }
@@ -128,27 +149,117 @@ export function PhrasebookPanel() {
     setSearchQuery('');
   };
 
+  const handleRecallGrade = async (phraseId: string, remembered: boolean) => {
+    if (gradingId !== null) {
+      return;
+    }
+    setDeleteError(null);
+    setGradingId(phraseId);
+    try {
+      await markPhrasesPracticed([phraseId], remembered ? undefined : { regressedIds: [phraseId] });
+    } catch (err) {
+      setDeleteError(formatUiError(err));
+    } finally {
+      setGradingId(null);
+    }
+  };
+
   return (
     <section
       aria-label={t('components.phrasebookPanel.title')}
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Bookmark className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            {t('components.phrasebookPanel.title')}
-          </h2>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Bookmark className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              {t('components.phrasebookPanel.title')}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="phrasebook-recall-toggle-btn"
+              aria-pressed={isRecallHidden}
+              onClick={() => {
+                setIsRecallHidden((prev) => !prev);
+                setRevealedIds({});
+              }}
+              className={`min-h-11 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                isRecallHidden
+                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+              }`}
+            >
+              {isRecallHidden ? (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>Tự nhớ L2</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="phrasebook-practice-due-btn"
+              disabled={duePracticeTarget.entries.length === 0}
+              onClick={() => {
+                if (duePracticeTarget.entries.length === 0) {
+                  return;
+                }
+                if (!hasActiveKey) {
+                  setDeleteError(
+                    'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện cụm câu.',
+                  );
+                  onOpenKeyVault?.();
+                  return;
+                }
+                const currentState = useSessionStore.getState().sessionState;
+                if (currentState === 'Debrief' || currentState === 'ErrorFallback') {
+                  useSessionStore.getState().resetToIdle();
+                }
+                void useSessionStore.getState().startSession({
+                  language: duePracticeTarget.language,
+                  mode: 'coach',
+                  targetPhrases: duePracticeTarget.entries,
+                  targetSentences: duePracticeTarget.entries.map((p) => p.phrase),
+                });
+                setActiveScreen('stage');
+              }}
+              className="min-h-11 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                Luyện nói cụm đến hạn
+                {duePracticeTarget.entries.length > 0
+                  ? ` (${duePracticeTarget.entries.length})`
+                  : ''}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="export-anki-phrasebook-btn"
+              disabled={filteredPhrases.length === 0}
+              onClick={() => void handleExportAnkiCsv()}
+              className="min-h-11 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('components.phrasebookPanel.exportAnkiCsv')}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
             aria-label={t('components.phrasebookPanel.searchPlaceholder')}
             placeholder={t('components.phrasebookPanel.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="min-h-11 min-w-[220px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:max-w-xs"
+            className="min-h-11 min-w-[200px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           />
 
           <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
@@ -167,46 +278,6 @@ export function PhrasebookPanel() {
               ))}
             </select>
           </label>
-
-          <button
-            type="button"
-            data-testid="phrasebook-practice-due-btn"
-            disabled={duePracticeTarget.entries.length === 0}
-            onClick={() => {
-              if (duePracticeTarget.entries.length === 0) {
-                return;
-              }
-              const currentState = useSessionStore.getState().sessionState;
-              if (currentState === 'Debrief' || currentState === 'ErrorFallback') {
-                useSessionStore.getState().resetToIdle();
-              }
-              void useSessionStore.getState().startSession({
-                language: duePracticeTarget.language,
-                mode: 'coach',
-                targetPhrases: duePracticeTarget.entries,
-                targetSentences: duePracticeTarget.entries.map((p) => p.phrase),
-              });
-              setActiveScreen('stage');
-            }}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
-          >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              Luyện nói cụm đến hạn
-              {duePracticeTarget.entries.length > 0 ? ` (${duePracticeTarget.entries.length})` : ''}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="export-anki-phrasebook-btn"
-            disabled={filteredPhrases.length === 0}
-            onClick={() => void handleExportAnkiCsv()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('components.phrasebookPanel.exportAnkiCsv')}</span>
-          </button>
         </div>
       </div>
 
@@ -315,12 +386,48 @@ export function PhrasebookPanel() {
                   </div>
                 </div>
 
-                <p
-                  lang={entry.language}
-                  className="text-base font-semibold text-[var(--text-primary)]"
-                >
-                  {isRubyAst ? <RubyText text={entry.phrase} /> : entry.phrase}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p
+                      lang={entry.language}
+                      className={`text-base font-semibold text-[var(--text-primary)] transition ${
+                        isRecallHidden && !revealedIds[entry.id] ? 'blur-sm select-none' : ''
+                      }`}
+                    >
+                      {isRubyAst ? <RubyText text={entry.phrase} /> : entry.phrase}
+                    </p>
+                    {isRecallHidden && !revealedIds[entry.id] && (
+                      <button
+                        type="button"
+                        onClick={() => setRevealedIds((prev) => ({ ...prev, [entry.id]: true }))}
+                        className="mt-1 min-h-9 max-sm:min-h-11 inline-flex items-center py-1.5 text-xs font-medium text-[var(--accent-text)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                      >
+                        Chạm để hiện L2
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={gradingId !== null}
+                      onClick={() => void handleRecallGrade(entry.id, false)}
+                      className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)] hover:bg-[var(--tint-wait-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      <span>Quên</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={gradingId !== null}
+                      onClick={() => void handleRecallGrade(entry.id, true)}
+                      className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-success)] hover:bg-[var(--tint-success-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                    >
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      <span>Nhớ</span>
+                    </button>
+                  </div>
+                </div>
 
                 {entry.phonetics && (
                   <p

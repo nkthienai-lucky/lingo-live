@@ -20,7 +20,13 @@ import {
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
 import { mapTargetBandToCefr } from '../../core/scoring/WpmSpmCpmCalculator';
 import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/constants';
-import type { CatalogSituation, CefrLevel, LanguageCode, TrackId } from '../../core/storage/types';
+import type {
+  CatalogSituation,
+  CefrLevel,
+  ExamPack,
+  LanguageCode,
+  TrackId,
+} from '../../core/storage/types';
 import { t } from '../../locales';
 import {
   selectAiCatalogSituations,
@@ -47,6 +53,97 @@ const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace',
 const TOEIC_PARTS: ReadonlyArray<
   'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion'
 > = ['all', 'read_aloud', 'picture', 'questions', 'info', 'opinion'];
+
+function getExamPartSelectorConfig(examType: ExamPack['examType']): {
+  label: string;
+  options: Array<{ value: string; label: string }>;
+} | null {
+  switch (examType) {
+    case 'toeic_speaking':
+      return {
+        label: t('components.quickSetupBar.examPartLabel'),
+        options: TOEIC_PARTS.map((part) => ({
+          value: part,
+          label: t(`components.quickSetupBar.examParts.${part}`),
+        })),
+      };
+    case 'ielts_speaking':
+      return {
+        label: 'Phần thi IELTS',
+        options: [
+          { value: 'all', label: 'Toàn bài (Part 1–3)' },
+          { value: 'part1', label: 'Part 1 · Phỏng vấn ngắn' },
+          { value: 'part2', label: 'Part 2 · Cue Card (2 phút)' },
+          { value: 'part3', label: 'Part 3 · Thảo luận sâu' },
+        ],
+      };
+    case 'hskk_basic':
+      return {
+        label: 'Phần thi HSKK',
+        options: [
+          { value: 'all', label: 'Toàn bài HSKK' },
+          { value: 'repeat', label: 'Nghe & Nhắc lại' },
+          { value: 'quick_answer', label: 'Trả lời nhanh' },
+          { value: 'open_question', label: 'Trả lời tự do' },
+        ],
+      };
+    case 'hskk_inter':
+      return {
+        label: 'Phần thi HSKK',
+        options: [
+          { value: 'all', label: 'Toàn bài HSKK' },
+          { value: 'repeat', label: 'Nghe & Nhắc lại' },
+          { value: 'picture', label: 'Miêu tả tranh' },
+          { value: 'open_question', label: 'Trả lời tự do' },
+        ],
+      };
+    case 'hskk_adv':
+      return {
+        label: 'Phần thi HSKK',
+        options: [
+          { value: 'all', label: 'Toàn bài HSKK' },
+          { value: 'repeat_passage', label: 'Nghe & Kể lại đoạn văn' },
+          { value: 'read_aloud', label: 'Đọc thành tiếng' },
+          { value: 'open_question', label: 'Trả lời mở rộng' },
+        ],
+      };
+    case 'topik_speaking':
+      return {
+        label: 'Phần thi TOPIK',
+        options: [
+          { value: 'all', label: 'Toàn bài (Q1–Q6)' },
+          { value: 'q1_answer', label: 'Q1 · Trả lời câu hỏi' },
+          { value: 'q2_picture', label: 'Q2 · Miêu tả tranh' },
+          { value: 'q3_situation', label: 'Q3 · Đối thoại tình huống' },
+          { value: 'q4_data', label: 'Q4 · Phân tích biểu đồ' },
+          { value: 'q5_opinion_1', label: 'Q5 · Trình bày quan điểm 1' },
+          { value: 'q6_opinion_2', label: 'Q6 · Trình bày quan điểm 2' },
+        ],
+      };
+    case 'bjt':
+      return {
+        label: 'Phần thi BJT',
+        options: [
+          { value: 'all', label: 'Toàn bài BJT' },
+          { value: 'greeting_response', label: 'Chào hỏi & Phản hồi' },
+          { value: 'schedule_info', label: 'Lịch trình & Thông tin' },
+          { value: 'apology_proposal', label: 'Xin lỗi & Đề xuất' },
+          { value: 'business_opinion', label: 'Quan điểm công việc' },
+        ],
+      };
+    default:
+      return null;
+  }
+}
+
+function formatScenarioOptionTitle(title: string, levelBadge: string): string {
+  const trimmed = title.trim();
+  const suffix = `(${levelBadge})`;
+  if (!levelBadge || trimmed.endsWith(suffix) || trimmed.includes(suffix)) {
+    return trimmed;
+  }
+  return `${trimmed} ${suffix}`;
+}
 
 /** Maps a track-specific target band label (e.g. `HSK 4`, `N3`, `TOEIC 140+`) to its canonical CEFR level. */
 export function mapBandToCefrLevel(band: string): CefrLevel {
@@ -152,14 +249,16 @@ export function QuickSetupBar({
     return merged.sort((a, b) => a.num - b.num);
   })();
   const catalogIdSet = new Set(allLangCatalogSituations.map((sit) => sit.id));
+  const catalogLevelSpecs = getCatalogLevelsForLanguage(settings.preferredLanguage);
+  const firstLevelLabel = catalogLevelSpecs[0]?.label ?? 'A0';
+  const lastLevelLabel = catalogLevelSpecs[catalogLevelSpecs.length - 1]?.label ?? 'C2';
   const activeCatalogLevelKey = mapBandToCatalogLevel(
     settings.preferredLanguage,
     settings.preferredBand,
   );
   const activeCatalogLevelLabel =
-    getCatalogLevelsForLanguage(settings.preferredLanguage).find(
-      (spec) => spec.key === activeCatalogLevelKey,
-    )?.label ?? activeCatalogLevelKey;
+    catalogLevelSpecs.find((spec) => spec.key === activeCatalogLevelKey)?.label ??
+    activeCatalogLevelKey;
   const levelCatalogSituations = allLangCatalogSituations.filter(
     (sit) => resolveSituationNativeLevel(sit) === activeCatalogLevelKey,
   );
@@ -173,10 +272,8 @@ export function QuickSetupBar({
   const examsForLanguage = selectAllExamsForLanguage(manifest, settings, activeProfile.code);
   const selectedExam =
     examsForLanguage.find((exam) => exam.id === selectedExamId) ?? examsForLanguage[0] ?? null;
-  const showToeicParts =
-    isExamTrack &&
-    selectedExam !== null &&
-    (selectedExam.examType === 'toeic_speaking' || selectedExam.id.startsWith('toeic'));
+  const examPartSelector =
+    isExamTrack && selectedExam ? getExamPartSelectorConfig(selectedExam.examType) : null;
 
   const allowedBands = getAllowedBandsForTrack(
     activeProfile,
@@ -283,25 +380,6 @@ export function QuickSetupBar({
     }
   };
 
-  const examPartLabel = (
-    part: 'all' | 'read_aloud' | 'picture' | 'questions' | 'info' | 'opinion',
-  ): string => {
-    switch (part) {
-      case 'all':
-        return t('components.quickSetupBar.examParts.all');
-      case 'read_aloud':
-        return t('components.quickSetupBar.examParts.read_aloud');
-      case 'picture':
-        return t('components.quickSetupBar.examParts.picture');
-      case 'questions':
-        return t('components.quickSetupBar.examParts.questions');
-      case 'info':
-        return t('components.quickSetupBar.examParts.info');
-      case 'opinion':
-        return t('components.quickSetupBar.examParts.opinion');
-    }
-  };
-
   return (
     <section
       aria-label={t('components.quickSetupBar.title')}
@@ -402,7 +480,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ language: e.target.value as LanguageCode });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {profiles.map((profile) => (
               <option key={profile.code} value={profile.code}>
@@ -423,7 +501,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ track: e.target.value as TrackId });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {availableTracks.map((tr) => {
               const isDisabledTrack = tr === 'exam' && examsForLanguage.length === 0;
@@ -447,7 +525,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ band: e.target.value });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {bandOptionsToRender.map((band) => (
               <option key={band} value={band} disabled={!allowedBands.includes(band)}>
@@ -468,7 +546,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ mode: e.target.value as M1PracticeMode });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {isExamTrack ? (
               <option value="exam_sim">{t('components.quickSetupBar.modes.exam_sim')}</option>
@@ -521,7 +599,7 @@ export function QuickSetupBar({
                       onChange={(e) => {
                         void selectSetupAxis({ examId: e.target.value });
                       }}
-                      className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                      className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                     >
                       {examsForLanguage.map((exam) => (
                         <option key={exam.id} value={exam.id}>
@@ -531,23 +609,27 @@ export function QuickSetupBar({
                     </select>
                   </label>
 
-                  {showToeicParts && (
+                  {examPartSelector && (
                     <label className="flex flex-col gap-1.5 text-sm">
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
-                        {t('components.quickSetupBar.examPartLabel')}
+                        {examPartSelector.label}
                       </span>
                       <select
-                        aria-label={t('components.quickSetupBar.examPartLabel')}
-                        value={examPartFilter}
+                        aria-label={examPartSelector.label}
+                        value={
+                          examPartSelector.options.some((opt) => opt.value === examPartFilter)
+                            ? examPartFilter
+                            : 'all'
+                        }
                         disabled={isSessionLocked}
                         onChange={(e) => {
                           void selectSetupAxis({ examPartFilter: e.target.value });
                         }}
-                        className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                        className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                       >
-                        {TOEIC_PARTS.map((part) => (
-                          <option key={part} value={part}>
-                            {examPartLabel(part)}
+                        {examPartSelector.options.map((part) => (
+                          <option key={part.value} value={part.value}>
+                            {part.label}
                           </option>
                         ))}
                       </select>
@@ -562,7 +644,7 @@ export function QuickSetupBar({
                   data-testid="open-ai-exam-btn"
                   disabled={isSessionLocked}
                   onClick={openAiExamDialog}
-                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-ai-speaking)]/45 bg-[var(--tint-ai-bg)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] transition-colors hover:bg-[var(--tint-ai-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--tint-ai-bg)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] transition-colors hover:bg-[var(--tint-ai-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>AI Sinh Đề Mới</span>
@@ -592,9 +674,10 @@ export function QuickSetupBar({
                         block: 'start',
                       });
                     }}
-                    className="rounded text-xs font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="min-h-9 rounded px-1 py-1.5 text-xs font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                   >
-                    Kho {allLangCatalogSituations.length} tình huống (A0–C1) ↓
+                    Kho {allLangCatalogSituations.length} tình huống ({firstLevelLabel}–
+                    {lastLevelLabel}) ↓
                   </button>
                 )}
               </div>
@@ -616,7 +699,7 @@ export function QuickSetupBar({
                   }
                   void selectSetupAxis({ scenarioId: nextId || null });
                 }}
-                className="min-h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                className="min-h-11 w-full truncate rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
               >
                 {scenarioList.length === 0 &&
                 !activeCatalogSituation &&
@@ -629,21 +712,23 @@ export function QuickSetupBar({
                       !levelCatalogIdSet.has(activeCatalogSituation.id) && (
                         <option value={activeCatalogSituation.id}>
                           #{String(activeCatalogSituation.num).padStart(3, '0')}{' '}
-                          {isRubyAstActive
-                            ? stripJaRubyAnnotations(activeCatalogSituation.titleVi)
-                            : activeCatalogSituation.titleVi}{' '}
-                          (
-                          {formatCatalogLevelBadge(
-                            activeCatalogSituation.language,
-                            resolveSituationNativeLevel(activeCatalogSituation),
+                          {formatScenarioOptionTitle(
+                            isRubyAstActive
+                              ? stripJaRubyAnnotations(activeCatalogSituation.titleVi)
+                              : activeCatalogSituation.titleVi,
+                            formatCatalogLevelBadge(
+                              activeCatalogSituation.language,
+                              resolveSituationNativeLevel(activeCatalogSituation),
+                            ),
                           )}
-                          )
                         </option>
                       )}
                     {scenarioList.map((sc) => (
                       <option key={sc.id} value={sc.id}>
-                        {isRubyAstActive ? stripJaRubyAnnotations(sc.titleVi) : sc.titleVi} (
-                        {sc.minBand}–{sc.maxBand})
+                        {formatScenarioOptionTitle(
+                          isRubyAstActive ? stripJaRubyAnnotations(sc.titleVi) : sc.titleVi,
+                          `${sc.minBand}–${sc.maxBand}`,
+                        )}
                       </option>
                     ))}
                     {!isByoTrack && levelCatalogSituations.length > 0 && (
@@ -653,12 +738,13 @@ export function QuickSetupBar({
                         {levelCatalogSituations.map((sit) => (
                           <option key={sit.id} value={sit.id}>
                             #{String(sit.num).padStart(3, '0')}{' '}
-                            {isRubyAstActive ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi} (
-                            {formatCatalogLevelBadge(
-                              sit.language,
-                              resolveSituationNativeLevel(sit),
+                            {formatScenarioOptionTitle(
+                              isRubyAstActive ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi,
+                              formatCatalogLevelBadge(
+                                sit.language,
+                                resolveSituationNativeLevel(sit),
+                              ),
                             )}
-                            )
                           </option>
                         ))}
                       </optgroup>
@@ -679,7 +765,7 @@ export function QuickSetupBar({
                 type="button"
                 disabled={isSessionLocked || !hasActiveKey}
                 onClick={handleWarmup}
-                className="min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('components.quickSetupBar.warmupCta')}</span>
@@ -722,7 +808,14 @@ export function QuickSetupBar({
           </div>
         )}
 
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="min-h-[76px] rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)]"
+          />
+        }
+      >
         <SpeakingPartnerBar
           activeLanguage={activeProfile.code}
           defaultVoiceName={activeProfile.defaultVoiceName}
@@ -789,7 +882,7 @@ export function QuickSetupBar({
             type="button"
             disabled={isSessionLocked}
             onClick={openPlacementDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
             <Compass className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.placementCta')}</span>
@@ -799,7 +892,7 @@ export function QuickSetupBar({
             type="button"
             disabled={isSessionLocked}
             onClick={openByoDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
             <FilePlus2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.byoCta')}</span>
@@ -809,7 +902,7 @@ export function QuickSetupBar({
             type="button"
             disabled={isSessionLocked}
             onClick={openCustomLangDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
             <Globe className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.customLangCta')}</span>

@@ -62,6 +62,8 @@ export function teardownRuntime(rt: SessionRuntime | null, stopAudio = true): vo
   rt.intentionalDisconnect = true;
   rt.turnRecorder.discardTurn();
   rt.aiCache.clear();
+  rt.activeAiCacheTurnSeq = null;
+  rt.lastCompletedAiCacheTurnSeq = null;
   rt.wsClient.disconnect();
   if (stopAudio) {
     rt.adapters.audio.setMicGate(false);
@@ -391,6 +393,8 @@ export function finalizeActiveUserTurn(
 
 /** Commits accumulated `aiDraftText` into `turns` when an AI turn completes or is interrupted. */
 export function commitAiDraftTurn(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  const audioCacheTurnId = rt.lastCompletedAiCacheTurnSeq ?? undefined;
+  rt.lastCompletedAiCacheTurnSeq = null;
   const state = deps.get();
   const text = state.aiDraftText.trim();
   if (!text) {
@@ -411,6 +415,7 @@ export function commitAiDraftTurn(deps: SessionRuntimeDeps, rt: SessionRuntime):
     id: turnId,
     speaker: 'ai',
     text,
+    ...(audioCacheTurnId !== undefined ? { audioCacheTurnId } : {}),
     durationSec,
     hasAudioClip: false,
     timestampMs: now,
