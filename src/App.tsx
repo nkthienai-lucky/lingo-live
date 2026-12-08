@@ -238,7 +238,7 @@ export function App() {
   ).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] bg-[radial-gradient(ellipse_85%_45%_at_50%_-8%,var(--bg-ambient),transparent_70%)] text-[var(--text-primary)]">
+    <div className="lingo-canvas-ambient min-h-screen text-[var(--text-primary)]">
       <div inert={isKeyVaultOpen ? true : undefined} aria-hidden={isKeyVaultOpen || undefined}>
         <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:0_1px_0_var(--border-subtle)] sm:bg-[var(--bg-surface)]/92 sm:backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-6xl flex-nowrap items-center justify-between gap-2 px-3 sm:px-4">

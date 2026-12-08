@@ -28,8 +28,8 @@
   --tint-wait-bg: #2b2113;
   --tint-success-bg: #112e26;
   --tint-rec-bg: #2f161d;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px rgb(0 0 0 / 0.34);
-  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 28px rgb(0 0 0 / 0.44);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.28);
+  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 18px rgb(0 0 0 / 0.36);
   --shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.25);
   --shadow-pill-active: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 2px 6px rgb(0 0 0 / 0.28);
   --shadow-cta: 0 4px 14px rgb(37 99 235 / 0.32);
@@ -68,11 +68,11 @@
     --tint-success-bg: #d1fae5;
     --tint-rec-bg: #fee2e2;
     --shadow-card:
-      inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 3px rgb(15 23 42 / 0.06),
-      0 8px 20px rgb(15 23 42 / 0.04);
+      inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 3px rgb(15 23 42 / 0.06),
+      0 4px 12px rgb(15 23 42 / 0.04);
     --shadow-card-hover:
-      inset 0 1px 0 rgb(255 255 255 / 1), 0 4px 12px rgb(15 23 42 / 0.08),
-      0 12px 28px rgb(15 23 42 / 0.06);
+      inset 0 1px 0 rgb(255 255 255 / 1), 0 3px 10px rgb(15 23 42 / 0.08),
+      0 6px 16px rgb(15 23 42 / 0.05);
     --shadow-control: 0 1px 2px rgb(15 23 42 / 0.05);
     --shadow-pill-active: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 1px rgb(15 23 42 / 0.06);
     --shadow-cta: 0 4px 14px rgb(29 78 216 / 0.24);
@@ -110,11 +110,11 @@
   --tint-success-bg: #d1fae5;
   --tint-rec-bg: #fee2e2;
   --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 3px rgb(15 23 42 / 0.06),
-    0 8px 20px rgb(15 23 42 / 0.04);
+    inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 3px rgb(15 23 42 / 0.06),
+    0 4px 12px rgb(15 23 42 / 0.04);
   --shadow-card-hover:
-    inset 0 1px 0 rgb(255 255 255 / 1), 0 4px 12px rgb(15 23 42 / 0.08),
-    0 12px 28px rgb(15 23 42 / 0.06);
+    inset 0 1px 0 rgb(255 255 255 / 1), 0 3px 10px rgb(15 23 42 / 0.08),
+    0 6px 16px rgb(15 23 42 / 0.05);
   --shadow-control: 0 1px 2px rgb(15 23 42 / 0.05);
   --shadow-pill-active: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 1px rgb(15 23 42 / 0.06);
   --shadow-cta: 0 4px 14px rgb(29 78 216 / 0.24);
@@ -382,12 +382,18 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
   min-height: 0;
 }
 
+.lingo-canvas-ambient {
+  background-color: var(--bg-canvas);
+  background-image: linear-gradient(180deg, var(--bg-ambient) 0%, transparent 240px);
+  background-repeat: no-repeat;
+  background-size: 100% 240px;
+}
+
 .lingo-press {
   transition:
     transform 140ms var(--ease-spring),
     background-color 150ms ease,
     border-color 150ms ease,
-    box-shadow 150ms ease,
     color 150ms ease;
 }
 
@@ -397,10 +403,9 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 
 .lingo-card-hover {
   transition:
-    transform 180ms var(--ease-spring),
-    border-color 160ms ease,
-    box-shadow 180ms var(--ease-spring),
-    background-color 160ms ease;
+    transform 160ms var(--ease-spring),
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 @media (hover: hover) {

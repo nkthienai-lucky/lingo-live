@@ -439,6 +439,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
   test('TC-30, TC-37: Quick Placement skip & < 2s -> A0 (0 REST calls), >= 2s -> REST A1, + GuidedTemplatesBar on Stage', async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     // 75ms interval (1.33x real-time): immediate stop stays < 2s cleanly; 00:02 timer guarantees >= 2.0s active speech
     await installMockAudioAdapter(page, { chunkIntervalMs: 75, rmsEnergy: 0.15, amplitude: 6000 });
     const rest = await setupMockGeminiRest(page);

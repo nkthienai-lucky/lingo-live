@@ -47,7 +47,7 @@ export function ConfirmEndExamModal({
         aria-labelledby={titleId}
         className="lingo-modal-in flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-white/10 shadow-2xl focus:outline-none"
       >
-        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-5 py-3.5 backdrop-blur-sm">
+        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)]">
             <AlertTriangle className="h-5 w-5 text-[var(--state-waiting)]" aria-hidden="true" />
           </div>
@@ -70,7 +70,7 @@ export function ConfirmEndExamModal({
           </p>
         </div>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-5 py-3.5 backdrop-blur-sm">
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
           <button
             ref={cancelButtonRef}
             type="button"
