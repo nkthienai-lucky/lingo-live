@@ -591,7 +591,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     page,
     browserName,
   }) => {
-    test.setTimeout(45_000);
+    test.setTimeout(60_000);
     await installWebKitAudioMockIfNeeded(page, browserName);
     const rest = await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);

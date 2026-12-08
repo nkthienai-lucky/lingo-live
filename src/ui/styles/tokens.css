@@ -300,7 +300,7 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 
 @keyframes lingo-twist-swap {
   from {
-    opacity: 0;
+    opacity: 0.78;
     transform: translateY(-4px) scale(0.985);
   }
   to {

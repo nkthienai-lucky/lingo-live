@@ -656,30 +656,23 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     </div>
                   )}
 
-                  <div
-                    className="lingo-collapse mt-1"
-                    data-open={twistIdx !== null ? 'true' : 'false'}
-                  >
-                    <div className="lingo-collapse-inner">
-                      {twistIdx !== null && (
-                        <div
-                          key={`${sit.id}-twist-${twistIdx}`}
-                          data-testid={`catalog-twist-preview-${sit.id}`}
-                          className="lingo-twist-enter flex items-center justify-between gap-2 rounded-xl border border-[var(--state-waiting)]/35 bg-gradient-to-r from-[var(--tint-wait-bg)] to-[var(--tint-wait-bg)]/60 px-3 py-2 text-xs leading-snug text-[var(--state-waiting)]"
-                        >
-                          <span>Biến cố: {sit.twists[twistIdx]}</span>
-                          <button
-                            type="button"
-                            aria-label={`Bỏ biến cố ${numLabel}`}
-                            onClick={() => handleClearTwist(sit.id)}
-                            className="lingo-press lingo-focusable relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-surface)]/75 after:absolute after:-inset-2 after:content-['']"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      )}
+                  {twistIdx !== null && (
+                    <div
+                      key={`${sit.id}-twist-${twistIdx}`}
+                      data-testid={`catalog-twist-preview-${sit.id}`}
+                      className="lingo-twist-enter mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-waiting)]/35 bg-gradient-to-r from-[var(--tint-wait-bg)] to-[var(--tint-wait-bg)]/60 px-3 py-2 text-xs leading-snug text-[var(--state-waiting)]"
+                    >
+                      <span>Biến cố: {sit.twists[twistIdx]}</span>
+                      <button
+                        type="button"
+                        aria-label={`Bỏ biến cố ${numLabel}`}
+                        onClick={() => handleClearTwist(sit.id)}
+                        className="lingo-press lingo-focusable relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-surface)]/75 after:absolute after:-inset-2 after:content-['']"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:justify-between sm:gap-2">

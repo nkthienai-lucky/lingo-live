@@ -439,8 +439,8 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
   test('TC-30, TC-37: Quick Placement skip & < 2s -> A0 (0 REST calls), >= 2s -> REST A1, + GuidedTemplatesBar on Stage', async ({
     page,
   }) => {
-    // 40ms interval * 100ms per frame -> <250ms stays <2s, while ~1.1s accumulates >= 2.0s active speech
-    await installMockAudioAdapter(page, { chunkIntervalMs: 40, rmsEnergy: 0.15, amplitude: 6000 });
+    // 75ms interval (1.33x real-time): immediate stop stays < 2s cleanly; 00:02 timer guarantees >= 2.0s active speech
+    await installMockAudioAdapter(page, { chunkIntervalMs: 75, rmsEnergy: 0.15, amplitude: 6000 });
     const rest = await setupMockGeminiRest(page);
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
@@ -458,7 +458,6 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     const placementDialog = page.getByRole('dialog');
     await expect(placementDialog).toBeVisible();
     await placementDialog.getByRole('button', { name: 'Bắt đầu nói nấc này' }).click();
-    await page.waitForTimeout(120);
     await placementDialog.getByRole('button', { name: 'Lưu lượt nói' }).click();
     await placementDialog.getByRole('button', { name: 'Hoàn tất đánh giá' }).click();
 
@@ -477,7 +476,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await page.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }).click();
     await expect(placementDialog).toBeVisible();
     await placementDialog.getByRole('button', { name: 'Bắt đầu nói nấc này' }).click();
-    await expect(placementDialog.getByText(/00:0[1-9]/)).toBeVisible({ timeout: 3000 });
+    await expect(placementDialog.getByText(/00:0[2-9]/)).toBeVisible({ timeout: 5000 });
     await page.waitForTimeout(100);
     await placementDialog.getByLabel(/Ghi chú câu trả lời/i).fill('Hello I am Minh from Hanoi.');
     await placementDialog.getByRole('button', { name: 'Lưu lượt nói' }).click();
