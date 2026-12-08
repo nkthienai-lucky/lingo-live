@@ -419,7 +419,9 @@ describe('/api/dictionary Cloudflare Pages Function', () => {
       if (url.includes('zh.wiktionary.org') && url.includes('titles=会议')) {
         if (url.includes('prop=revisions')) {
           return makeJsonResponse({
-            query: { pages: [{ revisions: [{ slots: { main: { content: '{{zh-see|會議}}' } } }] }] },
+            query: {
+              pages: [{ revisions: [{ slots: { main: { content: '{{zh-see|會議}}' } } }] }],
+            },
           });
         }
         return makeJsonResponse({ query: { pages: { '12': { extract: '' } } } });

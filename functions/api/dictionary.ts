@@ -198,7 +198,11 @@ function isUnhelpfulTranslation(translated: string, sourceText: string, sl: stri
   if (/QUERY LENGTH LIMIT EXCEEDED|MYMEMORY WARNING/i.test(t)) {
     return true;
   }
-  if (sl !== 'vi' && sourceText.trim().length > 3 && t.toLowerCase() === sourceText.trim().toLowerCase()) {
+  if (
+    sl !== 'vi' &&
+    sourceText.trim().length > 3 &&
+    t.toLowerCase() === sourceText.trim().toLowerCase()
+  ) {
     return true;
   }
   return false;
@@ -415,7 +419,11 @@ async function fetchMaziiJaVi(
       }
       if (Array.isArray(sg.entry)) {
         for (const ent of sg.entry) {
-          if (ent && typeof ent === 'object' && Array.isArray((ent as { synonym?: unknown }).synonym)) {
+          if (
+            ent &&
+            typeof ent === 'object' &&
+            Array.isArray((ent as { synonym?: unknown }).synonym)
+          ) {
             for (const s of (ent as { synonym: unknown[] }).synonym) {
               if (typeof s === 'string' && s.trim() && s.trim() !== query && synSet.size < 5) {
                 synSet.add(s.trim());
@@ -1319,7 +1327,9 @@ async function lookupChineseOrKorean(
     );
     const revPages = (
       revRaw as {
-        query?: { pages?: Array<{ revisions?: Array<{ slots?: { main?: { content?: string } } }> }> };
+        query?: {
+          pages?: Array<{ revisions?: Array<{ slots?: { main?: { content?: string } } }> }>;
+        };
       } | null
     )?.query?.pages;
     const wikitext = revPages?.[0]?.revisions?.[0]?.slots?.main?.content;
