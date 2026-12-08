@@ -259,7 +259,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           {t('screens.stage.title')}
         </h1>
 
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 px-4 py-2.5 [box-shadow:var(--shadow-control)]">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 px-3 py-2 [box-shadow:var(--shadow-control)] sm:px-4 sm:py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-bold uppercase text-[var(--accent-text)]">
               {activeLanguage}
@@ -281,16 +281,19 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <TpmGuardMeter />
 
             <button
               type="button"
               onClick={handleRequestEndSession}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95"
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3 py-2 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95 sm:px-3.5"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('screens.stage.endSession')} [Esc]</span>
+              <span>
+                {t('screens.stage.endSession')}
+                <span className="hidden sm:inline"> [Esc]</span>
+              </span>
             </button>
           </div>
         </header>
@@ -500,15 +503,15 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 py-2 backdrop-blur thumb-zone-safe lg:static lg:rounded-2xl lg:border lg:border-[var(--border-subtle)]/80 lg:bg-[var(--bg-surface)]/90 lg:p-3 [box-shadow:var(--shadow-card)]">
-          <div className="mx-auto flex max-w-6xl items-center justify-around gap-3">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-2 py-2 backdrop-blur thumb-zone-safe sm:px-3 lg:static lg:rounded-2xl lg:border lg:border-[var(--border-subtle)]/80 lg:bg-[var(--bg-surface)]/90 lg:p-3 [box-shadow:var(--shadow-card)]">
+          <div className="mx-auto grid max-w-6xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-3 lg:flex lg:items-center lg:justify-around">
             {showReplayShortcut && (
               <button
                 type="button"
                 disabled={isReplayDisabled}
                 onClick={handleReplayShortcut}
                 aria-label={t('shortcuts.replay')}
-                className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-xs"
               >
                 <RotateCcw className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                 <span>[R]</span>
@@ -517,13 +520,13 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
             <MicPttControl />
 
-            <div className="flex flex-row items-center gap-2">
+            <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-2">
               {showHintShortcut && (
                 <button
                   type="button"
                   onClick={handleToggleHint}
                   aria-label={t('shortcuts.hint')}
-                  className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                  className="lingo-press lingo-focusable min-h-10 min-w-10 sm:min-h-11 sm:min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:px-3 sm:py-1.5 sm:text-xs"
                 >
                   <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
                   <span>[H]</span>
@@ -536,7 +539,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                   void cycleTranscriptLevel();
                 }}
                 aria-label={t('shortcuts.transcript')}
-                className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lg:hidden"
+                className="lingo-press lingo-focusable min-h-10 min-w-10 sm:min-h-11 sm:min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:px-3 sm:py-1.5 sm:text-xs lg:hidden"
               >
                 <Subtitles className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>[T]</span>

@@ -130,16 +130,21 @@ export function MicPttControl() {
     return null;
   };
 
-  const { handlePointerDown, handlePointerRelease, releaseHeldPointerPtt, handleClick } =
-    useHoldPttPointer({
-      isEnabled: !isHardDisabled,
-      isHoldMode: isHoldPtt,
-      isToggleMode: isTogglePtt,
-      isPttPressed,
-      onSetPttPressed: setPttPressed,
-      onTogglePtt: toggleA11yPtt,
-      onHandsFreeToggle: toggleHandsFreePause,
-    });
+  const {
+    handlePointerDown,
+    handlePointerRelease,
+    releaseHeldPointerPtt,
+    handleClick,
+    handleContextMenu,
+  } = useHoldPttPointer({
+    isEnabled: !isHardDisabled,
+    isHoldMode: isHoldPtt,
+    isToggleMode: isTogglePtt,
+    isPttPressed,
+    onSetPttPressed: setPttPressed,
+    onTogglePtt: toggleA11yPtt,
+    onHandsFreeToggle: toggleHandsFreePause,
+  });
 
   const isMicError = error?.code === 'LL-AUD-302' || error?.code === 'LL-AUD-303';
   const micErrorGuidance =
@@ -222,8 +227,8 @@ export function MicPttControl() {
   };
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div className="flex flex-col items-center gap-1.5">
+    <div className="flex min-w-0 select-none flex-col items-center gap-1.5">
+      <div className="flex min-w-0 flex-col items-center gap-1.5">
         <div className="relative inline-flex items-center justify-center gap-2">
           <div className="relative inline-flex items-center justify-center">
             {isSpeakingActive && !isHardDisabled && (
@@ -236,6 +241,7 @@ export function MicPttControl() {
               type="button"
               data-testid="mic-ptt-button"
               disabled={isHardDisabled}
+              draggable={false}
               aria-disabled={isHardDisabled}
               aria-pressed={
                 effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
@@ -245,8 +251,9 @@ export function MicPttControl() {
               onPointerUp={handlePointerRelease}
               onPointerCancel={handlePointerRelease}
               onLostPointerCapture={releaseHeldPointerPtt}
+              onContextMenu={handleContextMenu}
               onClick={handleClick}
-              className={`lingo-press lingo-focusable relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 disabled:cursor-not-allowed ${buttonColorClass}`}
+              className={`lingo-press lingo-focusable lingo-hold-surface relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 disabled:cursor-not-allowed ${buttonColorClass}`}
             >
               {isHardDisabled ? (
                 <Lock className="h-7 w-7" aria-hidden="true" />
@@ -300,10 +307,11 @@ export function MicPttControl() {
           testId="mic-mode-pill-group"
           size="sm"
           variant="accent"
+          scrollable
           options={micModeOptions}
           value={currentMicModeValue}
           onChange={handleMicModeChange}
-          className="rounded-full [&>span]:rounded-full [&_button]:rounded-full [&_button]:text-[11px]"
+          className="rounded-full [&>span]:rounded-full [&_button]:min-h-8 [&_button]:rounded-full [&_button]:px-2 [&_button]:text-[11px] sm:[&_button]:px-2.5"
         />
       </div>
 

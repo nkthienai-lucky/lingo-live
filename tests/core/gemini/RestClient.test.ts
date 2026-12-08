@@ -775,5 +775,48 @@ describe('GeminiRestClient', () => {
       }),
     ).rejects.toMatchObject({ code: 'LL-EVAL-506' });
     expect(timeoutFetch).toHaveBeenCalledTimes(1);
+
+    // Thinking parts (thought: true) must be skipped so JSON parsing succeeds cleanly
+    const thoughtFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: 'Let me think carefully first...', thought: true },
+                  { text: '{"meaningVi":"xin chào"}' },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    const thoughtClient = new GeminiRestClient(thoughtFetch, { retryDelayMs: 0 });
+    const thoughtParsed = await thoughtClient.evaluateJson<{ meaningVi: string }>({
+      apiKey: 'AIzaSyTEST_MOCK_KEY_THOUGHT',
+      modelId: 'gemini-2.5-flash',
+      promptText: 'Define hello',
+      responseSchema: { type: 'OBJECT' },
+    });
+    expect(thoughtParsed.meaningVi).toBe('xin chào');
+
+    // Optional fallbackOnTimeout lets interactive lookups try the next fast model on timeout
+    const timeoutFallbackAttempted: string[] = [];
+    const fallbackTimeoutRun = await runWithEvalModelFallback(
+      ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      async (modelId) => {
+        timeoutFallbackAttempted.push(modelId);
+        if (modelId === 'gemini-4-hydrogen') {
+          throw new LingoAppError('LL-EVAL-506', { safeContext: { reason: 'timeout' } });
+        }
+        return { ok: true };
+      },
+      { fallbackOnTimeout: true },
+    );
+    expect(timeoutFallbackAttempted).toEqual(['gemini-4-hydrogen', 'gemini-2.5-flash']);
+    expect(fallbackTimeoutRun.modelUsed).toBe('gemini-2.5-flash');
   });
 });

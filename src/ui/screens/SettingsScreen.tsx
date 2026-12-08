@@ -9,7 +9,7 @@ export function SettingsScreen() {
   return (
     <main
       tabIndex={-1}
-      className="lingo-panel-in mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-5 pb-24 sm:py-6 sm:pb-10 focus:outline-none"
+      className="lingo-panel-in mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-5 pb-28 sm:py-6 sm:pb-10 focus:outline-none"
     >
       <header className="flex flex-col gap-1">
         <h1

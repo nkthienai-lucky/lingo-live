@@ -117,20 +117,24 @@ export function HintRescueSheet({
           : '';
       const evalCandidates = resolveModelFallbackCandidates(
         settings.evaluatorModelId || safeTranslateModel,
-        evalModels,
-        3,
+        evalModels.length > 0 ? evalModels : ['gemini-2.5-flash'],
+        2,
         DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
       );
-      const { result } = await runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
-        translateViToL2QuickRescue({
-          vietnameseText: cleanVi,
-          language: activeLanguage,
-          targetBand: activeTargetBand,
-          apiKey: activeKey?.rawApiKey ?? '',
-          modelId: candidateModelId,
-          restClient,
-          ...(targetProfile ? { targetProfile } : {}),
-        }),
+      const { result } = await runWithEvalModelFallback(
+        evalCandidates,
+        (candidateModelId) =>
+          translateViToL2QuickRescue({
+            vietnameseText: cleanVi,
+            language: activeLanguage,
+            targetBand: activeTargetBand,
+            apiKey: activeKey?.rawApiKey ?? '',
+            modelId: candidateModelId,
+            restClient,
+            timeoutMs: 12_000,
+            ...(targetProfile ? { targetProfile } : {}),
+          }),
+        { fallbackOnTimeout: true },
       );
       setRescueResult(result);
     } catch (err) {
@@ -224,7 +228,7 @@ export function HintRescueSheet({
       </div>
 
       {isOpen && (
-        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mb-6 max-sm:max-h-[55vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
+        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mb-16 max-sm:max-h-[52vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
           {targetPhrases.length > 0 && (
             <div data-testid="hint-target-phrases-row" className="flex flex-col gap-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-success)]">

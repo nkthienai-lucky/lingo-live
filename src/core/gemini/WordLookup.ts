@@ -33,6 +33,8 @@ export interface WordLookupParams {
   apiKey?: string;
   modelId?: string;
   restClient?: Pick<GeminiRestClient, 'evaluateJson'>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 const WORD_LOOKUP_RESPONSE_SCHEMA: Record<string, unknown> = {
@@ -191,6 +193,10 @@ export async function lookupWordPhrase(params: WordLookupParams): Promise<WordLo
     modelId: params.modelId,
     promptText: buildLookupPrompt(params, cleanPhrase),
     responseSchema: WORD_LOOKUP_RESPONSE_SCHEMA,
+    timeoutMs: params.timeoutMs ?? 12_000,
+    retryOnTimeout: false,
+    maxOutputTokens: 320,
+    ...(params.signal ? { signal: params.signal } : {}),
   });
 
   const validated = parseWithSchema(WordLookupResultSchema, rawResult, 'LL-EVAL-502');
@@ -265,6 +271,8 @@ export async function translateViToL2QuickRescue(params: {
   modelId: string;
   restClient: Pick<GeminiRestClient, 'evaluateJson'>;
   targetProfile?: LanguageProfile;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<ViToL2RescueResult> {
   const cleanVi = params.vietnameseText.trim().slice(0, MAX_VI_RESCUE_INPUT_CHARS);
   if (!cleanVi) {
@@ -294,6 +302,10 @@ export async function translateViToL2QuickRescue(params: {
       targetProfile: params.targetProfile,
     }),
     responseSchema: VI_TO_L2_RESCUE_SCHEMA,
+    timeoutMs: params.timeoutMs ?? 12_000,
+    retryOnTimeout: false,
+    maxOutputTokens: 320,
+    ...(params.signal ? { signal: params.signal } : {}),
   });
 
   const validated = parseWithSchema(ViToL2RescueResultSchema, rawResult, 'LL-EVAL-502');
@@ -396,13 +408,19 @@ export async function translateTurnToVi(params: {
     sanitizeAndWrapUntrustedTurnText(cleanText),
   ].join('\n\n');
 
-  const { result: rawResult } = await runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
-    restClient.evaluateJson<unknown>({
-      apiKey: params.apiKey,
-      modelId: candidateModelId,
-      promptText,
-      responseSchema: TURN_TRANSLATE_VI_SCHEMA,
-    }),
+  const { result: rawResult } = await runWithEvalModelFallback(
+    evalCandidates,
+    (candidateModelId) =>
+      restClient.evaluateJson<unknown>({
+        apiKey: params.apiKey,
+        modelId: candidateModelId,
+        promptText,
+        responseSchema: TURN_TRANSLATE_VI_SCHEMA,
+        timeoutMs: 12_000,
+        retryOnTimeout: false,
+        maxOutputTokens: 360,
+      }),
+    { fallbackOnTimeout: true },
   );
 
   const validated = parseWithSchema(TurnTranslateViResultSchema, rawResult, 'LL-EVAL-502');

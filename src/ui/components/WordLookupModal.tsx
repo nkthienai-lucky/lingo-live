@@ -57,6 +57,7 @@ export function WordLookupModal({
   const [result, setResult] = useState<WordLookupResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pinning, setPinning] = useState(false);
+  const [retrySeq, setRetrySeq] = useState(0);
 
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -87,6 +88,7 @@ export function WordLookupModal({
     }
 
     let cancelled = false;
+    const abortController = new AbortController();
     setLoading(true);
     setResult(null);
     setErrorMessage(null);
@@ -113,11 +115,14 @@ export function WordLookupModal({
         }
 
         const activeKey = adapters ? await adapters.keyStorage.getActiveKey() : null;
-        if (cancelled) {
+        if (cancelled || abortController.signal.aborted) {
           return;
         }
-        const evalModels = activeKey?.profile.discoveredEvalModels ?? [];
-        const liveModels = activeKey?.profile.discoveredLiveModels ?? [];
+        if (!activeKey?.rawApiKey?.trim()) {
+          throw new LingoAppError('LL-AUTH-101');
+        }
+        const evalModels = activeKey.profile.discoveredEvalModels ?? [];
+        const liveModels = activeKey.profile.discoveredLiveModels ?? [];
         const safeTranslateModel =
           settings.translateModelId &&
           !liveModels.includes(settings.translateModelId) &&
@@ -126,8 +131,8 @@ export function WordLookupModal({
             : '';
         const evalCandidates = resolveModelFallbackCandidates(
           settings.evaluatorModelId || safeTranslateModel,
-          evalModels,
-          3,
+          evalModels.length > 0 ? evalModels : ['gemini-2.5-flash'],
+          2,
           DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
         );
 
@@ -140,16 +145,19 @@ export function WordLookupModal({
               ...(contextSentence ? { contextSentence } : {}),
               warmupPhrases: activeScenario?.warmupPhrases,
               phrasebook: useAppStore.getState().phrasebook,
-              apiKey: activeKey?.rawApiKey,
+              apiKey: activeKey.rawApiKey,
               modelId: candidateModelId,
               restClient,
+              timeoutMs: 12_000,
+              signal: abortController.signal,
             }),
+          { fallbackOnTimeout: true },
         );
         if (!cancelled) {
           setResult(restHit);
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !abortController.signal.aborted) {
           const isOffline =
             (typeof navigator !== 'undefined' && navigator.onLine === false) ||
             (err instanceof LingoAppError && err.code === 'LL-NET-201');
@@ -171,6 +179,7 @@ export function WordLookupModal({
 
     return () => {
       cancelled = true;
+      abortController.abort();
     };
   }, [
     isOpen,
@@ -182,6 +191,7 @@ export function WordLookupModal({
     settings.translateModelId,
     settings.evaluatorModelId,
     restClient,
+    retrySeq,
   ]);
 
   const isPinned = useMemo(() => {
@@ -306,10 +316,19 @@ export function WordLookupModal({
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-xs text-[var(--state-recording)]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-xs text-[var(--state-recording)]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{errorMessage}</span>
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{errorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRetrySeq((s) => s + 1)}
+            className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg border border-[var(--state-recording)]/50 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+          >
+            Thử lại
+          </button>
         </div>
       )}
 

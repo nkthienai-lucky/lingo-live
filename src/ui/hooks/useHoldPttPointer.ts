@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 
 function vibrateLightly(): void {
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -68,6 +74,10 @@ export function useHoldPttPointer({
       if (!isEnabled || !isHoldMode) {
         return;
       }
+      event.preventDefault();
+      if (typeof window !== 'undefined') {
+        window.getSelection?.()?.removeAllRanges?.();
+      }
       pointerHeldRef.current = true;
       activePointerIdRef.current = typeof event.pointerId === 'number' ? event.pointerId : null;
       if (typeof event.pointerId === 'number') {
@@ -81,6 +91,15 @@ export function useHoldPttPointer({
       onSetPttPressed(true);
     },
     [isEnabled, isHoldMode, onSetPttPressed],
+  );
+
+  const handleContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      if (isHoldMode) {
+        event.preventDefault();
+      }
+    },
+    [isHoldMode],
   );
 
   const handlePointerRelease = useCallback(
@@ -123,5 +142,6 @@ export function useHoldPttPointer({
     handlePointerRelease,
     releaseHeldPointerPtt,
     handleClick,
+    handleContextMenu,
   };
 }

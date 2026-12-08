@@ -138,67 +138,95 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
       {!showRadar ? (
         <div
           data-testid="weakness-radar-empty"
-          className="flex flex-col items-center gap-3.5 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-6 text-center"
+          className="flex flex-col items-center gap-3.5 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-4 text-center sm:p-6"
         >
           <svg
             aria-hidden="true"
-            viewBox="0 0 360 168"
-            className="h-36 w-full max-w-[360px] opacity-85"
+            viewBox="0 0 320 168"
+            className="h-40 w-full max-w-[340px] opacity-95"
           >
             {[0.35, 0.68, 1].map((scale) => {
-              const r = 50 * scale;
-              const pts = `180,${84 - r} ${180 + r},84 180,${84 + r} ${180 - r},84`;
+              const r = 46 * scale;
+              const pts = `160,${84 - r} ${160 + r},84 160,${84 + r} ${160 - r},84`;
               return (
                 <polygon
                   key={scale}
                   points={pts}
                   fill="none"
                   stroke="var(--border-control)"
-                  strokeOpacity={0.55}
+                  strokeOpacity={0.65}
                   strokeDasharray="3 3"
                   strokeWidth={1}
                 />
               );
             })}
             <line
-              x1={180}
-              y1={34}
-              x2={180}
-              y2={134}
+              x1={160}
+              y1={38}
+              x2={160}
+              y2={130}
               stroke="var(--border-control)"
-              strokeOpacity={0.45}
+              strokeOpacity={0.5}
               strokeDasharray="2 3"
               strokeWidth={1}
             />
             <line
-              x1={130}
+              x1={114}
               y1={84}
-              x2={230}
+              x2={206}
               y2={84}
               stroke="var(--border-control)"
-              strokeOpacity={0.45}
+              strokeOpacity={0.5}
               strokeDasharray="2 3"
               strokeWidth={1}
             />
             <polygon
-              points="180,46 218,84 180,116 142,84"
+              points="160,48 195,84 160,113 125,84"
               fill="var(--state-ai-speaking)"
-              fillOpacity={0.12}
+              fillOpacity={0.16}
               stroke="var(--state-ai-speaking)"
-              strokeOpacity={0.45}
+              strokeOpacity={0.6}
               strokeDasharray="4 3"
               strokeWidth={1.5}
             />
-            <text x={180} y={18} textAnchor="middle" fontSize="9.5" fill="var(--text-secondary)">
+            <text
+              x={160}
+              y={22}
+              textAnchor="middle"
+              fontSize="10.5"
+              fill="var(--text-primary)"
+              fillOpacity={0.82}
+            >
               {getAxisLabel('fluency')}
             </text>
-            <text x={240} y={87} textAnchor="start" fontSize="9.5" fill="var(--text-secondary)">
+            <text
+              x={214}
+              y={88}
+              textAnchor="start"
+              fontSize="10.5"
+              fill="var(--text-primary)"
+              fillOpacity={0.82}
+            >
               {getAxisLabel('lexical')}
             </text>
-            <text x={180} y={154} textAnchor="middle" fontSize="9.5" fill="var(--text-secondary)">
+            <text
+              x={160}
+              y={152}
+              textAnchor="middle"
+              fontSize="10.5"
+              fill="var(--text-primary)"
+              fillOpacity={0.82}
+            >
               {getAxisLabel('grammar')}
             </text>
-            <text x={120} y={87} textAnchor="end" fontSize="9.5" fill="var(--text-secondary)">
+            <text
+              x={106}
+              y={88}
+              textAnchor="end"
+              fontSize="10.5"
+              fill="var(--text-primary)"
+              fillOpacity={0.82}
+            >
               {getAxisLabel('pronunciation')}
             </text>
           </svg>

@@ -383,10 +383,13 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                     inert={isExpanded ? undefined : true}
                     className="lingo-collapse-inner"
                   >
-                    <ol start={group.startOrder} className="relative flex flex-col gap-3 pt-2 pl-7">
+                    <ol
+                      start={group.startOrder}
+                      className="relative flex flex-col gap-3 pt-2 pl-6 sm:pl-7"
+                    >
                       <span
                         aria-hidden="true"
-                        className="absolute bottom-6 left-[11px] top-6 w-0.5 rounded-full bg-[var(--border-subtle)]"
+                        className="absolute bottom-6 left-[9px] top-6 w-0.5 rounded-full bg-[var(--border-subtle)] sm:left-[11px]"
                       />
                       {group.lessons.map((lesson) => {
                         const isDone = completedSet.has(lesson.id);
@@ -396,7 +399,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                           <li
                             key={lesson.id}
                             data-testid={`study-lesson-${lesson.id}`}
-                            className={`lingo-card-hover relative flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 sm:p-4 ${
+                            className={`lingo-card-hover relative flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4 ${
                               isNext
                                 ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
@@ -404,7 +407,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                           >
                             <span
                               aria-hidden="true"
-                              className={`absolute -left-7 top-4 flex h-6 w-6 items-center justify-center rounded-full ${
+                              className={`absolute -left-6 top-4 flex h-5 w-5 items-center justify-center rounded-full sm:-left-7 sm:h-6 sm:w-6 ${
                                 isDone
                                   ? 'bg-[var(--state-success)] text-white shadow-sm'
                                   : isNext
@@ -450,12 +453,12 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               </p>
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                               <button
                                 type="button"
                                 aria-pressed={isDone}
                                 onClick={() => void handleToggleCompleted(lesson.id)}
-                                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium ${
+                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium sm:w-auto ${
                                   isDone
                                     ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                                     : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -477,7 +480,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                 type="button"
                                 disabled={launchingId !== null}
                                 onClick={() => void handleStartLesson(lesson)}
-                                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50"
+                                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50 sm:w-auto"
                               >
                                 {isLaunching ? (
                                   <Loader2

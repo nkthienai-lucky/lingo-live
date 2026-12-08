@@ -298,5 +298,31 @@ describe('WordLookup', () => {
       expect(localResult.source).toBe('local');
       expect(localResult.phrase).toBe('{会議|かいぎ}');
     });
+
+    it('bounds interactive lookup wait with timeoutMs=12000, retryOnTimeout=false, maxOutputTokens, and signal forwarding', async () => {
+      const evaluateJson = vi.fn().mockResolvedValue({
+        phrase: 'commute',
+        meaningVi: 'đi làm hằng ngày',
+      });
+      const controller = new AbortController();
+
+      await lookupWordPhrase({
+        language: 'en',
+        phrase: 'commute',
+        apiKey: 'test-key',
+        modelId: 'gemini-2.5-flash',
+        restClient: { evaluateJson },
+        signal: controller.signal,
+      });
+
+      expect(evaluateJson).toHaveBeenCalledWith(
+        expect.objectContaining({
+          timeoutMs: 12_000,
+          retryOnTimeout: false,
+          maxOutputTokens: 320,
+          signal: controller.signal,
+        }),
+      );
+    });
   });
 });

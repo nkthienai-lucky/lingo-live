@@ -506,7 +506,7 @@ export function QuickSetupBar({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.languageLabel')}

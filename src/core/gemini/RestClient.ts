@@ -39,12 +39,18 @@ const FALLBACK_ELIGIBLE_CODES = new Set([
   'LL-EVAL-506',
 ]);
 
-export function isFallbackEligibleModelError(err: unknown): boolean {
+export function isFallbackEligibleModelError(
+  err: unknown,
+  options?: { fallbackOnTimeout?: boolean },
+): boolean {
   if (!(err instanceof LingoAppError) || !FALLBACK_ELIGIBLE_CODES.has(err.code)) {
     return false;
   }
-  if (err.code === 'LL-EVAL-506' && err.safeContext?.reason === 'timeout') {
+  if (err.code === 'LL-EVAL-506' && err.safeContext?.reason === 'aborted') {
     return false;
+  }
+  if (err.code === 'LL-EVAL-506' && err.safeContext?.reason === 'timeout') {
+    return Boolean(options?.fallbackOnTimeout);
   }
   return true;
 }
@@ -113,6 +119,7 @@ export function resolveModelFallbackCandidates(
 export async function runWithEvalModelFallback<T>(
   candidates: ReadonlyArray<string>,
   attempt: (modelId: string) => Promise<T>,
+  options?: { fallbackOnTimeout?: boolean },
 ): Promise<{ result: T; modelUsed: string; fallbackAttempted: boolean }> {
   const usable = candidates.map((m) => normalizeModelId(m)).filter((m) => m.length > 0);
   if (usable.length === 0) {
@@ -131,7 +138,7 @@ export async function runWithEvalModelFallback<T>(
       };
     } catch (err) {
       lastErr = err;
-      if (!isFallbackEligibleModelError(err) || i === usable.length - 1) {
+      if (!isFallbackEligibleModelError(err, options) || i === usable.length - 1) {
         throw err;
       }
     }
@@ -173,6 +180,7 @@ interface RawGenerateContentResponse {
     content?: {
       parts?: Array<{
         text?: string;
+        thought?: boolean;
       }>;
     };
   }>;
@@ -378,7 +386,7 @@ function normalizeModelId(rawName: string): string {
 }
 
 const NON_EVAL_MODEL_RE =
-  /(?:-tts\b|-image\b|\blyria\b|\brobotics\b|computer-use|deep-research|nano-banana|antigravity|customtools|transcribe|^gemma-|^genie-|-embedding\b|-decision\b)/i;
+  /(?:-tts\b|-image\b|\blyria\b|\brobotics\b|computer-use|deep-research|nano-banana|antigravity|customtools|transcribe|^gemma-|^genie-|-embedding\b|-decision\b|-live\b|native-audio|audio-dialog|-thinking\b|\baqa\b)/i;
 const EXCLUDED_LIVE_MODEL_RE = /(?:\brobotics\b|\btranscribe\b)/i;
 
 function scoreLiveModel(modelId: string): number {
@@ -518,7 +526,7 @@ function scoreEvalModel(modelId: string): number {
     return lower.includes('flash') ? 16 : 25;
   }
   if (lower.includes('flash') && !lower.includes('lite')) {
-    return lower === 'gemini-2.5-flash' ? 18 : 14;
+    return lower === 'gemini-2.5-flash' ? 14 : 15;
   }
   if (lower.includes('flash')) {
     return 15;
@@ -585,11 +593,19 @@ export class GeminiRestClient {
     url: string,
     init: RequestInit,
     timeoutMs: number,
+    externalSignal?: AbortSignal,
   ): Promise<Response> {
+    if (externalSignal?.aborted) {
+      throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
+    const onExternalAbort = () => {
+      controller.abort();
+    };
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
 
     try {
       return await this.fetchFn(url, {
@@ -598,6 +614,7 @@ export class GeminiRestClient {
       });
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
     }
   }
 
@@ -772,6 +789,8 @@ export class GeminiRestClient {
     clips?: SelectedAudioClip[];
     timeoutMs?: number;
     retryOnTimeout?: boolean;
+    signal?: AbortSignal;
+    maxOutputTokens?: number;
   }): Promise<T> {
     if (!params.apiKey.trim()) {
       throw createAppError('LL-AUTH-101');
@@ -801,6 +820,9 @@ export class GeminiRestClient {
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: params.responseSchema,
+        ...(params.maxOutputTokens !== undefined
+          ? { maxOutputTokens: params.maxOutputTokens }
+          : {}),
       },
     });
 
@@ -816,6 +838,7 @@ export class GeminiRestClient {
           body: requestBody,
         },
         timeoutMs,
+        params.signal,
       );
     };
 
@@ -823,12 +846,21 @@ export class GeminiRestClient {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         response = await sendAttempt();
-        if (response.status === 503 && attempt === 0) {
+        if (response.status === 503 && attempt === 0 && !params.signal?.aborted) {
           await delay(this.retryDelayMs);
           continue;
         }
         break;
       } catch (err) {
+        if (params.signal?.aborted) {
+          throw createAppError('LL-EVAL-506', {
+            safeContext: {
+              operation: 'evaluateJson',
+              reason: 'aborted',
+              timeoutMs,
+            },
+          });
+        }
         const timedOut = isAbortError(err);
         const retryOnTimeout = params.retryOnTimeout ?? true;
         if (timedOut && retryOnTimeout && attempt === 0) {
@@ -866,11 +898,19 @@ export class GeminiRestClient {
       throw createAppError('LL-EVAL-502');
     }
 
-    const textParts = rawEnvelope.candidates?.[0]?.content?.parts
-      ?.map((part) => (typeof part.text === 'string' ? part.text : ''))
+    const envelopeParts = rawEnvelope.candidates?.[0]?.content?.parts ?? [];
+    const nonThoughtParts = envelopeParts
+      .filter((part) => part.thought !== true && typeof part.text === 'string')
+      .map((part) => part.text ?? '')
       .filter((text) => text.length > 0);
+    const fallbackAllParts =
+      nonThoughtParts.length > 0
+        ? nonThoughtParts
+        : envelopeParts
+            .map((part) => (typeof part.text === 'string' ? part.text : ''))
+            .filter((text) => text.length > 0);
 
-    const combinedText = textParts?.join('') ?? '';
+    const combinedText = fallbackAllParts.join('');
     if (!combinedText.trim()) {
       throw createAppError('LL-EVAL-502');
     }

@@ -131,50 +131,52 @@ export function SpeakingPartnerBar({
     <section
       aria-label="Tùy chỉnh bạn đối thoại AI"
       data-testid="speaking-partner-bar"
-      className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-3"
+      className="flex flex-col gap-3 rounded-xl border-0 bg-transparent p-0 sm:border sm:border-[var(--border-chip)] sm:bg-[var(--bg-recessed)] sm:p-3"
     >
       <div
         role="group"
         aria-label="Gợi ý nhanh bạn đối thoại"
-        className="flex flex-wrap items-center gap-1.5"
+        className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center"
       >
-        <span className="mr-1 text-[11px] font-medium text-[var(--text-secondary)]">
+        <span className="text-[11px] font-medium text-[var(--text-secondary)] sm:mr-1">
           Chế độ nhanh:
         </span>
-        {COACH_PRESETS.map((preset) => {
-          const isActive =
-            activeCorrection === preset.correction &&
-            activePace === preset.pace &&
-            activeMood === preset.mood;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              data-testid={`partner-preset-${preset.id}`}
-              aria-pressed={isActive}
-              disabled={disabled}
-              title={preset.hint}
-              onClick={() =>
-                applySetting({
-                  correctionIntensity: preset.correction,
-                  aiPaceStyle: preset.pace,
-                  personaMood: preset.mood,
-                  voiceByLanguage: {
-                    ...settings.voiceByLanguage,
-                    [activeLanguage]: preset.voice,
-                  },
-                })
-              }
-              className={`lingo-press lingo-focusable min-h-9 rounded-full border px-3 py-1 text-xs font-medium disabled:opacity-50 ${
-                isActive
-                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] font-semibold text-[var(--accent-text)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-control-hover)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
+        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
+          {COACH_PRESETS.map((preset) => {
+            const isActive =
+              activeCorrection === preset.correction &&
+              activePace === preset.pace &&
+              activeMood === preset.mood;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                data-testid={`partner-preset-${preset.id}`}
+                aria-pressed={isActive}
+                disabled={disabled}
+                title={preset.hint}
+                onClick={() =>
+                  applySetting({
+                    correctionIntensity: preset.correction,
+                    aiPaceStyle: preset.pace,
+                    personaMood: preset.mood,
+                    voiceByLanguage: {
+                      ...settings.voiceByLanguage,
+                      [activeLanguage]: preset.voice,
+                    },
+                  })
+                }
+                className={`lingo-press lingo-focusable min-h-9 rounded-full border px-2 py-1 text-center text-[11px] font-medium disabled:opacity-50 sm:px-3 sm:text-xs ${
+                  isActive
+                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] font-semibold text-[var(--accent-text)]'
+                    : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-control-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

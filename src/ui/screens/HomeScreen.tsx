@@ -69,26 +69,28 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
 
           <section
             aria-label={t('screens.home.statsSummary')}
-            className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 [box-shadow:var(--shadow-control)] sm:shrink-0 sm:rounded-full"
+            className="grid w-full grid-cols-3 divide-x divide-[var(--border-subtle)]/70 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 [box-shadow:var(--shadow-control)] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:items-center sm:gap-1 sm:divide-x-0 sm:rounded-full"
           >
             <button
               type="button"
               onClick={() => openLibraryTab('history')}
-              className="lingo-press lingo-focusable group inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] sm:rounded-full"
+              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] sm:inline-flex sm:flex-row sm:justify-start sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1 sm:text-left"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-ai-bg)]">
-                <MessageSquare
-                  className="h-3 w-3 text-[var(--state-ai-speaking)]"
-                  aria-hidden="true"
-                />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-ai-bg)]">
+                  <MessageSquare
+                    className="h-3 w-3 text-[var(--state-ai-speaking)]"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span
+                  data-testid="home-stat-sessions"
+                  className="tabular-nums font-bold text-[var(--text-primary)]"
+                >
+                  {totalSessions}
+                </span>
               </span>
-              <span
-                data-testid="home-stat-sessions"
-                className="tabular-nums font-bold text-[var(--text-primary)]"
-              >
-                {totalSessions}
-              </span>
-              <span className="text-[11px] text-[var(--text-secondary)]">
+              <span className="text-[11px] leading-tight text-[var(--text-secondary)]">
                 {t('screens.home.totalSessions')}
               </span>
               <ChevronRight
@@ -100,18 +102,20 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             <button
               type="button"
               onClick={() => openLibraryTab('mistakes')}
-              className="lingo-press lingo-focusable group inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] sm:rounded-full"
+              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] sm:inline-flex sm:flex-row sm:justify-start sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1 sm:text-left"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-wait-bg)]">
-                <Flame className="h-3 w-3 text-[var(--state-waiting)]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-wait-bg)]">
+                  <Flame className="h-3 w-3 text-[var(--state-waiting)]" aria-hidden="true" />
+                </span>
+                <span
+                  data-testid="home-stat-mistakes"
+                  className="tabular-nums font-bold text-[var(--text-primary)]"
+                >
+                  {openMistakes}
+                </span>
               </span>
-              <span
-                data-testid="home-stat-mistakes"
-                className="tabular-nums font-bold text-[var(--text-primary)]"
-              >
-                {openMistakes}
-              </span>
-              <span className="text-[11px] text-[var(--text-secondary)]">
+              <span className="text-[11px] leading-tight text-[var(--text-secondary)]">
                 {t('screens.home.openMistakes')}
               </span>
               <ChevronRight
@@ -123,18 +127,20 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             <button
               type="button"
               onClick={() => openLibraryTab('phrasebook')}
-              className="lingo-press lingo-focusable group inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs hover:bg-[var(--bg-elevated)] sm:rounded-full"
+              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] sm:inline-flex sm:flex-row sm:justify-start sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1 sm:text-left"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-success-bg)]">
-                <Bookmark className="h-3 w-3 text-[var(--state-success)]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-success-bg)]">
+                  <Bookmark className="h-3 w-3 text-[var(--state-success)]" aria-hidden="true" />
+                </span>
+                <span
+                  data-testid="home-stat-phrases"
+                  className="tabular-nums font-bold text-[var(--text-primary)]"
+                >
+                  {pinnedPhrases}
+                </span>
               </span>
-              <span
-                data-testid="home-stat-phrases"
-                className="tabular-nums font-bold text-[var(--text-primary)]"
-              >
-                {pinnedPhrases}
-              </span>
-              <span className="text-[11px] text-[var(--text-secondary)]">
+              <span className="text-[11px] leading-tight text-[var(--text-secondary)]">
                 {t('screens.home.pinnedPhrases')}
               </span>
               <ChevronRight

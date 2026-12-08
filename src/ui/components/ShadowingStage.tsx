@@ -54,15 +54,20 @@ export function ShadowingStage() {
   const isMicAllowed = isReady && shadowingPhase === 'ShadowingUser';
   const isPlaybackBusy = isShadowingPlaying;
 
-  const { handlePointerDown, handlePointerRelease, releaseHeldPointerPtt, handleClick } =
-    useHoldPttPointer({
-      isEnabled: isMicAllowed,
-      isHoldMode: !a11yTapToTogglePtt,
-      isToggleMode: a11yTapToTogglePtt,
-      isPttPressed,
-      onSetPttPressed: setPttPressed,
-      onTogglePtt: toggleA11yPtt,
-    });
+  const {
+    handlePointerDown,
+    handlePointerRelease,
+    releaseHeldPointerPtt,
+    handleClick,
+    handleContextMenu,
+  } = useHoldPttPointer({
+    isEnabled: isMicAllowed,
+    isHoldMode: !a11yTapToTogglePtt,
+    isToggleMode: a11yTapToTogglePtt,
+    isPttPressed,
+    onSetPttPressed: setPttPressed,
+    onTogglePtt: toggleA11yPtt,
+  });
 
   useEffect(() => {
     setResolvedPhoneticsByKey({});
@@ -256,13 +261,15 @@ export function ShadowingStage() {
           type="button"
           data-testid="shadowing-ptt-button"
           disabled={!isMicAllowed}
+          draggable={false}
           aria-pressed={isPttPressed}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerRelease}
           onPointerCancel={handlePointerRelease}
           onLostPointerCapture={releaseHeldPointerPtt}
+          onContextMenu={handleContextMenu}
           onClick={handleClick}
-          className={`min-h-9 ms-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-45 ${
+          className={`lingo-hold-surface min-h-9 ms-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-45 ${
             isPttPressed
               ? 'bg-[var(--state-recording-btn)] text-white'
               : 'border border-[var(--border-control)] bg-[var(--bg-recessed)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
