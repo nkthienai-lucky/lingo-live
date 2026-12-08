@@ -1,6 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { LingoAppError } from '../../../src/core/errors/AppError';
-import { lookupWordPhrase, segmentSentenceWords } from '../../../src/core/gemini/WordLookup';
+import {
+  fetchEdgeDictionaryLookup,
+  lookupWordPhrase,
+  segmentSentenceWords,
+} from '../../../src/core/gemini/WordLookup';
+import {
+  clearWordLookupCache,
+  getCachedWordLookup,
+  setCachedWordLookup,
+} from '../../../src/core/gemini/WordLookupCache';
 import type { PhrasebookEntry, WarmupPhrase } from '../../../src/core/storage/types';
 
 describe('WordLookup', () => {
@@ -319,10 +328,84 @@ describe('WordLookup', () => {
         expect.objectContaining({
           timeoutMs: 12_000,
           retryOnTimeout: false,
-          maxOutputTokens: 320,
+          maxOutputTokens: 480,
           signal: controller.signal,
         }),
       );
+    });
+  });
+
+  describe('WordLookupCache & fetchEdgeDictionaryLookup', () => {
+    afterEach(() => {
+      clearWordLookupCache();
+    });
+
+    it('stores, normalizes, and retrieves cached lookups at 0ms', () => {
+      expect(getCachedWordLookup('en', 'oat milk')).toBeNull();
+      setCachedWordLookup(
+        'en',
+        'Oat-Milk!',
+        {
+          phrase: 'Oat-Milk',
+          phonetics: '/oʊt mɪlk/',
+          meaningVi: 'sữa yến mạch',
+          definitionL2: 'A plant milk derived from whole oat grains.',
+        },
+        'dictionary',
+      );
+      const hit = getCachedWordLookup('en', '  oat-milk? ');
+      expect(hit).not.toBeNull();
+      expect(hit?.source).toBe('cache');
+      expect(hit?.meaningVi).toBe('sữa yến mạch');
+      expect(hit?.definitionL2).toBe('A plant milk derived from whole oat grains.');
+    });
+
+    it('fetches /api/dictionary gracefully and returns null on non-ok or non-JSON responses', async () => {
+      const okFetch = vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              phrase: 'reschedule',
+              phonetics: '/ˌriːˈskɛdʒuːl/',
+              partOfSpeech: 'Động từ',
+              meaningVi: 'lên lịch lại',
+              definitionL2: 'Change the time of a planned event.',
+              example: 'We had to reschedule the meeting.',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      );
+      const hit = await fetchEdgeDictionaryLookup({
+        language: 'en',
+        phrase: 'reschedule!',
+        fetchFn: okFetch as unknown as typeof fetch,
+      });
+      expect(hit?.source).toBe('dictionary');
+      expect(hit?.definitionL2).toBe('Change the time of a planned event.');
+
+      const htmlFetch = vi.fn(
+        async () =>
+          new Response('<!doctype html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html' },
+          }),
+      );
+      const missHtml = await fetchEdgeDictionaryLookup({
+        language: 'en',
+        phrase: 'reschedule',
+        fetchFn: htmlFetch as unknown as typeof fetch,
+      });
+      expect(missHtml).toBeNull();
+
+      const errFetch = vi.fn(async () => {
+        throw new Error('network down');
+      });
+      const missErr = await fetchEdgeDictionaryLookup({
+        language: 'en',
+        phrase: 'reschedule',
+        fetchFn: errFetch as unknown as typeof fetch,
+      });
+      expect(missErr).toBeNull();
     });
   });
 });

@@ -18,9 +18,9 @@ import {
   runWithEvalModelFallback,
 } from './RestClient';
 
-/** Word/phrase lookup result tagged with whether it resolved locally or via Gemini REST (`BR-34`). */
+/** Word/phrase lookup result tagged with where it resolved (`BR-34`). */
 export interface WordLookupResponse extends WordLookupResult {
-  source: 'local' | 'rest';
+  source: 'local' | 'cache' | 'dictionary' | 'rest';
 }
 
 /** Parameters for `lookupWordPhrase()`, checking local caches before falling back to REST. */
@@ -35,6 +35,7 @@ export interface WordLookupParams {
   restClient?: Pick<GeminiRestClient, 'evaluateJson'>;
   timeoutMs?: number;
   signal?: AbortSignal;
+  skipLocalCache?: boolean;
 }
 
 const WORD_LOOKUP_RESPONSE_SCHEMA: Record<string, unknown> = {
@@ -42,8 +43,16 @@ const WORD_LOOKUP_RESPONSE_SCHEMA: Record<string, unknown> = {
   properties: {
     phrase: { type: 'STRING' },
     phonetics: { type: 'STRING' },
+    partOfSpeech: { type: 'STRING' },
     meaningVi: { type: 'STRING' },
+    meaningDetailVi: { type: 'STRING' },
+    definitionL2: { type: 'STRING' },
     example: { type: 'STRING' },
+    exampleVi: { type: 'STRING' },
+    synonyms: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+    },
   },
   required: ['phrase', 'meaningVi'],
 };
@@ -55,7 +64,8 @@ function stripOuterPunctuation(token: string): string {
   return token.replace(OUTER_PUNCTUATION_RE, '');
 }
 
-function normalizeLookupKey(text: string): string {
+/** Normalizes a phrase or word into a lowercase, punctuation-trimmed cache lookup key. */
+export function normalizeLookupKey(text: string): string {
   const plain = stripJaRubyAnnotations(text);
   return stripOuterPunctuation(plain).trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -142,8 +152,76 @@ function buildLookupPrompt(params: WordLookupParams, cleanPhrase: string): strin
 
   return (
     `Explain the ${params.language} word or phrase "${cleanPhrase}" for a Vietnamese learner.${contextPart} ` +
-    `Return JSON with phrase, optional phonetics, concise Vietnamese meaningVi, and one short natural example sentence. ${phoneticsHint}`
+    `Return JSON with phrase, optional phonetics, partOfSpeech (Vietnamese label like Danh từ/Động từ/Tính từ), ` +
+    `concise Vietnamese meaningVi, specific Vietnamese nuance explanation meaningDetailVi, ` +
+    `clear definitionL2 written directly in ${params.language}, one short natural example sentence, ` +
+    `Vietnamese translation exampleVi, and optional up to 4 synonyms in ${params.language}. ${phoneticsHint}`
   );
+}
+
+/** Parameters for querying the zero-Gemini same-origin Edge dictionary `/api/dictionary`. */
+export interface EdgeDictionaryLookupParams {
+  language: LanguageCode;
+  phrase: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  fetchFn?: typeof fetch;
+}
+
+/**
+ * Queries same-origin Cloudflare Pages `/api/dictionary` for fast bilingual + monolingual
+ * dictionary definitions without consuming Gemini API quota. Returns `null` on miss/offline.
+ */
+export async function fetchEdgeDictionaryLookup(
+  params: EdgeDictionaryLookupParams,
+): Promise<WordLookupResponse | null> {
+  const phraseWithoutRuby =
+    params.language === 'ja' ? stripJaRubyAnnotations(params.phrase) : params.phrase;
+  const cleanPhrase = stripOuterPunctuation(phraseWithoutRuby).trim() || phraseWithoutRuby.trim();
+  if (!cleanPhrase || cleanPhrase.length > 120) {
+    return null;
+  }
+
+  const fetchImpl = params.fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+  if (!fetchImpl) {
+    return null;
+  }
+
+  const timeoutMs = params.timeoutMs ?? 4500;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  params.signal?.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    const url = `/api/dictionary?lang=${encodeURIComponent(params.language)}&q=${encodeURIComponent(cleanPhrase)}`;
+    const res = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const contentType = res.headers?.get?.('content-type') ?? '';
+    if (contentType && !contentType.toLowerCase().includes('json')) {
+      return null;
+    }
+    const raw = (await res.json()) as unknown;
+    const parsed = WordLookupResultSchema.safeParse(raw);
+    if (!parsed.success) {
+      return null;
+    }
+    return {
+      ...parsed.data,
+      source: 'dictionary',
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    params.signal?.removeEventListener('abort', onAbort);
+  }
 }
 
 /**
@@ -162,18 +240,20 @@ export async function lookupWordPhrase(params: WordLookupParams): Promise<WordLo
     params.language === 'ja' ? stripJaRubyAnnotations(params.phrase) : params.phrase;
   const cleanPhrase = stripOuterPunctuation(phraseWithoutRuby).trim() || phraseWithoutRuby.trim();
 
-  const warmupMatch = findLocalWarmupMatch(normalizedKey, params.warmupPhrases ?? []);
-  if (warmupMatch) {
-    return warmupMatch;
-  }
+  if (!params.skipLocalCache) {
+    const warmupMatch = findLocalWarmupMatch(normalizedKey, params.warmupPhrases ?? []);
+    if (warmupMatch) {
+      return warmupMatch;
+    }
 
-  const phrasebookMatch = findLocalPhrasebookMatch(
-    normalizedKey,
-    params.language,
-    params.phrasebook ?? [],
-  );
-  if (phrasebookMatch) {
-    return phrasebookMatch;
+    const phrasebookMatch = findLocalPhrasebookMatch(
+      normalizedKey,
+      params.language,
+      params.phrasebook ?? [],
+    );
+    if (phrasebookMatch) {
+      return phrasebookMatch;
+    }
   }
 
   if (!params.apiKey?.trim()) {
@@ -195,7 +275,7 @@ export async function lookupWordPhrase(params: WordLookupParams): Promise<WordLo
     responseSchema: WORD_LOOKUP_RESPONSE_SCHEMA,
     timeoutMs: params.timeoutMs ?? 12_000,
     retryOnTimeout: false,
-    maxOutputTokens: 320,
+    maxOutputTokens: 480,
     ...(params.signal ? { signal: params.signal } : {}),
   });
 

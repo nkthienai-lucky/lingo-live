@@ -73,6 +73,7 @@ import type {
   SyncDeltaResponse,
   SyncEntityEnvelope,
   WordLookupResult,
+  WordLookupSense,
 } from './types';
 
 export const TrackIdSchema = z.enum(['beginner', 'everyday', 'workplace', 'exam', 'byo']);
@@ -843,19 +844,95 @@ export const SyncDeltaResponseSchema: z.ZodType<SyncDeltaResponse> = z.object({
   hasMore: z.boolean(),
 });
 
+const WordLookupSenseSchema: z.ZodType<WordLookupSense> = z
+  .object({
+    partOfSpeech: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    meaningVi: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    definitionL2: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    example: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  })
+  .transform((sense) => ({
+    ...(sense.partOfSpeech ? { partOfSpeech: sense.partOfSpeech } : {}),
+    ...(sense.meaningVi ? { meaningVi: sense.meaningVi } : {}),
+    ...(sense.definitionL2 ? { definitionL2: sense.definitionL2 } : {}),
+    ...(sense.example ? { example: sense.example } : {}),
+  }));
+
 /** Zod runtime schema validating transcript `WordLookupResult` payloads. */
-export const WordLookupResultSchema: z.ZodType<WordLookupResult> = z.object({
-  phrase: z.string().min(1),
-  phonetics: z
-    .string()
-    .nullish()
-    .transform((v) => v ?? undefined),
-  meaningVi: z.string().min(1),
-  example: z
-    .string()
-    .nullish()
-    .transform((v) => v ?? undefined),
-});
+export const WordLookupResultSchema: z.ZodType<WordLookupResult> = z
+  .object({
+    phrase: z.string().min(1),
+    phonetics: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v : undefined)),
+    meaningVi: z.string().min(1),
+    example: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v : undefined)),
+    partOfSpeech: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    meaningDetailVi: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    definitionL2: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    senses: z
+      .array(WordLookupSenseSchema)
+      .nullish()
+      .transform((arr) => {
+        if (!arr) return undefined;
+        const filtered = arr.filter((s) => Boolean(s.meaningVi || s.definitionL2 || s.example));
+        return filtered.length > 0 ? filtered : undefined;
+      }),
+    synonyms: z
+      .array(z.string())
+      .nullish()
+      .transform((arr) => {
+        if (!arr) return undefined;
+        const filtered = arr.map((s) => s.trim()).filter((s) => s.length > 0);
+        return filtered.length > 0 ? filtered : undefined;
+      }),
+    exampleVi: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+    jlptOrLevel: z
+      .string()
+      .nullish()
+      .transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  })
+  .transform((val) => ({
+    phrase: val.phrase,
+    ...(val.phonetics !== undefined ? { phonetics: val.phonetics } : {}),
+    meaningVi: val.meaningVi,
+    ...(val.example !== undefined ? { example: val.example } : {}),
+    ...(val.partOfSpeech !== undefined ? { partOfSpeech: val.partOfSpeech } : {}),
+    ...(val.meaningDetailVi !== undefined ? { meaningDetailVi: val.meaningDetailVi } : {}),
+    ...(val.definitionL2 !== undefined ? { definitionL2: val.definitionL2 } : {}),
+    ...(val.senses !== undefined ? { senses: val.senses } : {}),
+    ...(val.synonyms !== undefined ? { synonyms: val.synonyms } : {}),
+    ...(val.exampleVi !== undefined ? { exampleVi: val.exampleVi } : {}),
+    ...(val.jlptOrLevel !== undefined ? { jlptOrLevel: val.jlptOrLevel } : {}),
+  }));
 
 /**
  * Validates unknown input against a Zod schema and throws a standardized `LingoAppError`

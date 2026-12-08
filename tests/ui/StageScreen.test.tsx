@@ -2095,5 +2095,98 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(pinBtn.className).toContain('bg-[var(--bg-elevated)]');
       expect(pinBtn.className).not.toContain('bg-[var(--tint-success-bg)]');
     });
+
+    it('resolves rich bilingual + L2 definitions via /api/dictionary (0 Gemini calls), reuses persistent cache at 0ms, and supports explicit AI context analysis', async () => {
+      const evaluateJson = vi.fn(async () => ({
+        phrase: 'reschedule',
+        phonetics: '/ˌriːˈskɛdʒuːl/',
+        partOfSpeech: 'Động từ',
+        meaningVi: 'dời lịch hẹn',
+        meaningDetailVi: 'Trong câu này mang nghĩa đổi giờ họp sang ngày hôm sau.',
+        definitionL2: 'To arrange for an event to take place at a later time.',
+        example: 'Can we reschedule our meeting for Friday?',
+        exampleVi: 'Chúng ta có thể dời cuộc họp sang thứ Sáu không?',
+      }));
+      useAppStore.setState({
+        restClient: { evaluateJson } as unknown as GeminiRestClient,
+      });
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            phrase: 'reschedule',
+            phonetics: '/ˌriːˈskɛdʒuːl/',
+            partOfSpeech: 'Động từ',
+            jlptOrLevel: 'CEFR B2',
+            meaningVi: 'lên lịch lại',
+            meaningDetailVi: 'Thay đổi thời gian của một sự kiện đã lên kế hoạch.',
+            definitionL2: 'Change the time of a planned event.',
+            senses: [
+              {
+                partOfSpeech: 'Động từ',
+                meaningVi: 'sắp xếp lại lịch',
+                definitionL2: 'Assign a new time slot.',
+              },
+            ],
+            synonyms: ['postpone', 'rearrange'],
+            example: 'The concert has been rescheduled.',
+            exampleVi: 'Buổi hòa nhạc đã được lên lịch lại.',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+      try {
+        const { unmount } = render(
+          <WordLookupModal
+            isOpen={true}
+            phrase="reschedule"
+            contextSentence="Can we reschedule our meeting?"
+            onClose={vi.fn()}
+          />,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByText('lên lịch lại')).toBeInTheDocument();
+        });
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(evaluateJson).not.toHaveBeenCalled();
+        expect(screen.getByText('Từ điển')).toBeInTheDocument();
+        expect(screen.getByText('CEFR B2')).toBeInTheDocument();
+        expect(screen.getByText('Change the time of a planned event.')).toBeInTheDocument();
+        expect(screen.getByText(/Thay đổi thời gian của một sự kiện/i)).toBeInTheDocument();
+        expect(screen.getByText(/Buổi hòa nhạc đã được lên lịch lại/i)).toBeInTheDocument();
+        expect(screen.getByText('postpone')).toBeInTheDocument();
+
+        unmount();
+
+        // Second open must hit persistent cache (0 fetch calls, 0 Gemini calls)
+        render(
+          <WordLookupModal
+            isOpen={true}
+            phrase="reschedule"
+            contextSentence="Can we reschedule our meeting?"
+            onClose={vi.fn()}
+          />,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByText('Đã lưu (0ms)')).toBeInTheDocument();
+        });
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(evaluateJson).not.toHaveBeenCalled();
+
+        // Explicit deep context analysis triggers Gemini AI
+        fireEvent.click(screen.getByTestId('word-lookup-ai-context-btn'));
+        await waitFor(() => {
+          expect(screen.getByText('dời lịch hẹn')).toBeInTheDocument();
+        });
+        expect(evaluateJson).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('Gemini AI')).toBeInTheDocument();
+        expect(screen.getByText(/đổi giờ họp sang ngày hôm sau/i)).toBeInTheDocument();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
   });
 });

@@ -2500,5 +2500,13 @@ export function resetAppStoreForTesting(): void {
     clearTimeout(autoSyncTimerId);
     autoSyncTimerId = null;
   }
+  (
+    globalThis as { __LINGO_CLEAR_WORD_LOOKUP_CACHE__?: () => void }
+  ).__LINGO_CLEAR_WORD_LOOKUP_CACHE__?.();
+  try {
+    globalThis.localStorage?.removeItem?.('lingo.wordLookupCache.v1');
+  } catch {
+    // Ignore in environments without storage
+  }
   useAppStore.setState(buildInitialDataState());
 }

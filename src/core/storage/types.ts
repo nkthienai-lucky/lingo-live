@@ -624,10 +624,25 @@ export interface PackManifest {
   catalogs?: PackManifestCatalogEntry[];
 }
 
+/** One part-of-speech sense entry returned by rich bilingual/monolingual lookup. */
+export interface WordLookupSense {
+  partOfSpeech?: string;
+  meaningVi?: string;
+  definitionL2?: string;
+  example?: string;
+}
+
 /** Bilingual transcript word/phrase lookup result (`WordLookup` & `Phrasebook`). */
 export interface WordLookupResult {
   phrase: string;
   phonetics?: string;
   meaningVi: string;
   example?: string;
+  partOfSpeech?: string;
+  meaningDetailVi?: string;
+  definitionL2?: string;
+  senses?: WordLookupSense[];
+  synonyms?: string[];
+  exampleVi?: string;
+  jlptOrLevel?: string;
 }
