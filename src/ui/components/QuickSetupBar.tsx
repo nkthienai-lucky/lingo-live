@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronUp,
   Compass,
   FilePlus2,
   Globe,
   Headphones,
   KeyRound,
   Play,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -197,6 +200,7 @@ export function QuickSetupBar({
   const [isPlacementOpen, setIsPlacementOpen] = useState(false);
   const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
   const [isAiExamOpen, setIsAiExamOpen] = useState(false);
+  const [isPartnerOpen, setIsPartnerOpen] = useState(false);
 
   const sessionState = useSessionStore((s) => s.sessionState);
   const startSession = useSessionStore((s) => s.startSession);
@@ -345,6 +349,27 @@ export function QuickSetupBar({
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
 
+  const partnerCorrectionLabel =
+    settings.correctionIntensity === 'gentle'
+      ? 'Nhẹ'
+      : settings.correctionIntensity === 'strict'
+        ? 'Gắt'
+        : 'Cân bằng';
+  const partnerPaceLabel =
+    settings.aiPaceStyle === 'slow_clear'
+      ? 'Chậm rõ'
+      : settings.aiPaceStyle === 'fast_challenging'
+        ? 'Nhanh'
+        : 'Tự nhiên';
+  const partnerMoodLabel =
+    settings.personaMood === 'busy'
+      ? 'Bận rộn'
+      : settings.personaMood === 'skeptical'
+        ? 'Khó tính'
+        : 'Thân thiện';
+  const partnerVoiceLabel =
+    settings.voiceByLanguage?.[activeProfile.code] || activeProfile.defaultVoiceName || 'Aoede';
+
   const handleStartNow = () => {
     if (!canStart) {
       return;
@@ -468,7 +493,7 @@ export function QuickSetupBar({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.languageLabel')}
@@ -480,7 +505,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ language: e.target.value as LanguageCode });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {profiles.map((profile) => (
               <option key={profile.code} value={profile.code}>
@@ -501,7 +526,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ track: e.target.value as TrackId });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {availableTracks.map((tr) => {
               const isDisabledTrack = tr === 'exam' && examsForLanguage.length === 0;
@@ -525,7 +550,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ band: e.target.value });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {bandOptionsToRender.map((band) => (
               <option key={band} value={band} disabled={!allowedBands.includes(band)}>
@@ -546,7 +571,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ mode: e.target.value as M1PracticeMode });
             }}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {isExamTrack ? (
               <option value="exam_sim">{t('components.quickSetupBar.modes.exam_sim')}</option>
@@ -582,8 +607,8 @@ export function QuickSetupBar({
         </Suspense>
       )}
 
-      <div className="grid grid-cols-1 items-end gap-3 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+      <div className="grid grid-cols-1 items-end gap-3 lg:grid-cols-[1fr_auto]">
+        <div className="min-w-0">
           {isExamTrack ? (
             <div className="flex flex-col gap-2.5">
               {examsForLanguage.length > 0 && (
@@ -599,7 +624,7 @@ export function QuickSetupBar({
                       onChange={(e) => {
                         void selectSetupAxis({ examId: e.target.value });
                       }}
-                      className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                      className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                     >
                       {examsForLanguage.map((exam) => (
                         <option key={exam.id} value={exam.id}>
@@ -625,7 +650,7 @@ export function QuickSetupBar({
                         onChange={(e) => {
                           void selectSetupAxis({ examPartFilter: e.target.value });
                         }}
-                        className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                        className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                       >
                         {examPartSelector.options.map((part) => (
                           <option key={part.value} value={part.value}>
@@ -674,7 +699,7 @@ export function QuickSetupBar({
                         block: 'start',
                       });
                     }}
-                    className="min-h-9 rounded px-1 py-1.5 text-xs font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="rounded px-1 py-0.5 text-xs font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                   >
                     Kho {allLangCatalogSituations.length} tình huống ({firstLevelLabel}–
                     {lastLevelLabel}) ↓
@@ -699,7 +724,7 @@ export function QuickSetupBar({
                   }
                   void selectSetupAxis({ scenarioId: nextId || null });
                 }}
-                className="min-h-11 w-full truncate rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 leading-normal text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                className="h-11 w-full truncate rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
               >
                 {scenarioList.length === 0 &&
                 !activeCatalogSituation &&
@@ -756,7 +781,7 @@ export function QuickSetupBar({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-stretch gap-2.5 sm:flex-nowrap sm:justify-end lg:col-span-5">
+        <div className="flex items-center gap-2.5">
           {!isExamTrack &&
             selectedMode !== 'interpret' &&
             (Boolean(activeCatalogSituation) ||
@@ -808,20 +833,54 @@ export function QuickSetupBar({
           </div>
         )}
 
-      <Suspense
-        fallback={
-          <div
-            aria-hidden="true"
-            className="min-h-[76px] rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)]"
-          />
-        }
-      >
-        <SpeakingPartnerBar
-          activeLanguage={activeProfile.code}
-          defaultVoiceName={activeProfile.defaultVoiceName}
+      <div className="flex flex-col gap-2.5">
+        <button
+          type="button"
+          data-testid="toggle-speaking-partner-btn"
+          aria-expanded={isPartnerOpen}
           disabled={isSessionLocked}
-        />
-      </Suspense>
+          onClick={() => setIsPartnerOpen((prev) => !prev)}
+          className="min-h-11 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3.5 py-2 text-left text-xs transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+        >
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--state-ai-speaking)]">
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Bạn đối thoại AI:</span>
+            </span>
+            <span className="truncate text-[var(--text-secondary)]">
+              Sửa {partnerCorrectionLabel} · {partnerPaceLabel} · {partnerMoodLabel} · Giọng{' '}
+              <strong className="font-medium text-[var(--text-primary)]">
+                {partnerVoiceLabel}
+              </strong>
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent-text)]">
+            <span>{isPartnerOpen ? 'Thu gọn' : 'Tùy chỉnh'}</span>
+            {isPartnerOpen ? (
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+
+        {isPartnerOpen && (
+          <Suspense
+            fallback={
+              <div
+                aria-hidden="true"
+                className="min-h-[76px] rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)]"
+              />
+            }
+          >
+            <SpeakingPartnerBar
+              activeLanguage={activeProfile.code}
+              defaultVoiceName={activeProfile.defaultVoiceName}
+              disabled={isSessionLocked}
+            />
+          </Suspense>
+        )}
+      </div>
 
       {topMistakes.length > 0 && (
         <div

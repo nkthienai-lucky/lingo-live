@@ -3,8 +3,10 @@ import {
   BookOpen,
   Home,
   KeyRound,
+  LogIn,
   Monitor,
   Moon,
+  Settings,
   Sparkles,
   Sun,
   X,
@@ -35,6 +37,7 @@ const WarmupScreen = lazy(() =>
 );
 const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
 const LibraryScreen = lazy(() => import('./ui/screens/LibraryScreen'));
+const SettingsScreen = lazy(() => import('./ui/screens/SettingsScreen'));
 
 function isStageSessionState(
   state: SessionState,
@@ -65,11 +68,14 @@ export function App() {
   const theme = useAppStore((s) => s.theme);
   const apiKeys = useAppStore((s) => s.apiKeys);
   const activeKeyId = useAppStore((s) => s.activeKeyId);
+  const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
+  const googleUser = useAppStore((s) => s.googleUser);
   const pwaUpdateAvailable = useAppStore((s) => s.pwaUpdateAvailable);
   const lastAppError = useAppStore((s) => s.lastAppError);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const setTheme = useAppStore((s) => s.setTheme);
+  const signInWithGoogle = useAppStore((s) => s.signInWithGoogle);
   const clearLastError = useAppStore((s) => s.clearLastError);
 
   const sessionState = useSessionStore((s) => s.sessionState);
@@ -204,7 +210,7 @@ export function App() {
     sessionState === 'Reconnecting' ||
     sessionState === 'Evaluating';
 
-  const navigateTopNav = (screen: 'home' | 'library') => {
+  const navigateTopNav = (screen: 'home' | 'library' | 'settings') => {
     const current = useSessionStore.getState().sessionState;
     if (current === 'Warmup' || current === 'ErrorFallback' || current === 'Debrief') {
       useSessionStore.getState().resetToIdle();
@@ -224,33 +230,42 @@ export function App() {
         ? 'Đang dùng giao diện Sáng — bấm để theo Hệ thống'
         : 'Đang dùng giao diện Hệ thống — bấm để chuyển Tối';
 
-  const isCompactStageHeader = activeScreen === 'stage' && isBusyLiveSession;
+  const isCompactStageHeader =
+    (activeScreen === 'stage' && isBusyLiveSession) || activeScreen === 'warmup';
   const showPwaBanner =
     pwaUpdateAvailable && (sessionState === 'Idle' || sessionState === 'Debrief');
+  const isGoogleSignedIn = googleAuthStatus === 'signed_in' && googleUser !== null;
+  const googleAvatarInitial = (
+    googleUser?.name?.trim()[0] ||
+    googleUser?.email?.[0] ||
+    'G'
+  ).toUpperCase();
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <div inert={isKeyVaultOpen ? true : undefined} aria-hidden={isKeyVaultOpen || undefined}>
-        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
-          <div className="mx-auto flex min-h-14 max-w-6xl flex-nowrap items-center justify-between gap-1.5 px-3 py-1 sm:gap-2 sm:px-4">
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] sm:bg-[var(--bg-surface)]/92 sm:backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-6xl flex-nowrap items-center justify-between gap-2 px-3 sm:px-4">
             <button
               type="button"
               aria-label={t('app.name')}
               disabled={isBusyLiveSession}
               onClick={() => navigateTopNav('home')}
-              className="min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1 py-1 text-base font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="hidden tracking-tight sm:inline">{t('app.name')}</span>
+              <span className="tracking-tight">{t('app.name')}</span>
             </button>
 
             <nav
               aria-label={t('app.name')}
               className={`${
-                isCompactStageHeader ? 'hidden md:inline-flex' : 'inline-flex min-w-0 shrink'
-              } order-2 items-center gap-0.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-0.5 sm:gap-1 sm:p-1 md:ml-auto`}
+                isCompactStageHeader
+                  ? 'hidden md:inline-flex'
+                  : 'inline-flex max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:border-t max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)]/95 max-sm:px-2 max-sm:pt-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-md'
+              } order-2 items-center gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-1 sm:ml-auto`}
             >
               <button
                 type="button"
@@ -258,35 +273,85 @@ export function App() {
                 disabled={isBusyLiveSession}
                 aria-current={activeScreen === 'home' ? 'page' : undefined}
                 onClick={() => navigateTopNav('home')}
-                className={`min-h-9 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm sm:font-medium ${
+                className={`min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
                   activeScreen === 'home'
                     ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Home className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" aria-hidden="true" />
+                <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">{t('nav.home')}</span>
               </button>
 
               <button
                 type="button"
-                aria-label={t('nav.libraryAndSettings')}
+                aria-label={t('nav.library')}
                 disabled={isBusyLiveSession}
                 aria-current={activeScreen === 'library' ? 'page' : undefined}
                 onClick={() => navigateTopNav('library')}
-                className={`min-h-9 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-sm sm:font-medium ${
+                className={`min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
                   activeScreen === 'library'
                     ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5 shrink-0 md:h-4 md:w-4" aria-hidden="true" />
-                <span className="sm:hidden">{t('nav.library')}</span>
-                <span className="hidden truncate sm:inline">{t('nav.libraryAndSettings')}</span>
+                <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('nav.library')}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label={t('nav.settings')}
+                disabled={isBusyLiveSession}
+                aria-current={activeScreen === 'settings' ? 'page' : undefined}
+                onClick={() => navigateTopNav('settings')}
+                className={`min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
+                  activeScreen === 'settings'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('nav.settings')}</span>
               </button>
             </nav>
 
             <div className="order-3 flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {isGoogleSignedIn && googleUser ? (
+                <button
+                  type="button"
+                  data-testid="header-google-profile-btn"
+                  aria-label={`Tài khoản Google: ${googleUser.name}`}
+                  disabled={isBusyLiveSession}
+                  onClick={() => navigateTopNav('settings')}
+                  className="min-h-10 sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)]/50 px-2 py-1 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--tint-success-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:px-2.5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-[11px] font-bold text-white"
+                  >
+                    {googleAvatarInitial}
+                  </span>
+                  <span className="hidden max-w-[96px] truncate md:inline">
+                    {googleUser.name.split(' ')[0]}
+                  </span>
+                </button>
+              ) : (
+                googleAuthStatus === 'signed_out' && (
+                  <button
+                    type="button"
+                    data-testid="header-google-signin-btn"
+                    aria-label="Đăng nhập Google"
+                    disabled={isBusyLiveSession}
+                    onClick={() => signInWithGoogle('/?screen=settings')}
+                    className="min-h-10 sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                  >
+                    <LogIn className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Đăng nhập</span>
+                  </button>
+                )
+              )}
+
               <button
                 type="button"
                 aria-label={themeAriaLabel}
@@ -384,6 +449,9 @@ export function App() {
               {activeScreen === 'debrief' && <DebriefScreen />}
               {activeScreen === 'library' && (
                 <LibraryScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+              )}
+              {activeScreen === 'settings' && (
+                <SettingsScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
               )}
             </Suspense>
           </AppErrorBoundary>

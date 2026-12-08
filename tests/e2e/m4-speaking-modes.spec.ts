@@ -175,6 +175,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     await seedActiveKeyViaUi(page, 'M4B Key', MOCK_KEY_M4B, 'gemini-4-live');
 
     // 1. Configure SpeakingPartnerBar + select Reflex mode
+    await page.getByTestId('toggle-speaking-partner-btn').click();
     const partnerBar = page.getByTestId('speaking-partner-bar');
     await expect(partnerBar).toBeVisible();
     await partnerBar.getByTestId('partner-correction-strict').click();
@@ -349,7 +350,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     expect(rest.getEvalCalls()).toBeGreaterThanOrEqual(3);
 
     // 4. Open Library -> Tiến độ (Lộ trình & Radar) tab -> verify SpeakingProgressChart
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
+    await page.getByRole('button', { name: 'Thư viện' }).click();
     await page.getByRole('tab', { name: 'Lộ trình & Radar' }).click();
     await expect(page.getByTestId('speaking-progress-chart')).toBeVisible();
     await expect(page.getByTestId('speaking-minutes-14d-svg')).toBeVisible();

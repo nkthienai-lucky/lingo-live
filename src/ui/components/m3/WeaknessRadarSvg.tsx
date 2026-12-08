@@ -166,6 +166,13 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
               />
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => useAppStore.getState().setActiveScreen('home')}
+            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          >
+            Về trang chủ để luyện
+          </button>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 md:items-center">

@@ -5,7 +5,17 @@ export type LanguageCode = 'en' | 'zh' | 'ja' | 'ko' | string;
 export type TrackId = 'beginner' | 'everyday' | 'workplace' | 'exam' | 'byo';
 
 /** Tab identifiers for `LibraryScreen` deep-linking. */
-export type LibraryTabId = 'mistakes' | 'phrasebook' | 'progress' | 'history' | 'settings';
+export type LibraryTabId = 'mistakes' | 'phrasebook' | 'progress' | 'history';
+
+/** Signed-in Google profile metadata returned by `/api/auth/me`. */
+export interface GoogleAuthUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+/** Server-backed Google OAuth readiness & authentication status. */
+export type GoogleAuthStatus = 'unknown' | 'unconfigured' | 'signed_out' | 'signed_in';
 
 /** Supported live and structured practice training modes (`M1`–`M4`). */
 export type TrainingMode =

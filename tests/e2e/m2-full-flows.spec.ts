@@ -355,8 +355,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await page.getByRole('button', { name: 'Trang chủ' }).click();
 

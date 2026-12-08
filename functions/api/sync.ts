@@ -1,3 +1,8 @@
+import {
+  getAuthenticatedGoogleSession,
+  isGoogleOAuthConfigured,
+  type AuthEnv,
+} from '../_lib/googleAuth';
 import type {
   EncryptedVaultEnvelope,
   SyncDeltaRequest,
@@ -24,7 +29,7 @@ export interface D1DatabaseLike {
   ): Promise<Array<{ success: boolean; meta?: { changes?: number }; results?: T[] }>>;
 }
 
-export interface SyncEnv {
+export interface SyncEnv extends AuthEnv {
   DB?: D1DatabaseLike;
   SYNC_TOKEN?: string;
   ALLOWED_NATIVE_ORIGINS?: string;
@@ -436,8 +441,22 @@ export function handleOptionsRequest(request: Request, env: SyncEnv): Response {
   });
 }
 
+function isSameOriginHeader(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) {
+    return true;
+  }
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Pure D1 delta-sync request handler exported for direct Vitest execution and Cloudflare Pages Functions.
+ * Supports multi-tenant Google OAuth session cookies (`user_sync_items`) and legacy single-tenant
+ * `SYNC_TOKEN` bearer authentication (`sync_items`).
  */
 export async function handleSyncRequest(request: Request, env: SyncEnv): Promise<Response> {
   const method = request.method.toUpperCase();
@@ -454,14 +473,32 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
     );
   }
 
-  const configuredToken = env.SYNC_TOKEN?.trim();
-  if (!configuredToken || !env.DB) {
+  if (!env.DB) {
     return jsonResponse(request, env, 503, { code: 'SYNC_NOT_CONFIGURED' });
   }
 
-  const providedToken = extractBearerToken(request);
-  if (!providedToken || !(await verifyBearerToken(providedToken, configuredToken))) {
-    return jsonResponse(request, env, 401, { code: 'UNAUTHORIZED' });
+  const configuredToken = env.SYNC_TOKEN?.trim();
+  const googleSession = await getAuthenticatedGoogleSession(request, env);
+  let tenantUserId: string | null = null;
+
+  if (googleSession) {
+    if (!isSameOriginHeader(request)) {
+      return jsonResponse(request, env, 403, { code: 'FORBIDDEN_ORIGIN' });
+    }
+    tenantUserId = `google:${googleSession.sub}`;
+  } else {
+    const providedToken = extractBearerToken(request);
+    if (
+      configuredToken &&
+      providedToken &&
+      (await verifyBearerToken(providedToken, configuredToken))
+    ) {
+      tenantUserId = null;
+    } else if (!configuredToken && !isGoogleOAuthConfigured(env)) {
+      return jsonResponse(request, env, 503, { code: 'SYNC_NOT_CONFIGURED' });
+    } else {
+      return jsonResponse(request, env, 401, { code: 'UNAUTHORIZED' });
+    }
   }
 
   const contentLengthHeader = request.headers.get('content-length');
@@ -490,9 +527,17 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
   }
 
   const db = env.DB;
-  const maxRow = await db
-    .prepare('SELECT MAX(server_updated_at) AS max_server_updated_at FROM sync_items')
-    .first<{ max_server_updated_at: number | null }>();
+  const maxRow =
+    tenantUserId !== null
+      ? await db
+          .prepare(
+            'SELECT MAX(server_updated_at) AS max_server_updated_at FROM user_sync_items WHERE user_id = ?1',
+          )
+          .bind(tenantUserId)
+          .first<{ max_server_updated_at: number | null }>()
+      : await db
+          .prepare('SELECT MAX(server_updated_at) AS max_server_updated_at FROM sync_items')
+          .first<{ max_server_updated_at: number | null }>();
   let nextServerAt = Math.max(Date.now(), (maxRow?.max_server_updated_at ?? 0) + 1);
 
   let appliedCount = 0;
@@ -507,35 +552,64 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
         rowServerAt + MAX_FUTURE_CLOCK_SKEW_MS,
       );
       const deletedAt = item.deletedAt ?? null;
+      const statement =
+        tenantUserId !== null
+          ? db
+              .prepare(
+                `INSERT INTO user_sync_items (
+                  user_id, entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                ON CONFLICT(user_id, entity_type, entity_id) DO UPDATE SET
+                  payload_json = excluded.payload_json,
+                  client_updated_at = excluded.client_updated_at,
+                  server_updated_at = excluded.server_updated_at,
+                  deleted_at = excluded.deleted_at
+                WHERE excluded.client_updated_at > user_sync_items.client_updated_at
+                   OR (
+                     excluded.client_updated_at = user_sync_items.client_updated_at
+                     AND excluded.deleted_at IS NOT NULL
+                     AND user_sync_items.deleted_at IS NULL
+                   )`,
+              )
+              .bind(
+                tenantUserId,
+                item.entityType,
+                item.entityId,
+                item.payloadJson,
+                clampedClientUpdatedAt,
+                rowServerAt,
+                deletedAt,
+              )
+          : db
+              .prepare(
+                `INSERT INTO sync_items (
+                  entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                ON CONFLICT(entity_type, entity_id) DO UPDATE SET
+                  payload_json = excluded.payload_json,
+                  client_updated_at = excluded.client_updated_at,
+                  server_updated_at = excluded.server_updated_at,
+                  deleted_at = excluded.deleted_at
+                WHERE excluded.client_updated_at > sync_items.client_updated_at
+                   OR (
+                     excluded.client_updated_at = sync_items.client_updated_at
+                     AND excluded.deleted_at IS NOT NULL
+                     AND sync_items.deleted_at IS NULL
+                   )`,
+              )
+              .bind(
+                item.entityType,
+                item.entityId,
+                item.payloadJson,
+                clampedClientUpdatedAt,
+                rowServerAt,
+                deletedAt,
+              );
       return {
         item,
         clampedClientUpdatedAt,
         deletedAt,
-        statement: db
-          .prepare(
-            `INSERT INTO sync_items (
-              entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-            ON CONFLICT(entity_type, entity_id) DO UPDATE SET
-              payload_json = excluded.payload_json,
-              client_updated_at = excluded.client_updated_at,
-              server_updated_at = excluded.server_updated_at,
-              deleted_at = excluded.deleted_at
-            WHERE excluded.client_updated_at > sync_items.client_updated_at
-               OR (
-                 excluded.client_updated_at = sync_items.client_updated_at
-                 AND excluded.deleted_at IS NOT NULL
-                 AND sync_items.deleted_at IS NULL
-               )`,
-          )
-          .bind(
-            item.entityType,
-            item.entityId,
-            item.payloadJson,
-            clampedClientUpdatedAt,
-            rowServerAt,
-            deletedAt,
-          ),
+        statement,
       };
     });
 
@@ -554,13 +628,21 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
     if (conflictCandidates.length > 0) {
       const lookupResults = await db.batch<SyncItemRow>(
         conflictCandidates.map(({ item }) =>
-          db
-            .prepare(
-              `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
-               FROM sync_items
-               WHERE entity_type = ?1 AND entity_id = ?2`,
-            )
-            .bind(item.entityType, item.entityId),
+          tenantUserId !== null
+            ? db
+                .prepare(
+                  `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+                   FROM user_sync_items
+                   WHERE user_id = ?1 AND entity_type = ?2 AND entity_id = ?3`,
+                )
+                .bind(tenantUserId, item.entityType, item.entityId)
+            : db
+                .prepare(
+                  `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+                   FROM sync_items
+                   WHERE entity_type = ?1 AND entity_id = ?2`,
+                )
+                .bind(item.entityType, item.entityId),
         ),
       );
 
@@ -586,32 +668,63 @@ export async function handleSyncRequest(request: Request, env: SyncEnv): Promise
   const batchServerNow = upserts.length > 0 ? nextServerAt - 1 : nextServerAt;
 
   const fetchLimit = validation.limit + 1;
-  const queryResult = validation.parsedCursor
-    ? await db
-        .prepare(
-          `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
-           FROM sync_items
-           WHERE (server_updated_at > ?1)
-              OR (server_updated_at = ?1 AND (entity_type > ?2 OR (entity_type = ?2 AND entity_id > ?3)))
-           ORDER BY server_updated_at ASC, entity_type ASC, entity_id ASC
-           LIMIT ?4`,
-        )
-        .bind(
-          validation.parsedCursor.serverUpdatedAt,
-          validation.parsedCursor.entityType,
-          validation.parsedCursor.entityId,
-          fetchLimit,
-        )
-        .all<SyncItemRow>()
-    : await db
-        .prepare(
-          `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
-           FROM sync_items
-           ORDER BY server_updated_at ASC, entity_type ASC, entity_id ASC
-           LIMIT ?1`,
-        )
-        .bind(fetchLimit)
-        .all<SyncItemRow>();
+  const queryResult =
+    tenantUserId !== null
+      ? validation.parsedCursor
+        ? await db
+            .prepare(
+              `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+               FROM user_sync_items
+               WHERE user_id = ?1
+                 AND ((server_updated_at > ?2)
+                  OR (server_updated_at = ?2 AND (entity_type > ?3 OR (entity_type = ?3 AND entity_id > ?4))))
+               ORDER BY server_updated_at ASC, entity_type ASC, entity_id ASC
+               LIMIT ?5`,
+            )
+            .bind(
+              tenantUserId,
+              validation.parsedCursor.serverUpdatedAt,
+              validation.parsedCursor.entityType,
+              validation.parsedCursor.entityId,
+              fetchLimit,
+            )
+            .all<SyncItemRow>()
+        : await db
+            .prepare(
+              `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+               FROM user_sync_items
+               WHERE user_id = ?1
+               ORDER BY server_updated_at ASC, entity_type ASC, entity_id ASC
+               LIMIT ?2`,
+            )
+            .bind(tenantUserId, fetchLimit)
+            .all<SyncItemRow>()
+      : validation.parsedCursor
+        ? await db
+            .prepare(
+              `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+               FROM sync_items
+               WHERE (server_updated_at > ?1)
+                  OR (server_updated_at = ?1 AND (entity_type > ?2 OR (entity_type = ?2 AND entity_id > ?3)))
+               ORDER BY server_updated_at ASC, entity_type ASC, entity_id ASC
+               LIMIT ?4`,
+            )
+            .bind(
+              validation.parsedCursor.serverUpdatedAt,
+              validation.parsedCursor.entityType,
+              validation.parsedCursor.entityId,
+              fetchLimit,
+            )
+            .all<SyncItemRow>()
+        : await db
+            .prepare(
+              `SELECT entity_type, entity_id, payload_json, client_updated_at, server_updated_at, deleted_at
+               FROM sync_items
+               ORDER BY server_updated_at ASC, entity_type ASC, entity_id ASC
+               LIMIT ?1`,
+            )
+            .bind(fetchLimit)
+            .all<SyncItemRow>();
 
   const rows = queryResult.results ?? [];
   const hasMore = rows.length > validation.limit;

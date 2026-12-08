@@ -183,15 +183,33 @@ export function LibrarySettingsPanel({
   };
 
   return (
-    <div
-      role="tabpanel"
-      id="library-panel-settings"
-      aria-labelledby="library-tab-settings"
-      className="flex flex-col gap-6"
-    >
-      {/* Section 1: Preferences & Interface */}
+    <div className="flex flex-col gap-5">
+      {/* Section 1: Google Account & Cloud Sync + Key Vault */}
+      <CloudSyncSettingsPanel />
+
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            {t('screens.library.settingsPanel.keyVaultTitle')}
+          </h2>
+          <p className="text-xs text-[var(--text-secondary)]">
+            {t('screens.library.settingsPanel.keyVaultDesc')}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenKeyVault}
+          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+        >
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
+          <span>{t('screens.library.settingsPanel.openKeyVault')}</span>
+        </button>
+      </section>
+
+      {/* Section 2: Preferences & Interface */}
       <section className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+        <h2 className="text-base font-semibold text-[var(--text-primary)]">
           {t('screens.library.settingsPanel.preferencesTitle')}
         </h2>
 
@@ -214,7 +232,7 @@ export function LibrarySettingsPanel({
                   micMode: e.target.value as 'hands_free' | 'push_to_talk',
                 });
               }}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="hands_free">{t('screens.library.settingsPanel.micHandsFree')}</option>
               <option value="push_to_talk">
@@ -235,7 +253,7 @@ export function LibrarySettingsPanel({
                   vadSilenceMs: Number(e.target.value) as 800 | 1200 | 2500,
                 });
               }}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value={800}>
                 {t('screens.library.settingsPanel.vadMsOption', { ms: 800 })}
@@ -261,7 +279,7 @@ export function LibrarySettingsPanel({
                   slowModeRate: Number(e.target.value) as 0.85 | 1.0,
                 });
               }}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value={1}>{t('screens.library.settingsPanel.slowNormal')}</option>
               <option value={0.85}>{t('screens.library.settingsPanel.slowSlow')}</option>
@@ -280,7 +298,7 @@ export function LibrarySettingsPanel({
                   transcriptLevel: Number(e.target.value) as 0 | 1 | 2 | 3,
                 });
               }}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value={0}>{t('components.transcriptPane.levelShort0')}</option>
               <option value={1}>{t('components.transcriptPane.levelShort1')}</option>
@@ -297,7 +315,7 @@ export function LibrarySettingsPanel({
               aria-label={t('screens.library.settingsPanel.themeLabel')}
               value={theme}
               onChange={(e) => setTheme(e.target.value as AppTheme)}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="system">{t('screens.library.settingsPanel.themeSystem')}</option>
               <option value="dark">{t('screens.library.settingsPanel.themeDark')}</option>
@@ -305,7 +323,7 @@ export function LibrarySettingsPanel({
             </select>
           </label>
 
-          <label className="min-h-11 flex cursor-pointer items-center gap-2.5 self-end rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]">
+          <label className="h-11 flex cursor-pointer items-center gap-2.5 self-end rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--text-primary)]">
             <input
               type="checkbox"
               checked={settings.a11yTapToTogglePtt}
@@ -319,30 +337,8 @@ export function LibrarySettingsPanel({
         </div>
       </section>
 
-      {/* Section 2: Key Vault, Cloud Sync & Custom Content */}
+      {/* Section 3: Custom Content, Backup & Diagnostics */}
       <div className="flex flex-col gap-5">
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
-              {t('screens.library.settingsPanel.keyVaultTitle')}
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t('screens.library.settingsPanel.keyVaultDesc')}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenKeyVault}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-          >
-            <KeyRound className="h-4 w-4" aria-hidden="true" />
-            <span>{t('screens.library.settingsPanel.openKeyVault')}</span>
-          </button>
-        </section>
-
-        <CloudSyncSettingsPanel />
-
         <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1">

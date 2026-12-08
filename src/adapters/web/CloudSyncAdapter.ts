@@ -239,7 +239,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
 
   private async postSyncRequest(
     endpointUrl: string,
-    syncToken: string,
+    syncToken: string | null,
     payload: SyncDeltaRequest,
   ): Promise<SyncDeltaResponse> {
     const controller = new AbortController();
@@ -247,14 +247,19 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       controller.abort();
     }, this.timeoutMs);
 
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (syncToken?.trim()) {
+      headers.Authorization = `Bearer ${syncToken.trim()}`;
+    }
+
     let response: Response;
     try {
       response = await this.fetchImpl(endpointUrl, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${syncToken}`,
-          'Content-Type': 'application/json',
-        },
+        credentials: 'include',
+        headers,
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -361,7 +366,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     };
   }
 
-  async syncDelta(options?: { passphrase?: string }): Promise<{
+  async syncDelta(options?: { passphrase?: string; useSessionCookie?: boolean }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
@@ -370,8 +375,9 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     const settings = await this.localDb.getSettings();
     this.lastSyncedAt = settings.lastSyncedAt ?? this.lastSyncedAt;
 
-    const syncToken = await this.keyVault.getLocalSecret('sync_token');
-    if (!syncToken?.trim()) {
+    const rawSyncToken = await this.keyVault.getLocalSecret('sync_token');
+    const syncToken = rawSyncToken?.trim() ? rawSyncToken.trim() : null;
+    if (!syncToken && !options?.useSessionCookie) {
       throw this.recordError('LL-SYNC-801');
     }
 
@@ -578,11 +584,15 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     };
   }
 
-  async testConnection(): Promise<{ ok: boolean; serverTime?: number }> {
+  async testConnection(options?: { useSessionCookie?: boolean }): Promise<{
+    ok: boolean;
+    serverTime?: number;
+  }> {
     try {
       const settings = await this.localDb.getSettings();
-      const syncToken = await this.keyVault.getLocalSecret('sync_token');
-      if (!syncToken?.trim()) {
+      const rawSyncToken = await this.keyVault.getLocalSecret('sync_token');
+      const syncToken = rawSyncToken?.trim() ? rawSyncToken.trim() : null;
+      if (!syncToken && !options?.useSessionCookie) {
         this.recordError('LL-SYNC-801');
         return { ok: false };
       }

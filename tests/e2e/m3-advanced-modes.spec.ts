@@ -337,8 +337,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await page.goto('/');
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
 
     const makeEvalSession = (id: string, ts: number) => ({
       id,
@@ -450,7 +449,8 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     });
     await expect(page.getByText(/Khôi phục thành công \(3 buổi, 1 lỗi, 1 cụm từ\)/)).toBeVisible();
 
-    // Open Lộ trình & Radar tab
+    // Open Thư viện -> Lộ trình & Radar tab
+    await page.getByRole('button', { name: 'Thư viện' }).click();
     await page.getByRole('tab', { name: 'Lộ trình & Radar' }).click();
     await expect(page.getByTestId('weakness-radar-panel')).toBeVisible();
     await expect(page.getByRole('img', { name: /Biểu đồ Radar 4 kỹ năng cho EN/i })).toBeVisible();

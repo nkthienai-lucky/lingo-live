@@ -288,8 +288,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     await expect(page.getByTestId('continue-study-path-card')).toBeVisible();
 
     // Switch to PTT in settings so Active Speaking can accumulate deterministically in Stage
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await page.getByRole('button', { name: 'Trang chủ' }).click();
 

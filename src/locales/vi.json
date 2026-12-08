@@ -6,7 +6,9 @@
   },
   "nav": {
     "home": "Trang chủ",
+    "speak": "Luyện nói",
     "library": "Thư viện",
+    "settings": "Cài đặt",
     "libraryAndSettings": "Thư viện & Cài đặt",
     "keyVault": "Key Vault",
     "closeError": "Đóng thông báo lỗi"
@@ -23,7 +25,7 @@
     },
     "warmup": {
       "title": "Khởi động nhanh",
-      "subtitle": "Nghe lướt 5–8 cụm từ cốt lõi trước khi vào hội thoại trực tiếp."
+      "subtitle": "Nghe lướt các cụm từ cốt lõi trước khi vào hội thoại trực tiếp."
     },
     "stage": {
       "title": "Hội thoại trực tiếp",
@@ -39,8 +41,8 @@
       "openMistakes": "Mở Sổ lỗi sai"
     },
     "library": {
-      "title": "Thư viện & Cài đặt",
-      "subtitle": "Quản lý Sổ lỗi sai, Sổ tay cụm câu, lịch sử buổi học và sao lưu dữ liệu.",
+      "title": "Thư viện học tập",
+      "subtitle": "Ôn tập sổ lỗi sai, sổ tay cụm câu, lộ trình 15 bài và lịch sử luyện nói.",
       "tabs": {
         "mistakes": "Sổ lỗi sai",
         "phrasebook": "Sổ tay cụm câu",
@@ -102,6 +104,10 @@
         "customLangDesc": "Thêm hoặc xóa hồ sơ ngôn ngữ JSON tùy chỉnh.",
         "customLangBtn": "Quản lý ngôn ngữ tùy chỉnh"
       }
+    },
+    "settings": {
+      "title": "Cài đặt",
+      "subtitle": "Tài khoản đồng bộ Google, Gemini API Key, micro và quản lý dữ liệu."
     }
   },
   "components": {

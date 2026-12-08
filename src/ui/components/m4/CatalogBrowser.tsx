@@ -395,7 +395,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         </p>
       )}
 
-      <div role="group" aria-label="Cấp độ luyện nói" className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Cấp độ luyện nói"
+        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+      >
         {levelSpecs.map((spec) => {
           const active = selectedLevelKey === spec.key;
           return (
@@ -408,7 +412,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 setSelectedLevelKey(spec.key);
                 setPage(1);
               }}
-              className={`min-h-10 max-sm:min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                 active
                   ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
@@ -420,8 +424,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         })}
       </div>
 
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative w-full min-w-0 sm:flex-1">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px] sm:items-center">
+        <div className="relative w-full min-w-0">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
             aria-hidden="true"
@@ -436,7 +440,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            className="min-h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] [&::-webkit-search-cancel-button]:hidden"
           />
           {searchQuery && (
             <button
@@ -461,7 +465,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             setStatusFilter(e.target.value as CatalogStatusFilter);
             setPage(1);
           }}
-          className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           <option value="all">Tất cả</option>
           <option value="uncompleted">Chưa nói</option>
@@ -473,7 +477,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       <div
         role="group"
         aria-label="Bộ lọc lĩnh vực giao tiếp"
-        className="scroll-fade-x flex gap-1.5 overflow-x-auto pb-1 pr-5 sm:flex-wrap sm:pr-0"
+        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
       >
         <button
           type="button"
@@ -483,7 +487,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             setSelectedDomain('all');
             setPage(1);
           }}
-          className={`min-h-10 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-lg border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+          className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
             selectedDomain === 'all'
               ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
               : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -503,7 +507,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 setSelectedDomain(domain);
                 setPage(1);
               }}
-              className={`min-h-10 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-lg border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                 active
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -524,7 +528,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           Không tìm thấy tình huống nào khớp bộ lọc hiện tại.
         </p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
           {pagedSituations.map((sit) => {
             const twistIdx = twistByCardId[sit.id] ?? null;
             const isFav = favoriteSet.has(sit.id);
@@ -663,12 +667,12 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:justify-between">
                   <button
                     type="button"
                     data-testid={`catalog-twist-btn-${sit.id}`}
                     onClick={() => handleToggleRandomTwist(sit)}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                   >
                     <Shuffle
                       className="h-3.5 w-3.5 text-[var(--state-waiting)]"
@@ -677,32 +681,30 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     <span>Đổi Twist</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      data-testid={`catalog-warmup-btn-${sit.id}`}
-                      disabled={isSessionLocked}
-                      onClick={() => {
-                        void handleWarmup(sit);
-                      }}
-                      className="min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Khởi động</span>
-                    </button>
+                  <button
+                    type="button"
+                    data-testid={`catalog-warmup-btn-${sit.id}`}
+                    disabled={isSessionLocked}
+                    onClick={() => {
+                      void handleWarmup(sit);
+                    }}
+                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:ml-auto"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Khởi động</span>
+                  </button>
 
-                    <button
-                      type="button"
-                      data-testid={`catalog-start-btn-${sit.id}`}
-                      disabled={!canStartLive}
-                      title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
-                      onClick={() => handleStartNow(sit)}
-                      className="min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-solid-bg)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)]"
-                    >
-                      <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Nói ngay</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    data-testid={`catalog-start-btn-${sit.id}`}
+                    disabled={!canStartLive}
+                    title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
+                    onClick={() => handleStartNow(sit)}
+                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-solid-bg)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)]"
+                  >
+                    <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Nói ngay</span>
+                  </button>
                 </div>
               </li>
             );

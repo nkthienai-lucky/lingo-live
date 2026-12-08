@@ -58,7 +58,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         tabIndex={-1}
         inert={isLocalModalBlocking ? true : undefined}
         aria-hidden={isLocalModalBlocking || undefined}
-        className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:py-5 focus:outline-none"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 pb-24 sm:py-5 sm:pb-10 focus:outline-none"
       >
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -81,7 +81,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={() => openLibraryTab('history')}
-            className="group flex min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3"
+            className="group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
           >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] sm:h-8 sm:w-8">
               <MessageSquare
@@ -109,7 +109,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={() => openLibraryTab('mistakes')}
-            className="group flex min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3"
+            className="group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
           >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] sm:h-8 sm:w-8">
               <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
@@ -134,7 +134,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={() => openLibraryTab('phrasebook')}
-            className="group flex min-w-0 flex-col items-start gap-1 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3"
+            className="group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
           >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] sm:h-8 sm:w-8">
               <Bookmark className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />

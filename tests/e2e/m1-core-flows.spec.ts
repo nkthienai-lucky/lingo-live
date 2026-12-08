@@ -477,9 +477,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await seedActiveKeyViaUi(page);
 
-    // Configure Push-to-Talk in Library Settings
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    // Configure Push-to-Talk in Settings
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await page.getByRole('button', { name: 'Trang chủ' }).click();
 
@@ -769,8 +768,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
     // Switch to PTT and configure Evaluator 429 for TC-19
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await page.getByRole('button', { name: 'Trang chủ' }).click();
 
@@ -815,7 +813,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // TC-34 & TC-40: Backup Export (omit key default) & Diagnostics Export (scrubSecrets)
     await page.getByRole('button', { name: 'Mở Sổ lỗi sai' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
 
     const includeKeysCheckbox = page.getByLabel('Bao gồm API Keys (mã hóa bằng mật khẩu)');
     await expect(includeKeysCheckbox).not.toBeChecked();
@@ -951,9 +949,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Thư viện & Cài đặt' }).click();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
 
+    await page.getByTestId('legacy-sync-token-details').locator('summary').click();
     await page.getByLabel('Mã SYNC_TOKEN').fill('sync-token-e2e-secret');
     await page.getByRole('button', { name: 'Lưu Token' }).click();
     await expect(page.getByText('Đã cấu hình SYNC_TOKEN')).toBeVisible();
@@ -968,10 +966,12 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();
 
     // TC-41: Verify 2-way delta pull persisted pulled phrasebook entry and renders in UI Phrasebook
+    await page.getByRole('button', { name: 'Thư viện' }).click();
     await page.getByRole('tab', { name: 'Sổ tay cụm câu' }).click();
     await expect(page.getByText('hit the ground running')).toBeVisible();
     await expect(page.getByText('bắt tay vào việc ngay lập tức và hiệu quả')).toBeVisible();
-    await page.getByRole('tab', { name: 'Cài đặt & Dữ liệu' }).click();
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await page.getByTestId('legacy-sync-token-details').locator('summary').click();
 
     const syncPanel = page.getByRole('region', { name: /Đồng bộ đám mây/i });
 

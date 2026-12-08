@@ -153,6 +153,7 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     );
     expect(within(modeSelect).getByRole('option', { name: 'Nghe & Kể lại' })).toHaveValue('retell');
 
+    fireEvent.click(screen.getByTestId('toggle-speaking-partner-btn'));
     await waitFor(() => {
       expect(screen.getByTestId('speaking-partner-bar')).toBeInTheDocument();
     });
@@ -666,7 +667,7 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     render(<LibraryScreen />);
 
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab');
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(4);
 
     fireEvent.click(screen.getByRole('tab', { name: /Lộ trình & Radar/i }));
 

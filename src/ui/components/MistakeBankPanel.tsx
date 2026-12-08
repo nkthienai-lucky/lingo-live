@@ -144,67 +144,66 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
       aria-label={t('components.mistakeBankPanel.title')}
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-          {t('components.mistakeBankPanel.title')}
-        </h2>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+            {t('components.mistakeBankPanel.title')}
+          </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-            <span>{t('components.mistakeBankPanel.languageFilterLabel')}</span>
+          <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:flex">
             <select
               aria-label={t('components.mistakeBankPanel.languageFilterLabel')}
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="all">{t('components.mistakeBankPanel.languageAll')}</option>
               {languageProfiles.map((profile) => (
                 <option key={profile.code} value={profile.code}>
-                  {profile.code.toUpperCase()}
+                  Ngôn ngữ: {profile.code.toUpperCase()}
                 </option>
               ))}
             </select>
-          </label>
 
-          <div className="inline-flex flex-wrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-0.5">
-            {(
-              [
-                ['all', t('components.mistakeBankPanel.filterAll')],
-                ['due', 'Đến hạn ôn'],
-                ['open', t('components.mistakeBankPanel.filterOpen')],
-                ['resolved', t('components.mistakeBankPanel.filterResolved')],
-              ] as const
-            ).map(([value, label]) => {
-              const active = statusFilter === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setStatusFilter(value)}
-                  className={`min-h-11 rounded-lg px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
-                    active
-                      ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              data-testid="export-anki-mistakes-btn"
+              disabled={filteredMistakes.length === 0}
+              onClick={() => void handleExportAnkiCsv()}
+              className="h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
+            </button>
           </div>
+        </div>
 
-          <button
-            type="button"
-            data-testid="export-anki-mistakes-btn"
-            disabled={filteredMistakes.length === 0}
-            onClick={() => void handleExportAnkiCsv()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
-          </button>
+        <div className="inline-flex w-full flex-wrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:w-fit">
+          {(
+            [
+              ['all', t('components.mistakeBankPanel.filterAll')],
+              ['due', 'Đến hạn ôn'],
+              ['open', t('components.mistakeBankPanel.filterOpen')],
+              ['resolved', t('components.mistakeBankPanel.filterResolved')],
+            ] as const
+          ).map(([value, label]) => {
+            const active = statusFilter === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(value)}
+                className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:flex-initial ${
+                  active
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -212,7 +211,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
         <div
           role="group"
           aria-label="Lọc theo nhóm lỗi"
-          className="scroll-fade-x flex gap-1.5 overflow-x-auto pb-1 pr-5 sm:flex-wrap sm:pr-0"
+          className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
         >
           <button
             type="button"

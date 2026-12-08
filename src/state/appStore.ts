@@ -37,6 +37,8 @@ import type {
   CustomScenarioRecord,
   DebateSessionConfig,
   ExamPack,
+  GoogleAuthStatus,
+  GoogleAuthUser,
   LanguageCode,
   LanguageProfile,
   LibraryTabId,
@@ -50,7 +52,7 @@ import type {
   TrainingMode,
 } from '../core/storage/types';
 
-export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library';
+export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings';
 export type AppTheme = 'system' | 'dark' | 'light';
 export type M1PracticeMode = Exclude<TrainingMode, 'placement'>;
 
@@ -175,6 +177,10 @@ export interface AppStoreState {
   syncTokenConfigured: boolean;
   syncBusy: boolean;
   syncLastResult: CloudSyncResult | null;
+  googleAuthStatus: GoogleAuthStatus;
+  googleUser: GoogleAuthUser | null;
+  googleDbReady: boolean;
+  googleAuthError: string | null;
   lastAppError: LingoAppError | null;
 
   packLoader: PackLoader;
@@ -235,6 +241,10 @@ export interface AppStoreState {
   exportDiagnostics: (events: DiagnosticEvent[]) => DiagnosticsExportResult;
   saveSyncToken: (token: string) => Promise<void>;
   clearSyncToken: () => Promise<void>;
+  refreshGoogleAuth: () => Promise<void>;
+  signInWithGoogle: (returnTo?: string) => void;
+  signOutGoogle: () => Promise<void>;
+  clearGoogleAuthError: () => void;
   testCloudSync: () => Promise<{ ok: boolean; serverTime?: number; errorCode?: LingoErrorCode }>;
   runCloudSync: (passphrase?: string) => Promise<CloudSyncResult>;
 }
@@ -243,7 +253,43 @@ const DEFAULT_EXAM_ID = 'toeic-speaking-01';
 const MAX_CUSTOM_EXAMS = 8;
 const MAX_LOCAL_WARMUP_ENTRIES = 200;
 const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
+const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
+let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
+
+function mapAuthErrorMessage(code: string): string {
+  switch (code) {
+    case 'not_configured':
+      return 'Máy chủ chưa gắn biến môi trường Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).';
+    case 'oauth_cancelled':
+      return 'Bạn đã hủy đăng nhập Google.';
+    case 'oauth_state_mismatch':
+      return 'Phiên xác thực Google đã hết hạn, vui lòng bấm đăng nhập lại.';
+    case 'oauth_token_exchange_failed':
+    case 'oauth_userinfo_failed':
+      return 'Không thể xác minh tài khoản Google từ máy chủ, vui lòng thử lại.';
+    default:
+      return 'Đăng nhập Google chưa hoàn tất, vui lòng thử lại.';
+  }
+}
+
+function scheduleAutoGoogleSync(get: () => AppStoreState): void {
+  if (autoSyncTimerId !== null) {
+    clearTimeout(autoSyncTimerId);
+    autoSyncTimerId = null;
+  }
+  const state = get();
+  if (state.googleAuthStatus !== 'signed_in' || !state.googleDbReady || !state.adapters) {
+    return;
+  }
+  autoSyncTimerId = setTimeout(() => {
+    autoSyncTimerId = null;
+    const latest = get();
+    if (latest.googleAuthStatus === 'signed_in' && latest.googleDbReady && !latest.syncBusy) {
+      void latest.runCloudSync().catch(() => undefined);
+    }
+  }, AUTO_SYNC_DEBOUNCE_MS);
+}
 
 /** Returns active BYO scenarios (`!c.pack.catalogMeta`), isolated from `#101+` AI Catalog situations. */
 export function selectByoScenarios(
@@ -915,6 +961,10 @@ function buildInitialDataState() {
     syncTokenConfigured: false,
     syncBusy: false,
     syncLastResult: null as CloudSyncResult | null,
+    googleAuthStatus: 'unknown' as GoogleAuthStatus,
+    googleUser: null as GoogleAuthUser | null,
+    googleDbReady: false,
+    googleAuthError: null as string | null,
     lastAppError: null as LingoAppError | null,
 
     packLoader: createLazyPackLoader(),
@@ -994,6 +1044,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       selectedExamId: reconciled.selectedExamId,
       lastAppError,
     });
+
+    if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__) {
+      void get().refreshGoogleAuth();
+    }
   },
 
   setActiveScreen(screen) {
@@ -1076,6 +1130,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       settings: next,
       theme: next.theme ?? state.theme,
     }));
+    if (patch.syncCursor === undefined && patch.lastSyncedAt === undefined) {
+      scheduleAutoGoogleSync(get);
+    }
   },
 
   async selectSetupAxis(patch) {
@@ -1730,6 +1787,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       phrasebook: [entry, ...state.phrasebook],
       lastAppError: null,
     }));
+    scheduleAutoGoogleSync(get);
     return entry;
   },
 
@@ -1790,6 +1848,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
     }
     set({ phrasebook: nextPhrasebook, lastAppError: null });
+    scheduleAutoGoogleSync(get);
   },
 
   async deletePhrase(id) {
@@ -1809,6 +1868,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set((state) => ({
       phrasebook: state.phrasebook.filter((entry) => entry.id !== id),
     }));
+    scheduleAutoGoogleSync(get);
   },
 
   async deleteMistake(id) {
@@ -1828,6 +1888,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set((state) => ({
       mistakes: state.mistakes.filter((entry) => entry.id !== id),
     }));
+    scheduleAutoGoogleSync(get);
   },
 
   async registerCustomLanguageProfile(rawJson) {
@@ -1992,6 +2053,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         selectedScenarioId: nextSelected,
       };
     });
+    scheduleAutoGoogleSync(get);
   },
 
   clearByoFallbackNotice() {
@@ -2066,6 +2128,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         activeStudyPathLessonId: null,
       };
     });
+    scheduleAutoGoogleSync(get);
   },
 
   async exportBackup(opts) {
@@ -2235,10 +2298,130 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set({ syncTokenConfigured: false });
   },
 
+  clearGoogleAuthError() {
+    set({ googleAuthError: null });
+  },
+
+  async refreshGoogleAuth() {
+    if (typeof window !== 'undefined' && window.location?.search) {
+      try {
+        const currentUrl = new URL(window.location.href);
+        const authParam = currentUrl.searchParams.get('auth');
+        const authErrorParam = currentUrl.searchParams.get('auth_error');
+        const screenParam = currentUrl.searchParams.get('screen');
+        if (authParam || authErrorParam || screenParam === 'settings') {
+          if (authParam === 'connected' || screenParam === 'settings') {
+            set({ activeScreen: 'settings' });
+          }
+          if (authErrorParam) {
+            set({ googleAuthError: mapAuthErrorMessage(authErrorParam), activeScreen: 'settings' });
+          }
+          currentUrl.searchParams.delete('auth');
+          currentUrl.searchParams.delete('auth_error');
+          currentUrl.searchParams.delete('screen');
+          const nextSearch = currentUrl.searchParams.toString();
+          const cleanPath = `${currentUrl.pathname}${nextSearch ? `?${nextSearch}` : ''}${currentUrl.hash}`;
+          window.history.replaceState({}, '', cleanPath);
+        }
+      } catch {
+        // Ignore URL cleanup failures in restricted webviews
+      }
+    }
+
+    if (typeof globalThis.fetch !== 'function') {
+      set({ googleAuthStatus: 'unconfigured', googleUser: null, googleDbReady: false });
+      return;
+    }
+
+    try {
+      const res = await globalThis.fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        set({ googleAuthStatus: 'unconfigured', googleUser: null, googleDbReady: false });
+        return;
+      }
+      const data = (await res.json()) as {
+        configured?: unknown;
+        dbReady?: unknown;
+        authenticated?: unknown;
+        user?: { id?: unknown; email?: unknown; name?: unknown } | null;
+      };
+      const configured = Boolean(data.configured);
+      const dbReady = Boolean(data.dbReady);
+      const authenticated =
+        Boolean(data.authenticated) &&
+        typeof data.user?.id === 'string' &&
+        typeof data.user?.email === 'string' &&
+        typeof data.user?.name === 'string';
+
+      set({
+        googleAuthStatus: !configured ? 'unconfigured' : authenticated ? 'signed_in' : 'signed_out',
+        googleUser: authenticated
+          ? {
+              id: data.user!.id as string,
+              email: data.user!.email as string,
+              name: data.user!.name as string,
+            }
+          : null,
+        googleDbReady: dbReady,
+      });
+
+      if (authenticated && dbReady && get().adapters && !get().syncBusy) {
+        void get()
+          .runCloudSync()
+          .catch(() => undefined);
+      }
+    } catch {
+      set({ googleAuthStatus: 'unconfigured', googleUser: null, googleDbReady: false });
+    }
+  },
+
+  signInWithGoogle(returnTo = '/?screen=settings') {
+    set({ googleAuthError: null });
+    if (typeof window !== 'undefined' && window.location?.assign) {
+      window.location.assign(`/api/auth/google/start?returnTo=${encodeURIComponent(returnTo)}`);
+    }
+  },
+
+  async signOutGoogle() {
+    if (autoSyncTimerId !== null) {
+      clearTimeout(autoSyncTimerId);
+      autoSyncTimerId = null;
+    }
+    try {
+      if (typeof globalThis.fetch === 'function') {
+        await globalThis.fetch('/api/auth/logout', {
+          method: 'POST',
+          credentials: 'include',
+        });
+      }
+    } catch {
+      // Clear local session indicator even if network logout fails offline
+    }
+    set({
+      googleAuthStatus: 'signed_out',
+      googleUser: null,
+      googleAuthError: null,
+      syncLastResult: null,
+    });
+    const cur = get();
+    if (cur.settings.syncCursor !== null || cur.settings.lastSyncedAt !== null) {
+      await get()
+        .updateSettings({ syncCursor: null, lastSyncedAt: null })
+        .catch(() => undefined);
+    }
+  },
+
   async testCloudSync() {
     const adapters = requireAdapters(get());
+    const useSessionCookie = get().googleAuthStatus === 'signed_in';
     try {
-      const result = await adapters.cloudSync.testConnection();
+      const result = await adapters.cloudSync.testConnection(
+        useSessionCookie ? { useSessionCookie: true } : undefined,
+      );
       if (!result.ok) {
         const lastCode = adapters.cloudSync.getLastStatus().lastErrorCode;
         const errorCode: LingoErrorCode =
@@ -2262,11 +2445,17 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async runCloudSync(passphrase) {
     const adapters = requireAdapters(get());
+    const useSessionCookie = get().googleAuthStatus === 'signed_in';
     set({ syncBusy: true, lastAppError: null });
     try {
-      const result = await adapters.cloudSync.syncDelta(
-        passphrase !== undefined ? { passphrase } : undefined,
-      );
+      const syncOpts =
+        passphrase !== undefined || useSessionCookie
+          ? {
+              ...(passphrase !== undefined ? { passphrase } : {}),
+              ...(useSessionCookie ? { useSessionCookie: true } : {}),
+            }
+          : undefined;
+      const result = await adapters.cloudSync.syncDelta(syncOpts);
       const snapshot = await loadDomainSnapshot(adapters);
       const curState = get();
       const reconciled = await reconcileSnapshotState({
@@ -2307,5 +2496,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
 /** Resets `useAppStore` back to clean initial defaults between test runs. */
 export function resetAppStoreForTesting(): void {
+  if (autoSyncTimerId !== null) {
+    clearTimeout(autoSyncTimerId);
+    autoSyncTimerId = null;
+  }
   useAppStore.setState(buildInitialDataState());
 }

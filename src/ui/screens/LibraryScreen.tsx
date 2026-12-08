@@ -1,4 +1,4 @@
-import { AlertTriangle, Bookmark, Compass, History, Settings, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, Bookmark, Compass, History, ShieldAlert, X } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { LibraryTabId } from '../../core/storage/types';
 import { t } from '../../locales';
@@ -6,12 +6,9 @@ import { useAppStore } from '../../state/appStore';
 import { MistakeBankPanel } from '../components/MistakeBankPanel';
 import { PhrasebookPanel } from '../components/PhrasebookPanel';
 import { LibraryHistoryPanel } from '../components/library/LibraryHistoryPanel';
-import { LibrarySettingsPanel } from '../components/library/LibrarySettingsPanel';
 import { formatUiError } from '../utils/formatUiError';
 
 const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
-const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
-const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
 const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
 const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
 const SpeakingProgressChart = lazy(() => import('../components/m4/SpeakingProgressChart'));
@@ -21,8 +18,8 @@ export interface LibraryScreenProps {
 }
 
 /**
- * Screen 5: Library, History, Settings, Key Vault Trigger, Cloud Sync, Backup & Diagnostics (`DOC-03` §1).
- * Exported as both named and default export for `React.lazy()`.
+ * Screen 5: Learner Library — Mistake Bank, Phrasebook, Study Path & Progress Charts, Session History.
+ * Separated cleanly from SettingsScreen. Exported as both named and default export for `React.lazy()`.
  */
 export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const settings = useAppStore((s) => s.settings);
@@ -36,14 +33,11 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const setActiveTab = useAppStore((s) => s.setActiveLibraryTab);
   const [progressSubTab, setProgressSubTab] = useState<'charts' | 'study_path'>('charts');
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
-  const [isByoOpen, setIsByoOpen] = useState(false);
-  const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
   const tabRefs = useRef<Record<LibraryTabId, HTMLButtonElement | null>>({
     mistakes: null,
     phrasebook: null,
     progress: null,
     history: null,
-    settings: null,
   });
 
   const visibleSessions = useMemo(
@@ -92,7 +86,6 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     },
     { id: 'progress', label: t('screens.library.tabs.progress'), icon: Compass },
     { id: 'history', label: t('screens.library.tabs.history'), icon: History },
-    { id: 'settings', label: t('screens.library.tabs.settings'), icon: Settings },
   ];
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
@@ -117,7 +110,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     }
   };
 
-  const isLocalModalBlocking = (!onOpenKeyVault && localVaultOpen) || isByoOpen || isCustomLangOpen;
+  const isLocalModalBlocking = !onOpenKeyVault && localVaultOpen;
 
   return (
     <>
@@ -125,7 +118,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
         tabIndex={-1}
         inert={isLocalModalBlocking ? true : undefined}
         aria-hidden={isLocalModalBlocking || undefined}
-        className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 focus:outline-none"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 pb-24 sm:py-6 sm:pb-10 focus:outline-none"
       >
         <header className="flex flex-col gap-1">
           <h1
@@ -164,7 +157,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
         <div
           role="tablist"
           aria-label={t('screens.library.title')}
-          className="flex snap-x gap-1.5 overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 pb-1.5 lg:grid lg:grid-cols-5"
+          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 sm:grid-cols-4"
         >
           {tabs.map((tab, index) => {
             const Icon = tab.icon;
@@ -282,26 +275,11 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
         )}
 
         {activeTab === 'history' && <LibraryHistoryPanel visibleSessions={visibleSessions} />}
-
-        {activeTab === 'settings' && (
-          <LibrarySettingsPanel
-            onOpenKeyVault={handleOpenKeyVault}
-            onOpenByo={() => setIsByoOpen(true)}
-            onOpenCustomLang={() => setIsCustomLangOpen(true)}
-          />
-        )}
       </main>
 
       <Suspense fallback={null}>
         {!onOpenKeyVault && localVaultOpen && (
           <KeyVaultModal isOpen={localVaultOpen} onClose={() => setLocalVaultOpen(false)} />
-        )}
-        {isByoOpen && <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />}
-        {isCustomLangOpen && (
-          <CustomLanguageModal
-            isOpen={isCustomLangOpen}
-            onClose={() => setIsCustomLangOpen(false)}
-          />
         )}
       </Suspense>
     </>

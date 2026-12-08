@@ -789,7 +789,11 @@ export function WarmupCard({
           {t('components.warmupCard.emptyNotice')}
         </p>
       ) : phrases.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul
+          className={`grid grid-cols-1 gap-3 ${
+            phrases.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
+          }`}
+        >
           {phrases.map((item) => {
             const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
             const isActiveSpoken = activeSpokenPhrase === item.phrase;

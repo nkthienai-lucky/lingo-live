@@ -104,6 +104,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+select {
+  line-height: 1.25;
+}
+
 [lang='zh'] {
   font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   line-height: 1.85;
@@ -194,6 +198,15 @@ body {
 .scroll-fade-x {
   -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
   mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (min-width: 640px) {

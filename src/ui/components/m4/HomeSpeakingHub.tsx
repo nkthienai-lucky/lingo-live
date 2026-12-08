@@ -293,9 +293,9 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
     <section
       aria-label="Mục tiêu nói hôm nay và Lộ trình"
       data-testid="home-speaking-hub"
-      className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)] lg:grid-cols-12"
+      className="grid grid-cols-1 items-stretch gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)] lg:grid-cols-12"
     >
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 lg:col-span-7">
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 sm:p-4 lg:col-span-7">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div
@@ -337,7 +337,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)]/70 pt-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                   <Target className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>Mục tiêu nói hôm nay</span>
@@ -397,7 +397,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)]/70 pt-2.5">
           <div
             data-testid="streak-7d-strip"
             aria-label="Chuỗi 7 ngày gần nhất"
@@ -519,7 +519,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
 
       <div
         data-testid="continue-study-path-card"
-        className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--accent-text)]/35 bg-[var(--tint-brand-bg)]/45 p-3.5 lg:col-span-5"
+        className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--accent-text)]/35 bg-[var(--tint-brand-bg)]/45 p-3.5 sm:p-4 lg:col-span-5"
       >
         <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
           <span className="inline-flex items-center gap-1.5">

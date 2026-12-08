@@ -30,7 +30,7 @@ export function WarmupScreen({ onOpenKeyVault }: WarmupScreenProps) {
         tabIndex={-1}
         inert={isLocalModalBlocking ? true : undefined}
         aria-hidden={isLocalModalBlocking || undefined}
-        className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 focus:outline-none"
+        className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-5 pb-12 focus:outline-none"
       >
         <header className="flex flex-col gap-1.5">
           <h1

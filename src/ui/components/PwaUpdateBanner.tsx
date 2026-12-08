@@ -32,18 +32,18 @@ export function PwaUpdateBanner() {
     <aside
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--state-ai-speaking)]/60 bg-[var(--tint-ai-bg)] px-4 py-2.5 text-sm text-[var(--text-primary)] shadow-sm"
+      className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--state-ai-speaking)]/45 bg-[var(--tint-ai-bg)]/85 px-3 py-2 text-xs text-[var(--text-primary)] shadow-sm sm:px-3.5"
     >
-      <div className="flex items-center gap-2.5">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)]/80 text-[var(--state-ai-speaking)]">
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-surface)]/80 text-[var(--state-ai-speaking)]">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
-        <div className="flex flex-col gap-0.5">
-          <span className="font-semibold text-[var(--state-ai-speaking)]">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate font-semibold text-[var(--state-ai-speaking)]">
             {t('components.pwaUpdateBanner.message')}
           </span>
           {errorMessage && (
-            <span role="alert" className="text-xs text-[var(--state-recording)]">
+            <span role="alert" className="text-[11px] text-[var(--state-recording)]">
               {errorMessage}
             </span>
           )}
@@ -54,7 +54,7 @@ export function PwaUpdateBanner() {
         onClick={() => {
           void handleReload();
         }}
-        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)]"
+        className="min-h-10 shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)]"
       >
         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{t('components.pwaUpdateBanner.reloadAction')}</span>

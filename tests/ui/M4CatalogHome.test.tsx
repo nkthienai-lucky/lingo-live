@@ -24,6 +24,7 @@ import { AiExamGeneratorModal } from '../../src/ui/components/m4/AiExamGenerator
 import { CatalogBrowser } from '../../src/ui/components/m4/CatalogBrowser';
 import { HomeSpeakingHub } from '../../src/ui/components/m4/HomeSpeakingHub';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
+import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 
 const ALL_12_DOMAINS: SpeakingDomainId[] = [
   'daily_life',
@@ -776,8 +777,10 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       unmount();
 
       render(<LibraryScreen />);
-      expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(5);
-      fireEvent.click(screen.getByRole('tab', { name: /Cài đặt & Dữ liệu/i }));
+      expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
+      cleanup();
+
+      render(<SettingsScreen />);
       expect(screen.getByText('BYO Real Presentation')).toBeInTheDocument();
       expect(screen.queryByText('AI Catalog Item Should Not Be BYO')).not.toBeInTheDocument();
       cleanup();

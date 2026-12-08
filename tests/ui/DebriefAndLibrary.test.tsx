@@ -21,6 +21,7 @@ import { MistakeBankPanel } from '../../src/ui/components/MistakeBankPanel';
 import { PhrasebookPanel } from '../../src/ui/components/PhrasebookPanel';
 import { DebriefScreen } from '../../src/ui/screens/DebriefScreen';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
+import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 
 function makeDefaultSettings(overrides: Partial<AppSettings> = {}): AppSettings {
   return {
@@ -826,7 +827,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       const tablist = screen.getByRole('tablist');
       const tabs = within(tablist).getAllByRole('tab');
-      expect(tabs).toHaveLength(5);
+      expect(tabs).toHaveLength(4);
       expect(tabs[0]).toHaveAttribute('tabindex', '0');
       expect(tabs[1]).toHaveAttribute('tabindex', '-1');
 
@@ -836,11 +837,11 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(document.activeElement).toBe(tabs[1]);
       expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
       fireEvent.keyDown(tabs[1]!, { key: 'End' });
-      expect(document.activeElement).toBe(tabs[4]);
-      fireEvent.keyDown(tabs[4]!, { key: 'Home' });
+      expect(document.activeElement).toBe(tabs[3]);
+      fireEvent.keyDown(tabs[3]!, { key: 'Home' });
       expect(document.activeElement).toBe(tabs[0]);
       fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
-      expect(document.activeElement).toBe(tabs[4]);
+      expect(document.activeElement).toBe(tabs[3]);
 
       fireEvent.click(screen.getByRole('tab', { name: /Sổ tay cụm câu/i }));
       expect(screen.getByText('wrapped up ahead of schedule')).toBeInTheDocument();
@@ -889,9 +890,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         diagnosticEvents: [{ timestamp: 1000, fromState: 'Idle', toState: 'Connecting' }],
       });
 
-      render(<LibraryScreen />);
-
-      fireEvent.click(screen.getByRole('tab', { name: /Cài đặt & Dữ liệu/i }));
+      render(<SettingsScreen />);
 
       // Preferences
       fireEvent.change(screen.getByLabelText(/Chế độ Micro/i), {
@@ -1008,8 +1007,10 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
       expect(setScreenSpy).not.toHaveBeenCalledWith('debrief');
 
+      cleanup();
+      render(<SettingsScreen />);
+
       // Settings preference failure shows alert cleanly
-      fireEvent.click(screen.getByRole('tab', { name: /Cài đặt & Dữ liệu/i }));
       fireEvent.change(screen.getByLabelText(/Chế độ Micro/i), {
         target: { value: 'push_to_talk' },
       });
@@ -1122,13 +1123,24 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
-      // Navigate to lazy LibraryScreen
-      fireEvent.click(screen.getByRole('button', { name: /Thư viện & Cài đặt/i }));
+      // Navigate to lazy LibraryScreen (4 study tabs, separated from Settings)
+      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
       await waitFor(() => {
         expect(screen.getByRole('tablist')).toBeInTheDocument();
       });
+      expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
 
-      // Switch to Debrief via past session -> lazy DebriefScreen loads
+      // Navigate to dedicated lazy SettingsScreen and verify Google Sync card
+      fireEvent.click(screen.getByRole('button', { name: 'Cài đặt' }));
+      await waitFor(() => {
+        expect(screen.getByTestId('google-signin-btn')).toBeInTheDocument();
+      });
+
+      // Return to LibraryScreen and switch to Debrief via past session -> lazy DebriefScreen loads
+      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /Lịch sử buổi học/i })).toBeInTheDocument();
+      });
       fireEvent.click(screen.getByRole('tab', { name: /Lịch sử buổi học/i }));
       fireEvent.click(screen.getByRole('button', { name: /Xem lại Debrief/i }));
       await waitFor(() => {
@@ -1228,7 +1240,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       act(() => {
         useSessionStore.setState({ sessionState: 'ErrorFallback' });
       });
-      fireEvent.click(screen.getByRole('button', { name: /Thư viện & Cài đặt/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
       await waitFor(() => {
         expect(screen.getByRole('tablist')).toBeInTheDocument();
       });
@@ -1408,6 +1420,34 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       } finally {
         delete (window as unknown as Record<string, unknown>).__LINGO_EXPORT_FILE__;
       }
+    });
+
+    it('renders signed-in Google profile on SettingsScreen and triggers Google sync / sign-out', async () => {
+      const runCloudSyncSpy = vi.fn(async () => ({ pushed: 2, pulled: 1, lwwConflicts: 0 }));
+      const signOutSpy = vi.fn(async () => undefined);
+      useAppStore.setState({
+        googleAuthStatus: 'signed_in',
+        googleDbReady: true,
+        googleUser: {
+          id: 'google:123',
+          email: 'learner@example.com',
+          name: 'Lan Pham',
+        },
+        runCloudSync: runCloudSyncSpy,
+        signOutGoogle: signOutSpy,
+      });
+
+      render(<SettingsScreen />);
+      expect(screen.getByText('Lan Pham')).toBeInTheDocument();
+      expect(screen.getByText('learner@example.com')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('google-sync-now-btn'));
+      await waitFor(() => {
+        expect(runCloudSyncSpy).toHaveBeenCalledWith(undefined);
+      });
+
+      fireEvent.click(screen.getByTestId('google-signout-btn'));
+      expect(signOutSpy).toHaveBeenCalledTimes(1);
     });
   });
 });
