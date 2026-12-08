@@ -172,7 +172,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     const pcmChunk = makePcm24kBase64(0.12, 3000);
 
     await page.goto('/');
-    await seedActiveKeyViaUi(page, 'M4B Key', MOCK_KEY_M4B, 'gemini-4-live');
+    await seedActiveKeyViaUi(page, 'M4B Key', MOCK_KEY_M4B);
 
     // 1. Configure SpeakingPartnerBar + select Reflex mode
     await page.getByTestId('toggle-speaking-partner-btn').click();

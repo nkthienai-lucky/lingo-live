@@ -856,136 +856,59 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
     });
 
-    it('persists preferences, opens KeyVault, exports/imports Backup JSON (TC-34), and exports Diagnostics JSON (TC-40)', async () => {
-      const createSpy = vi.fn().mockReturnValue('blob:mock-download');
-      const revokeSpy = vi.fn();
-      URL.createObjectURL = createSpy;
-      URL.revokeObjectURL = revokeSpy;
-      const anchorClickSpy = vi
-        .spyOn(HTMLAnchorElement.prototype, 'click')
-        .mockImplementation(() => undefined);
-
+    it('persists the 4 clean preferences, renders inline Gemini API Key & Google Sync without advanced clutter', async () => {
       const updateSettingsSpy = vi.fn().mockResolvedValue(undefined);
       const setThemeSpy = vi.fn();
-      const exportBackupSpy = vi.fn().mockResolvedValue({
-        json: '{"schemaVersion":1}',
-        filename: 'lingo-live-backup-2026-12-04.json',
-        payload: { schemaVersion: 1 },
-      });
-      const importBackupSpy = vi.fn().mockResolvedValue(undefined);
-      const exportDiagnosticsSpy = vi.fn().mockReturnValue({
-        json: '{"appVersion":"0.1.0","events":[]}',
-        filename: 'lingo-live-diag-2026-12-04.json',
-      });
 
       useAppStore.setState({
         settings: makeDefaultSettings(),
+        apiKeys: [],
         updateSettings: updateSettingsSpy,
         setTheme: setThemeSpy,
-        exportBackup: exportBackupSpy,
-        importBackup: importBackupSpy,
-        exportDiagnostics: exportDiagnosticsSpy,
-      });
-      useSessionStore.setState({
-        diagnosticEvents: [{ timestamp: 1000, fromState: 'Idle', toState: 'Connecting' }],
       });
 
       render(<SettingsScreen />);
 
-      // Preferences
+      // 4 essential preferences
       fireEvent.change(screen.getByLabelText(/Chế độ Micro/i), {
         target: { value: 'push_to_talk' },
       });
       expect(updateSettingsSpy).toHaveBeenCalledWith({ micMode: 'push_to_talk' });
 
-      fireEvent.change(screen.getByLabelText(/Ngưỡng im lặng VAD/i), { target: { value: '2500' } });
-      expect(updateSettingsSpy).toHaveBeenCalledWith({ vadSilenceMs: 2500 });
+      fireEvent.change(screen.getByLabelText(/Tốc độ phát AI mặc định/i), {
+        target: { value: '0.85' },
+      });
+      expect(updateSettingsSpy).toHaveBeenCalledWith({ slowModeRate: 0.85 });
 
-      fireEvent.click(screen.getByLabelText(/Tap-to-Toggle PTT/i));
-      expect(updateSettingsSpy).toHaveBeenCalledWith({ a11yTapToTogglePtt: true });
+      fireEvent.change(screen.getByLabelText(/Mức hiển thị Transcript mặc định/i), {
+        target: { value: '1' },
+      });
+      expect(updateSettingsSpy).toHaveBeenCalledWith({ transcriptLevel: 1 });
 
       fireEvent.change(screen.getByLabelText(/Giao diện \(Theme\)/i), {
         target: { value: 'light' },
       });
       expect(setThemeSpy).toHaveBeenCalledWith('light');
 
-      // KeyVault trigger
-      fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
-      expect(await screen.findByRole('dialog')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+      // Inline Gemini API Key form present directly in Settings (no modal trigger button needed)
+      expect(screen.getByLabelText(/^Gemini API Key$/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Kiểm tra & Lưu Key/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Mở Key Vault/i })).not.toBeInTheDocument();
 
-      // Export Backup without API keys (default unchecked)
-      fireEvent.click(screen.getByRole('button', { name: /Xuất Backup JSON/i }));
-      await waitFor(() => {
-        expect(exportBackupSpy).toHaveBeenCalledWith({ includeApiKeys: false });
-      });
-      expect(anchorClickSpy).toHaveBeenCalled();
-      expect(revokeSpy).toHaveBeenCalledWith('blob:mock-download');
-
-      // Export Backup with API keys requires passphrase
-      fireEvent.click(screen.getByLabelText(/Bao gồm API Keys/i));
-      fireEvent.click(screen.getByRole('button', { name: /Xuất Backup JSON/i }));
-      expect(exportBackupSpy).toHaveBeenCalledTimes(1);
-      expect(screen.getByText(/Vui lòng nhập mật khẩu/i)).toBeInTheDocument();
-
-      fireEvent.change(screen.getByLabelText(/Mật khẩu mã hóa API Keys/i), {
-        target: { value: 'secret-pass' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /Xuất Backup JSON/i }));
-      await waitFor(() => {
-        expect(exportBackupSpy).toHaveBeenCalledWith({
-          includeApiKeys: true,
-          passphrase: 'secret-pass',
-        });
-      });
-
-      // Import Backup JSON
-      const fileInput = screen.getByLabelText(/Khôi phục từ file Backup JSON/i);
-      const rawJson = JSON.stringify({ schemaVersion: 1, includeApiKeys: false });
-      const file = new File([rawJson], 'backup.json', { type: 'application/json' });
-      Object.defineProperty(file, 'text', { value: async () => rawJson });
-      fireEvent.change(fileInput, { target: { files: [file] } });
-      await waitFor(() => {
-        expect(importBackupSpy).toHaveBeenCalledWith(rawJson, undefined);
-      });
-
-      // Import encrypted Backup JSON prompts for passphrase if empty, then confirms
-      const encryptedJson = JSON.stringify({
-        schemaVersion: 1,
-        includeApiKeys: true,
-        encryptedApiKeys: { version: 1, ciphertextBase64: 'abc' },
-      });
-      const encFile = new File([encryptedJson], 'enc-backup.json', { type: 'application/json' });
-      Object.defineProperty(encFile, 'text', { value: async () => encryptedJson });
-      fireEvent.change(fileInput, { target: { files: [encFile] } });
-
-      await waitFor(() => {
-        expect(
-          screen.getByText(/File sao lưu này có chứa API Keys được mã hóa/i),
-        ).toBeInTheDocument();
-      });
-
-      fireEvent.change(screen.getByLabelText(/Mật khẩu giải mã API Keys/i), {
-        target: { value: 'decrypt-pass' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /Xác nhận khôi phục/i }));
-      await waitFor(() => {
-        expect(importBackupSpy).toHaveBeenCalledWith(encryptedJson, 'decrypt-pass');
-      });
-
-      // Diagnostics JSON export
-      fireEvent.click(screen.getByRole('button', { name: /Xuất gói chẩn đoán/i }));
-      expect(exportDiagnosticsSpy).toHaveBeenCalledWith([
-        { timestamp: 1000, fromState: 'Idle', toState: 'Connecting' },
-      ]);
+      // Clutter removed
+      expect(screen.queryByRole('button', { name: /Xuất Backup JSON/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Xuất gói chẩn đoán/i })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Ngưỡng im lặng VAD/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Tap-to-Toggle PTT/i)).not.toBeInTheDocument();
+      expect(screen.queryByTestId('legacy-sync-token-details')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Custom Model ID/i)).not.toBeInTheDocument();
       expect(screen.getByText(/v0\.3\.0 \(/)).toBeInTheDocument();
     });
 
-    it('surfaces role="alert" when viewPastSession or updateSettings fails and clears stale pendingImportJson on new file selection', async () => {
+    it('surfaces role="alert" when viewPastSession or updateSettings fails', async () => {
       const session = makeIeltsSession();
       const viewPastSpy = vi.fn().mockRejectedValue(createAppError('LL-DB-607'));
       const updateSettingsSpy = vi.fn().mockRejectedValue(createAppError('LL-DB-603'));
-      const importBackupSpy = vi.fn().mockRejectedValue(createAppError('LL-DB-605'));
       const setScreenSpy = vi.fn();
 
       useAppStore.setState({
@@ -993,7 +916,6 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         settings: makeDefaultSettings(),
         setActiveScreen: setScreenSpy,
         updateSettings: updateSettingsSpy,
-        importBackup: importBackupSpy,
       });
       useSessionStore.setState({ viewPastSession: viewPastSpy });
 
@@ -1017,48 +939,6 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       await waitFor(() => {
         expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
       });
-
-      // Preserves pre-typed importPassphrase when picking encrypted file, clears stale pendingImportJson on new file, and clears importPassphrase on cancel/success
-      const fileInput = screen.getByLabelText(/Khôi phục từ file Backup JSON/i);
-      const passInput = screen.getByLabelText(/Mật khẩu giải mã API Keys/i) as HTMLInputElement;
-      fireEvent.change(passInput, { target: { value: 'pretyped-pass' } });
-      expect(passInput.value).toBe('pretyped-pass');
-
-      const encryptedJson = JSON.stringify({
-        schemaVersion: 1,
-        includeApiKeys: true,
-        encryptedApiKeys: { version: 1, ciphertextBase64: 'abc' },
-      });
-      const encFile = new File([encryptedJson], 'enc.json', { type: 'application/json' });
-      Object.defineProperty(encFile, 'text', { value: async () => encryptedJson });
-      fireEvent.change(fileInput, { target: { files: [encFile] } });
-
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /Xác nhận khôi phục/i })).toBeInTheDocument();
-      });
-      expect(passInput.value).toBe('pretyped-pass');
-
-      // Explicit cancel clears pendingImportJson & importPassphrase
-      fireEvent.click(screen.getByRole('button', { name: /Hủy/i }));
-      expect(screen.queryByRole('button', { name: /Xác nhận khôi phục/i })).not.toBeInTheDocument();
-      expect(passInput.value).toBe('');
-
-      // Selecting another file clears stale pendingImportJson while keeping any typed passphrase if import fails
-      fireEvent.change(fileInput, { target: { files: [encFile] } });
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /Xác nhận khôi phục/i })).toBeInTheDocument();
-      });
-      fireEvent.change(passInput, { target: { value: 'kept-until-success' } });
-
-      const badFile = new File(['bad'], 'bad.json', { type: 'application/json' });
-      Object.defineProperty(badFile, 'text', { value: async () => 'bad' });
-      fireEvent.change(fileInput, { target: { files: [badFile] } });
-
-      await waitFor(() => {
-        expect(importBackupSpy).toHaveBeenCalledWith('bad', undefined);
-      });
-      expect(screen.queryByRole('button', { name: /Xác nhận khôi phục/i })).not.toBeInTheDocument();
-      expect(passInput.value).toBe('kept-until-success');
     });
   });
 
@@ -1118,8 +998,9 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
       expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
 
-      // Open global KeyVaultModal from top nav
-      fireEvent.click(screen.getByRole('button', { name: /Key Vault/i }));
+      // Open Gemini API Key modal from empty-key prompt (header Key Vault button removed)
+      expect(screen.queryByRole('button', { name: /Key Vault/i })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('empty-key-vault-cta'));
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
@@ -1443,7 +1324,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       fireEvent.click(screen.getByTestId('google-sync-now-btn'));
       await waitFor(() => {
-        expect(runCloudSyncSpy).toHaveBeenCalledWith(undefined);
+        expect(runCloudSyncSpy).toHaveBeenCalledWith();
       });
 
       fireEvent.click(screen.getByTestId('google-signout-btn'));

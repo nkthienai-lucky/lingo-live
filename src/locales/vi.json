@@ -10,7 +10,7 @@
     "library": "Thư viện",
     "settings": "Cài đặt",
     "libraryAndSettings": "Thư viện & Cài đặt",
-    "keyVault": "Key Vault",
+    "keyVault": "API Key",
     "closeError": "Đóng thông báo lỗi"
   },
   "screens": {
@@ -74,8 +74,8 @@
         "themeSystem": "Theo hệ thống (System)",
         "themeDark": "Tối (Dark)",
         "themeLight": "Sáng (Light)",
-        "keyVaultTitle": "Quản lý Gemini API Key",
-        "keyVaultDesc": "Thêm, chuyển đổi hoặc cấu hình model cho Key Vault cục bộ.",
+        "keyVaultTitle": "Kết nối Gemini API Key",
+        "keyVaultDesc": "Kết nối trực tiếp với Google Gemini — chỉ lưu cục bộ trên thiết bị.",
         "openKeyVault": "Mở Key Vault",
         "backupTitle": "Sao lưu & Khôi phục JSON",
         "backupDesc": "Xuất hoặc khôi phục toàn bộ lịch sử, lỗi sai, cụm từ và cài đặt (không kèm WAV).",
@@ -107,14 +107,14 @@
     },
     "settings": {
       "title": "Cài đặt",
-      "subtitle": "Tài khoản đồng bộ Google, Gemini API Key, micro và quản lý dữ liệu."
+      "subtitle": "Tài khoản Google, Gemini API Key và tùy chọn luyện nói."
     }
   },
   "components": {
     "quickSetupBar": {
       "title": "Cấu hình nhanh",
       "addKeyPrompt": "Chưa có Gemini API key đang hoạt động. Thêm key để bắt đầu.",
-      "openKeyVault": "Quản lý API Key",
+      "openKeyVault": "Thêm API Key",
       "languageLabel": "Ngôn ngữ",
       "trackLabel": "Chủ đề",
       "modeLabel": "Chế độ",
@@ -199,7 +199,7 @@
       "reloadRequired": "Cần tải lại ứng dụng",
       "reconnectBtn": "Nối lại",
       "retryBtn": "Thử lại",
-      "openKeyVaultBtn": "Mở Key Vault",
+      "openKeyVaultBtn": "Đổi API Key",
       "goHomeBtn": "Về trang chủ"
     },
     "micPttControl": {
@@ -403,7 +403,7 @@
       "reloadAction": "Tải lại ngay"
     },
     "keyVaultModal": {
-      "title": "Kho Gemini API Key (Local Vault)",
+      "title": "Kết nối Gemini API Key",
       "close": "Đóng",
       "emptyList": "Chưa có API key nào được lưu.",
       "labelField": "Tên gợi nhớ",

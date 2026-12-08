@@ -2,7 +2,6 @@ import {
   AlertCircle,
   BookOpen,
   Home,
-  KeyRound,
   LogIn,
   Monitor,
   Moon,
@@ -66,8 +65,6 @@ export function App() {
   const bootstrapped = useAppStore((s) => s.bootstrapped);
   const activeScreen = useAppStore((s) => s.activeScreen);
   const theme = useAppStore((s) => s.theme);
-  const apiKeys = useAppStore((s) => s.apiKeys);
-  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
   const googleUser = useAppStore((s) => s.googleUser);
   const pwaUpdateAvailable = useAppStore((s) => s.pwaUpdateAvailable);
@@ -202,7 +199,6 @@ export function App() {
     return () => observer.disconnect();
   }, [activeScreen, isKeyVaultOpen]);
 
-  const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
   const isBusyLiveSession =
     sessionState === 'Connecting' ||
     sessionState === 'SetupPending' ||
@@ -367,30 +363,6 @@ export function App() {
                   <Monitor className="h-4 w-4" aria-hidden="true" />
                 )}
               </button>
-
-              <button
-                type="button"
-                aria-label="Quản lý API Key — Key Vault"
-                onClick={() => setIsKeyVaultOpen(true)}
-                className={`min-h-10 min-w-10 sm:min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:px-3 ${
-                  activeKey
-                    ? 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
-                    : 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)] text-[var(--state-waiting)] hover:opacity-95'
-                }`}
-              >
-                <KeyRound
-                  className={`h-4 w-4 shrink-0 ${
-                    activeKey ? 'text-[var(--state-success)]' : 'text-[var(--state-waiting)]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span className="hidden whitespace-nowrap sm:inline">{t('nav.keyVault')}</span>
-                {activeKey && (
-                  <span className="hidden rounded-md bg-[var(--tint-success-bg)] px-1.5 py-0.5 text-xs font-medium text-[var(--state-success)] md:inline">
-                    {activeKey.label}
-                  </span>
-                )}
-              </button>
             </div>
           </div>
         </header>
@@ -450,9 +422,7 @@ export function App() {
               {activeScreen === 'library' && (
                 <LibraryScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
               )}
-              {activeScreen === 'settings' && (
-                <SettingsScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
-              )}
+              {activeScreen === 'settings' && <SettingsScreen />}
             </Suspense>
           </AppErrorBoundary>
         </div>

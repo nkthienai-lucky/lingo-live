@@ -148,14 +148,7 @@ test.describe('Phase 4 Gemini Decision 1 E2E Integration', () => {
     await page.goto('/');
     await seedActiveKeyViaUi(page, 'Decision Key', MOCK_KEY_DEC);
 
-    // Verify KeyVault exposes Decision toggle + model selector
-    await page.getByRole('button', { name: /Quản lý API Key/i }).click();
-    const vaultDialog = page.getByRole('dialog');
-    await expect(vaultDialog.getByTestId('toggle-decision-enabled')).toBeChecked();
-    await expect(vaultDialog.getByTestId('select-decision-model')).toHaveValue('gemini-decision-1');
-    await vaultDialog.getByRole('button', { name: 'Đóng' }).click();
-
-    // 1) Pronunciation mode instant Decision judge + ObjectiveChecklist on Stage
+    // 1) Pronunciation mode auto-discovers gemini-decision-1 + ObjectiveChecklist on Stage
     await page.getByLabel('Chế độ').selectOption('pronunciation');
     await page.getByTestId('start-session-btn').click();
 

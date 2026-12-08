@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { createAppError } from '../../src/core/errors/AppError';
@@ -272,7 +272,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
 
       render(<App />);
 
-      fireEvent.click(screen.getAllByRole('button', { name: /Quản lý API Key/i })[0]!);
+      fireEvent.click(screen.getByTestId('empty-key-vault-cta'));
       const dialogs = await screen.findAllByRole('dialog');
       expect(dialogs).toHaveLength(1);
 
@@ -395,7 +395,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       expect(startSessionMock).not.toHaveBeenCalled();
     });
 
-    it('gates TOEIC_PARTS to toeic exams, excludes A0 on exam track, shows active Live model, and disables Start when beginner track has no scenarios', () => {
+    it('gates TOEIC_PARTS to toeic exams, excludes A0 on exam track, hides technical live model badge, and disables Start when beginner track has no scenarios', () => {
       useAppStore.setState({
         apiKeys: [makeKey()],
         activeKeyId: 'key-1',
@@ -424,8 +424,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       const { rerender } = render(<QuickSetupBar />);
       expect(screen.getByLabelText(/Đề thi chuẩn/i)).toBeInTheDocument();
       expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/Model Live/i)).toBeInTheDocument();
-      expect(screen.getByText('gemini-4-live')).toBeInTheDocument();
+      expect(screen.queryByText(/Model Live/i)).not.toBeInTheDocument();
       const bandSelect = screen.getByLabelText(/Trình độ mục tiêu/i);
       expect(within(bandSelect).queryByRole('option', { name: 'A0' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).not.toBeDisabled();
@@ -692,25 +691,23 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
   });
 
   describe('KeyVaultModal', () => {
-    it('adds a valid key with masked input (TC-01), supports customModelId override (TC-03), and switches active key (TC-04)', async () => {
+    it('adds a valid key with masked input (TC-01), displays auto-selected model read-only, and switches active key (TC-04)', async () => {
       const mockTestKey = 'AIzaSyTEST_MOCK_KEY_VALID_001';
-      const addAndTestMock = vi.fn(async (label: string, _rawKey: string, customModel?: string) => {
+      const addAndTestMock = vi.fn(async (label: string) => {
         const profile = makeKey({
           id: 'key-2',
           label: label || 'Gemini Key',
           isActive: true,
-          discoveredLiveModels: customModel
-            ? [customModel, 'gemini-2.5-flash-native-audio-preview-09-2025']
-            : ['gemini-2.5-flash-native-audio-preview-09-2025'],
-          discoveredEvalModels: ['gemini-2.5-flash'],
+          discoveredLiveModels: ['gemini-4-live'],
+          discoveredEvalModels: ['gemini-4-hydrogen'],
         });
         useAppStore.setState((prev) => ({
           apiKeys: [...prev.apiKeys.map((k) => ({ ...k, isActive: false })), profile],
           activeKeyId: profile.id,
           settings: {
             ...prev.settings,
-            liveModelId: customModel || 'gemini-2.5-flash-native-audio-preview-09-2025',
-            evaluatorModelId: 'gemini-2.5-flash',
+            liveModelId: 'gemini-4-live',
+            evaluatorModelId: 'gemini-4-hydrogen',
           },
         }));
         return {
@@ -719,8 +716,8 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
             liveModels: profile.discoveredLiveModels,
             evalModels: profile.discoveredEvalModels,
             translateModels: [],
-            recommendedLiveModel: profile.discoveredLiveModels[0] ?? null,
-            recommendedEvalModel: 'gemini-2.5-flash',
+            recommendedLiveModel: 'gemini-4-live',
+            recommendedEvalModel: 'gemini-4-hydrogen',
             recommendedTranslateModel: null,
           },
         };
@@ -730,9 +727,6 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
           apiKeys: prev.apiKeys.map((k) => ({ ...k, isActive: k.id === id })),
           activeKeyId: id,
         }));
-      });
-      const updateSettingsMock = vi.fn(async (patch) => {
-        useAppStore.setState((prev) => ({ settings: { ...prev.settings, ...patch } }));
       });
       const deleteApiKeyMock = vi.fn(async (id: string) => {
         useAppStore.setState((prev) => ({
@@ -747,13 +741,15 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         addAndTestApiKey: addAndTestMock,
         switchActiveKey: switchActiveMock,
         deleteApiKey: deleteApiKeyMock,
-        updateSettings: updateSettingsMock,
       });
 
       const { container } = render(<KeyVaultModal isOpen onClose={onClose} />);
 
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(screen.queryByLabelText(/Custom Model ID/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Live Model/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Evaluator Model/i)).not.toBeInTheDocument();
 
       const keyInput = screen.getByLabelText(/^Gemini API Key$/i) as HTMLInputElement;
       expect(keyInput.type).toBe('password');
@@ -762,75 +758,25 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         target: { value: 'Key Dự Phòng' },
       });
       fireEvent.change(keyInput, { target: { value: mockTestKey } });
-      fireEvent.change(screen.getByLabelText(/Custom Model ID/i), {
-        target: { value: 'gemini-live-custom-override' },
-      });
 
       fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Lưu Key/i }));
 
       await waitFor(() => {
-        expect(addAndTestMock).toHaveBeenCalledWith(
-          'Key Dự Phòng',
-          mockTestKey,
-          'gemini-live-custom-override',
-        );
+        expect(addAndTestMock).toHaveBeenCalledWith('Key Dự Phòng', mockTestKey);
       });
 
       // Raw key cleared from input and never exposed in DOM text
       expect(keyInput.value).toBe('');
       expect(container.textContent).not.toContain(mockTestKey);
       expect(screen.getByText('Key Dự Phòng')).toBeInTheDocument();
+      expect(screen.getByText(/Model Gemini tự động:/i)).toBeInTheDocument();
+      expect(screen.getByText('gemini-4-live')).toBeInTheDocument();
 
       // 1-tap switch active key back to key-1 (TC-04)
       const switchBtn = screen.getByRole('button', { name: /Chọn dùng/i });
       fireEvent.click(switchBtn);
       await waitFor(() => {
         expect(switchActiveMock).toHaveBeenCalledWith('key-1');
-      });
-
-      // Live & Eval model dropdowns update settings
-      const evalSelect = screen.getByLabelText(/Evaluator Model/i);
-      fireEvent.change(evalSelect, { target: { value: 'gemini-2.5-flash' } });
-      expect(updateSettingsMock).toHaveBeenCalledWith({ evaluatorModelId: 'gemini-2.5-flash' });
-
-      // Translate model dropdown renders when translate models are discovered
-      act(() => {
-        useAppStore.setState({
-          apiKeys: [
-            makeKey({ id: 'key-1', label: 'Key Cũ', isActive: false }),
-            makeKey({
-              id: 'key-2',
-              label: 'Key Dự Phòng',
-              isActive: true,
-              discoveredTranslateModels: [
-                'gemini-4-live-translate',
-                'gemini-3.5-live-translate-preview',
-              ],
-            }),
-          ],
-          activeKeyId: 'key-2',
-          settings: {
-            ...useAppStore.getState().settings,
-            translateModelId: 'gemini-4-live-translate',
-          },
-        });
-      });
-      const translateSelect = screen.getByLabelText(/Translate Model/i);
-      fireEvent.change(translateSelect, {
-        target: { value: 'gemini-3.5-live-translate-preview' },
-      });
-      expect(updateSettingsMock).toHaveBeenCalledWith({
-        translateModelId: 'gemini-3.5-live-translate-preview',
-      });
-
-      // Live model override box (TC-03)
-      const overrideInput = screen.getByLabelText(/Ghi đè Live Model thủ công/i);
-      fireEvent.change(overrideInput, { target: { value: 'gemini-2.5-experimental-live' } });
-      fireEvent.click(screen.getByRole('button', { name: /Áp dụng/i }));
-      await waitFor(() => {
-        expect(updateSettingsMock).toHaveBeenCalledWith({
-          liveModelId: 'gemini-2.5-experimental-live',
-        });
       });
 
       // Delete key inline confirmation flow
@@ -895,12 +841,6 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       fireEvent.change(screen.getByLabelText(/^Gemini API Key$/i), {
         target: { value: 'AIzaSyTEMP_SECRET' },
       });
-      fireEvent.change(screen.getByLabelText(/Custom Model ID/i), {
-        target: { value: 'custom-draft-model' },
-      });
-      fireEvent.change(screen.getByLabelText(/Ghi đè Live Model thủ công/i), {
-        target: { value: 'override-draft-model' },
-      });
 
       // Trigger switchActiveKey error
       fireEvent.click(screen.getByRole('button', { name: /Chọn dùng/i }));
@@ -926,10 +866,6 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
 
       expect((screen.getByLabelText(/Tên gợi nhớ/i) as HTMLInputElement).value).toBe('');
       expect((screen.getByLabelText(/^Gemini API Key$/i) as HTMLInputElement).value).toBe('');
-      expect((screen.getByLabelText(/Custom Model ID/i) as HTMLInputElement).value).toBe('');
-      expect((screen.getByLabelText(/Ghi đè Live Model thủ công/i) as HTMLInputElement).value).toBe(
-        '',
-      );
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Xác nhận xóa/i })).not.toBeInTheDocument();
     });
@@ -989,15 +925,28 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
     });
   });
 
-  describe('CloudSyncSettingsPanel (TC-41, TC-42)', () => {
-    it('saves SYNC_TOKEN without exposing it, syncs with temporary E2EE passphrase, and distinguishes LL-SYNC-801 vs LL-SYNC-802', async () => {
-      const saveSyncTokenMock = vi.fn(async () => {
-        useAppStore.setState({ syncTokenConfigured: true });
+  describe('CloudSyncSettingsPanel (Google OAuth + D1 Cloud Sync)', () => {
+    it('renders Google sign-in button when signed out and omits legacy Sync Token UI', () => {
+      const signInMock = vi.fn();
+      useAppStore.setState({
+        googleAuthStatus: 'signed_out',
+        googleUser: null,
+        googleDbReady: true,
+        signInWithGoogle: signInMock,
       });
-      const clearSyncTokenMock = vi.fn(async () => {
-        useAppStore.setState({ syncTokenConfigured: false });
-      });
-      const testCloudSyncMock = vi.fn(async () => ({ ok: true, serverTime: 1_700_000_000_000 }));
+
+      render(<CloudSyncSettingsPanel />);
+
+      expect(screen.queryByTestId('legacy-sync-token-details')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Mã SYNC_TOKEN/i)).not.toBeInTheDocument();
+      expect(screen.getByText('Chưa đăng nhập')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('google-signin-btn'));
+      expect(signInMock).toHaveBeenCalledWith('/?screen=settings');
+    });
+
+    it('syncs immediately when signed in with Google, supports sign out, and distinguishes LL-SYNC-801 vs LL-SYNC-802', async () => {
+      const signOutMock = vi.fn(async () => undefined);
       const runCloudSyncMock = vi.fn(async () => {
         useAppStore.setState((prev) => ({
           settings: { ...prev.settings, lastSyncedAt: 1_700_000_500_000 },
@@ -1005,234 +954,81 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         }));
         return { pushed: 3, pulled: 1, lwwConflicts: 0 };
       });
-      const updateSettingsMock = vi.fn(async (patch) => {
-        useAppStore.setState((prev) => ({ settings: { ...prev.settings, ...patch } }));
-      });
 
       useAppStore.setState({
-        saveSyncToken: saveSyncTokenMock,
-        clearSyncToken: clearSyncTokenMock,
-        testCloudSync: testCloudSyncMock,
+        googleAuthStatus: 'signed_in',
+        googleUser: {
+          id: 'google:123',
+          email: 'learner@example.com',
+          name: 'Minh Nguyen',
+        },
+        googleDbReady: true,
         runCloudSync: runCloudSyncMock,
-        updateSettings: updateSettingsMock,
+        signOutGoogle: signOutMock,
       });
 
-      const { container } = render(<CloudSyncSettingsPanel />);
+      render(<CloudSyncSettingsPanel />);
 
-      // Enable sync & include API keys
-      fireEvent.click(screen.getByLabelText(/Bật đồng bộ Cloud Sync/i));
-      expect(updateSettingsMock).toHaveBeenCalledWith({ syncEnabled: true });
+      expect(screen.getByText('Đã kết nối Google')).toBeInTheDocument();
+      expect(screen.getByText('Minh Nguyen')).toBeInTheDocument();
+      expect(screen.getByText('learner@example.com')).toBeInTheDocument();
 
-      const tokenInput = screen.getByLabelText(/Mã SYNC_TOKEN/i) as HTMLInputElement;
-      expect(tokenInput.type).toBe('password');
-      fireEvent.change(tokenInput, { target: { value: 'super-secret-sync-token' } });
-      fireEvent.click(screen.getByRole('button', { name: /Lưu Token/i }));
-
+      fireEvent.click(screen.getByTestId('google-sync-now-btn'));
       await waitFor(() => {
-        expect(saveSyncTokenMock).toHaveBeenCalledWith('super-secret-sync-token');
+        expect(runCloudSyncMock).toHaveBeenCalledWith();
       });
-      expect(tokenInput.value).toBe('');
-      expect(container.textContent).not.toContain('super-secret-sync-token');
-
-      fireEvent.click(screen.getByLabelText(/Đồng bộ kèm API Key/i));
-      expect(updateSettingsMock).toHaveBeenCalledWith({ syncIncludeApiKeys: true });
-
-      const passInput = screen.getByLabelText(/Mật khẩu mã hóa E2EE/i) as HTMLInputElement;
-      expect(passInput.type).toBe('password');
-      fireEvent.change(passInput, { target: { value: 'e2ee-passphrase-123' } });
-
-      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
-      await waitFor(() => {
-        expect(runCloudSyncMock).toHaveBeenCalledWith('e2ee-passphrase-123');
-      });
-      expect(passInput.value).toBe('');
       expect(screen.getByText(/Đẩy lên: 3/i)).toBeInTheDocument();
-
-      // Test connection & custom endpoint resets syncCursor and lastSyncedAt
-      const endpointInput = screen.getByLabelText(/Sync Endpoint URL/i);
-      fireEvent.change(endpointInput, { target: { value: 'https://custom.example/api/sync' } });
-      fireEvent.blur(endpointInput);
-      expect(updateSettingsMock).toHaveBeenCalledWith({
-        syncEndpointUrl: 'https://custom.example/api/sync',
-        syncCursor: null,
-        lastSyncedAt: null,
-      });
-
-      // Invalid remote http:// URL shows LL-SYNC-802 alert and does not call updateSettings
-      updateSettingsMock.mockClear();
-      fireEvent.change(endpointInput, { target: { value: 'http://insecure.example/api/sync' } });
-      fireEvent.blur(endpointInput);
-      expect(updateSettingsMock).not.toHaveBeenCalled();
-      expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
-
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
-      await waitFor(() => {
-        expect(testCloudSyncMock).toHaveBeenCalledTimes(1);
-        expect(screen.getByText(/Kết nối Cloud Sync thành công/i)).toBeInTheDocument();
-      });
-
-      // Clear token
-      fireEvent.click(screen.getByRole('button', { name: /Xóa Token/i }));
-      expect(clearSyncTokenMock).toHaveBeenCalledTimes(1);
 
       // Test LL-SYNC-801 (401 auth error)
       runCloudSyncMock.mockRejectedValueOnce(createAppError('LL-SYNC-801', { httpStatus: 401 }));
-      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
+      fireEvent.click(screen.getByTestId('google-sync-now-btn'));
       await waitFor(() => {
         expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-801/);
       });
 
       // Test LL-SYNC-802 (503/Offline local-first still works)
       runCloudSyncMock.mockRejectedValueOnce(createAppError('LL-SYNC-802', { httpStatus: 503 }));
-      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
+      fireEvent.click(screen.getByTestId('google-sync-now-btn'));
       await waitFor(() => {
         const alert = screen.getByRole('alert');
         expect(alert).toHaveTextContent(/LL-SYNC-802/);
         expect(alert).toHaveTextContent(/vẫn được lưu an toàn trên máy|học bình thường/i);
       });
+
+      fireEvent.click(screen.getByTestId('google-signout-btn'));
+      expect(signOutMock).toHaveBeenCalledTimes(1);
     });
 
-    it('disables clearToken while syncBusy, syncs endpointDraft on external settings change, and handles clearSyncToken errors', async () => {
-      const clearSyncTokenMock = vi.fn(async () => {
-        throw createAppError('LL-DB-603');
+    it('scrubs raw secrets from unexpected sync UI errors and surfaces googleAuthError cleanly', async () => {
+      const clearGoogleAuthErrorMock = vi.fn(() => {
+        useAppStore.setState({ googleAuthError: null });
       });
-      useAppStore.setState({
-        syncTokenConfigured: true,
-        syncBusy: true,
-        clearSyncToken: clearSyncTokenMock,
-      });
-
-      const { rerender } = render(<CloudSyncSettingsPanel />);
-
-      const clearBtn = screen.getByRole('button', { name: /Xóa Token/i });
-      expect(clearBtn).toBeDisabled();
-
-      // Clear syncBusy and update settings.syncEndpointUrl externally (e.g. bootstrap / importBackup)
-      useAppStore.setState({
-        syncBusy: false,
-        settings: {
-          ...useAppStore.getState().settings,
-          syncEndpointUrl: 'https://restored.example/api/sync',
-        },
-      });
-      rerender(<CloudSyncSettingsPanel />);
-
-      expect((screen.getByLabelText(/Sync Endpoint URL/i) as HTMLInputElement).value).toBe(
-        'https://restored.example/api/sync',
-      );
-      expect(clearBtn).not.toBeDisabled();
-
-      fireEvent.click(clearBtn);
-      await waitFor(() => {
-        expect(screen.getByRole('alert')).toHaveTextContent(/LL-DB-603/);
-      });
-    });
-
-    it('clears connectionOk and displays error alert when testCloudSync resolves with { ok: false }', async () => {
-      const testCloudSyncMock = vi
-        .fn()
-        .mockResolvedValueOnce({ ok: true, serverTime: 1_700_000_000_000 })
-        .mockImplementationOnce(async () => {
-          const err = createAppError('LL-SYNC-801', { httpStatus: 401 });
-          useAppStore.setState({ lastAppError: err });
-          return { ok: false, errorCode: 'LL-SYNC-801' as const };
-        })
-        .mockResolvedValueOnce({ ok: false });
-
-      useAppStore.setState({
-        testCloudSync: testCloudSyncMock,
-      });
-
-      render(<CloudSyncSettingsPanel />);
-
-      // First: success shows connectionOk
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
-      await waitFor(() => {
-        expect(screen.getByText(/Kết nối Cloud Sync thành công/i)).toBeInTheDocument();
-      });
-
-      // Second: { ok: false, errorCode: 'LL-SYNC-801' } clears connectionOk and shows LL-SYNC-801 alert
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
-      await waitFor(() => {
-        expect(screen.queryByText(/Kết nối Cloud Sync thành công/i)).not.toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-801/);
-      });
-
-      // Third: bare { ok: false } without lastAppError still shows fallback error alert and no connectionOk
-      useAppStore.setState({ lastAppError: null });
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
-      await waitFor(() => {
-        expect(screen.queryByText(/Kết nối Cloud Sync thành công/i)).not.toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
-      });
-    });
-
-    it('surfaces vaultPendingPassphrase notice and scrubs raw secrets from unexpected UI errors', async () => {
       const runCloudSyncMock = vi
         .fn()
         .mockRejectedValueOnce(
           new Error('Unexpected fetch failure for https://x?key=AIzaSyTEST_MOCK_KEY_UI_LEAK_12345'),
         );
       useAppStore.setState({
+        googleAuthStatus: 'signed_in',
+        googleUser: { id: 'google:1', email: 'u@example.com', name: 'User' },
+        googleDbReady: true,
+        googleAuthError: 'Google OAuth chưa sẵn sàng',
+        clearGoogleAuthError: clearGoogleAuthErrorMock,
         runCloudSync: runCloudSyncMock,
-        syncLastResult: {
-          pushed: 0,
-          pulled: 2,
-          lwwConflicts: 0,
-          vaultPendingPassphrase: true,
-        },
       });
 
       render(<CloudSyncSettingsPanel />);
 
-      expect(screen.getByText(/mật khẩu E2EE/i)).toBeInTheDocument();
+      expect(screen.getByText('Google OAuth chưa sẵn sàng')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+      expect(clearGoogleAuthErrorMock).toHaveBeenCalledTimes(1);
 
-      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
+      fireEvent.click(screen.getByTestId('google-sync-now-btn'));
       await waitFor(() => {
         const alert = screen.getByRole('alert');
         expect(alert.textContent).not.toContain('AIzaSyTEST_MOCK_KEY');
         expect(alert.textContent).toContain('[REDACTED]');
       });
-    });
-
-    it('rejects relative /api/sync endpoints on non-web targets with LL-SYNC-802 guidance', async () => {
-      const updateSettingsMock = vi.fn(async () => undefined);
-      const testCloudSyncMock = vi.fn(async () => ({ ok: true }));
-      const runCloudSyncMock = vi.fn(async () => ({ pushed: 0, pulled: 0, lwwConflicts: 0 }));
-      useAppStore.setState({
-        adapters: {
-          target: 'capacitor',
-        } as unknown as NonNullable<ReturnType<typeof useAppStore.getState>['adapters']>,
-        updateSettings: updateSettingsMock,
-        testCloudSync: testCloudSyncMock,
-        runCloudSync: runCloudSyncMock,
-      });
-
-      render(<CloudSyncSettingsPanel />);
-
-      // Clicking Test or Sync immediately with untouched default '/api/sync' must block with LL-SYNC-802
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra kết nối/i }));
-      await waitFor(() => {
-        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
-      });
-      expect(testCloudSyncMock).not.toHaveBeenCalled();
-
-      fireEvent.click(screen.getByRole('button', { name: /Đồng bộ ngay/i }));
-      await waitFor(() => {
-        expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
-      });
-      expect(runCloudSyncMock).not.toHaveBeenCalled();
-
-      const endpointInput = screen.getByLabelText(/Sync Endpoint URL/i) as HTMLInputElement;
-      fireEvent.change(endpointInput, { target: { value: '/api/sync' } });
-      fireEvent.blur(endpointInput);
-
-      await waitFor(() => {
-        const alert = screen.getByRole('alert');
-        expect(alert).toHaveTextContent(/LL-SYNC-802/);
-        expect(alert).toHaveTextContent(/https:\/\/<app>\.pages\.dev\/api\/sync/);
-      });
-      expect(updateSettingsMock).not.toHaveBeenCalled();
     });
   });
 });

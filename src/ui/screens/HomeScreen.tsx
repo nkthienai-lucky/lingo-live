@@ -7,7 +7,6 @@ import { QuickSetupBar } from '../components/QuickSetupBar';
 const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
 const ByoContentModal = lazy(() => import('../components/ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('../components/QuickPlacementModal'));
-const CustomLanguageModal = lazy(() => import('../components/CustomLanguageModal'));
 const HomeSpeakingHub = lazy(() => import('../components/m4/HomeSpeakingHub'));
 const CatalogBrowser = lazy(() => import('../components/m4/CatalogBrowser'));
 const AiExamGeneratorModal = lazy(() => import('../components/m4/AiExamGeneratorModal'));
@@ -30,7 +29,6 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
   const [isByoOpen, setIsByoOpen] = useState(false);
   const [isPlacementOpen, setIsPlacementOpen] = useState(false);
-  const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
   const [isAiExamOpen, setIsAiExamOpen] = useState(false);
 
   const totalSessions = sessions.filter((s) => !s.deletedAt).length;
@@ -46,11 +44,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   };
 
   const isLocalModalBlocking =
-    (!onOpenKeyVault && localVaultOpen) ||
-    isByoOpen ||
-    isPlacementOpen ||
-    isCustomLangOpen ||
-    isAiExamOpen;
+    (!onOpenKeyVault && localVaultOpen) || isByoOpen || isPlacementOpen || isAiExamOpen;
 
   return (
     <>
@@ -172,7 +166,6 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           onOpenKeyVault={handleOpenKeyVault}
           onOpenByo={() => setIsByoOpen(true)}
           onOpenPlacement={() => setIsPlacementOpen(true)}
-          onOpenCustomLanguage={() => setIsCustomLangOpen(true)}
           onOpenAiExam={() => setIsAiExamOpen(true)}
         />
 
@@ -202,12 +195,6 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         {isByoOpen && <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />}
         {isPlacementOpen && (
           <QuickPlacementModal isOpen={isPlacementOpen} onClose={() => setIsPlacementOpen(false)} />
-        )}
-        {isCustomLangOpen && (
-          <CustomLanguageModal
-            isOpen={isCustomLangOpen}
-            onClose={() => setIsCustomLangOpen(false)}
-          />
         )}
         {isAiExamOpen && (
           <AiExamGeneratorModal isOpen={isAiExamOpen} onClose={() => setIsAiExamOpen(false)} />

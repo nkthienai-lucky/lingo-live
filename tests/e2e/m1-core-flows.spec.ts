@@ -1,4 +1,4 @@
-import { expect, test, type Download, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   installWebKitAudioMockIfNeeded,
   makePcm24kBase64,
@@ -17,22 +17,6 @@ interface MockRestController {
   getEvalRequestCount(): number;
   getLookupRequestCount(): number;
   getLastEvalPayload(): Record<string, unknown> | null;
-}
-
-async function readDownloadText(download: Download): Promise<string> {
-  const stream = await download.createReadStream();
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of stream) {
-    chunks.push(chunk as unknown as Uint8Array);
-  }
-  const totalLen = chunks.reduce((acc, c) => acc + c.byteLength, 0);
-  const merged = new Uint8Array(totalLen);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(merged);
 }
 
 async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
@@ -64,6 +48,10 @@ async function setupMockGeminiRest(page: Page): Promise<MockRestController> {
         contentType: 'application/json',
         body: JSON.stringify({
           models: [
+            {
+              name: 'models/gemini-4-live',
+              supportedGenerationMethods: ['bidiGenerateContent'],
+            },
             {
               name: 'models/gemini-3.8-live',
               supportedGenerationMethods: ['bidiGenerateContent'],
@@ -242,14 +230,16 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
-    // Key guard: Start is disabled until at least 1 API key exists
+    // Key guard: Start is disabled until at least 1 API key exists, and no header Key Vault button
     await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Key Vault/i })).toHaveCount(0);
 
     await page.getByTestId('empty-key-vault-cta').click();
     await expect(page.getByRole('dialog')).toHaveCount(1);
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(page.locator('[inert]')).toHaveCount(1);
+    await expect(dialog.getByLabel(/Custom Model ID/i)).toHaveCount(0);
 
     // TC-02: Invalid 401 key displays error and is not saved
     await dialog.getByLabel('Tên gợi nhớ').fill('Bad Key');
@@ -258,25 +248,14 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(dialog.getByRole('alert')).toContainText('LL-AUTH-102');
     await expect(dialog.getByText('Chưa có API key nào được lưu.')).toBeVisible();
 
-    // TC-01 & TC-03: Add valid key with custom Live model override
+    // TC-01: Add valid key and verify automatic model selection read-only
     await dialog.getByLabel('Tên gợi nhớ').fill('Key Chinh');
     await dialog.getByLabel('Gemini API Key').fill(MOCK_KEY_PRIMARY);
-    await dialog.locator('summary', { hasText: /Custom Model ID|Tùy chọn nâng cao/i }).click();
-    await dialog.getByLabel('Custom Model ID (tùy chọn)').fill('gemini-4-live');
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
 
     await expect(dialog.getByText('Key Chinh')).toBeVisible();
     await expect(dialog.getByText('Đang dùng')).toBeVisible();
-    await expect(dialog.getByLabel('Live Model', { exact: true })).toHaveValue('gemini-4-live');
-    await expect(dialog.getByLabel('Evaluator Model', { exact: true })).toHaveValue(
-      'gemini-3.6-flash',
-    );
-
-    // Also test manual Live override field
-    await dialog.locator('summary', { hasText: /Ghi đè thủ công Live Model/i }).click();
-    await dialog.getByLabel('Ghi đè Live Model thủ công').fill('gemini-4-live');
-    await dialog.getByRole('button', { name: 'Áp dụng' }).click();
-    await expect(dialog.getByLabel('Live Model', { exact: true })).toHaveValue('gemini-4-live');
+    await expect(dialog.getByText(/Model Gemini tự động:/i)).toBeVisible();
 
     // TC-04: Save second key and 1-tap switch back to Key Chinh
     await dialog.getByLabel('Tên gợi nhớ').fill('Key Phu');
@@ -309,7 +288,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     wsErr1.ws.close({ code: 1007, reason: 'Fallback model not found' });
     await expect(page.getByRole('alert')).toContainText('LL-NET-207');
     await expect(page.getByText('Mất kết nối WebSocket')).toBeHidden();
-    await page.getByRole('button', { name: 'Mở Key Vault' }).click();
+    await page.getByRole('button', { name: 'Đổi API Key' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
@@ -325,7 +304,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
-    await seedActiveKeyViaUi(page, 'Key Live', MOCK_KEY_PRIMARY, 'gemini-4-live');
+    await seedActiveKeyViaUi(page, 'Key Live', MOCK_KEY_PRIMARY);
 
     // Select Coach mode (TC-38) and enter Stage via Warm-up "Bỏ qua"
     await page.getByLabel('Chế độ').selectOption('coach');
@@ -811,33 +790,19 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('7.0').first()).toBeVisible();
     await expect(page.getByText(/Chấm nhanh từ transcript/)).toBeHidden();
 
-    // TC-34 & TC-40: Backup Export (omit key default) & Diagnostics Export (scrubSecrets)
+    // Verify streamlined 3-card Settings without advanced/legacy clutter
     await page.getByRole('button', { name: 'Mở Sổ lỗi sai' }).click();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
-
-    const includeKeysCheckbox = page.getByLabel('Bao gồm API Keys (mã hóa bằng mật khẩu)');
-    await expect(includeKeysCheckbox).not.toBeChecked();
-
-    const [backupDownload] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Xuất Backup JSON' }).click(),
-    ]);
-    const backupJson = await readDownloadText(backupDownload);
-    const parsedBackup = JSON.parse(backupJson) as Record<string, unknown>;
-    expect(parsedBackup.includeApiKeys).toBe(false);
-    expect(parsedBackup.encryptedApiKeys).toBeUndefined();
-    expect(backupJson).not.toContain('AIzaSyTEST_MOCK_KEY');
-
-    const [diagDownload] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Xuất gói chẩn đoán' }).click(),
-    ]);
-    const diagJson = await readDownloadText(diagDownload);
-    const parsedDiag = JSON.parse(diagJson) as { events: unknown[]; appVersion: string };
-    expect(Array.isArray(parsedDiag.events)).toBe(true);
-    expect(parsedDiag.events.length).toBeGreaterThan(0);
-    expect(diagJson).not.toContain('AIzaSyTEST_MOCK_KEY');
-    expect(diagJson).not.toMatch(/\?key=[^&\s"']+/);
+    await expect(
+      page.getByRole('region', { name: /Tài khoản Google & Đồng bộ đám mây/i }),
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: /Kết nối Gemini API Key/i })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: /Tùy chọn luyện nói & Giao diện/i }),
+    ).toBeVisible();
+    await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Xuất Backup JSON/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Xuất gói chẩn đoán/i })).toHaveCount(0);
   });
 
   test('TC-36: BR-31 defers PWA update banner during active speaking session and reveals it in Debrief', async ({
@@ -880,10 +845,27 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByRole('button', { name: 'Tải lại ngay' })).toBeVisible();
   });
 
-  test('TC-41..42: Cloud Sync delta push/pull and graceful 401 / 503 degradation', async ({
+  test('TC-41..42: Google OAuth Cloud Sync delta push/pull and graceful 401 / 503 degradation', async ({
     page,
   }) => {
     await setupMockGeminiRest(page);
+
+    await page.route('**/api/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          configured: true,
+          dbReady: true,
+          authenticated: true,
+          user: {
+            id: 'google:e2e-user-1',
+            email: 'e2e@example.com',
+            name: 'Minh E2E',
+          },
+        }),
+      });
+    });
 
     let syncBehavior: '200' | '401' | '503' = '200';
     let pulledPhraseDelivered = false;
@@ -951,18 +933,11 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Cài đặt' }).click();
 
-    await page.getByTestId('legacy-sync-token-details').locator('summary').click();
-    await page.getByLabel('Mã SYNC_TOKEN').fill('sync-token-e2e-secret');
-    await page.getByRole('button', { name: 'Lưu Token' }).click();
-    await expect(page.getByText('Đã cấu hình SYNC_TOKEN')).toBeVisible();
+    await expect(page.getByText('Đã kết nối Google')).toBeVisible();
+    await expect(page.getByText('e2e@example.com')).toBeVisible();
+    await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
 
-    const syncToggle = page.getByLabel('Bật đồng bộ Cloud Sync');
-    await syncToggle.click();
-    await expect(syncToggle).toBeChecked();
-    await page.getByRole('button', { name: 'Kiểm tra kết nối' }).click();
-    await expect(page.getByText('Kết nối Cloud Sync thành công.')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Đồng bộ ngay' }).click();
+    await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();
 
     // TC-41: Verify 2-way delta pull persisted pulled phrasebook entry and renders in UI Phrasebook
@@ -971,18 +946,17 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('hit the ground running')).toBeVisible();
     await expect(page.getByText('bắt tay vào việc ngay lập tức và hiệu quả')).toBeVisible();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
-    await page.getByTestId('legacy-sync-token-details').locator('summary').click();
 
     const syncPanel = page.getByRole('region', { name: /Đồng bộ đám mây/i });
 
     // 401 -> LL-SYNC-801
     syncBehavior = '401';
-    await page.getByRole('button', { name: 'Đồng bộ ngay' }).click();
+    await page.getByTestId('google-sync-now-btn').click();
     await expect(syncPanel.getByRole('alert')).toContainText('LL-SYNC-801');
 
     // 503 -> LL-SYNC-802 while local app remains functional
     syncBehavior = '503';
-    await page.getByRole('button', { name: 'Đồng bộ ngay' }).click();
+    await page.getByTestId('google-sync-now-btn').click();
     await expect(syncPanel.getByRole('alert')).toContainText('LL-SYNC-802');
 
     await page.getByRole('button', { name: 'Trang chủ' }).click();

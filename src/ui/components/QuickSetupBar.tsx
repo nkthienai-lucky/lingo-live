@@ -4,7 +4,6 @@ import {
   ChevronUp,
   Compass,
   FilePlus2,
-  Globe,
   Headphones,
   KeyRound,
   Play,
@@ -46,7 +45,6 @@ import { RubyText } from './RubyText';
 
 const ByoContentModal = lazy(() => import('./ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
-const CustomLanguageModal = lazy(() => import('./CustomLanguageModal'));
 const DebateSetupBar = lazy(() => import('./m3/DebateSetupBar'));
 const AiExamGeneratorModal = lazy(() => import('./m4/AiExamGeneratorModal'));
 const SpeakingPartnerBar = lazy(() => import('./m4/SpeakingPartnerBar'));
@@ -157,20 +155,18 @@ export interface QuickSetupBarProps {
   onOpenKeyVault?: () => void;
   onOpenByo?: () => void;
   onOpenPlacement?: () => void;
-  onOpenCustomLanguage?: () => void;
   onOpenAiExam?: () => void;
 }
 
 /**
  * 4-axis Home setup bar (`SPEC-UX-01` §4) with HTTPS security check (`TC-12`),
- * empty Key Vault CTA, headphone tip (`BR-07`), top-2 Mistake Bank preview (`BR-18`),
+ * empty Key CTA, headphone tip (`BR-07`), top-2 Mistake Bank preview (`BR-18`),
  * and synchronous user-gesture session launch.
  */
 export function QuickSetupBar({
   onOpenKeyVault,
   onOpenByo,
   onOpenPlacement,
-  onOpenCustomLanguage,
   onOpenAiExam,
 }: QuickSetupBarProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
@@ -198,7 +194,6 @@ export function QuickSetupBar({
 
   const [isByoOpen, setIsByoOpen] = useState(false);
   const [isPlacementOpen, setIsPlacementOpen] = useState(false);
-  const [isCustomLangOpen, setIsCustomLangOpen] = useState(false);
   const [isAiExamOpen, setIsAiExamOpen] = useState(false);
   const [isPartnerOpen, setIsPartnerOpen] = useState(false);
 
@@ -328,13 +323,6 @@ export function QuickSetupBar({
       setIsByoOpen(true);
     }
   };
-  const openCustomLangDialog = () => {
-    if (onOpenCustomLanguage) {
-      onOpenCustomLanguage();
-    } else {
-      setIsCustomLangOpen(true);
-    }
-  };
   const openAiExamDialog = () => {
     if (onOpenAiExam) {
       onOpenAiExam();
@@ -342,10 +330,6 @@ export function QuickSetupBar({
       setIsAiExamOpen(true);
     }
   };
-  const activeLiveModelLabel =
-    selectedMode === 'interpret'
-      ? settings.translateModelId || activeKey?.discoveredTranslateModels?.[0] || '—'
-      : settings.liveModelId || activeKey?.discoveredLiveModels[0] || '—';
 
   const topMistakes = selectTopInjectedMistakes(mistakes, activeProfile.code, 2);
 
@@ -956,33 +940,15 @@ export function QuickSetupBar({
             <FilePlus2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.byoCta')}</span>
           </button>
-
-          <button
-            type="button"
-            disabled={isSessionLocked}
-            onClick={openCustomLangDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-          >
-            <Globe className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
-            <span>{t('components.quickSetupBar.customLangCta')}</span>
-          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs text-[var(--text-secondary)]">
-          <p className="flex items-center gap-1.5">
-            <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('components.quickSetupBar.headphoneTip')}</span>
-          </p>
-          {hasActiveKey && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-2.5 py-1">
-              <span>{t('components.quickSetupBar.modelLabel')}:</span>
-              <code className="font-mono text-[var(--text-primary)]">{activeLiveModelLabel}</code>
-            </span>
-          )}
-        </div>
+        <p className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+          <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('components.quickSetupBar.headphoneTip')}</span>
+        </p>
       </div>
 
-      {(!onOpenByo || !onOpenPlacement || !onOpenCustomLanguage || !onOpenAiExam) && (
+      {(!onOpenByo || !onOpenPlacement || !onOpenAiExam) && (
         <Suspense fallback={null}>
           {!onOpenByo && isByoOpen && (
             <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />
@@ -991,12 +957,6 @@ export function QuickSetupBar({
             <QuickPlacementModal
               isOpen={isPlacementOpen}
               onClose={() => setIsPlacementOpen(false)}
-            />
-          )}
-          {!onOpenCustomLanguage && isCustomLangOpen && (
-            <CustomLanguageModal
-              isOpen={isCustomLangOpen}
-              onClose={() => setIsCustomLangOpen(false)}
             />
           )}
           {!onOpenAiExam && isAiExamOpen && (

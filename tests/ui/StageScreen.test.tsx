@@ -998,7 +998,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       rerender(<WaveformStage onOpenKeyVault={onOpenKeyVault} />);
       expect(screen.queryByText(/Mất kết nối WebSocket/i)).not.toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(/LL-AUTH-102/);
-      fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Đổi API Key/i }));
       expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
 
       // SELECT_MODEL -> opens Key Vault
@@ -1011,7 +1011,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       rerender(<WaveformStage onOpenKeyVault={onOpenKeyVault} />);
       expect(screen.queryByText(/Mất kết nối WebSocket/i)).not.toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(/LL-NET-207/);
-      fireEvent.click(screen.getByRole('button', { name: /Mở Key Vault/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Đổi API Key/i }));
       expect(onOpenKeyVault).toHaveBeenCalledTimes(2);
 
       // REQUEST_MIC -> Thử lại
@@ -1878,6 +1878,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         readySubState: 'ExamPrep',
         activeMode: 'exam_sim',
         micMode: 'push_to_talk',
+        error: createAppError('LL-AUTH-102'),
         examState: {
           examId: exam.id,
           titleVi: exam.titleVi,
@@ -1896,7 +1897,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
 
       render(<App />);
 
-      const vaultTrigger = screen.getByRole('button', { name: /Key Vault/i });
+      const vaultTrigger = await screen.findByRole('button', { name: /Đổi API Key/i });
       vaultTrigger.focus();
       fireEvent.click(vaultTrigger);
 

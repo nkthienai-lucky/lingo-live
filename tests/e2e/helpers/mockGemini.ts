@@ -311,28 +311,25 @@ export async function seedActiveKeyViaUi(
   page: Page,
   label = 'E2E Primary',
   rawKey = 'AIzaSyTEST_MOCK_KEY_E2E_PRIMARY_1111',
-  customModel?: string,
 ): Promise<void> {
   const emptyCta = page.getByTestId('empty-key-vault-cta');
   if (await emptyCta.isVisible()) {
     await emptyCta.click();
-  } else {
-    await page.getByRole('button', { name: /Key Vault/i }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Tên gợi nhớ').fill(label);
+    await dialog.getByLabel('Gemini API Key').fill(rawKey);
+    await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
+    await expect(dialog.getByText('Đang dùng')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Đóng' }).click();
+    await expect(dialog).toBeHidden();
+    return;
   }
 
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Tên gợi nhớ').fill(label);
-  await dialog.getByLabel('Gemini API Key').fill(rawKey);
-  if (customModel) {
-    const customInput = dialog.getByLabel('Custom Model ID (tùy chọn)');
-    if (!(await customInput.isVisible())) {
-      await dialog.locator('summary', { hasText: /Custom Model ID|Tùy chọn nâng cao/i }).click();
-    }
-    await customInput.fill(customModel);
-  }
-  await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
-  await expect(dialog.getByText('Đang dùng')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Đóng' }).click();
-  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Cài đặt' }).click();
+  await page.getByLabel('Tên gợi nhớ').fill(label);
+  await page.getByLabel('Gemini API Key').fill(rawKey);
+  await page.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
+  await expect(page.getByText('Đang dùng')).toBeVisible();
+  await page.getByRole('button', { name: 'Trang chủ' }).click();
 }

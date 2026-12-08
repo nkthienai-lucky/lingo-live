@@ -1045,7 +1045,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       lastAppError,
     });
 
-    if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__) {
+    if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__?.cloudSync) {
       void get().refreshGoogleAuth();
     }
   },

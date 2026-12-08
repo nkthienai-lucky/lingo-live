@@ -278,7 +278,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     const wsMock = await setupMockLiveWs(page);
 
     await page.goto('/');
-    await seedActiveKeyViaUi(page, 'M4 Key', MOCK_KEY_M4, 'gemini-4-live');
+    await seedActiveKeyViaUi(page, 'M4 Key', MOCK_KEY_M4);
 
     // Verify HomeSpeakingHub initial state & daily goal selector
     await expect(page.getByTestId('home-speaking-hub')).toBeVisible();

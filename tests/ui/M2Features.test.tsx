@@ -1092,9 +1092,9 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       cleanup();
 
       render(<SettingsScreen />);
-      expect(screen.getByText('BYO: Họp nhóm')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /Xóa: BYO: Họp nhóm/i }));
-      expect(deleteCustomScenario).toHaveBeenCalledWith('byo-ja-1');
+      expect(screen.getByText('Tài khoản Google & Đồng bộ đám mây')).toBeInTheDocument();
+      expect(screen.getByLabelText(/^Gemini API Key$/i)).toBeInTheDocument();
+      expect(screen.queryByText('BYO: Họp nhóm')).not.toBeInTheDocument();
     });
   });
 });

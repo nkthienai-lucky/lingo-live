@@ -28,16 +28,6 @@ async function readDownloadText(download: Download): Promise<string> {
   return new TextDecoder('utf-8', { ignoreBOM: true }).decode(merged);
 }
 
-function encodeUtf8Buffer(text: string): never {
-  const g = globalThis as unknown as {
-    Buffer?: { from(value: string, encoding: string): never };
-  };
-  if (g.Buffer) {
-    return g.Buffer.from(text, 'utf8');
-  }
-  return new TextEncoder().encode(text) as unknown as never;
-}
-
 async function setupM3MockRest(page: Page) {
   let evalCount = 0;
 
@@ -334,11 +324,6 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await setupM3MockRest(page);
     await setupMockLiveWs(page);
 
-    await page.goto('/');
-    await seedActiveKeyViaUi(page, MOCK_KEY_M3);
-
-    await page.getByRole('button', { name: 'Cài đặt' }).click();
-
     const makeEvalSession = (id: string, ts: number) => ({
       id,
       createdAt: ts,
@@ -383,71 +368,102 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
       },
     });
 
-    const backupPayload = {
-      schemaVersion: 1,
-      exportedAt: 1_700_000_050_000,
-      includeApiKeys: false,
-      settings: {
-        id: 'default',
-        liveModelId: 'gemini-4-live',
-        evaluatorModelId: 'gemini-4-hydrogen',
-        translateModelId: 'gemini-4-live-translate',
-        preferredLanguage: 'en',
-        preferredTrack: 'everyday',
-        preferredBand: 'B2',
-        micMode: 'hands_free',
-        a11yTapToTogglePtt: false,
-        vadSilenceMs: 1200,
-        slowModeRate: 1.0,
-        transcriptLevel: 2,
-        voiceByLanguage: {},
-        audioQuotaMb: 50,
-        maxAudioSessions: 15,
-        syncEnabled: false,
-        syncIncludeApiKeys: false,
-        updatedAt: 1_700_000_050_000,
-      },
-      sessions: [
-        makeEvalSession('radar-s1', 1_700_000_010_000),
-        makeEvalSession('radar-s2', 1_700_000_020_000),
-        makeEvalSession('radar-s3', 1_700_000_030_000),
-      ],
-      mistakes: [
-        {
-          id: 'm-owasp',
-          language: 'en',
-          category: 'word_choice',
-          patternSummary: 'Dangerous formula sample',
-          userUtterance: '=CMD("evil")',
-          correctedUtterance: '+SUM(1,2) safe',
-          explanationVi: 'Escape spreadsheet triggers',
-          occurrences: 2,
-          resolvedCount: 0,
-          status: 'open',
-          lastSeenAt: 1_700_000_030_000,
-          updatedAt: 1_700_000_030_000,
-        },
-      ],
-      phrasebook: [
-        {
-          id: 'p-ja-anki',
-          language: 'ja',
-          phrase: '{変更|へんこう}',
-          meaningVi: 'Thay đổi',
-          targetBand: 'N3',
-          createdAt: 1_700_000_030_000,
-          updatedAt: 1_700_000_030_000,
-        },
-      ],
-      customScenarios: [],
+    const syncedSessions = [
+      makeEvalSession('radar-s1', 1_700_000_010_000),
+      makeEvalSession('radar-s2', 1_700_000_020_000),
+      makeEvalSession('radar-s3', 1_700_000_030_000),
+    ];
+    const syncedMistake = {
+      id: 'm-owasp',
+      language: 'en',
+      category: 'word_choice',
+      patternSummary: 'Dangerous formula sample',
+      userUtterance: '=CMD("evil")',
+      correctedUtterance: '+SUM(1,2) safe',
+      explanationVi: 'Escape spreadsheet triggers',
+      occurrences: 2,
+      resolvedCount: 0,
+      status: 'open',
+      lastSeenAt: 1_700_000_030_000,
+      updatedAt: 1_700_000_030_000,
+    };
+    const syncedPhrase = {
+      id: 'p-ja-anki',
+      language: 'ja',
+      phrase: '{変更|へんこう}',
+      meaningVi: 'Thay đổi',
+      targetBand: 'N3',
+      createdAt: 1_700_000_030_000,
+      updatedAt: 1_700_000_030_000,
     };
 
-    await page.getByLabel('Khôi phục từ file Backup JSON').setInputFiles({
-      name: 'm3-seed-backup.json',
-      mimeType: 'application/json',
-      buffer: encodeUtf8Buffer(JSON.stringify(backupPayload)),
+    let syncDelivered = false;
+    await page.route('**/api/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          configured: true,
+          dbReady: true,
+          authenticated: true,
+          user: { id: 'google:m3-e2e', email: 'm3@example.com', name: 'M3 Learner' },
+        }),
+      });
     });
-    await expect(page.getByText(/Khôi phục thành công \(3 buổi, 1 lỗi, 1 cụm từ\)/)).toBeVisible();
+    await page.route('**/api/sync', async (route) => {
+      const body = route.request().postDataJSON() as { limit?: number; upserts?: unknown[] } | null;
+      const shouldDeliver = !syncDelivered && body?.limit !== 1;
+      const changes = shouldDeliver
+        ? [
+            ...syncedSessions.map((s) => ({
+              entityType: 'sessions',
+              entityId: s.id,
+              payloadJson: JSON.stringify(s),
+              updatedAt: s.updatedAt,
+              serverUpdatedAt: s.updatedAt + 10,
+              deletedAt: null,
+            })),
+            {
+              entityType: 'mistakes',
+              entityId: syncedMistake.id,
+              payloadJson: JSON.stringify(syncedMistake),
+              updatedAt: syncedMistake.updatedAt,
+              serverUpdatedAt: syncedMistake.updatedAt + 10,
+              deletedAt: null,
+            },
+            {
+              entityType: 'phrasebook',
+              entityId: syncedPhrase.id,
+              payloadJson: JSON.stringify(syncedPhrase),
+              updatedAt: syncedPhrase.updatedAt,
+              serverUpdatedAt: syncedPhrase.updatedAt + 10,
+              deletedAt: null,
+            },
+          ]
+        : [];
+      if (shouldDeliver) {
+        syncDelivered = true;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          serverTime: Date.now(),
+          changes,
+          conflicts: [],
+          appliedCount: Array.isArray(body?.upserts) ? body.upserts.length : 0,
+          nextCursor: 'cursor-m3-1',
+          hasMore: false,
+        }),
+      });
+    });
+
+    await page.goto('/');
+    await seedActiveKeyViaUi(page, MOCK_KEY_M3);
+
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await page.getByTestId('google-sync-now-btn').click();
+    await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 5/)).toBeVisible();
 
     // Open Thư viện -> Lộ trình & Radar tab
     await page.getByRole('button', { name: 'Thư viện' }).click();
