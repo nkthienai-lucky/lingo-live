@@ -465,7 +465,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             setStatusFilter(e.target.value as CatalogStatusFilter);
             setPage(1);
           }}
-          className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           <option value="all">Tất cả</option>
           <option value="uncompleted">Chưa nói</option>
@@ -667,12 +667,12 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   )}
                 </div>
 
-                <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:justify-between">
+                <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:justify-between sm:gap-2">
                   <button
                     type="button"
                     data-testid={`catalog-twist-btn-${sit.id}`}
                     onClick={() => handleToggleRandomTwist(sit)}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:px-2.5 sm:text-xs"
                   >
                     <Shuffle
                       className="h-3.5 w-3.5 text-[var(--state-waiting)]"
@@ -688,7 +688,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     onClick={() => {
                       void handleWarmup(sit);
                     }}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:ml-auto"
+                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:ml-auto sm:px-3 sm:text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Khởi động</span>
@@ -700,7 +700,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     disabled={!canStartLive}
                     title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
                     onClick={() => handleStartNow(sit)}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-solid-bg)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)]"
+                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-solid-bg)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] sm:px-3.5 sm:text-xs"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Nói ngay</span>

@@ -505,7 +505,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ language: e.target.value as LanguageCode });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {profiles.map((profile) => (
               <option key={profile.code} value={profile.code}>
@@ -526,7 +526,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ track: e.target.value as TrackId });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {availableTracks.map((tr) => {
               const isDisabledTrack = tr === 'exam' && examsForLanguage.length === 0;
@@ -550,7 +550,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ band: e.target.value });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {bandOptionsToRender.map((band) => (
               <option key={band} value={band} disabled={!allowedBands.includes(band)}>
@@ -571,7 +571,7 @@ export function QuickSetupBar({
             onChange={(e) => {
               void selectSetupAxis({ mode: e.target.value as M1PracticeMode });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {isExamTrack ? (
               <option value="exam_sim">{t('components.quickSetupBar.modes.exam_sim')}</option>
@@ -624,7 +624,7 @@ export function QuickSetupBar({
                       onChange={(e) => {
                         void selectSetupAxis({ examId: e.target.value });
                       }}
-                      className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                      className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                     >
                       {examsForLanguage.map((exam) => (
                         <option key={exam.id} value={exam.id}>
@@ -650,7 +650,7 @@ export function QuickSetupBar({
                         onChange={(e) => {
                           void selectSetupAxis({ examPartFilter: e.target.value });
                         }}
-                        className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                        className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                       >
                         {examPartSelector.options.map((part) => (
                           <option key={part.value} value={part.value}>
@@ -724,7 +724,7 @@ export function QuickSetupBar({
                   }
                   void selectSetupAxis({ scenarioId: nextId || null });
                 }}
-                className="h-11 w-full truncate rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                className="h-11 w-full truncate rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] py-2 pl-3 pr-8 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
               >
                 {scenarioList.length === 0 &&
                 !activeCatalogSituation &&

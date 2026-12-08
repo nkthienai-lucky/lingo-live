@@ -377,7 +377,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
               onChange={(e) => {
                 void handleUpdateModelSetting({ liveModelId: e.target.value });
               }}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               {liveModelOptions.length === 0 ? (
                 <option value="" disabled>
@@ -403,7 +403,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
               onChange={(e) => {
                 void handleUpdateModelSetting({ evaluatorModelId: e.target.value });
               }}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               {evalModelOptions.length === 0 ? (
                 <option value="" disabled>
@@ -429,7 +429,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
               onChange={(e) => {
                 void handleUpdateModelSetting({ translateModelId: e.target.value });
               }}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               {translateModelOptions.length === 0 ? (
                 <option value="" disabled>

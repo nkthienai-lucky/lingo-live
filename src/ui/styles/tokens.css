@@ -105,7 +105,9 @@ body {
 }
 
 select {
-  line-height: 1.25;
+  line-height: 1.45;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
 [lang='zh'] {
