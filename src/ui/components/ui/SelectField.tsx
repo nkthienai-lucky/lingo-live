@@ -321,8 +321,6 @@ export function SelectField({
         value={value}
         defaultValue={value === undefined ? defaultValue : undefined}
         disabled={disabled}
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? listboxId : undefined}
         onMouseDown={handleSelectMouseDown}
         onKeyDown={handleSelectKeyDown}
         onBlur={(event) => {
@@ -332,7 +330,7 @@ export function SelectField({
             setIsOpen(false);
           }
         }}
-        className="lingo-focusable absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none rounded-xl opacity-[0.01] disabled:cursor-not-allowed"
+        className="lingo-focusable absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none select-none rounded-xl bg-transparent text-transparent opacity-[0.01] disabled:cursor-not-allowed"
       >
         {children}
       </select>
