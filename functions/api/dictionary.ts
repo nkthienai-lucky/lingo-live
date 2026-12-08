@@ -22,9 +22,12 @@ export interface EdgeDictionaryPayload {
 }
 
 const VALID_LANGS = new Set<SupportedLang>(['en', 'zh', 'ja', 'ko']);
-const USER_AGENT = 'LingoLive/0.3.0 (https://lingo-live-ea1.pages.dev)';
+const WIKI_USER_AGENT = 'LingoLive/0.3.0 (https://lingo-live-ea1.pages.dev)';
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const UPSTREAM_TIMEOUT_MS = 4000;
 const EDGE_CACHE_CONTROL = 'public, max-age=604800, stale-while-revalidate=86400';
+const SHORT_CACHE_CONTROL = 'public, max-age=300';
 
 const GTRANS_SL: Record<SupportedLang, string> = {
   en: 'en',
@@ -124,30 +127,320 @@ function jsonResponse(
   });
 }
 
-async function fetchJsonSafe(
+type UpstreamDiag = Record<string, string>;
+
+interface LookupOutcome {
+  payload: EdgeDictionaryPayload;
+  degraded?: boolean;
+}
+
+function recordDiag(diag: UpstreamDiag | undefined, key: string, status: string): void {
+  if (!diag) {
+    return;
+  }
+  if (!diag[key] || status === '200') {
+    diag[key] = status;
+  }
+}
+
+function formatDiagHeader(diag: UpstreamDiag): string {
+  return Object.entries(diag)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(',');
+}
+
+async function fetchJsonDiag(
   fetchFn: typeof fetch,
   url: string,
-  timeoutMs = UPSTREAM_TIMEOUT_MS,
+  sourceKey: string,
+  diag?: UpstreamDiag,
+  options?: {
+    timeoutMs?: number;
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    userAgent?: string;
+  },
 ): Promise<unknown> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), options?.timeoutMs ?? UPSTREAM_TIMEOUT_MS);
+  const defaultUa = url.includes('.wiktionary.org') ? WIKI_USER_AGENT : BROWSER_USER_AGENT;
   try {
     const res = await fetchFn(url, {
+      method: options?.method ?? 'GET',
       headers: {
-        'User-Agent': USER_AGENT,
+        'User-Agent': options?.userAgent ?? defaultUa,
         Accept: 'application/json',
+        ...options?.headers,
       },
+      ...(options?.body !== undefined ? { body: options.body } : {}),
       signal: controller.signal,
     });
+    recordDiag(diag, sourceKey, String(res.status));
     if (!res.ok) {
       return null;
     }
     return (await res.json()) as unknown;
-  } catch {
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    recordDiag(diag, sourceKey, isAbort ? 'timeout' : 'err');
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+function isUnhelpfulTranslation(translated: string, sourceText: string, sl: string): boolean {
+  const t = translated.trim();
+  if (!t) {
+    return true;
+  }
+  if (/QUERY LENGTH LIMIT EXCEEDED|MYMEMORY WARNING/i.test(t)) {
+    return true;
+  }
+  if (sl !== 'vi' && sourceText.trim().length > 3 && t.toLowerCase() === sourceText.trim().toLowerCase()) {
+    return true;
+  }
+  return false;
+}
+
+async function fetchClients5Translate(
+  fetchFn: typeof fetch,
+  sl: string,
+  tl: string,
+  text: string,
+  diag?: UpstreamDiag,
+): Promise<string | null> {
+  const url =
+    `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}` +
+    `&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`;
+  const raw = await fetchJsonDiag(fetchFn, url, 'clients5', diag);
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return null;
+  }
+  const chunks: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      chunks.push(item);
+    } else if (Array.isArray(item) && typeof item[0] === 'string') {
+      chunks.push(item[0]);
+    }
+  }
+  const joined = cleanText(chunks.join(' '), 240);
+  if (!joined || isUnhelpfulTranslation(joined, text, sl)) {
+    return null;
+  }
+  return joined;
+}
+
+async function fetchMyMemoryTranslate(
+  fetchFn: typeof fetch,
+  sl: string,
+  tl: string,
+  text: string,
+  diag?: UpstreamDiag,
+): Promise<string | null> {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 450) {
+    return null;
+  }
+  const url =
+    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(trimmed)}` +
+    `&langpair=${encodeURIComponent(sl)}|${encodeURIComponent(tl)}`;
+  const raw = await fetchJsonDiag(fetchFn, url, 'mymemory', diag);
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const obj = raw as {
+    responseStatus?: unknown;
+    responseData?: { translatedText?: unknown; match?: unknown };
+    matches?: Array<{
+      segment?: unknown;
+      translation?: unknown;
+      match?: unknown;
+      'created-by'?: unknown;
+    }>;
+  };
+  if (typeof obj.responseStatus === 'number' && obj.responseStatus >= 400) {
+    return null;
+  }
+
+  let candidate =
+    typeof obj.responseData?.translatedText === 'string' ? obj.responseData.translatedText : '';
+  const primaryMatch = typeof obj.responseData?.match === 'number' ? obj.responseData.match : 1;
+
+  if (primaryMatch < 0.7 && Array.isArray(obj.matches)) {
+    const lowerSource = trimmed.toLowerCase();
+    const betterMatch = obj.matches.find(
+      (m) =>
+        typeof m.translation === 'string' &&
+        ((typeof m.match === 'number' &&
+          m.match >= 0.85 &&
+          typeof m.segment === 'string' &&
+          m.segment.trim().toLowerCase() === lowerSource) ||
+          m['created-by'] === 'MT!'),
+    );
+    if (betterMatch && typeof betterMatch.translation === 'string') {
+      candidate = betterMatch.translation;
+    }
+  }
+
+  const cleaned = cleanText(candidate, 240);
+  if (!cleaned || isUnhelpfulTranslation(cleaned, trimmed, sl)) {
+    return null;
+  }
+  return cleaned;
+}
+
+async function translateViaFallback(
+  fetchFn: typeof fetch,
+  sl: string,
+  text: string,
+  diag?: UpstreamDiag,
+): Promise<string | null> {
+  const c5 = await fetchClients5Translate(fetchFn, sl, 'vi', text, diag);
+  if (c5) {
+    return c5;
+  }
+  return fetchMyMemoryTranslate(fetchFn, sl, 'vi', text, diag);
+}
+
+interface MaziiParsed {
+  shortMean?: string;
+  phonetic?: string;
+  partOfSpeech?: string;
+  jlptOrLevel?: string;
+  senses: DictionarySensePayload[];
+  example?: string;
+  exampleVi?: string;
+  synonyms: string[];
+}
+
+async function fetchMaziiJaVi(
+  fetchFn: typeof fetch,
+  query: string,
+  diag?: UpstreamDiag,
+): Promise<MaziiParsed | null> {
+  const raw = await fetchJsonDiag(fetchFn, 'https://mazii.net/api/search', 'mazii', diag, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dict: 'javi', type: 'word', query, page: 1 }),
+  });
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { data?: unknown }).data)) {
+    return null;
+  }
+  const items = (raw as { data: Array<Record<string, unknown>> }).data;
+  if (items.length === 0) {
+    return null;
+  }
+  const item = items.find((d) => d.word === query || d.phonetic === query) ?? items[0];
+  if (!item) {
+    return null;
+  }
+
+  let shortMean: string | undefined;
+  if (typeof item.short_mean === 'string' && item.short_mean.trim()) {
+    const parts = item.short_mean
+      .split(/[;；]/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    shortMean = cleanText(parts.slice(0, 4).join('; '), 180);
+  }
+
+  const phonetic = typeof item.phonetic === 'string' ? cleanText(item.phonetic, 80) : undefined;
+  let jlptOrLevel: string | undefined;
+  if (Array.isArray(item.level) && typeof item.level[0] === 'string' && item.level[0].trim()) {
+    const rawLvl = item.level[0].trim().toUpperCase();
+    jlptOrLevel = /^N\d/.test(rawLvl) ? `JLPT ${rawLvl}` : rawLvl;
+  }
+
+  const senses: DictionarySensePayload[] = [];
+  let example: string | undefined;
+  let exampleVi: string | undefined;
+  let primaryPos: string | undefined;
+
+  if (Array.isArray(item.means)) {
+    for (const m of item.means) {
+      if (!m || typeof m !== 'object') {
+        continue;
+      }
+      const mObj = m as {
+        mean?: unknown;
+        kind?: unknown;
+        pos?: unknown;
+        examples?: Array<{ content?: unknown; mean?: unknown }>;
+      };
+      const pos = mapPosToVi(
+        typeof mObj.kind === 'string'
+          ? mObj.kind
+          : typeof mObj.pos === 'string'
+            ? mObj.pos
+            : undefined,
+      );
+      if (!primaryPos && pos) {
+        primaryPos = pos;
+      }
+      const meanVi = typeof mObj.mean === 'string' ? cleanText(mObj.mean, 160) : undefined;
+      const ex0 = Array.isArray(mObj.examples) ? mObj.examples[0] : undefined;
+      const exContent = typeof ex0?.content === 'string' ? cleanText(ex0.content, 160) : undefined;
+      const exMean = typeof ex0?.mean === 'string' ? cleanText(ex0.mean, 180) : undefined;
+      if (!example && exContent) {
+        example = exContent;
+      }
+      if (!exampleVi && exMean) {
+        exampleVi = exMean;
+      }
+      if (meanVi) {
+        senses.push({
+          ...(pos ? { partOfSpeech: pos } : {}),
+          meaningVi: meanVi,
+          ...(exContent ? { example: exContent } : {}),
+        });
+      }
+      if (senses.length >= 4) {
+        break;
+      }
+    }
+  }
+
+  const synSet = new Set<string>();
+  if (Array.isArray(item.synsets)) {
+    for (const synGroup of item.synsets) {
+      if (!synGroup || typeof synGroup !== 'object') {
+        continue;
+      }
+      const sg = synGroup as { pos?: unknown; entry?: unknown };
+      if (!primaryPos && typeof sg.pos === 'string') {
+        primaryPos = mapPosToVi(sg.pos);
+      }
+      if (Array.isArray(sg.entry)) {
+        for (const ent of sg.entry) {
+          if (ent && typeof ent === 'object' && Array.isArray((ent as { synonym?: unknown }).synonym)) {
+            for (const s of (ent as { synonym: unknown[] }).synonym) {
+              if (typeof s === 'string' && s.trim() && s.trim() !== query && synSet.size < 5) {
+                synSet.add(s.trim());
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!shortMean && senses.length === 0) {
+    return null;
+  }
+
+  return {
+    ...(shortMean ? { shortMean } : {}),
+    ...(phonetic ? { phonetic } : {}),
+    ...(primaryPos ? { partOfSpeech: primaryPos } : {}),
+    ...(jlptOrLevel ? { jlptOrLevel } : {}),
+    senses,
+    ...(example ? { example } : {}),
+    ...(exampleVi ? { exampleVi } : {}),
+    synonyms: Array.from(synSet),
+  };
 }
 
 interface GtransParsed {
@@ -164,11 +457,12 @@ async function fetchGtrans(
   sl: string,
   tl: string,
   query: string,
+  diag?: UpstreamDiag,
 ): Promise<GtransParsed | null> {
   const url =
     `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}` +
     `&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&dt=md&dt=rm&dt=ex&q=${encodeURIComponent(query)}`;
-  const raw = await fetchJsonSafe(fetchFn, url);
+  const raw = await fetchJsonDiag(fetchFn, url, 'gtrans', diag);
   if (!Array.isArray(raw)) {
     return null;
   }
@@ -274,18 +568,22 @@ async function fetchGtrans(
 
 function parseFreeDictApiResult(raw: unknown): {
   phonetics?: string;
+  romanization?: string;
   partOfSpeech?: string;
   definitions: Array<{ partOfSpeech?: string; definition: string; example?: string }>;
   synonyms: string[];
+  viTranslations: string[];
 } {
-  const empty = { definitions: [], synonyms: [] as string[] };
+  const empty = { definitions: [], synonyms: [] as string[], viTranslations: [] as string[] };
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { entries?: unknown }).entries)) {
     return empty;
   }
   const entries = (raw as { entries: Array<Record<string, unknown>> }).entries;
   const definitions: Array<{ partOfSpeech?: string; definition: string; example?: string }> = [];
   const synSet = new Set<string>();
+  const viSet = new Set<string>();
   let phonetics: string | undefined;
+  let romanization: string | undefined;
   let primaryPos: string | undefined;
 
   for (const entry of entries) {
@@ -297,7 +595,7 @@ function parseFreeDictApiResult(raw: unknown): {
         phonetics = cleanText(pron.text, 60);
       }
     }
-    if (!phonetics && Array.isArray(entry.forms)) {
+    if (!romanization && Array.isArray(entry.forms)) {
       const rom = entry.forms.find((f): f is { word?: string; tags?: string[] } =>
         Boolean(
           f &&
@@ -307,7 +605,10 @@ function parseFreeDictApiResult(raw: unknown): {
         ),
       );
       if (rom?.word) {
-        phonetics = cleanText(rom.word, 60);
+        romanization = cleanText(rom.word, 60);
+        if (!phonetics) {
+          phonetics = romanization;
+        }
       }
     }
     const pos = mapPosToVi(typeof entry.partOfSpeech === 'string' ? entry.partOfSpeech : undefined);
@@ -326,7 +627,12 @@ function parseFreeDictApiResult(raw: unknown): {
         if (!sense || typeof sense !== 'object') {
           continue;
         }
-        const sObj = sense as { definition?: unknown; examples?: unknown; synonyms?: unknown };
+        const sObj = sense as {
+          definition?: unknown;
+          examples?: unknown;
+          synonyms?: unknown;
+          translations?: unknown;
+        };
         if (typeof sObj.definition === 'string') {
           const def = cleanText(sObj.definition, 220);
           const ex =
@@ -348,7 +654,26 @@ function parseFreeDictApiResult(raw: unknown): {
             }
           }
         }
-        if (definitions.length >= 4) {
+        if (Array.isArray(sObj.translations)) {
+          for (const tr of sObj.translations) {
+            if (!tr || typeof tr !== 'object') {
+              continue;
+            }
+            const tObj = tr as { language?: { code?: unknown }; word?: unknown };
+            if (
+              tObj.language?.code === 'vi' &&
+              typeof tObj.word === 'string' &&
+              tObj.word.trim() &&
+              viSet.size < 6
+            ) {
+              const cleanedVi = cleanText(tObj.word, 80);
+              if (cleanedVi) {
+                viSet.add(cleanedVi);
+              }
+            }
+          }
+        }
+        if (definitions.length >= 4 && viSet.size >= 6) {
           break;
         }
       }
@@ -357,9 +682,11 @@ function parseFreeDictApiResult(raw: unknown): {
 
   return {
     ...(phonetics ? { phonetics } : {}),
+    ...(romanization ? { romanization } : {}),
     ...(primaryPos ? { partOfSpeech: primaryPos } : {}),
     definitions,
     synonyms: Array.from(synSet),
+    viTranslations: Array.from(viSet),
   };
 }
 
@@ -531,11 +858,17 @@ function extractWiktionaryExtract(
     if (inSkipSection) {
       continue;
     }
+    const isHeadwordParens =
+      (line.startsWith(query) && line.length < query.length + 24 && /\([^)]+\)$/.test(line)) ||
+      /^[\u3040-\u30ff]{1,12}\s*\([^)]+\)$/.test(line);
     if (
       (line.startsWith('(') && line.endsWith(')') && line.length < 35) ||
       /^(→|※|注)/.test(line) ||
+      /^(어원|참조|참고|유사어|반의어|파생어|관용구|유의어|관련어|속담|활용|문형)\s*[:：]/.test(
+        line,
+      ) ||
       line === query ||
-      /^\S+\s*\([^)]+\)$/.test(line) ||
+      isHeadwordParens ||
       (line.includes('【') && line.includes('】') && line.length < 40) ||
       /IPA\s*\(|발음\s*:|표준어|東京式|京阪式/.test(line) ||
       /の漢字表記。?$/.test(line) ||
@@ -591,30 +924,48 @@ async function resolveTranslationPairs(
   sl: string,
   definitionL2?: string,
   example?: string,
+  diag?: UpstreamDiag,
+  gtransAlreadyBlocked = false,
 ): Promise<{ meaningDetailVi?: string; exampleVi?: string }> {
-  const partsToTranslate: string[] = [];
-  if (definitionL2) partsToTranslate.push(definitionL2);
-  if (example) partsToTranslate.push(example);
-  if (partsToTranslate.length === 0) {
+  if (!definitionL2 && !example) {
     return {};
   }
-  const SEP = '\n|||\n';
-  const joined = partsToTranslate.join(SEP);
-  const res = await fetchGtrans(fetchFn, sl, 'vi', joined);
-  if (!res?.translatedText) {
-    return {};
+
+  if (!gtransAlreadyBlocked) {
+    const partsToTranslate: string[] = [];
+    if (definitionL2) partsToTranslate.push(definitionL2);
+    if (example) partsToTranslate.push(example);
+    const SEP = '\n|||\n';
+    const joined = partsToTranslate.join(SEP);
+    const res = await fetchGtrans(fetchFn, sl, 'vi', joined, diag);
+    if (res?.translatedText) {
+      const split = res.translatedText.split(/\s*\|\|\|\s*/);
+      let idx = 0;
+      let meaningDetailVi: string | undefined;
+      let exampleVi: string | undefined;
+      if (definitionL2) {
+        meaningDetailVi = cleanText(split[idx], 240);
+        idx += 1;
+      }
+      if (example && idx < split.length) {
+        exampleVi = cleanText(split[idx], 220);
+      }
+      if (meaningDetailVi || exampleVi) {
+        return {
+          ...(meaningDetailVi ? { meaningDetailVi } : {}),
+          ...(exampleVi ? { exampleVi } : {}),
+        };
+      }
+    }
   }
-  const split = res.translatedText.split(/\s*\|\|\|\s*/);
-  let idx = 0;
-  let meaningDetailVi: string | undefined;
-  let exampleVi: string | undefined;
-  if (definitionL2) {
-    meaningDetailVi = cleanText(split[idx], 240);
-    idx += 1;
-  }
-  if (example && idx < split.length) {
-    exampleVi = cleanText(split[idx], 220);
-  }
+
+  // Fallback: translate separately via Clients5 / MyMemory without delimiter injection
+  const [defViRaw, exViRaw] = await Promise.all([
+    definitionL2 ? translateViaFallback(fetchFn, sl, definitionL2, diag) : Promise.resolve(null),
+    example ? translateViaFallback(fetchFn, sl, example, diag) : Promise.resolve(null),
+  ]);
+  const meaningDetailVi = defViRaw ? cleanText(defViRaw, 240) : undefined;
+  const exampleVi = exViRaw ? cleanText(exViRaw, 220) : undefined;
   return {
     ...(meaningDetailVi ? { meaningDetailVi } : {}),
     ...(exampleVi ? { exampleVi } : {}),
@@ -624,19 +975,25 @@ async function resolveTranslationPairs(
 async function lookupEnglish(
   fetchFn: typeof fetch,
   q: string,
-): Promise<EdgeDictionaryPayload | null> {
+  diag?: UpstreamDiag,
+): Promise<LookupOutcome | null> {
   const [gtransVi, dictDevRaw, freeDictRaw] = await Promise.all([
-    fetchGtrans(fetchFn, 'en', 'vi', q),
-    fetchJsonSafe(
+    fetchGtrans(fetchFn, 'en', 'vi', q, diag),
+    fetchJsonDiag(
       fetchFn,
       `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(q)}`,
+      'dictdev',
+      diag,
     ),
-    fetchJsonSafe(
+    fetchJsonDiag(
       fetchFn,
-      `https://freedictionaryapi.com/api/v1/entries/en/${encodeURIComponent(q)}`,
+      `https://freedictionaryapi.com/api/v1/entries/en/${encodeURIComponent(q)}?translations=true`,
+      'freedict',
+      diag,
     ),
   ]);
 
+  const gtransBlocked = Boolean(diag?.gtrans && diag.gtrans !== '200');
   const dictDev = parseDictApiDev(dictDevRaw);
   const freeDict = parseFreeDictApiResult(freeDictRaw);
 
@@ -665,22 +1022,29 @@ async function lookupEnglish(
   ) {
     meaningViParts.push(gtransVi.bdPrimaryJoined);
   }
-  const meaningVi = cleanText(meaningViParts.join(' — '), 200);
-  if (!meaningVi && !primaryDef?.definition) {
+  let meaningVi = cleanText(meaningViParts.join(' — '), 200);
+  if (!meaningVi && freeDict.viTranslations.length > 0) {
+    meaningVi = cleanText(freeDict.viTranslations.slice(0, 4).join(', '), 200);
+  }
+
+  const [fallbackQVi, pairs] = await Promise.all([
+    !meaningVi ? translateViaFallback(fetchFn, 'en', q, diag) : Promise.resolve(null),
+    resolveTranslationPairs(fetchFn, 'en', primaryDef?.definition, example, diag, gtransBlocked),
+  ]);
+  if (!meaningVi && fallbackQVi) {
+    meaningVi = cleanText(fallbackQVi, 200);
+  }
+
+  const { meaningDetailVi, exampleVi } = pairs;
+  const resolvedVi = meaningVi ?? meaningDetailVi;
+  const fallbackL2 = primaryDef?.definition;
+
+  if (!resolvedVi && !fallbackL2) {
     return null;
   }
 
-  const { meaningDetailVi, exampleVi } = await resolveTranslationPairs(
-    fetchFn,
-    'en',
-    primaryDef?.definition,
-    example,
-  );
-
-  const finalMeaningVi = meaningVi ?? meaningDetailVi;
-  if (!finalMeaningVi) {
-    return null;
-  }
+  const degraded = !resolvedVi;
+  const finalMeaningVi = resolvedVi ?? fallbackL2!;
 
   const senses: DictionarySensePayload[] = [];
   const maxSenses = Math.max(gtransVi?.bdSenses.length ?? 0, l2Source.definitions.length);
@@ -697,38 +1061,56 @@ async function lookupEnglish(
       });
     }
   }
+  if (senses.length === 0 && freeDict.viTranslations.length > 0) {
+    senses.push({
+      ...(partOfSpeech ? { partOfSpeech } : {}),
+      meaningVi: freeDict.viTranslations.slice(0, 4).join(', '),
+      ...(primaryDef?.definition ? { definitionL2: primaryDef.definition } : {}),
+    });
+  }
 
   return {
-    phrase: q,
-    ...(phonetics ? { phonetics } : {}),
-    meaningVi: finalMeaningVi,
-    ...(meaningDetailVi && meaningDetailVi.toLowerCase() !== finalMeaningVi.toLowerCase()
-      ? { meaningDetailVi }
-      : {}),
-    ...(primaryDef?.definition ? { definitionL2: primaryDef.definition } : {}),
-    ...(partOfSpeech ? { partOfSpeech } : {}),
-    ...(example ? { example } : {}),
-    ...(exampleVi ? { exampleVi } : {}),
-    ...(senses.length > 0 ? { senses } : {}),
-    ...(l2Source.synonyms.length > 0 ? { synonyms: l2Source.synonyms } : {}),
+    degraded,
+    payload: {
+      phrase: q,
+      ...(phonetics ? { phonetics } : {}),
+      meaningVi: finalMeaningVi,
+      ...(meaningDetailVi && meaningDetailVi.toLowerCase() !== finalMeaningVi.toLowerCase()
+        ? { meaningDetailVi }
+        : {}),
+      ...(primaryDef?.definition ? { definitionL2: primaryDef.definition } : {}),
+      ...(partOfSpeech ? { partOfSpeech } : {}),
+      ...(example ? { example } : {}),
+      ...(exampleVi ? { exampleVi } : {}),
+      ...(senses.length > 0 ? { senses } : {}),
+      ...(l2Source.synonyms.length > 0 ? { synonyms: l2Source.synonyms } : {}),
+    },
   };
 }
 
 async function lookupJapanese(
   fetchFn: typeof fetch,
   q: string,
-): Promise<EdgeDictionaryPayload | null> {
-  const [gtransVi, jishoRaw, jaWikiRaw] = await Promise.all([
-    fetchGtrans(fetchFn, 'ja', 'vi', q),
-    fetchJsonSafe(
+  diag?: UpstreamDiag,
+): Promise<LookupOutcome | null> {
+  const [gtransVi, jishoRaw, jaWikiRaw, mazii] = await Promise.all([
+    fetchGtrans(fetchFn, 'ja', 'vi', q, diag),
+    fetchJsonDiag(
       fetchFn,
       `https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(q)}`,
+      'jisho',
+      diag,
     ),
-    fetchJsonSafe(
+    fetchJsonDiag(
       fetchFn,
-      `https://ja.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(q)}&prop=extracts&explaintext=1&exchars=1600&format=json`,
+      `https://ja.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(q)}&prop=extracts&explaintext=1&exchars=1200&format=json`,
+      'jawiki',
+      diag,
     ),
+    fetchMaziiJaVi(fetchFn, q, diag),
   ]);
+
+  const gtransBlocked = Boolean(diag?.gtrans && diag.gtrans !== '200');
 
   let jishoReading: string | undefined;
   let jlptOrLevel: string | undefined;
@@ -777,16 +1159,19 @@ async function lookupJapanese(
   }
 
   let jaWiki = extractWiktionaryExtract(jaWikiRaw, ['日本語'], /[\u3040-\u30ff\u4e00-\u9faf]/, q);
-  if ((!jaWiki.definitionL2 || jaWiki.isKanjiAliasStub) && jishoReading && jishoReading !== q) {
-    const kanaWikiRaw = await fetchJsonSafe(
+  const kanaLookup = jishoReading ?? mazii?.phonetic;
+  if ((!jaWiki.definitionL2 || jaWiki.isKanjiAliasStub) && kanaLookup && kanaLookup !== q) {
+    const kanaWikiRaw = await fetchJsonDiag(
       fetchFn,
-      `https://ja.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(jishoReading)}&prop=extracts&explaintext=1&exchars=1600&format=json`,
+      `https://ja.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(kanaLookup)}&prop=extracts&explaintext=1&exchars=1200&format=json`,
+      'jawiki',
+      diag,
     );
     const kanaParsed = extractWiktionaryExtract(
       kanaWikiRaw,
       ['日本語'],
       /[\u3040-\u30ff\u4e00-\u9faf]/,
-      jishoReading,
+      kanaLookup,
     );
     if (kanaParsed.definitionL2) {
       jaWiki = {
@@ -798,13 +1183,17 @@ async function lookupJapanese(
   }
 
   const phoneticsParts: string[] = [];
-  if (jishoReading && jishoReading !== q) phoneticsParts.push(jishoReading);
+  const reading = jishoReading ?? mazii?.phonetic;
+  if (reading && reading !== q) phoneticsParts.push(reading);
   if (gtransVi?.romanization) phoneticsParts.push(gtransVi.romanization);
   if (phoneticsParts.length === 0 && jaWiki.ipa) phoneticsParts.push(jaWiki.ipa);
   const phonetics = phoneticsParts.length > 0 ? phoneticsParts.join(' · ') : undefined;
 
-  const partOfSpeech = jaWiki.partOfSpeech ?? jishoPos ?? gtransVi?.bdSenses[0]?.partOfSpeech;
-  const meaningVi = cleanText(
+  const partOfSpeech =
+    jaWiki.partOfSpeech ?? mazii?.partOfSpeech ?? jishoPos ?? gtransVi?.bdSenses[0]?.partOfSpeech;
+  const finalJlpt = jlptOrLevel ?? mazii?.jlptOrLevel;
+
+  const gtransMeaning = cleanText(
     gtransVi?.translatedText &&
       gtransVi?.bdPrimaryJoined &&
       gtransVi.bdPrimaryJoined.toLowerCase() !== gtransVi.translatedText.toLowerCase()
@@ -812,39 +1201,79 @@ async function lookupJapanese(
       : (gtransVi?.translatedText ?? gtransVi?.bdPrimaryJoined),
     200,
   );
-  if (!meaningVi && !jaWiki.definitionL2 && !jishoEnglishGloss) {
+  let meaningVi = mazii?.shortMean ?? gtransMeaning;
+  if (
+    mazii?.shortMean &&
+    gtransVi?.translatedText &&
+    !mazii.shortMean.toLowerCase().includes(gtransVi.translatedText.toLowerCase()) &&
+    mazii.shortMean.length < 100
+  ) {
+    meaningVi = cleanText(`${gtransVi.translatedText} — ${mazii.shortMean}`, 200);
+  }
+
+  const example = jaWiki.example ?? mazii?.example;
+  const [fallbackQVi, pairs] = await Promise.all([
+    !meaningVi ? translateViaFallback(fetchFn, 'ja', q, diag) : Promise.resolve(null),
+    resolveTranslationPairs(
+      fetchFn,
+      'ja',
+      jaWiki.definitionL2,
+      jaWiki.example,
+      diag,
+      gtransBlocked,
+    ),
+  ]);
+  if (!meaningVi && fallbackQVi) {
+    meaningVi = cleanText(fallbackQVi, 200);
+  }
+
+  const { meaningDetailVi } = pairs;
+  const exampleVi = pairs.exampleVi ?? mazii?.exampleVi;
+
+  let resolvedVi = meaningVi ?? meaningDetailVi;
+  if (!resolvedVi && jishoEnglishGloss) {
+    const glossVi = gtransBlocked
+      ? await translateViaFallback(fetchFn, 'en', jishoEnglishGloss, diag)
+      : ((await fetchGtrans(fetchFn, 'en', 'vi', jishoEnglishGloss, diag))?.translatedText ??
+        (await translateViaFallback(fetchFn, 'en', jishoEnglishGloss, diag)));
+    if (glossVi) {
+      resolvedVi = cleanText(glossVi, 180);
+    }
+  }
+
+  const fallbackL2 = jaWiki.definitionL2 ?? jishoEnglishGloss;
+  if (!resolvedVi && !fallbackL2) {
     return null;
   }
 
-  const { meaningDetailVi, exampleVi } = await resolveTranslationPairs(
-    fetchFn,
-    'ja',
-    jaWiki.definitionL2,
-    jaWiki.example,
-  );
+  const degraded = !resolvedVi;
+  const finalMeaningVi = resolvedVi ?? fallbackL2!;
 
-  let finalMeaningVi = meaningVi ?? meaningDetailVi;
-  if (!finalMeaningVi && jishoEnglishGloss) {
-    const fallbackVi = await fetchGtrans(fetchFn, 'en', 'vi', jishoEnglishGloss);
-    finalMeaningVi = cleanText(fallbackVi?.translatedText, 180);
-  }
-  if (!finalMeaningVi) {
-    return null;
-  }
+  const senses =
+    mazii && mazii.senses.length > 0
+      ? mazii.senses.slice(0, 4)
+      : gtransVi?.bdSenses.length
+        ? gtransVi.bdSenses.slice(0, 4)
+        : [];
+  const synonyms = mazii && mazii.synonyms.length > 0 ? mazii.synonyms : [];
 
   return {
-    phrase: q,
-    ...(phonetics ? { phonetics } : {}),
-    meaningVi: finalMeaningVi,
-    ...(meaningDetailVi && meaningDetailVi.toLowerCase() !== finalMeaningVi.toLowerCase()
-      ? { meaningDetailVi }
-      : {}),
-    ...(jaWiki.definitionL2 ? { definitionL2: jaWiki.definitionL2 } : {}),
-    ...(partOfSpeech ? { partOfSpeech } : {}),
-    ...(jaWiki.example ? { example: jaWiki.example } : {}),
-    ...(exampleVi ? { exampleVi } : {}),
-    ...(gtransVi?.bdSenses.length ? { senses: gtransVi.bdSenses.slice(0, 4) } : {}),
-    ...(jlptOrLevel ? { jlptOrLevel } : {}),
+    degraded,
+    payload: {
+      phrase: q,
+      ...(phonetics ? { phonetics } : {}),
+      meaningVi: finalMeaningVi,
+      ...(meaningDetailVi && meaningDetailVi.toLowerCase() !== finalMeaningVi.toLowerCase()
+        ? { meaningDetailVi }
+        : {}),
+      ...(jaWiki.definitionL2 ? { definitionL2: jaWiki.definitionL2 } : {}),
+      ...(partOfSpeech ? { partOfSpeech } : {}),
+      ...(example ? { example } : {}),
+      ...(exampleVi ? { exampleVi } : {}),
+      ...(senses.length > 0 ? { senses } : {}),
+      ...(synonyms.length > 0 ? { synonyms } : {}),
+      ...(finalJlpt ? { jlptOrLevel: finalJlpt } : {}),
+    },
   };
 }
 
@@ -852,31 +1281,105 @@ async function lookupChineseOrKorean(
   fetchFn: typeof fetch,
   lang: 'zh' | 'ko',
   q: string,
-): Promise<EdgeDictionaryPayload | null> {
+  diag?: UpstreamDiag,
+): Promise<LookupOutcome | null> {
   const sl = GTRANS_SL[lang];
   const wikiHost = lang === 'zh' ? 'zh.wiktionary.org' : 'ko.wiktionary.org';
+  const wikiKey = lang === 'zh' ? 'zhwiki' : 'kowiki';
   const sectionHeaders = lang === 'zh' ? ['漢語', '汉语', '中文'] : ['한국어'];
   const scriptRe = lang === 'zh' ? /[\u4e00-\u9fff]/ : /[\uac00-\ud7af\u1100-\u11ff]/;
 
   const [gtransVi, wikiRaw, freeDictRaw] = await Promise.all([
-    fetchGtrans(fetchFn, sl, 'vi', q),
-    fetchJsonSafe(
+    fetchGtrans(fetchFn, sl, 'vi', q, diag),
+    fetchJsonDiag(
       fetchFn,
-      `https://${wikiHost}/w/api.php?action=query&titles=${encodeURIComponent(q)}&prop=extracts&explaintext=1&exchars=1600&format=json`,
+      `https://${wikiHost}/w/api.php?action=query&redirects=1&titles=${encodeURIComponent(q)}&prop=extracts&explaintext=1&exchars=1200&format=json`,
+      wikiKey,
+      diag,
     ),
-    fetchJsonSafe(
+    fetchJsonDiag(
       fetchFn,
-      `https://freedictionaryapi.com/api/v1/entries/${lang}/${encodeURIComponent(q)}`,
+      `https://freedictionaryapi.com/api/v1/entries/${lang}/${encodeURIComponent(q)}?translations=true`,
+      'freedict',
+      diag,
     ),
   ]);
 
-  const wiki = extractWiktionaryExtract(wikiRaw, sectionHeaders, scriptRe, q);
-  const freeDict = parseFreeDictApiResult(freeDictRaw);
+  const gtransBlocked = Boolean(diag?.gtrans && diag.gtrans !== '200');
+  let wiki = extractWiktionaryExtract(wikiRaw, sectionHeaders, scriptRe, q);
+  let freeDict = parseFreeDictApiResult(freeDictRaw);
+
+  // Follow Simplified -> Traditional soft redirects (`{{zh-see|會議}}`) on zh.wiktionary
+  if (lang === 'zh' && !wiki.definitionL2) {
+    const revRaw = await fetchJsonDiag(
+      fetchFn,
+      `https://zh.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(q)}&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2`,
+      'zhwiki_rev',
+      diag,
+    );
+    const revPages = (
+      revRaw as {
+        query?: { pages?: Array<{ revisions?: Array<{ slots?: { main?: { content?: string } } }> }> };
+      } | null
+    )?.query?.pages;
+    const wikitext = revPages?.[0]?.revisions?.[0]?.slots?.main?.content;
+    const seeMatch =
+      typeof wikitext === 'string'
+        ? /\{\{zh-see\|([^|}\]]+)|#(?:重定向|REDIRECT)\s*\[\[([^\]|#]+)/i.exec(wikitext)
+        : null;
+    const trad = (seeMatch?.[1] ?? seeMatch?.[2])?.trim();
+    if (trad && trad !== q) {
+      const [tradWikiRaw, tradFreeRaw] = await Promise.all([
+        fetchJsonDiag(
+          fetchFn,
+          `https://zh.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(trad)}&prop=extracts&explaintext=1&exchars=1200&format=json`,
+          wikiKey,
+          diag,
+        ),
+        freeDict.definitions.length === 0
+          ? fetchJsonDiag(
+              fetchFn,
+              `https://freedictionaryapi.com/api/v1/entries/zh/${encodeURIComponent(trad)}?translations=true`,
+              'freedict',
+              diag,
+            )
+          : Promise.resolve(null),
+      ]);
+      const tradWiki = extractWiktionaryExtract(tradWikiRaw, sectionHeaders, scriptRe, trad);
+      if (tradWiki.definitionL2) {
+        wiki = {
+          ...wiki,
+          ...tradWiki,
+          partOfSpeech: tradWiki.partOfSpeech ?? wiki.partOfSpeech,
+          ipa: tradWiki.ipa ?? wiki.ipa,
+        };
+      }
+      if (tradFreeRaw) {
+        const tradFree = parseFreeDictApiResult(tradFreeRaw);
+        if (tradFree.definitions.length > 0 || tradFree.viTranslations.length > 0) {
+          freeDict = {
+            ...freeDict,
+            phonetics: freeDict.phonetics ?? tradFree.phonetics,
+            romanization: freeDict.romanization ?? tradFree.romanization,
+            partOfSpeech: freeDict.partOfSpeech ?? tradFree.partOfSpeech,
+            definitions:
+              freeDict.definitions.length > 0 ? freeDict.definitions : tradFree.definitions,
+            synonyms: freeDict.synonyms.length > 0 ? freeDict.synonyms : tradFree.synonyms,
+            viTranslations:
+              freeDict.viTranslations.length > 0
+                ? freeDict.viTranslations
+                : tradFree.viTranslations,
+          };
+        }
+      }
+    }
+  }
 
   const phoneticsParts: string[] = [];
-  if (gtransVi?.romanization) phoneticsParts.push(gtransVi.romanization);
+  const rom = gtransVi?.romanization ?? freeDict.romanization;
+  if (rom) phoneticsParts.push(rom);
   const ipaCandidate = wiki.ipa ?? freeDict.phonetics;
-  if (ipaCandidate && ipaCandidate !== gtransVi?.romanization) {
+  if (ipaCandidate && ipaCandidate !== rom) {
     phoneticsParts.push(ipaCandidate);
   }
   const phonetics = phoneticsParts.length > 0 ? phoneticsParts.join(' · ') : undefined;
@@ -884,9 +1387,9 @@ async function lookupChineseOrKorean(
   const partOfSpeech =
     wiki.partOfSpeech ?? freeDict.partOfSpeech ?? gtransVi?.bdSenses[0]?.partOfSpeech;
   const example = wiki.example ?? freeDict.definitions[0]?.example;
-  const definitionL2 = wiki.definitionL2;
+  const definitionL2 = wiki.definitionL2 ?? freeDict.definitions[0]?.definition;
 
-  const meaningVi = cleanText(
+  let meaningVi = cleanText(
     gtransVi?.translatedText &&
       gtransVi?.bdPrimaryJoined &&
       gtransVi.bdPrimaryJoined.toLowerCase() !== gtransVi.translatedText.toLowerCase()
@@ -894,42 +1397,63 @@ async function lookupChineseOrKorean(
       : (gtransVi?.translatedText ?? gtransVi?.bdPrimaryJoined),
     200,
   );
-  if (!meaningVi && !definitionL2) {
+  if (!meaningVi && freeDict.viTranslations.length > 0) {
+    meaningVi = cleanText(freeDict.viTranslations.slice(0, 4).join(', '), 200);
+  }
+
+  const [fallbackQVi, pairs] = await Promise.all([
+    !meaningVi ? translateViaFallback(fetchFn, sl, q, diag) : Promise.resolve(null),
+    resolveTranslationPairs(fetchFn, sl, definitionL2, example, diag, gtransBlocked),
+  ]);
+  if (!meaningVi && fallbackQVi) {
+    meaningVi = cleanText(fallbackQVi, 200);
+  }
+
+  const { meaningDetailVi, exampleVi } = pairs;
+  const resolvedVi = meaningVi ?? meaningDetailVi;
+
+  if (!resolvedVi && !definitionL2) {
     return null;
   }
 
-  const { meaningDetailVi, exampleVi } = await resolveTranslationPairs(
-    fetchFn,
-    sl,
-    definitionL2,
-    example,
-  );
+  const degraded = !resolvedVi;
+  const finalMeaningVi = resolvedVi ?? definitionL2!;
 
-  const finalMeaningVi = meaningVi ?? meaningDetailVi;
-  if (!finalMeaningVi) {
-    return null;
-  }
+  const senses: DictionarySensePayload[] = gtransVi?.bdSenses.length
+    ? gtransVi.bdSenses.slice(0, 4)
+    : freeDict.viTranslations.length > 0
+      ? [
+          {
+            ...(partOfSpeech ? { partOfSpeech } : {}),
+            meaningVi: freeDict.viTranslations.slice(0, 4).join(', '),
+            ...(definitionL2 ? { definitionL2 } : {}),
+          },
+        ]
+      : [];
 
   return {
-    phrase: q,
-    ...(phonetics ? { phonetics } : {}),
-    meaningVi: finalMeaningVi,
-    ...(meaningDetailVi && meaningDetailVi.toLowerCase() !== finalMeaningVi.toLowerCase()
-      ? { meaningDetailVi }
-      : {}),
-    ...(definitionL2 ? { definitionL2 } : {}),
-    ...(partOfSpeech ? { partOfSpeech } : {}),
-    ...(example ? { example } : {}),
-    ...(exampleVi ? { exampleVi } : {}),
-    ...(gtransVi?.bdSenses.length ? { senses: gtransVi.bdSenses.slice(0, 4) } : {}),
-    ...(freeDict.synonyms.length > 0 ? { synonyms: freeDict.synonyms } : {}),
+    degraded,
+    payload: {
+      phrase: q,
+      ...(phonetics ? { phonetics } : {}),
+      meaningVi: finalMeaningVi,
+      ...(meaningDetailVi && meaningDetailVi.toLowerCase() !== finalMeaningVi.toLowerCase()
+        ? { meaningDetailVi }
+        : {}),
+      ...(definitionL2 ? { definitionL2 } : {}),
+      ...(partOfSpeech ? { partOfSpeech } : {}),
+      ...(example ? { example } : {}),
+      ...(exampleVi ? { exampleVi } : {}),
+      ...(senses.length > 0 ? { senses } : {}),
+      ...(freeDict.synonyms.length > 0 ? { synonyms: freeDict.synonyms } : {}),
+    },
   };
 }
 
 /**
  * Handles GET `/api/dictionary?lang=en|zh|ja|ko&q=<phrase>` without calling Gemini AI.
- * Aggregates monolingual Wiktionary/FreeDictionary/Jisho definitions plus Vietnamese meanings,
- * with 7-day Cloudflare Edge caching.
+ * Aggregates monolingual Wiktionary/FreeDictionary/Jisho/Mazii definitions plus Vietnamese meanings,
+ * with multi-provider failover and Cloudflare Edge caching.
  */
 export async function handleDictionaryRequest(
   request: Request,
@@ -981,23 +1505,31 @@ export async function handleDictionaryRequest(
     }
   }
 
-  let payload: EdgeDictionaryPayload | null = null;
+  const diag: UpstreamDiag = {};
+  let outcome: LookupOutcome | null = null;
   if (langParam === 'en') {
-    payload = await lookupEnglish(fetchFn, query);
+    outcome = await lookupEnglish(fetchFn, query, diag);
   } else if (langParam === 'ja') {
-    payload = await lookupJapanese(fetchFn, query);
+    outcome = await lookupJapanese(fetchFn, query, diag);
   } else {
-    payload = await lookupChineseOrKorean(fetchFn, langParam, query);
+    outcome = await lookupChineseOrKorean(fetchFn, langParam, query, diag);
   }
 
-  if (!payload) {
+  const diagHeader = formatDiagHeader(diag);
+
+  if (!outcome) {
     return jsonResponse({ code: 'NOT_FOUND', message: 'Dictionary entry not found.' }, 404, {
       'Cache-Control': 'no-store',
+      ...(diagHeader ? { 'X-Dict-Sources': diagHeader } : {}),
     });
   }
 
-  const response = jsonResponse(payload, 200, { 'Cache-Control': EDGE_CACHE_CONTROL });
-  if (edgeCache) {
+  const cacheControl = outcome.degraded ? SHORT_CACHE_CONTROL : EDGE_CACHE_CONTROL;
+  const response = jsonResponse(outcome.payload, 200, {
+    'Cache-Control': cacheControl,
+    ...(diagHeader ? { 'X-Dict-Sources': diagHeader } : {}),
+  });
+  if (edgeCache && !outcome.degraded) {
     try {
       await edgeCache.put(cacheKey, response.clone());
     } catch {
