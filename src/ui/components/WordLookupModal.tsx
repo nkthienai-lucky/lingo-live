@@ -161,7 +161,10 @@ export function WordLookupModal({
           const isOffline =
             (typeof navigator !== 'undefined' && navigator.onLine === false) ||
             (err instanceof LingoAppError && err.code === 'LL-NET-201');
-          const formatted = formatUiError(err);
+          const formatted =
+            err instanceof LingoAppError && err.code === 'LL-EVAL-502'
+              ? 'LL-EVAL-502: Không thể đọc kết quả tra từ từ AI. Hãy bấm Thử lại.'
+              : formatUiError(err);
           setErrorMessage(
             isOffline
               ? `${formatted} — ${t('components.wordLookupModal.offlineError')}`
@@ -263,7 +266,13 @@ export function WordLookupModal({
           onClick={() => {
             void handlePin();
           }}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] disabled:shadow-none disabled:opacity-90"
+          className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            isPinned
+              ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] opacity-95'
+              : !result || pinning
+                ? 'cursor-not-allowed border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
+                : 'border-transparent bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
+          }`}
         >
           {isPinned ? (
             <Check className="h-4 w-4" aria-hidden="true" />

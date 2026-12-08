@@ -305,7 +305,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-col-reverse gap-2 pt-1 max-sm:[&>button]:w-full max-sm:[&>button]:justify-center sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <button
               type="button"
               disabled={isEvaluating}

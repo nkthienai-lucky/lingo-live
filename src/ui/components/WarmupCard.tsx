@@ -1035,22 +1035,22 @@ export function WarmupCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe">
+      <div className="grid grid-cols-2 gap-2 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
         <button
           type="button"
           onClick={handleGoHome}
-          className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          className="lingo-press lingo-focusable order-2 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:order-1"
         >
           <Home className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.warmupCard.backHomeCta')}</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="contents sm:order-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <button
             type="button"
             disabled={!canStartLive}
             onClick={handleSkip}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="lingo-press lingo-focusable order-3 min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 sm:order-1"
           >
             <SkipForward className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.skipCta')}</span>
@@ -1067,7 +1067,7 @@ export function WarmupCard({
                   : undefined
             }
             onClick={handleStartLive}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+            className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:order-2 sm:col-span-1 sm:w-auto"
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.startLiveCta')}</span>

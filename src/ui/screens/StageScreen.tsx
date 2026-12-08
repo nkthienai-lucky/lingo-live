@@ -533,7 +533,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
           <div
             className={`order-first flex flex-col transition-[max-height] duration-200 ease-out motion-reduce:transition-none ${
-              isTranscriptExpanded ? 'max-lg:max-h-[58vh]' : 'max-lg:max-h-[34vh]'
+              isTranscriptExpanded ? 'max-lg:max-h-[58vh]' : 'max-lg:max-h-[42vh]'
             } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col`}
           >
             <div className="min-h-0 flex-1">

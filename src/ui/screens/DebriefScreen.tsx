@@ -44,12 +44,12 @@ export function DebriefScreen() {
           <p className="text-sm text-[var(--text-secondary)]">{t('screens.debrief.subtitle')}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:justify-between max-sm:border-t max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)]/95 max-sm:px-4 max-sm:pt-2.5 max-sm:backdrop-blur-md max-sm:thumb-zone-safe sm:gap-2.5">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
           <button
             type="button"
             disabled={isEvaluating}
             onClick={() => handleNavigate('home')}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:text-sm"
+            className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:border-transparent sm:bg-transparent sm:px-3.5 sm:text-sm"
           >
             <Home className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>{t('screens.debrief.backHome')}</span>
@@ -59,7 +59,7 @@ export function DebriefScreen() {
             type="button"
             disabled={isEvaluating}
             onClick={() => handleNavigate('library', 'mistakes')}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:text-sm"
+            className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:text-sm"
           >
             <BookOpen className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
             <span>{t('screens.debrief.openMistakes')}</span>
@@ -69,7 +69,7 @@ export function DebriefScreen() {
             type="button"
             disabled={isEvaluating}
             onClick={() => handleNavigate('home')}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:text-sm"
+            className="col-span-2 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1 sm:px-4 sm:text-sm"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{t('screens.debrief.newSession')}</span>

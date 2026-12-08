@@ -26,7 +26,7 @@ import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore'
 import { formatExamTypeLabel } from '../../../state/sessionHelpers';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatClock } from '../../utils/formatClock';
-import { formatTrainingModeLabel } from '../../utils/languageHelpers';
+import { formatTrackLabel, formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
 
 export interface DebriefHeroCardProps {
@@ -353,15 +353,15 @@ export function DebriefHeroCard({
   };
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[linear-gradient(145deg,var(--tint-brand-bg)_0%,var(--bg-surface)_42%,var(--bg-surface)_100%)] p-5 [box-shadow:var(--shadow-card)]">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+    <section className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[linear-gradient(145deg,var(--tint-brand-bg)_0%,var(--bg-surface)_42%,var(--bg-surface)_100%)] p-4 [box-shadow:var(--shadow-card)] sm:p-5">
+      <div className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--accent-text)]">
               {session.language}
             </span>
             <span className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              {session.track} · {formatTrainingModeLabel(session.mode)}
+              {formatTrackLabel(session.track)} · {formatTrainingModeLabel(session.mode)}
             </span>
           </div>
           <h2 className="text-xl font-bold text-[var(--text-primary)]">
@@ -376,7 +376,7 @@ export function DebriefHeroCard({
               <button
                 type="button"
                 onClick={onBatchRetry}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] max-sm:w-full max-sm:justify-center"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Luyện nói lại tất cả câu cần sửa</span>
@@ -389,7 +389,7 @@ export function DebriefHeroCard({
                 data-testid="debrief-replay-new-twist-btn"
                 disabled={!canReplayNow}
                 onClick={handleReplayWithNewTwist}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full max-sm:justify-center"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
                 <span>Nói lại ngay (+ Biến cố mới)</span>
@@ -399,7 +399,7 @@ export function DebriefHeroCard({
         </div>
 
         {session.mode !== 'interpret' && (
-          <div className="flex items-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
+          <div className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 sm:w-auto sm:justify-start">
             <svg aria-hidden="true" viewBox="0 0 84 84" className="h-20 w-20 shrink-0 -rotate-90">
               <circle
                 cx="42"

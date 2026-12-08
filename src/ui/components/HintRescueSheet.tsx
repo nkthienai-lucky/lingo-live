@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Sparkles,
   Volume2,
+  X,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import {
@@ -228,7 +229,20 @@ export function HintRescueSheet({
       </div>
 
       {isOpen && (
-        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mb-16 max-sm:max-h-[52vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
+        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mx-3 max-sm:mb-36 max-sm:max-h-[44vh] max-sm:overflow-y-auto max-sm:rounded-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2 sm:hidden">
+            <span className="text-xs font-semibold text-[var(--text-primary)]">
+              Gợi ý hội thoại
+            </span>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Đóng gợi ý"
+              className="lingo-press lingo-focusable min-h-9 min-w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
           {targetPhrases.length > 0 && (
             <div data-testid="hint-target-phrases-row" className="flex flex-col gap-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-success)]">
@@ -295,7 +309,7 @@ export function HintRescueSheet({
                 type="submit"
                 data-testid="hint-vi-rescue-submit"
                 disabled={rescueLoading || !viQuery.trim()}
-                className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 max-sm:w-full max-sm:justify-center"
               >
                 {rescueLoading ? (
                   <Loader2

@@ -790,7 +790,7 @@ export function QuickSetupBar({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:gap-2.5">
           {!isExamTrack &&
             selectedMode !== 'interpret' &&
             (Boolean(activeCatalogSituation) ||
@@ -799,9 +799,9 @@ export function QuickSetupBar({
                 type="button"
                 disabled={isSessionLocked || !hasActiveKey}
                 onClick={handleWarmup}
-                className="lingo-press lingo-focusable min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 min-w-0 flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial sm:gap-2 sm:px-4 sm:text-sm"
               >
-                <Zap className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+                <Zap className="h-4 w-4 shrink-0 text-[var(--state-waiting)]" aria-hidden="true" />
                 <span>{t('components.quickSetupBar.warmupCta')}</span>
               </button>
             )}
@@ -811,9 +811,9 @@ export function QuickSetupBar({
             data-testid="start-session-btn"
             disabled={!canStart}
             onClick={handleStartNow}
-            className="lingo-press lingo-focusable min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
+            className="lingo-press lingo-focusable min-h-11 min-w-0 flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3 py-2.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none sm:flex-initial sm:gap-2 sm:px-5 sm:text-sm"
           >
-            <Play className="h-4 w-4" aria-hidden="true" />
+            <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('components.quickSetupBar.startSession')}</span>
           </button>
         </div>

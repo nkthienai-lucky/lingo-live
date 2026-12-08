@@ -2016,5 +2016,84 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(screen.getAllByRole('alert')).toHaveLength(1);
       expect(screen.queryByRole('button', { name: /Cấp quyền Micro/i })).not.toBeInTheDocument();
     });
+
+    it('shows lookup-specific LL-EVAL-502 error message & neutral disabled pin styling in WordLookupModal, renders 1.0x replay label in TranscriptPane, and provides mobile close button in HintRescueSheet', async () => {
+      const existingAdapters = useAppStore.getState().adapters;
+      useAppStore.setState({
+        adapters: {
+          ...existingAdapters,
+          keyStorage: {
+            getActiveKey: vi.fn(async () => ({
+              rawApiKey: 'AIzaSyTestKey123',
+              profile: {
+                id: 'k1',
+                label: 'Test',
+                isActive: true,
+                createdAt: 1,
+                updatedAt: 1,
+                discoveredEvalModels: ['gemini-2.5-flash'],
+              },
+            })),
+          },
+        } as unknown as PlatformAdapters,
+        restClient: {
+          evaluateJson: vi.fn().mockRejectedValue(createAppError('LL-EVAL-502')),
+        } as unknown as GeminiRestClient,
+      });
+
+      const onToggleHint = vi.fn();
+      useSessionStore.setState({
+        sessionState: 'Ready',
+        activeLanguage: 'en',
+        transcriptLevel: 2,
+        canReplayAiTurn: false,
+        turns: [
+          {
+            id: 't-older',
+            speaker: 'ai',
+            text: 'First AI line',
+            timestampMs: 1000,
+            durationSec: 2,
+            hasAudioClip: true,
+            audioCacheTurnId: 1,
+          },
+          {
+            id: 't-latest',
+            speaker: 'ai',
+            text: 'Latest AI line',
+            timestampMs: 2000,
+            durationSec: 2,
+            hasAudioClip: false,
+          },
+        ],
+      });
+
+      render(
+        <div>
+          <TranscriptPane />
+          <HintRescueSheet isOpen={true} onToggle={onToggleHint} />
+          <WordLookupModal isOpen={true} phrase="espresso" onClose={vi.fn()} />
+        </div>,
+      );
+
+      // TranscriptPane 1.0x button on older AI turn (instead of duplicate triangle)
+      expect(screen.getByTestId('ai-replay-1x-t-older')).toHaveTextContent('1.0x');
+
+      // HintRescueSheet mobile close button invokes onToggle
+      const closeHintBtn = screen.getByRole('button', { name: 'Đóng gợi ý' });
+      fireEvent.click(closeHintBtn);
+      expect(onToggleHint).toHaveBeenCalledTimes(1);
+
+      // WordLookupModal LL-EVAL-502 contextual error + non-green disabled pin button
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          /Không thể đọc kết quả tra từ từ AI\. Hãy bấm Thử lại\./i,
+        );
+      });
+      const pinBtn = screen.getByRole('button', { name: /Ghim Phrasebook/i });
+      expect(pinBtn).toBeDisabled();
+      expect(pinBtn.className).toContain('bg-[var(--bg-elevated)]');
+      expect(pinBtn.className).not.toContain('bg-[var(--tint-success-bg)]');
+    });
   });
 });

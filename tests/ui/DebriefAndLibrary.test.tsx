@@ -1330,5 +1330,25 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByTestId('google-signout-btn'));
       expect(signOutSpy).toHaveBeenCalledTimes(1);
     });
+
+    it('renders localized track label in DebriefHeroCard and avoids fixed bottom overlay in DebriefScreen header actions', () => {
+      const sampleSession = makeIeltsSession({
+        id: 'sess-ui-debrief',
+        track: 'everyday',
+        mode: 'roleplay',
+      });
+      useSessionStore.setState({
+        sessionState: 'Debrief',
+        emptySession: false,
+        activeSessionRecord: sampleSession,
+        turns: sampleSession.turns,
+      });
+
+      const { container } = render(<DebriefScreen />);
+
+      expect(screen.getByText(/Giao tiếp · Roleplay/i)).toBeInTheDocument();
+      expect(screen.queryByText(/everyday · Roleplay/i)).not.toBeInTheDocument();
+      expect(container.querySelector('header .max-sm\\:fixed')).toBeNull();
+    });
   });
 });
