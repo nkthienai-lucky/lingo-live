@@ -158,7 +158,7 @@ export function DebriefModeSummary({
                 return (
                   <li
                     key={`${idx}-${pair.sourceText.slice(0, 16)}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs"
+                    className="lingo-card-hover flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs"
                   >
                     <div className="flex flex-col gap-0.5">
                       <span className="font-medium text-[var(--text-primary)]">
@@ -180,7 +180,7 @@ export function DebriefModeSummary({
                             contextNote: 'Live Interpret',
                           }).catch((err) => formatUiError(err));
                         }}
-                        className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+                        className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-60"
                       >
                         {isPinned
                           ? t('components.debriefScoreCard.interpretPinned')
@@ -309,7 +309,7 @@ export function DebriefModeSummary({
             {pronunciationRows.map((row, idx) => (
               <li
                 key={`${idx}-${row.promptText.slice(0, 16)}`}
-                className="flex flex-col gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs"
+                className="lingo-card-hover flex flex-col gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span lang={session.language} className="font-medium text-[var(--text-primary)]">
@@ -341,7 +341,7 @@ export function DebriefModeSummary({
             {t('components.debriefScoreCard.diaryRewriteTitle')}
           </h3>
           {evaluation.diaryNaturalRewrite && (
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+            <div className="lingo-card-hover rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--state-ai-speaking)]">
                   {t('components.debriefScoreCard.diaryNaturalLabel')}
@@ -357,7 +357,7 @@ export function DebriefModeSummary({
                         bcp47,
                       )
                     }
-                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                   >
                     <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                     <span>Nghe mẫu</span>
@@ -375,7 +375,7 @@ export function DebriefModeSummary({
                         t('components.debriefScoreCard.diaryNaturalLabel'),
                       );
                     }}
-                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                    className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                   >
                     {isDiaryPhrasePinned('natural', evaluation.diaryNaturalRewrite) ? (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -400,7 +400,7 @@ export function DebriefModeSummary({
             </div>
           )}
           {evaluation.diaryPlusOneRewrite && (
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+            <div className="lingo-card-hover rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[var(--state-success)]">
                   {t('components.debriefScoreCard.diaryPlusOneLabel')}
@@ -416,7 +416,7 @@ export function DebriefModeSummary({
                         bcp47,
                       )
                     }
-                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                   >
                     <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                     <span>Nghe mẫu</span>
@@ -434,7 +434,7 @@ export function DebriefModeSummary({
                         t('components.debriefScoreCard.diaryPlusOneLabel'),
                       );
                     }}
-                    className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                    className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                   >
                     {isDiaryPhrasePinned('plusone', evaluation.diaryPlusOneRewrite) ? (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />

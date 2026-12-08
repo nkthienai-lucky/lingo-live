@@ -98,7 +98,7 @@ function DebriefTurnPlaybackItem({
   };
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+    <li className="lingo-card-hover flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-text)]">
           {t('components.debriefScoreCard.turnLabel', { index: turnNumber })}
@@ -118,9 +118,9 @@ function DebriefTurnPlaybackItem({
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleSpeedChange(rate)}
-                    className={`min-h-9 min-w-9 rounded-md px-2 py-0.5 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                    className={`lingo-press lingo-focusable min-h-9 min-w-9 rounded-md px-2 py-0.5 font-semibold ${
                       active
-                        ? 'bg-[var(--accent-solid-bg)] text-white'
+                        ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -235,7 +235,7 @@ export function DebriefDiagnosticsGrid({
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
                         <div
-                          className="h-full rounded-full bg-[var(--state-ai-speaking)]"
+                          className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
                           style={{ width: `${ratioPct}%` }}
                         />
                       </div>
@@ -277,18 +277,31 @@ export function DebriefDiagnosticsGrid({
                   {(['A0', 'A1', 'A2', 'B1', 'B2', 'C1'] as const).map((lvl) => {
                     const prob = evaluation.decisionCalibration!.cefrProbabilities[lvl] ?? 0;
                     const pct = Math.round(prob * 100);
+                    const isCalibrated = evaluation.decisionCalibration!.calibratedCefr === lvl;
                     return (
                       <div
                         key={lvl}
-                        className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
+                        className={`flex flex-col gap-1 rounded-lg border p-2 transition-colors ${
+                          isCalibrated
+                            ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                        }`}
                       >
                         <div className="flex items-center justify-between font-medium">
-                          <span className="text-[var(--text-primary)]">{lvl}</span>
+                          <span
+                            className={
+                              isCalibrated
+                                ? 'font-bold text-[var(--state-ai-speaking)]'
+                                : 'text-[var(--text-primary)]'
+                            }
+                          >
+                            {lvl}
+                          </span>
                           <span className="tabular-nums text-[var(--text-secondary)]">{pct}%</span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
                           <div
-                            className="h-full rounded-full bg-[var(--state-ai-speaking)]"
+                            className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -322,7 +335,7 @@ export function DebriefDiagnosticsGrid({
         className={`flex flex-col gap-5 ${showEvalDiagnostics ? 'lg:col-span-5' : 'lg:col-span-12'}`}
       >
         {showEvalDiagnostics && (
-          <section className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--tint-ai-bg)] p-5 [box-shadow:var(--shadow-card)]">
+          <section className="flex flex-col gap-2.5 rounded-2xl border border-[var(--state-ai-speaking)]/25 bg-[linear-gradient(135deg,var(--tint-ai-bg)_0%,var(--bg-surface)_100%)] p-5 [box-shadow:var(--shadow-card)]">
             <h3 className="text-base font-semibold text-[var(--text-primary)]">
               {t('components.debriefScoreCard.audioNotesTitle')}
             </h3>

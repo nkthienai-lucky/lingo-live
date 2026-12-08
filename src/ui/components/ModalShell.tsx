@@ -56,7 +56,7 @@ export function ModalShell({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4">
+    <div className="lingo-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4">
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -64,9 +64,9 @@ export function ModalShell({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid={dialogTestId}
-        className={`lingo-modal-in flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xl focus:outline-none`}
+        className={`lingo-modal-in flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-white/10 shadow-2xl focus:outline-none`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-5 py-3.5 backdrop-blur-sm">
           <div className="flex min-w-0 items-start gap-3">
             {icon && (
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
@@ -94,7 +94,7 @@ export function ModalShell({
             type="button"
             aria-label={closeLabel}
             onClick={onClose}
-            className="min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent text-[var(--text-secondary)] transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent text-[var(--text-secondary)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -103,7 +103,7 @@ export function ModalShell({
         <div className={`flex-1 overflow-y-auto px-5 py-4 ${bodyClassName}`}>{children}</div>
 
         {footer && (
-          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-5 py-3.5 backdrop-blur-sm">
             {footer}
           </footer>
         )}

@@ -279,10 +279,10 @@ export function DebriefCoachingSection({
               return (
                 <li
                   key={`${idx}-${item.userSaid.slice(0, 24)}`}
-                  className="flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm"
+                  className="lingo-card-hover flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm"
                 >
                   <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-                    <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                    <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] border-l-2 border-l-[var(--border-control)] bg-[var(--bg-surface)] p-3">
                       <span className="text-xs font-semibold text-[var(--text-secondary)]">
                         1. {t('components.debriefScoreCard.userSaidLabel')}
                       </span>
@@ -291,7 +291,7 @@ export function DebriefCoachingSection({
                       </p>
                     </div>
 
-                    <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--tint-ai-bg)] p-3">
+                    <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] border-l-2 border-l-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] p-3">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--state-ai-speaking)]">
                         <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         2.{' '}
@@ -308,7 +308,7 @@ export function DebriefCoachingSection({
                       </p>
                     </div>
 
-                    <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--tint-success-bg)] p-3">
+                    <div className="flex flex-col gap-1 rounded-lg border border-[var(--border-subtle)] border-l-2 border-l-[var(--state-success)] bg-[var(--tint-success-bg)] p-3">
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--state-success)]">
                         <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         3. {t('components.debriefScoreCard.plusOneBandLabel')}
@@ -335,7 +335,7 @@ export function DebriefCoachingSection({
                             onClick={() =>
                               speakCoachingSample(upgradePhrase, bcp47, 1.0, isRubyAst)
                             }
-                            className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                            className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                           >
                             <Volume2
                               className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -350,7 +350,7 @@ export function DebriefCoachingSection({
                             onClick={() =>
                               speakCoachingSample(upgradePhrase, bcp47, 0.9, isRubyAst)
                             }
-                            className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                            className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                           >
                             <Gauge
                               className="h-3.5 w-3.5 text-[var(--state-waiting)]"
@@ -367,9 +367,20 @@ export function DebriefCoachingSection({
                               onClick={() => {
                                 void handleAbCompare(abKey, abTurn, upgradePhrase);
                               }}
-                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                              className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium ${
+                                abPlayingKey === abKey
+                                  ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
+                                  : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)]'
+                              }`}
                             >
-                              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ArrowLeftRight
+                                className={`h-3.5 w-3.5 ${
+                                  abPlayingKey === abKey
+                                    ? 'animate-pulse motion-reduce:animate-none'
+                                    : ''
+                                }`}
+                                aria-hidden="true"
+                              />
                               <span>
                                 {abPlayingKey === abKey ? 'Đang so sánh...' : 'A/B So sánh'}
                               </span>
@@ -387,7 +398,7 @@ export function DebriefCoachingSection({
                                 item.whyBetterVi,
                               );
                             }}
-                            className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                            className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                           >
                             {isPinned ? (
                               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -408,7 +419,7 @@ export function DebriefCoachingSection({
                             matchingMistake ? [matchingMistake.id] : [],
                           )
                         }
-                        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Luyện nói lại câu này</span>
@@ -464,7 +475,7 @@ export function DebriefCoachingSection({
                 return (
                   <li
                     key={`${mistake.category}-${idx}`}
-                    className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm"
+                    className="lingo-card-hover flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-sm"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -484,7 +495,7 @@ export function DebriefCoachingSection({
                           {[0, 1, 2].map((seg) => (
                             <span
                               key={seg}
-                              className={`h-1.5 w-4 rounded-full ${
+                              className={`h-1.5 w-4 rounded-full transition-colors duration-300 motion-reduce:transition-none ${
                                 seg < clampedMastery
                                   ? 'bg-[var(--state-success)]'
                                   : 'bg-[var(--bg-recessed)]'
@@ -537,7 +548,7 @@ export function DebriefCoachingSection({
                               onClick={() =>
                                 speakCoachingSample(correctedPhrase, bcp47, 1.0, isRubyAst)
                               }
-                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                             >
                               <Volume2
                                 className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -552,7 +563,7 @@ export function DebriefCoachingSection({
                               onClick={() =>
                                 speakCoachingSample(correctedPhrase, bcp47, 0.9, isRubyAst)
                               }
-                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                             >
                               <Gauge
                                 className="h-3.5 w-3.5 text-[var(--state-waiting)]"
@@ -569,9 +580,20 @@ export function DebriefCoachingSection({
                                 onClick={() => {
                                   void handleAbCompare(abKey, abTurn, correctedPhrase);
                                 }}
-                                className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                                className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium ${
+                                  abPlayingKey === abKey
+                                    ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
+                                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)]'
+                                }`}
                               >
-                                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                <ArrowLeftRight
+                                  className={`h-3.5 w-3.5 ${
+                                    abPlayingKey === abKey
+                                      ? 'animate-pulse motion-reduce:animate-none'
+                                      : ''
+                                  }`}
+                                  aria-hidden="true"
+                                />
                                 <span>
                                   {abPlayingKey === abKey ? 'Đang so sánh...' : 'A/B So sánh'}
                                 </span>
@@ -589,7 +611,7 @@ export function DebriefCoachingSection({
                                   mistake.patternSummary,
                                 );
                               }}
-                              className="min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                             >
                               {isPinned ? (
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -610,7 +632,7 @@ export function DebriefCoachingSection({
                               matchedEntry ? [matchedEntry.id] : [],
                             )
                           }
-                          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                          className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                         >
                           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Luyện nói lại câu này</span>

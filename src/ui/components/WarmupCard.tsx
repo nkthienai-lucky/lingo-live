@@ -547,8 +547,8 @@ export function WarmupCard({
                 className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
               >
                 <span
-                  style={{ width: `${listenedPct}%` }}
-                  className="block h-full rounded-full bg-[var(--state-success)] transition-all duration-200"
+                  style={{ transform: `scaleX(${listenedPct / 100})` }}
+                  className="block h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-300 ease-out"
                 />
               </span>
             </span>
@@ -565,7 +565,7 @@ export function WarmupCard({
                 setActiveRecallMode((prev) => !prev);
                 setRevealedByPhrase({});
               }}
-              className={`min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
                 activeRecallMode
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -603,7 +603,7 @@ export function WarmupCard({
             onClick={() => {
               void handleMicCheck();
             }}
-            className={`min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
               micCheckStatus === 'checking'
                 ? 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
                 : micCheckStatus === 'ready'
@@ -646,8 +646,10 @@ export function WarmupCard({
             className="h-2 w-24 overflow-hidden rounded-full bg-[var(--bg-recessed)]"
           >
             <div
-              style={{ width: `${Math.min(100, Math.max(8, Math.round(micCheckRms * 300)))}%` }}
-              className="h-full rounded-full bg-[var(--state-success)] transition-all duration-100"
+              style={{
+                transform: `scaleX(${Math.min(1, Math.max(0.08, Math.round(micCheckRms * 300) / 100))})`,
+              }}
+              className="h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-300 ease-out"
             />
           </div>
         )}
@@ -656,7 +658,7 @@ export function WarmupCard({
       {resolvedScenario && (
         <div
           data-testid="warmup-mission-brief"
-          className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] p-3.5"
+          className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[linear-gradient(135deg,var(--tint-brand-bg)_0%,var(--bg-surface)_100%)] p-3.5 [box-shadow:var(--shadow-control)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
@@ -721,7 +723,7 @@ export function WarmupCard({
               type="button"
               data-testid="warmup-empty-key-vault-cta"
               onClick={onOpenKeyVault}
-              className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
             >
               {t('components.quickSetupBar.openKeyVault')}
             </button>
@@ -758,14 +760,14 @@ export function WarmupCard({
               {[0, 1, 2, 3].map((idx) => (
                 <div
                   key={idx}
-                  className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 animate-pulse motion-reduce:animate-none"
+                  className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
                 >
-                  <div className="h-5 w-2/3 rounded bg-[var(--bg-recessed)]" />
-                  <div className="h-3 w-1/3 rounded bg-[var(--bg-recessed)]" />
-                  <div className="h-4 w-1/2 rounded bg-[var(--bg-recessed)]" />
+                  <div className="h-5 w-2/3 rounded lingo-shimmer" />
+                  <div className="h-3 w-1/3 rounded lingo-shimmer" />
+                  <div className="h-4 w-1/2 rounded lingo-shimmer" />
                   <div className="mt-1 flex gap-2">
-                    <div className="h-10 w-24 rounded-lg bg-[var(--bg-recessed)]" />
-                    <div className="h-10 w-28 rounded-lg bg-[var(--bg-recessed)]" />
+                    <div className="h-10 w-24 rounded-lg lingo-shimmer" />
+                    <div className="h-10 w-28 rounded-lg lingo-shimmer" />
                   </div>
                 </div>
               ))}
@@ -811,9 +813,9 @@ export function WarmupCard({
             return (
               <li
                 key={item.phrase}
-                className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors ${
+                className={`lingo-card-hover flex flex-col justify-between gap-3 rounded-xl border p-4 ${
                   isActiveSpoken
-                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] [box-shadow:var(--shadow-card)]'
+                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] ring-2 ring-[var(--ring-soft)] [box-shadow:var(--shadow-card)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                 }`}
               >
@@ -821,8 +823,8 @@ export function WarmupCard({
                   <span
                     lang={resolvedLanguage}
                     aria-hidden={isMasked || undefined}
-                    className={`text-base font-semibold leading-snug text-[var(--text-primary)] transition ${
-                      isMasked ? 'blur-sm select-none' : ''
+                    className={`text-base font-semibold leading-snug text-[var(--text-primary)] transition-[filter,opacity] duration-200 ${
+                      isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
                     }`}
                   >
                     {isRubyAst ? (
@@ -835,8 +837,8 @@ export function WarmupCard({
                     <span
                       lang={phoneticsLangAttr}
                       aria-hidden={isMasked || undefined}
-                      className={`text-xs text-[var(--text-secondary)] transition ${
-                        isMasked ? 'blur-sm select-none' : ''
+                      className={`text-xs text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
+                        isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
                       }`}
                     >
                       {resolvedPhonetics}
@@ -846,8 +848,8 @@ export function WarmupCard({
                     <div
                       data-testid="warmup-ko-rules"
                       aria-hidden={isMasked || undefined}
-                      className={`flex flex-wrap gap-1 pt-0.5 transition ${
-                        isMasked ? 'blur-sm select-none' : ''
+                      className={`flex flex-wrap gap-1 pt-0.5 transition-[filter,opacity] duration-200 ${
+                        isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
                       }`}
                     >
                       {koRules.map((note) => (
@@ -867,8 +869,8 @@ export function WarmupCard({
                     <p
                       lang={resolvedLanguage}
                       aria-hidden={isMasked || undefined}
-                      className={`text-xs italic text-[var(--text-secondary)] transition ${
-                        isMasked ? 'blur-sm select-none' : ''
+                      className={`text-xs italic text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
+                        isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
                       }`}
                     >
                       {isRubyAst ? (
@@ -885,13 +887,16 @@ export function WarmupCard({
                     type="button"
                     aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
                     onClick={() => handleListenPhrase(item.phrase, spokenPlain)}
-                    className={`min-h-11 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                    className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                       isActiveSpoken
                         ? 'border-[var(--accent-text)] bg-[var(--bg-surface)] text-[var(--accent-text)]'
                         : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
                     }`}
                   >
-                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Volume2
+                      className={`h-3.5 w-3.5 ${isActiveSpoken ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+                      aria-hidden="true"
+                    />
                     <span>{t('components.warmupCard.listenSample')}</span>
                   </button>
 
@@ -901,7 +906,7 @@ export function WarmupCard({
                       onClick={() =>
                         setRevealedByPhrase((prev) => ({ ...prev, [item.phrase]: true }))
                       }
-                      className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                      className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                     >
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Hiện câu</span>
@@ -914,7 +919,7 @@ export function WarmupCard({
                     onClick={() => {
                       void handlePinPhrase(item);
                     }}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                    className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                   >
                     {isPinned ? (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -954,7 +959,7 @@ export function WarmupCard({
         <button
           type="button"
           onClick={handleGoHome}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
         >
           <Home className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.warmupCard.backHomeCta')}</span>
@@ -965,7 +970,7 @@ export function WarmupCard({
             type="button"
             disabled={!canStartLive}
             onClick={handleSkip}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.skipCta')}</span>
@@ -982,7 +987,7 @@ export function WarmupCard({
                   : undefined
             }
             onClick={handleStartLive}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.startLiveCta')}</span>

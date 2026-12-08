@@ -149,7 +149,7 @@ export function MicPttControl() {
   const buttonColorClass = isHardDisabled
     ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
     : isSpeakingActive
-      ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white shadow-lg ring-4 ring-[var(--state-recording)]/30'
+      ? 'border-[var(--state-recording)] bg-[var(--state-recording-btn)] text-white shadow-lg ring-4 ring-[var(--state-recording)]/45 ring-offset-2 ring-offset-[var(--bg-surface)]'
       : !effectivePttMode && isMicPaused
         ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
         : !effectivePttMode
@@ -211,7 +211,7 @@ export function MicPttControl() {
               onPointerCancel={handlePointerRelease}
               onLostPointerCapture={releaseHeldPointerPtt}
               onClick={handleClick}
-              className={`relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed ${buttonColorClass}`}
+              className={`lingo-press lingo-focusable relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-4 disabled:cursor-not-allowed ${buttonColorClass}`}
             >
               {isHardDisabled ? (
                 <Lock className="h-7 w-7" aria-hidden="true" />
@@ -230,7 +230,7 @@ export function MicPttControl() {
               type="button"
               data-testid="mic-barge-in-btn"
               onClick={() => bargeInAndSpeak?.()}
-              className="min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
             >
               <Hand className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ngắt lời</span>
@@ -242,7 +242,7 @@ export function MicPttControl() {
               type="button"
               data-testid="mic-flush-turn-btn"
               onClick={() => flushUserTurnNow?.()}
-              className="min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Gửi AI ngay</span>
@@ -272,9 +272,9 @@ export function MicPttControl() {
             disabled={isMicModeSelectorLocked}
             aria-pressed={micMode === 'hands_free'}
             onClick={() => setLiveMicMode({ micMode: 'hands_free', tapToToggle: false })}
-            className={`min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
               micMode === 'hands_free'
-                ? 'bg-[var(--accent-solid-bg)] text-white'
+                ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -286,9 +286,9 @@ export function MicPttControl() {
             disabled={isMicModeSelectorLocked}
             aria-pressed={micMode === 'push_to_talk' && !a11yTapToTogglePtt}
             onClick={() => setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: false })}
-            className={`min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
               micMode === 'push_to_talk' && !a11yTapToTogglePtt
-                ? 'bg-[var(--accent-solid-bg)] text-white'
+                ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -300,9 +300,9 @@ export function MicPttControl() {
             disabled={isMicModeSelectorLocked}
             aria-pressed={micMode === 'push_to_talk' && a11yTapToTogglePtt}
             onClick={() => setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: true })}
-            className={`min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-10 rounded-full px-2.5 py-0.5 text-[11px] font-medium disabled:opacity-50 ${
               micMode === 'push_to_talk' && a11yTapToTogglePtt
-                ? 'bg-[var(--accent-solid-bg)] text-white'
+                ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -329,7 +329,7 @@ export function MicPttControl() {
               onClick={() => {
                 void reconnectSession();
               }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.micPttControl.grantMicBtn')}</span>

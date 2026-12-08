@@ -117,13 +117,13 @@ export function RetellPhaseBar() {
       </ol>
 
       {currentPhase === 'listen_story' && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="lingo-panel-in flex flex-wrap items-center gap-2">
           <button
             type="button"
             data-testid="retell-replay-slow-btn"
             disabled={!isReady}
             onClick={() => replayRetellStory(0.85)}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>Nghe lại mẫu (0.85x)</span>
@@ -134,7 +134,7 @@ export function RetellPhaseBar() {
             data-testid="retell-start-speaking-btn"
             disabled={!isReady}
             onClick={() => startRetellSpeaking()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Bắt đầu kể lại</span>
@@ -143,7 +143,7 @@ export function RetellPhaseBar() {
       )}
 
       {currentPhase === 'user_retell' && (
-        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
+        <div className="lingo-panel-in flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -165,7 +165,7 @@ export function RetellPhaseBar() {
                   data-testid="retell-keypoints-toggle"
                   aria-expanded={showKeyPointsHint}
                   onClick={() => setShowKeyPointsHint((prev) => !prev)}
-                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                 >
                   <Lightbulb
                     className="h-3.5 w-3.5 text-[var(--state-waiting)]"
@@ -180,7 +180,7 @@ export function RetellPhaseBar() {
                 data-testid="retell-finish-speaking-btn"
                 disabled={!isReady}
                 onClick={() => finishRetellSpeaking()}
-                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Kể xong — Sang Pha 3</span>
@@ -191,7 +191,7 @@ export function RetellPhaseBar() {
           {showKeyPointsHint && retellState.passage.keyPoints.length > 0 && (
             <ul
               data-testid="retell-keypoints-list"
-              className="list-disc space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pe-3 ps-6 text-xs text-[var(--text-primary)]"
+              className="lingo-panel-in list-disc space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pe-3 ps-6 text-xs text-[var(--text-primary)]"
             >
               {retellState.passage.keyPoints.map((pt, idx) => (
                 <li key={idx}>{pt}</li>
@@ -202,7 +202,7 @@ export function RetellPhaseBar() {
       )}
 
       {currentPhase === 'qa' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+        <div className="lingo-panel-in flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
           <span>Nhấn giữ nút Mic để trả lời câu hỏi kiểm tra chi tiết từ AI.</span>
           <span
             data-testid="retell-qa-count"

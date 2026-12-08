@@ -27,6 +27,7 @@ import { useSessionStore } from '../../../state/sessionStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { formatTrainingModeLabel, isRubyAstLanguage } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
+import { SelectField } from '../ui/SelectField';
 import { DOMAIN_LABELS_VI, formatCatalogLevelBadge, SPEAKING_DOMAINS } from './catalogDisplay';
 
 const PAGE_SIZE = 20;
@@ -73,6 +74,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [twistByCardId, setTwistByCardId] = useState<Record<string, number | null>>({});
+  const [twistSpinSeqById, setTwistSpinSeqById] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (prevBandRef.current !== settings.preferredBand) {
@@ -223,6 +225,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       const nextIdx = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
       return { ...prev, [sit.id]: nextIdx };
     });
+    setTwistSpinSeqById((prev) => ({
+      ...prev,
+      [sit.id]: (prev[sit.id] ?? 0) + 1,
+    }));
   };
 
   const handleClearTwist = (sitId: string) => {
@@ -356,7 +362,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           value={topicHint}
           disabled={isGeneratingAi || isSessionLocked}
           onChange={(e) => setTopicHint(e.target.value)}
-          className="min-h-11 w-full flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:text-sm"
+          className="lingo-field min-h-11 w-full flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] sm:text-sm"
         />
         <button
           type="button"
@@ -365,7 +371,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           onClick={() => {
             void handleExpandAiCatalog();
           }}
-          className="min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-solid-bg)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+          className="lingo-press lingo-focusable min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
@@ -398,7 +404,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       <div
         role="group"
         aria-label="Cấp độ luyện nói"
-        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+        className="no-scrollbar scroll-fade-x flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
       >
         {levelSpecs.map((spec) => {
           const active = selectedLevelKey === spec.key;
@@ -412,9 +418,9 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 setSelectedLevelKey(spec.key);
                 setPage(1);
               }}
-              className={`h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`lingo-press lingo-focusable h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold ${
                 active
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white'
+                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
               }`}
             >
@@ -424,7 +430,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_160px] sm:items-center">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_minmax(176px,auto)] sm:items-center">
         <div className="relative w-full min-w-0">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
@@ -440,7 +446,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] [&::-webkit-search-cancel-button]:hidden"
+            className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
           />
           {searchQuery && (
             <button
@@ -450,34 +456,34 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 setSearchQuery('');
                 setPage(1);
               }}
-              className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <select
+        <SelectField
           aria-label="Lọc trạng thái hoàn thành"
           data-testid="catalog-status-filter"
           value={statusFilter}
+          selectClassName="min-w-[160px]"
           onChange={(e) => {
             setStatusFilter(e.target.value as CatalogStatusFilter);
             setPage(1);
           }}
-          className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
         >
           <option value="all">Tất cả</option>
           <option value="uncompleted">Chưa nói</option>
           <option value="completed">Đã xong</option>
           <option value="favorite">Yêu thích</option>
-        </select>
+        </SelectField>
       </div>
 
       <div
         role="group"
         aria-label="Bộ lọc lĩnh vực giao tiếp"
-        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+        className="no-scrollbar scroll-fade-x flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
       >
         <button
           type="button"
@@ -487,7 +493,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             setSelectedDomain('all');
             setPage(1);
           }}
-          className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+          className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
             selectedDomain === 'all'
               ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
               : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -507,7 +513,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 setSelectedDomain(domain);
                 setPage(1);
               }}
-              className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
                 active
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -528,9 +534,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           Không tìm thấy tình huống nào khớp bộ lọc hiện tại.
         </p>
       ) : (
-        <ul className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
           {pagedSituations.map((sit) => {
             const twistIdx = twistByCardId[sit.id] ?? null;
+            const spinSeq = twistSpinSeqById[sit.id] ?? 0;
             const isFav = favoriteSet.has(sit.id);
             const isDone = completedSet.has(sit.id);
             const isSelected = selectedScenarioId === sit.id;
@@ -541,10 +548,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               <li
                 key={sit.id}
                 data-testid={`catalog-card-${sit.id}`}
-                className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors ${
+                className={`lingo-card-hover flex h-full flex-col justify-between gap-3 rounded-2xl border p-4 ${
                   isSelected
-                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)]/25 ring-1 ring-[var(--accent-text)]/35'
-                    : 'border-[var(--border-chip)] bg-[var(--bg-elevated)]'
+                    ? 'border-[var(--accent-text)]/65 bg-gradient-to-b from-[var(--tint-brand-bg)]/35 to-[var(--bg-elevated)]/90 [box-shadow:var(--shadow-control)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 [box-shadow:var(--shadow-control)]'
                 }`}
               >
                 <div className="flex flex-col gap-1.5">
@@ -589,7 +596,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                           onClick={() => {
                             void deleteCustomScenario(sit.id);
                           }}
-                          className="min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--tint-rec-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                          className="lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--tint-rec-bg)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -602,7 +609,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                         onClick={() => {
                           void toggleFavoriteSituation(sit.id);
                         }}
-                        className={`min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                        className={`lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border bg-[var(--bg-surface)] ${
                           isFav
                             ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
                             : 'border-[var(--border-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -649,22 +656,30 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     </div>
                   )}
 
-                  {twistIdx !== null && (
-                    <div
-                      data-testid={`catalog-twist-preview-${sit.id}`}
-                      className="mt-1 flex items-start justify-between gap-2 rounded-lg border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1.5 text-xs text-[var(--state-waiting)]"
-                    >
-                      <span>Biến cố: {sit.twists[twistIdx]}</span>
-                      <button
-                        type="button"
-                        aria-label={`Bỏ biến cố ${numLabel}`}
-                        onClick={() => handleClearTwist(sit.id)}
-                        className="min-h-9 min-w-9 max-sm:min-h-11 max-sm:min-w-11 inline-flex shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                  <div
+                    className="lingo-collapse mt-1"
+                    data-open={twistIdx !== null ? 'true' : 'false'}
+                  >
+                    <div className="lingo-collapse-inner">
+                      {twistIdx !== null && (
+                        <div
+                          key={`${sit.id}-twist-${twistIdx}`}
+                          data-testid={`catalog-twist-preview-${sit.id}`}
+                          className="lingo-twist-enter flex items-center justify-between gap-2 rounded-xl border border-[var(--state-waiting)]/35 bg-gradient-to-r from-[var(--tint-wait-bg)] to-[var(--tint-wait-bg)]/60 px-3 py-2 text-xs leading-snug text-[var(--state-waiting)]"
+                        >
+                          <span>Biến cố: {sit.twists[twistIdx]}</span>
+                          <button
+                            type="button"
+                            aria-label={`Bỏ biến cố ${numLabel}`}
+                            onClick={() => handleClearTwist(sit.id)}
+                            className="lingo-press lingo-focusable relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-surface)]/75 after:absolute after:-inset-2 after:content-['']"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 border-t border-[var(--border-subtle)]/70 pt-3 sm:flex sm:justify-between sm:gap-2">
@@ -672,10 +687,15 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     type="button"
                     data-testid={`catalog-twist-btn-${sit.id}`}
                     onClick={() => handleToggleRandomTwist(sit)}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:px-2.5 sm:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] sm:px-2.5 sm:text-xs"
                   >
                     <Shuffle
-                      className="h-3.5 w-3.5 text-[var(--state-waiting)]"
+                      key={spinSeq}
+                      className={
+                        spinSeq > 0
+                          ? 'h-3.5 w-3.5 text-[var(--state-waiting)] lingo-spin-once'
+                          : 'h-3.5 w-3.5 text-[var(--state-waiting)]'
+                      }
                       aria-hidden="true"
                     />
                     <span>Đổi Twist</span>
@@ -688,7 +708,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     onClick={() => {
                       void handleWarmup(sit);
                     }}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:ml-auto sm:px-3 sm:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 sm:ml-auto sm:px-3 sm:text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Khởi động</span>
@@ -700,7 +720,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     disabled={!canStartLive}
                     title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
                     onClick={() => handleStartNow(sit)}
-                    className="min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-solid-bg)] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] sm:px-3.5 sm:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] sm:px-3.5 sm:text-xs"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Nói ngay</span>
@@ -722,7 +742,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             data-testid="catalog-prev-page"
             disabled={safePage <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-40"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Trang trước</span>
@@ -732,7 +752,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             data-testid="catalog-next-page"
             disabled={safePage >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-40"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
           >
             <span>Trang sau</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

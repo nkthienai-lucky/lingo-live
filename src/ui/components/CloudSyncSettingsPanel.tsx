@@ -98,13 +98,19 @@ export function CloudSyncSettingsPanel() {
         </div>
 
         <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
             isGoogleSignedIn
               ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
               : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
           }`}
         >
-          {isGoogleSignedIn ? 'Đã kết nối Google' : 'Chưa đăng nhập'}
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 rounded-full ${
+              isGoogleSignedIn ? 'bg-[var(--state-success)]' : 'bg-[var(--text-secondary)]/60'
+            }`}
+          />
+          <span>{isGoogleSignedIn ? 'Đã kết nối Google' : 'Chưa đăng nhập'}</span>
         </span>
       </div>
 
@@ -120,7 +126,7 @@ export function CloudSyncSettingsPanel() {
           <button
             type="button"
             onClick={() => clearGoogleAuthError()}
-            className="min-h-9 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)]"
           >
             Đóng
           </button>
@@ -128,54 +134,65 @@ export function CloudSyncSettingsPanel() {
       )}
 
       {isGoogleSignedIn && googleUser ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-success)]/35 bg-[var(--bg-elevated)] p-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-sm font-bold text-white"
-            >
-              {avatarLetter}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                {googleUser.name}
-              </p>
-              <p className="truncate text-xs text-[var(--text-secondary)]">{googleUser.email}</p>
+        <div className="flex flex-col gap-3 rounded-xl border border-[var(--state-success)]/35 bg-gradient-to-br from-[var(--tint-success-bg)]/45 via-[var(--bg-elevated)] to-[var(--bg-elevated)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-sm font-bold text-white ring-2 ring-[var(--state-success)]/35 ring-offset-2 ring-offset-[var(--bg-elevated)]"
+              >
+                {avatarLetter}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {googleUser.name}
+                </p>
+                <p className="truncate text-xs text-[var(--text-secondary)]">{googleUser.email}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="google-sync-now-btn"
+                disabled={syncBusy || !googleDbReady}
+                onClick={() => {
+                  void handleSyncNow();
+                }}
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncBusy ? 'animate-spin motion-reduce:animate-none' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {syncBusy ? t('components.cloudSyncSettingsPanel.syncing') : 'Đồng bộ ngay'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="google-signout-btn"
+                disabled={syncBusy}
+                onClick={() => {
+                  void signOutGoogle();
+                }}
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:opacity-50"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              data-testid="google-sync-now-btn"
-              disabled={syncBusy || !googleDbReady}
-              onClick={() => {
-                void handleSyncNow();
-              }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+          {syncBusy && (
+            <div
+              aria-hidden="true"
+              className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
             >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${syncBusy ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>
-                {syncBusy ? t('components.cloudSyncSettingsPanel.syncing') : 'Đồng bộ ngay'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="google-signout-btn"
-              disabled={syncBusy}
-              onClick={() => {
-                void signOutGoogle();
-              }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Đăng xuất</span>
-            </button>
-          </div>
+              <div className="h-full w-full lingo-shimmer" />
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -195,7 +212,7 @@ export function CloudSyncSettingsPanel() {
             data-testid="google-signin-btn"
             disabled={isNonWebTarget || googleAuthStatus === 'unconfigured'}
             onClick={() => signInWithGoogle('/?screen=settings')}
-            className="min-h-11 shrink-0 inline-flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] shadow-sm transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-55"
+            className="lingo-press lingo-focusable min-h-11 shrink-0 inline-flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <GoogleMarkIcon />
             <span>Đăng nhập với Google</span>

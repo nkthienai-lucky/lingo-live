@@ -11,6 +11,26 @@ interface PwaNeedRefreshDetail {
 const target = import.meta.env.VITE_TARGET;
 const isNativeTarget = target === 'capacitor' || target === 'tauri';
 
+if (typeof document !== 'undefined') {
+  const rootHtml = document.documentElement;
+  const markPointer = () => {
+    rootHtml.dataset.modality = 'pointer';
+  };
+  const markKeyboard = (event: KeyboardEvent) => {
+    if (
+      event.key === 'Shift' ||
+      event.key === 'Control' ||
+      event.key === 'Alt' ||
+      event.key === 'Meta'
+    ) {
+      return;
+    }
+    rootHtml.dataset.modality = 'keyboard';
+  };
+  document.addEventListener('pointerdown', markPointer, { passive: true });
+  document.addEventListener('keydown', markKeyboard, { passive: true });
+}
+
 if (!isNativeTarget && typeof window !== 'undefined') {
   // Optional hook for Playwright E2E BR-31 verification without modifying SW internals.
   window.addEventListener('lingo:pwa-need-refresh', (event) => {

@@ -1,6 +1,7 @@
 import { AlertTriangle, Scale } from 'lucide-react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { SelectField } from '../ui/SelectField';
 
 const ADVANCED_DEBATE_BANDS = new Set([
   'B2',
@@ -66,7 +67,7 @@ export default function DebateSetupBar({ disabled }: { disabled?: boolean }) {
             value={debateDraft.motion}
             onChange={(e) => setDebateDraft({ motion: e.target.value })}
             placeholder={t('components.debateSetupBar.motionPlaceholder')}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="lingo-field min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] disabled:opacity-60"
           />
         </label>
 
@@ -74,18 +75,17 @@ export default function DebateSetupBar({ disabled }: { disabled?: boolean }) {
           <span className="font-medium text-[var(--text-secondary)]">
             {t('components.debateSetupBar.stanceLabel')}
           </span>
-          <select
+          <SelectField
             aria-label={t('components.debateSetupBar.stanceLabel')}
             disabled={disabled}
             value={debateDraft.userStance}
             onChange={(e) =>
               setDebateDraft({ userStance: e.target.value === 'con' ? 'con' : 'pro' })
             }
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             <option value="pro">{t('components.debateSetupBar.stancePro')}</option>
             <option value="con">{t('components.debateSetupBar.stanceCon')}</option>
-          </select>
+          </SelectField>
         </label>
       </div>
 

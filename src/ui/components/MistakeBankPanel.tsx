@@ -1,4 +1,13 @@
-import { ArrowRight, CheckCircle2, Download, Flame, Play, Trash2, Volume2 } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  Flame,
+  Play,
+  ShieldAlert,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { isMistakeDue, isPhonologicalMistakeCategory } from '../../core/scoring/MistakeBankManager';
@@ -10,6 +19,7 @@ import { formatUiError } from '../utils/formatUiError';
 import { isRubyAstLanguage, speakSampleWithBrowserTts } from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
 import { RubyText } from './RubyText';
+import { SelectField } from './ui/SelectField';
 
 type LanguageFilter = string;
 type StatusFilter = 'all' | 'due' | 'open' | 'resolved';
@@ -151,11 +161,11 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           </h2>
 
           <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:flex">
-            <select
+            <SelectField
               aria-label={t('components.mistakeBankPanel.languageFilterLabel')}
+              wrapperClassName="sm:w-auto sm:min-w-[184px]"
               value={languageFilter}
               onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="all">{t('components.mistakeBankPanel.languageAll')}</option>
               {languageProfiles.map((profile) => (
@@ -163,14 +173,14 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                   Ngôn ngữ: {profile.code.toUpperCase()}
                 </option>
               ))}
-            </select>
+            </SelectField>
 
             <button
               type="button"
               data-testid="export-anki-mistakes-btn"
               disabled={filteredMistakes.length === 0}
               onClick={() => void handleExportAnkiCsv()}
-              className="h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="lingo-press lingo-focusable h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
@@ -194,9 +204,9 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                 type="button"
                 aria-pressed={active}
                 onClick={() => setStatusFilter(value)}
-                className={`min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:flex-initial ${
+                className={`lingo-press lingo-focusable min-h-11 sm:min-h-10 flex-1 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium sm:flex-initial ${
                   active
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -211,13 +221,13 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
         <div
           role="group"
           aria-label="Lọc theo nhóm lỗi"
-          className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+          className="no-scrollbar scroll-fade-x flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
         >
           <button
             type="button"
             aria-pressed={categoryFilter === 'all'}
             onClick={() => setCategoryFilter('all')}
-            className={`min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium ${
               categoryFilter === 'all'
                 ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                 : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -233,7 +243,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCategoryFilter(cat)}
-                className={`min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium ${
                   active
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                     : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -260,13 +270,16 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
 
       {activeMistakes.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+            <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+          </div>
           <p className="text-sm text-[var(--text-secondary)]">
             {t('components.mistakeBankPanel.empty')}
           </p>
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
           >
             {t('components.mistakeBankPanel.emptyCta')}
           </button>
@@ -279,7 +292,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           <button
             type="button"
             onClick={handleResetFilters}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
             Đặt lại bộ lọc
           </button>
@@ -290,6 +303,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
             const categoryLabel = getMistakeCategoryLabel(mistake.category);
             const isConfirming = confirmDeleteId === mistake.id;
             const isResolved = mistake.status === 'resolved';
+            const isDue = isMistakeDue(mistake);
             const isRubyAst = isRubyAstLanguage(languageRegistry, mistake.language);
             const bcp47 = languageRegistry.getProfile(mistake.language)?.bcp47 ?? mistake.language;
             const spokenSample = (
@@ -302,7 +316,9 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
             return (
               <li
                 key={mistake.id}
-                className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+                className={`lingo-card-hover flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 ${
+                  isDue ? 'border-l-4 border-l-[var(--state-waiting)]' : ''
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -373,7 +389,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                       <button
                         type="button"
                         onClick={() => speakSampleWithBrowserTts(spokenSample, bcp47)}
-                        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                       >
                         <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.warmupCard.listenSample')}</span>
@@ -406,7 +422,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                           });
                           setActiveScreen('stage');
                         }}
-                        className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Luyện nói sửa lỗi này</span>
@@ -421,7 +437,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                           setDeleteError(null);
                           setConfirmDeleteId(mistake.id);
                         }}
-                        className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
@@ -464,7 +480,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                   <div
                     role="alertdialog"
                     aria-label={t('components.mistakeBankPanel.deleteConfirm')}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2.5 text-xs"
+                    className="lingo-panel-in flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2.5 text-xs"
                   >
                     <span className="font-medium text-[var(--state-recording)]">
                       {t('components.mistakeBankPanel.deleteConfirm')}
@@ -476,7 +492,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                         onClick={() => {
                           void handleConfirmDelete(mistake.id);
                         }}
-                        className="min-h-11 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.confirmDeleteBtn')}
                       </button>
@@ -488,7 +504,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                           setDeleteError(null);
                           setConfirmDeleteId(null);
                         }}
-                        className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.mistakeBankPanel.cancelDeleteBtn')}
                       </button>

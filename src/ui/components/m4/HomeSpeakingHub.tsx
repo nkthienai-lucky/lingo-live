@@ -15,6 +15,7 @@ import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 const GOAL_MINUTES_OPTIONS = [5, 10, 15, 20, 30] as const;
 const BUILTIN_PATH_LANGS = new Set(['en', 'zh', 'ja', 'ko']);
@@ -304,15 +305,16 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               aria-valuenow={summary.goalProgressPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="relative flex h-12 w-12 shrink-0 items-center justify-center"
+              className="relative flex h-13 w-13 shrink-0 items-center justify-center"
             >
-              <svg className="h-12 w-12 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+              <svg className="h-13 w-13 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
                 <circle
                   cx="24"
                   cy="24"
                   r={RING_RADIUS}
                   fill="none"
                   stroke="var(--border-subtle)"
+                  strokeOpacity="0.65"
                   strokeWidth="4"
                 />
                 <circle
@@ -325,7 +327,9 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   strokeLinecap="round"
                   strokeDasharray={RING_CIRCUMFERENCE}
                   strokeDashoffset={ringOffset}
-                  className="transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+                  className={`transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none ${
+                    summary.goalProgressPct > 0 ? 'drop-shadow-[0_0_6px_rgba(37,99,235,0.35)]' : ''
+                  }`}
                 />
               </svg>
               <span
@@ -337,7 +341,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)]/70 pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                   <Target className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>Mục tiêu nói hôm nay</span>
@@ -410,15 +414,15 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 className="flex flex-col items-center gap-0.5"
               >
                 <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold transition-transform duration-200 ${
                     day.qualified
-                      ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                      ? 'scale-105 border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                       : day.freezeUsed
                         ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]'
                         : day.isToday
-                          ? 'border-[var(--accent-text)]/55 bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                          ? 'border-[var(--accent-text)]/65 bg-[var(--bg-surface)] text-[var(--text-primary)]'
                           : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                  }`}
+                  } ${day.isToday ? 'ring-2 ring-[var(--accent-text)]/25' : ''}`}
                 >
                   {day.qualified ? (
                     <Check className="h-3 w-3" aria-hidden="true" />
@@ -434,33 +438,21 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-medium text-[var(--text-secondary)]">Mục tiêu:</span>
-            <div
-              role="group"
-              aria-label="Chọn mục tiêu phút mỗi ngày"
-              className="inline-flex items-center rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
-            >
-              {GOAL_MINUTES_OPTIONS.map((minutes) => {
-                const active = goalMinutes === minutes;
-                return (
-                  <button
-                    key={minutes}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={`Mục tiêu ${minutes} phút mỗi ngày`}
-                    onClick={() => {
-                      void setDailySpeakingGoal(minutes);
-                    }}
-                    className={`min-h-10 sm:min-h-9 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
-                      active
-                        ? 'bg-[var(--accent-solid-bg)] text-white'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {minutes}p
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              ariaLabel="Chọn mục tiêu phút mỗi ngày"
+              variant="accent"
+              size="sm"
+              className="tabular-nums"
+              value={goalMinutes}
+              onChange={(minutes) => {
+                void setDailySpeakingGoal(minutes);
+              }}
+              options={GOAL_MINUTES_OPTIONS.map((minutes) => ({
+                value: minutes,
+                label: `${minutes}p`,
+                ariaLabel: `Mục tiêu ${minutes} phút mỗi ngày`,
+              }))}
+            />
           </div>
         </div>
 
@@ -477,7 +469,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 type="button"
                 data-testid="home-srs-due-summary"
                 onClick={() => openLibraryTab('mistakes')}
-                className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--state-waiting)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--state-waiting)] hover:opacity-90"
               >
                 <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>
@@ -490,7 +482,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 type="button"
                 data-testid="home-weakest-axis-pill"
                 onClick={() => openLibraryTab('progress')}
-                className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
               >
                 <span>
                   Trọng tâm: {WEAKEST_AXIS_LABELS_VI[dailyPlan.weakestAxis]} ·{' '}
@@ -507,7 +499,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleLaunchPlanItem(drill);
                 }}
-                className="min-h-9 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
               >
                 <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{drill.titleVi}</span>
@@ -519,17 +511,30 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
 
       <div
         data-testid="continue-study-path-card"
-        className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--accent-text)]/35 bg-[var(--tint-brand-bg)]/45 p-3.5 sm:p-4 lg:col-span-5"
+        className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--accent-text)]/35 bg-gradient-to-br from-[var(--tint-brand-bg)]/55 via-[var(--bg-elevated)] to-[var(--bg-surface)] p-3.5 sm:p-4 lg:col-span-5"
       >
-        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
-          <span className="inline-flex items-center gap-1.5">
-            <Compass className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>Bài lộ trình tiếp theo</span>
-          </span>
-          {totalLessons > 0 && (
-            <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-primary)]">
-              {completedCount}/{totalLessons}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <Compass className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>Bài lộ trình tiếp theo</span>
             </span>
+            {totalLessons > 0 && (
+              <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-primary)]">
+                {completedCount}/{totalLessons}
+              </span>
+            )}
+          </div>
+          {totalLessons > 0 && (
+            <div
+              aria-hidden="true"
+              className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+            >
+              <div
+                className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-[width] duration-300 ease-out"
+                style={{ width: `${Math.round((completedCount / totalLessons) * 100)}%` }}
+              />
+            </div>
           )}
         </div>
 
@@ -561,7 +566,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleLaunchPlanItem(dailyPlan.primary!);
                 }}
-                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)]/45 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--tint-brand-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
@@ -574,7 +579,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleContinueLesson(nextLesson);
                 }}
-                className="min-h-9 py-1.5 text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                className="lingo-focusable min-h-9 rounded-lg py-1.5 text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline disabled:opacity-50"
               >
                 Hoặc bắt đầu từ Bài #{nextLesson.order}: {nextLesson.titleVi} →
               </button>
@@ -604,7 +609,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleContinueLesson(nextLesson);
                 }}
-                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)]/45 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--tint-brand-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{launchingLesson ? 'Đang mở bài...' : 'Luyện bài tiếp theo'}</span>
@@ -620,7 +625,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                     onClick={() => {
                       void handleLaunchPlanItem(dailyPlan.primary!);
                     }}
-                    className="min-h-9 py-1.5 text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                    className="lingo-focusable min-h-9 rounded-lg py-1.5 text-start text-[11px] font-medium text-[var(--accent-text)] underline-offset-2 hover:underline disabled:opacity-50"
                   >
                     Đúng trình độ {settings.preferredBand}: {dailyPlan.primary.titleVi} →
                   </button>
@@ -644,7 +649,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               onClick={() => {
                 void handleLaunchPlanItem(dailyPlan.primary!);
               }}
-              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)]/45 bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--tint-brand-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Luyện gợi ý hôm nay</span>

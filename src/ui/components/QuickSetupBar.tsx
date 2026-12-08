@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   ChevronDown,
-  ChevronUp,
   Compass,
   FilePlus2,
   Headphones,
@@ -42,6 +41,7 @@ import { formatUiError } from '../utils/formatUiError';
 import { formatTrainingModeLabel, isRubyAstLanguage } from '../utils/languageHelpers';
 import { formatCatalogLevelBadge } from './m4/catalogDisplay';
 import { RubyText } from './RubyText';
+import { SelectField } from './ui/SelectField';
 
 const ByoContentModal = lazy(() => import('./ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
@@ -414,7 +414,7 @@ export function QuickSetupBar({
             type="button"
             data-testid="empty-key-vault-cta"
             onClick={onOpenKeyVault}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
           >
             {t('components.quickSetupBar.openKeyVault')}
           </button>
@@ -458,7 +458,7 @@ export function QuickSetupBar({
             data-testid="quicksetup-byo-empty-cta"
             disabled={isSessionLocked}
             onClick={openByoDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-elevated)] disabled:opacity-50"
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.quickSetupBar.byoEmptyCta')}</span>
@@ -482,35 +482,33 @@ export function QuickSetupBar({
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.languageLabel')}
           </span>
-          <select
+          <SelectField
             aria-label={t('components.quickSetupBar.languageLabel')}
             value={settings.preferredLanguage}
             disabled={isSessionLocked}
             onChange={(e) => {
               void selectSetupAxis({ language: e.target.value as LanguageCode });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {profiles.map((profile) => (
               <option key={profile.code} value={profile.code}>
                 {profile.code.toUpperCase()} — {profile.nameVi}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
 
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.trackLabel')}
           </span>
-          <select
+          <SelectField
             aria-label={t('components.quickSetupBar.trackLabel')}
             value={settings.preferredTrack}
             disabled={isSessionLocked}
             onChange={(e) => {
               void selectSetupAxis({ track: e.target.value as TrackId });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {availableTracks.map((tr) => {
               const isDisabledTrack = tr === 'exam' && examsForLanguage.length === 0;
@@ -520,42 +518,40 @@ export function QuickSetupBar({
                 </option>
               );
             })}
-          </select>
+          </SelectField>
         </label>
 
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.bandLabel')}
           </span>
-          <select
+          <SelectField
             aria-label={t('components.quickSetupBar.bandLabel')}
             value={settings.preferredBand}
             disabled={isSessionLocked}
             onChange={(e) => {
               void selectSetupAxis({ band: e.target.value });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {bandOptionsToRender.map((band) => (
               <option key={band} value={band} disabled={!allowedBands.includes(band)}>
                 {band}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
 
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {t('components.quickSetupBar.modeLabel')}
           </span>
-          <select
+          <SelectField
             aria-label={t('components.quickSetupBar.modeLabel')}
             value={isExamTrack ? 'exam_sim' : selectedMode}
             disabled={isSessionLocked || isExamTrack}
             onChange={(e) => {
               void selectSetupAxis({ mode: e.target.value as M1PracticeMode });
             }}
-            className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {isExamTrack ? (
               <option value="exam_sim">{t('components.quickSetupBar.modes.exam_sim')}</option>
@@ -581,14 +577,16 @@ export function QuickSetupBar({
                 ))}
               </>
             )}
-          </select>
+          </SelectField>
         </label>
       </div>
 
       {!isExamTrack && selectedMode === 'debate' && (
-        <Suspense fallback={null}>
-          <DebateSetupBar disabled={isSessionLocked} />
-        </Suspense>
+        <div className="lingo-panel-in">
+          <Suspense fallback={null}>
+            <DebateSetupBar disabled={isSessionLocked} />
+          </Suspense>
+        </div>
       )}
 
       <div className="grid grid-cols-1 items-end gap-3 lg:grid-cols-[1fr_auto]">
@@ -601,21 +599,20 @@ export function QuickSetupBar({
                     <span className="text-xs font-medium text-[var(--text-secondary)]">
                       {t('components.quickSetupBar.examVariantLabel')}
                     </span>
-                    <select
+                    <SelectField
                       aria-label={t('components.quickSetupBar.examVariantLabel')}
                       value={selectedExam?.id ?? selectedExamId}
                       disabled={isSessionLocked}
                       onChange={(e) => {
                         void selectSetupAxis({ examId: e.target.value });
                       }}
-                      className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                     >
                       {examsForLanguage.map((exam) => (
                         <option key={exam.id} value={exam.id}>
                           {exam.titleVi}
                         </option>
                       ))}
-                    </select>
+                    </SelectField>
                   </label>
 
                   {examPartSelector && (
@@ -623,7 +620,7 @@ export function QuickSetupBar({
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {examPartSelector.label}
                       </span>
-                      <select
+                      <SelectField
                         aria-label={examPartSelector.label}
                         value={
                           examPartSelector.options.some((opt) => opt.value === examPartFilter)
@@ -634,14 +631,13 @@ export function QuickSetupBar({
                         onChange={(e) => {
                           void selectSetupAxis({ examPartFilter: e.target.value });
                         }}
-                        className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
                       >
                         {examPartSelector.options.map((part) => (
                           <option key={part.value} value={part.value}>
                             {part.label}
                           </option>
                         ))}
-                      </select>
+                      </SelectField>
                     </label>
                   )}
                 </div>
@@ -653,7 +649,7 @@ export function QuickSetupBar({
                   data-testid="open-ai-exam-btn"
                   disabled={isSessionLocked}
                   onClick={openAiExamDialog}
-                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--tint-ai-bg)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] transition-colors hover:bg-[var(--tint-ai-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--tint-ai-bg)]/60 px-3.5 py-2 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--tint-ai-bg)] disabled:opacity-50"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>AI Sinh Đề Mới</span>
@@ -683,14 +679,14 @@ export function QuickSetupBar({
                         block: 'start',
                       });
                     }}
-                    className="rounded px-1 py-0.5 text-xs font-medium text-[var(--accent-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="lingo-focusable rounded px-1 py-0.5 text-xs font-medium text-[var(--accent-text)] underline-offset-2 hover:underline"
                   >
                     Kho {allLangCatalogSituations.length} tình huống ({firstLevelLabel}–
                     {lastLevelLabel}) ↓
                   </button>
                 )}
               </div>
-              <select
+              <SelectField
                 id="quicksetup-scenario-select"
                 aria-label={t('components.quickSetupBar.scenarioLabel')}
                 value={activeCatalogSituation?.id ?? activeScenario?.id ?? ''}
@@ -708,7 +704,6 @@ export function QuickSetupBar({
                   }
                   void selectSetupAxis({ scenarioId: nextId || null });
                 }}
-                className="h-11 w-full truncate rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] py-2 pl-3 pr-8 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
               >
                 {scenarioList.length === 0 &&
                 !activeCatalogSituation &&
@@ -760,7 +755,7 @@ export function QuickSetupBar({
                     )}
                   </>
                 )}
-              </select>
+              </SelectField>
             </div>
           )}
         </div>
@@ -774,7 +769,7 @@ export function QuickSetupBar({
                 type="button"
                 disabled={isSessionLocked || !hasActiveKey}
                 onClick={handleWarmup}
-                className="min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{t('components.quickSetupBar.warmupCta')}</span>
@@ -786,7 +781,7 @@ export function QuickSetupBar({
             data-testid="start-session-btn"
             disabled={!canStart}
             onClick={handleStartNow}
-            className="min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
+            className="lingo-press lingo-focusable min-h-11 flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.quickSetupBar.startSession')}</span>
@@ -809,7 +804,7 @@ export function QuickSetupBar({
             {activeCatalogSituation && selectedSituationTwistIndex !== null && (
               <span
                 data-testid="quicksetup-twist-badge"
-                className="inline-flex w-fit items-center gap-1 rounded-lg border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)]"
+                className="lingo-twist-enter inline-flex w-fit items-center gap-1 rounded-lg border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)]"
               >
                 Twist: {activeCatalogSituation.twists[selectedSituationTwistIndex]}
               </span>
@@ -817,14 +812,14 @@ export function QuickSetupBar({
           </div>
         )}
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col">
         <button
           type="button"
           data-testid="toggle-speaking-partner-btn"
           aria-expanded={isPartnerOpen}
           disabled={isSessionLocked}
           onClick={() => setIsPartnerOpen((prev) => !prev)}
-          className="min-h-11 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3.5 py-2 text-left text-xs transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+          className="lingo-press lingo-focusable min-h-11 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3.5 py-2 text-left text-xs hover:bg-[var(--bg-elevated)] disabled:opacity-60"
         >
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--state-ai-speaking)]">
@@ -840,30 +835,36 @@ export function QuickSetupBar({
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent-text)]">
             <span>{isPartnerOpen ? 'Thu gọn' : 'Tùy chỉnh'}</span>
-            {isPartnerOpen ? (
-              <ChevronUp className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            )}
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-200 ${isPartnerOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
           </span>
         </button>
 
-        {isPartnerOpen && (
-          <Suspense
-            fallback={
-              <div
-                aria-hidden="true"
-                className="min-h-[76px] rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)]"
-              />
-            }
-          >
-            <SpeakingPartnerBar
-              activeLanguage={activeProfile.code}
-              defaultVoiceName={activeProfile.defaultVoiceName}
-              disabled={isSessionLocked}
-            />
-          </Suspense>
-        )}
+        <div
+          className={`lingo-collapse ${isPartnerOpen ? 'mt-2.5' : ''}`}
+          data-open={isPartnerOpen ? 'true' : 'false'}
+        >
+          <div className="lingo-collapse-inner">
+            {isPartnerOpen && (
+              <Suspense
+                fallback={
+                  <div
+                    aria-hidden="true"
+                    className="lingo-shimmer min-h-[76px] rounded-xl border border-[var(--border-chip)]"
+                  />
+                }
+              >
+                <SpeakingPartnerBar
+                  activeLanguage={activeProfile.code}
+                  defaultVoiceName={activeProfile.defaultVoiceName}
+                  disabled={isSessionLocked}
+                />
+              </Suspense>
+            )}
+          </div>
+        </div>
       </div>
 
       {topMistakes.length > 0 && (
@@ -925,7 +926,7 @@ export function QuickSetupBar({
             type="button"
             disabled={isSessionLocked}
             onClick={openPlacementDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50"
           >
             <Compass className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.placementCta')}</span>
@@ -935,7 +936,7 @@ export function QuickSetupBar({
             type="button"
             disabled={isSessionLocked}
             onClick={openByoDialog}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50"
           >
             <FilePlus2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.byoCta')}</span>

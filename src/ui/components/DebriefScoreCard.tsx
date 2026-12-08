@@ -49,7 +49,7 @@ export function DebriefScoreCard() {
         role="status"
         aria-live="polite"
         data-testid="debrief-evaluating-checklist"
-        className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 [box-shadow:var(--shadow-card)]"
+        className="lingo-panel-in flex flex-col items-center justify-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 [box-shadow:var(--shadow-card)]"
       >
         <div className="flex items-center gap-2.5">
           <Loader2
@@ -91,7 +91,7 @@ export function DebriefScoreCard() {
     return (
       <section
         aria-label={t('components.debriefScoreCard.emptySessionTitle')}
-        className="flex flex-col items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center [box-shadow:var(--shadow-card)]"
+        className="lingo-panel-in flex flex-col items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center [box-shadow:var(--shadow-card)]"
       >
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
           <MessageSquare className="h-6 w-6" aria-hidden="true" />
@@ -108,7 +108,7 @@ export function DebriefScoreCard() {
 
   if (!activeSessionRecord) {
     return (
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--text-secondary)] [box-shadow:var(--shadow-card)]">
+      <section className="lingo-panel-in rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--text-secondary)] [box-shadow:var(--shadow-card)]">
         {t('components.debriefScoreCard.empty')}
       </section>
     );
@@ -210,7 +210,7 @@ export function DebriefScoreCard() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="lingo-panel-in flex flex-col gap-5">
       {showTextFallbackBanner && (
         <aside
           role="status"
@@ -240,7 +240,7 @@ export function DebriefScoreCard() {
             onClick={() => {
               void handleRetryAudio();
             }}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin motion-reduce:animate-none' : ''}`}

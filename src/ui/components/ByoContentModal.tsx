@@ -5,6 +5,7 @@ import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
 import { ModalShell } from './ModalShell';
+import { SegmentedControl } from './ui/SegmentedControl';
 
 export interface ByoContentModalProps {
   isOpen: boolean;
@@ -109,7 +110,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
           <button
             type="button"
             onClick={handleCloseAfterFallback}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
           >
             Hủy
           </button>
@@ -120,7 +121,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
             onClick={() => {
               void submitByo();
             }}
-            className={`min-h-11 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
               isBlank
                 ? 'border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                 : 'bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
@@ -156,7 +157,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
               <button
                 type="button"
                 onClick={handleCloseAfterFallback}
-                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('components.byoModal.closeAndOpenLessonBtn')}</span>
@@ -181,7 +182,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
               }
             }}
             placeholder={t('components.byoModal.topicPlaceholder')}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-field min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
           />
         </label>
 
@@ -214,27 +215,28 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
               }
             }}
             placeholder={t('components.byoModal.contentPlaceholder')}
-            className={`w-full rounded-xl border bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            className={`lingo-field w-full rounded-xl border bg-[var(--surface-control)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] ${
               isOverLimit ? 'border-[var(--state-recording)]' : 'border-[var(--border-control)]'
             }`}
           />
         </div>
 
-        <label className="flex flex-col gap-1.5 text-sm">
+        <div className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--text-secondary)]">
             {t('components.byoModal.attitudeLabel')}
           </span>
-          <select
-            aria-label={t('components.byoModal.attitudeLabel')}
+          <SegmentedControl
+            fullWidth
+            ariaLabel={t('components.byoModal.attitudeLabel')}
             value={attitude}
-            onChange={(e) => setAttitude(e.target.value as ByoAiAttitude)}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-          >
-            <option value="friendly">{t('components.byoModal.attitudeFriendly')}</option>
-            <option value="neutral">{t('components.byoModal.attitudeNeutral')}</option>
-            <option value="strict">{t('components.byoModal.attitudeStrict')}</option>
-          </select>
-        </label>
+            onChange={setAttitude}
+            options={[
+              { value: 'friendly', label: t('components.byoModal.attitudeFriendly') },
+              { value: 'neutral', label: t('components.byoModal.attitudeNeutral') },
+              { value: 'strict', label: t('components.byoModal.attitudeStrict') },
+            ]}
+          />
+        </div>
 
         {(isOverLimit || localError) && (
           <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">

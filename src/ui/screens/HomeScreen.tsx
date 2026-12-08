@@ -75,9 +75,9 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={() => openLibraryTab('history')}
-            className="group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
+            className="lingo-press lingo-focusable group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center hover:bg-[var(--bg-elevated)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] sm:h-8 sm:w-8">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] ring-1 ring-inset ring-white/10 transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8">
               <MessageSquare
                 className="h-4 w-4 text-[var(--state-ai-speaking)]"
                 aria-hidden="true"
@@ -86,7 +86,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             <div className="flex min-w-0 flex-1 flex-col">
               <span
                 data-testid="home-stat-sessions"
-                className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
+                className="tabular-nums text-base font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-lg"
               >
                 {totalSessions}
               </span>
@@ -103,15 +103,15 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={() => openLibraryTab('mistakes')}
-            className="group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
+            className="lingo-press lingo-focusable group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center hover:bg-[var(--bg-elevated)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] sm:h-8 sm:w-8">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] ring-1 ring-inset ring-white/10 transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8">
               <Flame className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
               <span
                 data-testid="home-stat-mistakes"
-                className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
+                className="tabular-nums text-base font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-lg"
               >
                 {openMistakes}
               </span>
@@ -128,15 +128,15 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <button
             type="button"
             onClick={() => openLibraryTab('phrasebook')}
-            className="group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-focus)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
+            className="lingo-press lingo-focusable group flex min-w-0 flex-col items-center gap-1 px-2.5 py-2.5 text-center hover:bg-[var(--bg-elevated)] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 sm:text-left"
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] sm:h-8 sm:w-8">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] ring-1 ring-inset ring-white/10 transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8">
               <Bookmark className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
               <span
                 data-testid="home-stat-phrases"
-                className="tabular-nums text-base font-bold leading-tight text-[var(--text-primary)] sm:text-lg"
+                className="tabular-nums text-base font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-lg"
               >
                 {pinnedPhrases}
               </span>
@@ -155,8 +155,11 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           fallback={
             <div
               aria-hidden="true"
-              className="min-h-[300px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-card)] lg:min-h-[224px]"
-            />
+              className="grid min-h-[300px] grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)] lg:min-h-[224px] lg:grid-cols-12"
+            >
+              <div className="lingo-shimmer min-h-[156px] rounded-xl lg:col-span-7" />
+              <div className="lingo-shimmer min-h-[120px] rounded-xl lg:col-span-5" />
+            </div>
           }
         >
           <HomeSpeakingHub onOpenKeyVault={handleOpenKeyVault} />
@@ -175,11 +178,11 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
               aria-hidden="true"
               className="flex min-h-[420px] flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5 [box-shadow:var(--shadow-card)]"
             >
-              <div className="h-6 w-56 rounded-lg bg-[var(--bg-elevated)]" />
-              <div className="h-11 w-full rounded-xl bg-[var(--bg-elevated)]" />
+              <div className="lingo-shimmer h-6 w-56 rounded-lg" />
+              <div className="lingo-shimmer h-11 w-full rounded-xl" />
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="h-36 rounded-xl bg-[var(--bg-elevated)]" />
-                <div className="h-36 rounded-xl bg-[var(--bg-elevated)]" />
+                <div className="lingo-shimmer h-36 rounded-xl" />
+                <div className="lingo-shimmer h-36 rounded-xl" />
               </div>
             </div>
           }

@@ -9,7 +9,7 @@ import {
   Shuffle,
   TrendingUp,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { compileCatalogSituationToScenario } from '../../../core/packs/CatalogCompiler';
 import {
   computeSpeakingDailySummary,
@@ -118,6 +118,26 @@ export function DebriefHeroCard({
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - ringPct / 100);
+  const [ringAnimated, setRingAnimated] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
+  useEffect(() => {
+    if (ringAnimated) {
+      return;
+    }
+    if (typeof requestAnimationFrame !== 'function') {
+      setRingAnimated(true);
+      return;
+    }
+    const rafId = requestAnimationFrame(() => {
+      setRingAnimated(true);
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [ringAnimated]);
   const paceBenchmark = getCefrPaceBenchmark(session.language, session.targetBand);
   const paceClass = classifyPaceAgainstBenchmark(session.speedMetric, paceBenchmark);
   const isTextFallback = session.evaluationMode === 'text_fallback';
@@ -278,7 +298,7 @@ export function DebriefHeroCard({
   };
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+    <section className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[linear-gradient(145deg,var(--tint-brand-bg)_0%,var(--bg-surface)_42%,var(--bg-surface)_100%)] p-5 [box-shadow:var(--shadow-card)]">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -301,7 +321,7 @@ export function DebriefHeroCard({
               <button
                 type="button"
                 onClick={onBatchRetry}
-                className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Luyện nói lại tất cả câu cần sửa</span>
@@ -314,7 +334,7 @@ export function DebriefHeroCard({
                 data-testid="debrief-replay-new-twist-btn"
                 disabled={!canReplayNow}
                 onClick={handleReplayWithNewTwist}
-                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-recessed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
                 <span>Nói lại ngay (+ Biến cố mới)</span>
@@ -343,7 +363,8 @@ export function DebriefHeroCard({
                 strokeWidth="7"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
+                strokeDashoffset={ringAnimated ? strokeDashoffset : circumference}
+                className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
               />
             </svg>
 
@@ -431,7 +452,7 @@ export function DebriefHeroCard({
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+        <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] text-[var(--state-success)]">
             <Clock className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -448,7 +469,7 @@ export function DebriefHeroCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+        <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]">
             <Gauge className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -485,7 +506,7 @@ export function DebriefHeroCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+        <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]">
             <Flame className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -558,7 +579,7 @@ export function DebriefHeroCard({
             type="button"
             data-testid="debrief-open-phrasebook-pill"
             onClick={() => handleOpenLibrary('phrasebook')}
-            className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-elevated)]"
           >
             <Bookmark className="h-3 w-3" aria-hidden="true" />
             <span>Sổ cụm từ →</span>
@@ -567,7 +588,7 @@ export function DebriefHeroCard({
             type="button"
             data-testid="debrief-open-progress-pill"
             onClick={() => handleOpenLibrary('progress')}
-            className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-elevated)]"
           >
             <TrendingUp className="h-3 w-3" aria-hidden="true" />
             <span>Tiến độ &amp; Radar →</span>

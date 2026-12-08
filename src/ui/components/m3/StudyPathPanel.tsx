@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, Compass, Play } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Circle, Compass, Loader2, Play } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -6,6 +6,7 @@ import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 export interface StudyPathPanelProps {
   language?: string;
@@ -44,6 +45,12 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
+  const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
+
+  const langOptions = useMemo(
+    () => BUILTIN_PATH_LANGS.map((code) => ({ value: code, label: code.toUpperCase() })),
+    [],
+  );
 
   useEffect(() => {
     if (
@@ -107,7 +114,14 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
   );
 
   const milestoneGroups = useMemo(() => {
-    const groups: Array<{ title: string; startOrder: number; lessons: StudyPathLesson[] }> = [];
+    const groups: Array<{
+      stageIndex: number;
+      title: string;
+      startOrder: number;
+      lessons: StudyPathLesson[];
+      doneCount: number;
+      containsNext: boolean;
+    }> = [];
     for (let i = 0; i < sortedLessons.length; i += 5) {
       const slice = sortedLessons.slice(i, i + 5);
       if (slice.length === 0) {
@@ -116,14 +130,19 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       const firstOrder = slice[0]!.order;
       const lastOrder = slice[slice.length - 1]!.order;
       const stageIndex = Math.floor(i / 5) + 1;
+      const doneCount = slice.filter((lesson) => completedSet.has(lesson.id)).length;
+      const containsNext = slice.some((lesson) => lesson.id === nextLessonId);
       groups.push({
+        stageIndex,
         title: `Chặng ${stageIndex} · Bài ${firstOrder}–${lastOrder}`,
         startOrder: firstOrder,
         lessons: slice,
+        doneCount,
+        containsNext,
       });
     }
     return groups;
-  }, [sortedLessons]);
+  }, [completedSet, nextLessonId, sortedLessons]);
 
   const completedCount = useMemo(() => {
     if (!pack) {
@@ -249,21 +268,14 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
           </h2>
         </div>
 
-        <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-          <span>{t('components.studyPath.languageLabel')}</span>
-          <select
-            aria-label={t('components.studyPath.languageLabel')}
-            value={selectedLang}
-            onChange={(e) => setSelectedLang(e.target.value)}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-          >
-            {BUILTIN_PATH_LANGS.map((code) => (
-              <option key={code} value={code}>
-                {code.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SegmentedControl
+          ariaLabel={t('components.studyPath.languageLabel')}
+          scrollable
+          size="sm"
+          value={selectedLang}
+          onChange={setSelectedLang}
+          options={langOptions}
+        />
       </div>
 
       {pack?.descriptionVi && (
@@ -303,102 +315,168 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       )}
 
       {isLoading ? (
-        <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-xs text-[var(--text-secondary)]">
-          {t('components.studyPath.loading')}
-        </p>
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">{t('components.studyPath.loading')}</span>
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              aria-hidden="true"
+              className="h-24 rounded-xl border border-[var(--border-subtle)] lingo-shimmer"
+            />
+          ))}
+        </div>
       ) : !pack ? (
         <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-xs text-[var(--text-secondary)]">
           {t('components.studyPath.unavailable')}
         </p>
       ) : (
-        <div className="flex flex-col gap-5">
-          {milestoneGroups.map((group) => (
-            <div key={group.title} className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-1.5">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
-                  {group.title}
-                </h3>
-              </div>
+        <div className="flex flex-col gap-4">
+          {milestoneGroups.map((group) => {
+            const overrideKey = `${selectedLang}-${group.stageIndex}`;
+            const defaultExpanded = group.containsNext || group.doneCount < group.lessons.length;
+            const isExpanded = expandedOverrides[overrideKey] ?? defaultExpanded;
+            const isStageComplete = group.doneCount === group.lessons.length;
+            const stagePanelId = `study-stage-${selectedLang}-${group.stageIndex}`;
 
-              <ol start={group.startOrder} className="flex flex-col gap-2.5">
-                {group.lessons.map((lesson) => {
-                  const isDone = completedSet.has(lesson.id);
-                  const isNext = lesson.id === nextLessonId;
-                  return (
-                    <li
-                      key={lesson.id}
-                      data-testid={`study-lesson-${lesson.id}`}
-                      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
-                        isNext
-                          ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+            return (
+              <div
+                key={group.title}
+                className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/35 p-3"
+              >
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={stagePanelId}
+                  onClick={() =>
+                    setExpandedOverrides((prev) => ({
+                      ...prev,
+                      [overrideKey]: !isExpanded,
+                    }))
+                  }
+                  className="lingo-press lingo-focusable flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-elevated)]/70"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
+                      {group.title}
+                    </h3>
+                    <span
+                      className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isStageComplete
+                          ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                       }`}
                     >
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">
-                            {t('components.studyPath.lessonOrder', { order: lesson.order })}
-                          </span>
-                          {isNext && (
-                            <span className="rounded bg-[var(--accent-solid-bg)] px-2 py-0.5 font-semibold text-white">
-                              Tiếp theo
-                            </span>
-                          )}
-                          <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
-                            {formatTrainingModeLabel(lesson.mode)}
-                          </span>
-                          <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
-                            {lesson.targetBand}
-                          </span>
-                          <span className="tabular-nums text-[var(--text-secondary)]">
-                            {t('components.studyPath.minutes', { min: lesson.estimatedMinutes })}
-                          </span>
-                        </div>
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">
-                          {lesson.titleVi}
-                        </p>
-                        <p className="text-xs text-[var(--text-secondary)]">{lesson.goalVi}</p>
-                      </div>
+                      {group.doneCount}/{group.lessons.length}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform duration-200 ${
+                      isExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          aria-pressed={isDone}
-                          onClick={() => void handleToggleCompleted(lesson.id)}
-                          className={`min-h-11 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
-                            isDone
-                              ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                              : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {isDone ? (
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          <span>
-                            {isDone
-                              ? t('components.studyPath.markUndone')
-                              : t('components.studyPath.markDone')}
-                          </span>
-                        </button>
+                <div className="lingo-collapse" data-open={isExpanded ? 'true' : 'false'}>
+                  <div
+                    id={stagePanelId}
+                    inert={isExpanded ? undefined : true}
+                    className="lingo-collapse-inner"
+                  >
+                    <ol start={group.startOrder} className="flex flex-col gap-2.5 pt-1">
+                      {group.lessons.map((lesson) => {
+                        const isDone = completedSet.has(lesson.id);
+                        const isNext = lesson.id === nextLessonId;
+                        const isLaunching = launchingId === lesson.id;
+                        return (
+                          <li
+                            key={lesson.id}
+                            data-testid={`study-lesson-${lesson.id}`}
+                            className={`lingo-card-hover flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                              isNext
+                                ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                            }`}
+                          >
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">
+                                  {t('components.studyPath.lessonOrder', { order: lesson.order })}
+                                </span>
+                                {isNext && (
+                                  <span className="rounded bg-[var(--accent-solid-bg)] px-2 py-0.5 font-semibold text-white">
+                                    Tiếp theo
+                                  </span>
+                                )}
+                                <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
+                                  {formatTrainingModeLabel(lesson.mode)}
+                                </span>
+                                <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
+                                  {lesson.targetBand}
+                                </span>
+                                <span className="tabular-nums text-[var(--text-secondary)]">
+                                  {t('components.studyPath.minutes', {
+                                    min: lesson.estimatedMinutes,
+                                  })}
+                                </span>
+                              </div>
+                              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                                {lesson.titleVi}
+                              </p>
+                              <p className="text-xs text-[var(--text-secondary)]">
+                                {lesson.goalVi}
+                              </p>
+                            </div>
 
-                        <button
-                          type="button"
-                          disabled={launchingId !== null}
-                          onClick={() => void handleStartLesson(lesson)}
-                          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                        >
-                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t('components.studyPath.startLesson')}</span>
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          ))}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-pressed={isDone}
+                                onClick={() => void handleToggleCompleted(lesson.id)}
+                                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium ${
+                                  isDone
+                                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {isDone ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <Circle className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span>
+                                  {isDone
+                                    ? t('components.studyPath.markUndone')
+                                    : t('components.studyPath.markDone')}
+                                </span>
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={launchingId !== null}
+                                onClick={() => void handleStartLesson(lesson)}
+                                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50"
+                              >
+                                {isLaunching ? (
+                                  <Loader2
+                                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span>{t('components.studyPath.startLesson')}</span>
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </section>

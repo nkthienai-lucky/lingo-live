@@ -1,4 +1,4 @@
-import { KeyRound } from 'lucide-react';
+import { Gauge, KeyRound, Mic, SlidersHorizontal, Subtitles, SunMoon } from 'lucide-react';
 import { useState } from 'react';
 import type { AppSettings } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -6,6 +6,7 @@ import { useAppStore, type AppTheme } from '../../../state/appStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { CloudSyncSettingsPanel } from '../CloudSyncSettingsPanel';
 import { GeminiApiKeyPanel } from '../GeminiApiKeyPanel';
+import { SelectField } from '../ui/SelectField';
 
 /**
  * Clean 3-card Settings panel:
@@ -60,9 +61,14 @@ export function LibrarySettingsPanel() {
         aria-label={t('screens.library.settingsPanel.preferencesTitle')}
         className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
       >
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">
-          {t('screens.library.settingsPanel.preferencesTitle')}
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            {t('screens.library.settingsPanel.preferencesTitle')}
+          </h2>
+        </div>
 
         {preferenceError && (
           <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
@@ -72,10 +78,11 @@ export function LibrarySettingsPanel() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">
-              {t('screens.library.settingsPanel.micModeLabel')}
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+              <Mic className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>{t('screens.library.settingsPanel.micModeLabel')}</span>
             </span>
-            <select
+            <SelectField
               aria-label={t('screens.library.settingsPanel.micModeLabel')}
               value={settings.micMode}
               onChange={(e) => {
@@ -83,20 +90,20 @@ export function LibrarySettingsPanel() {
                   micMode: e.target.value as 'hands_free' | 'push_to_talk',
                 });
               }}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="hands_free">{t('screens.library.settingsPanel.micHandsFree')}</option>
               <option value="push_to_talk">
                 {t('screens.library.settingsPanel.micPushToTalk')}
               </option>
-            </select>
+            </SelectField>
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">
-              {t('screens.library.settingsPanel.slowModeLabel')}
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+              <Gauge className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>{t('screens.library.settingsPanel.slowModeLabel')}</span>
             </span>
-            <select
+            <SelectField
               aria-label={t('screens.library.settingsPanel.slowModeLabel')}
               value={settings.slowModeRate}
               onChange={(e) => {
@@ -104,18 +111,18 @@ export function LibrarySettingsPanel() {
                   slowModeRate: Number(e.target.value) as 0.85 | 1.0,
                 });
               }}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value={1}>{t('screens.library.settingsPanel.slowNormal')}</option>
               <option value={0.85}>{t('screens.library.settingsPanel.slowSlow')}</option>
-            </select>
+            </SelectField>
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">
-              {t('screens.library.settingsPanel.transcriptLevelLabel')}
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+              <Subtitles className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>{t('screens.library.settingsPanel.transcriptLevelLabel')}</span>
             </span>
-            <select
+            <SelectField
               aria-label={t('screens.library.settingsPanel.transcriptLevelLabel')}
               value={settings.transcriptLevel}
               onChange={(e) => {
@@ -123,29 +130,28 @@ export function LibrarySettingsPanel() {
                   transcriptLevel: Number(e.target.value) as 0 | 1 | 2 | 3,
                 });
               }}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value={0}>{t('components.transcriptPane.levelShort0')}</option>
               <option value={1}>{t('components.transcriptPane.levelShort1')}</option>
               <option value={2}>{t('components.transcriptPane.levelShort2')}</option>
               <option value={3}>{t('components.transcriptPane.levelShort3')}</option>
-            </select>
+            </SelectField>
           </label>
 
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-[var(--text-secondary)]">
-              {t('screens.library.settingsPanel.themeLabel')}
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+              <SunMoon className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>{t('screens.library.settingsPanel.themeLabel')}</span>
             </span>
-            <select
+            <SelectField
               aria-label={t('screens.library.settingsPanel.themeLabel')}
               value={theme}
               onChange={(e) => setTheme(e.target.value as AppTheme)}
-              className="h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <option value="system">{t('screens.library.settingsPanel.themeSystem')}</option>
               <option value="dark">{t('screens.library.settingsPanel.themeDark')}</option>
               <option value="light">{t('screens.library.settingsPanel.themeLight')}</option>
-            </select>
+            </SelectField>
           </label>
         </div>
       </section>

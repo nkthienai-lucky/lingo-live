@@ -6,6 +6,7 @@ import {
   DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
 } from '../../../core/scoring/SpeakingStreakCalculator';
 import { useAppStore } from '../../../state/appStore';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 const DAILY_SVG_W = 420;
 const DAILY_SVG_H = 140;
@@ -42,6 +43,17 @@ export function SpeakingProgressChart() {
     }
     return Array.from(langs);
   }, [languageRegistry, sessions]);
+
+  const languageOptions = useMemo(
+    () => [
+      { value: 'all', label: 'Tất cả' },
+      ...availableLanguages.map((code) => ({
+        value: code,
+        label: code.toUpperCase(),
+      })),
+    ],
+    [availableLanguages],
+  );
 
   const filteredSessions = useMemo(
     () =>
@@ -149,24 +161,16 @@ export function SpeakingProgressChart() {
             Xu hướng Luyện nói (14 ngày &amp; 20 phiên)
           </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-            <span>Ngôn ngữ</span>
-            <select
-              aria-label="Lọc ngôn ngữ biểu đồ tiến độ"
-              data-testid="speaking-progress-lang-filter"
-              value={languageFilter}
-              onChange={(e) => setLanguageFilter(e.target.value)}
-              className="min-h-10 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-            >
-              <option value="all">Tất cả</option>
-              {availableLanguages.map((code) => (
-                <option key={code} value={code}>
-                  {code.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedControl
+            testId="speaking-progress-lang-filter"
+            ariaLabel="Lọc ngôn ngữ biểu đồ tiến độ"
+            scrollable
+            size="sm"
+            value={languageFilter}
+            onChange={setLanguageFilter}
+            options={languageOptions}
+          />
           <span className="rounded-lg bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-waiting)]">
             Mục tiêu: {goalMinutes} phút/ngày
           </span>
@@ -174,7 +178,7 @@ export function SpeakingProgressChart() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+        <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]">
             <Clock className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -186,7 +190,7 @@ export function SpeakingProgressChart() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+        <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-success-bg)] text-[var(--state-success)]">
             <Flame className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -198,7 +202,7 @@ export function SpeakingProgressChart() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+        <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
             <Gauge className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -222,6 +226,22 @@ export function SpeakingProgressChart() {
           viewBox={`0 0 ${DAILY_SVG_W} ${DAILY_SVG_H}`}
           className="h-40 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
         >
+          {[0.25, 0.5, 0.75].map((ratio) => {
+            const gridY = PAD_T + plotH * (1 - ratio);
+            return (
+              <line
+                key={ratio}
+                x1={PAD_L}
+                y1={gridY}
+                x2={DAILY_SVG_W - PAD_R}
+                y2={gridY}
+                stroke="var(--border-subtle)"
+                strokeOpacity={0.55}
+                strokeDasharray="2 3"
+                strokeWidth={1}
+              />
+            );
+          })}
           <line
             x1={PAD_L}
             y1={PAD_T + plotH}
@@ -263,7 +283,11 @@ export function SpeakingProgressChart() {
                   height={clampedBarH}
                   rx={3}
                   fill={metGoal ? 'var(--state-success)' : 'var(--state-ai-speaking)'}
-                  opacity={day.activeMinutes > 0 ? 0.9 : 0.25}
+                  className={`transition-opacity duration-150 ${
+                    day.activeMinutes > 0
+                      ? 'opacity-90 hover:opacity-100'
+                      : 'opacity-25 hover:opacity-55'
+                  }`}
                 />
                 {(idx === 0 || idx === 6 || idx === 13) && (
                   <text
@@ -313,10 +337,25 @@ export function SpeakingProgressChart() {
                   viewBox={`0 0 ${DAILY_SVG_W} 92`}
                   className="h-24 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2"
                 >
+                  {[22, 49, 76].map((gridY) => (
+                    <line
+                      key={gridY}
+                      x1={PAD_L}
+                      y1={gridY}
+                      x2={DAILY_SVG_W - PAD_R}
+                      y2={gridY}
+                      stroke="var(--border-subtle)"
+                      strokeOpacity={0.55}
+                      strokeDasharray={gridY === 76 ? undefined : '2 3'}
+                      strokeWidth={1}
+                    />
+                  ))}
                   <polyline
                     fill="none"
                     stroke="var(--state-ai-speaking)"
                     strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                     points={speedPoints.polyline}
                   />
                   {speedPoints.points.map((pt, idx) => (
@@ -326,6 +365,7 @@ export function SpeakingProgressChart() {
                       cy={pt.y}
                       r={3}
                       fill="var(--state-ai-speaking)"
+                      className="opacity-90 transition-opacity duration-150 hover:opacity-100"
                     />
                   ))}
                   <text x={4} y={22} fontSize="10" fill="var(--text-secondary)">

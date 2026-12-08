@@ -43,7 +43,7 @@ export function ObjectiveChecklistPanel() {
         data-testid="objective-checklist-toggle"
         aria-expanded={mobileExpanded}
         onClick={() => setMobileExpanded((prev) => !prev)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:hidden"
+        className="lingo-focusable flex min-h-11 w-full items-center justify-between gap-2 rounded-xl text-left text-sm font-semibold text-[var(--text-primary)] lg:hidden"
       >
         <span className="inline-flex items-center gap-2">
           <ListChecks className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
@@ -68,7 +68,7 @@ export function ObjectiveChecklistPanel() {
         />
       </div>
 
-      <ul className={`${mobileExpanded ? 'flex' : 'hidden'} flex-col gap-2 lg:flex`}>
+      <ul className={`${mobileExpanded ? 'flex lingo-panel-in' : 'hidden'} flex-col gap-2 lg:flex`}>
         {objectives.map((item, idx) => {
           const checked = Boolean(checkedObjectives[idx]);
           const autoInfo = autoCheckedObjectives[idx];

@@ -147,7 +147,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
               type="button"
               aria-label={t('components.quickSetupBar.dismissBanner')}
               onClick={() => clearByoFallbackNotice()}
-              className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1.5 hover:bg-[var(--bg-surface)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -176,9 +176,9 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                 aria-controls={`library-panel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`min-h-11 inline-flex shrink-0 snap-start items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`lingo-press lingo-focusable min-h-11 inline-flex shrink-0 snap-start items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium ${
                   isSelected
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm ring-1 ring-[var(--border-control)]/40'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/50 hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -202,16 +202,24 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
         </div>
 
         {activeTab === 'mistakes' && (
-          <div role="tabpanel" id="library-panel-mistakes" aria-labelledby="library-tab-mistakes">
+          <div
+            key="mistakes"
+            role="tabpanel"
+            id="library-panel-mistakes"
+            aria-labelledby="library-tab-mistakes"
+            className="lingo-panel-in"
+          >
             <MistakeBankPanel onOpenKeyVault={handleOpenKeyVault} />
           </div>
         )}
 
         {activeTab === 'phrasebook' && (
           <div
+            key="phrasebook"
             role="tabpanel"
             id="library-panel-phrasebook"
             aria-labelledby="library-tab-phrasebook"
+            className="lingo-panel-in"
           >
             <PhrasebookPanel onOpenKeyVault={handleOpenKeyVault} />
           </div>
@@ -219,10 +227,11 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
 
         {activeTab === 'progress' && (
           <div
+            key="progress"
             role="tabpanel"
             id="library-panel-progress"
             aria-labelledby="library-tab-progress"
-            className="flex flex-col gap-5"
+            className="lingo-panel-in flex flex-col gap-5"
           >
             <div
               role="group"
@@ -233,9 +242,9 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                 type="button"
                 aria-pressed={progressSubTab === 'charts'}
                 onClick={() => setProgressSubTab('charts')}
-                className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`lingo-press lingo-focusable min-h-11 sm:min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                   progressSubTab === 'charts'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -245,9 +254,9 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                 type="button"
                 aria-pressed={progressSubTab === 'study_path'}
                 onClick={() => setProgressSubTab('study_path')}
-                className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`lingo-press lingo-focusable min-h-11 sm:min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                   progressSubTab === 'study_path'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] shadow-sm'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -255,20 +264,37 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
               </button>
             </div>
 
-            <Suspense fallback={null}>
+            <Suspense
+              fallback={
+                <div
+                  aria-hidden="true"
+                  className="flex min-h-[380px] flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
+                >
+                  <div className="h-6 w-52 rounded-lg lingo-shimmer" />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="h-16 rounded-xl lingo-shimmer" />
+                    <div className="h-16 rounded-xl lingo-shimmer" />
+                    <div className="h-16 rounded-xl lingo-shimmer" />
+                  </div>
+                  <div className="h-44 rounded-xl lingo-shimmer" />
+                </div>
+              }
+            >
               {progressSubTab === 'charts' ? (
-                <>
+                <div key="charts" className="lingo-panel-in flex flex-col gap-5">
                   <SpeakingProgressChart />
                   <WeaknessRadarSvg
                     language={settings.preferredLanguage}
                     onOpenKeyVault={handleOpenKeyVault}
                   />
-                </>
+                </div>
               ) : (
-                <StudyPathPanel
-                  language={settings.preferredLanguage}
-                  onOpenKeyVault={handleOpenKeyVault}
-                />
+                <div key="study_path" className="lingo-panel-in">
+                  <StudyPathPanel
+                    language={settings.preferredLanguage}
+                    onOpenKeyVault={handleOpenKeyVault}
+                  />
+                </div>
               )}
             </Suspense>
           </div>

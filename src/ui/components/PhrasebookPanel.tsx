@@ -6,8 +6,10 @@ import {
   EyeOff,
   Play,
   RotateCcw,
+  Search,
   Trash2,
   Volume2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
@@ -22,6 +24,7 @@ import {
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
+import { SelectField } from './ui/SelectField';
 
 type LanguageFilter = string;
 
@@ -187,10 +190,10 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                 setIsRecallHidden((prev) => !prev);
                 setRevealedIds({});
               }}
-              className={`min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium ${
                 isRecallHidden
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+                  : 'border-[var(--border-chip)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]'
               }`}
             >
               {isRecallHidden ? (
@@ -206,7 +209,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
               data-testid="export-anki-phrasebook-btn"
               disabled={filteredPhrases.length === 0}
               onClick={() => void handleExportAnkiCsv()}
-              className="min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--surface-control)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.phrasebookPanel.exportAnkiCsv')}</span>
@@ -239,7 +242,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                 });
                 setActiveScreen('stage');
               }}
-              className="col-span-2 sm:col-span-1 min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
+              className="lingo-press lingo-focusable col-span-2 sm:col-span-1 min-h-11 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:opacity-60 disabled:shadow-none"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -252,21 +255,37 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_180px] sm:items-center">
-          <input
-            type="search"
-            aria-label={t('components.phrasebookPanel.searchPlaceholder')}
-            placeholder={t('components.phrasebookPanel.searchPlaceholder')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-          />
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_minmax(184px,auto)] sm:items-center">
+          <div className="relative flex items-center">
+            <Search
+              className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-secondary)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label={t('components.phrasebookPanel.searchPlaceholder')}
+              placeholder={t('components.phrasebookPanel.searchPlaceholder')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-2 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => setSearchQuery('')}
+                className="lingo-press lingo-focusable absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
-          <select
+          <SelectField
             aria-label={t('components.phrasebookPanel.languageFilterLabel')}
+            wrapperClassName="sm:w-auto sm:min-w-[184px]"
             value={languageFilter}
             onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
-            className="h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           >
             <option value="all">{t('components.phrasebookPanel.languageAll')}</option>
             {languageProfiles.map((profile) => (
@@ -274,7 +293,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                 Ngôn ngữ: {profile.code.toUpperCase()}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
       </div>
 
@@ -292,13 +311,16 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
       {activePhrases.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+            <Bookmark className="h-6 w-6" aria-hidden="true" />
+          </div>
           <p className="text-sm text-[var(--text-secondary)]">
             {t('components.phrasebookPanel.empty')}
           </p>
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
           >
             {t('components.phrasebookPanel.emptyCta')}
           </button>
@@ -311,7 +333,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
           <button
             type="button"
             onClick={handleResetFilters}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
             Đặt lại bộ lọc
           </button>
@@ -327,7 +349,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
             return (
               <li
                 key={entry.id}
-                className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+                className="lingo-card-hover flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -360,7 +382,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                     <button
                       type="button"
                       onClick={() => speakSampleWithBrowserTts(spokenText, bcp47)}
-                      className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                      className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.warmupCard.listenSample')}</span>
@@ -374,7 +396,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                           setDeleteError(null);
                           setConfirmDeleteId(entry.id);
                         }}
-                        className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.phrasebookPanel.deleteBtn')}</span>
@@ -387,8 +409,10 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                   <div>
                     <p
                       lang={entry.language}
-                      className={`text-base font-semibold text-[var(--text-primary)] transition ${
-                        isRecallHidden && !revealedIds[entry.id] ? 'blur-sm select-none' : ''
+                      className={`text-base font-semibold text-[var(--text-primary)] transition-[filter,opacity] duration-200 ${
+                        isRecallHidden && !revealedIds[entry.id]
+                          ? 'select-none opacity-75 blur-sm'
+                          : 'opacity-100'
                       }`}
                     >
                       {isRubyAst ? <RubyText text={entry.phrase} /> : entry.phrase}
@@ -397,7 +421,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                       <button
                         type="button"
                         onClick={() => setRevealedIds((prev) => ({ ...prev, [entry.id]: true }))}
-                        className="mt-1 min-h-9 max-sm:min-h-11 inline-flex items-center py-1.5 text-xs font-medium text-[var(--accent-text)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        className="lingo-press lingo-focusable mt-1 min-h-9 max-sm:min-h-11 inline-flex items-center py-1.5 text-xs font-medium text-[var(--accent-text)] underline underline-offset-2"
                       >
                         Chạm để hiện L2
                       </button>
@@ -409,7 +433,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                       type="button"
                       disabled={gradingId !== null}
                       onClick={() => void handleRecallGrade(entry.id, false)}
-                      className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)] hover:bg-[var(--tint-wait-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                      className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)] hover:bg-[var(--tint-wait-bg)] disabled:opacity-50"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       <span>Quên</span>
@@ -418,7 +442,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                       type="button"
                       disabled={gradingId !== null}
                       onClick={() => void handleRecallGrade(entry.id, true)}
-                      className="min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-success)] hover:bg-[var(--tint-success-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                      className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-success)] hover:bg-[var(--tint-success-bg)] disabled:opacity-50"
                     >
                       <Check className="h-3 w-3" aria-hidden="true" />
                       <span>Nhớ</span>
@@ -447,7 +471,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                   <div
                     role="alertdialog"
                     aria-label={t('components.phrasebookPanel.deleteConfirm')}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2.5 text-xs"
+                    className="lingo-panel-in flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2.5 text-xs"
                   >
                     <span className="font-medium text-[var(--state-recording)]">
                       {t('components.phrasebookPanel.deleteConfirm')}
@@ -459,7 +483,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                         onClick={() => {
                           void handleConfirmDelete(entry.id);
                         }}
-                        className="min-h-11 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.phrasebookPanel.confirmDeleteBtn')}
                       </button>
@@ -471,7 +495,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                           setDeleteError(null);
                           setConfirmDeleteId(null);
                         }}
-                        className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('components.phrasebookPanel.cancelDeleteBtn')}
                       </button>

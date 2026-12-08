@@ -11,18 +11,18 @@ export interface WeaknessRadarSvgProps {
   onOpenKeyVault?: () => void;
 }
 
-const CENTER_X = 180;
+const CENTER_X = 210;
 const CENTER_Y = 135;
-const MAX_RADIUS = 66;
+const MAX_RADIUS = 64;
 
 const AXIS_VECTORS: Record<
   WeaknessAxisId,
   { dx: number; dy: number; lx: number; ly: number; anchor: 'middle' | 'start' | 'end' }
 > = {
-  fluency: { dx: 0, dy: -1, lx: 180, ly: 30, anchor: 'middle' },
-  lexical: { dx: 1, dy: 0, lx: 256, ly: 130, anchor: 'start' },
-  grammar: { dx: 0, dy: 1, lx: 180, ly: 224, anchor: 'middle' },
-  pronunciation: { dx: -1, dy: 0, lx: 104, ly: 130, anchor: 'end' },
+  fluency: { dx: 0, dy: -1, lx: 210, ly: 32, anchor: 'middle' },
+  lexical: { dx: 1, dy: 0, lx: 288, ly: 131, anchor: 'start' },
+  grammar: { dx: 0, dy: 1, lx: 210, ly: 222, anchor: 'middle' },
+  pronunciation: { dx: -1, dy: 0, lx: 132, ly: 131, anchor: 'end' },
 };
 
 function getAxisLabel(axis: WeaknessAxisId): string {
@@ -169,7 +169,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
           <button
             type="button"
             onClick={() => useAppStore.getState().setActiveScreen('home')}
-            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
             Về trang chủ để luyện
           </button>
@@ -186,8 +186,8 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 grammar: axisScoreMap.grammar,
                 pronunciation: axisScoreMap.pronunciation,
               })}
-              viewBox="0 0 360 270"
-              className="h-60 w-full max-w-[360px]"
+              viewBox="0 0 420 270"
+              className="h-60 w-full max-w-[420px]"
             >
               {[0.33, 0.66, 1].map((scale) => {
                 const r = MAX_RADIUS * scale;
@@ -196,7 +196,8 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                   <polygon
                     key={scale}
                     points={pts}
-                    fill="none"
+                    fill={scale === 1 ? 'var(--bg-elevated)' : 'none'}
+                    fillOpacity={scale === 1 ? 0.35 : undefined}
                     stroke="var(--border-subtle)"
                     strokeWidth={1}
                   />
@@ -226,6 +227,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 fillOpacity={0.22}
                 stroke="var(--state-ai-speaking)"
                 strokeWidth={2}
+                className="transition-all duration-500 ease-out motion-reduce:transition-none"
               />
 
               {(['fluency', 'lexical', 'grammar', 'pronunciation'] as const).map((axis) => {
@@ -233,7 +235,19 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 const ratio = Math.max(0.08, axisScoreMap[axis] / 100);
                 const cx = CENTER_X + vec.dx * MAX_RADIUS * ratio;
                 const cy = CENTER_Y + vec.dy * MAX_RADIUS * ratio;
-                return <circle key={axis} cx={cx} cy={cy} r={4} fill="var(--state-ai-speaking)" />;
+                const isWeakest = summary.weakestAxis === axis;
+                return (
+                  <circle
+                    key={axis}
+                    cx={cx}
+                    cy={cy}
+                    r={isWeakest ? 5 : 4}
+                    fill={isWeakest ? 'var(--state-waiting)' : 'var(--state-ai-speaking)'}
+                    stroke="var(--bg-surface)"
+                    strokeWidth={1.5}
+                    className="transition-all duration-500 ease-out motion-reduce:transition-none"
+                  />
+                );
               })}
 
               {(['fluency', 'lexical', 'grammar', 'pronunciation'] as const).map((axis) => {
@@ -281,8 +295,25 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                     <td className="py-2.5 font-medium text-[var(--text-primary)]">
                       {getAxisLabel(item.axis)}
                     </td>
-                    <td className="py-2.5 text-right tabular-nums font-semibold text-[var(--accent-text)]">
-                      {item.sampleCount > 0 ? `${item.scorePercent}%` : '—'}
+                    <td className="py-2.5 text-right">
+                      <div className="inline-flex items-center justify-end gap-2.5">
+                        <div
+                          aria-hidden="true"
+                          className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+                        >
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ease-out motion-reduce:transition-none ${
+                              item.axis === summary.weakestAxis
+                                ? 'bg-[var(--state-waiting)]'
+                                : 'bg-[var(--state-ai-speaking)]'
+                            }`}
+                            style={{ width: `${item.sampleCount > 0 ? item.scorePercent : 0}%` }}
+                          />
+                        </div>
+                        <span className="w-9 text-right tabular-nums font-semibold text-[var(--accent-text)]">
+                          {item.sampleCount > 0 ? `${item.scorePercent}%` : '—'}
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -339,7 +370,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                     });
                     setActiveScreen('stage');
                   }}
-                  className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] transition-colors hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Luyện kỹ năng yếu nhất ({getAxisLabel(summary.weakestAxis)})</span>

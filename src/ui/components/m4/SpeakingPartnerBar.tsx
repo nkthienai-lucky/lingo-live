@@ -8,6 +8,8 @@ import type {
 } from '../../../core/storage/types';
 import { useAppStore } from '../../../state/appStore';
 import { formatUiError } from '../../utils/formatUiError';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { SelectField } from '../ui/SelectField';
 
 const LIVE_VOICES = [
   'Aoede',
@@ -90,100 +92,62 @@ export function SpeakingPartnerBar({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Mức sửa lỗi</span>
-          <div
-            role="group"
-            aria-label="Mức sửa lỗi"
-            className="inline-flex w-full rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
-          >
-            {CORRECTION_OPTIONS.map((opt) => {
-              const selected = activeCorrection === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={disabled}
-                  aria-pressed={selected}
-                  data-testid={`partner-correction-${opt.value}`}
-                  onClick={() => applySetting({ correctionIntensity: opt.value })}
-                  className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
-                    selected
-                      ? 'bg-[var(--accent-solid-bg)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Mức sửa lỗi"
+            size="sm"
+            fullWidth
+            value={activeCorrection}
+            onChange={(value) => applySetting({ correctionIntensity: value })}
+            options={CORRECTION_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              testId: `partner-correction-${opt.value}`,
+              disabled,
+            }))}
+          />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Tốc độ AI</span>
-          <div
-            role="group"
-            aria-label="Tốc độ AI"
-            className="inline-flex w-full rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
-          >
-            {PACE_OPTIONS.map((opt) => {
-              const selected = activePace === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={disabled}
-                  aria-pressed={selected}
-                  data-testid={`partner-pace-${opt.value}`}
-                  onClick={() => applySetting({ aiPaceStyle: opt.value })}
-                  className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
-                    selected
-                      ? 'bg-[var(--accent-solid-bg)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Tốc độ AI"
+            size="sm"
+            fullWidth
+            value={activePace}
+            onChange={(value) => applySetting({ aiPaceStyle: value })}
+            options={PACE_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              testId: `partner-pace-${opt.value}`,
+              disabled,
+            }))}
+          />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Tính cách AI</span>
-          <div
-            role="group"
-            aria-label="Tính cách AI"
-            className="inline-flex w-full rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] p-0.5"
-          >
-            {MOOD_OPTIONS.map((opt) => {
-              const selected = activeMood === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={disabled}
-                  aria-pressed={selected}
-                  data-testid={`partner-mood-${opt.value}`}
-                  onClick={() => applySetting({ personaMood: opt.value })}
-                  className={`min-h-10 flex-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
-                    selected
-                      ? 'bg-[var(--accent-solid-bg)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Tính cách AI"
+            size="sm"
+            fullWidth
+            value={activeMood}
+            onChange={(value) => applySetting({ personaMood: value })}
+            options={MOOD_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+              testId: `partner-mood-${opt.value}`,
+              disabled,
+            }))}
+          />
         </div>
 
         <label className="flex min-w-0 flex-col gap-1.5 text-xs">
-          <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
-            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Giọng đọc ({activeLanguage.toUpperCase()})</span>
+          <span className="font-medium text-[var(--text-secondary)]">
+            Giọng đọc ({activeLanguage.toUpperCase()})
           </span>
-          <select
+          <SelectField
+            icon={<Volume2 className="h-3.5 w-3.5" />}
+            selectClassName="h-11 text-xs"
             aria-label={`Giọng đọc (${activeLanguage.toUpperCase()})`}
             data-testid="partner-voice-select"
             value={currentVoice}
@@ -197,14 +161,13 @@ export function SpeakingPartnerBar({
                 },
               });
             }}
-            className="min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
           >
             {voiceOptions.map((voice) => (
               <option key={voice} value={voice}>
                 {voice}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
       </div>
 

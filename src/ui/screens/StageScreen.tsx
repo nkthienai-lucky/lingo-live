@@ -240,6 +240,13 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       ? error
       : null;
 
+  const panelFallback = (
+    <div
+      aria-hidden="true"
+      className="h-24 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lingo-shimmer"
+    />
+  );
+
   return (
     <>
       <main
@@ -261,6 +268,12 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               {activeTrack} · {activeTargetBand} · {modeLabel}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-recessed)] px-2.5 py-1 text-xs text-[var(--text-secondary)]">
+              {sessionState === 'Ready' && (
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-[var(--state-success)] animate-pulse motion-reduce:animate-none"
+                />
+              )}
               <Clock className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
               <span className="tabular-nums font-semibold text-[var(--text-primary)]">
                 {t('screens.stage.activeClock', { time: formatClock(activeSpeakingSec) })}
@@ -274,7 +287,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
             <button
               type="button"
               onClick={handleRequestEndSession}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('screens.stage.endSession')} [Esc]</span>
@@ -303,7 +316,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                   <button
                     type="button"
                     onClick={onOpenKeyVault}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                   >
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.waveformStage.openKeyVaultBtn')}</span>
@@ -314,7 +327,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 type="button"
                 aria-label={t('screens.stage.dismissError')}
                 onClick={() => clearError()}
-                className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg p-1 hover:bg-[var(--bg-surface)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -329,55 +342,55 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
             <Scratchpad />
 
             {activeMode === 'shadowing' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <ShadowingStage />
               </Suspense>
             )}
 
             {activeMode === 'interpret' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <InterpretControls />
               </Suspense>
             )}
 
             {activeMode === 'diary' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <DiaryTimerBar />
               </Suspense>
             )}
 
             {activeMode === 'drill_432' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <Drill432Panel />
               </Suspense>
             )}
 
             {activeMode === 'reflex' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <ReflexStageBar />
               </Suspense>
             )}
 
             {activeMode === 'pronunciation' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <PronunciationDrillPanel />
               </Suspense>
             )}
 
             {activeMode === 'retell' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <RetellPhaseBar />
               </Suspense>
             )}
 
             {activeMode === 'coach' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <CoachRecastSpotlight />
               </Suspense>
             )}
 
             {activeMode === 'debate' && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <DebateStagePanel />
               </Suspense>
             )}
@@ -386,7 +399,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               <div
                 data-testid="stage-twist-card"
                 role={twistRevealedOnStage ? 'status' : undefined}
-                className={`flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs ${
+                className={`lingo-panel-in flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs ${
                   twistRevealedOnStage
                     ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)] [box-shadow:var(--shadow-card)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -418,7 +431,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                       data-testid="stage-twist-trigger-btn"
                       disabled={sessionState !== 'Ready'}
                       onClick={() => triggerMidSessionTwist?.()}
-                      className="min-h-10 max-sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3 py-1 font-semibold text-[var(--state-waiting)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                      className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3 py-1 font-semibold text-[var(--state-waiting)] hover:opacity-95 disabled:opacity-50"
                     >
                       <span>Tung biến cố!</span>
                     </button>
@@ -429,14 +442,14 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
             <WaveformStage onOpenKeyVault={onOpenKeyVault} />
 
-            <Suspense fallback={null}>
+            <Suspense fallback={panelFallback}>
               <ObjectiveChecklistPanel />
             </Suspense>
 
             {!isSpecializedMode && <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />}
 
             {showGuidedTemplates && (
-              <Suspense fallback={null}>
+              <Suspense fallback={panelFallback}>
                 <GuidedTemplatesBar />
               </Suspense>
             )}
@@ -452,7 +465,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
 
           <div
-            className={`order-first flex flex-col ${
+            className={`order-first flex flex-col transition-[max-height] duration-200 ease-out motion-reduce:transition-none ${
               isTranscriptExpanded ? 'max-lg:max-h-[58vh]' : 'max-lg:max-h-[34vh]'
             } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col`}
           >
@@ -462,7 +475,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 data-testid="mobile-transcript-expand-btn"
                 aria-expanded={isTranscriptExpanded}
                 onClick={() => setIsTranscriptExpanded((prev) => !prev)}
-                className="min-h-10 sm:min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-press lingo-focusable min-h-10 sm:min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 {isTranscriptExpanded ? (
                   <>
@@ -495,7 +508,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 disabled={isReplayDisabled}
                 onClick={handleReplayShortcut}
                 aria-label={t('shortcuts.replay')}
-                className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <RotateCcw className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
                 <span>[R]</span>
@@ -510,7 +523,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                   type="button"
                   onClick={handleToggleHint}
                   aria-label={t('shortcuts.hint')}
-                  className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                 >
                   <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
                   <span>[H]</span>
@@ -523,7 +536,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                   void cycleTranscriptLevel();
                 }}
                 aria-label={t('shortcuts.transcript')}
-                className="min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:hidden"
+                className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lg:hidden"
               >
                 <Subtitles className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>[T]</span>

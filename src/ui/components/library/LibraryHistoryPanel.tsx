@@ -59,7 +59,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
       role="tabpanel"
       id="library-panel-history"
       aria-labelledby="library-tab-history"
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
+      className="lingo-panel-in flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -79,7 +79,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
               type="button"
               aria-pressed={languageFilter === 'all'}
               onClick={() => setLanguageFilter('all')}
-              className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`lingo-press lingo-focusable min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                 languageFilter === 'all'
                   ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -95,7 +95,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                   type="button"
                   aria-pressed={active}
                   onClick={() => setLanguageFilter(profile.code)}
-                  className={`min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                  className={`lingo-press lingo-focusable min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold uppercase ${
                     active
                       ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                       : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -126,7 +126,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
           <button
             type="button"
             onClick={handleGoHome}
-            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
           >
             Về trang chủ để luyện
           </button>
@@ -139,7 +139,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
           <button
             type="button"
             onClick={() => setLanguageFilter('all')}
-            className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
             Đặt lại bộ lọc
           </button>
@@ -152,7 +152,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
             return (
               <li
                 key={session.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+                className="lingo-card-hover flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
               >
                 <div className="flex flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -162,7 +162,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                     <span className="text-[var(--text-secondary)]">
                       {session.track} · {formatTrainingModeLabel(session.mode)}
                     </span>
-                    <span className="tabular-nums font-semibold text-[var(--state-success)]">
+                    <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums font-semibold text-[var(--state-success)]">
                       {t('screens.library.historyPanel.bandLabel', { band })}
                     </span>
                     <span
@@ -205,7 +205,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                   onClick={() => {
                     void handleViewPastDebrief(session);
                   }}
-                  className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] max-sm:w-full"
                 >
                   {t('screens.library.historyPanel.viewDebrief')}
                 </button>

@@ -174,7 +174,7 @@ export function HintRescueSheet({
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
         >
           <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
           <span>
@@ -197,7 +197,7 @@ export function HintRescueSheet({
                 void toggleSlowModeRate();
               }}
               aria-pressed={slowModeRate === 0.85}
-              className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
                 slowModeRate === 0.85
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
@@ -215,7 +215,7 @@ export function HintRescueSheet({
             type="button"
             disabled={isSlowRepeatDisabled}
             onClick={() => requestSlowRepeat()}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.hintRescueSheet.slowRepeatBtn')}</span>
@@ -224,7 +224,7 @@ export function HintRescueSheet({
       </div>
 
       {isOpen && (
-        <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mb-6 max-sm:max-h-[55vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
+        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mb-6 max-sm:max-h-[55vh] max-sm:overflow-y-auto max-sm:rounded-t-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
           {targetPhrases.length > 0 && (
             <div data-testid="hint-target-phrases-row" className="flex flex-col gap-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-success)]">
@@ -239,7 +239,7 @@ export function HintRescueSheet({
                       type="button"
                       title={entry.meaningVi}
                       onClick={() => speakSampleWithBrowserTts(spoken, bcp47)}
-                      className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                      className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90"
                     >
                       <Volume2
                         className="h-3.5 w-3.5 shrink-0 text-[var(--state-success)]"
@@ -285,13 +285,13 @@ export function HintRescueSheet({
                 onChange={(e) => setViQuery(e.target.value)}
                 placeholder="Nhập ý tiếng Việt (vd: cho tôi đổi lịch họp)..."
                 disabled={rescueLoading}
-                className="min-h-10 min-w-[180px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="lingo-field min-h-10 min-w-[180px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
               />
               <button
                 type="submit"
                 data-testid="hint-vi-rescue-submit"
                 disabled={rescueLoading || !viQuery.trim()}
-                className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
               >
                 {rescueLoading ? (
                   <Loader2
@@ -314,7 +314,7 @@ export function HintRescueSheet({
             {rescueResult && (
               <div
                 data-testid="hint-vi-rescue-result"
-                className="flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs"
+                className="lingo-panel-in flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-col gap-0.5">
@@ -346,7 +346,7 @@ export function HintRescueSheet({
                           : rescueResult.phraseL2;
                         speakSampleWithBrowserTts(spoken, bcp47);
                       }}
-                      className="min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                      className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                     >
                       <Volume2
                         className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -360,7 +360,7 @@ export function HintRescueSheet({
                       onClick={() => {
                         void handlePinRescue();
                       }}
-                      className="min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                      className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
                     >
                       {isRescuePinned ? (
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />

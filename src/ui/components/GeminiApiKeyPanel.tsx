@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -40,6 +40,7 @@ export function GeminiApiKeyPanel({
 
   const [labelInput, setLabelInput] = useState('');
   const [rawKeyInput, setRawKeyInput] = useState('');
+  const [showRawKey, setShowRawKey] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export function GeminiApiKeyPanel({
   useEffect(() => {
     setRawKeyInput('');
     setLabelInput('');
+    setShowRawKey(false);
     setErrorMessage(null);
     setConfirmDeleteId(null);
   }, [resetKey]);
@@ -68,6 +70,7 @@ export function GeminiApiKeyPanel({
       await addAndTestApiKey(labelInput, rawKeyInput);
       setLabelInput('');
       setRawKeyInput('');
+      setShowRawKey(false);
     } catch (err) {
       setErrorMessage(formatErrorBanner(err));
     } finally {
@@ -133,7 +136,7 @@ export function GeminiApiKeyPanel({
               value={labelInput}
               placeholder={t('components.keyVaultModal.labelPlaceholder')}
               onChange={(e) => setLabelInput(e.target.value)}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-field min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
             />
           </label>
 
@@ -141,15 +144,30 @@ export function GeminiApiKeyPanel({
             <span className="font-medium text-[var(--text-secondary)]">
               {t('components.keyVaultModal.keyField')}
             </span>
-            <input
-              type="password"
-              autoComplete="off"
-              aria-label={t('components.keyVaultModal.keyField')}
-              value={rawKeyInput}
-              placeholder={t('components.keyVaultModal.addPlaceholder')}
-              onChange={(e) => setRawKeyInput(e.target.value)}
-              className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-            />
+            <div className="relative flex items-center">
+              <input
+                type={showRawKey ? 'text' : 'password'}
+                autoComplete="off"
+                aria-label={t('components.keyVaultModal.keyField')}
+                value={rawKeyInput}
+                placeholder={t('components.keyVaultModal.addPlaceholder')}
+                onChange={(e) => setRawKeyInput(e.target.value)}
+                className="lingo-field min-h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-2 pl-3 pr-11 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
+              />
+              <button
+                type="button"
+                aria-label={showRawKey ? 'Ẩn API Key' : 'Hiện API Key'}
+                aria-pressed={showRawKey}
+                onClick={() => setShowRawKey((prev) => !prev)}
+                className="lingo-press lingo-focusable absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+              >
+                {showRawKey ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </label>
         </div>
 
@@ -160,7 +178,7 @@ export function GeminiApiKeyPanel({
               href="https://aistudio.google.com/apikey"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[var(--accent-text)] underline underline-offset-2 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-focusable rounded font-medium text-[var(--accent-text)] underline underline-offset-2 hover:opacity-85"
             >
               Lấy key miễn phí tại Google AI Studio
             </a>
@@ -170,11 +188,19 @@ export function GeminiApiKeyPanel({
           <button
             type="submit"
             disabled={busy}
-            className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-60"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-60"
           >
-            {busy
-              ? t('components.keyVaultModal.checking')
-              : t('components.keyVaultModal.saveAndVerify')}
+            {busy && (
+              <Loader2
+                className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            )}
+            <span>
+              {busy
+                ? t('components.keyVaultModal.checking')
+                : t('components.keyVaultModal.saveAndVerify')}
+            </span>
           </button>
         </div>
       </form>
@@ -192,7 +218,11 @@ export function GeminiApiKeyPanel({
               return (
                 <li
                   key={key.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${
+                    isActive
+                      ? 'border-[var(--state-success)]/45 bg-gradient-to-r from-[var(--tint-success-bg)]/45 via-[var(--bg-elevated)] to-[var(--bg-elevated)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
+                  }`}
                 >
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
@@ -218,20 +248,20 @@ export function GeminiApiKeyPanel({
                         onClick={() => {
                           void handleSwitchActiveKey(key.id);
                         }}
-                        className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)]"
                       >
                         {t('components.keyVaultModal.setActive')}
                       </button>
                     )}
 
                     {isConfirming ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className="lingo-panel-in flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
                             void handleDeleteKey(key.id);
                           }}
-                          className="min-h-11 rounded-xl bg-[var(--state-recording-btn)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                          className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--state-recording-btn)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
                         >
                           {t('components.keyVaultModal.confirmDeletePrompt')}
                         </button>
@@ -239,7 +269,7 @@ export function GeminiApiKeyPanel({
                           ref={confirmCancelBtnRef}
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                          className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         >
                           {t('components.keyVaultModal.cancelDelete')}
                         </button>
@@ -249,7 +279,7 @@ export function GeminiApiKeyPanel({
                         type="button"
                         aria-label={`${t('components.keyVaultModal.deleteKey')} ${key.label}`}
                         onClick={() => setConfirmDeleteId(key.id)}
-                        className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-1.5 text-xs text-[var(--state-recording)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.keyVaultModal.deleteKey')}</span>
@@ -264,10 +294,12 @@ export function GeminiApiKeyPanel({
       </div>
 
       {activeKey && settings.liveModelId && (
-        <p className="text-xs text-[var(--text-secondary)]">
-          Model Gemini tự động:{' '}
-          <span className="font-medium text-[var(--text-primary)]">{settings.liveModelId}</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <span>Model Gemini tự động:</span>
+          <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
+            {settings.liveModelId}
+          </span>
+        </div>
       )}
     </div>
   );
