@@ -699,12 +699,12 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
 
       const { container } = render(<StageScreen />);
 
-      // Main sr-only h1, mobile pb-32 lg:pb-6, TranscriptPane order-first lg:order-last, pinned bottom bar
+      // Main sr-only h1, mobile pb-52 lg:pb-6, TranscriptPane order-first lg:order-last, pinned bottom bar
       expect(
         screen.getByRole('heading', { level: 1, name: /Hội thoại trực tiếp/i }),
       ).toBeInTheDocument();
       const mainEl = container.querySelector('main');
-      expect(mainEl?.className).toContain('pb-32');
+      expect(mainEl?.className).toContain('pb-52');
       expect(mainEl?.className).toContain('lg:pb-6');
       expect(container.querySelector('.order-first.lg\\:order-last')).not.toBeNull();
       expect(container.querySelector('.fixed.inset-x-0.bottom-0.thumb-zone-safe')).not.toBeNull();
@@ -1987,6 +1987,34 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(
         container.querySelector('.max-sm\\:fixed.max-sm\\:inset-x-0.max-sm\\:bottom-24'),
       ).not.toBeNull();
+    });
+
+    it('renders localized track label in Stage header, places clean Mở rộng/Thu gọn button inside TranscriptPane, and omits duplicate LL-AUD-303 alert from MicPttControl during ErrorFallback', () => {
+      useSessionStore.setState({
+        sessionState: 'ErrorFallback',
+        activeLanguage: 'en',
+        activeTrack: 'everyday',
+        activeTargetBand: 'B1',
+        activeMode: 'roleplay',
+        error: createAppError('LL-AUD-303'),
+      });
+
+      render(<StageScreen />);
+
+      expect(screen.getByText(/Giao tiếp · B1 · Roleplay/i)).toBeInTheDocument();
+      expect(screen.queryByText(/everyday · B1 · Roleplay/i)).not.toBeInTheDocument();
+
+      const transcriptSection = screen.getByRole('region', { name: /HỘI THOẠI/i });
+      const expandBtn = within(transcriptSection).getByTestId('mobile-transcript-expand-btn');
+      expect(expandBtn).toHaveTextContent('Mở rộng');
+      expect(expandBtn).not.toHaveTextContent(/58vh|34vh/i);
+      fireEvent.click(expandBtn);
+      expect(expandBtn).toHaveTextContent('Thu gọn');
+      expect(expandBtn).not.toHaveTextContent(/58vh|34vh/i);
+
+      // WaveformStage renders the single ErrorFallback alert; MicPttControl must not duplicate LL-AUD-303
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByRole('button', { name: /Cấp quyền Micro/i })).not.toBeInTheDocument();
     });
   });
 });

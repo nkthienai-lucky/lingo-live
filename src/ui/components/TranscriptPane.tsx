@@ -121,13 +121,14 @@ type RubyLevel3Item = { kind: 'ruby'; base: string; raw: string } | { kind: 'wor
 
 export interface TranscriptPaneProps {
   onWordClick?: (word: string, contextSentence: string) => void;
+  headerAction?: ReactNode;
 }
 
 /**
  * 4-level live transcript viewer (`SPEC-UX-01` §4, `TC-15`, `TC-23`, `TC-31`):
  * `0: Hidden`, `1: Original`, `2: With lazy phonetics`, `3: Clickable word lookup`.
  */
-export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
+export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const activeMode = useSessionStore((s) => s.activeMode);
   const retellState = useSessionStore((s) => s.retellState);
@@ -289,18 +290,20 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
   return (
     <section
       aria-label={t('components.transcriptPane.title')}
-      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-4 [box-shadow:var(--shadow-card)]"
+      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-3 [box-shadow:var(--shadow-card)] sm:p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)]/80 pb-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-          {t('components.transcriptPane.title')}
-        </h2>
+      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)]/80 pb-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            {t('components.transcriptPane.title')}
+          </h2>
+          {headerAction}
+        </div>
 
         <SegmentedControl
           ariaLabel="Transcript"
           size="sm"
           variant="accent"
-          scrollable
           options={LEVELS.map((lvl) => ({
             value: lvl,
             label: levelLabel(lvl),
@@ -309,7 +312,7 @@ export function TranscriptPane({ onWordClick }: TranscriptPaneProps) {
           onChange={(lvl) => {
             void setTranscriptLevel(lvl);
           }}
-          className="sm:flex-wrap"
+          className="w-full flex-nowrap justify-between sm:w-auto [&_button]:flex-auto [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:flex-none sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
         />
       </div>
 

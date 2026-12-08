@@ -2,6 +2,24 @@ import type { LanguageRegistry } from '../../core/languages/LanguageRegistry';
 import type { LanguageCode, LanguageProfile, TrainingMode } from '../../core/storage/types';
 import { t } from '../../locales';
 
+/** Translates a `LearningTrack` identifier into a localized Vietnamese display label. */
+export function formatTrackLabel(track: string): string {
+  switch (track) {
+    case 'beginner':
+      return t('components.quickSetupBar.tracks.beginner');
+    case 'everyday':
+      return t('components.quickSetupBar.tracks.everyday');
+    case 'workplace':
+      return t('components.quickSetupBar.tracks.workplace');
+    case 'exam':
+      return t('components.quickSetupBar.tracks.exam');
+    case 'byo':
+      return t('components.quickSetupBar.tracks.byo');
+    default:
+      return track;
+  }
+}
+
 /** Translates a `TrainingMode` identifier into a localized Vietnamese display label. */
 export function formatTrainingModeLabel(mode: TrainingMode | string): string {
   switch (mode) {

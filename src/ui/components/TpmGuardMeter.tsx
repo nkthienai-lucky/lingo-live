@@ -24,11 +24,11 @@ export function TpmGuardMeter() {
       : 'bg-[var(--state-success)]';
 
   return (
-    <div className="flex min-w-[144px] flex-col gap-1" title={t('components.tpmGuardMeter.title')}>
+    <div className="flex min-w-[132px] flex-col gap-1" title={t('components.tpmGuardMeter.title')}>
       <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
         <span className="text-[var(--text-secondary)]">{t('components.tpmGuardMeter.title')}</span>
         <span
-          className={`tabular-nums font-semibold ${
+          className={`tabular-nums whitespace-nowrap font-semibold ${
             isExceeded
               ? 'text-[var(--state-recording)]'
               : isWarning
