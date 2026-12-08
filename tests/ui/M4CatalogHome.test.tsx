@@ -396,18 +396,36 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(generateAiCatalogBatch).toHaveBeenCalledWith({
           language: 'en',
           level: 'A1',
+          nativeLevel: 'A1',
           domain: 'tech_projects',
           topicHint: 'bán hàng B2B',
           count: 10,
         });
       });
 
-      // Verify ZH / JA / KO level badge formatting
+      // Verify ZH / JA / KO native level tabs
       useAppStore.setState({
         settings: { ...useAppStore.getState().settings, preferredLanguage: 'zh' },
       });
       await waitFor(() => {
-        expect(screen.getByTestId('catalog-level-tab-A1')).toHaveTextContent('A1 (HSK 1)');
+        expect(screen.getByTestId('catalog-level-tab-HSK 1')).toHaveTextContent('HSK 1');
+        expect(screen.getByTestId('catalog-level-tab-HSK 7-9')).toHaveTextContent('HSK 7–9');
+      });
+
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, preferredLanguage: 'ja' },
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('catalog-level-tab-N5')).toHaveTextContent('N5');
+        expect(screen.getByTestId('catalog-level-tab-N1+')).toHaveTextContent('N1+ / J1+');
+      });
+
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, preferredLanguage: 'ko' },
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('catalog-level-tab-TOPIK 3')).toHaveTextContent('TOPIK 3');
+        expect(screen.getByTestId('catalog-level-tab-TOPIK 6')).toHaveTextContent('TOPIK 6');
       });
     });
 

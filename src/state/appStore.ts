@@ -17,7 +17,8 @@ import {
   deriveTrackFromCatalog,
   getAllowedBandsForTrack,
   LanguageRegistry,
-  mapCefrToTargetBand,
+  mapCatalogLevelToTargetBand,
+  resolveSituationNativeLevel,
 } from '../core/languages/LanguageRegistry';
 import type { PackLoader } from '../core/packs/PackLoader';
 import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/MistakeBankManager';
@@ -112,6 +113,7 @@ export interface CloudSyncResult {
 export interface GenerateAiCatalogBatchOptions {
   language?: LanguageCode;
   level: CefrLevel;
+  nativeLevel?: string;
   domain?: SpeakingDomainId;
   topicHint?: string;
   count?: number;
@@ -262,18 +264,32 @@ export function selectAiCatalogScenarios(
   );
 }
 
-/** Returns active `#101+` AI Catalog `CatalogSituation` items filtered by optional language and CEFR level. */
+/** Returns active `#101+` AI Catalog `CatalogSituation` items filtered by optional language, CEFR level, and native level. */
 export function selectAiCatalogSituations(
   customScenarios: CustomScenarioRecord[],
   language?: LanguageCode,
   level?: CefrLevel,
+  nativeLevel?: string,
 ): CatalogSituation[] {
   const results: CatalogSituation[] = [];
   for (const record of selectAiCatalogScenarios(customScenarios, language)) {
     const meta = record.pack.catalogMeta;
-    if (meta && (level === undefined || meta.level === level)) {
-      results.push(meta);
+    if (!meta) {
+      continue;
     }
+    if (level !== undefined && meta.level !== level) {
+      continue;
+    }
+    if (
+      nativeLevel !== undefined &&
+      !(
+        meta.nativeLevel === nativeLevel ||
+        (meta.nativeLevel === undefined && resolveSituationNativeLevel(meta) === nativeLevel)
+      )
+    ) {
+      continue;
+    }
+    results.push(meta);
   }
   return results;
 }
@@ -490,6 +506,9 @@ function clampLanguageAxis(
   const allowedBands = getAllowedBandsForTrack(profile, track, matchingExam?.examType);
 
   let band = candidateBand;
+  if (language.trim().toLowerCase() === 'zh' && band === 'HSK 1-2') {
+    band = 'HSK 1';
+  }
   if (!allowedBands.includes(band)) {
     if (track === 'exam' && allowedBands.includes('TOEIC 140+')) {
       band = 'TOEIC 140+';
@@ -1196,7 +1215,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
 
     const derivedTrack = deriveTrackFromCatalog(found.level, found.domain);
-    const targetBand = mapCefrToTargetBand(found.language, found.level);
+    const targetBand = mapCatalogLevelToTargetBand(
+      found.language,
+      resolveSituationNativeLevel(found),
+      state.settings.preferredBand,
+    );
     await get().selectSetupAxis({
       language: found.language,
       track: derivedTrack,
@@ -1306,13 +1329,17 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
 
     const state = get();
+    const cleanNativeLevel = opts.nativeLevel?.trim() || undefined;
     const existingFromCatalog = (state.catalogsByLanguage[initialLanguage] ?? []).filter(
-      (s) => s.level === opts.level,
+      (s) =>
+        s.level === opts.level &&
+        (cleanNativeLevel === undefined || resolveSituationNativeLevel(s) === cleanNativeLevel),
     );
     const existingFromAi = selectAiCatalogSituations(
       state.customScenarios,
       initialLanguage,
       opts.level,
+      cleanNativeLevel,
     );
     const existingSituations = [...existingFromCatalog, ...existingFromAi];
 
@@ -1321,6 +1348,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const result = await expandCatalogSituations({
         language: initialLanguage,
         level: opts.level,
+        ...(cleanNativeLevel ? { nativeLevel: cleanNativeLevel } : {}),
         domain: opts.domain,
         topicHint: opts.topicHint,
         count: opts.count,

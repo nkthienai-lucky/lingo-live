@@ -6,7 +6,7 @@ import type { LanguageCode, LanguageProfile, TrackId } from '../storage/types';
 
 z.config({ jitless: true });
 
-export type PlacementLevel = 'A0' | 'A1' | 'A2' | 'B1+' | 'B2' | 'C1';
+export type PlacementLevel = 'A0' | 'A1' | 'A2' | 'B1+' | 'B2' | 'C1' | 'C2';
 
 export interface PlacementRungSpec {
   rungIndex: 1 | 2 | 3 | 4;
@@ -97,14 +97,16 @@ const BAND_MAPPING_BY_LANGUAGE: Record<
     'B1+': { track: 'everyday', band: 'B1' },
     B2: { track: 'everyday', band: 'B2' },
     C1: { track: 'everyday', band: 'C1' },
+    C2: { track: 'everyday', band: 'C2' },
   },
   zh: {
     A0: { track: 'beginner', band: 'A0' },
-    A1: { track: 'beginner', band: 'HSK 1-2' },
-    A2: { track: 'everyday', band: 'HSK 3' },
+    A1: { track: 'beginner', band: 'HSK 1' },
+    A2: { track: 'everyday', band: 'HSK 2' },
     'B1+': { track: 'everyday', band: 'HSK 4' },
     B2: { track: 'everyday', band: 'HSK 5' },
     C1: { track: 'everyday', band: 'HSK 6' },
+    C2: { track: 'everyday', band: 'HSK 7' },
   },
   ja: {
     A0: { track: 'beginner', band: 'A0' },
@@ -113,6 +115,7 @@ const BAND_MAPPING_BY_LANGUAGE: Record<
     'B1+': { track: 'everyday', band: 'N3' },
     B2: { track: 'everyday', band: 'N2' },
     C1: { track: 'everyday', band: 'N1' },
+    C2: { track: 'everyday', band: 'N1+' },
   },
   ko: {
     A0: { track: 'beginner', band: 'A0' },
@@ -121,6 +124,7 @@ const BAND_MAPPING_BY_LANGUAGE: Record<
     'B1+': { track: 'everyday', band: 'TOPIK 3' },
     B2: { track: 'everyday', band: 'TOPIK 5' },
     C1: { track: 'everyday', band: 'TOPIK 6' },
+    C2: { track: 'everyday', band: 'TOPIK 6' },
   },
 };
 
@@ -162,12 +166,21 @@ function resolveTrackAndBand(
       : 'everyday';
   const track = coerceAllowedTrack(preferredTrack, targetProfile);
   const options = targetProfile?.bandOptions ?? ['A0', 'A1', 'A2', 'B1'];
+  if (options.includes(level)) {
+    return { track, band: level };
+  }
   const idx =
     level === 'A1'
       ? Math.min(1, options.length - 1)
       : level === 'A2'
         ? Math.min(2, options.length - 1)
-        : Math.min(3, options.length - 1);
+        : level === 'B1+'
+          ? Math.min(3, options.length - 1)
+          : level === 'B2'
+            ? Math.min(4, options.length - 1)
+            : level === 'C1'
+              ? Math.min(5, options.length - 1)
+              : Math.min(6, options.length - 1);
   return { track, band: options[idx] ?? level };
 }
 

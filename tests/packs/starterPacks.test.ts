@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getCatalogLevelsForLanguage,
+  resolveSituationNativeLevel,
+} from '../../src/core/languages/LanguageRegistry';
+import {
   assertValidJaRubyText,
-  EXPECTED_CATALOG_ITEMS_PER_LANG,
+  EXPECTED_CATALOG_ITEMS_BY_LANG,
   EXPECTED_CATALOG_ITEMS_PER_LEVEL,
   EXPECTED_EXAM_PACK_COUNT,
   MAX_CATALOG_BYTES,
@@ -10,7 +14,6 @@ import {
   MAX_WEBP_BYTES,
   MAX_WEBP_WIDTH_PX,
   parseWebpDimensions,
-  REQUIRED_CEFR_LEVELS,
   REQUIRED_SCENARIO_LANGUAGES,
   REQUIRED_SPEAKING_DOMAINS,
   validateM4aBytes,
@@ -141,7 +144,7 @@ function loadPackInputsFromDisk() {
 }
 
 describe('M2-M4 public/packs content & asset budgets', () => {
-  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 4 catalogs / 2400 situations, 14 exams, 4 study paths, JA ruby, media caps)', () => {
+  it('validates entire public/packs collection via shared core packValidation (12 scenarios, 4 catalogs / 2900 situations, 14 exams, 4 study paths, JA ruby, media caps)', () => {
     expect(fs.existsSync(MANIFEST_PATH)).toBe(true);
     const inputs = loadPackInputsFromDisk();
     const summary = validatePackCollection(inputs);
@@ -150,7 +153,7 @@ describe('M2-M4 public/packs content & asset budgets', () => {
     expect(summary.manifest.exams).toHaveLength(EXPECTED_EXAM_PACK_COUNT);
     expect(summary.manifest.exams).toHaveLength(14);
     expect(summary.catalogPacks.size).toBe(4);
-    expect(summary.catalogSituationCount).toBe(2400);
+    expect(summary.catalogSituationCount).toBe(2900);
     expect(summary.studyPathPacks.size).toBe(4);
     expect(summary.studyPathLessonCount).toBe(60);
     expect(summary.scenarioCount).toBeGreaterThanOrEqual(24);
@@ -344,7 +347,7 @@ describe('M2-M4 public/packs content & asset budgets', () => {
     );
   });
 
-  it('validates 2,400 catalog situations across 4 languages, 6 CEFR levels, 12 domains, uniqueness, size < 350 KiB, and 60 unique StudyPath lessons', () => {
+  it('validates 2,900 catalog situations across 4 native level systems (EN A0-C2, ZH HSK 1-9, JA N5-N1+, KO TOPIK 1-6), 12 domains, uniqueness, size < 500 KiB, and 60 unique StudyPath lessons', () => {
     const inputs = loadPackInputsFromDisk();
     const { catalogPacks, studyPathPacks } = validatePackCollection(inputs);
 
@@ -352,7 +355,7 @@ describe('M2-M4 public/packs content & asset budgets', () => {
 
     for (const lang of REQUIRED_SCENARIO_LANGUAGES) {
       const items = catalogPacks.get(lang)!;
-      expect(items).toHaveLength(EXPECTED_CATALOG_ITEMS_PER_LANG);
+      expect(items).toHaveLength(EXPECTED_CATALOG_ITEMS_BY_LANG[lang]!);
 
       const diskFile = inputs.diskFiles.find(
         (f) => f.assetPath === `/packs/catalog/${lang}-catalog.json`,
@@ -365,8 +368,9 @@ describe('M2-M4 public/packs content & asset budgets', () => {
         expect(domains.has(domain)).toBe(true);
       }
 
-      for (const level of REQUIRED_CEFR_LEVELS) {
-        const levelItems = items.filter((item) => item.level === level);
+      const nativeSpecs = getCatalogLevelsForLanguage(lang);
+      for (const spec of nativeSpecs) {
+        const levelItems = items.filter((item) => resolveSituationNativeLevel(item) === spec.key);
         expect(levelItems).toHaveLength(EXPECTED_CATALOG_ITEMS_PER_LEVEL);
         expect(levelItems.map((i) => i.num).sort((a, b) => a - b)).toEqual(
           Array.from({ length: EXPECTED_CATALOG_ITEMS_PER_LEVEL }, (_, idx) => idx + 1),
@@ -398,7 +402,7 @@ describe('M2-M4 public/packs content & asset budgets', () => {
       }
     }
 
-    expect(globalIds.size).toBe(2400);
+    expect(globalIds.size).toBe(2900);
 
     // Study Paths: 15 unique target keys per language, spanning scenarios, catalog situations, and both exams
     for (const lang of REQUIRED_SCENARIO_LANGUAGES) {

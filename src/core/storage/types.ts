@@ -19,8 +19,8 @@ export type TrainingMode =
   | 'pronunciation'
   | 'retell';
 
-/** CEFR speaking proficiency levels used by the M4 2,400+ situation catalog. */
-export type CefrLevel = 'A0' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+/** CEFR speaking proficiency levels (`A0..C2`) used alongside language-native catalog levels (`HSK 1..9`, `N5..N1+`, `TOPIK 1..6`). */
+export type CefrLevel = 'A0' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
 /** Canonical 12 real-world communication domains in the M4 speaking catalog. */
 export type SpeakingDomainId =
@@ -52,6 +52,8 @@ export interface CatalogSituation {
   num: number;
   language: LanguageCode;
   level: CefrLevel;
+  /** Native level key when distinct from CEFR (e.g., `HSK 1..HSK 7-9`, `N5..N1+`, `TOPIK 1..6`). */
+  nativeLevel?: string;
   domain: SpeakingDomainId;
   titleVi: string;
   setting: string;

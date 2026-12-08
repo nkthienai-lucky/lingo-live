@@ -251,19 +251,37 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
     upper.includes('HSK 1') ||
     upper.includes('HSK 2') ||
     upper.includes('N5') ||
-    upper.includes('TOPIK 1')
+    upper.includes('N4') ||
+    upper.includes('J5') ||
+    upper.includes('J4') ||
+    upper.includes('TOPIK 1') ||
+    upper.includes('TOPIK 2')
   ) {
     return 'Use short, simple sentences at a clear, measured pace with everyday vocabulary.';
   }
   if (
-    upper.includes('C1') ||
     upper.includes('C2') ||
+    upper.includes('HSK 7') ||
+    upper.includes('HSK 8') ||
+    upper.includes('HSK 9') ||
+    upper.includes('N1+') ||
+    upper.includes('J1+') ||
+    upper.includes('8.5') ||
+    upper.includes('8.0') ||
+    upper.includes('9.0') ||
+    upper.includes('8.') ||
+    upper.includes('9.') ||
+    upper.includes('TOEIC 180+')
+  ) {
+    return 'Speak at effortless native mastery with sophisticated idioms, collocations, nuanced pragmatics/register, and incisive abstract follow-ups.';
+  }
+  if (
+    upper.includes('C1') ||
     upper.includes('HSK 6') ||
     upper.includes('N1') ||
-    upper.includes('J1+') ||
+    upper.includes('J1') ||
     upper.includes('TOPIK 6') ||
-    upper.includes('7.5') ||
-    upper.includes('8.')
+    upper.includes('7.5')
   ) {
     return 'Speak at a natural native-like pace incorporating idioms, collocations, nuanced register, and probing follow-up questions.';
   }

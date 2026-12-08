@@ -12,7 +12,7 @@ const MAX_CUSTOM_EXAMS = 8;
 const DEFAULT_BAND_BY_EXAM_TYPE: Record<ExamPack['examType'], string> = {
   toeic_speaking: 'TOEIC 140+',
   ielts_speaking: 'IELTS 6.5',
-  hskk_basic: 'HSK 1-2',
+  hskk_basic: 'HSK 1',
   hskk_inter: 'HSK 3',
   hskk_adv: 'HSK 5',
   topik_speaking: 'TOPIK 2',

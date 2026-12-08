@@ -1,4 +1,9 @@
-import { deriveTrackFromCatalog, mapCefrToTargetBand } from '../languages/LanguageRegistry';
+import {
+  deriveTrackFromCatalog,
+  mapBandToCatalogLevel,
+  mapCatalogLevelToTargetBand,
+  resolveSituationNativeLevel,
+} from '../languages/LanguageRegistry';
 import type {
   CatalogSituation,
   CefrLevel,
@@ -48,6 +53,7 @@ const CEFR_RANK: Record<CefrLevel, number> = {
   B1: 3,
   B2: 4,
   C1: 5,
+  C2: 6,
 };
 
 const AXIS_MODE_MAP: Record<WeaknessAxisId, TrainingMode> = {
@@ -76,6 +82,7 @@ function selectNextCatalogSituation(
   language: LanguageCode,
   targetRank: number,
   sessions: ReadonlyArray<SessionRecord>,
+  preferredNativeLevel?: string,
 ): CatalogSituation | null {
   const forLang = situations.filter((sit) => sit.language === language);
   if (forLang.length === 0) {
@@ -92,12 +99,19 @@ function selectNextCatalogSituation(
 
   let best = pool[0]!;
   let bestDist = Math.abs(CEFR_RANK[best.level] - targetRank);
+  let bestNativeMatch =
+    preferredNativeLevel !== undefined &&
+    resolveSituationNativeLevel(best) === preferredNativeLevel;
   for (let i = 1; i < pool.length; i += 1) {
     const candidate = pool[i]!;
     const dist = Math.abs(CEFR_RANK[candidate.level] - targetRank);
-    if (dist < bestDist) {
+    const nativeMatch =
+      preferredNativeLevel !== undefined &&
+      resolveSituationNativeLevel(candidate) === preferredNativeLevel;
+    if (dist < bestDist || (dist === bestDist && nativeMatch && !bestNativeMatch)) {
       best = candidate;
       bestDist = dist;
+      bestNativeMatch = nativeMatch;
     }
   }
   return best;
@@ -160,11 +174,13 @@ export function buildDailySpeakingPlan(input: {
   }
 
   if (!primary && input.catalogSituations && input.catalogSituations.length > 0) {
+    const preferredNativeLevel = mapBandToCatalogLevel(input.language, input.preferredBand);
     const situation = selectNextCatalogSituation(
       input.catalogSituations,
       input.language,
       targetRank,
       input.sessions,
+      preferredNativeLevel,
     );
     if (situation) {
       const mode: TrainingMode =
@@ -179,7 +195,11 @@ export function buildDailySpeakingPlan(input: {
         mode,
         language: input.language,
         track: deriveTrackFromCatalog(situation.level, situation.domain),
-        targetBand: mapCefrToTargetBand(input.language, situation.level),
+        targetBand: mapCatalogLevelToTargetBand(
+          situation.language,
+          resolveSituationNativeLevel(situation),
+          input.preferredBand,
+        ),
         scenarioId: situation.id,
         situationId: situation.id,
       };

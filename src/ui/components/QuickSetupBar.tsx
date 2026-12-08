@@ -11,8 +11,14 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
-import { getAllowedBandsForTrack } from '../../core/languages/LanguageRegistry';
+import {
+  getAllowedBandsForTrack,
+  getCatalogLevelsForLanguage,
+  mapBandToCatalogLevel,
+  resolveSituationNativeLevel,
+} from '../../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager';
+import { mapTargetBandToCefr } from '../../core/scoring/WpmSpmCpmCalculator';
 import { BUILTIN_LANGUAGE_CODES } from '../../core/storage/constants';
 import type { CatalogSituation, CefrLevel, LanguageCode, TrackId } from '../../core/storage/types';
 import { t } from '../../locales';
@@ -26,6 +32,7 @@ import {
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import { formatTrainingModeLabel, isRubyAstLanguage } from '../utils/languageHelpers';
+import { formatCatalogLevelBadge } from './m4/catalogDisplay';
 import { RubyText } from './RubyText';
 
 const ByoContentModal = lazy(() => import('./ByoContentModal'));
@@ -43,69 +50,7 @@ const TOEIC_PARTS: ReadonlyArray<
 
 /** Maps a track-specific target band label (e.g. `HSK 4`, `N3`, `TOEIC 140+`) to its canonical CEFR level. */
 export function mapBandToCefrLevel(band: string): CefrLevel {
-  const normalized = band.trim().toUpperCase();
-  if (normalized === 'A0' || normalized.includes('TOPIK 1') || normalized === 'TOPIK I') {
-    return 'A0';
-  }
-  if (
-    normalized === 'A1' ||
-    normalized === 'HSK 1-2' ||
-    normalized === 'N5' ||
-    normalized === 'TOPIK 2' ||
-    normalized === 'J5' ||
-    normalized.includes('4.5') ||
-    normalized.includes('TOEIC 1')
-  ) {
-    return 'A1';
-  }
-  if (
-    normalized === 'A2' ||
-    normalized === 'HSK 2' ||
-    normalized === 'N4' ||
-    normalized === 'J4' ||
-    normalized.includes('5.0') ||
-    normalized.includes('5.5')
-  ) {
-    return 'A2';
-  }
-  if (
-    normalized === 'B1' ||
-    normalized === 'HSK 3' ||
-    normalized === 'HSK 4' ||
-    normalized === 'N3' ||
-    normalized === 'TOPIK 3' ||
-    normalized === 'TOPIK 4' ||
-    normalized === 'TOPIK II' ||
-    normalized === 'J3' ||
-    normalized.includes('6.0') ||
-    normalized.includes('6.5')
-  ) {
-    return 'B1';
-  }
-  if (
-    normalized === 'B2' ||
-    normalized === 'HSK 5' ||
-    normalized === 'N2' ||
-    normalized === 'TOPIK 5' ||
-    normalized === 'J2' ||
-    normalized.includes('7.0') ||
-    normalized.includes('7.5')
-  ) {
-    return 'B2';
-  }
-  if (
-    normalized === 'C1' ||
-    normalized === 'HSK 6' ||
-    normalized === 'N1' ||
-    normalized === 'TOPIK 6' ||
-    normalized === 'J1' ||
-    normalized === 'J1+' ||
-    normalized.includes('8.') ||
-    normalized.includes('9.')
-  ) {
-    return 'C1';
-  }
-  return 'B1';
+  return mapTargetBandToCefr(band);
 }
 
 export interface QuickSetupBarProps {
@@ -207,9 +152,16 @@ export function QuickSetupBar({
     return merged.sort((a, b) => a.num - b.num);
   })();
   const catalogIdSet = new Set(allLangCatalogSituations.map((sit) => sit.id));
-  const activeCefrLevel = mapBandToCefrLevel(settings.preferredBand);
+  const activeCatalogLevelKey = mapBandToCatalogLevel(
+    settings.preferredLanguage,
+    settings.preferredBand,
+  );
+  const activeCatalogLevelLabel =
+    getCatalogLevelsForLanguage(settings.preferredLanguage).find(
+      (spec) => spec.key === activeCatalogLevelKey,
+    )?.label ?? activeCatalogLevelKey;
   const levelCatalogSituations = allLangCatalogSituations.filter(
-    (sit) => sit.level === activeCefrLevel,
+    (sit) => resolveSituationNativeLevel(sit) === activeCatalogLevelKey,
   );
   const levelCatalogIdSet = new Set(levelCatalogSituations.map((sit) => sit.id));
 
@@ -680,7 +632,12 @@ export function QuickSetupBar({
                           {isRubyAstActive
                             ? stripJaRubyAnnotations(activeCatalogSituation.titleVi)
                             : activeCatalogSituation.titleVi}{' '}
-                          ({activeCatalogSituation.level})
+                          (
+                          {formatCatalogLevelBadge(
+                            activeCatalogSituation.language,
+                            resolveSituationNativeLevel(activeCatalogSituation),
+                          )}
+                          )
                         </option>
                       )}
                     {scenarioList.map((sc) => (
@@ -691,13 +648,17 @@ export function QuickSetupBar({
                     ))}
                     {!isByoTrack && levelCatalogSituations.length > 0 && (
                       <optgroup
-                        label={`Kho Speaking cấp ${activeCefrLevel} (${levelCatalogSituations.length} tình huống)`}
+                        label={`Kho Speaking cấp ${activeCatalogLevelLabel} (${levelCatalogSituations.length} tình huống)`}
                       >
                         {levelCatalogSituations.map((sit) => (
                           <option key={sit.id} value={sit.id}>
                             #{String(sit.num).padStart(3, '0')}{' '}
                             {isRubyAstActive ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi} (
-                            {sit.level})
+                            {formatCatalogLevelBadge(
+                              sit.language,
+                              resolveSituationNativeLevel(sit),
+                            )}
+                            )
                           </option>
                         ))}
                       </optgroup>

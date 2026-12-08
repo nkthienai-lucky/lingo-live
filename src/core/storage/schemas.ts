@@ -92,7 +92,7 @@ export const TrainingModeSchema = z.enum([
   'retell',
 ]);
 
-export const CefrLevelSchema = z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1']);
+export const CefrLevelSchema = z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
 
 export const SpeakingDomainIdSchema = z.enum([
   'daily_life',
@@ -159,6 +159,7 @@ export const CatalogSituationSchema: z.ZodType<CatalogSituation> = z.object({
   num: z.number().int().positive(),
   language: z.string().min(1),
   level: CefrLevelSchema,
+  nativeLevel: z.string().min(1).optional(),
   domain: SpeakingDomainIdSchema,
   titleVi: z.string().min(1),
   setting: z.string().min(1),

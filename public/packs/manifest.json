@@ -221,25 +221,25 @@
       "id": "en-catalog",
       "language": "en",
       "path": "/packs/catalog/en-catalog.json",
-      "count": 600
+      "count": 700
     },
     {
       "id": "zh-catalog",
       "language": "zh",
       "path": "/packs/catalog/zh-catalog.json",
-      "count": 600
+      "count": 800
     },
     {
       "id": "ja-catalog",
       "language": "ja",
       "path": "/packs/catalog/ja-catalog.json",
-      "count": 600
+      "count": 700
     },
     {
       "id": "ko-catalog",
       "language": "ko",
       "path": "/packs/catalog/ko-catalog.json",
-      "count": 600
+      "count": 700
     }
   ]
 }

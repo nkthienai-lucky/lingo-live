@@ -21,7 +21,7 @@ const DEFAULT_DECISION_TIMEOUT_MS = 12_000;
 const DEFAULT_DECISION_RETRY_DELAY_MS = 800;
 const MAX_SESSION_AUDIO_CLIPS = 4;
 const MAX_SESSION_AUDIO_BASE64_BYTES = 2_500_000;
-const VALID_CEFR_LEVELS: ReadonlyArray<CefrLevel> = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
+const VALID_CEFR_LEVELS: ReadonlyArray<CefrLevel> = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 export type DecisionInputBlock =
   { type: 'text'; text: string } | { type: 'audio'; data: string; mime_type: 'audio/wav' };
@@ -279,6 +279,7 @@ const CEFR_CRITERIA: Record<CefrLevel, string> = {
   B1: 'Clear connected speech handling everyday and workplace situations with minor errors.',
   B2: 'Fluent, varied structures, effective reasoning and clear pronunciation under nuance.',
   C1: 'Natural near-native pace, precise register/idioms, nuanced articulation and minimal errors.',
+  C2: 'Near-native mastery, effortless idiomatic precision, nuanced pragmatics/keigo/register, zero systematic breakdown.',
 };
 
 export interface TurnPronunciationDecisionResult {
@@ -855,7 +856,7 @@ export interface PlacementDecisionResult {
 
 /**
  * Workflow D: Calibrated Quick Placement classifier evaluating up to 2 placement audio clips
- * + transcripts into `A0..C1` probabilities.
+ * + transcripts into `A0..C2` probabilities.
  */
 export async function evaluatePlacementDecision(params: {
   apiKey: string;

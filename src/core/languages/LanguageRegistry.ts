@@ -1,6 +1,7 @@
 import { createAppError } from '../errors/AppError';
 import { BUILTIN_LANGUAGE_CODES, FORBIDDEN_RECORD_KEYS } from '../storage/constants';
 import type {
+  CatalogSituation,
   CefrLevel,
   ExamPack,
   LanguageCode,
@@ -16,7 +17,16 @@ import {
   type PhoneticsProvider,
 } from './PhoneticsProvider';
 
-const BEGINNER_BANDS = new Set(['A0', 'A1', 'HSK 1-2', 'N5', 'TOPIK I', 'TOPIK 1']);
+const BEGINNER_BANDS = new Set([
+  'A0',
+  'A1',
+  'HSK 1',
+  'HSK 2',
+  'HSK 1-2',
+  'N5',
+  'TOPIK I',
+  'TOPIK 1',
+]);
 const VALID_SPEED_UNITS = new Set(['wpm', 'spm', 'cpm']);
 const VALID_PHONETICS_MODES = new Set(['none', 'pinyin_lazy', 'ruby_ast', 'hangul_rr']);
 const VALID_TRACK_IDS = new Set<TrackId>(['beginner', 'everyday', 'workplace', 'exam', 'byo']);
@@ -103,6 +113,71 @@ const WORKPLACE_DOMAINS = new Set<SpeakingDomainId>([
   'tech_projects',
 ]);
 
+/** Native proficiency level metadata for a language's catalog tabs & band selectors. */
+export interface CatalogLevelSpec {
+  key: string;
+  label: string;
+  cefr: CefrLevel;
+  defaultBand: string;
+}
+
+export const DEFAULT_CEFR_CATALOG_LEVELS: ReadonlyArray<CatalogLevelSpec> = [
+  { key: 'A0', label: 'A0', cefr: 'A0', defaultBand: 'A0' },
+  { key: 'A1', label: 'A1', cefr: 'A1', defaultBand: 'A1' },
+  { key: 'A2', label: 'A2', cefr: 'A2', defaultBand: 'A2' },
+  { key: 'B1', label: 'B1', cefr: 'B1', defaultBand: 'B1' },
+  { key: 'B2', label: 'B2', cefr: 'B2', defaultBand: 'B2' },
+  { key: 'C1', label: 'C1', cefr: 'C1', defaultBand: 'C1' },
+  { key: 'C2', label: 'C2', cefr: 'C2', defaultBand: 'C2' },
+];
+
+/** Canonical native level systems for each built-in language (`EN CEFR`, `ZH HSK 3.0`, `JA JLPT/BJT`, `KO TOPIK`). */
+export const CATALOG_LEVELS_BY_LANGUAGE: Record<string, ReadonlyArray<CatalogLevelSpec>> = {
+  en: DEFAULT_CEFR_CATALOG_LEVELS,
+  zh: [
+    { key: 'A0', label: 'Pinyin (A0)', cefr: 'A0', defaultBand: 'A0' },
+    { key: 'HSK 1', label: 'HSK 1', cefr: 'A1', defaultBand: 'HSK 1' },
+    { key: 'HSK 2', label: 'HSK 2', cefr: 'A2', defaultBand: 'HSK 2' },
+    { key: 'HSK 3', label: 'HSK 3', cefr: 'B1', defaultBand: 'HSK 3' },
+    { key: 'HSK 4', label: 'HSK 4', cefr: 'B1', defaultBand: 'HSK 4' },
+    { key: 'HSK 5', label: 'HSK 5', cefr: 'B2', defaultBand: 'HSK 5' },
+    { key: 'HSK 6', label: 'HSK 6', cefr: 'C1', defaultBand: 'HSK 6' },
+    { key: 'HSK 7-9', label: 'HSK 7–9', cefr: 'C2', defaultBand: 'HSK 7' },
+  ],
+  ja: [
+    { key: 'A0', label: 'Kana (A0)', cefr: 'A0', defaultBand: 'A0' },
+    { key: 'N5', label: 'N5', cefr: 'A1', defaultBand: 'N5' },
+    { key: 'N4', label: 'N4', cefr: 'A2', defaultBand: 'N4' },
+    { key: 'N3', label: 'N3', cefr: 'B1', defaultBand: 'N3' },
+    { key: 'N2', label: 'N2', cefr: 'B2', defaultBand: 'N2' },
+    { key: 'N1', label: 'N1', cefr: 'C1', defaultBand: 'N1' },
+    { key: 'N1+', label: 'N1+ / J1+', cefr: 'C2', defaultBand: 'N1+' },
+  ],
+  ko: [
+    { key: 'A0', label: 'Hangul (A0)', cefr: 'A0', defaultBand: 'A0' },
+    { key: 'TOPIK 1', label: 'TOPIK 1', cefr: 'A1', defaultBand: 'TOPIK 1' },
+    { key: 'TOPIK 2', label: 'TOPIK 2', cefr: 'A2', defaultBand: 'TOPIK 2' },
+    { key: 'TOPIK 3', label: 'TOPIK 3', cefr: 'B1', defaultBand: 'TOPIK 3' },
+    { key: 'TOPIK 4', label: 'TOPIK 4', cefr: 'B1', defaultBand: 'TOPIK 4' },
+    { key: 'TOPIK 5', label: 'TOPIK 5', cefr: 'B2', defaultBand: 'TOPIK 5' },
+    { key: 'TOPIK 6', label: 'TOPIK 6', cefr: 'C1', defaultBand: 'TOPIK 6' },
+  ],
+};
+
+const CEFR_TO_NATIVE_FALLBACK: Record<string, Partial<Record<CefrLevel, string>>> = {
+  zh: { A0: 'A0', A1: 'HSK 1', A2: 'HSK 2', B1: 'HSK 4', B2: 'HSK 5', C1: 'HSK 6', C2: 'HSK 7-9' },
+  ja: { A0: 'A0', A1: 'N5', A2: 'N4', B1: 'N3', B2: 'N2', C1: 'N1', C2: 'N1+' },
+  ko: {
+    A0: 'A0',
+    A1: 'TOPIK 1',
+    A2: 'TOPIK 2',
+    B1: 'TOPIK 4',
+    B2: 'TOPIK 5',
+    C1: 'TOPIK 6',
+    C2: 'TOPIK 6',
+  },
+};
+
 const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
   en: {
     A0: 'A0',
@@ -111,14 +186,16 @@ const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
     B1: 'B1',
     B2: 'B2',
     C1: 'C1',
+    C2: 'C2',
   },
   zh: {
     A0: 'A0',
-    A1: 'HSK 1-2',
-    A2: 'HSK 1-2',
+    A1: 'HSK 1',
+    A2: 'HSK 2',
     B1: 'HSK 3',
     B2: 'HSK 5',
     C1: 'HSK 6',
+    C2: 'HSK 7',
   },
   ja: {
     A0: 'A0',
@@ -127,6 +204,7 @@ const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
     B1: 'N3',
     B2: 'N2',
     C1: 'N1',
+    C2: 'N1+',
   },
   ko: {
     A0: 'A0',
@@ -135,8 +213,119 @@ const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
     B1: 'TOPIK 3',
     B2: 'TOPIK 5',
     C1: 'TOPIK 6',
+    C2: 'TOPIK 6',
   },
 };
+
+/** Returns the language-native catalog levels (`A0..C2`, `HSK 1..7-9`, `N5..N1+`, `TOPIK 1..6`). */
+export function getCatalogLevelsForLanguage(
+  language: LanguageCode,
+): ReadonlyArray<CatalogLevelSpec> {
+  return CATALOG_LEVELS_BY_LANGUAGE[language.trim().toLowerCase()] ?? DEFAULT_CEFR_CATALOG_LEVELS;
+}
+
+/** Resolves a `CatalogSituation`'s canonical native level key with fallback from `(language, level)`. */
+export function resolveSituationNativeLevel(
+  situation: Pick<CatalogSituation, 'language' | 'level' | 'nativeLevel'>,
+): string {
+  const explicit = situation.nativeLevel?.trim();
+  if (explicit) {
+    return explicit;
+  }
+  const fallbackTable = CEFR_TO_NATIVE_FALLBACK[situation.language.trim().toLowerCase()];
+  return fallbackTable?.[situation.level] ?? situation.level;
+}
+
+/** Maps any target band label (`HSK 4`, `HSK 8`, `N2`, `J1+`, `TOPIK 3`, `IELTS 6.5`, etc.) to a catalog level key. */
+export function mapBandToCatalogLevel(language: LanguageCode, band: string): string {
+  const lang = language.trim().toLowerCase();
+  const norm = band
+    .trim()
+    .toUpperCase()
+    .replace(/\u2013/g, '-');
+  if (lang === 'en') {
+    if (norm === 'A0') return 'A0';
+    if (norm === 'A1') return 'A1';
+    if (norm === 'A2') return 'A2';
+    if (norm === 'B1' || norm === 'TOEIC 140+' || norm === 'IELTS 5.5') return 'B1';
+    if (norm === 'B2' || norm === 'IELTS 6.5') return 'B2';
+    if (norm === 'C1' || norm === 'IELTS 7.5' || norm === 'TOEIC 180+') return 'C1';
+    if (norm === 'C2' || norm === 'IELTS 8.5' || norm.includes('8.0')) return 'C2';
+    return 'B1';
+  }
+  if (lang === 'zh') {
+    if (norm === 'A0') return 'A0';
+    if (norm === 'HSK 1' || norm === 'HSK 1-2' || norm === 'A1') return 'HSK 1';
+    if (norm === 'HSK 2' || norm === 'A2') return 'HSK 2';
+    if (norm === 'HSK 3' || norm === 'B1') return 'HSK 3';
+    if (norm === 'HSK 4') return 'HSK 4';
+    if (norm === 'HSK 5' || norm === 'B2') return 'HSK 5';
+    if (norm === 'HSK 6' || norm === 'C1') return 'HSK 6';
+    if (
+      norm === 'HSK 7' ||
+      norm === 'HSK 8' ||
+      norm === 'HSK 9' ||
+      norm === 'HSK 7-9' ||
+      norm === 'C2'
+    ) {
+      return 'HSK 7-9';
+    }
+    return 'HSK 3';
+  }
+  if (lang === 'ja') {
+    if (norm === 'A0') return 'A0';
+    if (norm === 'N5' || norm === 'J5' || norm === 'A1') return 'N5';
+    if (norm === 'N4' || norm === 'J4' || norm === 'A2') return 'N4';
+    if (norm === 'N3' || norm === 'J3' || norm === 'B1') return 'N3';
+    if (norm === 'N2' || norm === 'J2' || norm === 'B2') return 'N2';
+    if (norm === 'N1' || norm === 'J1' || norm === 'C1') return 'N1';
+    if (norm === 'N1+' || norm === 'J1+' || norm === 'C2') return 'N1+';
+    return 'N3';
+  }
+  if (lang === 'ko') {
+    if (norm === 'A0') return 'A0';
+    if (norm === 'TOPIK 1' || norm === 'TOPIK I' || norm === 'A1') return 'TOPIK 1';
+    if (norm === 'TOPIK 2' || norm === 'A2') return 'TOPIK 2';
+    if (norm === 'TOPIK 3' || norm === 'B1') return 'TOPIK 3';
+    if (norm === 'TOPIK 4' || norm === 'TOPIK II') return 'TOPIK 4';
+    if (norm === 'TOPIK 5' || norm === 'B2') return 'TOPIK 5';
+    if (norm === 'TOPIK 6' || norm === 'C1' || norm === 'C2') return 'TOPIK 6';
+    return 'TOPIK 3';
+  }
+  if (
+    norm === 'A0' ||
+    norm === 'A1' ||
+    norm === 'A2' ||
+    norm === 'B1' ||
+    norm === 'B2' ||
+    norm === 'C1' ||
+    norm === 'C2'
+  ) {
+    return norm;
+  }
+  return 'B1';
+}
+
+/** Maps a language's catalog level key back to its target band setting, preserving HSK 7/8/9 selection when applicable. */
+export function mapCatalogLevelToTargetBand(
+  language: LanguageCode,
+  catalogLevelKey: string,
+  currentBand?: string,
+): string {
+  const lang = language.trim().toLowerCase();
+  if (lang === 'zh' && catalogLevelKey === 'HSK 7-9') {
+    const trimmed = currentBand?.trim().toUpperCase();
+    if (trimmed === 'HSK 7' || trimmed === 'HSK 8' || trimmed === 'HSK 9') {
+      return currentBand!.trim();
+    }
+  }
+  const specs = getCatalogLevelsForLanguage(lang);
+  const found = specs.find((spec) => spec.key === catalogLevelKey);
+  if (found) {
+    return found.defaultBand;
+  }
+  return mapCefrToTargetBand(lang, 'B1');
+}
 
 /** Derives a compatible `TrackId` from a catalog situation's CEFR level and domain (`SPEC-P4-M4` §3.1). */
 export function deriveTrackFromCatalog(
@@ -161,7 +350,9 @@ const EXAM_ONLY_BANDS = new Set([
   'IELTS 5.5',
   'IELTS 6.5',
   'IELTS 7.5',
+  'IELTS 8.5',
   'TOEIC 140+',
+  'TOEIC 180+',
   'J5',
   'J4',
   'J3',
@@ -169,8 +360,17 @@ const EXAM_ONLY_BANDS = new Set([
   'J1',
   'J1+',
 ]);
-const TOEIC_BANDS = new Set(['B1', 'B2', 'C1', 'TOEIC 140+']);
-const IELTS_BANDS = new Set(['B1', 'B2', 'C1', 'IELTS 5.5', 'IELTS 6.5', 'IELTS 7.5']);
+const TOEIC_BANDS = new Set(['B1', 'B2', 'C1', 'C2', 'TOEIC 140+', 'TOEIC 180+']);
+const IELTS_BANDS = new Set([
+  'B1',
+  'B2',
+  'C1',
+  'C2',
+  'IELTS 5.5',
+  'IELTS 6.5',
+  'IELTS 7.5',
+  'IELTS 8.5',
+]);
 const BJT_BANDS = new Set(['J5', 'J4', 'J3', 'J2', 'J1', 'J1+']);
 
 /**
@@ -221,10 +421,13 @@ export const BUILTIN_EN_PROFILE: LanguageProfile = {
     'B1',
     'B2',
     'C1',
+    'C2',
     'IELTS 5.5',
     'IELTS 6.5',
     'IELTS 7.5',
+    'IELTS 8.5',
     'TOEIC 140+',
+    'TOEIC 180+',
   ],
   availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
 };
@@ -236,7 +439,18 @@ export const BUILTIN_ZH_PROFILE: LanguageProfile = {
   speedUnit: 'spm',
   phoneticsMode: 'pinyin_lazy',
   defaultVoiceName: 'Kore',
-  bandOptions: ['A0', 'HSK 1-2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'],
+  bandOptions: [
+    'A0',
+    'HSK 1',
+    'HSK 2',
+    'HSK 3',
+    'HSK 4',
+    'HSK 5',
+    'HSK 6',
+    'HSK 7',
+    'HSK 8',
+    'HSK 9',
+  ],
   availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
 };
 
@@ -247,7 +461,7 @@ export const BUILTIN_JA_PROFILE: LanguageProfile = {
   speedUnit: 'cpm',
   phoneticsMode: 'ruby_ast',
   defaultVoiceName: 'Aoede',
-  bandOptions: ['A0', 'N5', 'N4', 'N3', 'N2', 'N1', 'J5', 'J4', 'J3', 'J2', 'J1', 'J1+'],
+  bandOptions: ['A0', 'N5', 'N4', 'N3', 'N2', 'N1', 'N1+', 'J5', 'J4', 'J3', 'J2', 'J1', 'J1+'],
   availableTracks: ['everyday', 'beginner', 'workplace', 'exam', 'byo'],
 };
 

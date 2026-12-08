@@ -1,3 +1,4 @@
+import { getCatalogLevelsForLanguage } from '../../../core/languages/LanguageRegistry';
 import type {
   CefrLevel,
   ExamPack,
@@ -5,7 +6,7 @@ import type {
   SpeakingDomainId,
 } from '../../../core/storage/types';
 
-export const CEFR_LEVELS: ReadonlyArray<CefrLevel> = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
+export const CEFR_LEVELS: ReadonlyArray<CefrLevel> = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 export const SPEAKING_DOMAINS: ReadonlyArray<SpeakingDomainId> = [
   'daily_life',
@@ -45,6 +46,7 @@ const LEVEL_LABELS_BY_LANG: Record<string, Record<CefrLevel, string>> = {
     B1: 'B1',
     B2: 'B2',
     C1: 'C1',
+    C2: 'C2',
   },
   zh: {
     A0: 'A0 (Khởi đầu)',
@@ -53,6 +55,7 @@ const LEVEL_LABELS_BY_LANG: Record<string, Record<CefrLevel, string>> = {
     B1: 'B1 (HSK 3-4)',
     B2: 'B2 (HSK 5)',
     C1: 'C1 (HSK 6)',
+    C2: 'C2 (HSK 7–9)',
   },
   ja: {
     A0: 'A0 (Kana)',
@@ -61,6 +64,7 @@ const LEVEL_LABELS_BY_LANG: Record<string, Record<CefrLevel, string>> = {
     B1: 'B1 (N3)',
     B2: 'B2 (N2)',
     C1: 'C1 (N1)',
+    C2: 'C2 (N1+ / J1+)',
   },
   ko: {
     A0: 'A0 (Hangul)',
@@ -69,12 +73,36 @@ const LEVEL_LABELS_BY_LANG: Record<string, Record<CefrLevel, string>> = {
     B1: 'B1 (TOPIK 3-4)',
     B2: 'B2 (TOPIK 5)',
     C1: 'C1 (TOPIK 6)',
+    C2: 'C2 (TOPIK 6)',
   },
 };
 
 export function formatLevelBadge(language: LanguageCode, level: CefrLevel): string {
-  const table = LEVEL_LABELS_BY_LANG[language.toLowerCase()];
-  return table ? table[level] : level;
+  const table = LEVEL_LABELS_BY_LANG[language.trim().toLowerCase()];
+  return table?.[level] ?? level;
+}
+
+/** Formats a catalog level key (`HSK 4`, `N1+`, `TOPIK 3`, `A0`) or CEFR code into its UI display label. */
+export function formatCatalogLevelBadge(language: LanguageCode, levelOrNative: string): string {
+  const normalized = levelOrNative.trim();
+  const specs = getCatalogLevelsForLanguage(language);
+  const byKey = specs.find((spec) => spec.key === normalized);
+  if (byKey) {
+    return byKey.label;
+  }
+  const upper = normalized.toUpperCase();
+  const byCaseInsensitiveKey = specs.find((spec) => spec.key.toUpperCase() === upper);
+  if (byCaseInsensitiveKey) {
+    return byCaseInsensitiveKey.label;
+  }
+  const byCefr = specs.find((spec) => spec.cefr === upper);
+  if (byCefr) {
+    return byCefr.label;
+  }
+  if ((CEFR_LEVELS as ReadonlyArray<string>).includes(upper)) {
+    return formatLevelBadge(language, upper as CefrLevel);
+  }
+  return levelOrNative;
 }
 
 export interface ExamTypeOption {

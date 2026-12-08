@@ -31,6 +31,7 @@ const PACE_BENCHMARKS: Record<'en' | 'zh' | 'ko' | 'ja', Record<CefrLevel, [numb
     B1: [110, 155],
     B2: [125, 170],
     C1: [135, 185],
+    C2: [145, 195],
   },
   zh: {
     A0: [70, 120],
@@ -39,6 +40,7 @@ const PACE_BENCHMARKS: Record<'en' | 'zh' | 'ko' | 'ja', Record<CefrLevel, [numb
     B1: [145, 205],
     B2: [165, 230],
     C1: [180, 255],
+    C2: [195, 270],
   },
   ko: {
     A0: [65, 115],
@@ -47,6 +49,7 @@ const PACE_BENCHMARKS: Record<'en' | 'zh' | 'ko' | 'ja', Record<CefrLevel, [numb
     B1: [140, 200],
     B2: [165, 225],
     C1: [180, 250],
+    C2: [195, 265],
   },
   ja: {
     A0: [90, 160],
@@ -55,6 +58,7 @@ const PACE_BENCHMARKS: Record<'en' | 'zh' | 'ko' | 'ja', Record<CefrLevel, [numb
     B1: [210, 295],
     B2: [245, 340],
     C1: [270, 375],
+    C2: [295, 405],
   },
 };
 
@@ -70,14 +74,13 @@ export function mapTargetBandToCefr(targetBandOrCefr: string): CefrLevel {
     norm === 'N5' ||
     norm === 'TOPIK 1' ||
     norm === 'TOPIK I' ||
-    norm === 'HSK 1-2' ||
     norm === 'HSK 1' ||
-    norm === 'HSK 2' ||
+    norm === 'HSK 1-2' ||
     norm === 'J5'
   ) {
     return 'A1';
   }
-  if (norm === 'A2' || norm === 'N4' || norm === 'TOPIK 2' || norm === 'J4') {
+  if (norm === 'A2' || norm === 'N4' || norm === 'TOPIK 2' || norm === 'HSK 2' || norm === 'J4') {
     return 'A2';
   }
   if (
@@ -107,15 +110,32 @@ export function mapTargetBandToCefr(targetBandOrCefr: string): CefrLevel {
   }
   if (
     norm === 'C1' ||
-    norm === 'C2' ||
     norm === 'N1' ||
     norm === 'TOPIK 6' ||
     norm === 'HSK 6' ||
     norm === 'IELTS 7.5' ||
-    norm === 'J1' ||
-    norm === 'J1+'
+    norm === 'TOEIC 180+' ||
+    norm === 'J1'
   ) {
     return 'C1';
+  }
+  if (
+    norm === 'C2' ||
+    norm === 'N1+' ||
+    norm === 'J1+' ||
+    norm === 'HSK 7' ||
+    norm === 'HSK 8' ||
+    norm === 'HSK 9' ||
+    norm === 'HSK 7-9' ||
+    norm === 'HSK 7–9' ||
+    norm === 'IELTS 8.0' ||
+    norm === 'IELTS 8.5' ||
+    norm.startsWith('IELTS 8.') ||
+    norm.startsWith('IELTS 9.') ||
+    norm.startsWith('8.') ||
+    norm.startsWith('9.')
+  ) {
+    return 'C2';
   }
   return 'B1';
 }

@@ -1,4 +1,8 @@
-import { deriveTrackFromCatalog, mapCefrToTargetBand } from '../languages/LanguageRegistry';
+import {
+  deriveTrackFromCatalog,
+  mapCatalogLevelToTargetBand,
+  resolveSituationNativeLevel,
+} from '../languages/LanguageRegistry';
 import type { CatalogSituation, CefrLevel, PersonaMood, ScenarioPack } from '../storage/types';
 
 export interface CompileCatalogOptions {
@@ -37,6 +41,11 @@ const LEVEL_HINTS_VI: Record<CefrLevel, [string, string, string]> = {
     'Cấu trúc lập luận súc tích, cân bằng các đánh đổi và dẫn dắt hướng giải quyết.',
     'Ứng biến mượt mà trước câu hỏi phản biện hoặc tình huống bất ngờ.',
   ],
+  C2: [
+    'Diễn đạt tự nhiên như người bản xứ với thành ngữ tinh tế, ẩn dụ và sắc thái ngữ dụng chuẩn xác.',
+    'Lập luận sắc bén, phản biện đa chiều và xử lý câu hỏi xoáy hoặc tình huống nhạy cảm một cách điềm tĩnh.',
+    'Linh hoạt chuyển đổi thanh điệu, kính ngữ hoặc văn phong theo từng đối tượng giao tiếp phức tạp.',
+  ],
 };
 
 const LEVEL_GUIDANCE_EN: Record<CefrLevel, string> = {
@@ -46,6 +55,7 @@ const LEVEL_GUIDANCE_EN: Record<CefrLevel, string> = {
   B1: 'use natural intermediate phrasing, realistic follow-up prompts, and moderate complexity',
   B2: 'use fluent upper-intermediate expressions, nuanced negotiation, and natural conversational speed',
   C1: 'use sophisticated idiomatic phrasing, subtle register, and probing follow-up questions',
+  C2: 'use effortless native-level nuance, idiomatic precision, pragmatic mastery, and challenging abstract follow-ups',
 };
 
 const PERSONA_MOOD_NOTES_EN: Record<PersonaMood, string> = {
@@ -58,7 +68,7 @@ function normalizeTitleVi(title: string): string {
   return title.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
 }
 
-/** Returns 3 static Vietnamese speaking strategy hints tailored to a CEFR level (`A0..C1`). */
+/** Returns 3 static Vietnamese speaking strategy hints tailored to a CEFR level (`A0..C2`). */
 export function buildStaticLevelHints(level: CefrLevel): string[] {
   return [...LEVEL_HINTS_VI[level]];
 }
@@ -93,7 +103,10 @@ export function compileCatalogSituationToScenario(
   opts?: CompileCatalogOptions,
 ): ScenarioPack {
   const track = deriveTrackFromCatalog(situation.level, situation.domain);
-  const targetBand = mapCefrToTargetBand(situation.language, situation.level);
+  const targetBand = mapCatalogLevelToTargetBand(
+    situation.language,
+    resolveSituationNativeLevel(situation),
+  );
   const levelGuidance = LEVEL_GUIDANCE_EN[situation.level];
   const twistIdx = opts?.twistIndex;
   const selectedTwist =

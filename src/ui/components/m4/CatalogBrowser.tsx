@@ -14,23 +14,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
   deriveTrackFromCatalog,
+  getCatalogLevelsForLanguage,
+  mapBandToCatalogLevel,
   mapCefrToTargetBand,
+  resolveSituationNativeLevel,
 } from '../../../core/languages/LanguageRegistry';
 import { compileCatalogSituationToScenario } from '../../../core/packs/CatalogCompiler';
 import { BUILTIN_LANGUAGE_CODES } from '../../../core/storage/constants';
-import type { CatalogSituation, CefrLevel, SpeakingDomainId } from '../../../core/storage/types';
+import type { CatalogSituation, SpeakingDomainId } from '../../../core/storage/types';
 import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { formatTrainingModeLabel, isRubyAstLanguage } from '../../utils/languageHelpers';
-import { mapBandToCefrLevel } from '../QuickSetupBar';
 import { RubyText } from '../RubyText';
-import {
-  CEFR_LEVELS,
-  DOMAIN_LABELS_VI,
-  formatLevelBadge,
-  SPEAKING_DOMAINS,
-} from './catalogDisplay';
+import { DOMAIN_LABELS_VI, formatCatalogLevelBadge, SPEAKING_DOMAINS } from './catalogDisplay';
 
 const PAGE_SIZE = 20;
 
@@ -41,7 +38,7 @@ export interface CatalogBrowserProps {
 }
 
 /**
- * Lazy-loaded 2,400+ Level-Indexed Speaking Catalog Browser + `#101+` AI Expander (`SPEC-P4-M4` §3.1–3.2).
+ * Lazy-loaded 2,900+ Level-Indexed Speaking Catalog Browser + `#101+` AI Expander (`SPEC-P4-M4` §3.1–3.2).
  */
 export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const isSecureContext = useAppStore((s) => s.isSecureContext);
@@ -65,7 +62,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const enterWarmup = useSessionStore((s) => s.enterWarmup);
 
   const activeLang = settings.preferredLanguage;
-  const [selectedLevel, setSelectedLevel] = useState<CefrLevel>('A1');
+  const levelSpecs = useMemo(() => getCatalogLevelsForLanguage(activeLang), [activeLang]);
+  const [selectedLevelKey, setSelectedLevelKey] = useState<string>(() => {
+    const specs = getCatalogLevelsForLanguage(activeLang);
+    return specs.find((spec) => spec.cefr === 'A1')?.key ?? specs[0]?.key ?? 'A1';
+  });
   const prevBandRef = useRef(settings.preferredBand);
   const [selectedDomain, setSelectedDomain] = useState<SpeakingDomainId | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<CatalogStatusFilter>('all');
@@ -76,10 +77,19 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   useEffect(() => {
     if (prevBandRef.current !== settings.preferredBand) {
       prevBandRef.current = settings.preferredBand;
-      setSelectedLevel(mapBandToCefrLevel(settings.preferredBand));
+      setSelectedLevelKey(mapBandToCatalogLevel(activeLang, settings.preferredBand));
+      setPage(1);
+      return;
+    }
+    if (!levelSpecs.some((spec) => spec.key === selectedLevelKey)) {
+      const a1Fallback = levelSpecs.find((spec) => spec.cefr === 'A1')?.key;
+      setSelectedLevelKey(a1Fallback ?? levelSpecs[0]?.key ?? 'A0');
       setPage(1);
     }
-  }, [settings.preferredBand]);
+  }, [activeLang, settings.preferredBand, levelSpecs, selectedLevelKey]);
+
+  const activeLevelSpec = levelSpecs.find((spec) => spec.key === selectedLevelKey) ?? levelSpecs[0];
+  const activeLevelBadge = activeLevelSpec?.label ?? selectedLevelKey;
 
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -133,10 +143,14 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   );
 
   const levelSituations = useMemo(() => {
-    const curated = (staticCatalog ?? []).filter((sit) => sit.level === selectedLevel);
-    const aiForLevel = aiSituationsForLang.filter((sit) => sit.level === selectedLevel);
+    const curated = (staticCatalog ?? []).filter(
+      (sit) => resolveSituationNativeLevel(sit) === selectedLevelKey,
+    );
+    const aiForLevel = aiSituationsForLang.filter(
+      (sit) => resolveSituationNativeLevel(sit) === selectedLevelKey,
+    );
     return [...curated, ...aiForLevel].sort((a, b) => a.num - b.num);
-  }, [staticCatalog, aiSituationsForLang, selectedLevel]);
+  }, [staticCatalog, aiSituationsForLang, selectedLevelKey]);
 
   const levelCompletedCount = useMemo(
     () => levelSituations.filter((sit) => completedSet.has(sit.id)).length,
@@ -275,7 +289,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     try {
       const created = await generateAiCatalogBatch({
         language: activeLang,
-        level: selectedLevel,
+        level: activeLevelSpec?.cefr ?? 'B1',
+        nativeLevel: activeLevelSpec?.key,
         domain: selectedDomain === 'all' ? undefined : selectedDomain,
         topicHint: topicHint.trim() || undefined,
         count: 10,
@@ -283,7 +298,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       setTopicHint('');
       setAiStatus({
         kind: 'success',
-        message: `Đã thêm ${created.length} tình huống AI mới (#101+) cho cấp độ ${selectedLevel}.`,
+        message: `Đã thêm ${created.length} tình huống AI mới (#101+) cho cấp độ ${activeLevelBadge}.`,
       });
     } catch (err) {
       setAiStatus({
@@ -298,6 +313,9 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const activeModeLabel = formatTrainingModeLabel(
     selectedMode === 'exam_sim' ? 'roleplay' : selectedMode,
   );
+  const firstLevelLabel = levelSpecs[0]?.label ?? 'A0';
+  const lastLevelLabel = levelSpecs[levelSpecs.length - 1]?.label ?? 'C2';
+  const totalCatalogCountLabel = staticCatalog?.length ? String(staticCatalog.length) : '2.900+';
 
   return (
     <section
@@ -310,7 +328,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-bold text-[var(--text-primary)]">
-              Kho Tình huống Nói ({formatLevelBadge(activeLang, selectedLevel)} ·{' '}
+              Kho Tình huống Nói ({activeLevelBadge} ·{' '}
               <span data-testid="catalog-level-completion">
                 {levelCompletedCount}/{levelSituations.length}
               </span>{' '}
@@ -324,7 +342,8 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)]">
-            600 tình huống chuẩn hóa theo cấp độ A0–C1 kèm Twist ngẫu nhiên và mở rộng vô hạn #101+.
+            {totalCatalogCountLabel} tình huống chuẩn hóa theo cấp độ {firstLevelLabel}–
+            {lastLevelLabel} kèm Twist ngẫu nhiên và mở rộng vô hạn #101+.
           </p>
         </div>
       </div>
@@ -376,17 +395,17 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         </p>
       )}
 
-      <div role="group" aria-label="Cấp độ CEFR" className="flex flex-wrap gap-2">
-        {CEFR_LEVELS.map((level) => {
-          const active = selectedLevel === level;
+      <div role="group" aria-label="Cấp độ luyện nói" className="flex flex-wrap gap-2">
+        {levelSpecs.map((spec) => {
+          const active = selectedLevelKey === spec.key;
           return (
             <button
-              key={level}
+              key={spec.key}
               type="button"
-              data-testid={`catalog-level-tab-${level}`}
+              data-testid={`catalog-level-tab-${spec.key}`}
               aria-pressed={active}
               onClick={() => {
-                setSelectedLevel(level);
+                setSelectedLevelKey(spec.key);
                 setPage(1);
               }}
               className={`min-h-10 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
@@ -395,7 +414,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
               }`}
             >
-              {formatLevelBadge(activeLang, level)}
+              {spec.label}
             </button>
           );
         })}
@@ -531,7 +550,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                         {numLabel}
                       </span>
                       <span className="rounded-md bg-[var(--tint-ai-bg)] px-2 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                        {sit.level}
+                        {formatCatalogLevelBadge(sit.language, resolveSituationNativeLevel(sit))}
                       </span>
                       {isAiSituation && (
                         <span className="rounded-md bg-[var(--tint-ai-bg)] px-1.5 py-0.5 font-semibold text-[var(--state-ai-speaking)]">

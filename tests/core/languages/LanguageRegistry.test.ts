@@ -8,7 +8,11 @@ import {
   LanguageRegistry,
   deriveTrackFromCatalog,
   getAllowedBandsForTrack,
+  getCatalogLevelsForLanguage,
+  mapBandToCatalogLevel,
+  mapCatalogLevelToTargetBand,
   mapCefrToTargetBand,
+  resolveSituationNativeLevel,
 } from '../../../src/core/languages/LanguageRegistry';
 import {
   JaRubyPhoneticsProvider,
@@ -180,9 +184,11 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
         'B1',
         'B2',
         'C1',
+        'C2',
         'IELTS 5.5',
         'IELTS 6.5',
         'IELTS 7.5',
+        'IELTS 8.5',
       ]);
       expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'beginner')).toEqual(['A0', 'N5']);
       expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'everyday')).toEqual([
@@ -191,6 +197,7 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
         'N3',
         'N2',
         'N1',
+        'N1+',
       ]);
       expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'exam')).toEqual([
         'J5',
@@ -320,6 +327,7 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
         'B1',
         'B2',
         'C1',
+        'C2',
       ]);
       expect(getAllowedBandsForTrack(BUILTIN_JA_PROFILE, 'beginner')).toEqual(['A0', 'N5']);
       expect(getAllowedBandsForTrack(BUILTIN_KO_PROFILE, 'beginner')).toEqual(['A0', 'TOPIK 1']);
@@ -339,17 +347,75 @@ describe('LanguageRegistry & Lazy ZH Pinyin (TC-23, BR-10, ADR-004)', () => {
     it('maps CEFR levels to native target bands across EN, ZH, JA, KO and unknown fallback', () => {
       expect(mapCefrToTargetBand('en', 'A1')).toBe('A1');
       expect(mapCefrToTargetBand('en', 'C1')).toBe('C1');
+      expect(mapCefrToTargetBand('en', 'C2')).toBe('C2');
       expect(mapCefrToTargetBand('zh', 'A0')).toBe('A0');
-      expect(mapCefrToTargetBand('zh', 'A1')).toBe('HSK 1-2');
+      expect(mapCefrToTargetBand('zh', 'A1')).toBe('HSK 1');
+      expect(mapCefrToTargetBand('zh', 'A2')).toBe('HSK 2');
       expect(mapCefrToTargetBand('zh', 'B1')).toBe('HSK 3');
       expect(mapCefrToTargetBand('zh', 'B2')).toBe('HSK 5');
       expect(mapCefrToTargetBand('zh', 'C1')).toBe('HSK 6');
+      expect(mapCefrToTargetBand('zh', 'C2')).toBe('HSK 7');
       expect(mapCefrToTargetBand('ja', 'A1')).toBe('N5');
       expect(mapCefrToTargetBand('ja', 'C1')).toBe('N1');
+      expect(mapCefrToTargetBand('ja', 'C2')).toBe('N1+');
       expect(mapCefrToTargetBand('ko', 'A1')).toBe('TOPIK 1');
+      expect(mapCefrToTargetBand('ko', 'B1')).toBe('TOPIK 3');
       expect(mapCefrToTargetBand('ko', 'B2')).toBe('TOPIK 5');
       expect(mapCefrToTargetBand('ko', 'C1')).toBe('TOPIK 6');
       expect(mapCefrToTargetBand('fr', 'B2')).toBe('B2');
+    });
+
+    it('provides native catalog level systems (EN A0-C2, ZH HSK 1-9, JA N5-N1+, KO TOPIK 1-6) and preserves HSK 7-9 bands', () => {
+      expect(getCatalogLevelsForLanguage('en').map((l) => l.key)).toEqual([
+        'A0',
+        'A1',
+        'A2',
+        'B1',
+        'B2',
+        'C1',
+        'C2',
+      ]);
+      expect(getCatalogLevelsForLanguage('zh').map((l) => l.key)).toEqual([
+        'A0',
+        'HSK 1',
+        'HSK 2',
+        'HSK 3',
+        'HSK 4',
+        'HSK 5',
+        'HSK 6',
+        'HSK 7-9',
+      ]);
+      expect(getCatalogLevelsForLanguage('ja').map((l) => l.key)).toEqual([
+        'A0',
+        'N5',
+        'N4',
+        'N3',
+        'N2',
+        'N1',
+        'N1+',
+      ]);
+      expect(getCatalogLevelsForLanguage('ko').map((l) => l.key)).toEqual([
+        'A0',
+        'TOPIK 1',
+        'TOPIK 2',
+        'TOPIK 3',
+        'TOPIK 4',
+        'TOPIK 5',
+        'TOPIK 6',
+      ]);
+
+      expect(mapBandToCatalogLevel('zh', 'HSK 1-2')).toBe('HSK 1');
+      expect(mapBandToCatalogLevel('zh', 'HSK 9')).toBe('HSK 7-9');
+      expect(mapBandToCatalogLevel('ja', 'J1+')).toBe('N1+');
+      expect(mapBandToCatalogLevel('ko', 'TOPIK 3')).toBe('TOPIK 3');
+      expect(mapBandToCatalogLevel('en', 'IELTS 8.5')).toBe('C2');
+
+      expect(mapCatalogLevelToTargetBand('zh', 'HSK 7-9', 'HSK 9')).toBe('HSK 9');
+      expect(mapCatalogLevelToTargetBand('zh', 'HSK 7-9', 'HSK 3')).toBe('HSK 7');
+      expect(resolveSituationNativeLevel({ language: 'zh', level: 'C2' })).toBe('HSK 7-9');
+      expect(
+        resolveSituationNativeLevel({ language: 'ko', level: 'B1', nativeLevel: 'TOPIK 3' }),
+      ).toBe('TOPIK 3');
     });
   });
 });

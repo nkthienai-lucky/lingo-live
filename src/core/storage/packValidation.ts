@@ -6,6 +6,8 @@ import {
   BUILTIN_KO_PROFILE,
   BUILTIN_ZH_PROFILE,
   getAllowedBandsForTrack,
+  getCatalogLevelsForLanguage,
+  resolveSituationNativeLevel,
 } from '../languages/LanguageRegistry';
 import {
   CatalogPackSchema,
@@ -30,11 +32,26 @@ export const EXPECTED_EXAM_PACK_COUNT = 14;
 export const EXPECTED_STUDY_PATH_PACK_COUNT = 4;
 export const EXPECTED_CATALOG_PACK_COUNT = 4;
 export const EXPECTED_CATALOG_ITEMS_PER_LEVEL = 100;
-export const EXPECTED_CATALOG_ITEMS_PER_LANG = 600;
-export const MAX_CATALOG_BYTES = 358_400; // < 350 KiB
+export const EXPECTED_CATALOG_ITEMS_BY_LANG: Record<string, number> = {
+  en: 700,
+  zh: 800,
+  ja: 700,
+  ko: 700,
+};
+/** @deprecated Use `EXPECTED_CATALOG_ITEMS_BY_LANG` for per-language totals. */
+export const EXPECTED_CATALOG_ITEMS_PER_LANG = 700;
+export const MAX_CATALOG_BYTES = 512_000; // < 500 KiB
 export const MIN_STUDY_PATH_LESSONS = 15;
 
-export const REQUIRED_CEFR_LEVELS: readonly CefrLevel[] = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
+export const REQUIRED_CEFR_LEVELS: readonly CefrLevel[] = [
+  'A0',
+  'A1',
+  'A2',
+  'B1',
+  'B2',
+  'C1',
+  'C2',
+];
 export const REQUIRED_SPEAKING_DOMAINS: readonly SpeakingDomainId[] = [
   'daily_life',
   'food_shopping',
@@ -151,7 +168,7 @@ function validateJaCatalogStringIfRuby(text: string, contextLabel: string): void
   }
 }
 
-/** Validates a single language catalog pack (`600` items, `100` per CEFR level, `12` domains, `< 350 KiB`). */
+/** Validates a single language catalog pack (`700–800` items, `100` per native level, `12` domains, `< 500 KiB`). */
 function validateCatalogEntries(
   manifest: PackManifest,
   catalogsByPath: ReadonlyMap<string, unknown> | undefined,
@@ -193,7 +210,7 @@ function validateCatalogEntries(
     }
     if (diskFile.size <= 0 || diskFile.size >= MAX_CATALOG_BYTES) {
       throw new Error(
-        `Catalog file size ${diskFile.size} B exceeds < ${MAX_CATALOG_BYTES} B (< 350 KiB) limit: ${entry.path}`,
+        `Catalog file size ${diskFile.size} B exceeds < ${MAX_CATALOG_BYTES} B (< 500 KiB) limit: ${entry.path}`,
       );
     }
 
@@ -203,14 +220,20 @@ function validateCatalogEntries(
     }
     const items = CatalogPackSchema.parse(raw);
 
-    if (items.length !== entry.count || items.length !== EXPECTED_CATALOG_ITEMS_PER_LANG) {
+    const expectedTotal =
+      EXPECTED_CATALOG_ITEMS_BY_LANG[entry.language] ?? EXPECTED_CATALOG_ITEMS_PER_LANG;
+    if (items.length !== entry.count || items.length !== expectedTotal) {
       throw new Error(
-        `Catalog ${entry.id} count mismatch: manifest=${entry.count}, actual=${items.length}, expected=${EXPECTED_CATALOG_ITEMS_PER_LANG}`,
+        `Catalog ${entry.id} count mismatch: manifest=${entry.count}, actual=${items.length}, expected=${expectedTotal}`,
       );
     }
 
-    const numsByLevel = new Map<CefrLevel, Set<number>>();
-    const titlesByLevel = new Map<CefrLevel, Set<string>>();
+    const nativeLevelSpecs = getCatalogLevelsForLanguage(entry.language);
+    const expectedCefrByNativeLevel = new Map(
+      nativeLevelSpecs.map((spec) => [spec.key, spec.cefr]),
+    );
+    const numsByNativeLevel = new Map<string, Set<number>>();
+    const titlesByNativeLevel = new Map<string, Set<string>>();
     const coveredDomains = new Set<SpeakingDomainId>();
 
     for (const situation of items) {
@@ -224,33 +247,46 @@ function validateCatalogEntries(
       }
       catalogById.set(situation.id, situation);
 
+      const nativeLevel = resolveSituationNativeLevel(situation);
+      const expectedCefr = expectedCefrByNativeLevel.get(nativeLevel);
+      if (!expectedCefr) {
+        throw new Error(
+          `Catalog situation ${situation.id} has unexpected nativeLevel "${nativeLevel}" for language "${entry.language}"`,
+        );
+      }
+      if (situation.level !== expectedCefr) {
+        throw new Error(
+          `Catalog situation ${situation.id} level "${situation.level}" mismatches expected CEFR "${expectedCefr}" for nativeLevel "${nativeLevel}"`,
+        );
+      }
+
       if (situation.num < 1 || situation.num > EXPECTED_CATALOG_ITEMS_PER_LEVEL) {
         throw new Error(
           `Catalog situation ${situation.id} num ${situation.num} out of range 1..${EXPECTED_CATALOG_ITEMS_PER_LEVEL}`,
         );
       }
 
-      let levelNums = numsByLevel.get(situation.level);
+      let levelNums = numsByNativeLevel.get(nativeLevel);
       if (!levelNums) {
         levelNums = new Set<number>();
-        numsByLevel.set(situation.level, levelNums);
+        numsByNativeLevel.set(nativeLevel, levelNums);
       }
       if (levelNums.has(situation.num)) {
         throw new Error(
-          `Duplicate catalog num ${situation.num} in (${situation.language}, ${situation.level})`,
+          `Duplicate catalog num ${situation.num} in (${situation.language}, ${nativeLevel})`,
         );
       }
       levelNums.add(situation.num);
 
-      let levelTitles = titlesByLevel.get(situation.level);
+      let levelTitles = titlesByNativeLevel.get(nativeLevel);
       if (!levelTitles) {
         levelTitles = new Set<string>();
-        titlesByLevel.set(situation.level, levelTitles);
+        titlesByNativeLevel.set(nativeLevel, levelTitles);
       }
       const normTitle = normalizeCatalogTitleVi(situation.titleVi);
       if (!normTitle || levelTitles.has(normTitle)) {
         throw new Error(
-          `Duplicate catalog titleVi "${situation.titleVi}" in (${situation.language}, ${situation.level})`,
+          `Duplicate catalog titleVi "${situation.titleVi}" in (${situation.language}, ${nativeLevel})`,
         );
       }
       levelTitles.add(normTitle);
@@ -272,11 +308,11 @@ function validateCatalogEntries(
       catalogSituationCount += 1;
     }
 
-    for (const level of REQUIRED_CEFR_LEVELS) {
-      const countForLevel = numsByLevel.get(level)?.size ?? 0;
+    for (const spec of nativeLevelSpecs) {
+      const countForLevel = numsByNativeLevel.get(spec.key)?.size ?? 0;
       if (countForLevel !== EXPECTED_CATALOG_ITEMS_PER_LEVEL) {
         throw new Error(
-          `Catalog ${entry.id} level ${level} has ${countForLevel} items, expected ${EXPECTED_CATALOG_ITEMS_PER_LEVEL}`,
+          `Catalog ${entry.id} native level ${spec.key} has ${countForLevel} items, expected ${EXPECTED_CATALOG_ITEMS_PER_LEVEL}`,
         );
       }
     }

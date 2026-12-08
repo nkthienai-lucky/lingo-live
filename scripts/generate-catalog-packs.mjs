@@ -8,21 +8,54 @@ import { LEVEL_A2_ITEMS } from './catalog-data/level-a2.mjs';
 import { LEVEL_B1_ITEMS } from './catalog-data/level-b1.mjs';
 import { LEVEL_B2_ITEMS } from './catalog-data/level-b2.mjs';
 import { LEVEL_C1_ITEMS } from './catalog-data/level-c1.mjs';
+import { LEVEL_C2_ITEMS } from './catalog-data/level-c2.mjs';
+import { LEVEL_BRIDGE_B1_ITEMS } from './catalog-data/level-bridge-b1.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const OUTPUT_DIR = resolve(__dirname, '../public/packs/catalog');
 
-const MAX_CATALOG_BYTES = 358_400;
+const MAX_CATALOG_BYTES = 512_000;
 const LANGUAGES = ['en', 'zh', 'ja', 'ko'];
-const LEVELS = [
-  { code: 'A0', slug: 'a0', items: LEVEL_A0_ITEMS },
-  { code: 'A1', slug: 'a1', items: LEVEL_A1_ITEMS },
-  { code: 'A2', slug: 'a2', items: LEVEL_A2_ITEMS },
-  { code: 'B1', slug: 'b1', items: LEVEL_B1_ITEMS },
-  { code: 'B2', slug: 'b2', items: LEVEL_B2_ITEMS },
-  { code: 'C1', slug: 'c1', items: LEVEL_C1_ITEMS },
-];
+const LEVELS_BY_LANGUAGE = {
+  en: [
+    { code: 'A0', nativeLevel: 'A0', slug: 'a0', items: LEVEL_A0_ITEMS },
+    { code: 'A1', nativeLevel: 'A1', slug: 'a1', items: LEVEL_A1_ITEMS },
+    { code: 'A2', nativeLevel: 'A2', slug: 'a2', items: LEVEL_A2_ITEMS },
+    { code: 'B1', nativeLevel: 'B1', slug: 'b1', items: LEVEL_B1_ITEMS },
+    { code: 'B2', nativeLevel: 'B2', slug: 'b2', items: LEVEL_B2_ITEMS },
+    { code: 'C1', nativeLevel: 'C1', slug: 'c1', items: LEVEL_C1_ITEMS },
+    { code: 'C2', nativeLevel: 'C2', slug: 'c2', items: LEVEL_C2_ITEMS },
+  ],
+  zh: [
+    { code: 'A0', nativeLevel: 'A0', slug: 'a0', items: LEVEL_A0_ITEMS },
+    { code: 'A1', nativeLevel: 'HSK 1', slug: 'a1', items: LEVEL_A1_ITEMS },
+    { code: 'A2', nativeLevel: 'HSK 2', slug: 'a2', items: LEVEL_A2_ITEMS },
+    { code: 'B1', nativeLevel: 'HSK 3', slug: 'hsk3', items: LEVEL_BRIDGE_B1_ITEMS },
+    { code: 'B1', nativeLevel: 'HSK 4', slug: 'b1', items: LEVEL_B1_ITEMS },
+    { code: 'B2', nativeLevel: 'HSK 5', slug: 'b2', items: LEVEL_B2_ITEMS },
+    { code: 'C1', nativeLevel: 'HSK 6', slug: 'c1', items: LEVEL_C1_ITEMS },
+    { code: 'C2', nativeLevel: 'HSK 7-9', slug: 'hsk79', items: LEVEL_C2_ITEMS },
+  ],
+  ja: [
+    { code: 'A0', nativeLevel: 'A0', slug: 'a0', items: LEVEL_A0_ITEMS },
+    { code: 'A1', nativeLevel: 'N5', slug: 'a1', items: LEVEL_A1_ITEMS },
+    { code: 'A2', nativeLevel: 'N4', slug: 'a2', items: LEVEL_A2_ITEMS },
+    { code: 'B1', nativeLevel: 'N3', slug: 'b1', items: LEVEL_B1_ITEMS },
+    { code: 'B2', nativeLevel: 'N2', slug: 'b2', items: LEVEL_B2_ITEMS },
+    { code: 'C1', nativeLevel: 'N1', slug: 'c1', items: LEVEL_C1_ITEMS },
+    { code: 'C2', nativeLevel: 'N1+', slug: 'c2', items: LEVEL_C2_ITEMS },
+  ],
+  ko: [
+    { code: 'A0', nativeLevel: 'A0', slug: 'a0', items: LEVEL_A0_ITEMS },
+    { code: 'A1', nativeLevel: 'TOPIK 1', slug: 'a1', items: LEVEL_A1_ITEMS },
+    { code: 'A2', nativeLevel: 'TOPIK 2', slug: 'a2', items: LEVEL_A2_ITEMS },
+    { code: 'B1', nativeLevel: 'TOPIK 3', slug: 'topik3', items: LEVEL_BRIDGE_B1_ITEMS },
+    { code: 'B1', nativeLevel: 'TOPIK 4', slug: 'b1', items: LEVEL_B1_ITEMS },
+    { code: 'B2', nativeLevel: 'TOPIK 5', slug: 'b2', items: LEVEL_B2_ITEMS },
+    { code: 'C1', nativeLevel: 'TOPIK 6', slug: 'c1', items: LEVEL_C1_ITEMS },
+  ],
+};
 
 const EXPECTED_DOMAINS = new Set([
   'daily_life',
@@ -75,10 +108,8 @@ function assertValidRubyIfAnnotated(text, context) {
 }
 
 function deriveRecommendedModes(level, domain) {
-  if (
-    (level === 'B2' || level === 'C1') &&
-    (domain === 'society_debate' || domain === 'culture_media')
-  ) {
+  const isUpper = level === 'B2' || level === 'C1' || level === 'C2';
+  if (isUpper && (domain === 'society_debate' || domain === 'culture_media')) {
     return ['debate', 'retell'];
   }
   if (
@@ -87,13 +118,13 @@ function deriveRecommendedModes(level, domain) {
     domain === 'business_negotiation' ||
     domain === 'tech_projects'
   ) {
-    if (level === 'B2' || level === 'C1') {
+    if (isUpper) {
       return ['coach', 'drill_432'];
     }
     return level === 'A0' ? ['roleplay'] : ['coach'];
   }
   if (
-    (level === 'B2' || level === 'C1') &&
+    isUpper &&
     (domain === 'food_shopping' || domain === 'travel_transport' || domain === 'health_emergency')
   ) {
     return ['roleplay', 'reflex'];
@@ -104,10 +135,16 @@ function deriveRecommendedModes(level, domain) {
 function buildLanguageCatalog(lang) {
   const entries = [];
   const seenDomains = new Set();
+  const levels = LEVELS_BY_LANGUAGE[lang];
+  if (!levels) {
+    throw new Error(`Missing level configuration for language "${lang}"`);
+  }
 
-  for (const level of LEVELS) {
+  for (const level of levels) {
     if (level.items.length !== 100) {
-      throw new Error(`Level ${level.code} expected 100 items, got ${level.items.length}`);
+      throw new Error(
+        `Level ${level.code} (${level.nativeLevel}) expected 100 items, got ${level.items.length}`,
+      );
     }
     const seenTitles = new Set();
 
@@ -123,7 +160,9 @@ function buildLanguageCatalog(lang) {
 
       const normalizedTitle = raw.titleVi.trim().toLowerCase();
       if (!normalizedTitle || seenTitles.has(normalizedTitle)) {
-        throw new Error(`Duplicate or empty titleVi in (${lang}, ${level.code}): "${raw.titleVi}"`);
+        throw new Error(
+          `Duplicate or empty titleVi in (${lang}, ${level.nativeLevel}): "${raw.titleVi}"`,
+        );
       }
       seenTitles.add(normalizedTitle);
 
@@ -154,6 +193,7 @@ function buildLanguageCatalog(lang) {
         num,
         language: lang,
         level: level.code,
+        nativeLevel: level.nativeLevel,
         domain: raw.domain,
         titleVi: raw.titleVi.trim(),
         setting: raw.setting.trim(),
