@@ -258,43 +258,41 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 
 @keyframes lingo-modal-in {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translateY(8px) scale(0.975);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
 @keyframes lingo-backdrop-in {
   from {
-    opacity: 0;
+    opacity: 0.01;
   }
   to {
     opacity: 1;
   }
 }
 
-@keyframes lingo-fade-up {
+@keyframes lingo-screen-fade {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.01;
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 @keyframes lingo-panel-in {
   from {
-    opacity: 0;
+    opacity: 0.01;
     transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -305,7 +303,7 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -331,23 +329,23 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 }
 
 .lingo-modal-in {
-  animation: lingo-modal-in 180ms var(--ease-spring) both;
+  animation: lingo-modal-in 180ms var(--ease-spring) backwards;
 }
 
 .lingo-backdrop-in {
-  animation: lingo-backdrop-in 140ms ease-out both;
+  animation: lingo-backdrop-in 140ms ease-out backwards;
 }
 
 .lingo-screen-in {
-  animation: lingo-fade-up 180ms var(--ease-spring) both;
+  animation: lingo-screen-fade 160ms ease-out backwards;
 }
 
 .lingo-panel-in {
-  animation: lingo-panel-in 180ms var(--ease-spring) both;
+  animation: lingo-panel-in 180ms var(--ease-spring) backwards;
 }
 
 .lingo-twist-enter {
-  animation: lingo-twist-swap 200ms var(--ease-spring) both;
+  animation: lingo-twist-swap 200ms var(--ease-spring) backwards;
 }
 
 .lingo-spin-once {
