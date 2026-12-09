@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-06` |
-| **Phiên bản** | `v1.2` |
+| **Phiên bản** | `v1.3` *(UX v2: plugin Capacitor mới `@capacitor/app`, `@capacitor/haptics`, `@capacitor-community/keep-awake`; `theme-boot.js`; ngân sách chunk; trước đó `v1.2`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [ADR-001](adr/ADR-001-cross-platform-stack.md) · [ADR-005](adr/ADR-005-optional-cloud-sync-d1.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) |
 
 Tài liệu này chốt **lựa chọn công nghệ (ADR-001)** tối ưu nhất cho tiêu chí **"deploy cả App & Web nhẹ, nhanh, chính xác"**, kèm ngân sách dung lượng (Bundle Budget), quy trình deploy trên từng nền tảng và cổng CI/CD.
@@ -46,6 +46,7 @@ Chọn **Phương án 1**:
 | Tiếng Trung Pinyin | `pinyin-pro` | ~30 KB | **Dynamic `import()`** — chỉ tải khi user chọn Tiếng Trung |
 | Tiếng Hàn Romanization | Tự viết bằng TypeScript thuần | ~2 KB | Zero dependency |
 | Tiếng Nhật Furigana | Render `{kanji|kana}` sang `<ruby>` | ~0.5 KB | Không nhúng từ điển 17MB |
+| Plugin native (Capacitor) | `@capacitor/app`, `@capacitor/haptics`, `@capacitor-community/keep-awake` | 0 (chỉ build `capacitor`) | `import()` động; entry web không chứa `@capacitor` (`UX-XC-40/41/44`) |
 | **Tổng Initial Web JS** | **Mục tiêu cứng: `< 180 KB gzipped`** | **~85–110 KB** | Nhẹ hơn mục tiêu tối đa gần 2x |
 
 ---
@@ -62,18 +63,19 @@ Chọn **Phương án 1**:
 
 ### 3.2. Android App (Capacitor — Build với `VITE_TARGET=capacitor`, tắt PWA Service Worker)
 - Khởi tạo `npx cap add android` từ chính `dist/` đã build.
+- **Plugin Capacitor 7 thêm ở UX v2** (chỉ `import()` động trong build `capacitor`, **0 byte** trong entry web — `check:bundle` kiểm): `@capacitor/app@^7.1.2` (nút Back phần cứng: đóng dialog → hỏi xác nhận khi phiên chạy → thoát app, `UX-XC-40`), `@capacitor/haptics@^7.0.5` (rung nhẹ PTT), `@capacitor-community/keep-awake@^7.1.0` (giữ màn hình sáng trong phiên; bản `8` yêu cầu Capacitor `>= 8` nên dùng `7`). Sau khi thêm/đổi phải chạy `npx cap sync android` (và `ios`). `LingoAudioPlugin.openAppSettings()` (Kotlin/Swift) mở trang cài đặt ứng dụng khi quyền micro bị từ chối; `android.adjustMarginsForEdgeToEdge: 'auto'` cho Android 15. *(Chưa build Gradle/Xcode cho các thay đổi native này.)*
 - Permissions khai báo trong `AndroidManifest.xml`: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `BLUETOOTH_CONNECT`, `INTERNET`.
 - **Phát hành**: Build file `.apk` ký bằng keystore cá nhân để cài trực tiếp lên điện thoại (sideload trong 10 giây) hoặc `.aab` nếu đưa lên Google Play. Dung lượng mục tiêu **6–12 MB**.
 
 ### 3.3. iOS App (Capacitor)
 - Khởi tạo `npx cap add ios`.
-- Khai báo `NSMicrophoneUsageDescription` trong `Info.plist`.
+- Khai báo `NSMicrophoneUsageDescription` trong `Info.plist` và bản tiếng Việt `ios/App/App/vi.lproj/InfoPlist.strings` (+ `CFBundleLocalizations = [en, vi]`; cần thêm tệp vào target Xcode và `knownRegions` có `vi` — chưa xác minh trên máy).
 - Triển khai `LingoAudioPlugin` cấu hình `AVAudioSession.voiceChat` (bắt buộc để dùng hardware AEC và tai nghe AirPods/Bluetooth mượt mà) + lưu API key vào **iOS Keychain**.
 - **Phát hành**: Build qua Xcode chạy trực tiếp trên iPhone cá nhân hoặc phát hành qua **TestFlight / App Store**.
 
 ### 3.4. Desktop App (Tauri v2 — Tùy chọn Giai đoạn M3)
 - Bọc `dist/` bằng Tauri v2 (Linux `.AppImage`/`.deb`, macOS `.dmg`, Windows `.exe`), dung lượng **~6–10 MB**.
-- Bổ sung global shortcut (giữ phím tắt Push-to-Talk ngay cả khi đang mở cửa sổ ghi chú khác).
+- Bổ sung global shortcut (giữ phím tắt Push-to-Talk ngay cả khi đang mở cửa sổ ghi chú khác). Từ UX v2, nếu OS từ chối đăng ký phím, `TauriHotkeyAdapter` báo `onUnavailable` → toast; menu Edit/Quit/About (Rust, cần cho Cmd+C/V trong ô key trên macOS) **hoãn** sau `Gate M3-Device`.
 
 ### 3.5. Cổng mở rộng SaaS trong tương lai (Zero Frontend Rewrite)
 Hiện tại là app cá nhân BYOK (key nằm trên máy người dùng). Nếu sau này bạn muốn mở rộng thành dịch vụ công cộng cho nhiều người dùng mà **không lộ API key**:
@@ -95,3 +97,9 @@ Hiện tại là app cá nhân BYOK (key nằm trên máy người dùng). Nếu
    - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **không vượt quá 180KB** (gói kịch bản JSON & ảnh `.webp` đặt trong `public/packs/`, fetch theo nhu cầu).
 4. **Auto Deploy**:
    - Push lên nhánh `main` → GitHub Actions chạy `typecheck + test + bundle-check` → chạy tùy chọn `npx wrangler d1 migrations apply <D1_DATABASE_NAME> --remote` nếu có `D1_DATABASE_ID` → deploy bản Web/PWA mới lên Cloudflare Pages kèm `_headers` CSP/Cache.
+
+## 5. Ghi chú UX v2 về ngân sách & triển khai (2026-12-09)
+
+- **Ngân sách chunk** (`scripts/check-bundle.mjs`, gzip-9): `StageScreen <= 30 KiB` (`30.720 B`), CSS `<= 20 KiB`, `*Modal-*` `<= 10 KiB`; tổng entry web `< 180 KiB` (mục tiêu UX v2 `159.970 B`). Số đo web khi đóng UX-3: entry `143.826 B`, tổng (kèm `theme-boot.js`) `144.309 B`. Các màn `lazy()` (`ExploreScreen`, `ReviewScreen`, `SetupSheet`, `HomeSpeakingHub`, `ExamStagePanel`, `NavLayer`, `InstallPrompt`, wizard onboarding) và nhiều fragment locale (`src/locales/lazy/*`) nằm ngoài entry.
+- **Tài sản tĩnh `'self'`**: `public/theme-boot.js` (CSP `script-src 'self'`, không script inline), `public/audio/exam-beep.wav` (chưa trong `workbox.globPatterns`).
+- **PWA**: manifest tách icon `any`/`maskable`, `shortcuts` *Nói ngay*/*Ôn lỗi*; thẻ cài PWA chỉ ở `Idle` (`BR-31`).
