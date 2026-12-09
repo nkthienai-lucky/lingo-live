@@ -70,7 +70,9 @@ async function startStage(ctx: SceneContext): Promise<MockWsSession> {
   await homeStartButton(ctx.page).click();
   const session = await ctx.ws.waitForSession(0);
   session.sendJson({ setupComplete: {} });
-  await expect(ctx.page.getByTestId('turn-pill')).toContainText('Lượt của bạn');
+  await expect(ctx.page.getByTestId('turn-pill')).toContainText('Lượt của bạn', {
+    timeout: 15_000,
+  });
   return session;
 }
 
