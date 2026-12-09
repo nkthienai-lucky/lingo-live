@@ -21,7 +21,7 @@
  * uxHome.entry                         eager (Home shell: connect-key card, hub skeleton)
  * uxMode                               eager while empty (reserved; move to lazy/ once chunk-only)
  * uxOnboarding uxReview uxProgress      (same)
- * uxPlatform
+ * uxPlatform                            lazy/platform.ts StageScreen, PWA install card
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
  * uxStage uxMic
  * uxDebrief                             lazy/debrief.ts  DebriefScreen
@@ -46,7 +46,6 @@ import uxHomeEntry from './vi/uxHome.entry.json';
 import uxOnboarding from './vi/uxOnboarding.json';
 import uxReview from './vi/uxReview.json';
 import uxProgress from './vi/uxProgress.json';
-import uxPlatform from './vi/uxPlatform.json';
 // Lazy fragments: types only here (erased at build); values live in `./lazy/*`.
 import type settingsRecovery from './vi/settingsRecovery.json';
 import type retellMask from './vi/retellMask.json';
@@ -58,6 +57,7 @@ import type uxMic from './vi/uxMic.json';
 import type uxStage from './vi/uxStage.json';
 import type uxDebrief from './vi/uxDebrief.json';
 import type uxSettings from './vi/uxSettings.json';
+import type uxPlatform from './vi/uxPlatform.json';
 import type uxNav from './vi/uxNav.json';
 import type uxHome from './vi/uxHome.json';
 
@@ -169,7 +169,6 @@ registerLocaleFragment({
   uxOnboarding,
   uxReview,
   uxProgress,
-  uxPlatform,
 });
 
 const DEFAULT_LOCALE = 'vi';

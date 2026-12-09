@@ -1,4 +1,7 @@
+import '../../locales/lazy/platform';
+import { t } from '../../locales';
 import type { GlobalHotkeyAdapter } from '../../core/storage/ports';
+import { useToastStore } from '../../state/toastStore';
 
 export const DEFAULT_TAURI_PTT_SHORTCUT = 'CommandOrControl+Shift+Space';
 
@@ -14,6 +17,15 @@ export interface TauriGlobalShortcutDriver {
 export interface TauriHotkeyAdapterOptions {
   driver?: TauriGlobalShortcutDriver;
   logger?: Pick<Console, 'info'>;
+  /** Called when the OS refuses the global shortcut; defaults to a gentle toast (`UX-XC-46`). */
+  onUnavailable?: (shortcut: string) => void;
+}
+
+/** Tells the user the global shortcut is taken; in-app Space keeps working. Never logs the key. */
+export function notifyHotkeyUnavailable(shortcut: string): void {
+  useToastStore
+    .getState()
+    .push({ tone: 'warning', message: t('uxPlatform.hotkey.failed', { shortcut }) });
 }
 
 function createDefaultDriver(): TauriGlobalShortcutDriver {
@@ -43,10 +55,12 @@ function createDefaultDriver(): TauriGlobalShortcutDriver {
 export class TauriHotkeyAdapter implements GlobalHotkeyAdapter {
   private readonly driver: TauriGlobalShortcutDriver;
   private readonly logger: Pick<Console, 'info'>;
+  private readonly onUnavailable: (shortcut: string) => void;
 
   constructor(options: TauriHotkeyAdapterOptions = {}) {
     this.driver = options.driver ?? createDefaultDriver();
     this.logger = options.logger ?? console;
+    this.onUnavailable = options.onUnavailable ?? notifyHotkeyUnavailable;
   }
 
   async registerPttToggle(
@@ -71,6 +85,7 @@ export class TauriHotkeyAdapter implements GlobalHotkeyAdapter {
       this.logger.info(
         `[LingoLive][INFO] Global shortcut (${resolvedShortcut}) unavailable on current compositor; falling back to in-app Space shortcut.`,
       );
+      this.onUnavailable(resolvedShortcut);
       return () => undefined;
     }
   }

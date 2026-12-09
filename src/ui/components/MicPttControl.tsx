@@ -4,10 +4,13 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { canOpenAppSettings, openAppSettings } from '../../adapters/shared/appSettings';
+import '../../locales/lazy/platform';
 import { t } from '../../locales';
 import { selectMicUiState } from '../../state/selectMicUiState';
 import { useSessionStore } from '../../state/sessionStore';
@@ -98,9 +101,9 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
 
   // Tapping the mic while the AI talks interrupts it (`UX-STG-01`, `UX-BM-09`). Keyboard and mouse act
   // at once; touch/pen need a short hold so a stray tap does not cut the AI off.
-  const handleMicClick = () => {
+  const handleMicClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (!micUi.canBargeIn) {
-      handleClick();
+      handleClick(event);
       return;
     }
     const press = pressRef.current;
@@ -126,7 +129,10 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     (error?.code === 'LL-AUD-302' || error?.code === 'LL-AUD-303');
   const isMicLost = sessionState === 'Ready' && error?.code === 'LL-AUD-306';
   const permissionState = useMicPermissionState(isMicError && error?.code === 'LL-AUD-302');
-  const isPermissionDenied = error?.code === 'LL-AUD-302' && permissionState === 'denied';
+  // The WebView Permissions API is unreliable in native shells, where a refusal cannot be re-asked
+  // either: treat LL-AUD-302 as "denied" there so the app-settings shortcut is offered (`UX-XC-28`).
+  const isPermissionDenied =
+    error?.code === 'LL-AUD-302' && (permissionState === 'denied' || canOpenAppSettings());
   const micErrorGuidance =
     error?.code === 'LL-AUD-302'
       ? t('components.micPttControl.micPermissionDenied')
@@ -352,7 +358,19 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
               </p>
             </div>
           )}
-          <div className="flex justify-end">
+          <div className="flex flex-col justify-end gap-2 sm:flex-row">
+            {isPermissionDenied && canOpenAppSettings() && (
+              <button
+                type="button"
+                data-testid="mic-open-app-settings-btn"
+                onClick={() => {
+                  void openAppSettings();
+                }}
+                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
+              >
+                <span>{t('uxPlatform.openSettings')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

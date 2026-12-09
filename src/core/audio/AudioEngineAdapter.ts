@@ -48,6 +48,12 @@ export interface AudioEngineAdapter {
   playPcm24kChunks(chunks: string[], opts?: AudioPlaybackOptions): Promise<void>;
   flushPlayback(): void;
   isPlaying(): boolean;
+  /**
+   * Current AI output loudness, 0..1 (RMS of what is being played), or `null` when the engine
+   * cannot measure it right now (HTML-audio slow path, native engine, nothing playing). The UI then
+   * falls back to a fixed animation (`UX-STG-26`). Optional so older engines/mocks stay valid.
+   */
+  getOutputLevel?(): number | null;
 
   /** Lifecycle subscriptions consumed by Core (TurnWavRecorder + Session State Machine). */
   onPlaybackDrained(cb: () => void): () => void;

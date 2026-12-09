@@ -45,6 +45,10 @@ const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
 const ExploreScreen = lazy(loadExplore);
 const ReviewScreen = lazy(loadReview);
 const NavLayer = lazy(() => import('./ui/nav/NavLayer'));
+/** PWA install card is a browser concept; native shells never show it (`UX-XC-45`). */
+const isNativeTarget =
+  import.meta.env.VITE_TARGET === 'capacitor' || import.meta.env.VITE_TARGET === 'tauri';
+const InstallPrompt = lazy(() => import('./ui/components/pwa/InstallPrompt'));
 const SettingsScreen = lazy(loadSettings);
 
 /** Bottom bar / rail order: Nói · Khám phá · Ôn tập · Cài đặt (`OD-05`). */
@@ -711,6 +715,11 @@ export function App() {
       <Suspense fallback={null}>
         <NavLayer screen={screen} />
       </Suspense>
+      {!isNativeTarget && (
+        <Suspense fallback={null}>
+          <InstallPrompt />
+        </Suspense>
+      )}
       <ToastRegion />
     </div>
   );

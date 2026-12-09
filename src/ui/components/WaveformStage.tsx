@@ -59,8 +59,61 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
     sessionState === 'Ready' && (readySubState === 'WaitingAI' || readySubState === 'SilenceNudge');
 
   const barRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const aiBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const audio = useAppStore((s) => s.adapters?.audio);
+  const [isAiLevelDriven, setIsAiLevelDriven] = useState(false);
   const signalRef = useRef<HTMLSpanElement | null>(null);
   const [isTooQuiet, setIsTooQuiet] = useState(false);
+
+  // AI bars follow the real output loudness when the engine can measure it; otherwise (HTML-audio
+  // slow path, native engine, reduced motion) they keep the fixed animation (`UX-STG-26`).
+  useEffect(() => {
+    const reduced =
+      document.documentElement.dataset.motion === 'reduce' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    if (!isAiSpeaking || isAiFinishing || reduced || typeof audio?.getOutputLevel !== 'function') {
+      setIsAiLevelDriven(false);
+      return;
+    }
+    let level = 0;
+    let driven = false;
+    let rafId = 0;
+    const bars = aiBarRefs.current;
+    const paint = () => {
+      const raw = audio.getOutputLevel?.() ?? null;
+      if (raw === null) {
+        if (driven) {
+          driven = false;
+          setIsAiLevelDriven(false);
+        }
+      } else {
+        if (!driven) {
+          driven = true;
+          setIsAiLevelDriven(true);
+        }
+        level += (raw - level) * 0.35;
+        const normalized = Math.min(1, Math.max(0.12, level * 4));
+        BAR_WEIGHTS.forEach((weight, idx) => {
+          const bar = bars[idx];
+          if (bar) {
+            const scale = Math.max(MIN_BAR_SCALE, Math.min(1, weight * normalized));
+            bar.style.transform = `scaleY(${scale.toFixed(3)})`;
+          }
+        });
+      }
+      rafId = requestAnimationFrame(paint);
+    };
+    rafId = requestAnimationFrame(paint);
+    return () => {
+      cancelAnimationFrame(rafId);
+      bars.forEach((bar) => {
+        if (bar) {
+          bar.style.transform = '';
+        }
+      });
+      setIsAiLevelDriven(false);
+    };
+  }, [audio, isAiSpeaking, isAiFinishing]);
 
   useEffect(() => {
     if (!isUserSpeaking) {
@@ -362,12 +415,18 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
               {AI_WAVE_DELAYS_MS.map((delayMs, idx) => (
                 <span
                   key={idx}
+                  ref={(el) => {
+                    aiBarRefs.current[idx] = el;
+                  }}
                   data-testid="waveform-bar"
+                  data-level-driven={isAiLevelDriven ? 'true' : undefined}
                   style={{ animationDelay: `${delayMs}ms` }}
                   className={`${AI_WAVE_HEIGHTS[idx] ?? 'h-8'} w-1.5 origin-center rounded-full bg-[var(--state-ai-speaking)] ${
                     isAiFinishing
                       ? 'scale-y-50 opacity-60'
-                      : 'animate-[lingo-wave_1.1s_ease-in-out_infinite] motion-reduce:animate-none'
+                      : isAiLevelDriven
+                        ? ''
+                        : 'animate-[lingo-wave_1.1s_ease-in-out_infinite] motion-reduce:animate-none'
                   }`}
                 />
               ))}
