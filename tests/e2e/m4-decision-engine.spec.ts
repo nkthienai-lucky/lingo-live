@@ -171,7 +171,7 @@ test.describe('Phase 4 Gemini Decision 1 E2E Integration', () => {
         turnComplete: true,
       },
     });
-    await expect(page.getByText('Nhấn giữ nút Mic để đọc theo')).toBeVisible();
+    await expect(page.locator('span', { hasText: 'Nhấn giữ nút Micro để đọc theo' })).toBeVisible();
     await expect(page.getByTestId('mic-ptt-button')).toBeEnabled();
 
     await page.keyboard.down('Space');
@@ -182,7 +182,7 @@ test.describe('Phase 4 Gemini Decision 1 E2E Integration', () => {
     await page.keyboard.up('Space');
 
     await expect(page.getByTestId('pronunciation-decision-badge')).toContainText(
-      /AI Decision: Đạt/i,
+      /Chấm phát âm: Đạt/i,
     );
     await expect(page.getByTestId('pronunciation-passed-badge')).toBeVisible();
 

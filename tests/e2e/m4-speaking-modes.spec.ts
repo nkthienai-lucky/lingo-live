@@ -177,15 +177,21 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     await seedActiveKeyViaUi(page, 'M4B Key', MOCK_KEY_M4B);
 
     // 1. Configure SpeakingPartnerBar + select Reflex mode
-    await page.getByTestId('toggle-speaking-partner-btn').click();
-    const partnerBar = page.getByTestId('speaking-partner-bar');
+    // The partner bar now lives inside the setup sheet (WP-2.8), next to the mode picker.
+    await page.getByTestId('home-config-chip').click();
+    const setupSheet = page.getByTestId('setup-sheet');
+    await expect(setupSheet).toBeVisible();
+    await setupSheet.getByTestId('toggle-speaking-partner-btn').click();
+    const partnerBar = setupSheet.getByTestId('speaking-partner-bar');
     await expect(partnerBar).toBeVisible();
     await partnerBar.getByTestId('partner-correction-strict').click();
     await partnerBar.getByTestId('partner-pace-fast_challenging').click();
     await partnerBar.getByTestId('partner-mood-skeptical').click();
     await partnerBar.getByTestId('partner-voice-select').selectOption('Fenrir');
 
-    await setHomeAxes(page, { mode: 'reflex' });
+    await setupSheet.getByLabel('Chế độ', { exact: true }).selectOption('reflex');
+    await setupSheet.getByTestId('setup-apply-btn').click();
+    await expect(setupSheet).toBeHidden();
     await page.getByTestId('start-session-btn').click();
 
     const wsReflex = await wsMock.waitForSession(0);
