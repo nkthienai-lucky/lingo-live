@@ -3,6 +3,13 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-3` Đóng mục A còn lại (`SPEC-UX-V2`, `WP-3.7`) — `M5` = `GATE_REVIEW`
+- `test:` `tests/e2e/ux-v2-exam-mobile.spec.ts` (`TC-UX-EXAM-05`): đồng hồ + đề trong màn đầu 360×740 ở 4 pha, reconnect giữa `speak` đứng đồng hồ rồi *Tiếp tục câu N*, strict ẩn Hint/transcript, thẻ chuyển Part, bíp vào `speak` khi cổng mic đóng.
+- `feat:` Debate *Lượt n/6* + chuyển pha thủ công; Interpret quy tắc `VI ➜ EN` (bỏ *Rollover*); Retell *Câu hỏi n/2* trong `PhaseBar`; StudyPath *Luyện bài này* lên trước; Cài đặt có danh sách nhảy nhóm, *Sửa lỗi trong lúc nói* (`correctionLevel`) và bảng token; Debrief nạp Study Path cho `plan_primary`, *Cách tính* có câu liên quan + A/B; Radar vòng so sánh + Δ, Lịch sử so sánh 2 buổi, *Audio đã dọn*, *Nói lại* giữ đúng twist; *Nói thử* báo thiếu giọng đọc.
+- `fix:` Điểm TOEIC `160` không còn bị coi là band `7.0+` (gộp `isAdvancedBand`); `role="log"` tắt live khi AI đang nói; *Thử lại* của `AppErrorBoundary` tải lại chunk hỏng; `DebriefScoreCard` chặn mở Thư viện khi đang chấm; `speakSample` trả `TtsStatus` và vẫn giữ `suspendMicGate('sample_tts')` (`BR-07`).
+- **Không làm (có số đo/lý do, xem `WP-3.7.md`)**: `UX-NAV-31` (index tiết kiệm ~0,25 ms/ngôn ngữ), nhãn mic cố định *Micro* (vi phạm WCAG 2.5.3), gộp `ExamPhaseBar` vào `PhaseBar`, đổi viền control hàng loạt (chờ đánh giá thẩm mỹ trên máy thật).
+- `perf:` Entry web `142.555 B`, capacitor `142.349 B`, tauri `142.404 B`; `StageScreen` `28.811 B`.
+
 ### `UX-3` Hoàn tất mục hoãn (`SPEC-UX-V2`, `WP-3.6`) — `M5` = `GATE_REVIEW`
 - `feat:` **Exam**: thẻ chuyển Part (~1,8s, không đếm giờ, AI vẫn đọc đề; `UX-MODE-16`); ảnh đề chạm để phóng to có nút 2x (`UX-MODE-11`); biểu đồ TOPIK thành thanh HTML chữ 14px + bảng trong `<details>` (`UX-MODE-12`); `reconnectPausedSec` được ghi vào bản ghi phiên Exam.
 - `feat:` **Stage**: chọn chế độ mic nằm trong menu `⋯` của dock (`UX-STG-12`); transcript đánh dấu cụm đích theo trạng thái *Mới / Đang luyện / Dùng được* (`UX-BM-13`).
