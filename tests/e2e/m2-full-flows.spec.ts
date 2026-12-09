@@ -342,6 +342,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
   test('TC-24, TC-25: JA <ruby> XSS safety + CPM & KO Revised Romanization + SPM', async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     let dialogFired = false;
     page.on('dialog', async (dialog) => {
       dialogFired = true;

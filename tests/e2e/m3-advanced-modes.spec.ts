@@ -462,8 +462,9 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
     await page.getByRole('button', { name: 'Cài đặt' }).click();
-    await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 5/)).toBeVisible();
+    await page.getByTestId('google-sync-now-btn').click();
+    await expect(page.getByTestId('google-sync-now-btn')).toBeEnabled();
 
     // Open Thư viện -> Lộ trình & Radar tab
     await page.getByRole('button', { name: 'Thư viện' }).click();

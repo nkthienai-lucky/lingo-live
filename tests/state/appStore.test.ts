@@ -1409,6 +1409,7 @@ describe('appStore', () => {
 
       // Graceful fallback when /api/auth/vault-key returns 503
       await useAppStore.getState().signOutGoogle();
+      let vaultKey503Count = 0;
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/api/auth/me')) {
@@ -1422,11 +1423,17 @@ describe('appStore', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
         }
-        return new Response(JSON.stringify({ code: 'VAULT_UNAVAILABLE' }), { status: 503 });
+        if (url.includes('/api/auth/vault-key')) {
+          vaultKey503Count += 1;
+          return new Response(JSON.stringify({ code: 'VAULT_UNAVAILABLE' }), { status: 503 });
+        }
+        return new Response(JSON.stringify({ code: 'NOT_FOUND' }), { status: 404 });
       }) as typeof fetch;
 
       await useAppStore.getState().refreshGoogleAuth();
       await vi.waitFor(() => expect(syncDeltaMock).toHaveBeenCalledTimes(4));
+      await vi.waitFor(() => expect(useAppStore.getState().syncBusy).toBe(false));
+      expect(vaultKey503Count).toBe(1);
       expect(syncDeltaMock).toHaveBeenLastCalledWith({ useSessionCookie: true });
     } finally {
       globalThis.fetch = originalFetch;
