@@ -307,6 +307,22 @@ describe('WP-2.8 Home v2: hero and start guard', () => {
     expect(mocks.setActiveScreen).toHaveBeenCalledWith('explore');
   });
 
+  it('switches the hero to the lesson picked while Home is open (BYO/scenario), so the CTA starts it', async () => {
+    const mocks = seedHome();
+    render(<HomeSpeakingHub />);
+    expect(await screen.findByText('Bài hôm nay')).toBeInTheDocument();
+
+    act(() => useAppStore.setState({ selectedScenarioId: 'en-a1-001' }));
+    expect(await screen.findByText('Bài đang chọn')).toBeInTheDocument();
+    expect(screen.getByTestId('home-hero-title')).toHaveTextContent('Đặt cà phê sáng');
+
+    fireEvent.click(screen.getByTestId('start-session-btn'));
+    await waitFor(() => expect(mocks.startSession).toHaveBeenCalledTimes(1));
+    // The setup source starts with the stored axes, not the planner's item.
+    expect(mocks.startSession).toHaveBeenCalledWith();
+    expect(mocks.setActiveStudyPathLesson).not.toHaveBeenCalled();
+  });
+
   it('opens the setup sheet from the config chip and shows "Về gợi ý hôm nay" after it was applied', async () => {
     seedHome();
     const onOpenSetup = vi.fn<(opts?: { onApplied?: () => void }) => void>();

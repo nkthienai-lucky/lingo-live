@@ -45,3 +45,30 @@ export async function setHomeAxes(page: Page, axes: HomeAxes): Promise<void> {
 export function homeStartButton(page: Page) {
   return page.getByTestId('start-session-btn');
 }
+
+/**
+ * Reads the persisted axes back through the setup sheet (the Home page no longer shows the four
+ * selects) and closes it again with "Hủy" so nothing is written.
+ */
+export async function expectHomeAxes(page: Page, axes: HomeAxes): Promise<void> {
+  await page.getByTestId('home-config-chip').click();
+  const sheet = page.getByTestId('setup-sheet');
+  await expect(sheet).toBeVisible();
+  if (axes.language) {
+    await expect(sheet.getByLabel('Ngôn ngữ', { exact: true })).toHaveValue(axes.language);
+  }
+  if (axes.track) {
+    await expect(sheet.getByLabel('Chủ đề', { exact: true })).toHaveValue(axes.track);
+  }
+  if (axes.examId) {
+    await expect(sheet.getByLabel('Đề thi chuẩn', { exact: true })).toHaveValue(axes.examId);
+  }
+  if (axes.band) {
+    await expect(sheet.getByLabel('Trình độ mục tiêu', { exact: true })).toHaveValue(axes.band);
+  }
+  if (axes.mode) {
+    await expect(sheet.getByLabel('Chế độ', { exact: true })).toHaveValue(axes.mode);
+  }
+  await sheet.getByTestId('setup-cancel-btn').click();
+  await expect(sheet).toBeHidden();
+}

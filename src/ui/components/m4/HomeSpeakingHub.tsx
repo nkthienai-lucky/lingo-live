@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '../../../locales/lazy/home';
 import type { DailyPlanItem } from '../../../core/scoring/DailySpeakingPlanner';
 import { t } from '../../../locales';
@@ -47,6 +47,20 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
   const [blocked, setBlocked] = useState<BlockedKind | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
+
+  // A lesson picked while Home is open (BYO modal, placement, ...) must become what the hero starts;
+  // otherwise "Nói ngay" would silently launch today's suggestion instead of the lesson just chosen.
+  const selectionKey = `${view.activeScenario?.id ?? ''}|${view.activeCatalogSituation?.id ?? ''}|${view.selectedExam?.id ?? ''}`;
+  const lastSelectionKey = useRef(selectionKey);
+  useEffect(() => {
+    if (lastSelectionKey.current === selectionKey) {
+      return;
+    }
+    lastSelectionKey.current = selectionKey;
+    if (!isLaunching) {
+      setHeroSource('setup');
+    }
+  }, [selectionKey, isLaunching]);
 
   const isFirstSession = useMemo(() => sessions.every((session) => session.deletedAt), [sessions]);
   const isGrading = sessionState === 'Evaluating';
