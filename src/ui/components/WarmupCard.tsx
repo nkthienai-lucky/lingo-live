@@ -14,7 +14,7 @@ import {
   SkipForward,
   Volume2,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SituationWarmupData } from '../../core/gemini/CatalogAiGenerator';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { romanizeKoreanWithRules } from '../../core/languages/KoRomanizer';
@@ -39,6 +39,8 @@ import {
 } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
 import { SegmentedControl } from './ui/SegmentedControl';
+
+const LazyWordLookupModal = lazy(() => import('./WordLookupModal'));
 
 type WarmupViewMode = 'list' | 'deck';
 
@@ -95,6 +97,10 @@ export function WarmupCard({
   const [revealedByPhrase, setRevealedByPhrase] = useState<Record<string, true>>({});
   const [viewMode, setViewMode] = useState<WarmupViewMode>('list');
   const [deckIndex, setDeckIndex] = useState(0);
+  const [lookupTarget, setLookupTarget] = useState<{
+    phrase: string;
+    contextSentence: string;
+  } | null>(null);
   const [micCheckStatus, setMicCheckStatus] = useState<
     'idle' | 'checking' | 'ready' | 'quiet' | 'denied' | 'error'
   >('idle');
@@ -537,6 +543,13 @@ export function WarmupCard({
   const micHaloScale = Number((1 + Math.min(0.28, micCheckRms * 1.4)).toFixed(3));
   const micHaloOpacity = Number((0.35 + Math.min(0.55, micCheckRms * 2.5)).toFixed(3));
 
+  const renderPhraseContent = (phraseText: string): ReactNode => {
+    if (isRubyAst) {
+      return <RubyText text={phraseText} lang={resolvedLanguage} />;
+    }
+    return phraseText;
+  };
+
   const renderPhraseCard = (item: WarmupPhrase) => {
     const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
     const isActiveSpoken = activeSpokenPhrase === item.phrase;
@@ -552,22 +565,32 @@ export function WarmupCard({
     return (
       <li
         key={item.phrase}
-        className={`lingo-card-hover flex flex-col justify-between gap-3.5 rounded-2xl border p-4 sm:p-4.5 ${
+        className={`lingo-card-hover flex h-full flex-col justify-between gap-3.5 rounded-2xl border p-4 sm:p-4.5 ${
           isActiveSpoken
             ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] ring-2 ring-[var(--ring-soft)] [box-shadow:var(--shadow-card)]'
             : 'border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)]/85'
         }`}
       >
         <div className="flex flex-col gap-1.5">
-          <span
-            lang={resolvedLanguage}
-            aria-hidden={isMasked || undefined}
-            className={`text-base font-semibold leading-snug text-[var(--text-primary)] transition-[filter,opacity] duration-200 ${
-              isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
-            }`}
-          >
-            {isRubyAst ? <RubyText text={item.phrase} lang={resolvedLanguage} /> : item.phrase}
-          </span>
+          {isMasked ? (
+            <span
+              lang={resolvedLanguage}
+              aria-hidden="true"
+              className="select-none text-base font-semibold leading-snug text-[var(--text-primary)] opacity-60 blur-sm transition-[filter,opacity] duration-200"
+            >
+              {isRubyAst ? <RubyText text={item.phrase} lang={resolvedLanguage} /> : item.phrase}
+            </span>
+          ) : (
+            <button
+              type="button"
+              lang={resolvedLanguage}
+              title="Chạm để tra nghĩa"
+              onClick={() => setLookupTarget({ phrase: spokenPlain, contextSentence: spokenPlain })}
+              className="lingo-focusable inline cursor-pointer self-start rounded text-left text-base font-semibold leading-snug text-[var(--text-primary)] decoration-dotted underline-offset-4 hover:text-[var(--accent-text)] hover:underline"
+            >
+              {renderPhraseContent(item.phrase)}
+            </button>
+          )}
           {resolvedPhonetics && (
             <span
               lang={phoneticsLangAttr}
@@ -611,52 +634,51 @@ export function WarmupCard({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-auto grid grid-cols-2 gap-2">
           <button
             type="button"
             aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
             onClick={() => handleListenPhrase(item.phrase, spokenPlain)}
-            className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
+            className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
               isActiveSpoken
                 ? 'border-[var(--accent-text)] bg-[var(--bg-surface)] text-[var(--accent-text)]'
                 : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
             }`}
           >
             <Volume2
-              className={`h-3.5 w-3.5 ${isActiveSpoken ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+              className={`h-3.5 w-3.5 shrink-0 ${isActiveSpoken ? 'animate-pulse motion-reduce:animate-none' : ''}`}
               aria-hidden="true"
             />
             <span>{t('components.warmupCard.listenSample')}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isPinned}
+            aria-label={isPinned ? 'Đã ghim' : 'Ghim vào Phrasebook'}
+            onClick={() => {
+              void handlePinPhrase(item);
+            }}
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+          >
+            {isPinned ? (
+              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{isPinned ? 'Đã ghim' : 'Ghim sổ tay'}</span>
           </button>
 
           {isMasked && (
             <button
               type="button"
               onClick={() => setRevealedByPhrase((prev) => ({ ...prev, [item.phrase]: true }))}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
+              className="lingo-press lingo-focusable col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
             >
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Hiện câu</span>
             </button>
           )}
-
-          <button
-            type="button"
-            disabled={isPinned}
-            onClick={() => {
-              void handlePinPhrase(item);
-            }}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
-          >
-            {isPinned ? (
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>
-              {isPinned ? t('components.warmupCard.pinned') : t('components.warmupCard.pinPhrase')}
-            </span>
-          </button>
         </div>
       </li>
     );
@@ -667,49 +689,63 @@ export function WarmupCard({
       aria-label={t('components.warmupCard.title')}
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            {t('components.warmupCard.title')}
-          </h2>
-          {phrases.length > 0 && (
-            <span
-              data-testid="warmup-listened-progress"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
-            >
-              <span>
-                Đã nghe {listenedCount}/{phrases.length} cụm
-              </span>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              {t('components.warmupCard.title')}
+            </h2>
+            {phrases.length > 0 && (
               <span
-                aria-hidden="true"
-                className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+                data-testid="warmup-listened-progress"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
               >
+                <span>
+                  Đã nghe {listenedCount}/{phrases.length} cụm
+                </span>
                 <span
-                  style={{ transform: `scaleX(${listenedPct / 100})` }}
-                  className="block h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-300 ease-out"
-                />
+                  aria-hidden="true"
+                  className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+                >
+                  <span
+                    style={{ transform: `scaleX(${listenedPct / 100})` }}
+                    className="block h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-300 ease-out"
+                  />
+                </span>
               </span>
+            )}
+          </div>
+
+          {resolvedScenario && (
+            <span className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
+              {isRubyAst ? (
+                <RubyText text={resolvedScenario.titleVi} lang={resolvedLanguage} />
+              ) : (
+                resolvedScenario.titleVi
+              )}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {phrases.length > 1 && (
-            <SegmentedControl
-              ariaLabel="Chế độ xem cụm từ khởi động"
-              testId="warmup-view-mode-toggle"
-              size="sm"
-              variant="surface"
-              options={[
-                { value: 'list', label: 'Tất cả' },
-                { value: 'deck', label: 'Từng thẻ' },
-              ]}
-              value={viewMode}
-              onChange={(nextMode) => setViewMode(nextMode)}
-            />
-          )}
+        {phrases.length > 0 && (
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center sm:justify-between">
+            {phrases.length > 1 && (
+              <SegmentedControl
+                ariaLabel="Chế độ xem cụm từ khởi động"
+                testId="warmup-view-mode-toggle"
+                size="sm"
+                variant="surface"
+                fullWidth
+                options={[
+                  { value: 'list', label: 'Tất cả' },
+                  { value: 'deck', label: 'Từng thẻ' },
+                ]}
+                value={viewMode}
+                onChange={(nextMode) => setViewMode(nextMode)}
+                className="sm:w-auto"
+              />
+            )}
 
-          {phrases.length > 0 && (
             <button
               type="button"
               data-testid="warmup-active-recall-toggle"
@@ -718,7 +754,7 @@ export function WarmupCard({
                 setActiveRecallMode((prev) => !prev);
                 setRevealedByPhrase({});
               }}
-              className={`lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium ${
+              className={`lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium sm:w-auto ${
                 activeRecallMode
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -731,23 +767,13 @@ export function WarmupCard({
               )}
               <span>Tự nhớ L2</span>
             </button>
-          )}
-
-          {resolvedScenario && (
-            <span className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
-              {isRubyAst ? (
-                <RubyText text={resolvedScenario.titleVi} lang={resolvedLanguage} />
-              ) : (
-                resolvedScenario.titleVi
-              )}
-            </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div
         data-testid="warmup-mic-check-bar"
-        className={`relative flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-full border px-3.5 py-2 transition-[border-color,background-color] duration-200 max-sm:rounded-2xl ${
+        className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl border px-3.5 py-2 transition-[border-color,background-color] duration-200 sm:flex-row sm:items-center sm:justify-between ${
           micCheckStatus === 'checking'
             ? 'border-[var(--state-recording)]/55 bg-[var(--tint-rec-bg)]/55'
             : micCheckStatus === 'ready'
@@ -894,7 +920,7 @@ export function WarmupCard({
               type="button"
               data-testid="warmup-empty-key-vault-cta"
               onClick={onOpenKeyVault}
-              className="lingo-press lingo-focusable min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
             >
               {t('components.quickSetupBar.openKeyVault')}
             </button>
@@ -1012,7 +1038,7 @@ export function WarmupCard({
       ) : phrases.length > 0 ? (
         <ul
           className={`grid grid-cols-1 gap-3.5 ${
-            phrases.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
+            phrases.length === 3 ? 'md:grid-cols-2 lg:grid-cols-3' : 'md:grid-cols-2'
           }`}
         >
           {phrases.map((item) => renderPhraseCard(item))}
@@ -1035,45 +1061,58 @@ export function WarmupCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <button
-          type="button"
-          onClick={handleGoHome}
-          className="lingo-press lingo-focusable order-2 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:order-1"
-        >
-          <Home className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t('components.warmupCard.backHomeCta')}</span>
-        </button>
+      <div className="grid grid-cols-2 gap-2 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe md:flex md:items-center md:justify-between md:gap-3">
+        <div className="contents md:flex md:items-center md:gap-2.5">
+          <button
+            type="button"
+            onClick={handleGoHome}
+            className="lingo-press lingo-focusable order-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] md:order-none md:w-auto"
+          >
+            <Home className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('components.warmupCard.backHomeCta')}</span>
+          </button>
 
-        <div className="contents sm:order-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <button
             type="button"
             disabled={!canStartLive}
             onClick={handleSkip}
-            className="lingo-press lingo-focusable order-3 min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 sm:order-1"
+            className="lingo-press lingo-focusable order-3 min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 md:order-none md:w-auto"
           >
             <SkipForward className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.warmupCard.skipCta')}</span>
           </button>
-
-          <button
-            type="button"
-            disabled={!canStartLive}
-            title={
-              !isSecureContext
-                ? t('errors.httpsRequired')
-                : !hasActiveKey
-                  ? t('components.quickSetupBar.addKeyPrompt')
-                  : undefined
-            }
-            onClick={handleStartLive}
-            className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:order-2 sm:col-span-1 sm:w-auto"
-          >
-            <Mic className="h-4 w-4" aria-hidden="true" />
-            <span>{t('components.warmupCard.startLiveCta')}</span>
-          </button>
         </div>
+
+        <button
+          type="button"
+          disabled={!canStartLive}
+          title={
+            !isSecureContext
+              ? t('errors.httpsRequired')
+              : !hasActiveKey
+                ? t('components.quickSetupBar.addKeyPrompt')
+                : undefined
+          }
+          onClick={handleStartLive}
+          className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:order-none md:col-span-1 md:w-auto"
+        >
+          <Mic className="h-4 w-4" aria-hidden="true" />
+          <span>{t('components.warmupCard.startLiveCta')}</span>
+        </button>
       </div>
+
+      <Suspense fallback={null}>
+        {lookupTarget && (
+          <LazyWordLookupModal
+            isOpen={true}
+            phrase={lookupTarget.phrase}
+            contextSentence={lookupTarget.contextSentence}
+            language={resolvedLanguage}
+            scenario={resolvedScenario}
+            onClose={() => setLookupTarget(null)}
+          />
+        )}
+      </Suspense>
     </section>
   );
 }

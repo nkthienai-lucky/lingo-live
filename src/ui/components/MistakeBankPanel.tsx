@@ -160,7 +160,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
             {t('components.mistakeBankPanel.title')}
           </h2>
 
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
             <SelectField
               aria-label={t('components.mistakeBankPanel.languageFilterLabel')}
               wrapperClassName="w-full sm:w-auto sm:min-w-[184px]"
@@ -181,7 +181,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                 data-testid="export-anki-mistakes-btn"
                 disabled={filteredMistakes.length === 0}
                 onClick={() => void handleExportAnkiCsv()}
-                className="lingo-press lingo-focusable h-11 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="lingo-press lingo-focusable h-11 inline-flex w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
@@ -191,7 +191,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
         </div>
 
         {activeMistakes.length > 0 && (
-          <div className="no-scrollbar scroll-fade-x flex w-full flex-nowrap gap-1 overflow-x-auto rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-flex sm:w-fit sm:flex-wrap sm:overflow-visible">
+          <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto sm:grid-cols-4">
             {(
               [
                 ['all', t('components.mistakeBankPanel.filterAll')],
@@ -207,7 +207,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                   type="button"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(value)}
-                  className={`lingo-press lingo-focusable min-h-11 sm:min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium ${
+                  className={`lingo-press lingo-focusable min-h-11 min-w-0 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium sm:min-h-10 ${
                     active
                       ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -393,12 +393,12 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid w-full grid-cols-2 gap-2 border-t border-[var(--border-subtle)]/70 pt-2.5 sm:flex sm:w-auto sm:border-t-0 sm:pt-0">
                     {spokenSample && (
                       <button
                         type="button"
                         onClick={() => speakSampleWithBrowserTts(spokenSample, bcp47)}
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                       >
                         <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.warmupCard.listenSample')}</span>
@@ -431,7 +431,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                           });
                           setActiveScreen('stage');
                         }}
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
+                        className="lingo-press lingo-focusable col-span-2 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] sm:col-span-1"
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Luyện nói sửa lỗi này</span>
@@ -446,7 +446,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
                           setDeleteError(null);
                           setConfirmDeleteId(mistake.id);
                         }}
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.mistakeBankPanel.deleteBtn')}</span>

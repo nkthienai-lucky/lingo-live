@@ -1,5 +1,6 @@
 import { AlertTriangle, Clock, Gauge, Zap } from 'lucide-react';
 import { useSessionStore } from '../../../state/sessionStore';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 const REFLEX_TIME_OPTIONS: ReadonlyArray<8 | 12 | 20> = [8, 12, 20];
 
@@ -50,32 +51,19 @@ export function ReflexStageBar() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Giới hạn thời gian phản xạ"
-            className="inline-flex rounded-xl border border-[var(--border-control)] bg-[var(--bg-recessed)] p-0.5"
-          >
-            {REFLEX_TIME_OPTIONS.map((sec) => {
-              const selected = reflexState.turnTimeLimitSec === sec;
-              return (
-                <button
-                  key={sec}
-                  type="button"
-                  aria-pressed={selected}
-                  data-testid={`reflex-limit-${sec}`}
-                  onClick={() => setReflexTimeLimit(sec)}
-                  className={`min-h-11 rounded-lg px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
-                    selected
-                      ? 'bg-[var(--accent-solid-bg)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {sec}s
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+          <SegmentedControl
+            ariaLabel="Giới hạn thời gian phản xạ"
+            size="sm"
+            variant="accent"
+            options={REFLEX_TIME_OPTIONS.map((sec) => ({
+              value: sec,
+              label: `${sec}s`,
+              testId: `reflex-limit-${sec}`,
+            }))}
+            value={reflexState.turnTimeLimitSec}
+            onChange={(sec) => setReflexTimeLimit(sec)}
+          />
 
           <span
             data-testid="reflex-countdown"

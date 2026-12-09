@@ -197,7 +197,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
             <span
               data-testid="byo-char-counter"
               aria-live="polite"
-              className={`tabular-nums text-xs font-medium ${
+              className={`shrink-0 whitespace-nowrap tabular-nums text-xs font-medium ${
                 isOverLimit ? 'text-[var(--state-recording)]' : 'text-[var(--text-secondary)]'
               }`}
             >

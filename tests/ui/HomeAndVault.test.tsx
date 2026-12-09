@@ -18,6 +18,8 @@ import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
 import { WarmupCard } from '../../src/ui/components/WarmupCard';
 import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { WarmupScreen } from '../../src/ui/screens/WarmupScreen';
+import { ModalShell } from '../../src/ui/components/ModalShell';
+import { SegmentedControl } from '../../src/ui/components/ui/SegmentedControl';
 
 function makeManifest(): PackManifest {
   return {
@@ -1029,6 +1031,112 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         expect(alert.textContent).not.toContain('AIzaSyTEST_MOCK_KEY');
         expect(alert.textContent).toContain('[REDACTED]');
       });
+    });
+  });
+
+  describe('UI Primitives & Warmup Tap-to-Lookup', () => {
+    it('renders SegmentedControl with equal-column grid on fullWidth and omits scroll-fade-x when not overflowing', () => {
+      const { rerender } = render(
+        <SegmentedControl
+          ariaLabel="Thái độ"
+          fullWidth
+          value="neutral"
+          onChange={vi.fn()}
+          options={[
+            { value: 'friendly', label: 'Thân thiện' },
+            { value: 'neutral', label: 'Trung lập' },
+            { value: 'strict', label: 'Khó tính' },
+          ]}
+        />,
+      );
+      const group = screen.getByRole('group', { name: 'Thái độ' });
+      expect(group.className).toContain('grid-flow-col');
+      expect(group.className).toContain('auto-cols-fr');
+      expect(group.className).not.toContain('flex-wrap');
+
+      rerender(
+        <SegmentedControl
+          ariaLabel="Ngôn ngữ"
+          scrollable
+          value="all"
+          onChange={vi.fn()}
+          options={[
+            { value: 'all', label: 'Tất cả' },
+            { value: 'en', label: 'EN' },
+          ]}
+        />,
+      );
+      const scrollGroup = screen.getByRole('group', { name: 'Ngôn ngữ' });
+      expect(scrollGroup.className).not.toContain('scroll-fade-x');
+    });
+
+    it('closes ModalShell on backdrop click while ignoring clicks inside the dialog surface', () => {
+      const onClose = vi.fn();
+      const { container } = render(
+        <ModalShell isOpen={true} onClose={onClose} title="Cửa sổ thử nghiệm">
+          <p>Nội dung hộp thoại</p>
+        </ModalShell>,
+      );
+
+      fireEvent.click(screen.getByText('Nội dung hộp thoại'));
+      expect(onClose).not.toHaveBeenCalled();
+
+      const backdrop = container.firstElementChild as HTMLElement;
+      fireEvent.click(backdrop);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens WordLookupModal when tapping a word inside WarmupCard phrase text', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              phrase: 'reschedule',
+              phonetics: '/ɹiːˈʃɛdjuːl/',
+              meaningVi: 'lên lịch lại',
+              definitionL2: 'To schedule again or at a different time.',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      );
+
+      try {
+        render(
+          <WarmupCard
+            scenario={{
+              ...makeEnScenario(),
+              warmupPhrases: [
+                {
+                  phrase: 'Can we reschedule tomorrow?',
+                  meaningVi: 'Chúng ta dời lịch sang ngày mai được không?',
+                  example: 'Let us reschedule tomorrow morning.',
+                },
+              ],
+            }}
+            language="en"
+            onStartLive={vi.fn()}
+            onSkip={vi.fn()}
+            onOpenKeyVault={vi.fn()}
+          />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Can we reschedule tomorrow?' }));
+
+        await waitFor(() => {
+          expect(screen.getByRole('dialog')).toBeInTheDocument();
+          expect(
+            screen.getByText('Chúng ta dời lịch sang ngày mai được không?'),
+          ).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'reschedule' }));
+        await waitFor(() => {
+          expect(screen.getByText('lên lịch lại')).toBeInTheDocument();
+          expect(screen.getByTestId('word-lookup-back-btn')).toBeInTheDocument();
+        });
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
   });
 });

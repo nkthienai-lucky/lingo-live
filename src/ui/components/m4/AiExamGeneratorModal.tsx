@@ -242,22 +242,24 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
               <li
                 key={exam.id}
                 data-testid={`custom-exam-item-${exam.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+                className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 rounded bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
                     {exam.language}
                   </span>
-                  <span className="font-medium text-[var(--text-primary)]">{exam.titleVi}</span>
+                  <span className="truncate font-medium text-[var(--text-primary)]">
+                    {exam.titleVi}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="grid w-full grid-cols-[1fr_1fr_auto] gap-1.5 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
                   <button
                     type="button"
                     onClick={() => {
                       void handleSelectExam(exam);
                     }}
-                    className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
+                    className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
                   >
                     Chọn dùng
                   </button>
@@ -265,7 +267,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
                     type="button"
                     disabled={!canLaunchExam}
                     onClick={() => handleLaunchExamNow(exam)}
-                    className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
+                    className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
                   >
                     <Play className="h-3 w-3" aria-hidden="true" />
                     <span>Thi ngay</span>

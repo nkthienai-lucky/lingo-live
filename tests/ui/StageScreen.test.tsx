@@ -2176,7 +2176,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         expect(fetchSpy).toHaveBeenCalledTimes(1);
         expect(evaluateJson).not.toHaveBeenCalled();
 
-        // Explicit deep context analysis triggers Gemini AI
+        // Explicit deep context analysis triggers Gemini AI without breaking additive card
         fireEvent.click(screen.getByTestId('word-lookup-ai-context-btn'));
         await waitFor(() => {
           expect(screen.getByText('dời lịch hẹn')).toBeInTheDocument();
@@ -2184,6 +2184,62 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         expect(evaluateJson).toHaveBeenCalledTimes(1);
         expect(screen.getByText('Gemini AI')).toBeInTheDocument();
         expect(screen.getByText(/đổi giờ họp sang ngày hôm sau/i)).toBeInTheDocument();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('allows clicking synonym pills inside WordLookupModal and navigating back via history breadcrumb', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('q=postpone')) {
+          return new Response(
+            JSON.stringify({
+              phrase: 'postpone',
+              phonetics: '/poʊstˈpoʊn/',
+              meaningVi: 'trì hoãn',
+              definitionL2: 'To delay an event until a later time.',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            phrase: 'reschedule',
+            phonetics: '/ɹiːˈʃɛdjuːl/',
+            meaningVi: 'lên lịch lại',
+            definitionL2: 'Change the time of a planned event.',
+            synonyms: ['postpone'],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      });
+
+      try {
+        render(
+          <WordLookupModal
+            isOpen={true}
+            phrase="reschedule"
+            contextSentence="Can we reschedule our meeting?"
+            onClose={vi.fn()}
+          />,
+        );
+
+        await waitFor(() => {
+          expect(screen.getByText('lên lịch lại')).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'postpone' }));
+
+        await waitFor(() => {
+          expect(screen.getByText('trì hoãn')).toBeInTheDocument();
+          expect(screen.getByTestId('word-lookup-back-btn')).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByTestId('word-lookup-back-btn'));
+        await waitFor(() => {
+          expect(screen.getByText('lên lịch lại')).toBeInTheDocument();
+        });
       } finally {
         fetchSpy.mockRestore();
       }

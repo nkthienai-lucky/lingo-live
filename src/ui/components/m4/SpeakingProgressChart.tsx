@@ -224,7 +224,7 @@ export function SpeakingProgressChart() {
       data-testid="speaking-progress-chart"
       className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
@@ -247,7 +247,7 @@ export function SpeakingProgressChart() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="lingo-card-hover flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--tint-ai-bg)] text-[var(--state-ai-speaking)]">
             <Clock className="h-4 w-4" aria-hidden="true" />
@@ -286,7 +286,7 @@ export function SpeakingProgressChart() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             Phút nói thực tế 14 ngày gần nhất
           </h3>
@@ -389,7 +389,7 @@ export function SpeakingProgressChart() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             Độ trôi chảy &amp; chất lượng (20 phiên gần nhất)
           </h3>

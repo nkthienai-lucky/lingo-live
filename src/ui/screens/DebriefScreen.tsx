@@ -33,7 +33,7 @@ export function DebriefScreen() {
       tabIndex={-1}
       className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 max-sm:pb-24 focus:outline-none"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+      <header className="flex flex-col gap-3 border-b border-[var(--border-subtle)] pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-1">
           <h1
             tabIndex={-1}
@@ -44,12 +44,12 @@ export function DebriefScreen() {
           <p className="text-sm text-[var(--text-secondary)]">{t('screens.debrief.subtitle')}</p>
         </div>
 
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:w-auto lg:flex-nowrap lg:items-center lg:gap-2.5">
           <button
             type="button"
             disabled={isEvaluating}
             onClick={() => handleNavigate('home')}
-            className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:border-transparent sm:bg-transparent sm:px-3.5 sm:text-sm"
+            className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 lg:border-transparent lg:bg-transparent sm:px-3.5 sm:text-sm"
           >
             <Home className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
             <span>{t('screens.debrief.backHome')}</span>

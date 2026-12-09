@@ -349,7 +349,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
               onClick={() => {
                 void reconnectSession();
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.micPttControl.grantMicBtn')}</span>

@@ -41,6 +41,7 @@ import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import { formatTrainingModeLabel, isRubyAstLanguage } from '../utils/languageHelpers';
 import { formatCatalogLevelBadge } from './m4/catalogDisplay';
+import { SpeakingPartnerBar } from './m4/SpeakingPartnerBar';
 import { RubyText } from './RubyText';
 import { SelectField } from './ui/SelectField';
 
@@ -48,7 +49,6 @@ const ByoContentModal = lazy(() => import('./ByoContentModal'));
 const QuickPlacementModal = lazy(() => import('./QuickPlacementModal'));
 const DebateSetupBar = lazy(() => import('./m3/DebateSetupBar'));
 const AiExamGeneratorModal = lazy(() => import('./m4/AiExamGeneratorModal'));
-const SpeakingPartnerBar = lazy(() => import('./m4/SpeakingPartnerBar'));
 
 const ALL_TRACKS: ReadonlyArray<TrackId> = ['beginner', 'everyday', 'workplace', 'exam', 'byo'];
 
@@ -477,7 +477,7 @@ export function QuickSetupBar({
       {hasEmptyByo && (
         <div
           data-testid="empty-byo-notice"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-ai-speaking)]/40 bg-[var(--tint-ai-bg)]/55 p-3 text-sm"
+          className="flex flex-col gap-2.5 rounded-xl border border-[var(--state-ai-speaking)]/40 bg-[var(--tint-ai-bg)]/55 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
         >
           <span className="text-[var(--text-primary)]">
             {t('components.quickSetupBar.noScenarioOption')}
@@ -487,7 +487,7 @@ export function QuickSetupBar({
             data-testid="quicksetup-byo-empty-cta"
             disabled={isSessionLocked}
             onClick={openByoDialog}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-elevated)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-elevated)] disabled:opacity-50 sm:w-auto"
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.quickSetupBar.byoEmptyCta')}</span>
@@ -790,33 +790,46 @@ export function QuickSetupBar({
           )}
         </div>
 
-        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:gap-2.5">
-          {!isExamTrack &&
+        {(() => {
+          const showWarmupCta =
+            !isExamTrack &&
             selectedMode !== 'interpret' &&
             (Boolean(activeCatalogSituation) ||
-              (activeScenario !== null && activeScenario.warmupPhrases.length > 0)) && (
+              (activeScenario !== null && activeScenario.warmupPhrases.length > 0));
+          return (
+            <div
+              className={`grid w-full min-w-0 ${
+                showWarmupCta ? 'grid-cols-2' : 'grid-cols-1'
+              } gap-2 lg:flex lg:w-auto lg:items-center lg:gap-2.5`}
+            >
+              {showWarmupCta && (
+                <button
+                  type="button"
+                  disabled={isSessionLocked || !hasActiveKey}
+                  onClick={handleWarmup}
+                  className="lingo-press lingo-focusable min-h-11 min-w-0 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50 lg:w-auto lg:flex-initial lg:gap-2 lg:px-4 lg:text-sm"
+                >
+                  <Zap
+                    className="h-4 w-4 shrink-0 text-[var(--state-waiting)]"
+                    aria-hidden="true"
+                  />
+                  <span>{t('components.quickSetupBar.warmupCta')}</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                disabled={isSessionLocked || !hasActiveKey}
-                onClick={handleWarmup}
-                className="lingo-press lingo-focusable min-h-11 min-w-0 flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-initial sm:gap-2 sm:px-4 sm:text-sm"
+                data-testid="start-session-btn"
+                disabled={!canStart}
+                onClick={handleStartNow}
+                className="lingo-press lingo-focusable min-h-11 min-w-0 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3 py-2.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none lg:w-auto lg:flex-initial lg:gap-2 lg:px-5 lg:text-sm"
               >
-                <Zap className="h-4 w-4 shrink-0 text-[var(--state-waiting)]" aria-hidden="true" />
-                <span>{t('components.quickSetupBar.warmupCta')}</span>
+                <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('components.quickSetupBar.startSession')}</span>
               </button>
-            )}
-
-          <button
-            type="button"
-            data-testid="start-session-btn"
-            disabled={!canStart}
-            onClick={handleStartNow}
-            className="lingo-press lingo-focusable min-h-11 min-w-0 flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3 py-2.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none sm:flex-initial sm:gap-2 sm:px-5 sm:text-sm"
-          >
-            <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('components.quickSetupBar.startSession')}</span>
-          </button>
-        </div>
+            </div>
+          );
+        })()}
       </div>
 
       {!isExamTrack &&
@@ -878,20 +891,11 @@ export function QuickSetupBar({
         >
           <div className="lingo-collapse-inner">
             {isPartnerOpen && (
-              <Suspense
-                fallback={
-                  <div
-                    aria-hidden="true"
-                    className="lingo-shimmer min-h-[76px] rounded-xl border border-[var(--border-chip)]"
-                  />
-                }
-              >
-                <SpeakingPartnerBar
-                  activeLanguage={activeProfile.code}
-                  defaultVoiceName={activeProfile.defaultVoiceName}
-                  disabled={isSessionLocked}
-                />
-              </Suspense>
+              <SpeakingPartnerBar
+                activeLanguage={activeProfile.code}
+                defaultVoiceName={activeProfile.defaultVoiceName}
+                disabled={isSessionLocked}
+              />
             )}
           </div>
         </div>
@@ -950,13 +954,13 @@ export function QuickSetupBar({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)] pt-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:w-auto lg:items-center">
           <button
             type="button"
             disabled={isSessionLocked}
             onClick={openPlacementDialog}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:w-auto"
           >
             <Compass className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.placementCta')}</span>
@@ -966,7 +970,7 @@ export function QuickSetupBar({
             type="button"
             disabled={isSessionLocked}
             onClick={openByoDialog}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:w-auto"
           >
             <FilePlus2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
             <span>{t('components.quickSetupBar.byoCta')}</span>

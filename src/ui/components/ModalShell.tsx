@@ -56,7 +56,14 @@ export function ModalShell({
   }
 
   return (
-    <div className="lingo-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+      className="lingo-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
+    >
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -103,7 +110,7 @@ export function ModalShell({
         <div className={`flex-1 overflow-y-auto px-5 py-4 ${bodyClassName}`}>{children}</div>
 
         {footer && (
-          <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 max-sm:[&>button]:w-full sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
+          <footer className="grid shrink-0 grid-cols-1 gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 max-sm:[&>button]:w-full sm:flex sm:items-center sm:justify-end sm:gap-2.5">
             {footer}
           </footer>
         )}

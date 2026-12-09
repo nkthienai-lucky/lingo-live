@@ -42,7 +42,7 @@ export default function DiaryTimerBar() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <span
             data-testid="diary-remaining-clock"
             className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
@@ -78,7 +78,7 @@ export default function DiaryTimerBar() {
 
       <ul
         data-testid="diary-reflection-prompts"
-        className="flex flex-wrap gap-1.5 text-xs text-[var(--text-secondary)]"
+        className="grid grid-cols-1 gap-1.5 text-xs text-[var(--text-secondary)] sm:grid-cols-3"
       >
         <li className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1">
           • Hôm nay có gì đáng nhớ?

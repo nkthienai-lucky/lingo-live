@@ -5,6 +5,7 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatClock } from '../utils/formatClock';
 import { formatUiError } from '../utils/formatUiError';
+import { formatTrackLabel } from '../utils/languageHelpers';
 import { ModalShell } from './ModalShell';
 
 export interface QuickPlacementModalProps {
@@ -196,7 +197,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
 
           <p className="text-sm font-medium text-[var(--text-primary)]">
             {t('components.quickPlacementModal.resultTarget', {
-              track: placementState.outcome.recommendedTrack,
+              track: formatTrackLabel(placementState.outcome.recommendedTrack),
               band: placementState.outcome.recommendedBand,
             })}
           </p>
@@ -265,26 +266,13 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               </p>
               <p className="text-xs text-[var(--text-secondary)]">{activeRung.promptHintVi}</p>
 
-              <label className="flex flex-col gap-1.5 text-xs">
-                <span className="text-[var(--text-secondary)]">
-                  {t('components.quickPlacementModal.transcriptLabel')}
-                </span>
-                <textarea
-                  rows={2}
-                  value={effectiveTranscriptDraft}
-                  onChange={(e) => updateTranscriptDraft(e.target.value)}
-                  placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
-                  className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                />
-              </label>
-
               <button
                 type="button"
                 disabled={isEvaluating}
                 onClick={() => {
                   void handleToggleTurnCapture();
                 }}
-                className={`min-h-11 inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                className={`min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                   isRecordingTurn
                     ? 'bg-[var(--state-recording-btn)] text-white'
                     : 'border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]'
@@ -302,17 +290,35 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                   </>
                 )}
               </button>
+
+              <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3 py-2">
+                <summary className="lingo-focusable cursor-pointer text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                  Thêm ghi chú bằng chữ (tùy chọn)
+                </summary>
+                <label className="mt-2 flex flex-col gap-1.5 text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    {t('components.quickPlacementModal.transcriptLabel')}
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={effectiveTranscriptDraft}
+                    onChange={(e) => updateTranscriptDraft(e.target.value)}
+                    placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
+                    className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  />
+                </label>
+              </details>
             </div>
           )}
 
-          <div className="flex flex-col-reverse gap-2 pt-1 max-sm:[&>button]:w-full max-sm:[&>button]:justify-center sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
             <button
               type="button"
               disabled={isEvaluating}
               onClick={() => {
                 void handleSkip();
               }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
             >
               <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.quickPlacementModal.skipBtn')}</span>
@@ -324,7 +330,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               onClick={() => {
                 void handleFinish();
               }}
-              className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              className="min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
             >
               {isEvaluating
                 ? t('components.quickPlacementModal.evaluating')

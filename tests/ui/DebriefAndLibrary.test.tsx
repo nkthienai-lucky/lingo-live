@@ -1350,5 +1350,32 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(screen.queryByText(/everyday · Roleplay/i)).not.toBeInTheDocument();
       expect(container.querySelector('header .max-sm\\:fixed')).toBeNull();
     });
+
+    it('blurs phonetics and contextNote alongside phrase in PhrasebookPanel active recall mode', () => {
+      useAppStore.setState({
+        phrasebook: [
+          makePhrase({
+            id: 'pb-blur-1',
+            language: 'en',
+            phrase: 'break the ice',
+            phonetics: '/breɪk ði aɪs/',
+            meaningVi: 'phá vỡ bầu không khí ngượng ngùng',
+            contextNote: 'Dùng khi mới làm quen ở tiệc.',
+          }),
+        ],
+      });
+
+      render(<PhrasebookPanel />);
+      fireEvent.click(screen.getByRole('button', { name: /Tự nhớ L2/i }));
+
+      const phoneticsEl = screen.getByText('/breɪk ði aɪs/');
+      const contextEl = screen.getByText(/Dùng khi mới làm quen ở tiệc/i);
+      expect(phoneticsEl.className).toContain('blur-sm');
+      expect(contextEl.className).toContain('blur-sm');
+
+      fireEvent.click(screen.getByRole('button', { name: /Chạm để hiện L2/i }));
+      expect(screen.getByText('/breɪk ði aɪs/').className).not.toContain('blur-sm');
+      expect(screen.getByText(/Dùng khi mới làm quen ở tiệc/i).className).not.toContain('blur-sm');
+    });
   });
 });

@@ -117,13 +117,13 @@ export function RetellPhaseBar() {
       </ol>
 
       {currentPhase === 'listen_story' && (
-        <div className="lingo-panel-in flex flex-wrap items-center gap-2">
+        <div className="lingo-panel-in grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
             data-testid="retell-replay-slow-btn"
             disabled={!isReady}
             onClick={() => replayRetellStory(0.85)}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>Nghe lại mẫu (0.85x)</span>
@@ -134,7 +134,7 @@ export function RetellPhaseBar() {
             data-testid="retell-start-speaking-btn"
             disabled={!isReady}
             onClick={() => startRetellSpeaking()}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Bắt đầu kể lại</span>
@@ -158,14 +158,14 @@ export function RetellPhaseBar() {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
               {retellState.passage.keyPoints.length > 0 && (
                 <button
                   type="button"
                   data-testid="retell-keypoints-toggle"
                   aria-expanded={showKeyPointsHint}
                   onClick={() => setShowKeyPointsHint((prev) => !prev)}
-                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                 >
                   <Lightbulb
                     className="h-3.5 w-3.5 text-[var(--state-waiting)]"
@@ -180,7 +180,9 @@ export function RetellPhaseBar() {
                 data-testid="retell-finish-speaking-btn"
                 disabled={!isReady}
                 onClick={() => finishRetellSpeaking()}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none"
+                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none ${
+                  retellState.passage.keyPoints.length > 0 ? '' : 'sm:col-span-2'
+                }`}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Kể xong — Sang Pha 3</span>

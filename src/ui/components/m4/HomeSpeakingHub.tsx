@@ -341,7 +341,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
                   <Target className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>Mục tiêu nói hôm nay</span>
@@ -349,7 +349,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <div
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs ${
                       summary.todayActiveSec >= 60
                         ? 'border-[var(--state-waiting)]/35 bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
                         : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -371,7 +371,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   {(streakFreezesEarned > 0 || streakFreezeUsed) && (
                     <span
                       data-testid="streak-freeze-pill"
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--tint-ai-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-ai-speaking)]"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-chip)] bg-[var(--tint-ai-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-ai-speaking)]"
                     >
                       <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>
@@ -401,7 +401,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)]/70 pt-2.5">
+        <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)]/70 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div
             data-testid="streak-7d-strip"
             aria-label="Chuỗi 7 ngày gần nhất"
@@ -436,13 +436,15 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">Mục tiêu:</span>
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+            <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[var(--text-secondary)]">
+              Mục tiêu:
+            </span>
             <SegmentedControl
               ariaLabel="Chọn mục tiêu phút mỗi ngày"
               variant="accent"
               size="sm"
-              className="tabular-nums"
+              className="shrink-0 tabular-nums"
               value={goalMinutes}
               onChange={(minutes) => {
                 void setDailySpeakingGoal(minutes);
@@ -462,14 +464,14 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
           dailyPlan.weakestAxis !== null) && (
           <div
             data-testid="home-daily-plan-strip"
-            className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5"
+            className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-2.5 sm:grid-cols-2"
           >
             {(dailyPlan.dueMistakesCount > 0 || dailyPlan.duePhrasesCount > 0) && (
               <button
                 type="button"
                 data-testid="home-srs-due-summary"
                 onClick={() => openLibraryTab('mistakes')}
-                className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--state-waiting)] hover:opacity-90"
+                className="lingo-press lingo-focusable min-h-9 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-3 py-2 text-left text-[11px] font-semibold text-[var(--state-waiting)] hover:opacity-90"
               >
                 <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>
@@ -482,7 +484,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 type="button"
                 data-testid="home-weakest-axis-pill"
                 onClick={() => openLibraryTab('progress')}
-                className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                className="lingo-press lingo-focusable min-h-9 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
               >
                 <span>
                   Trọng tâm: {WEAKEST_AXIS_LABELS_VI[dailyPlan.weakestAxis]} ·{' '}
@@ -499,7 +501,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleLaunchPlanItem(drill);
                 }}
-                className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-9 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-2 text-left text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
               >
                 <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{drill.titleVi}</span>
@@ -511,38 +513,38 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
 
       <div
         data-testid="continue-study-path-card"
-        className="flex flex-col justify-between gap-3 bg-gradient-to-br from-[var(--tint-brand-bg)]/45 via-[var(--bg-elevated)]/70 to-[var(--bg-surface)] p-3.5 sm:p-4 lg:col-span-5"
+        className="flex flex-col gap-3 bg-gradient-to-br from-[var(--tint-brand-bg)]/45 via-[var(--bg-elevated)]/70 to-[var(--bg-surface)] p-3.5 sm:p-4 lg:col-span-5"
       >
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
-            <span className="inline-flex items-center gap-1.5">
-              <Compass className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-              <span>Bài lộ trình tiếp theo</span>
-            </span>
-            {totalLessons > 0 && (
-              <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-primary)]">
-                {completedCount}/{totalLessons}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Compass className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Bài lộ trình tiếp theo</span>
               </span>
+              {totalLessons > 0 && (
+                <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-primary)]">
+                  {completedCount}/{totalLessons}
+                </span>
+              )}
+            </div>
+            {totalLessons > 0 && (
+              <div
+                aria-hidden="true"
+                className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-[width] duration-300 ease-out"
+                  style={{ width: `${Math.round((completedCount / totalLessons) * 100)}%` }}
+                />
+              </div>
             )}
           </div>
-          {totalLessons > 0 && (
-            <div
-              aria-hidden="true"
-              className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
-            >
-              <div
-                className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-[width] duration-300 ease-out"
-                style={{ width: `${Math.round((completedCount / totalLessons) * 100)}%` }}
-              />
-            </div>
-          )}
-        </div>
 
-        {nextLesson ? (
-          nextLesson.order === 1 &&
-          dailyPlan.primary?.lessonId &&
-          dailyPlan.primary.lessonId !== nextLesson.id ? (
-            <>
+          {nextLesson ? (
+            nextLesson.order === 1 &&
+            dailyPlan.primary?.lessonId &&
+            dailyPlan.primary.lessonId !== nextLesson.id ? (
               <div className="flex flex-col gap-0.5">
                 <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
                   {dailyPlan.primary.titleVi}
@@ -552,7 +554,45 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   {formatTrainingModeLabel(dailyPlan.primary.mode)} · {dailyPlan.primary.targetBand}
                 </p>
               </div>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                  Bài #{nextLesson.order}: {nextLesson.titleVi}
+                </p>
+                <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
+                  {formatTrainingModeLabel(nextLesson.mode)} · {nextLesson.targetBand} ·{' '}
+                  {nextLesson.estimatedMinutes} phút
+                </p>
+              </div>
+            )
+          ) : dailyPlan.primary ? (
+            <div className="flex flex-col gap-0.5">
+              <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
+                {dailyPlan.primary.titleVi}
+              </p>
+              <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
+                {formatTrainingModeLabel(dailyPlan.primary.mode)} · {dailyPlan.primary.targetBand}
+              </p>
+            </div>
+          ) : studyPathPack ? (
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--state-success)]">
+              <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Đã hoàn thành toàn bộ {totalLessons}/{totalLessons} bài lộ trình!
+              </span>
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--text-secondary)]">
+              Chọn tình huống bên dưới hoặc mở Thư viện để xem lộ trình 15 bài.
+            </p>
+          )}
+        </div>
 
+        {nextLesson ? (
+          nextLesson.order === 1 &&
+          dailyPlan.primary?.lessonId &&
+          dailyPlan.primary.lessonId !== nextLesson.id ? (
+            <div className="mt-auto flex flex-col gap-1.5">
               {launchError && (
                 <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
                   {launchError}
@@ -566,7 +606,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleLaunchPlanItem(dailyPlan.primary!);
                 }}
-                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
+                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
                   hasActiveKey
                     ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                     : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
@@ -587,19 +627,9 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               >
                 Hoặc bắt đầu từ Bài #{nextLesson.order}: {nextLesson.titleVi} →
               </button>
-            </>
+            </div>
           ) : (
-            <>
-              <div className="flex flex-col gap-0.5">
-                <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
-                  Bài #{nextLesson.order}: {nextLesson.titleVi}
-                </p>
-                <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
-                  {formatTrainingModeLabel(nextLesson.mode)} · {nextLesson.targetBand} ·{' '}
-                  {nextLesson.estimatedMinutes} phút
-                </p>
-              </div>
-
+            <div className="mt-auto flex flex-col gap-1.5">
               {launchError && (
                 <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
                   {launchError}
@@ -613,7 +643,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 onClick={() => {
                   void handleContinueLesson(nextLesson);
                 }}
-                className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
+                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
                   hasActiveKey
                     ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                     : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
@@ -638,18 +668,10 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                     Đúng trình độ {settings.preferredBand}: {dailyPlan.primary.titleVi} →
                   </button>
                 )}
-            </>
+            </div>
           )
         ) : dailyPlan.primary ? (
-          <>
-            <div className="flex flex-col gap-0.5">
-              <p className="line-clamp-1 text-sm font-semibold text-[var(--text-primary)]">
-                {dailyPlan.primary.titleVi}
-              </p>
-              <p className="line-clamp-1 text-xs text-[var(--text-secondary)]">
-                {formatTrainingModeLabel(dailyPlan.primary.mode)} · {dailyPlan.primary.targetBand}
-              </p>
-            </div>
+          <div className="mt-auto flex flex-col gap-1.5">
             <button
               type="button"
               data-testid="daily-plan-primary-btn"
@@ -657,7 +679,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               onClick={() => {
                 void handleLaunchPlanItem(dailyPlan.primary!);
               }}
-              className={`lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${
+              className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${
                 hasActiveKey
                   ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                   : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
@@ -666,19 +688,8 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Luyện gợi ý hôm nay</span>
             </button>
-          </>
-        ) : studyPathPack ? (
-          <div className="flex items-center gap-2 text-xs font-medium text-[var(--state-success)]">
-            <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Đã hoàn thành toàn bộ {totalLessons}/{totalLessons} bài lộ trình!
-            </span>
           </div>
-        ) : (
-          <p className="text-xs text-[var(--text-secondary)]">
-            Chọn tình huống bên dưới hoặc mở Thư viện để xem lộ trình 15 bài.
-          </p>
-        )}
+        ) : null}
       </div>
     </section>
   );

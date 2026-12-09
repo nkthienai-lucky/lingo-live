@@ -82,7 +82,7 @@ export function CloudSyncSettingsPanel() {
       aria-label="Tài khoản Google & Đồng bộ đám mây"
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
             <Cloud className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +98,7 @@ export function CloudSyncSettingsPanel() {
         </div>
 
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+          className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
             isGoogleSignedIn
               ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
               : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
@@ -151,7 +151,7 @@ export function CloudSyncSettingsPanel() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
               <button
                 type="button"
                 data-testid="google-sync-now-btn"
@@ -159,7 +159,7 @@ export function CloudSyncSettingsPanel() {
                 onClick={() => {
                   void handleSyncNow();
                 }}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${syncBusy ? 'animate-spin motion-reduce:animate-none' : ''}`}
@@ -177,7 +177,7 @@ export function CloudSyncSettingsPanel() {
                 onClick={() => {
                   void signOutGoogle();
                 }}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:opacity-50"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:opacity-50"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Đăng xuất</span>

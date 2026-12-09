@@ -371,12 +371,12 @@ export function DebriefHeroCard({
               session.topicTitle
             )}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="grid w-full grid-cols-1 gap-2 pt-1 xl:grid-cols-2">
             {canBatchRetry && (
               <button
                 type="button"
                 onClick={onBatchRetry}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] max-sm:w-full max-sm:justify-center"
+                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Luyện nói lại tất cả câu cần sửa</span>
@@ -389,7 +389,7 @@ export function DebriefHeroCard({
                 data-testid="debrief-replay-new-twist-btn"
                 disabled={!canReplayNow}
                 onClick={handleReplayWithNewTwist}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full max-sm:justify-center"
+                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
                 <span>Nói lại ngay (+ Biến cố mới)</span>
@@ -591,30 +591,30 @@ export function DebriefHeroCard({
 
       <div
         data-testid="debrief-impact-banner"
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3.5 py-2.5 text-xs"
+        className="flex flex-col gap-2.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-semibold tabular-nums text-[var(--text-primary)]">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-semibold tabular-nums text-[var(--text-primary)]">
             <Clock className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
             <span>
               +{impact.sessionDeltaMin} phút → {impact.todayMinutes}/{impact.goalMinutes} phút
             </span>
           </span>
 
-          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--tint-wait-bg)] px-2.5 py-1 font-semibold tabular-nums text-[var(--state-waiting)]">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--tint-wait-bg)] px-2.5 py-1 font-semibold tabular-nums text-[var(--state-waiting)]">
             <Flame className="h-3 w-3" aria-hidden="true" />
             <span>Streak {impact.streakDays} ngày</span>
           </span>
 
           {impact.resolvedCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--tint-success-bg)] px-2.5 py-1 font-semibold tabular-nums text-[var(--state-success)]">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--tint-success-bg)] px-2.5 py-1 font-semibold tabular-nums text-[var(--state-success)]">
               <span>Đã xử lý {impact.resolvedCount} lỗi</span>
             </span>
           )}
 
           {impact.speedDelta !== null && (
             <span
-              className={`rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium tabular-nums ${
+              className={`rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium tabular-nums ${
                 impact.speedDelta >= 0
                   ? 'text-[var(--state-success)]'
                   : 'text-[var(--state-waiting)]'
@@ -627,7 +627,7 @@ export function DebriefHeroCard({
 
           {impact.fillerDelta !== null && (
             <span
-              className={`rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium tabular-nums ${
+              className={`rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium tabular-nums ${
                 impact.fillerDelta <= 0
                   ? 'text-[var(--state-success)]'
                   : 'text-[var(--state-waiting)]'
@@ -639,12 +639,12 @@ export function DebriefHeroCard({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
             data-testid="debrief-open-phrasebook-pill"
             onClick={() => handleOpenLibrary('phrasebook')}
-            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-elevated)]"
+            className="lingo-press lingo-focusable min-h-9 inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-elevated)]"
           >
             <Bookmark className="h-3 w-3" aria-hidden="true" />
             <span>Sổ cụm từ →</span>
@@ -653,7 +653,7 @@ export function DebriefHeroCard({
             type="button"
             data-testid="debrief-open-progress-pill"
             onClick={() => handleOpenLibrary('progress')}
-            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-elevated)]"
+            className="lingo-press lingo-focusable min-h-9 inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--accent-text)] hover:bg-[var(--bg-elevated)]"
           >
             <TrendingUp className="h-3 w-3" aria-hidden="true" />
             <span>Tiến độ &amp; Radar →</span>

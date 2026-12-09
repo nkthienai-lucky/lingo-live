@@ -437,102 +437,114 @@ export function PronunciationDrillPanel() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-testid="pronunciation-play-1x-btn"
-          disabled={!isReady}
-          onClick={() => {
-            stopSelfPlayback();
-            playPronunciationModel(current.index, 1.0);
-          }}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-        >
-          <Play className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Nghe mẫu (1.0x)</span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="pronunciation-play-slow-btn"
-          disabled={!isReady}
-          onClick={() => {
-            stopSelfPlayback();
-            playPronunciationModel(current.index, 0.85);
-          }}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-        >
-          <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
-          <span>Nghe chậm (0.85x)</span>
-        </button>
-
-        {lastUserTurnId && (
+      <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            data-testid="pronunciation-play-self-btn"
-            disabled={!userAudioUrl}
-            aria-pressed={isPlayingSelf}
-            onClick={handlePlaySelfRecording}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            data-testid="pronunciation-play-1x-btn"
+            disabled={!isReady}
+            onClick={() => {
+              stopSelfPlayback();
+              playPronunciationModel(current.index, 1.0);
+            }}
+            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
-            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isPlayingSelf ? 'Dừng phát lại' : 'Nghe lại giọng mình'}</span>
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Nghe mẫu (1.0x)</span>
           </button>
-        )}
 
-        {hasUserAudio && (
           <button
             type="button"
-            data-testid="pronunciation-ab-compare-btn"
-            disabled={!isReady || isAbComparing}
-            onClick={handleAbCompare}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            data-testid="pronunciation-play-slow-btn"
+            disabled={!isReady}
+            onClick={() => {
+              stopSelfPlayback();
+              playPronunciationModel(current.index, 0.85);
+            }}
+            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
           >
-            <Repeat className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>{isAbComparing ? 'Đang phát A/B...' : 'A/B So sánh'}</span>
+            <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
+            <span>Nghe chậm (0.85x)</span>
           </button>
-        )}
 
-        <button
-          type="button"
-          data-testid="pronunciation-retry-btn"
-          disabled={!isReady}
-          onClick={() => retryCurrentPronunciationSentence()}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Thử lại câu này</span>
-        </button>
+          {lastUserTurnId && (
+            <button
+              type="button"
+              data-testid="pronunciation-play-self-btn"
+              disabled={!userAudioUrl}
+              aria-pressed={isPlayingSelf}
+              onClick={handlePlaySelfRecording}
+              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                hasUserAudio ? '' : 'col-span-2'
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isPlayingSelf ? 'Dừng phát lại' : 'Nghe lại giọng mình'}</span>
+            </button>
+          )}
 
-        <button
-          type="button"
-          data-testid="pronunciation-next-btn"
-          disabled={!isReady || pronunciationState.phase === 'done'}
-          onClick={() => nextPronunciationSentence()}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none"
-        >
-          <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Câu tiếp</span>
-        </button>
+          {hasUserAudio && (
+            <button
+              type="button"
+              data-testid="pronunciation-ab-compare-btn"
+              disabled={!isReady || isAbComparing}
+              onClick={handleAbCompare}
+              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                lastUserTurnId ? '' : 'col-span-2'
+              }`}
+            >
+              <Repeat className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+              <span>{isAbComparing ? 'Đang phát A/B...' : 'A/B So sánh'}</span>
+            </button>
+          )}
+        </div>
 
-        <button
-          type="button"
-          data-testid="pronunciation-self-pass-btn"
-          disabled={attempts < 1 && !isPassed}
-          title={attempts < 1 && !isPassed ? 'Đọc ít nhất 1 lần' : undefined}
-          aria-pressed={isPassed}
-          onClick={() => togglePronunciationSelfPassed(current.index)}
-          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
-            isPassed
-              ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-              : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>
-            {isPassed ? 'Đã đánh dấu đạt' : attempts < 1 ? 'Đọc ít nhất 1 lần' : 'Tự đánh dấu đạt'}
-          </span>
-        </button>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            data-testid="pronunciation-retry-btn"
+            disabled={!isReady}
+            onClick={() => retryCurrentPronunciationSentence()}
+            className="order-1 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Thử lại câu này</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="pronunciation-next-btn"
+            disabled={!isReady || pronunciationState.phase === 'done'}
+            onClick={() => nextPronunciationSentence()}
+            className="order-3 col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none sm:order-2 sm:col-span-1"
+          >
+            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Câu tiếp</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="pronunciation-self-pass-btn"
+            disabled={attempts < 1 && !isPassed}
+            title={attempts < 1 && !isPassed ? 'Đọc ít nhất 1 lần' : undefined}
+            aria-pressed={isPassed}
+            onClick={() => togglePronunciationSelfPassed(current.index)}
+            className={`order-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:order-3 ${
+              isPassed
+                ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {isPassed
+                ? 'Đã đánh dấu đạt'
+                : attempts < 1
+                  ? 'Đọc ít nhất 1 lần'
+                  : 'Tự đánh dấu đạt'}
+            </span>
+          </button>
+        </div>
       </div>
 
       {total > 1 && (

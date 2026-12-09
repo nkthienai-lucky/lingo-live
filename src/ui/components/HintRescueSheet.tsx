@@ -174,18 +174,20 @@ export function HintRescueSheet({
       aria-label={t('components.hintRescueSheet.title')}
       className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2">
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+          className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
         >
-          <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-          <span>
-            {isOpen
-              ? t('components.hintRescueSheet.closeLabel')
-              : t('components.hintRescueSheet.collapsedLabel')}
+          <span className="inline-flex items-center gap-2">
+            <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
+            <span>
+              {isOpen
+                ? t('components.hintRescueSheet.closeLabel')
+                : t('components.hintRescueSheet.collapsedLabel')}
+            </span>
           </span>
           {isOpen ? (
             <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
@@ -194,7 +196,7 @@ export function HintRescueSheet({
           )}
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {!hideSlowModeToggle && (
             <button
               type="button"
@@ -202,7 +204,7 @@ export function HintRescueSheet({
                 void toggleSlowModeRate();
               }}
               aria-pressed={slowModeRate === 0.85}
-              className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
+              className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
                 slowModeRate === 0.85
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
@@ -220,7 +222,9 @@ export function HintRescueSheet({
             type="button"
             disabled={isSlowRepeatDisabled}
             onClick={() => requestSlowRepeat()}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
+            className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 ${
+              hideSlowModeToggle ? 'sm:col-span-2' : ''
+            }`}
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.hintRescueSheet.slowRepeatBtn')}</span>
@@ -293,7 +297,7 @@ export function HintRescueSheet({
               onSubmit={(e) => {
                 void handleViRescueSubmit(e);
               }}
-              className="flex flex-wrap items-center gap-2"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"
             >
               <input
                 id="hint-vi-rescue-input"
@@ -303,13 +307,13 @@ export function HintRescueSheet({
                 onChange={(e) => setViQuery(e.target.value)}
                 placeholder="Nhập ý tiếng Việt (vd: cho tôi đổi lịch họp)..."
                 disabled={rescueLoading}
-                className="lingo-field min-h-10 min-w-[180px] flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+                className="lingo-field min-h-10 w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
               />
               <button
                 type="submit"
                 data-testid="hint-vi-rescue-submit"
                 disabled={rescueLoading || !viQuery.trim()}
-                className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 max-sm:w-full max-sm:justify-center"
+                className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
               >
                 {rescueLoading ? (
                   <Loader2
@@ -355,7 +359,7 @@ export function HintRescueSheet({
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:items-center">
                     <button
                       type="button"
                       onClick={() => {
@@ -364,7 +368,7 @@ export function HintRescueSheet({
                           : rescueResult.phraseL2;
                         speakSampleWithBrowserTts(spoken, bcp47);
                       }}
-                      className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+                      className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
                     >
                       <Volume2
                         className="h-3.5 w-3.5 text-[var(--accent-text)]"
@@ -378,7 +382,7 @@ export function HintRescueSheet({
                       onClick={() => {
                         void handlePinRescue();
                       }}
-                      className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
+                      className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] sm:w-auto"
                     >
                       {isRescuePinned ? (
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />

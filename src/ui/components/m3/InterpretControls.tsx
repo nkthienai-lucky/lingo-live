@@ -38,7 +38,7 @@ export default function InterpretControls() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
         <span className="tabular-nums rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-recessed)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
           Rollover: {interpretRolloverCount}
         </span>

@@ -204,7 +204,7 @@ export function DebateStagePanel() {
         <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
           Từ nối gợi ý ({activeTargetBand}) — chạm để nghe mẫu
         </span>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {connectors.map((chip, idx) => {
             const isSelected = selectedChipIdx === idx;
             const spokenPlain = isRubyAst ? stripJaRubyAnnotations(chip.phrase) : chip.phrase;
@@ -218,7 +218,7 @@ export function DebateStagePanel() {
                   setSelectedChipIdx(isSelected ? null : idx);
                   speakSampleWithBrowserTts(spokenPlain, bcp47);
                 }}
-                className={`min-h-9 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`min-h-10 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
                   isSelected
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                     : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'

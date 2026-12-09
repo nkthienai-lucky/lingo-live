@@ -399,7 +399,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                           <li
                             key={lesson.id}
                             data-testid={`study-lesson-${lesson.id}`}
-                            className={`lingo-card-hover relative flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4 ${
+                            className={`lingo-card-hover relative flex flex-col gap-3 rounded-xl border p-3.5 md:flex-row md:items-center md:justify-between sm:p-4 ${
                               isNext
                                 ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
@@ -453,12 +453,12 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               </p>
                             </div>
 
-                            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                            <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:shrink-0 md:items-center">
                               <button
                                 type="button"
                                 aria-pressed={isDone}
                                 onClick={() => void handleToggleCompleted(lesson.id)}
-                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium sm:w-auto ${
+                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium md:w-auto ${
                                   isDone
                                     ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                                     : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -480,7 +480,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                 type="button"
                                 disabled={launchingId !== null}
                                 onClick={() => void handleStartLesson(lesson)}
-                                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50 sm:w-auto"
+                                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50 md:w-auto"
                               >
                                 {isLaunching ? (
                                   <Loader2

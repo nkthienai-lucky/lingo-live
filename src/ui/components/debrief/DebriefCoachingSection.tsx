@@ -81,7 +81,7 @@ function CoachingActionCluster({
 }: CoachingActionClusterProps) {
   const isAbPlaying = abPlayingKey === abKey;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] p-1">
+    <div className="grid w-full grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] p-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
       {phrase && (
         <>
           <div
@@ -155,7 +155,7 @@ function CoachingActionCluster({
         type="button"
         data-testid={retryTestId}
         onClick={onRetry}
-        className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1.5 rounded-lg bg-[var(--tint-brand-bg)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-90"
+        className="lingo-press lingo-focusable col-span-2 min-h-9 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--tint-brand-bg)] px-3 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-90 sm:col-span-1"
       >
         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Luyện nói lại câu này</span>

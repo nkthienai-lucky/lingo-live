@@ -131,17 +131,17 @@ export function SpeakingPartnerBar({
     <section
       aria-label="Tùy chỉnh bạn đối thoại AI"
       data-testid="speaking-partner-bar"
-      className="flex flex-col gap-3 rounded-xl border-0 bg-transparent p-0 sm:border sm:border-[var(--border-chip)] sm:bg-[var(--bg-recessed)] sm:p-3"
+      className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-3"
     >
       <div
         role="group"
         aria-label="Gợi ý nhanh bạn đối thoại"
-        className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center"
+        className="flex flex-col gap-1.5 sm:flex-row sm:items-center"
       >
-        <span className="text-[11px] font-medium text-[var(--text-secondary)] sm:mr-1">
+        <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[var(--text-secondary)] sm:mr-1">
           Chế độ nhanh:
         </span>
-        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
+        <div className="grid w-full grid-cols-1 gap-1.5 sm:flex-1 sm:grid-cols-3">
           {COACH_PRESETS.map((preset) => {
             const isActive =
               activeCorrection === preset.correction &&
@@ -166,7 +166,7 @@ export function SpeakingPartnerBar({
                     },
                   })
                 }
-                className={`lingo-press lingo-focusable min-h-9 rounded-full border px-2 py-1 text-center text-[11px] font-medium disabled:opacity-50 sm:px-3 sm:text-xs ${
+                className={`lingo-press lingo-focusable flex min-h-10 w-full items-center justify-center rounded-xl border px-2.5 py-1.5 text-center text-[11px] font-medium disabled:opacity-50 sm:px-3 sm:text-xs ${
                   isActive
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] font-semibold text-[var(--accent-text)]'
                     : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-control-hover)] hover:text-[var(--text-primary)]'
@@ -179,7 +179,7 @@ export function SpeakingPartnerBar({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-[var(--text-secondary)]">Mức sửa lỗi</span>
           <SegmentedControl

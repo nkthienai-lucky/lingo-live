@@ -173,7 +173,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-2">
             <Bookmark className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
@@ -182,7 +182,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
           </div>
 
           {activePhrases.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:w-auto lg:flex-nowrap lg:items-center">
               <button
                 type="button"
                 data-testid="phrasebook-recall-toggle-btn"
@@ -365,6 +365,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
         <ul className="flex flex-col gap-3">
           {filteredPhrases.map((entry) => {
             const isConfirming = confirmDeleteId === entry.id;
+            const isEntryHidden = isRecallHidden && !revealedIds[entry.id];
             const isRubyAst = isRubyAstLanguage(languageRegistry, entry.language);
             const bcp47 = languageRegistry.getProfile(entry.language)?.bcp47 ?? entry.language;
             const spokenText = isRubyAst ? stripJaRubyAnnotations(entry.phrase) : entry.phrase;
@@ -401,11 +402,11 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
                     <button
                       type="button"
                       onClick={() => speakSampleWithBrowserTts(spokenText, bcp47)}
-                      className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
+                      className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('components.warmupCard.listenSample')}</span>
@@ -419,7 +420,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                           setDeleteError(null);
                           setConfirmDeleteId(entry.id);
                         }}
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t('components.phrasebookPanel.deleteBtn')}</span>
@@ -433,14 +434,12 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                     <p
                       lang={entry.language}
                       className={`text-base font-semibold text-[var(--text-primary)] transition-[filter,opacity] duration-200 ${
-                        isRecallHidden && !revealedIds[entry.id]
-                          ? 'select-none opacity-75 blur-sm'
-                          : 'opacity-100'
+                        isEntryHidden ? 'select-none opacity-75 blur-sm' : 'opacity-100'
                       }`}
                     >
                       {isRubyAst ? <RubyText text={entry.phrase} /> : entry.phrase}
                     </p>
-                    {isRecallHidden && !revealedIds[entry.id] && (
+                    {isEntryHidden && (
                       <button
                         type="button"
                         onClick={() => setRevealedIds((prev) => ({ ...prev, [entry.id]: true }))}
@@ -476,7 +475,10 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                 {entry.phonetics && (
                   <p
                     lang={getPhoneticsLangAttr(languageRegistry, entry.language)}
-                    className="text-xs text-[var(--text-secondary)]"
+                    aria-hidden={isEntryHidden || undefined}
+                    className={`text-xs text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
+                      isEntryHidden ? 'select-none opacity-0 blur-sm' : 'opacity-100'
+                    }`}
                   >
                     {entry.phonetics}
                   </p>
@@ -485,7 +487,13 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                 <p className="text-sm text-[var(--text-primary)]">{entry.meaningVi}</p>
 
                 {entry.contextNote && (
-                  <p lang={entry.language} className="text-xs text-[var(--text-secondary)]">
+                  <p
+                    lang={entry.language}
+                    aria-hidden={isEntryHidden || undefined}
+                    className={`text-xs text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
+                      isEntryHidden ? 'select-none opacity-0 blur-sm' : 'opacity-100'
+                    }`}
+                  >
                     {isRubyAst ? <RubyText text={entry.contextNote} /> : entry.contextNote}
                   </p>
                 )}

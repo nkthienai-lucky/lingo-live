@@ -6,8 +6,13 @@ import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatClock } from '../../utils/formatClock';
 import { formatUiError } from '../../utils/formatUiError';
-import { formatTrainingModeLabel, isRubyAstLanguage } from '../../utils/languageHelpers';
+import {
+  formatTrackLabel,
+  formatTrainingModeLabel,
+  isRubyAstLanguage,
+} from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 export interface LibraryHistoryPanelProps {
   visibleSessions: SessionRecord[];
@@ -70,42 +75,20 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
         </div>
 
         {visibleSessions.length > 0 && (
-          <div
-            role="group"
-            aria-label={t('components.mistakeBankPanel.languageFilterLabel')}
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <button
-              type="button"
-              aria-pressed={languageFilter === 'all'}
-              onClick={() => setLanguageFilter('all')}
-              className={`lingo-press lingo-focusable min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                languageFilter === 'all'
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {t('components.mistakeBankPanel.filterAll')}
-            </button>
-            {languageProfiles.map((profile) => {
-              const active = languageFilter === profile.code;
-              return (
-                <button
-                  key={profile.code}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setLanguageFilter(profile.code)}
-                  className={`lingo-press lingo-focusable min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold uppercase ${
-                    active
-                      ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                      : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {profile.code}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel={t('components.mistakeBankPanel.languageFilterLabel')}
+            scrollable
+            size="sm"
+            value={languageFilter}
+            onChange={setLanguageFilter}
+            options={[
+              { value: 'all', label: t('components.mistakeBankPanel.filterAll') },
+              ...languageProfiles.map((profile) => ({
+                value: profile.code,
+                label: profile.code.toUpperCase(),
+              })),
+            ]}
+          />
         )}
       </div>
 
@@ -152,15 +135,15 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
             return (
               <li
                 key={session.id}
-                className="lingo-card-hover flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+                className="lingo-card-hover flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
                       {session.language}
                     </span>
                     <span className="text-[var(--text-secondary)]">
-                      {session.track} · {formatTrainingModeLabel(session.mode)}
+                      {formatTrackLabel(session.track)} · {formatTrainingModeLabel(session.mode)}
                     </span>
                     <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums font-semibold text-[var(--state-success)]">
                       {t('screens.library.historyPanel.bandLabel', { band })}
@@ -205,7 +188,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                   onClick={() => {
                     void handleViewPastDebrief(session);
                   }}
-                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] max-sm:w-full"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full shrink-0 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] sm:w-auto"
                 >
                   {t('screens.library.historyPanel.viewDebrief')}
                 </button>

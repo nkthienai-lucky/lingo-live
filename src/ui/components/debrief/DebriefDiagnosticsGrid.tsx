@@ -530,7 +530,7 @@ export function DebriefDiagnosticsGrid({
               <details className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-2">
                 <summary className="lingo-focusable flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
                   <span className="inline-flex items-center gap-1.5">
-                    <span>Chi tiết kỹ thuật AI ▾</span>
+                    <span>Chi tiết kỹ thuật AI</span>
                     <ChevronDown
                       aria-hidden="true"
                       className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180"

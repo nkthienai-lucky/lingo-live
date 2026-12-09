@@ -1,4 +1,13 @@
-import { AlertCircle, Bookmark, BookOpen, Check, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Bookmark,
+  BookOpen,
+  Check,
+  Loader2,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../core/errors/AppError';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
@@ -13,6 +22,7 @@ import {
   type WordLookupResponse,
 } from '../../core/gemini/WordLookup';
 import { getCachedWordLookup, setCachedWordLookup } from '../../core/gemini/WordLookupCache';
+import type { LanguageCode, ScenarioPack } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -29,7 +39,28 @@ export interface WordLookupModalProps {
   isOpen: boolean;
   phrase: string | null;
   contextSentence?: string;
+  language?: LanguageCode;
+  scenario?: ScenarioPack | null;
   onClose: () => void;
+}
+
+function speakSlowBrowserTts(text: string, bcp47: string, rate = 0.85): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
+    return;
+  }
+  const UtteranceCtor = window.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
+  if (typeof UtteranceCtor !== 'function') {
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new UtteranceCtor(text);
+    utterance.lang = bcp47;
+    utterance.rate = rate;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Gracefully ignore speechSynthesis failures on unsupported environments.
+  }
 }
 
 /**
@@ -41,10 +72,14 @@ export function WordLookupModal({
   isOpen,
   phrase,
   contextSentence,
+  language,
+  scenario,
   onClose,
 }: WordLookupModalProps) {
-  const activeLanguage = useSessionStore((s) => s.activeLanguage);
-  const activeScenario = useSessionStore((s) => s.activeScenario);
+  const storeActiveLanguage = useSessionStore((s) => s.activeLanguage);
+  const storeActiveScenario = useSessionStore((s) => s.activeScenario);
+  const activeLanguage = language ?? storeActiveLanguage;
+  const activeScenario = scenario !== undefined ? scenario : storeActiveScenario;
 
   const adapters = useAppStore((s) => s.adapters);
   const settings = useAppStore((s) => s.settings);
@@ -62,6 +97,14 @@ export function WordLookupModal({
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [hasActiveApiKey, setHasActiveApiKey] = useState(false);
   const [result, setResult] = useState<WordLookupResponse | null>(null);
+  const [aiContextResult, setAiContextResult] = useState<WordLookupResponse | null>(null);
+  const [historyStack, setHistoryStack] = useState<
+    Array<{ phrase: string; contextSentence?: string }>
+  >([]);
+  const [overrideTarget, setOverrideTarget] = useState<{
+    phrase: string;
+    contextSentence?: string;
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pinning, setPinning] = useState(false);
   const [retrySeq, setRetrySeq] = useState(0);
@@ -69,7 +112,15 @@ export function WordLookupModal({
 
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const targetKey = isOpen && phrase ? `${activeLanguage}::${phrase}` : null;
+  useEffect(() => {
+    setHistoryStack([]);
+    setOverrideTarget(null);
+    setAiContextResult(null);
+  }, [isOpen, phrase, contextSentence, activeLanguage]);
+
+  const activePhrase = overrideTarget ? overrideTarget.phrase : phrase;
+  const activeContextSentence = overrideTarget ? overrideTarget.contextSentence : contextSentence;
+  const targetKey = isOpen && activePhrase ? `${activeLanguage}::${activePhrase}` : null;
   const latestTargetKeyRef = useRef<string | null>(targetKey);
   latestTargetKeyRef.current = targetKey;
   const pinTargetSeqRef = useRef(0);
@@ -88,9 +139,10 @@ export function WordLookupModal({
   }, [targetKey]);
 
   useEffect(() => {
-    if (!isOpen || !phrase) {
+    if (!isOpen || !activePhrase) {
       aiAbortRef.current?.abort();
       setResult(null);
+      setAiContextResult(null);
       setErrorMessage(null);
       setLoading(false);
       setAiAnalyzing(false);
@@ -102,6 +154,7 @@ export function WordLookupModal({
     setLoading(true);
     setAiAnalyzing(false);
     setResult(null);
+    setAiContextResult(null);
     setErrorMessage(null);
 
     const resolveLookup = async () => {
@@ -120,8 +173,8 @@ export function WordLookupModal({
         try {
           const localHit = await lookupWordPhrase({
             language: activeLanguage,
-            phrase,
-            ...(contextSentence ? { contextSentence } : {}),
+            phrase: activePhrase,
+            ...(activeContextSentence ? { contextSentence: activeContextSentence } : {}),
             warmupPhrases: activeScenario?.warmupPhrases,
             phrasebook: currentPhrasebook,
           });
@@ -136,7 +189,7 @@ export function WordLookupModal({
         }
 
         // Tier 2: Persistent LRU cache (0ms, works offline)
-        const cachedHit = getCachedWordLookup(activeLanguage, phrase);
+        const cachedHit = getCachedWordLookup(activeLanguage, activePhrase);
         if (cachedHit) {
           if (!cancelled) {
             setResult(cachedHit);
@@ -147,14 +200,14 @@ export function WordLookupModal({
         // Tier 3: Free bilingual + monolingual Edge dictionary (/api/dictionary, 0 Gemini quota)
         const dictHit = await fetchEdgeDictionaryLookup({
           language: activeLanguage,
-          phrase,
+          phrase: activePhrase,
           signal: abortController.signal,
         });
         if (cancelled || abortController.signal.aborted) {
           return;
         }
         if (dictHit) {
-          setCachedWordLookup(activeLanguage, phrase, dictHit, 'dictionary');
+          setCachedWordLookup(activeLanguage, activePhrase, dictHit, 'dictionary');
           setResult(dictHit);
           return;
         }
@@ -187,8 +240,8 @@ export function WordLookupModal({
           (candidateModelId) =>
             lookupWordPhrase({
               language: activeLanguage,
-              phrase,
-              ...(contextSentence ? { contextSentence } : {}),
+              phrase: activePhrase,
+              ...(activeContextSentence ? { contextSentence: activeContextSentence } : {}),
               warmupPhrases: activeScenario?.warmupPhrases,
               phrasebook: useAppStore.getState().phrasebook,
               apiKey: activeKey.rawApiKey,
@@ -201,7 +254,7 @@ export function WordLookupModal({
           { fallbackOnTimeout: true },
         );
         if (!cancelled) {
-          setCachedWordLookup(activeLanguage, phrase, restHit, 'rest');
+          setCachedWordLookup(activeLanguage, activePhrase, restHit, 'rest');
           setResult(restHit);
         }
       } catch (err) {
@@ -235,8 +288,8 @@ export function WordLookupModal({
     };
   }, [
     isOpen,
-    phrase,
-    contextSentence,
+    activePhrase,
+    activeContextSentence,
     activeLanguage,
     activeScenario,
     adapters,
@@ -247,7 +300,7 @@ export function WordLookupModal({
   ]);
 
   const isPinned = useMemo(() => {
-    const targetPhrase = (result?.phrase ?? phrase ?? '').trim().toLowerCase();
+    const targetPhrase = (result?.phrase ?? activePhrase ?? '').trim().toLowerCase();
     if (!targetPhrase) {
       return false;
     }
@@ -257,10 +310,10 @@ export function WordLookupModal({
         entry.language === activeLanguage &&
         entry.phrase.trim().toLowerCase() === targetPhrase,
     );
-  }, [phrasebook, activeLanguage, result, phrase]);
+  }, [phrasebook, activeLanguage, result, activePhrase]);
 
-  const modalOpen = isOpen && Boolean(phrase);
-  const displayPhrase = result?.phrase ?? phrase ?? '';
+  const modalOpen = isOpen && Boolean(activePhrase);
+  const displayPhrase = result?.phrase ?? activePhrase ?? '';
   const spokenPhrase = isRubyAst ? stripJaRubyAnnotations(displayPhrase) : displayPhrase;
 
   const handlePin = async () => {
@@ -299,7 +352,7 @@ export function WordLookupModal({
   };
 
   const handleAnalyzeWithAi = async () => {
-    if (!phrase || !contextSentence || aiAnalyzing || !adapters) {
+    if (!activePhrase || !activeContextSentence || aiAnalyzing || !adapters) {
       return;
     }
     aiAbortRef.current?.abort();
@@ -335,8 +388,8 @@ export function WordLookupModal({
         (candidateModelId) =>
           lookupWordPhrase({
             language: activeLanguage,
-            phrase,
-            contextSentence,
+            phrase: activePhrase,
+            contextSentence: activeContextSentence,
             warmupPhrases: activeScenario?.warmupPhrases,
             phrasebook: useAppStore.getState().phrasebook,
             apiKey: activeKey.rawApiKey,
@@ -353,8 +406,8 @@ export function WordLookupModal({
         !controller.signal.aborted &&
         latestTargetKeyRef.current === capturedTarget
       ) {
-        setCachedWordLookup(activeLanguage, phrase, restHit, 'rest');
-        setResult(restHit);
+        // Keep base dictionary/local cache intact; attach AI context analysis additively in state.
+        setAiContextResult(restHit);
       }
     } catch (err) {
       if (
@@ -374,6 +427,38 @@ export function WordLookupModal({
       }
     }
   };
+
+  const handleLookupSynonym = (syn: string) => {
+    const cleanSyn = syn.trim();
+    if (!cleanSyn || !activePhrase) {
+      return;
+    }
+    setHistoryStack((prev) => [
+      ...prev,
+      { phrase: activePhrase, contextSentence: activeContextSentence },
+    ]);
+    setOverrideTarget({ phrase: cleanSyn, contextSentence: undefined });
+  };
+
+  const handleGoBack = () => {
+    setHistoryStack((prev) => {
+      if (prev.length === 0) {
+        return prev;
+      }
+      const previous = prev[prev.length - 1]!;
+      const nextStack = prev.slice(0, -1);
+      setOverrideTarget(nextStack.length === 0 ? null : previous);
+      return nextStack;
+    });
+  };
+
+  const showAiContextBtn = Boolean(
+    result &&
+    result.source !== 'rest' &&
+    !aiContextResult &&
+    Boolean(activeContextSentence) &&
+    hasActiveApiKey,
+  );
 
   const sourceBadgeLabel = result
     ? result.source === 'local'
@@ -396,8 +481,8 @@ export function WordLookupModal({
       initialFocusRef={closeButtonRef}
       closeButtonRef={closeButtonRef}
       footer={
-        <>
-          {result && result.source !== 'rest' && Boolean(contextSentence) && hasActiveApiKey && (
+        <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+          {showAiContextBtn && (
             <button
               type="button"
               data-testid="word-lookup-ai-context-btn"
@@ -405,7 +490,7 @@ export function WordLookupModal({
               onClick={() => {
                 void handleAnalyzeWithAi();
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] disabled:opacity-60"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] disabled:opacity-60"
             >
               {aiAnalyzing ? (
                 <Loader2
@@ -428,7 +513,9 @@ export function WordLookupModal({
             onClick={() => {
               void handlePin();
             }}
-            className={`min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+              showAiContextBtn ? '' : 'sm:col-span-2'
+            } ${
               isPinned
                 ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] opacity-95'
                 : !result || pinning
@@ -447,23 +534,51 @@ export function WordLookupModal({
                 : t('components.wordLookupModal.pinPhrasebook')}
             </span>
           </button>
-        </>
+        </div>
       }
     >
+      {historyStack.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="word-lookup-back-btn"
+            onClick={handleGoBack}
+            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Quay lại</span>
+          </button>
+          <span className="truncate text-[11px] text-[var(--text-secondary)]">
+            Từ trước: {historyStack[historyStack.length - 1]?.phrase}
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span lang={activeLanguage} className="text-xl font-bold text-[var(--text-primary)]">
             {isRubyAst ? <RubyText text={displayPhrase} lang={rubyLangAttr} /> : displayPhrase}
           </span>
           {displayPhrase && (
-            <button
-              type="button"
-              onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47)}
-              className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-            >
-              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('components.warmupCard.listenSample')}</span>
-            </button>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47)}
+                className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              >
+                <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('components.warmupCard.listenSample')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="word-lookup-slow-tts-btn"
+                aria-label={`${t('components.warmupCard.listenSample')} chậm 0.85x`}
+                onClick={() => speakSlowBrowserTts(spokenPhrase, bcp47, 0.85)}
+                className="min-h-11 inline-flex items-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              >
+                0.85x
+              </button>
+            </div>
           )}
         </div>
         {result && (
@@ -484,6 +599,60 @@ export function WordLookupModal({
           </div>
         )}
       </div>
+
+      {(() => {
+        const cleanSpoken = spokenPhrase.trim();
+        let tokens: string[] = [];
+        if (cleanSpoken) {
+          if (
+            (activeLanguage === 'zh' || activeLanguage === 'ja' || activeLanguage === 'ko') &&
+            typeof Intl !== 'undefined' &&
+            typeof Intl.Segmenter === 'function'
+          ) {
+            const seen = new Set<string>();
+            for (const part of new Intl.Segmenter(activeLanguage, { granularity: 'word' }).segment(
+              cleanSpoken,
+            )) {
+              const seg = part.segment.trim();
+              if (seg && part.isWordLike !== false && !seen.has(seg)) {
+                seen.add(seg);
+                tokens.push(seg);
+              }
+            }
+          } else {
+            const seen = new Set<string>();
+            for (const rawWord of cleanSpoken.split(/\s+/)) {
+              const cleaned = rawWord.replace(/^[^\p{L}\p{N}'-]+|[^\p{L}\p{N}'-]+$/gu, '');
+              if (cleaned && !seen.has(cleaned.toLowerCase())) {
+                seen.add(cleaned.toLowerCase());
+                tokens.push(cleaned);
+              }
+            }
+          }
+        }
+        tokens = tokens.slice(0, 8);
+        if (tokens.length < 2) {
+          return null;
+        }
+        return (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-2">
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              Tra từng từ:
+            </span>
+            {tokens.map((tok) => (
+              <button
+                key={tok}
+                type="button"
+                lang={activeLanguage}
+                onClick={() => handleLookupSynonym(tok)}
+                className="lingo-press lingo-focusable min-h-8 cursor-pointer rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--accent-text)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]"
+              >
+                {tok}
+              </button>
+            ))}
+          </div>
+        );
+      })()}
 
       {loading && (
         <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
@@ -625,14 +794,76 @@ export function WordLookupModal({
                 {t('components.wordLookupModal.synonymsLabel')}:
               </span>
               {result.synonyms.slice(0, 5).map((syn) => (
-                <span
+                <button
                   key={syn}
+                  type="button"
                   lang={activeLanguage}
-                  className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[var(--text-primary)]"
+                  onClick={() => handleLookupSynonym(syn)}
+                  className="lingo-press lingo-focusable min-h-8 cursor-pointer rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]"
                 >
                   {syn}
-                </span>
+                </button>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {aiContextResult && (
+        <div
+          data-testid="word-lookup-ai-context-card"
+          className="lingo-panel-in flex flex-col gap-2 rounded-xl border border-[var(--accent-text)]/35 bg-[var(--tint-brand-bg)]/55 p-3.5 text-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('components.wordLookupModal.aiContextBtn')}</span>
+            </span>
+            <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+              {t('components.wordLookupModal.restBadge')}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {t('components.wordLookupModal.meaningLabel')}:{' '}
+            </span>
+            <span className="font-semibold text-[var(--accent-text)]">
+              {aiContextResult.meaningVi}
+            </span>
+          </div>
+
+          {aiContextResult.meaningDetailVi && (
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-primary)]">
+                {t('components.wordLookupModal.meaningDetailLabel')}:{' '}
+              </span>
+              {aiContextResult.meaningDetailVi}
+            </p>
+          )}
+
+          {aiContextResult.definitionL2 && (
+            <p lang={activeLanguage} className="text-xs leading-relaxed text-[var(--text-primary)]">
+              {isRubyAst ? (
+                <RubyText text={aiContextResult.definitionL2} lang={rubyLangAttr} />
+              ) : (
+                aiContextResult.definitionL2
+              )}
+            </p>
+          )}
+
+          {aiContextResult.example && (
+            <div className="flex flex-col gap-0.5 text-xs">
+              <span lang={activeLanguage} className="italic text-[var(--text-primary)]">
+                {isRubyAst ? (
+                  <RubyText text={aiContextResult.example} lang={rubyLangAttr} />
+                ) : (
+                  aiContextResult.example
+                )}
+              </span>
+              {aiContextResult.exampleVi && (
+                <p className="text-[var(--text-secondary)]">{aiContextResult.exampleVi}</p>
+              )}
             </div>
           )}
         </div>
@@ -640,3 +871,5 @@ export function WordLookupModal({
     </ModalShell>
   );
 }
+
+export default WordLookupModal;

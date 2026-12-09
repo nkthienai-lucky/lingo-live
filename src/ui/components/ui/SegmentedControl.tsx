@@ -47,10 +47,23 @@ export function SegmentedControl<T extends string | number>({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [thumbRect, setThumbRect] = useState<ThumbRect | null>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const activeIndex = options.findIndex((option) => option.value === value);
 
+  const updateScrollFade = useCallback(() => {
+    const el = containerRef.current;
+    if (!scrollable || !el) {
+      setCanScrollRight(false);
+      return;
+    }
+    const hasOverflow =
+      el.scrollWidth > el.clientWidth + 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setCanScrollRight((prev) => (prev === hasOverflow ? prev : hasOverflow));
+  }, [scrollable]);
+
   const measureThumb = useCallback(() => {
+    updateScrollFade();
     const activeButton = activeIndex >= 0 ? buttonRefs.current[activeIndex] : null;
     if (!activeButton || activeButton.offsetWidth === 0 || activeButton.offsetHeight === 0) {
       setThumbRect(null);
@@ -71,23 +84,37 @@ export function SegmentedControl<T extends string | number>({
         ? prev
         : next,
     );
-  }, [activeIndex]);
+  }, [activeIndex, updateScrollFade]);
 
   useLayoutEffect(() => {
     measureThumb();
-    if (typeof ResizeObserver === 'undefined' || !containerRef.current) {
-      return;
+    const rafId =
+      typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => measureThumb()) : 0;
+    const observer =
+      typeof ResizeObserver !== 'undefined' && containerRef.current
+        ? new ResizeObserver(() => measureThumb())
+        : null;
+    if (observer && containerRef.current) {
+      observer.observe(containerRef.current);
     }
-    const observer = new ResizeObserver(() => measureThumb());
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, [measureThumb, options.length]);
+    return () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      observer?.disconnect();
+    };
+  }, [measureThumb, options.length, value]);
 
-  const trackClasses = scrollable
-    ? 'max-w-full overflow-x-auto no-scrollbar scroll-fade-x flex-nowrap'
-    : 'flex-wrap';
+  const isEqualGrid = fullWidth && !scrollable;
+  const layoutClasses = isEqualGrid
+    ? 'grid w-full grid-flow-col auto-cols-fr'
+    : scrollable
+      ? `inline-flex flex-nowrap max-w-full overflow-x-auto no-scrollbar ${canScrollRight ? 'scroll-fade-x' : ''} ${fullWidth ? 'w-full' : ''}`
+      : `inline-flex flex-nowrap ${fullWidth ? 'w-full' : ''}`;
   const sizeClasses =
-    size === 'sm' ? 'min-h-9 px-2.5 py-1 text-xs' : 'min-h-10 max-sm:min-h-11 px-3 py-1.5 text-xs';
+    size === 'sm'
+      ? 'min-h-9 px-2 sm:px-2.5 py-1 text-xs'
+      : 'min-h-10 max-sm:min-h-11 px-2.5 sm:px-3 py-1.5 text-xs';
 
   const thumbClasses =
     variant === 'accent'
@@ -102,7 +129,8 @@ export function SegmentedControl<T extends string | number>({
       role="group"
       aria-label={ariaLabel}
       data-testid={testId}
-      className={`relative inline-flex items-center gap-0.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-1 ${fullWidth ? 'w-full' : ''} ${trackClasses} ${className}`.trim()}
+      onScroll={scrollable ? updateScrollFade : undefined}
+      className={`relative items-center gap-0.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-1 ${layoutClasses} ${className}`.trim()}
     >
       {hasThumb && (
         <span
@@ -138,7 +166,7 @@ export function SegmentedControl<T extends string | number>({
             aria-label={option.ariaLabel}
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`lingo-press lingo-focusable relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium disabled:cursor-not-allowed disabled:opacity-45 ${fullWidth ? 'flex-1' : ''} ${sizeClasses} ${
+            className={`lingo-press lingo-focusable relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium disabled:cursor-not-allowed disabled:opacity-45 ${isEqualGrid ? 'min-w-0 overflow-hidden text-ellipsis' : fullWidth ? 'min-w-0 flex-1' : 'shrink-0'} ${sizeClasses} ${
               active
                 ? fallbackActiveClasses
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/45 hover:text-[var(--text-primary)]'

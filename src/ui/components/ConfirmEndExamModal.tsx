@@ -70,12 +70,12 @@ export function ConfirmEndExamModal({
           </p>
         </div>
 
-        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
+        <footer className="grid shrink-0 grid-cols-1 gap-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 sm:flex sm:items-center sm:justify-end">
           <button
             ref={cancelButtonRef}
             type="button"
             onClick={onCancel}
-            className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)] sm:w-auto"
           >
             {t('components.confirmEndExamModal.cancel')}
           </button>
@@ -83,7 +83,7 @@ export function ConfirmEndExamModal({
           <button
             type="button"
             onClick={onConfirm}
-            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 sm:w-auto"
           >
             {t('components.confirmEndExamModal.confirm')}
           </button>

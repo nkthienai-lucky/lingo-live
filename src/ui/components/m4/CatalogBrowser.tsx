@@ -358,7 +358,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       <div
         role="group"
         aria-label="Cấp độ luyện nói"
-        className="no-scrollbar scroll-fade-x flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 pr-6 sm:flex-wrap sm:pr-0"
+        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
       >
         {levelSpecs.map((spec) => {
           const active = selectedLevelKey === spec.key;
@@ -401,7 +401,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              className="lingo-field h-10 max-sm:h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-1.5 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
+              className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-1.5 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
@@ -422,7 +422,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             aria-label="Lọc trạng thái hoàn thành"
             data-testid="catalog-status-filter"
             value={statusFilter}
-            selectClassName="h-10 max-sm:h-11 min-w-[144px]"
+            selectClassName="h-11 min-w-[144px]"
             onChange={(e) => {
               setStatusFilter(e.target.value as CatalogStatusFilter);
               setPage(1);
@@ -435,7 +435,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           </SelectField>
         </div>
 
-        <div className="flex flex-col items-stretch gap-2 rounded-xl border border-[var(--state-ai-speaking)]/25 bg-[var(--tint-ai-bg)]/35 p-2 sm:flex-row sm:items-center sm:p-1.5">
+        <div className="flex flex-col items-stretch gap-1.5 rounded-xl border border-[var(--state-ai-speaking)]/25 bg-[var(--tint-ai-bg)]/35 p-1 sm:flex-row sm:items-center">
           <input
             type="text"
             aria-label="Từ khóa gợi ý kịch bản AI"
@@ -443,7 +443,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             value={topicHint}
             disabled={isGeneratingAi || isSessionLocked}
             onChange={(e) => setTopicHint(e.target.value)}
-            className="lingo-field h-10 sm:h-9 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+            className="lingo-field h-9 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
           />
           <button
             type="button"
@@ -452,7 +452,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             onClick={() => {
               void handleExpandAiCatalog();
             }}
-            className="lingo-press lingo-focusable h-10 sm:h-9 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+            className="lingo-press lingo-focusable h-9 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
@@ -486,7 +486,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       <div
         role="group"
         aria-label="Bộ lọc lĩnh vực giao tiếp"
-        className="no-scrollbar scroll-fade-x flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 pr-6"
+        className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
       >
         <button
           type="button"
@@ -683,12 +683,12 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                   )}
                 </div>
 
-                <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 border-t border-[var(--border-subtle)]/60 pt-2.5 sm:flex sm:justify-between sm:gap-2">
+                <div className="grid grid-cols-3 gap-1.5 border-t border-[var(--border-subtle)]/60 pt-2.5">
                   <button
                     type="button"
                     data-testid={`catalog-twist-btn-${sit.id}`}
                     onClick={() => handleToggleRandomTwist(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] sm:px-2.5 sm:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] lg:px-2.5 lg:text-xs"
                   >
                     <Shuffle
                       key={spinSeq}
@@ -709,7 +709,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     onClick={() => {
                       void handleWarmup(sit);
                     }}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 sm:ml-auto sm:px-3 sm:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Khởi động</span>
@@ -721,7 +721,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     disabled={!canStartLive}
                     title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
                     onClick={() => handleStartNow(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] sm:px-3.5 sm:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Nói ngay</span>

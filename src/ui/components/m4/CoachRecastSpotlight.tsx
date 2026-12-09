@@ -167,12 +167,12 @@ export function CoachRecastSpotlight() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
         <button
           type="button"
           data-testid="coach-recast-listen-btn"
           onClick={handleListen}
-          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+          className="min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:w-auto"
         >
           <Volume2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
           <span>Nghe mẫu</span>
@@ -185,7 +185,7 @@ export function CoachRecastSpotlight() {
           onClick={() => {
             void handlePin();
           }}
-          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)]"
+          className="min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] sm:w-auto"
         >
           {isPinned ? (
             <Check className="h-3.5 w-3.5" aria-hidden="true" />

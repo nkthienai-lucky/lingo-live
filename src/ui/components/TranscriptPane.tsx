@@ -56,7 +56,7 @@ function renderCleanWordSegments(
   onWordClick?: (word: string, contextSentence: string) => void,
 ): ReactNode[] {
   const btnClass =
-    'inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]';
+    'inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] hover:underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]';
 
   if (
     (language === 'zh' || language === 'ja' || language === 'ko') &&
@@ -292,7 +292,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
       aria-label={t('components.transcriptPane.title')}
       className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-3 [box-shadow:var(--shadow-card)] sm:p-4"
     >
-      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)]/80 pb-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pb-3">
+      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)]/80 pb-2.5 xl:flex-row xl:items-center xl:justify-between xl:pb-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
             {t('components.transcriptPane.title')}
@@ -304,6 +304,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
           ariaLabel="Transcript"
           size="sm"
           variant="accent"
+          fullWidth
           options={LEVELS.map((lvl) => ({
             value: lvl,
             label: levelLabel(lvl),
@@ -312,7 +313,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
           onChange={(lvl) => {
             void setTranscriptLevel(lvl);
           }}
-          className="w-full flex-nowrap justify-between sm:w-auto [&_button]:flex-auto [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:flex-none sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
+          className="w-full xl:inline-flex xl:w-auto [&_button]:px-1.5 [&_button]:text-[11px] xl:[&_button]:flex-none xl:[&_button]:px-2.5 xl:[&_button]:text-xs"
         />
       </div>
 
@@ -586,7 +587,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                                 type="button"
                                 lang={langAttr}
                                 onClick={() => onWordClick(seg.base, displayText)}
-                                className="inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                                className="inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] hover:underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                               >
                                 <RubyText
                                   text={`{${seg.base}|${seg.rt}}`}
@@ -632,7 +633,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                       <div
                         key={`${turn.id}-recast-${recastIdx}`}
                         data-testid={`transcript-recast-${turn.id}`}
-                        className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-1 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
+                        className="mt-0.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-2 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
                       >
                         <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--state-success)]/15">
                           <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -729,7 +730,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                     {draftRecasts.map((recastSentence, idx) => (
                       <div
                         key={`draft-recast-${idx}`}
-                        className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-1 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
+                        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-2 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
                       >
                         <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--state-success)]/15">
                           <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -778,7 +779,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
               className="min-h-9 absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-card)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>↓ Mới nhất</span>
+              <span>Mới nhất</span>
             </button>
           )}
         </div>

@@ -138,7 +138,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {isKeyOrModelRecovery ? (
             <button
               type="button"
@@ -148,9 +148,9 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
                   return;
                 }
                 resetToIdle();
-                setActiveScreen('library');
+                setActiveScreen('settings');
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               <span>{t('components.waveformStage.openKeyVaultBtn')}</span>
@@ -161,7 +161,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
               onClick={() => {
                 window.location.reload();
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               <span>{t('errors.reloadApp')}</span>
@@ -171,9 +171,9 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
               type="button"
               onClick={() => {
                 resetToIdle();
-                setActiveScreen('library');
+                setActiveScreen('settings');
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <span>{t('errors.exportBackup')}</span>
             </button>
@@ -183,7 +183,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
               onClick={() => {
                 void reconnectSession();
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -197,7 +197,9 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
           <button
             type="button"
             onClick={handleGoHome}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] ${
+              recovery === 'OPEN_HTTPS' || recovery === 'NONE' ? 'sm:col-span-2' : ''
+            }`}
           >
             <Home className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.waveformStage.goHomeBtn')}</span>

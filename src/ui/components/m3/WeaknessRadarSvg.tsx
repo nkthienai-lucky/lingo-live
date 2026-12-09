@@ -410,7 +410,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
               </tbody>
             </table>
 
-            <div className="flex flex-wrap gap-2 text-xs">
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               {summary.strongestAxis && (
                 <span className="rounded-lg bg-[var(--tint-success-bg)] px-2.5 py-1 font-medium text-[var(--state-success)]">
                   {t('components.weaknessRadar.strongestLabel', {
@@ -460,7 +460,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                     });
                     setActiveScreen('stage');
                   }}
-                  className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] sm:w-auto"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Luyện kỹ năng yếu nhất ({getAxisLabel(summary.weakestAxis)})</span>

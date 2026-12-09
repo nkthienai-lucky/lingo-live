@@ -206,18 +206,18 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
                 aria-controls={`library-panel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`lingo-press lingo-focusable min-h-11 inline-flex shrink-0 snap-start items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium ${
+                className={`lingo-press lingo-focusable min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-xs font-medium md:gap-2 md:px-3.5 md:text-sm ${
                   isSelected
                     ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/50 hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{tab.label}</span>
+                <span className="truncate">{tab.label}</span>
                 {typeof tab.badgeCount === 'number' && tab.badgeCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className={`tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                    className={`shrink-0 tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
                       isSelected
                         ? 'bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                         : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -266,7 +266,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
             <div
               role="group"
               aria-label="Phân mục Tiến độ"
-              className="inline-flex w-fit items-center gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1"
+              className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto sm:grid-cols-2"
             >
               <button
                 type="button"

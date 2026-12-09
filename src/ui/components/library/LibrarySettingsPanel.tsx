@@ -135,9 +135,9 @@ export function LibrarySettingsPanel() {
               value={settings.transcriptLevel}
               optionDescriptions={{
                 '0': 'Ẩn chữ hoàn toàn để tập trung luyện nghe phản xạ',
-                '1': 'Hiện phụ đề sau khi lượt nói kết thúc',
-                '2': 'Hiển thị trực tiếp lời nói và gợi ý sửa lỗi ngắn gọn',
-                '3': 'Hiển thị đầy đủ phụ đề, phiên âm/Furigana và giải thích',
+                '1': 'Chỉ hiện chữ + chạm từ để tra nghĩa',
+                '2': 'Hiện chữ + phiên âm (ZH/JA/KO)',
+                '3': 'Tách từng từ thành nút lớn dễ chạm',
               }}
               onChange={(e) => {
                 void applyPreferenceUpdate({

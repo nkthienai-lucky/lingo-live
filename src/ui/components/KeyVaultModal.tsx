@@ -1,4 +1,4 @@
-import { KeyRound } from 'lucide-react';
+import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { GeminiApiKeyPanel } from './GeminiApiKeyPanel';
@@ -15,11 +15,13 @@ export interface KeyVaultModalProps {
  */
 export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
   const [resetCounter, setResetCounter] = useState(0);
+  const [justSavedKey, setJustSavedKey] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       setResetCounter((c) => c + 1);
+      setJustSavedKey(false);
     }
   }, [isOpen]);
 
@@ -35,7 +37,27 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
       closeButtonRef={closeButtonRef}
       bodyClassName="flex flex-col gap-4"
     >
-      <GeminiApiKeyPanel resetKey={resetCounter} />
+      {justSavedKey && (
+        <div
+          role="status"
+          data-testid="key-vault-saved-banner"
+          className="lingo-panel-in flex flex-col gap-2.5 rounded-xl border border-[var(--state-success)] bg-[var(--tint-success-bg)] p-3.5 text-xs text-[var(--state-success)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2 font-medium">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Đã lưu API Key! Bạn có thể đóng cửa sổ để bắt đầu nói ngay.</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="lingo-press lingo-focusable min-h-10 inline-flex w-full shrink-0 items-center justify-center rounded-xl bg-[var(--state-success)] px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 sm:w-auto"
+          >
+            Đóng &amp; Bắt đầu
+          </button>
+        </div>
+      )}
+
+      <GeminiApiKeyPanel resetKey={resetCounter} onKeyAdded={() => setJustSavedKey(true)} />
     </ModalShell>
   );
 }

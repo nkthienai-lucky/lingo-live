@@ -54,7 +54,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         aria-hidden={isLocalModalBlocking || undefined}
         className="mx-auto flex w-full max-w-5xl flex-col gap-3.5 px-4 py-3 pb-24 sm:gap-4 sm:py-4 sm:pb-10 focus:outline-none"
       >
-        <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h1
               tabIndex={-1}
@@ -69,12 +69,12 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
 
           <section
             aria-label={t('screens.home.statsSummary')}
-            className="grid w-full grid-cols-3 divide-x divide-[var(--border-subtle)]/70 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 [box-shadow:var(--shadow-control)] sm:inline-flex sm:w-fit sm:max-w-full sm:flex-wrap sm:items-center sm:gap-1 sm:divide-x-0 sm:rounded-full"
+            className="grid w-full grid-cols-3 divide-x divide-[var(--border-subtle)]/70 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 [box-shadow:var(--shadow-control)] lg:w-auto lg:shrink-0"
           >
             <button
               type="button"
               onClick={() => openLibraryTab('history')}
-              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] sm:inline-flex sm:flex-row sm:justify-start sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1 sm:text-left"
+              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] lg:flex-row lg:justify-center lg:gap-1.5 lg:px-3 lg:py-1.5 lg:whitespace-nowrap"
             >
               <span className="inline-flex items-center gap-1.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-ai-bg)]">
@@ -94,7 +94,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
                 {t('screens.home.totalSessions')}
               </span>
               <ChevronRight
-                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 lg:block"
                 aria-hidden="true"
               />
             </button>
@@ -102,7 +102,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             <button
               type="button"
               onClick={() => openLibraryTab('mistakes')}
-              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] sm:inline-flex sm:flex-row sm:justify-start sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1 sm:text-left"
+              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] lg:flex-row lg:justify-center lg:gap-1.5 lg:px-3 lg:py-1.5 lg:whitespace-nowrap"
             >
               <span className="inline-flex items-center gap-1.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-wait-bg)]">
@@ -119,7 +119,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
                 {t('screens.home.openMistakes')}
               </span>
               <ChevronRight
-                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 lg:block"
                 aria-hidden="true"
               />
             </button>
@@ -127,7 +127,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             <button
               type="button"
               onClick={() => openLibraryTab('phrasebook')}
-              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] sm:inline-flex sm:flex-row sm:justify-start sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:py-1 sm:text-left"
+              className="lingo-press lingo-focusable group flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center text-xs hover:bg-[var(--bg-elevated)] lg:flex-row lg:justify-center lg:gap-1.5 lg:px-3 lg:py-1.5 lg:whitespace-nowrap"
             >
               <span className="inline-flex items-center gap-1.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--tint-success-bg)]">
@@ -144,7 +144,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
                 {t('screens.home.pinnedPhrases')}
               </span>
               <ChevronRight
-                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:block"
+                className="hidden h-3.5 w-3.5 text-[var(--text-secondary)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 lg:block"
                 aria-hidden="true"
               />
             </button>

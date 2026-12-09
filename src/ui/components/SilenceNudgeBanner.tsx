@@ -75,7 +75,7 @@ export function SilenceNudgeBanner({ onOpenHint }: SilenceNudgeBannerProps = {})
           <button
             type="button"
             onClick={onOpenHint}
-            className="min-h-10 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:w-auto"
           >
             <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Mở gợi ý [H]</span>
@@ -95,12 +95,12 @@ export function SilenceNudgeBanner({ onOpenHint }: SilenceNudgeBannerProps = {})
         <p className="font-medium text-[var(--state-waiting)]">
           {t('components.silenceNudgeBanner.prompt')}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           {onOpenHint && (
             <button
               type="button"
               onClick={onOpenHint}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:w-auto"
             >
               <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Mở gợi ý [H]</span>
@@ -109,7 +109,9 @@ export function SilenceNudgeBanner({ onOpenHint }: SilenceNudgeBannerProps = {})
           <button
             type="button"
             onClick={handleNudge}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:w-auto ${
+              onOpenHint ? '' : 'col-span-2 sm:col-span-1'
+            }`}
           >
             <Send className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
             <span>{t('components.silenceNudgeBanner.nudgeAi')}</span>

@@ -215,7 +215,7 @@ export function DebriefScoreCard() {
         <aside
           role="status"
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-4 text-sm"
+          className="flex flex-col gap-3 rounded-2xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 font-semibold text-[var(--state-waiting)]">
@@ -240,7 +240,7 @@ export function DebriefScoreCard() {
             onClick={() => {
               void handleRetryAudio();
             }}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--state-waiting)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--state-waiting)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isRetrying ? 'animate-spin motion-reduce:animate-none' : ''}`}
