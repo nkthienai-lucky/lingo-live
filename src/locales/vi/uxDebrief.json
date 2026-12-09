@@ -59,6 +59,7 @@
     "bjt": "Thang 0–800 quy ra cấp J5 đến J1+.",
     "generic": "Điểm tổng được tổng hợp từ các tiêu chí của buổi luyện theo thang của mục tiêu {{band}}.",
     "weakest": "Tiêu chí cần chú ý nhất: {{label}} ({{score}}/{{max}}).",
+    "evidenceTitle": "Câu của bạn liên quan đến “{{label}}”",
     "noScore": "Chưa có điểm thật để giải thích. Hãy chấm bằng audio để xem cách tính."
   },
   "mistakes": {

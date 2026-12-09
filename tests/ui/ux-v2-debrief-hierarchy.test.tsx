@@ -244,6 +244,46 @@ describe('Debrief v2 hierarchy: score -> main mistakes -> next action (UX-DBF-10
     expect(details).toHaveAttribute('open');
   });
 
+  it('quotes the learner sentences behind the weakest criterion, with A/B only for a known turn (UX-DBF-05/08)', () => {
+    const evaluation = audioEvaluation({
+      extractedMistakes: [
+        {
+          turnIndex: 1,
+          category: 'grammar_tense',
+          patternSummary: 'Past tense',
+          userUtterance: 'I go yesterday',
+          correctedUtterance: 'I went yesterday',
+          explanationVi: 'Dùng thì quá khứ.',
+        },
+        {
+          category: 'word_choice',
+          patternSummary: 'Not about grammar',
+          userUtterance: 'unrelated sentence',
+          correctedUtterance: 'x',
+          explanationVi: 'x',
+        },
+        {
+          category: 'grammar_tense',
+          patternSummary: 'Unknown turn',
+          userUtterance: 'completely different words here',
+          correctedUtterance: 'y',
+          explanationVi: 'y',
+        },
+      ],
+    });
+    show(makeSession({ examType: 'ielts_speaking', evaluation }));
+    render(<DebriefScoreCard />);
+
+    const evidence = screen.getByTestId('score-evidence');
+    expect(evidence).toHaveTextContent('Câu của bạn liên quan đến “Ngữ pháp”');
+    expect(evidence).toHaveTextContent('I go yesterday');
+    expect(evidence).toHaveTextContent('completely different words here');
+    expect(evidence).not.toHaveTextContent('unrelated sentence');
+    // Only the quote whose turn is known gets the listen button.
+    expect(within(evidence).getByTestId('ab-evidence-0')).toBeInTheDocument();
+    expect(within(evidence).queryByTestId('ab-evidence-1')).toBeNull();
+  });
+
   it('shows at most one warning chip in the hero (partial sample > divergence > penalty)', () => {
     show(
       makeSession({
