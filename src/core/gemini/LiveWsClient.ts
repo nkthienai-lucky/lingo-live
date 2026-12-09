@@ -140,10 +140,8 @@ function buildSetupPayload(opts: LiveSetupOptions): string {
   const automaticActivityDetection: Record<string, unknown> = {
     disabled: Boolean(opts.disableAutoVad),
   };
-  if (opts.vadSilenceMs !== undefined) {
-    automaticActivityDetection.silenceDurationMs = opts.vadSilenceMs;
-  } else if (!opts.disableAutoVad) {
-    automaticActivityDetection.silenceDurationMs = DEFAULT_VAD_SILENCE_MS;
+  if (!opts.disableAutoVad) {
+    automaticActivityDetection.silenceDurationMs = opts.vadSilenceMs ?? DEFAULT_VAD_SILENCE_MS;
   }
 
   const compression: Record<string, unknown> = {
@@ -186,18 +184,44 @@ export function stripNativeAudioControlTags(text: string): string {
   return text.replace(NATIVE_EXPRESSIVE_BLOCK_RE, '').replace(NATIVE_EXPRESSIVE_TAG_RE, '');
 }
 
+function sanitizeWsCloseReason(reason?: string): string | undefined {
+  if (!reason) {
+    return undefined;
+  }
+  const scrubbed = reason
+    .replace(/AIza[A-Za-z0-9_-]+/g, '[REDACTED_KEY]')
+    .replace(/(key|access_token)=[^&\s]+/gi, '$1=[REDACTED]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!scrubbed) {
+    return undefined;
+  }
+  return scrubbed.slice(0, 160);
+}
+
 function mapCloseCodeToError(code: number, reason?: string): LingoAppError | null {
   if (code === 1000) {
     return null;
   }
+  const safeReason = sanitizeWsCloseReason(reason);
   if (code === 1007) {
-    return createAppError('LL-NET-207', { wsCloseCode: code });
+    return createAppError('LL-NET-207', {
+      wsCloseCode: code,
+      ...(safeReason ? { safeContext: { wsCloseReason: safeReason } } : {}),
+    });
   }
   if (code === 1008) {
     if (reason && MODEL_ERROR_REASON_PATTERN.test(reason)) {
-      return createAppError('LL-NET-207', { wsCloseCode: code });
+      return createAppError('LL-NET-207', {
+        wsCloseCode: code,
+        ...(safeReason ? { safeContext: { wsCloseReason: safeReason } } : {}),
+      });
     }
-    return createAppError('LL-AUTH-102', { wsCloseCode: code });
+    return createAppError('LL-AUTH-102', {
+      wsCloseCode: code,
+      ...(safeReason ? { safeContext: { wsCloseReason: safeReason } } : {}),
+    });
   }
   return createAppError('LL-NET-202', { wsCloseCode: code });
 }

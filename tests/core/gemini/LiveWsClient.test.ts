@@ -673,4 +673,34 @@ describe('LiveWsClient', () => {
       },
     });
   });
+
+  it('omits silenceDurationMs when disableAutoVad is true even if vadSilenceMs is supplied', () => {
+    const { ws } = setupConnectedClient({
+      disableAutoVad: true,
+      vadSilenceMs: 1200,
+    });
+
+    ws.simulateOpen();
+    const sentSetup = JSON.parse(ws.sent[0]!) as { setup: Record<string, unknown> };
+    expect(sentSetup.setup.realtimeInputConfig).toEqual({
+      automaticActivityDetection: { disabled: true },
+    });
+  });
+
+  it('scrubs secrets and preserves wsCloseReason on 1007 close frames', () => {
+    const { ws, events } = setupConnectedClient();
+    ws.simulateOpen();
+    ws.simulateServerClose(1007, 'Unknown name "languageCodes" key=AIzaSySecret12345');
+
+    const errEvents = events.filter((e) => e.type === 'error');
+    expect(errEvents).toHaveLength(1);
+    if (errEvents[0].type === 'error') {
+      expect(errEvents[0].error.code).toBe('LL-NET-207');
+      expect(errEvents[0].error.wsCloseCode).toBe(1007);
+      expect(errEvents[0].error.safeContext?.wsCloseReason).toBe(
+        'Unknown name "languageCodes" key=[REDACTED]',
+      );
+      expect(JSON.stringify(errEvents[0].error)).not.toContain('AIzaSySecret12345');
+    }
+  });
 });

@@ -699,15 +699,20 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
 
       const { container } = render(<StageScreen />);
 
-      // Main sr-only h1, mobile pb-52 lg:pb-6, TranscriptPane order-first lg:order-last, pinned bottom bar
+      // Main sr-only h1, inline stage-mic-card (no fixed bottom overlay or duplicate dock buttons), TranscriptPane order-first lg:order-last
       expect(
         screen.getByRole('heading', { level: 1, name: /Hội thoại trực tiếp/i }),
       ).toBeInTheDocument();
       const mainEl = container.querySelector('main');
-      expect(mainEl?.className).toContain('pb-52');
-      expect(mainEl?.className).toContain('lg:pb-6');
+      expect(mainEl?.className).toContain('pb-6');
+      expect(mainEl?.className).not.toContain('pb-52');
       expect(container.querySelector('.order-first.lg\\:order-last')).not.toBeNull();
-      expect(container.querySelector('.fixed.inset-x-0.bottom-0.thumb-zone-safe')).not.toBeNull();
+      expect(container.querySelector('.fixed.inset-x-0.bottom-0')).toBeNull();
+      const micCard = screen.getByTestId('stage-mic-card');
+      expect(micCard).toBeInTheDocument();
+      expect(within(micCard).queryByText('Chậm')).toBeNull();
+      expect(within(micCard).queryByText('Gợi ý')).toBeNull();
+      expect(within(micCard).queryByText('Phụ đề')).toBeNull();
 
       // Inline Ready non-fatal error LL-AUD-304 & dismiss
       const alert = screen.getByRole('alert');

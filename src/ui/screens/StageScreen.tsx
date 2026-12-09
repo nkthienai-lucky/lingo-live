@@ -5,11 +5,8 @@ import {
   ChevronUp,
   Clock,
   KeyRound,
-  Lightbulb,
   LogOut,
-  RotateCcw,
   Sparkles,
-  Subtitles,
   X,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -50,7 +47,7 @@ export interface StageScreenProps {
 
 /**
  * Screen 3: Live Speaking & TOEIC Exam Sim Stage (`SPEC-UX-01` §3, `DOC-03` §2.1–§2.2).
- * Responsive desktop 2-column split and pinned mobile `.thumb-zone-safe` bottom control bar.
+ * Responsive desktop 2-column split and inline Mic controls beneath the WaveformStage.
  */
 export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScreenProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
@@ -60,7 +57,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const activeMode = useSessionStore((s) => s.activeMode);
   const activeSpeakingSec = useSessionStore((s) => s.activeSpeakingSec);
   const examState = useSessionStore((s) => s.examState);
-  const retellState = useSessionStore((s) => s.retellState);
   const activeTwistApplied = useSessionStore((s) => s.activeTwistApplied);
   const twistRevealedOnStage = useSessionStore((s) => s.twistRevealedOnStage);
   const triggerMidSessionTwist = useSessionStore((s) => s.triggerMidSessionTwist);
@@ -68,10 +64,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const endSession = useSessionStore((s) => s.endSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
   const clearError = useSessionStore((s) => s.clearError);
-  const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
-  const playPronunciationModel = useSessionStore((s) => s.playPronunciationModel);
-  const replayRetellStory = useSessionStore((s) => s.replayRetellStory);
-  const cycleTranscriptLevel = useSessionStore((s) => s.cycleTranscriptLevel);
 
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const hotkeyAdapter = useAppStore((s) => s.adapters?.hotkey);
@@ -213,21 +205,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     activeMode === 'retell' ||
     activeMode === 'reflex' ||
     !isSpecializedMode;
-  const isReplayDisabled =
-    sessionState !== 'Ready' ||
-    activeMode === 'exam_sim' ||
-    (activeMode === 'retell' && retellState?.phase !== 'listen_story');
-  const handleReplayShortcut = () => {
-    if (activeMode === 'pronunciation') {
-      playPronunciationModel(undefined, 0.85);
-      return;
-    }
-    if (activeMode === 'retell') {
-      replayRetellStory(0.85);
-      return;
-    }
-    requestSlowRepeat();
-  };
 
   const completedExamCount = examState ? examState.questionIndex : 0;
   const totalExamCount = examState ? examState.questions.length : 0;
@@ -245,50 +222,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       aria-hidden="true"
       className="h-24 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lingo-shimmer"
     />
-  );
-
-  const replayShortcutButton = showReplayShortcut ? (
-    <button
-      type="button"
-      disabled={isReplayDisabled}
-      onClick={handleReplayShortcut}
-      aria-label={t('shortcuts.replay')}
-      title={t('shortcuts.replay')}
-      className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-xs"
-    >
-      <RotateCcw className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-      <span>Chậm</span>
-    </button>
-  ) : null;
-
-  const rightDockButtons = (
-    <>
-      {showHintShortcut && (
-        <button
-          type="button"
-          onClick={handleToggleHint}
-          aria-label={t('shortcuts.hint')}
-          title={t('shortcuts.hint')}
-          className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:px-3 sm:text-xs"
-        >
-          <Lightbulb className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-          <span>Gợi ý</span>
-        </button>
-      )}
-
-      <button
-        type="button"
-        onClick={() => {
-          void cycleTranscriptLevel();
-        }}
-        aria-label={t('shortcuts.transcript')}
-        title={t('shortcuts.transcript')}
-        className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:px-3 sm:text-xs lg:hidden"
-      >
-        <Subtitles className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-        <span>Phụ đề</span>
-      </button>
-    </>
   );
 
   const mobileTranscriptExpandBtn = (
@@ -319,7 +252,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         tabIndex={-1}
         inert={hasLocalModal ? true : undefined}
         aria-hidden={hasLocalModal || undefined}
-        className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-52 focus:outline-none lg:h-[calc(100vh-4rem)] lg:overflow-hidden lg:pb-6"
+        className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-6 focus:outline-none lg:h-[calc(100vh-4rem)] lg:overflow-hidden"
       >
         <h1 tabIndex={-1} className="sr-only">
           {t('screens.stage.title')}
@@ -512,6 +445,13 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
             <WaveformStage onOpenKeyVault={onOpenKeyVault} />
 
+            <div
+              data-testid="stage-mic-card"
+              className="rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 p-3.5 [box-shadow:var(--shadow-card)]"
+            >
+              <MicPttControl />
+            </div>
+
             <Suspense fallback={panelFallback}>
               <ObjectiveChecklistPanel />
             </Suspense>
@@ -547,12 +487,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 }
               />
             </div>
-          </div>
-        </div>
-
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 py-2.5 backdrop-blur thumb-zone-safe sm:px-4 lg:static lg:rounded-2xl lg:border lg:border-[var(--border-subtle)]/80 lg:bg-[var(--bg-surface)]/90 lg:p-3 [box-shadow:var(--shadow-card)]">
-          <div className="mx-auto max-w-6xl">
-            <MicPttControl leftSlot={replayShortcutButton} rightSlot={rightDockButtons} />
           </div>
         </div>
 

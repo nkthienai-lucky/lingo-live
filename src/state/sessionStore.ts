@@ -924,7 +924,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
           : {}),
         ...(modePatch.omitInputLanguageCodes ? { omitInputLanguageCodes: true } : {}),
         disableAutoVad,
-        vadSilenceMs: appState.settings.vadSilenceMs,
+        ...(!disableAutoVad ? { vadSilenceMs: appState.settings.vadSilenceMs } : {}),
         tpmLimit,
         allowClientContent: strategy.allowClientContent,
         ...(modePatch.compressionTriggerTokens

@@ -262,6 +262,18 @@ function isFatalCloseOrSetupError(err: LingoAppError): boolean {
   );
 }
 
+function isSetupFieldRejectionReason(reason: unknown): boolean {
+  if (typeof reason !== 'string') {
+    return false;
+  }
+  if (/model.*not found|not found.*model/i.test(reason)) {
+    return false;
+  }
+  return /(?:language|transcription|unknown name|invalid json|cannot find field|invalid argument)/i.test(
+    reason,
+  );
+}
+
 function buildErrorDiagnosticMeta(err: LingoAppError) {
   return {
     errorCode: err.code,
@@ -1219,6 +1231,31 @@ export function handleLiveWsEvent(
       }
 
       if (currentState === 'Connecting' || currentState === 'SetupPending') {
+        if (
+          ev.error.wsCloseCode === 1007 &&
+          !rt.setupOpts.omitInputLanguageCodes &&
+          Boolean(rt.setupOpts.inputLanguageCodes?.length) &&
+          isSetupFieldRejectionReason(ev.error.safeContext?.wsCloseReason)
+        ) {
+          rt.setupOpts = {
+            ...rt.setupOpts,
+            omitInputLanguageCodes: true,
+            inputLanguageCodes: undefined,
+          };
+          rt.lastFatalCloseError = null;
+          recordDiagnostic(deps.set, rt.nowFn, {
+            fromState: currentState,
+            toState: 'Connecting',
+            ...meta,
+          });
+          rt.intentionalReconnectClose = true;
+          rt.wsClient.disconnect();
+          rt.intentionalReconnectClose = false;
+          transitionSessionState(deps.set, deps.get, rt.nowFn, 'Connecting');
+          rt.wsClient.connect(rt.setupOpts);
+          break;
+        }
+
         if (
           isFallbackEligibleModelError(ev.error) &&
           rt.liveFallbackIndex + 1 < rt.liveFallbackCandidates.length

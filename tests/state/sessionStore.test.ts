@@ -3885,4 +3885,55 @@ describe('sessionStore', () => {
       true,
     );
   });
+
+  it('omits silenceDurationMs for pronunciation mode and retries same model without languageCodes on 1007 setup field rejection', async () => {
+    const h = setupTestHarness({ settings: { micMode: 'hands_free', vadSilenceMs: 1200 } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'pronunciation',
+      targetBand: 'B1',
+      targetSentences: ['Sentence one.', 'Sentence two.', 'Sentence three.'],
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+
+    const ws0 = h.sockets[0]!;
+    ws0.open();
+    const setup0 = ws0.sentPayloads[0] as {
+      setup: {
+        model: string;
+        realtimeInputConfig: { automaticActivityDetection: Record<string, unknown> };
+        inputAudioTranscription: Record<string, unknown>;
+      };
+    };
+    expect(setup0.setup.realtimeInputConfig.automaticActivityDetection).toEqual({ disabled: true });
+    expect(setup0.setup.inputAudioTranscription).toEqual({ languageCodes: ['en-US'] });
+
+    // Simulate older Live model rejecting inputAudioTranscription.languageCodes with 1007
+    ws0.dropUnexpected(
+      1007,
+      'Invalid JSON payload received. Unknown name "languageCodes" at \'setup.input_audio_transcription\'',
+    );
+    expect(useSessionStore.getState().sessionState).toBe('Connecting');
+    expect(h.sockets).toHaveLength(2);
+
+    const ws1 = h.sockets[1]!;
+    ws1.open();
+    const setup1 = ws1.sentPayloads[0] as {
+      setup: {
+        model: string;
+        inputAudioTranscription: Record<string, unknown>;
+      };
+    };
+    expect(setup1.setup.model).toBe(setup0.setup.model);
+    expect(setup1.setup.inputAudioTranscription).toEqual({});
+
+    ws1.emitServerJson({ setupComplete: {} });
+    await vi.dynamicImportSettled();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    expect(useSessionStore.getState().sessionState).toBe('Ready');
+  });
 });

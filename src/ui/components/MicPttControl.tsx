@@ -234,50 +234,59 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: next === 'ptt_toggle' });
   };
 
+  const hasSideSlots = Boolean(leftSlot || rightSlot);
+  const micOrb = (
+    <div className="relative inline-flex items-center justify-center">
+      {isSpeakingActive && !isHardDisabled && (
+        <span
+          aria-hidden="true"
+          className="lingo-orb-halo pointer-events-none absolute -inset-2 rounded-full border border-[var(--accent-coral)]/70 bg-[var(--accent-coral)]/15 motion-reduce:hidden"
+        />
+      )}
+      <button
+        type="button"
+        data-testid="mic-ptt-button"
+        disabled={isHardDisabled}
+        draggable={false}
+        aria-disabled={isHardDisabled}
+        aria-pressed={
+          effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
+        }
+        aria-label={getControlLabel()}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerRelease}
+        onPointerCancel={handlePointerRelease}
+        onLostPointerCapture={releaseHeldPointerPtt}
+        onContextMenu={handleContextMenu}
+        onClick={handleClick}
+        className={`lingo-press lingo-focusable lingo-hold-surface relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-3.5 disabled:cursor-not-allowed sm:p-4 ${buttonColorClass}`}
+      >
+        {isHardDisabled ? (
+          <Lock className="h-7 w-7" aria-hidden="true" />
+        ) : !effectivePttMode && isMicPaused ? (
+          <MicOff className="h-7 w-7" aria-hidden="true" />
+        ) : isTogglePtt && isPttPressed ? (
+          <Play className="h-7 w-7" aria-hidden="true" />
+        ) : (
+          <Mic className="h-7 w-7" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  );
+
   return (
     <div className="flex w-full min-w-0 select-none flex-col items-center gap-1.5">
-      <div className="grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 lg:max-w-3xl">
-        <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">{leftSlot}</div>
-
-        <div className="relative inline-flex items-center justify-center">
-          {isSpeakingActive && !isHardDisabled && (
-            <span
-              aria-hidden="true"
-              className="lingo-orb-halo pointer-events-none absolute -inset-2 rounded-full border border-[var(--accent-coral)]/70 bg-[var(--accent-coral)]/15 motion-reduce:hidden"
-            />
-          )}
-          <button
-            type="button"
-            data-testid="mic-ptt-button"
-            disabled={isHardDisabled}
-            draggable={false}
-            aria-disabled={isHardDisabled}
-            aria-pressed={
-              effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
-            }
-            aria-label={getControlLabel()}
-            onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerRelease}
-            onPointerCancel={handlePointerRelease}
-            onLostPointerCapture={releaseHeldPointerPtt}
-            onContextMenu={handleContextMenu}
-            onClick={handleClick}
-            className={`lingo-press lingo-focusable lingo-hold-surface relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-3.5 disabled:cursor-not-allowed sm:p-4 ${buttonColorClass}`}
-          >
-            {isHardDisabled ? (
-              <Lock className="h-7 w-7" aria-hidden="true" />
-            ) : !effectivePttMode && isMicPaused ? (
-              <MicOff className="h-7 w-7" aria-hidden="true" />
-            ) : isTogglePtt && isPttPressed ? (
-              <Play className="h-7 w-7" aria-hidden="true" />
-            ) : (
-              <Mic className="h-7 w-7" aria-hidden="true" />
-            )}
-          </button>
+      {hasSideSlots ? (
+        <div className="grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 lg:max-w-3xl">
+          <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">{leftSlot}</div>
+          {micOrb}
+          <div className="flex min-w-0 items-center justify-start gap-1.5 sm:gap-2">
+            {rightSlot}
+          </div>
         </div>
-
-        <div className="flex min-w-0 items-center justify-start gap-1.5 sm:gap-2">{rightSlot}</div>
-      </div>
+      ) : (
+        <div className="flex w-full items-center justify-center">{micOrb}</div>
+      )}
 
       <div className="flex w-full max-w-sm flex-col items-center gap-1">
         <span className="max-w-full truncate text-center text-xs font-medium leading-tight text-[var(--text-primary)]">
