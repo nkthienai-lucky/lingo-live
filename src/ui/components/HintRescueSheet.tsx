@@ -233,7 +233,7 @@ export function HintRescueSheet({
       </div>
 
       {isOpen && (
-        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-24 max-sm:z-40 max-sm:mx-3 max-sm:mb-36 max-sm:max-h-[44vh] max-sm:overflow-y-auto max-sm:rounded-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
+        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(var(--stage-dock-h,0px)+0.5rem)] max-sm:z-40 max-sm:mx-3 max-sm:max-h-[44vh] max-sm:overflow-y-auto max-sm:rounded-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2 sm:hidden">
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               Gợi ý hội thoại

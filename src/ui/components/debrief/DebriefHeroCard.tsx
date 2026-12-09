@@ -23,6 +23,7 @@ import {
 import type { CatalogSituation, LibraryTabId, SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore';
+import { getEvaluationTrustLevel, getTrustedBandDisplay } from '../../../state/evaluationHelpers';
 import { formatExamTypeLabel } from '../../../state/sessionHelpers';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatClock } from '../../utils/formatClock';
@@ -151,11 +152,15 @@ export function DebriefHeroCard({
     session.examType === 'hskk_inter' ||
     session.examType === 'hskk_adv';
 
-  const ringPct = estimateRingProgressPct(session);
+  const trustLevel = getEvaluationTrustLevel(session);
+  const trustedBand = getTrustedBandDisplay(session);
+  const isAudioTrusted = trustLevel === 'audio';
+  const hasNoRealScore = trustedBand === null;
+  const ringPct = hasNoRealScore ? 0 : estimateRingProgressPct(session);
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - ringPct / 100);
-  const rawOverallScore = evaluation?.overallBand ?? session.targetBand;
+  const rawOverallScore = trustedBand ?? '—';
   const skipAnimation = shouldSkipHeroAnimation();
   const [ringAnimated, setRingAnimated] = useState(skipAnimation);
   const [scoreAnimProgress, setScoreAnimProgress] = useState(() => (skipAnimation ? 1 : 0));
@@ -424,7 +429,7 @@ export function DebriefHeroCard({
                 cy="42"
                 r={radius}
                 fill="none"
-                stroke="var(--state-success)"
+                stroke={isAudioTrusted ? 'var(--state-success)' : 'var(--text-secondary)'}
                 strokeWidth="7"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -433,17 +438,47 @@ export function DebriefHeroCard({
               />
             </svg>
 
-            <div className="flex flex-col items-end gap-1 text-end">
+            <div
+              data-testid="debrief-hero-score"
+              data-trust={trustLevel}
+              className="flex max-w-xs flex-col items-end gap-1 text-end"
+            >
               <span className="text-xs font-medium text-[var(--text-secondary)]">
-                {t('components.debriefScoreCard.overallBand')}
+                {isAudioTrusted
+                  ? t('components.debriefScoreCard.overallBand')
+                  : trustLevel === 'unscored'
+                    ? t('debriefTrust.unscoredTitle')
+                    : t('debriefTrust.estimatedTitle')}
               </span>
               <div className="flex items-baseline gap-1.5">
-                <Award className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
-                <span className="tabular-nums text-2xl font-bold text-[var(--state-success)]">
+                {isAudioTrusted ? (
+                  <Award className="h-5 w-5 text-[var(--state-success)]" aria-hidden="true" />
+                ) : (
+                  trustLevel === 'estimated' && (
+                    <span className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t('debriefTrust.estimatedBadge')}
+                    </span>
+                  )
+                )}
+                <span
+                  className={`tabular-nums text-2xl font-bold ${
+                    isAudioTrusted ? 'text-[var(--state-success)]' : 'text-[var(--text-primary)]'
+                  }`}
+                >
                   {animatedScoreLabel}
                 </span>
               </div>
-              {session.examType === 'toeic_speaking' &&
+              {!isAudioTrusted && (
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  {trustLevel === 'estimated'
+                    ? t('debriefTrust.estimatedDesc')
+                    : trustLevel === 'unscored'
+                      ? t('debriefTrust.unscoredDesc')
+                      : t('debriefTrust.placeholderDesc')}
+                </span>
+              )}
+              {!hasNoRealScore &&
+                session.examType === 'toeic_speaking' &&
                 typeof evaluation?.scaledNumericScore === 'number' && (
                   <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
                     {t('components.debriefScoreCard.toeicScoreLabel', {
@@ -451,26 +486,31 @@ export function DebriefHeroCard({
                     })}
                   </span>
                 )}
-              {session.examType === 'ielts_speaking' && evaluation?.overallBand && (
-                <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                  {t('components.debriefScoreCard.ieltsScoreLabel', {
-                    score: evaluation.overallBand,
-                  })}
-                </span>
-              )}
-              {isHskkExam && typeof evaluation?.scaledNumericScore === 'number' && (
-                <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                  {t('components.debriefScoreCard.hskkScoreLabel', {
-                    label: formatExamTypeLabel(session.examType),
-                    score: evaluation.scaledNumericScore,
-                  })}{' '}
-                  ·{' '}
-                  {evaluation.scaledNumericScore >= 60
-                    ? t('components.debriefScoreCard.hskkPassed')
-                    : t('components.debriefScoreCard.hskkFailed')}
-                </span>
-              )}
-              {session.examType === 'topik_speaking' &&
+              {!hasNoRealScore &&
+                session.examType === 'ielts_speaking' &&
+                evaluation?.overallBand && (
+                  <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                    {t('components.debriefScoreCard.ieltsScoreLabel', {
+                      score: evaluation.overallBand,
+                    })}
+                  </span>
+                )}
+              {!hasNoRealScore &&
+                isHskkExam &&
+                typeof evaluation?.scaledNumericScore === 'number' && (
+                  <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                    {t('components.debriefScoreCard.hskkScoreLabel', {
+                      label: formatExamTypeLabel(session.examType),
+                      score: evaluation.scaledNumericScore,
+                    })}{' '}
+                    ·{' '}
+                    {evaluation.scaledNumericScore >= 60
+                      ? t('components.debriefScoreCard.hskkPassed')
+                      : t('components.debriefScoreCard.hskkFailed')}
+                  </span>
+                )}
+              {!hasNoRealScore &&
+                session.examType === 'topik_speaking' &&
                 typeof evaluation?.scaledNumericScore === 'number' && (
                   <>
                     <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
@@ -485,19 +525,21 @@ export function DebriefHeroCard({
                     )}
                   </>
                 )}
-              {session.examType === 'bjt' && typeof evaluation?.scaledNumericScore === 'number' && (
-                <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
-                  {t('components.debriefScoreCard.bjtScoreLabel', {
-                    score: evaluation.scaledNumericScore,
-                  })}
-                </span>
-              )}
+              {!hasNoRealScore &&
+                session.examType === 'bjt' &&
+                typeof evaluation?.scaledNumericScore === 'number' && (
+                  <span className="tabular-nums text-xs font-semibold text-[var(--state-ai-speaking)]">
+                    {t('components.debriefScoreCard.bjtScoreLabel', {
+                      score: evaluation.scaledNumericScore,
+                    })}
+                  </span>
+                )}
               {evaluation?.partialSampleWarning === true && (
                 <span className="rounded-md border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
                   {t('components.debriefScoreCard.partialSampleBadge')}
                 </span>
               )}
-              {evaluation?.cefrEquivalent && (
+              {!hasNoRealScore && evaluation?.cefrEquivalent && (
                 <span className="text-xs font-medium text-[var(--text-secondary)]">
                   {t('components.debriefScoreCard.cefrLabel', { level: evaluation.cefrEquivalent })}
                 </span>

@@ -365,6 +365,7 @@ export function startRetellSpeakingOps(deps: SessionRuntimeDeps, rt: SessionRunt
           ...prev.retellState,
           phase: 'user_retell',
           isSpeakingRetell: true,
+          storyTurnCount: prev.turns.filter((turn) => turn.speaker === 'ai').length,
         }
       : null,
   }));

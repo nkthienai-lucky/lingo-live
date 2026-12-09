@@ -156,6 +156,30 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const needsLazyPhonetics = phoneticsMode === 'pinyin_lazy' || phoneticsMode === 'hangul_rr';
   const isRetellListenPhase = activeMode === 'retell' && retellState?.phase === 'listen_story';
+  // HF-07 (UX-MODE-17): keep the story masked in every Retell phase (listen_story,
+  // user_retell, qa) until the session reaches Debrief / retellState is cleared.
+  const isRetellMaskActive =
+    activeMode === 'retell' && retellState !== null && sessionState !== 'Debrief';
+  // Story turns = the first `storyTurnCount` AI turns (recorded when Retell enters
+  // `user_retell`). Later AI turns are Phase 3 Q&A questions and stay visible. Legacy state
+  // without the field falls back to "AI turns before the learner's first turn".
+  const storyTurnCount = retellState?.storyTurnCount;
+  const retellStoryTurnIds = useMemo(() => {
+    if (!isRetellMaskActive) {
+      return new Set<string>();
+    }
+    if (typeof storyTurnCount === 'number') {
+      return new Set(
+        turns
+          .filter((turn) => turn.speaker === 'ai')
+          .slice(0, storyTurnCount)
+          .map((turn) => turn.id),
+      );
+    }
+    const firstUserIdx = turns.findIndex((turn) => turn.speaker === 'user');
+    const storyTurns = firstUserIdx === -1 ? turns : turns.slice(0, firstUserIdx);
+    return new Set(storyTurns.filter((turn) => turn.speaker === 'ai').map((turn) => turn.id));
+  }, [isRetellMaskActive, storyTurnCount, turns]);
 
   useEffect(() => {
     setShowStoryText(false);
@@ -379,7 +403,8 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
               const showReplayBtn = isLatestAiTurn && canReplayAiTurn;
               const hasTurnAudio =
                 Boolean(turn.audioCacheTurnId) || (isLatestAiTurn && canReplayAiTurn);
-              const isMaskedStory = isAi && isRetellListenPhase && !showStoryText;
+              const isRetellStoryTurn = retellStoryTurnIds.has(turn.id);
+              const isMaskedStory = isRetellStoryTurn && !showStoryText;
               const isTranslating = Boolean(translatingTurnIds[turn.id]);
               const turnTextClass = isLatestTurn
                 ? 'text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]'
@@ -435,7 +460,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                             : 'opacity-60 group-hover:opacity-100 group-focus-within:opacity-100'
                         }`}
                       >
-                        {isRetellListenPhase && (
+                        {isRetellStoryTurn && (
                           <button
                             type="button"
                             data-testid="retell-toggle-story-btn"
@@ -445,12 +470,12 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                             {showStoryText ? (
                               <>
                                 <EyeOff className="h-3 w-3" aria-hidden="true" />
-                                <span>Ẩn lời thoại</span>
+                                <span>{t('retellMask.hideText')}</span>
                               </>
                             ) : (
                               <>
                                 <Eye className="h-3 w-3" aria-hidden="true" />
-                                <span>Hiện lời thoại</span>
+                                <span>{t('retellMask.showText')}</span>
                               </>
                             )}
                           </button>
@@ -527,14 +552,20 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                       data-testid={`retell-masked-story-${turn.id}`}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--border-control)] bg-[var(--bg-recessed)] px-3 py-2 text-xs text-[var(--text-secondary)]"
                     >
-                      <span>Đang luyện nghe đoạn mẫu — ẩn chữ để tập trung nghe trước.</span>
+                      <span className="flex flex-col gap-0.5">
+                        <span>{t('retellMask.maskedNotice')}</span>
+                        <span className="font-medium text-[var(--text-primary)]">
+                          {t('retellMask.revealWarning')}
+                        </span>
+                      </span>
                       <button
                         type="button"
+                        data-testid="retell-reveal-story-btn"
                         onClick={() => setShowStoryText(true)}
                         className="min-h-9 max-sm:min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
                       >
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Hiện lời thoại</span>
+                        <span>{t('retellMask.showText')}</span>
                       </button>
                     </div>
                   ) : transcriptLevel === 3 && (rubyLevel3Items.length > 0 || tokens.length > 0) ? (
@@ -686,7 +717,7 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
                         {t('components.transcriptPane.aiSpeaker')}
                       </span>
                       <p className="text-xs text-[var(--text-secondary)]">
-                        Đang phát đoạn mẫu...
+                        {t('retellMask.draftPlaying')}
                         <span
                           aria-hidden="true"
                           className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"

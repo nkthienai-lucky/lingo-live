@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { findMistakeByExtractedPattern } from '../../core/scoring/MistakeBankManager';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { getEvaluationTrustLevel } from '../../state/evaluationHelpers';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import { formatSpeedUnit, getPhoneticsLangAttr, isRubyAstLanguage } from '../utils/languageHelpers';
@@ -143,11 +144,15 @@ export function DebriefScoreCard() {
   const speedDisplay =
     session.speedMetric === null ? '—' : `${session.speedMetric} ${speedUnitDisplay}`;
 
+  // HF-01 / UX-DBF-03: warn on a persisted text_fallback that is still the local placeholder or
+  // that had WAVs (429/503 fallback, incl. FIFO-purged BR-25). A reopened text-only evaluator
+  // success (real estimate, no WAV) stays banner-free; a fresh one keeps its own notice.
+  const hadAudioClips = session.turns.some((turn) => turn.hasAudioClip);
   const showTextFallbackBanner =
     evaluationNotice === 'text_fallback' ||
-    (evaluationNotice === null &&
+    (evaluationNotice !== 'text_only_success' &&
       session.evaluationMode === 'text_fallback' &&
-      session.turns.some((turn) => turn.hasAudioClip));
+      (getEvaluationTrustLevel(session) === 'placeholder' || hadAudioClips));
 
   const launchRetryDrill = (sentences: string[], mistakeIds: string[]) => {
     const cleanSentences = Array.from(new Set(sentences.map((s) => s.trim()).filter(Boolean)));
@@ -228,8 +233,11 @@ export function DebriefScoreCard() {
               </p>
             )}
             {!canRetryAudio && (
-              <p className="text-xs text-[var(--text-secondary)]">
-                {t('components.debriefScoreCard.retryDisabledNoWav')}
+              <p
+                data-testid="debrief-no-wav-notice"
+                className="text-xs text-[var(--text-secondary)]"
+              >
+                {hadAudioClips ? t('debriefTrust.audioPurged') : t('debriefTrust.noAudioRecorded')}
               </p>
             )}
           </div>

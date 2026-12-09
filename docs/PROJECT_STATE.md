@@ -5,7 +5,7 @@
 | **Doc ID** | `STATE-01` |
 | **Phiên bản** | `v1.4` |
 | **Trạng thái** | `Approved — Đã chốt` *(`M0 = COMPLETED`, `M1 = COMPLETED`, `M2 = COMPLETED`, `M3 = GATE_REVIEW`: `M3-A Web DONE`, `M3-B Native/Tauri/Release CI = IN_QA`, chờ `Gate M3-Device`)* |
-| **Cập nhật lần cuối** | `2026-12-07` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [07-roadmap-and-risk-register.md](07-roadmap-and-risk-register.md) · [end-to-end-playbook.md](specs/end-to-end-playbook.md) |
 
 ---
@@ -66,6 +66,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `SPEC-P3-M3` | [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](superpowers/specs/2026-12-04-phase-3-m3-native-mobile-advanced-design.md) | `v1.2` | `APPROVED` | Phase 3 `M3-A`/`M3-B` split, Gemini 4 Primary Policy, Adapter Parity `M2`, Bundle `< 180 KiB` & 3-Tier Exit Gate; Plan: [2026-12-06-phase-3-m3-advanced-modes-native.md](superpowers/plans/2026-12-06-phase-3-m3-advanced-modes-native.md) |
 | `SPEC-P4-M4` | [2026-12-07-phase-4-m4-speaking-studio-design.md](superpowers/specs/2026-12-07-phase-4-m4-speaking-studio-design.md) | `v1.1` | `APPROVED` | Phase 4 Speaking Studio (`M4-A` Kho 2,400+ tình huống `A0..C1` `1..100` + 14 đề thi + Home Speaking-First; `M4-B` `reflex`/`pronunciation`/`retell` + `Retry Drill` + Partner Controls); Plan: [2026-12-07-phase-4-m4-speaking-studio.md](superpowers/plans/2026-12-07-phase-4-m4-speaking-studio.md) |
 | `AUDIT-01` | [2026-12-04-full-docs-audit.md](superpowers/specs/2026-12-04-full-docs-audit.md) | `v1.0` | `APPROVED` | Đã vá 11 CRITICAL, 17 HIGH & Governance Pass |
+| `SPEC-UX-V2` | [2026-12-09-ui-ux-overhaul-design.md](superpowers/specs/2026-12-09-ui-ux-overhaul-design.md) | `v0.1` | `DRAFT` | Spec nâng cấp UI/UX toàn diện (4 giai đoạn `UX-0..UX-3`); đầu vào: 7 báo cáo audit tĩnh trong [ui-ux-audit/](superpowers/specs/ui-ux-audit/) (`AUDIT-UX-01..07`); chờ chốt `OD-04..OD-08` |
 
 ---
 
@@ -114,6 +115,11 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `OD-01` | Chốt 2 ngôn ngữ lõi cho `M1` (`EN + ZH`) và kỳ thi ưu tiên đầu tiên (`TOEIC Speaking Q1–Q11`). | Phạm vi JSON Packs & UI cho `M1` | `RESOLVED (2026-12-04): EN + ZH, TOEIC Speaking Q1–Q11` |
 | `OD-02` | Xác nhận chạy `M0 Foundational Scaffold + Core Spike` trước, giữ lại module lõi cho `M1`. | Lịch trình triển khai đầu tiên | `RESOLVED (2026-12-04): Chạy M0 Foundational Core trước rồi nối thẳng M1` |
 | `OD-03` | Tài khoản Apple Developer trả phí (cho TestFlight/App Store ở `M3`). | Kênh phân phối iOS (TestFlight vs Xcode cục bộ) | `DEFERRED (M3)` |
+| `OD-04` | Có làm "nói thử không cần key" (Warm-up + tự thu + nghe lại, chạy local) không? | Phạm vi `UX-3` của `SPEC-UX-V2` | `OPEN (2026-12-09)` — khuyến nghị: Có |
+| `OD-05` | Chuyển IA từ 3 mục sang 4 tab (Nói · Khám phá · Ôn tập · Cài đặt)? | `App.tsx`, deep link, E2E điều hướng | `OPEN (2026-12-09)` — khuyến nghị: Có |
+| `OD-06` | Mode Pronunciation với A0: mẹo tiếng Việt trong audio hay chỉ hiện chữ? (xung đột `BR-08`) | `PromptBuilder`, `SPEC-FUNC-01` | `OPEN (2026-12-09)` — khuyến nghị: chỉ hiện chữ |
+| `OD-07` | Mở track bảo mật cho Sync key: `vault-key` do server cấp tất định theo user, lệch mô tả E2EE `BR-35`/`ADR-005`. | `ADR-005`, copy KeyVault/CloudSync | `OPEN (2026-12-09)` — cần review bảo mật |
+| `OD-08` | Đưa giai đoạn `UX-0` (hotfix ngõ cụt/điểm giả) vào bản vá `0.3.x` hay gộp milestone mới? Lưu ý: `FR-14` đang ghi `DONE` nhưng UI Backup/Restore đã bị gỡ ở commit `62d5fc9`. | Lịch phát hành, trạng thái `FR-14` | `OPEN (2026-12-09)` — khuyến nghị: bản vá riêng. *Cập nhật:* `UX-0` (`HF-01..08`) đã triển khai trên nhánh `fix/ux-0-hotfix` (chưa commit; Vitest/tsc/lint/bundle PASS, E2E chưa chạy do thiếu `libnspr4.so`); UI Sao lưu/Khôi phục của `FR-14` đã được khôi phục, chờ E2E `TC-33/34/40` xác nhận |
 
 ---
 

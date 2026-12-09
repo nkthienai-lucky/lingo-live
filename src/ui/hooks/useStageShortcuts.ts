@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { GlobalHotkeyAdapter } from '../../core/storage/ports';
+import { selectMicUiState } from '../../state/selectMicUiState';
 import { bargeInAndSpeak, useSessionStore } from '../../state/sessionStore';
 import { DEFAULT_TAURI_PTT_SHORTCUT } from '../../adapters/tauri/TauriHotkeyAdapter';
 
@@ -39,44 +40,18 @@ function isInteractiveNonMicElement(el: Element | null): boolean {
   return testId !== 'mic-ptt-button' && testId !== 'shadowing-ptt-button';
 }
 
+/**
+ * True when the mic control is not user-drivable right now (exam auto phases, model playback,
+ * between rounds…). Derived from `selectMicUiState` so it never drifts from the button/gate.
+ */
 function isExamAutoMicMode(): boolean {
-  const state = useSessionStore.getState();
-  if (state.readySubState === 'ReadingPrompt' || state.readySubState === 'ExamPrep') {
-    return true;
-  }
-  if (state.activeMode === 'exam_sim' || state.examState !== null) {
-    const currentQ = state.examState?.questions[state.examState.questionIndex];
-    return !(state.examState?.phase === 'speak' && currentQ?.turnControlMode === 'flexible_ptt');
-  }
-  if (state.activeMode === 'shadowing') {
-    return state.shadowingPhase !== 'ShadowingUser';
-  }
-  if (state.activeMode === 'pronunciation') {
-    return state.pronunciationState?.phase !== 'user_speak';
-  }
-  if (state.activeMode === 'retell') {
-    return state.retellState?.phase === 'listen_story';
-  }
-  return false;
+  return !selectMicUiState(useSessionStore.getState()).interactive;
 }
 
+/** True when Space / the global hotkey drive Push-to-Talk (hold or tap-toggle) instead of HF pause. */
 export function usesSpacePttControl(state: ReturnType<typeof useSessionStore.getState>): boolean {
-  const isRetellUserSpeaking =
-    state.activeMode === 'retell' && state.retellState?.phase === 'user_retell';
-  if (
-    (state.micMode === 'push_to_talk' && !isRetellUserSpeaking) ||
-    state.activeMode === 'shadowing' ||
-    state.activeMode === 'pronunciation' ||
-    (state.activeMode === 'retell' && state.retellState?.phase === 'qa')
-  ) {
-    return true;
-  }
-  const currentQ = state.examState?.questions[state.examState.questionIndex];
-  return (
-    state.activeMode === 'exam_sim' &&
-    state.examState?.phase === 'speak' &&
-    currentQ?.turnControlMode === 'flexible_ptt'
-  );
+  const { control } = selectMicUiState(state);
+  return control === 'hold' || control === 'toggle';
 }
 
 /**

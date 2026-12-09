@@ -1810,10 +1810,12 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     const state = get();
     const isRetellContinuous =
       state.activeMode === 'retell' && state.retellState?.phase === 'user_retell';
+    // Diary / 4-3-2 gate ignores `micMode` (continuous monologue), so pause must too.
+    const isMonologueContinuous = state.activeMode === 'diary' || state.activeMode === 'drill_432';
     if (
       !rt ||
       state.sessionState !== 'Ready' ||
-      (state.micMode !== 'hands_free' && !isRetellContinuous) ||
+      (state.micMode !== 'hands_free' && !isRetellContinuous && !isMonologueContinuous) ||
       state.activeMode === 'exam_sim' ||
       state.activeMode === 'shadowing' ||
       state.activeMode === 'pronunciation' ||

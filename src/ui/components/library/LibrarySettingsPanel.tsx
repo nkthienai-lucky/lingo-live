@@ -1,5 +1,5 @@
 import { Gauge, KeyRound, Mic, SlidersHorizontal, Subtitles, SunMoon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppSettings } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useAppStore, type AppTheme } from '../../../state/appStore';
@@ -7,12 +7,17 @@ import { formatUiError } from '../../utils/formatUiError';
 import { CloudSyncSettingsPanel } from '../CloudSyncSettingsPanel';
 import { GeminiApiKeyPanel } from '../GeminiApiKeyPanel';
 import { SelectField } from '../ui/SelectField';
+import { SettingsBackupPanel } from './SettingsBackupPanel';
 
 /**
  * Clean 3-card Settings panel:
  * 1. Google Account & Cloud Sync
  * 2. Inline Gemini API Key manager
- * 3. Essential speaking & interface preferences + app version footer
+ * 3. Essential speaking & interface preferences
+ * 4. Data & backup (export / restore / diagnostics) + app version footer
+ *
+ * Error recovery CTAs (`EXPORT_BACKUP`, `SELECT_MODEL`) land here via `settingsFocusSection`,
+ * which scrolls/focuses the matching control once.
  */
 export function LibrarySettingsPanel() {
   const settings = useAppStore((s) => s.settings);
@@ -20,6 +25,24 @@ export function LibrarySettingsPanel() {
   const appVersion = useAppStore((s) => s.appVersion);
   const setTheme = useAppStore((s) => s.setTheme);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const settingsFocusSection = useAppStore((s) => s.settingsFocusSection);
+  const clearSettingsFocusSection = useAppStore((s) => s.clearSettingsFocusSection);
+  const exportBackupBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!settingsFocusSection) {
+      return;
+    }
+    const target =
+      settingsFocusSection === 'backup'
+        ? exportBackupBtnRef.current
+        : document.getElementById('settings-model-override');
+    if (target) {
+      target.scrollIntoView?.({ block: 'center' });
+      target.focus({ preventScroll: true });
+    }
+    clearSettingsFocusSection();
+  }, [settingsFocusSection, clearSettingsFocusSection]);
 
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
 
@@ -174,6 +197,8 @@ export function LibrarySettingsPanel() {
           </label>
         </div>
       </section>
+
+      <SettingsBackupPanel ref={exportBackupBtnRef} />
 
       <footer className="pb-4 text-center text-xs text-[var(--text-secondary)]">
         {t('app.versionLabel', {

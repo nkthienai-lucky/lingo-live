@@ -8,6 +8,7 @@ import type {
 } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { formatClock } from '../../utils/formatClock';
 import { RubyText } from '../RubyText';
 
@@ -467,12 +468,27 @@ export function DebriefDiagnosticsGrid({
 }: DebriefDiagnosticsGridProps) {
   const evaluation = session.evaluation;
   const showEvalDiagnostics = session.mode !== 'interpret';
+  const isPlaceholderScore = getEvaluationTrustLevel(session) === 'placeholder';
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {showEvalDiagnostics && (
         <div className="flex flex-col gap-5 lg:col-span-7">
-          {evaluation && evaluation.dimensions.length > 0 && (
+          {isPlaceholderScore && (
+            <section
+              data-testid="debrief-criteria-placeholder"
+              className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
+            >
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                {t('components.debriefScoreCard.criteriaTitle')}
+              </h3>
+              <p className="text-sm text-[var(--text-secondary)]">
+                {t('debriefTrust.criteriaPlaceholder')}
+              </p>
+            </section>
+          )}
+
+          {!isPlaceholderScore && evaluation && evaluation.dimensions.length > 0 && (
             <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 {t('components.debriefScoreCard.criteriaTitle')}

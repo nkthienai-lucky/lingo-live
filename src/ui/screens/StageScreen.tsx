@@ -6,7 +6,9 @@ import {
   Clock,
   KeyRound,
   LogOut,
+  RotateCcw,
   Sparkles,
+  Subtitles,
   X,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -47,7 +49,8 @@ export interface StageScreenProps {
 
 /**
  * Screen 3: Live Speaking & TOEIC Exam Sim Stage (`SPEC-UX-01` §3, `DOC-03` §2.1–§2.2).
- * Responsive desktop 2-column split and inline Mic controls beneath the WaveformStage.
+ * Responsive desktop 2-column split; on mobile a full-height column whose middle region scrolls
+ * while the Mic dock stays as an in-flow (non-overlay) last row with safe-area padding.
  */
 export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScreenProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
@@ -64,6 +67,11 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const endSession = useSessionStore((s) => s.endSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
   const clearError = useSessionStore((s) => s.clearError);
+  const retellPhase = useSessionStore((s) => s.retellState?.phase ?? null);
+  const requestSlowRepeat = useSessionStore((s) => s.requestSlowRepeat);
+  const playPronunciationModel = useSessionStore((s) => s.playPronunciationModel);
+  const replayRetellStory = useSessionStore((s) => s.replayRetellStory);
+  const cycleTranscriptLevel = useSessionStore((s) => s.cycleTranscriptLevel);
 
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const hotkeyAdapter = useAppStore((s) => s.adapters?.hotkey);
@@ -76,6 +84,25 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     contextSentence: string;
   } | null>(null);
   const autoPausedForLookupRef = useRef(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const micDockRef = useRef<HTMLDivElement>(null);
+
+  // Expose the dock height so mobile sheets (HintRescueSheet) can anchor right above it.
+  useEffect(() => {
+    const main = mainRef.current;
+    const dock = micDockRef.current;
+    if (!main || !dock) {
+      return;
+    }
+    const apply = () => main.style.setProperty('--stage-dock-h', `${dock.offsetHeight}px`);
+    apply();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(apply);
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const isLookupOpen = lookupTarget !== null;
@@ -206,6 +233,54 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     activeMode === 'reflex' ||
     !isSpecializedMode;
 
+  const isExamLayout = activeMode === 'exam_sim';
+  const showReplayButton = showReplayShortcut && !isExamLayout;
+  const isReplayDisabled =
+    sessionState !== 'Ready' || (activeMode === 'retell' && retellPhase !== 'listen_story');
+  const handleReplayShortcut = () => {
+    if (activeMode === 'pronunciation') {
+      playPronunciationModel(undefined, 0.85);
+      return;
+    }
+    if (activeMode === 'retell') {
+      replayRetellStory(0.85);
+      return;
+    }
+    requestSlowRepeat();
+  };
+
+  const dockButtonClass =
+    'lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-xs';
+
+  const replayDockButton = showReplayButton ? (
+    <button
+      type="button"
+      disabled={isReplayDisabled}
+      onClick={handleReplayShortcut}
+      aria-label={t('shortcuts.replay')}
+      title={t('shortcuts.replay')}
+      className={dockButtonClass}
+    >
+      <RotateCcw className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+      <span>{t('stageMic.slowBtn')}</span>
+    </button>
+  ) : null;
+
+  const subtitlesDockButton = (
+    <button
+      type="button"
+      onClick={() => {
+        void cycleTranscriptLevel();
+      }}
+      aria-label={t('shortcuts.transcript')}
+      title={t('shortcuts.transcript')}
+      className={`${dockButtonClass} lg:hidden`}
+    >
+      <Subtitles className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+      <span>{t('stageMic.subtitlesBtn')}</span>
+    </button>
+  );
+
   const completedExamCount = examState ? examState.questionIndex : 0;
   const totalExamCount = examState ? examState.questions.length : 0;
 
@@ -249,16 +324,17 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   return (
     <>
       <main
+        ref={mainRef}
         tabIndex={-1}
         inert={hasLocalModal ? true : undefined}
         aria-hidden={hasLocalModal || undefined}
-        className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-6 focus:outline-none lg:h-[calc(100vh-4rem)] lg:overflow-hidden"
+        className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 pt-3 focus:outline-none max-lg:h-[calc(100dvh-4rem)] max-lg:overflow-hidden lg:h-[calc(100vh-4rem)] lg:gap-4 lg:overflow-hidden lg:pt-4 lg:pb-6"
       >
         <h1 tabIndex={-1} className="sr-only">
           {t('screens.stage.title')}
         </h1>
 
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 px-3 py-2.5 [box-shadow:var(--shadow-control)] sm:px-4 lg:flex lg:flex-nowrap lg:items-center lg:justify-between lg:gap-3">
+        <header className="shrink-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 px-3 py-2.5 [box-shadow:var(--shadow-control)] sm:px-4 lg:flex lg:flex-nowrap lg:items-center lg:justify-between lg:gap-3">
           <div className="flex min-w-0 items-center gap-2 lg:order-1">
             <span className="shrink-0 rounded-lg bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-bold uppercase text-[var(--accent-text)]">
               {activeLanguage}
@@ -301,7 +377,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         {inlineReadyError && (
           <div
             role={inlineReadyError.severity === 'INFO' ? 'status' : 'alert'}
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
+            className={`flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
               inlineReadyError.severity === 'INFO'
                 ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
                 : 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
@@ -338,7 +414,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
         )}
 
-        <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:overflow-hidden">
+        <div
+          data-testid="stage-scroll-region"
+          className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid-cols-12 lg:content-stretch lg:overflow-hidden"
+        >
           <div className="flex flex-col gap-3 lg:col-span-6 lg:overflow-y-auto lg:pr-1">
             <ExamControlHeader onRequestEndExam={handleRequestEndSession} />
 
@@ -445,13 +524,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
             <WaveformStage onOpenKeyVault={onOpenKeyVault} />
 
-            <div
-              data-testid="stage-mic-card"
-              className="rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 p-3.5 [box-shadow:var(--shadow-card)]"
-            >
-              <MicPttControl />
-            </div>
-
             <Suspense fallback={panelFallback}>
               <ObjectiveChecklistPanel />
             </Suspense>
@@ -475,8 +547,15 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
 
           <div
-            className={`order-first flex flex-col transition-[max-height] duration-200 ease-out motion-reduce:transition-none ${
-              isTranscriptExpanded ? 'max-lg:max-h-[58vh]' : 'max-lg:max-h-[42vh]'
+            data-testid="stage-transcript-region"
+            className={`flex flex-col transition-[max-height] duration-200 ease-out motion-reduce:transition-none ${
+              isExamLayout ? '' : 'order-first'
+            } ${
+              isTranscriptExpanded
+                ? 'max-lg:max-h-[58vh]'
+                : isExamLayout
+                  ? 'max-lg:max-h-[28vh]'
+                  : 'max-lg:max-h-[42vh]'
             } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col`}
           >
             <div className="min-h-0 flex-1">
@@ -490,9 +569,17 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </div>
         </div>
 
+        <div
+          ref={micDockRef}
+          data-testid="stage-mic-dock"
+          className="-mx-4 shrink-0 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
+        >
+          <MicPttControl leftSlot={replayDockButton} rightSlot={subtitlesDockButton} />
+        </div>
+
         <footer
           aria-label={t('shortcuts.barTitle')}
-          className="hidden flex-wrap items-center justify-center gap-4 rounded-xl border border-[var(--border-subtle)]/60 bg-[var(--bg-surface)]/65 px-4 py-2 text-xs text-[var(--text-secondary)] lg:flex"
+          className="hidden shrink-0 flex-wrap items-center justify-center gap-4 rounded-xl border border-[var(--border-subtle)]/60 bg-[var(--bg-surface)]/65 px-4 py-2 text-xs text-[var(--text-secondary)] lg:flex"
         >
           <span>{t('shortcuts.space')}</span>
           {showHintShortcut && (
