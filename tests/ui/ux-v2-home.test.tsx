@@ -371,7 +371,7 @@ describe('WP-2.8 Home v2: layout and states', () => {
     seedHome({ apiKeys: [], activeKeyId: null });
     const second = render(<HomeScreen />);
     await screen.findByTestId('start-session-btn');
-    const vaultCta = screen.getByTestId('empty-key-vault-cta');
+    const vaultCta = await screen.findByTestId('empty-key-vault-cta');
     expect(vaultCta).not.toHaveClass('ll-btn--primary');
     expect(second.container.querySelectorAll('.ll-btn--primary')).toHaveLength(1);
   });

@@ -10,6 +10,7 @@ import type {
   ScenarioPack,
 } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import { useOnboardingStore } from '../../src/state/onboardingStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import { CloudSyncSettingsPanel } from '../../src/ui/components/CloudSyncSettingsPanel';
 import { KeyVaultModal } from '../../src/ui/components/KeyVaultModal';
@@ -522,9 +523,8 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       });
 
       const onStartLive = vi.fn();
-      const onSkip = vi.fn();
 
-      render(<WarmupCard onStartLive={onStartLive} onSkip={onSkip} />);
+      render(<WarmupCard onStartLive={onStartLive} />);
 
       const phraseEl = screen.getByText('招牌菜');
       expect(phraseEl.closest('[lang="zh"]')).not.toBeNull();
@@ -568,11 +568,10 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         expect(screen.getByRole('button', { name: /Đã ghim/i })).toBeDisabled();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Vào nói luôn/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Vào nói$/i }));
       expect(onStartLive).toHaveBeenCalledTimes(1);
-
-      fireEvent.click(screen.getByRole('button', { name: /Bỏ qua/i }));
-      expect(onSkip).toHaveBeenCalledTimes(1);
+      // UX-STG-30: one primary CTA only, no second "Bỏ qua" with the same meaning.
+      expect(screen.queryByRole('button', { name: /Bỏ qua/i })).toBeNull();
     });
 
     it('renders WarmupScreen fallback notice cleanly when no scenario is loaded and speechSynthesis is missing', () => {
@@ -588,11 +587,11 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
 
       render(<WarmupScreen />);
       expect(screen.getByText(/Chưa có cụm từ khởi động/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Vào nói luôn/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bỏ qua/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Vào nói$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Về trang chủ/i })).toBeInTheDocument();
     });
 
-    it('wires Bỏ qua to start live session, Về trang chủ to resetToIdle+home, and blocks Start/Skip when apiKeys is empty', () => {
+    it('wires Vào nói to start live session and Về trang chủ to resetToIdle+home; without a key Vào nói opens the key vault with a pending intent (UX-NAV-37)', () => {
       const startSessionMock = vi.fn(async () => undefined);
       const resetToIdleMock = vi.fn();
       const setActiveScreenMock = vi.fn();
@@ -611,10 +610,15 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         <WarmupCard scenario={makeEnScenario()} language="en" onOpenKeyVault={onOpenKeyVault} />,
       );
 
-      expect(screen.getByRole('button', { name: /Vào nói luôn/i })).toBeDisabled();
-      expect(screen.getByRole('button', { name: /Bỏ qua/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /^Vào nói$/i })).toBeEnabled();
       fireEvent.click(screen.getByTestId('warmup-empty-key-vault-cta'));
       expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /^Vào nói$/i }));
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(2);
+      expect(startSessionMock).not.toHaveBeenCalled();
+      expect(useOnboardingStore.getState().pendingIntent).not.toBeNull();
+      useOnboardingStore.getState().setPendingIntent(null);
 
       fireEvent.click(screen.getByRole('button', { name: /Về trang chủ/i }));
       expect(resetToIdleMock).toHaveBeenCalledTimes(1);
@@ -624,12 +628,12 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       rerender(
         <WarmupCard scenario={makeEnScenario()} language="en" onOpenKeyVault={onOpenKeyVault} />,
       );
-      fireEvent.click(screen.getByRole('button', { name: /Bỏ qua/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Vào nói$/i }));
       expect(startSessionMock).toHaveBeenCalledTimes(1);
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
     });
 
-    it('blocks Vào nói luôn when !isSecureContext and displays accessible error if pinPhrase rejects', async () => {
+    it('blocks Vào nói when !isSecureContext and displays accessible error if pinPhrase rejects', async () => {
       const onStartLive = vi.fn();
       const pinPhraseMock = vi.fn(async () => {
         throw createAppError('LL-DB-603');
@@ -644,7 +648,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       const alerts = screen.getAllByRole('alert');
       expect(alerts[0]).toHaveTextContent(/LL-AUD-301/);
 
-      const startLiveBtn = screen.getByRole('button', { name: /Vào nói luôn/i });
+      const startLiveBtn = screen.getByRole('button', { name: /^Vào nói$/i });
       expect(startLiveBtn).toBeDisabled();
       fireEvent.click(startLiveBtn);
       expect(onStartLive).not.toHaveBeenCalled();
@@ -658,10 +662,9 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       });
     });
 
-    it('disables Live Start and Skip-to-Live and renders Key Vault CTA in WarmupCard when keys exist but none is active', () => {
+    it('keeps Vào nói clickable (opens key vault) and renders Key Vault CTA in WarmupCard when keys exist but none is active', () => {
       const onOpenKeyVault = vi.fn();
       const onStartLive = vi.fn();
-      const onSkip = vi.fn();
 
       useAppStore.setState({
         apiKeys: [{ ...makeKey(), isActive: false }],
@@ -673,7 +676,6 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
           scenario={makeEnScenario()}
           language="en"
           onStartLive={onStartLive}
-          onSkip={onSkip}
           onOpenKeyVault={onOpenKeyVault}
         />,
       );
@@ -683,14 +685,12 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       fireEvent.click(vaultCta);
       expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
 
-      const startLiveBtn = screen.getByRole('button', { name: /Vào nói luôn/i });
-      const skipBtn = screen.getByRole('button', { name: /Bỏ qua/i });
-      expect(startLiveBtn).toBeDisabled();
-      expect(skipBtn).toBeDisabled();
+      const startLiveBtn = screen.getByRole('button', { name: /^Vào nói$/i });
+      expect(startLiveBtn).toBeEnabled();
       fireEvent.click(startLiveBtn);
-      fireEvent.click(skipBtn);
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(2);
       expect(onStartLive).not.toHaveBeenCalled();
-      expect(onSkip).not.toHaveBeenCalled();
+      useOnboardingStore.getState().setPendingIntent(null);
     });
   });
 
@@ -1141,7 +1141,6 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
             }}
             language="en"
             onStartLive={vi.fn()}
-            onSkip={vi.fn()}
             onOpenKeyVault={vi.fn()}
           />,
         );

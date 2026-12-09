@@ -183,7 +183,7 @@ describe('App shell (WP-1.4)', () => {
       keyVaultStub.fail = true;
       useAppStore.setState({ bootstrapped: true, activeScreen: 'home', apiKeys: [] });
       render(<App />);
-      fireEvent.click(screen.getByTestId('empty-key-vault-cta'));
+      fireEvent.click(await screen.findByTestId('empty-key-vault-cta'));
       expect(await screen.findByRole('alert')).toHaveTextContent(t('uxShell.chunk.unavailable'));
       // The app behind the panel is still mounted (masked, not unmounted).
       expect(
@@ -200,7 +200,7 @@ describe('App shell (WP-1.4)', () => {
       keyVaultStub.fail = true;
       useAppStore.setState({ bootstrapped: true, activeScreen: 'home', apiKeys: [] });
       render(<App />);
-      fireEvent.click(screen.getByTestId('empty-key-vault-cta'));
+      fireEvent.click(await screen.findByTestId('empty-key-vault-cta'));
       await screen.findByRole('alert');
       fireEvent.click(screen.getByRole('button', { name: t('uxShell.boundary.close') }));
       expect(screen.queryByText(t('uxShell.chunk.unavailable'))).toBeNull();
