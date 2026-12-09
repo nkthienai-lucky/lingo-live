@@ -3,6 +3,14 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-3` Hoàn tất mục hoãn (`SPEC-UX-V2`, `WP-3.6`) — `M5` = `GATE_REVIEW`
+- `feat:` **Exam**: thẻ chuyển Part (~1,8s, không đếm giờ, AI vẫn đọc đề; `UX-MODE-16`); ảnh đề chạm để phóng to có nút 2x (`UX-MODE-11`); biểu đồ TOPIK thành thanh HTML chữ 14px + bảng trong `<details>` (`UX-MODE-12`); `reconnectPausedSec` được ghi vào bản ghi phiên Exam.
+- `feat:` **Stage**: chọn chế độ mic nằm trong menu `⋯` của dock (`UX-STG-12`); transcript đánh dấu cụm đích theo trạng thái *Mới / Đang luyện / Dùng được* (`UX-BM-13`).
+- `feat:` **Khám phá/Setup**: sheet *Tạo thêm bằng AI* (`UX-NAV-34`) và sheet *Bạn đối thoại AI* (`UX-NAV-25`, `UX-STG-34`; *Nghe thử* vẫn ẩn tới khi có clip tĩnh, `D-3`).
+- `refactor:` Nhãn thuộc tính tiếng Việt chuyển sang `t()`; `CatalogBrowser` 1.012 → 622 dòng, `WarmupCard` 977 → ~620; test chặn câu "100% riêng tư" quay lại; nhánh `targetMistakeIds` loại mục `dismissedAt`.
+- `perf:` Entry web `142.324 B` (capacitor `142.125 B`, tauri `142.168 B`); `StageScreen` `28.798 B`.
+- **Còn mở (xem `ux-v2-deltas/WP-3.6.md`, `OPEN-ITEMS.md`)**: `UX-NAV-31` (index nhẹ catalog — không đo được lợi ích), `speakSample`→`tts` (rủi ro `BR-07`), E2E Exam mobile, `webkit`/`mobile-webkit`, thiết bị thật, `D-1..D-6`.
+
 ### `UX-3` Quét cuối (`SPEC-UX-V2`, `WP-3.5`) — `M5` = `GATE_REVIEW`
 - `refactor:` **Khóa chất lượng UI v2**: ESLint chặn chuỗi tiếng Việt cứng ở mức `error`; `check:locales --strict` (0 thiếu, 0 thừa; xóa 135 khóa chết); test grep `ux-v2-ui-hygiene` cấm `text-[10px]/[11px]`, `focus-visible:ring-`, `vh` tùy ý, `'vi-VN'`/`'en-US'` ngoài `format.ts`; codemod `text-2xs`, `.lingo-focusable`, `dvh`, `max-sm:min-h-11`; xóa `QuickSetupBar`.
 - `fix:` Số hiển thị theo `vi-VN` (ví dụ TPM `50.000 / 65.000`), ngày giờ qua `formatDateTime`; 19 thông báo lỗi dạng đoạn văn dùng `InlineAlert`; Debrief trên điện thoại đưa chú thích SRS/glossary xuống dưới CTA để CTA nằm trong màn đầu 360×640; nút *Phụ đề* và *Ghim vào Phrasebook* có tên truy cập khớp nhãn hiển thị (axe `label-content-name-mismatch`).
