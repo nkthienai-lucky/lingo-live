@@ -479,19 +479,44 @@ describe('prefetchOnIdle (UX-XC-37)', () => {
     prefetchOnIdle([ok, failing]);
     prefetchOnIdle([ok]);
     expect(ok).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1_600);
+    // Prefetch must not compete with first-screen resources (Lighthouse LCP): it starts only
+    // after the load event plus a quiet delay, never right after first paint.
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(ok).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(ok).toHaveBeenCalledTimes(1);
     expect(failing).toHaveBeenCalledTimes(1);
 
     const cancelled = vi.fn(async () => undefined);
     const cancel = prefetchOnIdle([cancelled]);
     cancel();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(cancelled).not.toHaveBeenCalled();
 
     const hover = vi.fn(async () => undefined);
     prefetchNow(hover);
     prefetchNow(hover);
     expect(hover).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips background prefetch on data-saver or 2g connections but still allows hover prefetch', async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { saveData: true, effectiveType: '4g' },
+    });
+    try {
+      const { prefetchNow, prefetchOnIdle } = await import('../../src/ui/utils/prefetch');
+      const skipped = vi.fn(async () => undefined);
+      prefetchOnIdle([skipped]);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(skipped).not.toHaveBeenCalled();
+
+      const hover = vi.fn(async () => undefined);
+      prefetchNow(hover);
+      expect(hover).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(navigator, 'connection');
+    }
   });
 });
