@@ -119,7 +119,7 @@ Mọi tài liệu, tính năng và cột mốc chỉ được phép dùng các g
 | `OD-05` | Chuyển IA từ 3 mục sang 4 tab (Nói · Khám phá · Ôn tập · Cài đặt)? | `App.tsx`, deep link, E2E điều hướng | `OPEN (2026-12-09)` — khuyến nghị: Có |
 | `OD-06` | Mode Pronunciation với A0: mẹo tiếng Việt trong audio hay chỉ hiện chữ? (xung đột `BR-08`) | `PromptBuilder`, `SPEC-FUNC-01` | `OPEN (2026-12-09)` — khuyến nghị: chỉ hiện chữ |
 | `OD-07` | Mở track bảo mật cho Sync key: `vault-key` do server cấp tất định theo user, lệch mô tả E2EE `BR-35`/`ADR-005`. | `ADR-005`, copy KeyVault/CloudSync | `OPEN (2026-12-09)` — cần review bảo mật |
-| `OD-08` | Đưa giai đoạn `UX-0` (hotfix ngõ cụt/điểm giả) vào bản vá `0.3.x` hay gộp milestone mới? Lưu ý: `FR-14` đang ghi `DONE` nhưng UI Backup/Restore đã bị gỡ ở commit `62d5fc9`. | Lịch phát hành, trạng thái `FR-14` | `OPEN (2026-12-09)` — khuyến nghị: bản vá riêng. *Cập nhật:* `UX-0` (`HF-01..08`) đã triển khai trên nhánh `fix/ux-0-hotfix` (chưa commit; Vitest/tsc/lint/bundle PASS, E2E chưa chạy do thiếu `libnspr4.so`); UI Sao lưu/Khôi phục của `FR-14` đã được khôi phục, chờ E2E `TC-33/34/40` xác nhận |
+| `OD-08` | Đưa giai đoạn `UX-0` (hotfix ngõ cụt/điểm giả) vào bản vá `0.3.x` hay gộp milestone mới? Lưu ý: `FR-14` đang ghi `DONE` nhưng UI Backup/Restore đã bị gỡ ở commit `62d5fc9`. | Lịch phát hành, trạng thái `FR-14` | `OPEN (2026-12-09)` — khuyến nghị: bản vá riêng. *Cập nhật:* `UX-0` (`HF-01..08`) đã triển khai trên nhánh `fix/ux-0-hotfix` (Vitest 669 test, tsc, lint, bundle `147.682 B` và Chromium E2E `20/20` PASS; chưa chạy WebKit và chưa kiểm tra trên thiết bị thật); UI Sao lưu/Khôi phục của `FR-14` đã được khôi phục, `TC-34/40` nay kiểm tra nội dung file tải về (không chứa khóa API thô, `?key=` hay transcript) |
 
 ---
 

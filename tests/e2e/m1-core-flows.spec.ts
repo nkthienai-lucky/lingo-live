@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Download, type Page } from '@playwright/test';
 import {
   installWebKitAudioMockIfNeeded,
   makePcm24kBase64,
@@ -801,8 +802,42 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       page.getByRole('region', { name: /Tùy chọn luyện nói & Giao diện/i }),
     ).toBeVisible();
     await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Xuất Backup JSON/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Xuất gói chẩn đoán/i })).toHaveCount(0);
+
+    // HF-02: "Dữ liệu & sao lưu" group is present with Backup + Diagnostics exports
+    await expect(page.getByRole('region', { name: 'Dữ liệu & sao lưu' })).toBeVisible();
+    const backupBtn = page.getByRole('button', { name: 'Xuất bản sao lưu' });
+    const diagBtn = page.getByRole('button', { name: 'Xuất gói chẩn đoán' });
+    await expect(backupBtn).toBeVisible();
+    await expect(diagBtn).toBeVisible();
+
+    const readDownload = async (download: Download): Promise<string> => {
+      const path = await download.path();
+      return readFile(path, 'utf8');
+    };
+
+    // TC-34 / BR-22: default Backup export is valid JSON and omits the raw API key
+    const backupDownloadPromise = page.waitForEvent('download');
+    await backupBtn.click();
+    const backupDownload = await backupDownloadPromise;
+    expect(backupDownload.suggestedFilename()).toMatch(/\.json$/);
+    const backupText = await readDownload(backupDownload);
+    const backupJson = JSON.parse(backupText) as Record<string, unknown>;
+    expect(Array.isArray(backupJson.sessions)).toBe(true);
+    expect(backupJson.includeApiKeys).toBeFalsy();
+    expect(backupText).not.toContain(MOCK_KEY_PRIMARY);
+    expect(backupText).not.toContain('encryptedApiKeys');
+
+    // TC-40: Diagnostics export is scrubbed (no key, no `?key=`, no transcript)
+    const diagDownloadPromise = page.waitForEvent('download');
+    await diagBtn.click();
+    const diagDownload = await diagDownloadPromise;
+    expect(diagDownload.suggestedFilename()).toMatch(/\.json$/);
+    const diagText = await readDownload(diagDownload);
+    expect(diagText.length).toBeGreaterThan(2);
+    expect(() => JSON.parse(diagText) as unknown).not.toThrow();
+    expect(diagText).not.toContain(MOCK_KEY_PRIMARY);
+    expect(diagText).not.toContain('?key=');
+    expect(diagText).not.toContain('I usually take the bus to work every morning.');
   });
 
   test('TC-36: BR-31 defers PWA update banner during active speaking session and reveals it in Debrief', async ({
