@@ -474,7 +474,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     // Configure Push-to-Talk in Settings
     await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
     await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
     const ws = await wsMock.waitForSession(0);
@@ -764,7 +764,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     // Switch to PTT and configure Evaluator 429 for TC-19
     await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
     rest.setEvalMode('429');
     await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
@@ -1008,7 +1008,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();
 
     // TC-41: Verify 2-way delta pull persisted pulled phrasebook entry and renders in UI Phrasebook
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Sổ tay cụm câu' }).click();
     await expect(page.getByText('hit the ground running')).toBeVisible();
     await expect(page.getByText('bắt tay vào việc ngay lập tức và hiệu quả')).toBeVisible();
@@ -1026,7 +1026,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByTestId('google-sync-now-btn').click();
     await expect(syncPanel.getByRole('alert')).toContainText('LL-SYNC-802');
 
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
   });
 });

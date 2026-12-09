@@ -470,7 +470,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await expect(page.getByTestId('google-sync-now-btn')).toBeEnabled();
 
     // Open Thư viện -> Lộ trình & Radar tab
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Lộ trình & Radar' }).click();
     await expect(page.getByTestId('weakness-radar-panel')).toBeVisible();
     await expect(page.getByRole('img', { name: /Biểu đồ Radar 4 kỹ năng cho EN/i })).toBeVisible();

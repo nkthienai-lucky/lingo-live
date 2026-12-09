@@ -1001,7 +1001,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
       // Navigate to lazy LibraryScreen (4 study tabs, separated from Settings)
-      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ôn tập' }));
       await waitFor(() => {
         expect(screen.getByRole('tablist')).toBeInTheDocument();
       });
@@ -1014,7 +1014,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
 
       // Return to LibraryScreen and switch to Debrief via past session -> lazy DebriefScreen loads
-      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ôn tập' }));
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /Lịch sử buổi học/i })).toBeInTheDocument();
       });
@@ -1103,7 +1103,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         useSessionStore.setState({ sessionState: 'ErrorFallback' });
       });
       const nav = screen.getByRole('navigation');
-      fireEvent.click(within(nav).getByRole('button', { name: /Trang chủ/i }));
+      fireEvent.click(within(nav).getByRole('button', { name: 'Nói' }));
 
       expect(useSessionStore.getState().sessionState).toBe('Idle');
       expect(useAppStore.getState().activeScreen).toBe('home');
@@ -1121,7 +1121,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       act(() => {
         useSessionStore.setState({ sessionState: 'ErrorFallback' });
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ôn tập' }));
       await waitFor(() => {
         expect(screen.getByRole('tablist')).toBeInTheDocument();
       });

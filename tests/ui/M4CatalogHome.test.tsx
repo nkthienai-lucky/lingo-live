@@ -12,6 +12,7 @@ import type {
   StudyPathPack,
 } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import { resetUiEphemeralStoreForTesting } from '../../src/state/uiEphemeralStore';
 import {
   resetSessionStoreForTesting,
   useSessionStore,
@@ -200,6 +201,7 @@ function makeManifest(): PackManifest {
 describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-2 Fixes', () => {
   beforeEach(() => {
     resetAppStoreForTesting();
+    resetUiEphemeralStoreForTesting();
     resetSessionStoreForTesting();
     useAppStore.setState({
       isSecureContext: true,
@@ -209,6 +211,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       catalogsByLanguage: {
         en: makeCatalogSituations(25),
       },
+      // The catalog now opens on the learner's band (`UX-NAV-26`); these fixtures are all A1.
+      settings: { ...useAppStore.getState().settings, preferredBand: 'A1' },
     });
   });
 
