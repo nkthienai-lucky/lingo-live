@@ -235,6 +235,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         settings: {
           ...useAppStore.getState().settings,
           preferredLanguage: 'en',
+          preferredBand: 'TOEIC 140+',
           dailySpeakingGoalMinutes: 10,
           studyPathProgress: {
             en: { completedLessonIds: ['en-sp-01'], updatedAt: 1000 },
