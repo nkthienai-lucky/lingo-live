@@ -64,8 +64,11 @@ test.describe('Home v2 (mobile)', () => {
     await page.goto('/');
     await seedActiveKeyViaUi(page, 'Home Key', MOCK_KEY);
 
-    await context.setOffline(true);
+    // The hero is lazy: let it render before cutting the network so its chunk is not fetched offline.
     const cta = page.getByTestId('start-session-btn');
+    await expect(cta).toBeVisible();
+    await expect(page.getByTestId('start-blocked-sheet')).toHaveCount(0);
+    await context.setOffline(true);
     await expect(cta).toBeEnabled();
     await cta.click();
     const dialog = page.getByTestId('start-blocked-sheet');
