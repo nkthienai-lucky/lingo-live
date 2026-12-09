@@ -360,6 +360,8 @@ export interface SessionRecord {
   topicTitle: string;
   examType?: ExamPack['examType'];
   examPartFilter?: string;
+  /** Seconds the Exam Sim clock stood still while the connection was down (`UX-MODE-07`). */
+  reconnectPausedSec?: number;
   maxRawScore?: number;
   activeSpeakingSec: number;
   totalWordCount: number;
@@ -573,6 +575,8 @@ export interface ExamQuestionItem {
   cueCardBullets?: string[];
   promptText: string;
   imageAssetPath?: string;
+  /** Neutral Vietnamese alt text for the picture; must not reveal the answer (`UX-MODE-11`). */
+  imageAltVi?: string;
   audioAssetPath?: string;
   infoCard?: {
     title: string;

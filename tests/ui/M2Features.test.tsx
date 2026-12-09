@@ -917,12 +917,15 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       fireEvent.click(screen.getByRole('button', { name: /Xong câu trả lời/i }));
       expect(completeFlexibleExamTurn).toHaveBeenCalledTimes(1);
 
-      // Enabling a11yTapToTogglePtt reveals the inline accessible toggle
+      // UX-MODE-14: even with a11yTapToTogglePtt the header never adds a second speaking control;
+      // the main mic button already switches to tap-to-toggle.
       act(() => {
         useSessionStore.setState({ a11yTapToTogglePtt: true });
       });
       rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
-      expect(screen.getByRole('button', { name: /Chạm để bật \/ tắt Micro/i })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Chạm để bật \/ tắt Micro/i }),
+      ).not.toBeInTheDocument();
 
       // Part 2 cueCardBullets
       act(() => {
@@ -963,7 +966,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         });
       });
       rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
-      expect(screen.getByTestId('exam-static-audio-badge')).toHaveTextContent(/Micro đã khóa/i);
+      expect(screen.getByTestId('exam-static-audio-badge')).toHaveTextContent(/Đang phát đề nghe/i);
 
       // BJT Japanese RubyText in ExamControlHeader
       act(() => {

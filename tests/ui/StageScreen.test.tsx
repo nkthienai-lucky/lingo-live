@@ -320,7 +320,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(toggleHandsFreePause).toHaveBeenCalledTimes(1);
     });
 
-    it('strictly ignores Space, H, R, T, and non-modal Esc when Scratchpad/TEXTAREA is focused, but allows Esc to close an open modal', () => {
+    it('strictly ignores Space, H, R, T, and non-modal Esc when Scratchpad/TEXTAREA is focused, but allows Esc to close an open modal', async () => {
       const setPttPressed = vi.fn();
       const requestSlowRepeat = vi.fn();
       const cycleTranscriptLevel = vi.fn(async () => undefined);
@@ -349,7 +349,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
 
       render(<StageScreen />);
 
-      const textarea = screen.getByPlaceholderText(/Ghi nhanh 3–4 từ khóa/i);
+      const textarea = await screen.findByPlaceholderText(/Ghi nhanh 3–4 từ khóa/i);
       textarea.focus();
       expect(document.activeElement).toBe(textarea);
 
@@ -966,7 +966,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(cycleTranscriptLevel).toHaveBeenCalledTimes(1);
     });
 
-    it('exam_sim on mobile puts ExamControlHeader before a shorter transcript (no order-first)', () => {
+    it('exam_sim on mobile puts ExamControlHeader before a shorter transcript (no order-first)', async () => {
       const exam = makeToeicExamPack();
       useSessionStore.setState({
         activeMode: 'exam_sim',
@@ -988,7 +988,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(transcript.className).not.toContain('max-lg:max-h-[42vh]');
       expect(transcript.className).toContain('max-lg:max-h-[28vh]');
 
-      const header = screen.getByTestId('exam-countdown-timer');
+      const header = await screen.findByTestId('exam-countdown-timer');
       expect(
         header.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();

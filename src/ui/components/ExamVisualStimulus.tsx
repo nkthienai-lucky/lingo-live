@@ -10,6 +10,8 @@ export interface ExamVisualStimulusProps {
   activeLanguage: LanguageCode;
   isRubyAst: boolean;
   fallbackImagePath?: string;
+  /** Strict exam: invented hint frames are not part of the real test, so they are hidden. */
+  strict?: boolean;
 }
 
 interface NumericChartRow {
@@ -55,20 +57,6 @@ function isTopikPictureSequenceQuestion(examId: string, question: ExamQuestionIt
   );
 }
 
-const FOUR_PANEL_TITLES = [
-  'Bối cảnh ban đầu',
-  'Sự việc phát sinh',
-  'Hành động xử lý',
-  'Kết quả / Kết luận',
-] as const;
-
-const FOUR_PANEL_FALLBACK_GUIDES = [
-  'Giới thiệu nhân vật, địa điểm và tình huống mở đầu.',
-  'Mô tả sự cố hoặc tình huống bất ngờ xảy ra.',
-  'Nêu cách nhân vật giải quyết hoặc trao đổi.',
-  'Kết thúc câu chuyện và nêu kết quả cuối cùng.',
-] as const;
-
 function stripStepPrefix(text: string): string {
   return text.replace(/^(?:[①②③④]|\(?[1-4][).:]|[-•])\s*/u, '').trim();
 }
@@ -99,12 +87,12 @@ function parseFourPanelScenes(
     }
   }
 
-  return FOUR_PANEL_TITLES.map((title, idx) => {
+  return (['1', '2', '3', '4'] as const).map((step, idx) => {
     const parsed = segments[idx];
     return {
-      step: String(idx + 1),
-      title,
-      scenePrompt: parsed ?? FOUR_PANEL_FALLBACK_GUIDES[idx]!,
+      step,
+      title: t(`uxMode.exam.stimulus.panelTitles.${step}`),
+      scenePrompt: parsed ?? t(`uxMode.exam.stimulus.panelGuides.${step}`),
       fromSource: Boolean(parsed),
     };
   });
@@ -124,6 +112,7 @@ export function ExamVisualStimulus({
   activeLanguage,
   isRubyAst,
   fallbackImagePath,
+  strict = false,
 }: ExamVisualStimulusProps) {
   const imageSrc = question.imageAssetPath ?? fallbackImagePath;
   const infoCard = question.infoCard;
@@ -136,10 +125,12 @@ export function ExamVisualStimulus({
       numericRows.every((r) => r.displayValue.includes('%')));
   const isFourPanel = isTopikPictureSequenceQuestion(examId, question);
   const fourPanelScenes = isFourPanel ? parseFourPanelScenes(question) : [];
+  const hasInventedPanels = fourPanelScenes.some((panel) => !panel.fromSource);
+  const showStoryboard = isFourPanel && !(strict && hasInventedPanels);
   const hasCueCard =
     !isFourPanel && Boolean(question.cueCardBullets && question.cueCardBullets.length > 0);
 
-  if (!imageSrc && !infoCard && !isFourPanel && !hasCueCard) {
+  if (!imageSrc && !infoCard && !showStoryboard && !hasCueCard) {
     return null;
   }
 
@@ -153,20 +144,34 @@ export function ExamVisualStimulus({
         <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
           <img
             src={imageSrc}
-            alt={t('components.examControlHeader.pictureAlt', { qNum: question.qNum })}
+            alt={
+              question.imageAltVi ?? t('uxMode.exam.stimulus.pictureAlt', { qNum: question.qNum })
+            }
             className="max-h-64 w-full object-contain"
           />
         </div>
       )}
 
-      {isFourPanel && (
+      {showStoryboard && (
         <div
           data-testid="exam-visual-storyboard"
-          className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+          className={`flex flex-col gap-2 rounded-xl border bg-[var(--bg-elevated)] p-3 ${
+            hasInventedPanels
+              ? 'border-dashed border-[var(--border-control)]'
+              : 'border-[var(--border-subtle)]'
+          }`}
         >
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
-            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Trình tự câu chuyện 4 bước (4-Panel Storyboard)</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)]">
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            <span>{t('uxMode.exam.stimulus.storyboardTitle')}</span>
+            {hasInventedPanels && (
+              <span
+                data-testid="exam-storyboard-fallback-note"
+                className="rounded-md border border-dashed border-[var(--border-control)] px-1.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {t('uxMode.exam.stimulus.storyboardHint')}
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {fourPanelScenes.map((panel) => (
@@ -179,13 +184,15 @@ export function ExamVisualStimulus({
                   <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--tint-brand-bg)] text-xs font-bold text-[var(--accent-text)]">
                     {panel.step}
                   </span>
-                  <span className="text-xs font-semibold text-[var(--accent-text)]">
+                  <span className="text-sm font-semibold text-[var(--accent-text)]">
                     {panel.title}
                   </span>
                 </div>
                 <p
                   lang={panel.fromSource ? activeLanguage : undefined}
-                  className="text-xs leading-relaxed text-[var(--text-primary)]"
+                  className={`text-base leading-relaxed ${
+                    panel.fromSource ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
+                  }`}
                 >
                   {panel.fromSource && isRubyAst ? (
                     <RubyText text={panel.scenePrompt} lang={activeLanguage} />
@@ -240,7 +247,7 @@ export function ExamVisualStimulus({
             <svg
               role="img"
               data-testid="exam-visual-bar-chart"
-              aria-label={`Biểu đồ số liệu ${infoCard.title}`}
+              aria-label={t('uxMode.exam.stimulus.chartLabel', { title: infoCard.title })}
               viewBox={`0 0 420 ${chartHeight}`}
               className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
             >
@@ -300,7 +307,9 @@ export function ExamVisualStimulus({
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
                   <th className="py-1.5 pe-3 font-medium">
-                    {isNumericDataCard ? 'Số liệu' : t('components.examControlHeader.infoTimeCol')}
+                    {isNumericDataCard
+                      ? t('uxMode.exam.stimulus.dataColumn')
+                      : t('components.examControlHeader.infoTimeCol')}
                   </th>
                   <th className="py-1.5 pe-3 font-medium">
                     {t('components.examControlHeader.infoLabelCol')}
@@ -358,11 +367,11 @@ export function ExamVisualStimulus({
           lang={activeLanguage}
           className="rounded-xl border border-[var(--accent-text)]/35 bg-[var(--tint-brand-bg)]/45 p-3"
         >
-          <p className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          <p className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-text)]">
+            <FileText className="h-4 w-4" aria-hidden="true" />
             <span>{t('components.examControlHeader.cueCardTitle')}</span>
           </p>
-          <ul className="list-disc space-y-1 ps-5 text-xs text-[var(--text-primary)]">
+          <ul className="list-disc space-y-1 ps-5 text-base leading-relaxed text-[var(--text-primary)]">
             {question.cueCardBullets.map((bullet, idx) => (
               <li key={idx}>
                 {isRubyAst ? <RubyText text={bullet} lang={activeLanguage} /> : bullet}
