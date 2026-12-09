@@ -532,7 +532,6 @@ export function WarmupCard({
           <button
             type="button"
             disabled={isPinned}
-            aria-label={isPinned ? 'Đã ghim' : 'Ghim vào Phrasebook'}
             onClick={() => {
               void handlePinPhrase(item);
             }}
@@ -543,7 +542,9 @@ export function WarmupCard({
             ) : (
               <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span>{isPinned ? 'Đã ghim' : 'Ghim sổ tay'}</span>
+            <span>
+              {isPinned ? t('uxOnboarding.warmup.pinnedLabel') : t('uxOnboarding.warmup.pin')}
+            </span>
           </button>
 
           {isMasked && (

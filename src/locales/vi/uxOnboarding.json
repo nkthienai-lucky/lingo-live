@@ -107,7 +107,9 @@
     "staticFallback": "Đang dùng câu mở đầu & chiến lược mẫu cấp độ {{level}} (ngoại tuyến hoặc giới hạn API). Bạn có thể vào nói trực tiếp ngay.",
     "prev": "Trước",
     "cardOf": "Thẻ {{current}} / {{total}}",
-    "strategyTitle": "Chiến lược giao tiếp ({{level}})"
+    "strategyTitle": "Chiến lược giao tiếp ({{level}})",
+    "pin": "Ghim vào Phrasebook",
+    "pinnedLabel": "Đã ghim"
   },
   "home": {
     "firstRunTitle": "Bắt đầu nói trong 5 chạm",

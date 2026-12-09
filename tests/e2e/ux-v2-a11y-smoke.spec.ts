@@ -8,8 +8,8 @@ import { homeStartButton } from './helpers/homeSetup';
  * The baseline is measured, not aspirational: later work packages may only lower it.
  */
 const SERIOUS_OR_CRITICAL_BASELINE: Record<string, number> = {
-  // Home: `label-content-name-mismatch` on the 5 daily-goal buttons (aria-label hides visible text).
-  home: 1,
+  // All three are 0 since WP-3.5; `ux-v2-a11y.spec.ts` gates every other screen and dialog.
+  home: 0,
   library: 0,
   settings: 0,
 };

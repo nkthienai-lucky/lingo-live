@@ -365,9 +365,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await micBtn.click();
     await expect(page.getByText('Micro rảnh tay đang bật')).toBeVisible();
 
-    // TC-06: TPM warning at >= 75% (49,000 / 65,000)
+    // TC-06: TPM warning at >= 75% (49.000 / 65.000)
     ws1.sendJson({ usageMetadata: { totalTokenCount: 49000 } });
-    await expect(page.getByText('49,000 / 65,000')).toBeVisible();
+    await expect(page.getByText('49.000 / 65.000')).toBeVisible();
     await expect(page.getByText(/Đã đạt 75% giới hạn TPM/)).toBeVisible();
 
     // TC-07: Valid handle preserved across resumable:false + goAway triggers reconnect
