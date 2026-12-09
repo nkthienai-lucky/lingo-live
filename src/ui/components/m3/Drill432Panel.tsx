@@ -124,7 +124,12 @@ export default function Drill432Panel() {
         title={t('uxDrill.drill432.title')}
         {...(topic ? { topic } : {})}
         steps={steps}
-        timer={{ kind: 'down', seconds: drill432State.remainingSec }}
+        timer={{
+          kind: 'down',
+          seconds: drill432State.remainingSec,
+          size: 'lg',
+          testId: 'drill432-clock',
+        }}
         status={
           phase === 'ready' ? 'ready' : phase === 'speaking' && isMicPaused ? 'paused' : 'running'
         }

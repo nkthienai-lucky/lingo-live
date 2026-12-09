@@ -122,7 +122,25 @@ export function RetellPhaseBar() {
         title={retellState.passage.titleVi || t('uxDrill.retell.title')}
         steps={steps}
         {...(currentPhase === 'user_retell'
-          ? { timer: { kind: 'up' as const, seconds: elapsedSec, softLimitSec: maxSec } }
+          ? {
+              timer: {
+                kind: 'up' as const,
+                seconds: elapsedSec,
+                softLimitSec: maxSec,
+                size: 'lg' as const,
+                testId: 'retell-elapsed-clock',
+              },
+            }
+          : {})}
+        {...(currentPhase === 'qa'
+          ? {
+              progress: {
+                label: t('uxDrill.retell.qaLabel'),
+                current: Math.min(retellState.qaTurnsCompleted + 1, RETELL_QA_QUESTIONS),
+                total: RETELL_QA_QUESTIONS,
+                testId: 'retell-qa-question',
+              },
+            }
           : {})}
         status={sessionState === 'Reconnecting' ? 'reconnecting' : 'running'}
         {...(primaryAction ? { primaryAction } : {})}
@@ -182,16 +200,7 @@ export function RetellPhaseBar() {
 
       {currentPhase === 'qa' && (
         <div className="lingo-panel-in flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
-          <span>
-            <span data-testid="retell-qa-question" className="tabular-nums font-semibold">
-              {t('uxDrill.retell.qaQuestion', {
-                current: Math.min(retellState.qaTurnsCompleted + 1, RETELL_QA_QUESTIONS),
-                total: RETELL_QA_QUESTIONS,
-              })}
-            </span>
-            {' · '}
-            {t('uxDrill.retell.qaHint')}
-          </span>
+          <span>{t('uxDrill.retell.qaHint')}</span>
           <span
             data-testid="retell-qa-count"
             className="tabular-nums font-semibold text-[var(--text-primary)]"

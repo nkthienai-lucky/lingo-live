@@ -8,6 +8,8 @@
     "stepSkipped": "đã bỏ qua",
     "timerLabel": "Thời gian",
     "paused": "Tạm dừng",
+    "ready": "Sẵn sàng",
+    "done": "Hoàn tất",
     "reconnecting": "Đang nối lại — đồng hồ tạm dừng",
     "progress": "{{label}} {{current}}/{{total}}"
   },

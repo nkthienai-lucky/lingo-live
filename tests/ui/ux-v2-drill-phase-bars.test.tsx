@@ -37,6 +37,8 @@ describe('Diary on PhaseBar (UX-MODE-20/21/27)', () => {
     const { container } = render(<DiaryTimerBar />);
 
     expect(screen.getByRole('timer')).toHaveTextContent('02:00');
+    expect(screen.getByTestId('diary-remaining-clock')).toHaveTextContent('02:00');
+    expect(container.querySelector('[data-status="ready"]')).toHaveTextContent('Sẵn sàng');
     expect(primaryButtons(container)).toHaveLength(1);
     expect(screen.getByTestId('diary-start-btn')).toHaveTextContent('Bắt đầu nói');
     expect(screen.queryByTestId('diary-finish-early-btn')).toBeNull();

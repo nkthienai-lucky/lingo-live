@@ -64,7 +64,12 @@ export default function DiaryTimerBar() {
         title={t('uxDrill.diary.title')}
         {...(topic ? { topic } : {})}
         steps={steps}
-        timer={{ kind: 'down', seconds: diaryState.remainingSec }}
+        timer={{
+          kind: 'down',
+          seconds: diaryState.remainingSec,
+          size: 'lg',
+          testId: 'diary-remaining-clock',
+        }}
         status={
           phase === 'ready'
             ? 'ready'

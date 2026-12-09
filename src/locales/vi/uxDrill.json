@@ -67,7 +67,7 @@
     "hideKeyPoints": "Ẩn gợi ý ý chính",
     "finishRetell": "Kể xong — Sang hỏi đáp",
     "qaHint": "Trả lời câu hỏi kiểm tra của AI bằng nút Micro.",
-    "qaQuestion": "Câu hỏi {{current}}/{{total}}",
+    "qaLabel": "Câu hỏi",
     "qaCount": "Đã trả lời: {{count}} lượt",
     "announceRetell": "Bắt đầu kể lại. Tối đa 90 giây.",
     "announceQa": "Sang phần hỏi đáp."
