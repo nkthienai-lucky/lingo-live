@@ -1,0 +1,8 @@
+{
+  "connectKey": {
+    "title": "Kết nối key Gemini để bắt đầu nói",
+    "body": "LingoLive dùng key Gemini của bạn để nói chuyện với AI. Key được lưu trên máy này.",
+    "cta": "Kết nối key Gemini"
+  },
+  "hubLoading": "Đang tải gợi ý hôm nay"
+}

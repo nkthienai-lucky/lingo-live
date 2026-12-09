@@ -1,10 +1,14 @@
 import { CheckCircle2, Play, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import '../../../locales/lazy/home';
 import type { ExamPack } from '../../../core/storage/types';
+import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { ModalShell } from '../ModalShell';
+import { Button } from '../ui/Button';
+import { InlineAlert } from '../ui/InlineAlert';
 import { SelectField } from '../ui/SelectField';
 import { EXAM_TYPE_OPTIONS } from './catalogDisplay';
 
@@ -52,6 +56,11 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createdExam, setCreatedExam] = useState<ExamPack | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{
+    exam: ExamPack;
+    action: 'use' | 'launch';
+  } | null>(null);
+  const registry = useAppStore((s) => s.languageRegistry);
 
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -60,6 +69,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
       setExamType(defaultExamType);
       setErrorMessage(null);
       setCreatedExam(null);
+      setPendingSwitch(null);
     }
   }, [isOpen, defaultExamType]);
 
@@ -83,14 +93,9 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
         language: selectedOption.language,
         topicHint: topicHint.trim() || undefined,
       });
+      // Generating never touches the learner's setup (`UX-NAV-24`): only "Thi ngay" / "Chọn đề" do.
       setCreatedExam(generated);
       setTopicHint('');
-      await selectSetupAxis({
-        language: generated.language,
-        track: 'exam',
-        band: DEFAULT_BAND_BY_EXAM_TYPE[generated.examType],
-        examId: generated.id,
-      });
     } catch (err) {
       setErrorMessage(formatUiError(err));
     } finally {
@@ -121,6 +126,24 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
     }).catch(() => undefined);
   };
 
+  const runAction = (exam: ExamPack, action: 'use' | 'launch') => {
+    setPendingSwitch(null);
+    if (action === 'launch') {
+      handleLaunchExamNow(exam);
+    } else {
+      void handleSelectExam(exam);
+    }
+  };
+
+  /** Changing language rewrites the learner's whole setup, so it needs an explicit yes (`UX-NAV-24`). */
+  const requestAction = (exam: ExamPack, action: 'use' | 'launch') => {
+    if (exam.language !== settings.preferredLanguage) {
+      setPendingSwitch({ exam, action });
+      return;
+    }
+    runAction(exam, action);
+  };
+
   const handleSelectExam = async (exam: ExamPack) => {
     await selectSetupAxis({
       language: exam.language,
@@ -136,10 +159,10 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
       isOpen={isOpen}
       onClose={onClose}
       dialogTestId="ai-exam-modal"
-      title="AI Sinh Đề Thi Mới"
-      subtitle={`Tạo bộ đề thi chuẩn cấu trúc cho 7 kỳ thi bằng Gemini 4 (lưu tối đa ${MAX_CUSTOM_EXAMS} đề AI).`}
+      title={t('uxHome.aiExamModal.title')}
+      subtitle={t('uxHome.aiExamModal.subtitle', { max: MAX_CUSTOM_EXAMS })}
       icon={<Sparkles className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />}
-      closeLabel="Đóng"
+      closeLabel={t('uxHome.aiExamModal.close')}
       initialFocusRef={closeButtonRef}
       closeButtonRef={closeButtonRef}
     >
@@ -150,9 +173,11 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
         className="flex flex-col gap-3.5"
       >
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium text-[var(--text-secondary)]">Loại kỳ thi chuẩn</span>
+          <span className="font-medium text-[var(--text-secondary)]">
+            {t('uxHome.aiExamModal.typeLabel')}
+          </span>
           <SelectField
-            aria-label="Loại kỳ thi chuẩn"
+            aria-label={t('uxHome.aiExamModal.typeLabel')}
             data-testid="ai-exam-type-select"
             value={examType}
             disabled={isGenerating}
@@ -168,13 +193,13 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
 
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--text-secondary)]">
-            Chủ đề / Ngữ cảnh trọng tâm (tùy chọn)
+            {t('uxHome.aiExamModal.topicLabel')}
           </span>
           <input
             type="text"
-            aria-label="Chủ đề hoặc ngữ cảnh trọng tâm"
+            aria-label={t('uxHome.aiExamModal.topicAria')}
             data-testid="ai-exam-topic-input"
-            placeholder="Vd: Công nghệ tài chính, môi trường công sở, du lịch bền vững..."
+            placeholder={t('uxHome.aiExamModal.topicPlaceholder')}
             value={topicHint}
             disabled={isGenerating}
             onChange={(e) => setTopicHint(e.target.value)}
@@ -198,7 +223,9 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
           className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
-          <span>{isGenerating ? 'Đang tạo bộ đề thi...' : 'Sinh đề thi bằng AI'}</span>
+          <span>
+            {isGenerating ? t('uxHome.aiExamModal.generating') : t('uxHome.aiExamModal.submit')}
+          </span>
         </button>
       </form>
 
@@ -209,33 +236,65 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
         >
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--state-success)]">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Đã tạo: {createdExam.titleVi}</span>
+            <span>{t('uxHome.aiExamModal.created', { title: createdExam.titleVi })}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               data-testid="ai-exam-launch-now-btn"
               disabled={!canLaunchExam}
-              onClick={() => handleLaunchExamNow(createdExam)}
+              onClick={() => requestAction(createdExam, 'launch')}
               className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Thi ngay</span>
+              <span>{t('uxHome.aiExam.startNow')}</span>
             </button>
           </div>
         </div>
       )}
 
+      {pendingSwitch && (
+        <InlineAlert
+          tone="warning"
+          role="alert"
+          data-testid="ai-exam-switch-confirm"
+          actions={
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setPendingSwitch(null)}>
+                {t('uxHome.aiExam.confirmNo')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                data-testid="ai-exam-switch-yes"
+                onClick={() => runAction(pendingSwitch.exam, pendingSwitch.action)}
+              >
+                {t('uxHome.aiExam.confirmYes')}
+              </Button>
+            </>
+          }
+        >
+          <p className="font-semibold">
+            {t('uxHome.aiExam.confirmSwitchTitle', {
+              language:
+                registry.listProfiles().find((p) => p.code === pendingSwitch.exam.language)
+                  ?.nameVi ?? pendingSwitch.exam.language.toUpperCase(),
+            })}
+          </p>
+          <p className="text-xs">{t('uxHome.aiExam.confirmSwitchBody')}</p>
+        </InlineAlert>
+      )}
+
       <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-3">
         <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-          <span>Đề thi AI đã lưu</span>
+          <span>{t('uxHome.aiExamModal.saved')}</span>
           <span data-testid="ai-exam-count" className="tabular-nums">
             {customExams.length}/{MAX_CUSTOM_EXAMS}
           </span>
         </div>
 
         {customExams.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)]">Chưa có đề thi AI nào.</p>
+          <p className="text-xs text-[var(--text-secondary)]">{t('uxHome.aiExamModal.empty')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {customExams.map((exam) => (
@@ -256,25 +315,23 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
                 <div className="grid w-full grid-cols-[1fr_1fr_auto] gap-1.5 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
                   <button
                     type="button"
-                    onClick={() => {
-                      void handleSelectExam(exam);
-                    }}
+                    onClick={() => requestAction(exam, 'use')}
                     className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
                   >
-                    Chọn dùng
+                    {t('uxHome.aiExam.useExam')}
                   </button>
                   <button
                     type="button"
                     disabled={!canLaunchExam}
-                    onClick={() => handleLaunchExamNow(exam)}
+                    onClick={() => requestAction(exam, 'launch')}
                     className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50"
                   >
                     <Play className="h-3 w-3" aria-hidden="true" />
-                    <span>Thi ngay</span>
+                    <span>{t('uxHome.aiExam.startNow')}</span>
                   </button>
                   <button
                     type="button"
-                    aria-label={`Xóa đề ${exam.titleVi}`}
+                    aria-label={t('uxHome.aiExamModal.deleteLabel', { title: exam.titleVi })}
                     onClick={() => {
                       void deleteCustomExamPack(exam.id);
                     }}

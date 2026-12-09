@@ -1,4 +1,4 @@
-import { Volume2 } from 'lucide-react';
+import { Play, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import type {
   AiPaceStyle,
@@ -6,8 +6,11 @@ import type {
   LanguageCode,
   PersonaMood,
 } from '../../../core/storage/types';
+import '../../../locales/lazy/home';
+import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { formatUiError } from '../../utils/formatUiError';
+import { getVoicePreviewClipUrl } from './voicePreviewClips';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectField } from '../ui/SelectField';
 
@@ -22,39 +25,25 @@ const LIVE_VOICES = [
   'Zephyr',
 ] as const;
 
-const CORRECTION_OPTIONS: ReadonlyArray<{ value: CorrectionIntensity; label: string }> = [
-  { value: 'gentle', label: 'Nhẹ' },
-  { value: 'balanced', label: 'Cân bằng' },
-  { value: 'strict', label: 'Gắt' },
-];
+const CORRECTION_VALUES: ReadonlyArray<CorrectionIntensity> = ['gentle', 'balanced', 'strict'];
+const PACE_VALUES: ReadonlyArray<AiPaceStyle> = ['slow_clear', 'natural', 'fast_challenging'];
+const MOOD_VALUES: ReadonlyArray<PersonaMood> = ['friendly', 'busy', 'skeptical'];
 
-const PACE_OPTIONS: ReadonlyArray<{ value: AiPaceStyle; label: string }> = [
-  { value: 'slow_clear', label: 'Chậm rõ' },
-  { value: 'natural', label: 'Tự nhiên' },
-  { value: 'fast_challenging', label: 'Nhanh' },
-];
-
-const MOOD_OPTIONS: ReadonlyArray<{ value: PersonaMood; label: string }> = [
-  { value: 'friendly', label: 'Thân thiện' },
-  { value: 'busy', label: 'Bận rộn' },
-  { value: 'skeptical', label: 'Khó tính' },
-];
-
-const VOICE_DESCRIPTIONS: Record<string, string> = {
-  Aoede: 'Nữ · Ấm áp, rõ chữ',
-  Charon: 'Nam · Trầm, điềm tĩnh',
-  Fenrir: 'Nam · Mạnh mẽ, dứt khoát',
-  Kore: 'Nữ · Sáng, tự nhiên',
-  Puck: 'Trẻ · Nhanh nhẹn, thân thiện',
-  Leda: 'Nữ · Nhẹ nhàng, thư thái',
-  Orus: 'Nam · Chững chạc, chuẩn mực',
-  Zephyr: 'Trung tính · Tươi sáng, mượt mà',
-};
+function voiceDescriptions(): Record<string, string> {
+  return {
+    Aoede: t('uxHome.partnerBar.voices.Aoede'),
+    Charon: t('uxHome.partnerBar.voices.Charon'),
+    Fenrir: t('uxHome.partnerBar.voices.Fenrir'),
+    Kore: t('uxHome.partnerBar.voices.Kore'),
+    Puck: t('uxHome.partnerBar.voices.Puck'),
+    Leda: t('uxHome.partnerBar.voices.Leda'),
+    Orus: t('uxHome.partnerBar.voices.Orus'),
+    Zephyr: t('uxHome.partnerBar.voices.Zephyr'),
+  };
+}
 
 const COACH_PRESETS: ReadonlyArray<{
   id: 'gentle_tutor' | 'natural_native' | 'strict_interviewer';
-  label: string;
-  hint: string;
   correction: CorrectionIntensity;
   pace: AiPaceStyle;
   mood: PersonaMood;
@@ -62,8 +51,6 @@ const COACH_PRESETS: ReadonlyArray<{
 }> = [
   {
     id: 'gentle_tutor',
-    label: 'Gia sư nhẹ',
-    hint: 'Sửa nhẹ · Chậm rõ · Aoede',
     correction: 'gentle',
     pace: 'slow_clear',
     mood: 'friendly',
@@ -71,8 +58,6 @@ const COACH_PRESETS: ReadonlyArray<{
   },
   {
     id: 'natural_native',
-    label: 'Bản xứ tự nhiên',
-    hint: 'Cân bằng · Tự nhiên · Puck',
     correction: 'balanced',
     pace: 'natural',
     mood: 'friendly',
@@ -80,8 +65,6 @@ const COACH_PRESETS: ReadonlyArray<{
   },
   {
     id: 'strict_interviewer',
-    label: 'Phỏng vấn gắt',
-    hint: 'Sửa gắt · Nhanh · Charon',
     correction: 'strict',
     pace: 'fast_challenging',
     mood: 'skeptical',
@@ -113,6 +96,7 @@ export function SpeakingPartnerBar({
   const activePace = settings.aiPaceStyle ?? 'natural';
   const activeMood = settings.personaMood ?? 'friendly';
   const currentVoice = settings.voiceByLanguage?.[activeLanguage] || defaultVoiceName || 'Aoede';
+  const previewClipUrl = getVoicePreviewClipUrl(currentVoice);
   const voiceOptions = LIVE_VOICES.includes(currentVoice as (typeof LIVE_VOICES)[number])
     ? [...LIVE_VOICES]
     : [currentVoice, ...LIVE_VOICES];
@@ -129,17 +113,17 @@ export function SpeakingPartnerBar({
 
   return (
     <section
-      aria-label="Tùy chỉnh bạn đối thoại AI"
+      aria-label={t('uxHome.partnerBar.sectionLabel')}
       data-testid="speaking-partner-bar"
       className="flex flex-col gap-3 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-3"
     >
       <div
         role="group"
-        aria-label="Gợi ý nhanh bạn đối thoại"
+        aria-label={t('uxHome.partnerBar.presetsLabel')}
         className="flex flex-col gap-1.5 sm:flex-row sm:items-center"
       >
-        <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[var(--text-secondary)] sm:mr-1">
-          Chế độ nhanh:
+        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--text-secondary)] sm:mr-1">
+          {t('uxHome.partnerBar.presetsTitle')}
         </span>
         <div className="grid w-full grid-cols-1 gap-1.5 sm:flex-1 sm:grid-cols-3">
           {COACH_PRESETS.map((preset) => {
@@ -154,7 +138,7 @@ export function SpeakingPartnerBar({
                 data-testid={`partner-preset-${preset.id}`}
                 aria-pressed={isActive}
                 disabled={disabled}
-                title={preset.hint}
+                title={t(`uxHome.partnerBar.presets.${preset.id}.hint`)}
                 onClick={() =>
                   applySetting({
                     correctionIntensity: preset.correction,
@@ -166,13 +150,13 @@ export function SpeakingPartnerBar({
                     },
                   })
                 }
-                className={`lingo-press lingo-focusable flex min-h-10 w-full items-center justify-center rounded-xl border px-2.5 py-1.5 text-center text-[11px] font-medium disabled:opacity-50 sm:px-3 sm:text-xs ${
+                className={`lingo-press lingo-focusable flex min-h-11 w-full items-center justify-center rounded-xl border px-2.5 py-1.5 text-center text-xs font-medium disabled:opacity-50 sm:px-3 sm:text-xs ${
                   isActive
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] font-semibold text-[var(--accent-text)]'
                     : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-control-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {preset.label}
+                {t(`uxHome.partnerBar.presets.${preset.id}.label`)}
               </button>
             );
           })}
@@ -181,51 +165,57 @@ export function SpeakingPartnerBar({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">Mức sửa lỗi</span>
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            {t('uxHome.partnerBar.correction')}
+          </span>
           <SegmentedControl
-            ariaLabel="Mức sửa lỗi"
+            ariaLabel={t('uxHome.partnerBar.correction')}
             size="sm"
             fullWidth
             value={activeCorrection}
             onChange={(value) => applySetting({ correctionIntensity: value })}
-            options={CORRECTION_OPTIONS.map((opt) => ({
-              value: opt.value,
-              label: opt.label,
-              testId: `partner-correction-${opt.value}`,
+            options={CORRECTION_VALUES.map((value) => ({
+              value,
+              label: t(`uxHome.setup.partner.correction.${value}`),
+              testId: `partner-correction-${value}`,
               disabled,
             }))}
           />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">Tốc độ AI</span>
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            {t('uxHome.partnerBar.pace')}
+          </span>
           <SegmentedControl
-            ariaLabel="Tốc độ AI"
+            ariaLabel={t('uxHome.partnerBar.pace')}
             size="sm"
             fullWidth
             value={activePace}
             onChange={(value) => applySetting({ aiPaceStyle: value })}
-            options={PACE_OPTIONS.map((opt) => ({
-              value: opt.value,
-              label: opt.label,
-              testId: `partner-pace-${opt.value}`,
+            options={PACE_VALUES.map((value) => ({
+              value,
+              label: t(`uxHome.setup.partner.pace.${value}`),
+              testId: `partner-pace-${value}`,
               disabled,
             }))}
           />
         </div>
 
         <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">Tính cách AI</span>
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            {t('uxHome.partnerBar.mood')}
+          </span>
           <SegmentedControl
-            ariaLabel="Tính cách AI"
+            ariaLabel={t('uxHome.partnerBar.mood')}
             size="sm"
             fullWidth
             value={activeMood}
             onChange={(value) => applySetting({ personaMood: value })}
-            options={MOOD_OPTIONS.map((opt) => ({
-              value: opt.value,
-              label: opt.label,
-              testId: `partner-mood-${opt.value}`,
+            options={MOOD_VALUES.map((value) => ({
+              value,
+              label: t(`uxHome.setup.partner.mood.${value}`),
+              testId: `partner-mood-${value}`,
               disabled,
             }))}
           />
@@ -233,16 +223,16 @@ export function SpeakingPartnerBar({
 
         <label className="flex min-w-0 flex-col gap-1.5 text-xs">
           <span className="font-medium text-[var(--text-secondary)]">
-            Giọng đọc ({activeLanguage.toUpperCase()})
+            {t('uxHome.partnerBar.voice', { language: activeLanguage.toUpperCase() })}
           </span>
           <SelectField
             icon={<Volume2 className="h-3.5 w-3.5" />}
             selectClassName="h-11 text-xs"
-            aria-label={`Giọng đọc (${activeLanguage.toUpperCase()})`}
+            aria-label={t('uxHome.partnerBar.voice', { language: activeLanguage.toUpperCase() })}
             data-testid="partner-voice-select"
             value={currentVoice}
             disabled={disabled}
-            optionDescriptions={VOICE_DESCRIPTIONS}
+            optionDescriptions={voiceDescriptions()}
             onChange={(e) => {
               const nextVoice = e.target.value;
               applySetting({
@@ -259,6 +249,19 @@ export function SpeakingPartnerBar({
               </option>
             ))}
           </SelectField>
+          {previewClipUrl && (
+            <button
+              type="button"
+              data-testid="partner-voice-preview-btn"
+              onClick={() => {
+                void new Audio(previewClipUrl).play().catch(() => undefined);
+              }}
+              className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('uxHome.setup.partner.preview', { voice: currentVoice })}
+            </button>
+          )}
         </label>
       </div>
 

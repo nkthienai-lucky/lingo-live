@@ -174,6 +174,12 @@ export interface QuickSetupBarProps {
 }
 
 /**
+ * @deprecated Legacy all-in-one setup bar. Home v2 (`WP-2.8`) no longer renders it: the hero
+ * (`home/HomeHero`) starts sessions and `setup/SetupSheet` edits the four axes, so this file is
+ * not in the entry chunk. It stays only because `M2Features`, `M4SpeakingModes`,
+ * `M4CatalogHome` and `ux-v2-block-while-grading-ui` (owned by other work packages) still render it;
+ * delete it together with those tests (`WP-3.5`).
+ *
  * 4-axis Home setup bar (`SPEC-UX-01` §4) with HTTPS security check (`TC-12`),
  * empty Key CTA, headphone tip (`BR-07`), top-2 Mistake Bank preview (`BR-18`),
  * and synchronous user-gesture session launch.

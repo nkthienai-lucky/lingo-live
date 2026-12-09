@@ -18,6 +18,7 @@ import {
   type StartSessionParams,
 } from '../../src/state/sessionStore';
 import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
+import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { WarmupCard } from '../../src/ui/components/WarmupCard';
 import { StudyPathPanel } from '../../src/ui/components/m3/StudyPathPanel';
 import { AiExamGeneratorModal } from '../../src/ui/components/m4/AiExamGeneratorModal';
@@ -250,11 +251,17 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(screen.getByTestId('speaking-streak-count')).toHaveTextContent('0 ngày');
       expect(screen.getByTestId('daily-goal-summary')).toHaveTextContent('0.8 / 10 phút');
 
+      // Hero shows the planner's pick for the learner's level (UX v2: one CTA, exact lesson);
+      // the next Study Path lesson moves to "Gợi ý khác".
       await waitFor(() => {
-        expect(screen.getByText(/Bài #2: Đặt cà phê sáng/)).toBeInTheDocument();
+        expect(screen.getByTestId('home-hero-title')).toHaveTextContent(
+          /Bài 3: Thi thử TOEIC Speaking/,
+        );
       });
+      expect(screen.getByTestId('continue-study-path-btn')).toHaveTextContent(/Đặt cà phê sáng/);
 
-      // Change goal to 20 minutes
+      // Goal picker now lives in the ring popover; change goal to 20 minutes
+      fireEvent.click(screen.getByTestId('home-goal-toggle'));
       fireEvent.click(screen.getByRole('button', { name: 'Mục tiêu 20 phút mỗi ngày' }));
       expect(setDailySpeakingGoal).toHaveBeenCalledWith(20);
 
@@ -265,7 +272,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       rerender(<HomeSpeakingHub />);
       expect(screen.getByTestId('speaking-streak-count')).toHaveTextContent('1 ngày');
 
-      // Clicking continue launches situationId lesson
+      // Clicking the next-lesson row launches the situationId lesson
       const startSessionMock = vi.fn(async () => undefined);
       useSessionStore.setState({ startSession: startSessionMock });
       fireEvent.click(screen.getByTestId('continue-study-path-btn'));
@@ -590,7 +597,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
   });
 
   describe('AiExamGeneratorModal & HIGH-2 Integration Fixes', () => {
-    it('generates, counts (x/8), deletes, and launches custom AI exams from AiExamGeneratorModal & QuickSetupBar', async () => {
+    it('generates, counts (x/8), deletes, and launches custom AI exams from AiExamGeneratorModal & the Home setup sheet', async () => {
       const generatedExam: ExamPack = {
         id: 'custom-toeic-1',
         examType: 'toeic_speaking',
@@ -635,8 +642,11 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       });
       useSessionStore.setState({ startSession: startSessionMock });
 
-      render(<QuickSetupBar />);
-      fireEvent.click(screen.getByTestId('open-ai-exam-btn'));
+      const selectSetupAxisSpy = vi.fn(async () => undefined);
+      useAppStore.setState({ selectSetupAxis: selectSetupAxisSpy });
+      render(<HomeScreen />);
+      fireEvent.click(await screen.findByTestId('home-config-chip'));
+      fireEvent.click(await screen.findByTestId('open-ai-exam-btn'));
 
       const modal = await screen.findByTestId('ai-exam-modal');
       expect(within(modal).getByTestId('ai-exam-count')).toHaveTextContent('0/8');
@@ -655,12 +665,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(within(modal).getByTestId('ai-exam-created-banner')).toBeInTheDocument();
         expect(within(modal).getByTestId('ai-exam-count')).toHaveTextContent('1/8');
       });
-
-      // Custom exam appears in QuickSetupBar dropdown
-      const examSelect = screen.getByLabelText(/Đề thi chuẩn/i);
-      expect(
-        within(examSelect).getByRole('option', { name: 'AI TOEIC Remote Tech' }),
-      ).toBeInTheDocument();
+      // UX-NAV-24: generating alone never rewrites the learner's setup.
+      expect(selectSetupAxisSpy).not.toHaveBeenCalled();
 
       // Launch immediately
       fireEvent.click(within(modal).getByTestId('ai-exam-launch-now-btn'));
@@ -672,6 +678,13 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         examPack: generatedExam,
       });
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
+
+      // The new exam is selectable from the setup sheet's exam dropdown
+      fireEvent.click(await screen.findByTestId('home-config-chip'));
+      const examSelect = await screen.findByLabelText(/Đề thi chuẩn/i);
+      expect(
+        within(examSelect).getByRole('option', { name: 'AI TOEIC Remote Tech' }),
+      ).toBeInTheDocument();
 
       // Delete custom exam in modal standalone & verify cross-language BJT launch band ('J3')
       cleanup();
@@ -702,6 +715,9 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       render(<AiExamGeneratorModal isOpen onClose={vi.fn()} />);
       const bjtRow = screen.getByTestId('custom-exam-item-custom-bjt-1');
       fireEvent.click(within(bjtRow).getByRole('button', { name: /Thi ngay/i }));
+      // Another language than the one being practiced needs an explicit yes (UX-NAV-24).
+      expect(startSessionMock).toHaveBeenCalledTimes(1);
+      fireEvent.click(await screen.findByTestId('ai-exam-switch-yes'));
       expect(startSessionMock).toHaveBeenLastCalledWith({
         language: 'ja',
         track: 'exam',

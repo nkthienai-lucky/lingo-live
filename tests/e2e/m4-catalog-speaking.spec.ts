@@ -6,8 +6,18 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { setHomeAxes } from './helpers/homeSetup';
 
 const MOCK_KEY_M4 = 'AIzaSyTEST_MOCK_KEY_M4_PRIMARY_1111';
+
+/**
+ * UX v2 IA (OD-05): Home ("Nói") and the catalog ("Khám phá") are separate tabs. Tab names follow
+ * `uxShell.title.*`; the regexes accept the legacy "Trang chủ" label too.
+ */
+async function openTab(page: Page, tab: 'home' | 'explore') {
+  const name = tab === 'home' ? /^(Trang chủ|Nói)$/ : /^Khám phá$/;
+  await page.getByRole('button', { name }).first().click();
+}
 
 async function setupM4MockRest(page: Page) {
   let expandCalls = 0;
@@ -281,17 +291,17 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     await page.goto('/');
     await seedActiveKeyViaUi(page, 'M4 Key', MOCK_KEY_M4);
 
-    // Verify HomeSpeakingHub initial state & daily goal selector
+    // Verify HomeSpeakingHub first-run state (UX-NAV-51): one hero CTA, welcome card, no streak yet
     await expect(page.getByTestId('home-speaking-hub')).toBeVisible();
-    await expect(page.getByTestId('speaking-streak-count')).toHaveText('0 ngày');
-    await page.getByRole('button', { name: 'Mục tiêu 15 phút mỗi ngày' }).click();
-    await expect(page.getByTestId('daily-goal-summary')).toContainText('/ 15 phút');
-    await expect(page.getByTestId('continue-study-path-card')).toBeVisible();
+    await expect(page.getByTestId('home-hero')).toBeVisible();
+    await expect(page.getByTestId('start-session-btn')).toBeVisible();
+    await expect(page.getByTestId('home-first-session')).toBeVisible();
+    await expect(page.getByTestId('speaking-streak-count')).toHaveCount(0);
 
     // Switch to PTT in settings so Active Speaking can accumulate deterministically in Stage
     await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await openTab(page, 'explore');
 
     // Verify CatalogBrowser loaded 100 items for A1 (20/page -> Trang 1/5)
     const catalog = page.getByTestId('catalog-browser');
@@ -368,12 +378,15 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
 
-    // Back Home -> Streak updated to 1 ngày and goal shows >= 1 phút
+    // Back Home -> Streak appears (1 ngày); the goal picker lives in the ring popover (UX-NAV-21)
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await expect(page.getByTestId('speaking-streak-count')).toHaveText('1 ngày');
+    await page.getByTestId('home-goal-toggle').click();
+    await page.getByRole('button', { name: 'Mục tiêu 15 phút mỗi ngày' }).click();
     await expect(page.getByTestId('daily-goal-summary')).toContainText('1 / 15 phút');
 
-    // Expand +10 tình huống AI in CatalogBrowser
+    // Expand +10 tình huống AI in CatalogBrowser (Explore tab)
+    await openTab(page, 'explore');
     await catalog.getByTestId('catalog-status-filter').selectOption('all');
     await catalog.getByTestId('catalog-domain-tech_projects').click();
     await catalog.getByLabel('Từ khóa gợi ý kịch bản AI').fill('B2B SaaS');
@@ -385,8 +398,10 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     expect(rest.getExpandCalls()).toBe(1);
     await expect(catalog.getByText('Tình huống AI B2B số 1', { exact: true })).toBeVisible();
 
-    // AI Sinh Đề Mới on exam track
-    await page.getByLabel('Chủ đề').selectOption('exam');
+    // AI Sinh Đề Mới on exam track: switch track in the setup sheet, then reopen it for the AI button
+    await openTab(page, 'home');
+    await setHomeAxes(page, { track: 'exam' });
+    await page.getByTestId('home-config-chip').click();
     await page.getByTestId('open-ai-exam-btn').click();
     const examModal = page.getByTestId('ai-exam-modal');
     await expect(examModal).toBeVisible();
