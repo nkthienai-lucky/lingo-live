@@ -15,7 +15,8 @@ import {
   DebriefCriteriaAccordion,
   DebriefPlaybackAccordion,
 } from './debrief/DebriefDiagnosticsGrid';
-import { DebriefHeroCard, DebriefHeroDetails } from './debrief/DebriefHeroCard';
+import { DebriefHeroCard } from './debrief/DebriefHeroCard';
+import { DebriefHeroDetails } from './debrief/DebriefHeroDetails';
 import { DebriefModeSummary } from './debrief/DebriefModeSummary';
 import { EvaluatingProgress } from './debrief/EvaluatingProgress';
 import { NextBestAction } from './debrief/NextBestAction';

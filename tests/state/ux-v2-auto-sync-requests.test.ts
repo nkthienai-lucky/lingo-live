@@ -6,7 +6,7 @@ import { setPhraseMastery } from '../../src/state/phraseMastery';
 
 /** WP-3.5: local edits made outside the store (phrase status, "not a mistake") still reach Cloud Sync. */
 describe('auto Google sync requests from phrase status and dismissed mistakes', () => {
-  const runCloudSync = vi.fn(async () => undefined);
+  const runCloudSync = vi.fn(async () => ({}) as never);
   const phrase = { id: 'p1', language: 'en', phrase: 'hi', updatedAt: 1 } as PhrasebookEntry;
   const mistake = { id: 'm1', language: 'en', updatedAt: 1 } as MistakeEntry;
 
