@@ -451,6 +451,61 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
   correctionIntensity: CorrectionIntensitySchema.nullish().transform((v) => v ?? undefined),
   aiPaceStyle: AiPaceStyleSchema.nullish().transform((v) => v ?? undefined),
   personaMood: PersonaMoodSchema.nullish().transform((v) => v ?? undefined),
+  singleKeyShortcuts: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  transcriptFontScale: z
+    .enum(['sm', 'md', 'lg'])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  hapticsEnabled: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  motionPreference: z
+    .enum(['system', 'reduce'])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  drillTimeExtension: z
+    .union([z.literal(1), z.literal(1.5), z.literal(2)])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  srAnnouncements: z
+    .enum(['off', 'short', 'full'])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  confirmEndSession: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  examStrictnessDefault: z
+    .enum(['strict', 'practice'])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  correctionLevel: z
+    .enum(['none', 'light', 'thorough'])
+    .nullish()
+    .transform((v) => v ?? undefined),
+  celebrationsEnabled: z
+    .boolean()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  weeklyGoalMinutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(10_080)
+    .nullish()
+    .transform((v) => v ?? undefined),
+  onboarding: z
+    .object({
+      completedAt: z.number().nonnegative().optional(),
+      skippedAt: z.number().nonnegative().optional(),
+      trialDoneAt: z.number().nonnegative().optional(),
+    })
+    .nullish()
+    .transform((v) => v ?? undefined),
   updatedAt: z.number(),
 });
 
@@ -599,6 +654,10 @@ export const EvaluationResultSchema = z.object({
     .transform((v) => v ?? undefined),
   retellKeyPointsCovered: RetellKeyPointsCoveredSchema.nullish().transform((v) => v ?? undefined),
   decisionCalibration: DecisionCalibrationSummarySchema.nullish().transform((v) => v ?? undefined),
+  isLocalPlaceholder: z
+    .literal(true)
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export const InterpretBilingualPairSchema = z.object({

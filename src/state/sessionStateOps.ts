@@ -143,6 +143,11 @@ export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime
   if (rt.aiAudioLock || rt.replayingAi || rt.adapters.audio.isPlaying()) {
     return false;
   }
+  // `suspendMicGate` holds can only add a reason to stay closed; they never open the gate.
+  // (`?.`: UI selectors evaluate this with a minimal runtime view that has no suspension list.)
+  if ((rt.micSuspensions?.length ?? 0) > 0) {
+    return false;
+  }
   if (state.activeMode === 'exam_sim') {
     if (state.examState?.phase !== 'speak') {
       return false;
@@ -183,6 +188,35 @@ export function shouldMicGateBeOpen(state: SessionStoreState, rt: SessionRuntime
 /** Synchronizes the audio adapter mic gate with the current session and playback state. */
 export function syncMicGate(get: StoreGet, rt: SessionRuntime): void {
   rt.adapters.audio.setMicGate(shouldMicGateBeOpen(get(), rt));
+}
+
+/**
+ * Adds a reference-counted hold that keeps the capture mic gate closed (`UX-STG-08`) and returns an
+ * idempotent release. Releasing re-syncs the gate through `shouldMicGateBeOpen`, so it can never
+ * open while AI audio, replay, or the mode's own rules keep it closed; a release arriving after the
+ * runtime was superseded only decrements the counter and leaves the shared audio adapter alone.
+ */
+export function suspendMicGateOnRuntime(
+  deps: Pick<SessionRuntimeDeps, 'get' | 'getActiveSeq'>,
+  rt: SessionRuntime,
+  reason: string,
+): () => void {
+  rt.micSuspensions.push(reason);
+  syncMicGate(deps.get, rt);
+  let released = false;
+  return () => {
+    if (released) {
+      return;
+    }
+    released = true;
+    const index = rt.micSuspensions.indexOf(reason);
+    if (index >= 0) {
+      rt.micSuspensions.splice(index, 1);
+    }
+    if (deps.getActiveSeq() === rt.seq) {
+      syncMicGate(deps.get, rt);
+    }
+  };
 }
 
 /** Opens a new active user turn draft and starts `TurnWavRecorder` if none is active. */

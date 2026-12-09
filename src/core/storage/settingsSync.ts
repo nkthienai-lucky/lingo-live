@@ -8,11 +8,19 @@ import {
   parseWithSchema,
 } from './schemas';
 import type { AppSettings, SyncEntityEnvelope } from './types';
+import {
+  UX_V2_SETTINGS_DEFAULTS,
+  resolveUxSettings,
+  type ResolvedUxSettings,
+} from './uxSettingsDefaults';
 
 export type StudyPathProgressMap = NonNullable<AppSettings['studyPathProgress']>;
 
 export type SyncableEntityType =
   'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios';
+
+export { UX_V2_SETTINGS_DEFAULTS, resolveUxSettings };
+export type { ResolvedUxSettings };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   id: 'default',
@@ -35,6 +43,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   syncIncludeApiKeys: false,
   syncCursor: null,
   lastSyncedAt: null,
+  ...UX_V2_SETTINGS_DEFAULTS,
   updatedAt: 0,
 };
 

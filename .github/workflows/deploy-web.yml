@@ -48,6 +48,9 @@ jobs:
       - name: Validate Scenario & Exam Packs
         run: npm run validate:packs
 
+      - name: Check Locale Keys & Placeholders
+        run: npm run check:locales
+
       - name: Build Production Web/PWA
         run: npm run build
         env:
@@ -187,7 +190,7 @@ jobs:
             }
           '
 
-      - name: Post-Deploy Lighthouse Check (Performance >= 90, Accessibility >= 90)
+      - name: Post-Deploy Lighthouse Check (Performance >= 90, Accessibility >= 90; /, library, settings)
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
         env:
           DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
@@ -197,27 +200,37 @@ jobs:
           if [ -n "${CHROME_PATH}" ]; then
             export CHROME_PATH
           fi
-          for i in 1 2 3; do
-            npx --yes lighthouse@12.8.2 "${DEPLOY_URL}" \
-              --only-categories=performance,accessibility \
-              --output=json \
-              --output-path="/tmp/lighthouse-report-${i}.json" \
-              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+          ROUTES=("/" "/?screen=library" "/?screen=settings")
+          for r in 0 1 2; do
+            for i in 1 2 3; do
+              npx --yes lighthouse@12.8.2 "${DEPLOY_URL}${ROUTES[$r]}" \
+                --only-categories=performance,accessibility \
+                --output=json \
+                --output-path="/tmp/lighthouse-report-${r}-${i}.json" \
+                --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+            done
           done
           node -e '
             const fs = require("node:fs");
-            const perfs = [];
-            const a11ys = [];
-            for (let i = 1; i <= 3; i += 1) {
-              const report = JSON.parse(fs.readFileSync(`/tmp/lighthouse-report-${i}.json`, "utf8"));
-              perfs.push(report.categories?.performance?.score ?? 0);
-              a11ys.push(report.categories?.accessibility?.score ?? 0);
-            }
+            const routes = ["/", "/?screen=library", "/?screen=settings"];
             const median = (arr) => [...arr].sort((a, b) => a - b)[Math.floor(arr.length / 2)];
-            const medPerf = median(perfs);
-            const medA11y = median(a11ys);
-            console.log(`Lighthouse runs: perf=${JSON.stringify(perfs)} median=${medPerf}, a11y=${JSON.stringify(a11ys)} median=${medA11y}`);
-            if (medPerf < 0.90 || medA11y < 0.90) {
+            let failed = false;
+            routes.forEach((route, r) => {
+              const perfs = [];
+              const a11ys = [];
+              for (let i = 1; i <= 3; i += 1) {
+                const report = JSON.parse(fs.readFileSync(`/tmp/lighthouse-report-${r}-${i}.json`, "utf8"));
+                perfs.push(report.categories?.performance?.score ?? 0);
+                a11ys.push(report.categories?.accessibility?.score ?? 0);
+              }
+              const medPerf = median(perfs);
+              const medA11y = median(a11ys);
+              console.log(`Lighthouse ${route}: perf=${JSON.stringify(perfs)} median=${medPerf}, a11y=${JSON.stringify(a11ys)} median=${medA11y}`);
+              if (medPerf < 0.90 || medA11y < 0.90) {
+                failed = true;
+              }
+            });
+            if (failed) {
               process.exit(1);
             }
           '

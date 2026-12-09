@@ -1,0 +1,9 @@
+{
+  "generic": "Đã xảy ra sự cố. Vui lòng thử lại.",
+  "httpsRequired": "Cần kết nối HTTPS an toàn để sử dụng Micro.",
+  "retry": "Thử lại",
+  "switchKey": "Đổi API Key",
+  "selectModel": "Chọn lại Model",
+  "reloadApp": "Tải lại ứng dụng",
+  "exportBackup": "Xuất bản sao lưu"
+}
