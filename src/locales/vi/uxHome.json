@@ -1,1 +1,236 @@
-{}
+{
+  "hero": {
+    "eyebrowPlan": "Bài hôm nay",
+    "eyebrowSetup": "Bài đang chọn",
+    "regionLabel": "Bài sẽ nói",
+    "cta": "Nói ngay",
+    "launching": "Đang mở bài...",
+    "minutes": "~{{count}} phút",
+    "freeTalk": "Trò chuyện tự do với AI",
+    "changeLesson": "Đổi bài",
+    "backToPlan": "Về gợi ý hôm nay",
+    "configChipLabel": "Tùy chỉnh buổi nói: {{summary}}",
+    "configChipSummary": "{{language}} · {{band}} · {{mode}}",
+    "needKeyHint": "Cần key Gemini để nói với AI."
+  },
+  "blocked": {
+    "close": "Đóng",
+    "https": {
+      "title": "Cần kết nối HTTPS để dùng micro",
+      "body": "Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Micro chỉ hoạt động trên HTTPS hoặc localhost.",
+      "action": "Mở bản HTTPS"
+    },
+    "offline": {
+      "title": "Bạn đang ngoại tuyến",
+      "body": "Cần có mạng để nói với AI. Khi chưa có mạng, bạn vẫn ôn được Sổ lỗi và xem lại Lịch sử.",
+      "action": "Mở Sổ lỗi"
+    },
+    "invalid": {
+      "title": "Cấu hình này chưa nói được",
+      "action": "Sửa cấu hình",
+      "reason": {
+        "exam_no_pack": "Ngôn ngữ này chưa có đề thi chuẩn.",
+        "no_scenarios": "Chưa có bài nào cho tổ hợp ngôn ngữ, chủ đề và trình độ này.",
+        "band": "Trình độ này không hợp với chủ đề đã chọn.",
+        "empty_byo": "Bạn chưa có bài tự nhập nào cho ngôn ngữ này."
+      },
+      "createByo": "Tạo bài từ nội dung của bạn"
+    }
+  },
+  "goal": {
+    "toggle": "Mục tiêu hôm nay: {{done}} / {{goal}} phút. Đổi mục tiêu",
+    "summary": "{{done}} / {{goal}} phút",
+    "title": "Mục tiêu nói hôm nay",
+    "pickerLabel": "Chọn mục tiêu phút mỗi ngày",
+    "option": "{{minutes}}p",
+    "optionLabel": "Mục tiêu {{minutes}} phút mỗi ngày",
+    "streakDays": "{{count}} ngày",
+    "streakRule": "≥ 60s/ngày",
+    "streakReached": "Đã đạt mốc 60 giây giữ chuỗi.",
+    "streakRemaining": "Còn {{seconds}}s để giữ chuỗi",
+    "weekLabel": "Chuỗi 7 ngày gần nhất",
+    "freezeUsed": "Đã dùng Freeze hôm qua",
+    "freezeCount": "{{count}} Freeze"
+  },
+  "first": {
+    "title": "Buổi nói đầu tiên của bạn",
+    "subtitle": "Chỉ khoảng 60 giây, không cần chuẩn bị. Nói sai cũng không sao.",
+    "step1": "Kết nối key Gemini",
+    "step2": "Nói với AI khoảng 60 giây",
+    "step3": "Xem nhận xét ngắn sau buổi nói"
+  },
+  "review": {
+    "title": "Ôn nhanh",
+    "summary": "{{mistakes}} lỗi · {{phrases}} cụm (~2 phút)",
+    "cta": "Ôn ngay",
+    "openList": "Xem Sổ lỗi",
+    "previewTitle": "AI sẽ ôn lại {{count}} lỗi hay mắc"
+  },
+  "more": {
+    "title": "Gợi ý khác",
+    "nextLesson": "Bài lộ trình tiếp theo: {{title}}",
+    "weakest": "Trọng tâm: {{axis}} · {{pct}}%",
+    "pathError": "Chưa tải được lộ trình học.",
+    "retry": "Thử lại",
+    "axis": {
+      "fluency": "Độ lưu loát",
+      "lexical": "Vốn từ",
+      "grammar": "Ngữ pháp",
+      "pronunciation": "Phát âm"
+    }
+  },
+  "setup": {
+    "title": "Tùy chỉnh buổi nói",
+    "subtitle": "Chọn ngôn ngữ, chủ đề, trình độ và chế độ luyện.",
+    "apply": "Áp dụng",
+    "cancel": "Hủy",
+    "applyError": "Chưa áp dụng được cấu hình này.",
+    "currentLesson": "Bài hiện tại",
+    "noLesson": "Chưa chọn bài",
+    "examPartLabel": {
+      "ielts_speaking": "Phần thi IELTS",
+      "hskk": "Phần thi HSKK",
+      "topik_speaking": "Phần thi TOPIK",
+      "bjt": "Phần thi BJT"
+    },
+    "strictness": {
+      "label": "Cách thi thử",
+      "strict": "Thi nghiêm ngặt",
+      "practice": "Luyện tập",
+      "hint": "Nghiêm ngặt: ẩn gợi ý và bản ghi chữ khi thi. Luyện tập: giữ đầy đủ công cụ hỗ trợ."
+    },
+    "aiExam": "AI sinh đề mới",
+    "partner": {
+      "title": "Bạn đối thoại AI",
+      "summary": "Sửa {{correction}} · {{pace}} · {{mood}} · Giọng {{voice}}",
+      "expand": "Tùy chỉnh",
+      "collapse": "Thu gọn",
+      "preview": "Nghe thử giọng {{voice}}",
+      "correction": {
+        "gentle": "Nhẹ",
+        "balanced": "Cân bằng",
+        "strict": "Gắt"
+      },
+      "pace": {
+        "slow_clear": "Chậm rõ",
+        "natural": "Tự nhiên",
+        "fast_challenging": "Nhanh"
+      },
+      "mood": {
+        "busy": "Bận rộn",
+        "friendly": "Thân thiện",
+        "skeptical": "Khó tính"
+      }
+    },
+    "modeDescription": {
+      "roleplay": "Nhập vai hội thoại thực tế với AI theo bối cảnh.",
+      "coach": "Gia sư sửa lỗi nhẹ nhàng và gợi ý cách nói tự nhiên.",
+      "shadowing": "Nghe mẫu bản xứ và nhại lại đúng ngữ điệu, tốc độ.",
+      "diary": "Độc thoại nhật ký 120s rèn phản xạ kể chuyện liền mạch.",
+      "drill_432": "Nói cùng chủ đề qua 3 vòng 4p, 3p, 2p để tăng trôi chảy.",
+      "debate": "Tranh luận 2 chiều bảo vệ quan điểm cùng AI phản biện.",
+      "interpret": "Dịch nói song ngữ Việt và ngoại ngữ theo từng lượt.",
+      "reflex": "Trả lời câu hỏi nhanh dưới áp lực đồng hồ đếm ngược.",
+      "pronunciation": "Luyện phát âm chuẩn, trọng âm và nhịp điệu từng câu.",
+      "retell": "Nghe đoạn ngắn rồi tóm tắt, kể lại bằng lời của bạn."
+    }
+  },
+  "examParts": {
+    "ielts_speaking": {
+      "all": "Toàn bài (Part 1–3)",
+      "part1": "Part 1 · Phỏng vấn ngắn",
+      "part2": "Part 2 · Cue Card (2 phút)",
+      "part3": "Part 3 · Thảo luận sâu"
+    },
+    "hskk_basic": {
+      "all": "Toàn bài HSKK",
+      "repeat": "Nghe & Nhắc lại",
+      "quick_answer": "Trả lời nhanh",
+      "open_question": "Trả lời tự do"
+    },
+    "hskk_inter": {
+      "all": "Toàn bài HSKK",
+      "repeat": "Nghe & Nhắc lại",
+      "picture": "Miêu tả tranh",
+      "open_question": "Trả lời tự do"
+    },
+    "hskk_adv": {
+      "all": "Toàn bài HSKK",
+      "repeat_passage": "Nghe & Kể lại đoạn văn",
+      "read_aloud": "Đọc thành tiếng",
+      "open_question": "Trả lời mở rộng"
+    },
+    "topik_speaking": {
+      "all": "Toàn bài (Q1–Q6)",
+      "q1_answer": "Q1 · Trả lời câu hỏi",
+      "q2_picture": "Q2 · Miêu tả tranh",
+      "q3_situation": "Q3 · Đối thoại tình huống",
+      "q4_data": "Q4 · Phân tích biểu đồ",
+      "q5_opinion_1": "Q5 · Trình bày quan điểm 1",
+      "q6_opinion_2": "Q6 · Trình bày quan điểm 2"
+    },
+    "bjt": {
+      "all": "Toàn bài BJT",
+      "greeting_response": "Chào hỏi & Phản hồi",
+      "schedule_info": "Lịch trình & Thông tin",
+      "apology_proposal": "Xin lỗi & Đề xuất",
+      "business_opinion": "Quan điểm công việc"
+    }
+  },
+  "aiExam": {
+    "confirmSwitchTitle": "Đổi sang {{language}}?",
+    "confirmSwitchBody": "Đề này thuộc ngôn ngữ khác với ngôn ngữ đang luyện. Cấu hình luyện nói sẽ đổi theo.",
+    "confirmYes": "Đổi và tiếp tục",
+    "confirmNo": "Giữ nguyên",
+    "useExam": "Chọn đề",
+    "startNow": "Thi ngay"
+  },
+  "partnerBar": {
+    "sectionLabel": "Tùy chỉnh bạn đối thoại AI",
+    "presetsLabel": "Gợi ý nhanh bạn đối thoại",
+    "presetsTitle": "Chế độ nhanh:",
+    "correction": "Mức sửa lỗi",
+    "pace": "Tốc độ AI",
+    "mood": "Tính cách AI",
+    "voice": "Giọng đọc ({{language}})",
+    "presets": {
+      "gentle_tutor": {
+        "label": "Gia sư nhẹ",
+        "hint": "Sửa nhẹ · Chậm rõ · Aoede"
+      },
+      "natural_native": {
+        "label": "Bản xứ tự nhiên",
+        "hint": "Cân bằng · Tự nhiên · Puck"
+      },
+      "strict_interviewer": {
+        "label": "Phỏng vấn gắt",
+        "hint": "Sửa gắt · Nhanh · Charon"
+      }
+    },
+    "voices": {
+      "Aoede": "Nữ · Ấm áp, rõ chữ",
+      "Charon": "Nam · Trầm, điềm tĩnh",
+      "Fenrir": "Nam · Mạnh mẽ, dứt khoát",
+      "Kore": "Nữ · Sáng, tự nhiên",
+      "Puck": "Trẻ · Nhanh nhẹn, thân thiện",
+      "Leda": "Nữ · Nhẹ nhàng, thư thái",
+      "Orus": "Nam · Chững chạc, chuẩn mực",
+      "Zephyr": "Trung tính · Tươi sáng, mượt mà"
+    }
+  },
+  "aiExamModal": {
+    "title": "AI Sinh Đề Thi Mới",
+    "subtitle": "Tạo bộ đề thi chuẩn cấu trúc cho 7 kỳ thi bằng Gemini 4 (lưu tối đa {{max}} đề AI).",
+    "close": "Đóng",
+    "typeLabel": "Loại kỳ thi chuẩn",
+    "topicLabel": "Chủ đề / Ngữ cảnh trọng tâm (tùy chọn)",
+    "topicAria": "Chủ đề hoặc ngữ cảnh trọng tâm",
+    "topicPlaceholder": "Vd: Công nghệ tài chính, môi trường công sở, du lịch bền vững...",
+    "generating": "Đang tạo bộ đề thi...",
+    "submit": "Sinh đề thi bằng AI",
+    "created": "Đã tạo: {{title}}",
+    "saved": "Đề thi AI đã lưu",
+    "empty": "Chưa có đề thi AI nào.",
+    "deleteLabel": "Xóa đề {{title}}"
+  }
+}

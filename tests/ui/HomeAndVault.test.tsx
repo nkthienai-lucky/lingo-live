@@ -251,16 +251,17 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       // Headphone tip (BR-07)
       expect(screen.getByText(/tai nghe/i)).toBeInTheDocument();
 
-      // Top 2 open EN mistakes sorted by occurrences desc
-      const mistakePreview = screen.getByTestId('mistake-bank-preview');
+      // Top 2 open EN mistakes sorted by occurrences desc (one "Ôn nhanh" card, UX-NAV-20)
+      const mistakePreview = await screen.findByTestId('mistake-bank-preview');
+      expect(screen.getAllByTestId('home-quick-review')).toHaveLength(1);
       expect(within(mistakePreview).getByText(/Lỗi 2 \(nhiều nhất\)/)).toBeInTheDocument();
       expect(within(mistakePreview).getByText(/Lỗi 3 \(đứng nhì\)/)).toBeInTheDocument();
       expect(within(mistakePreview).queryByText(/Lỗi 1/)).not.toBeInTheDocument();
       expect(within(mistakePreview).queryByText(/Lỗi đã xong/)).not.toBeInTheDocument();
       expect(within(mistakePreview).queryByText(/Lỗi ZH/)).not.toBeInTheDocument();
 
-      // Empty Key Vault CTA opens KeyVaultModal, and Start is disabled until at least 1 key exists
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
+      // Empty Key Vault CTA opens KeyVaultModal; the hero CTA is never disabled (UX-NAV-19)
+      expect(await screen.findByTestId('start-session-btn')).not.toBeDisabled();
       const vaultCta = screen.getByTestId('empty-key-vault-cta');
       fireEvent.click(vaultCta);
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
