@@ -26,7 +26,11 @@ export interface DebriefCoachingSectionProps {
   rankedMistakes?: ReadonlyArray<DebriefRankedMistake>;
   /** Phone layout: one main mistake in a compact card, the others behind "Xem thêm". */
   compact?: boolean;
-  onLaunchRetryDrill: (sentences: string[], mistakeIds: string[]) => void;
+  onLaunchRetryDrill: (
+    sentences: string[],
+    mistakeIds: string[],
+    options?: { phonological?: boolean },
+  ) => void;
 }
 
 const BOX = 'flex items-center gap-2.5 rounded-xl border p-3.5 text-sm';

@@ -110,6 +110,24 @@ describe('debriefActions (UX-DBF-23, UX-DBF-47)', () => {
     expect(setActiveScreen).toHaveBeenCalledWith('stage');
   });
 
+  it('retries a non-sound mistake in Coach when the finished session was Coach (UX-DBF-25)', () => {
+    const { startSession } = setup();
+    expect(
+      launchRetryDrill(session({ mode: 'coach' }), ['I went there'], ['m1'], {
+        phonological: false,
+      }),
+    ).toBe(true);
+    expect(startSession.mock.calls[0]![0]).toMatchObject({
+      mode: 'coach',
+      targetMistakeIds: ['m1'],
+    });
+    // Sound mistakes, upgrade sentences and other session modes stay a Pronunciation drill.
+    launchRetryDrill(session({ mode: 'coach' }), ['I went there'], [], { phonological: true });
+    launchRetryDrill(session({ mode: 'roleplay' }), ['I went there'], [], { phonological: false });
+    expect(startSession.mock.calls[1]![0]).toMatchObject({ mode: 'pronunciation' });
+    expect(startSession.mock.calls[2]![0]).toMatchObject({ mode: 'pronunciation' });
+  });
+
   it('never starts a session while a background evaluation runs', () => {
     const { startSession } = setup({ state: 'Evaluating' });
     expect(launchRetryDrill(session(), ['A'], [])).toBe(false);

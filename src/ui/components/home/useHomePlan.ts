@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   buildDailySpeakingPlan,
   type DailyPlanItem,
   type DailySpeakingPlan,
 } from '../../../core/scoring/DailySpeakingPlanner';
-import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
+import type { StudyPathLesson } from '../../../core/storage/types';
 import { useAppStore } from '../../../state/appStore';
-
-const BUILTIN_PATH_LANGS = new Set(['en', 'zh', 'ja', 'ko']);
+import { useStudyPathPack } from '../../hooks/useStudyPathPack';
 
 /** Fallback length (minutes) of a plan item that has no lesson with `estimatedMinutes`. */
 const DEFAULT_MINUTES: Record<DailyPlanItem['kind'], number> = {
@@ -39,48 +38,16 @@ export function useHomePlan(): HomePlan {
   const sessions = useAppStore((s) => s.sessions);
   const mistakes = useAppStore((s) => s.mistakes);
   const phrasebook = useAppStore((s) => s.phrasebook);
-  const manifest = useAppStore((s) => s.manifest);
-  const packLoader = useAppStore((s) => s.packLoader);
   const catalogsByLanguage = useAppStore((s) => s.catalogsByLanguage);
 
-  const [studyPathPack, setStudyPathPack] = useState<StudyPathPack | null>(null);
-  const [pathError, setPathError] = useState(false);
-  const [retryTick, setRetryTick] = useState(0);
-
   const activeLang = settings.preferredLanguage;
-  const isBuiltinPathLang = BUILTIN_PATH_LANGS.has(activeLang.toLowerCase());
-  const pathLanguage = isBuiltinPathLang ? activeLang.toLowerCase() : 'en';
-
-  useEffect(() => {
-    let cancelled = false;
-    const loadPath = async () => {
-      if (!packLoader.loadStudyPathPack) {
-        return;
-      }
-      const entry = manifest?.studyPaths?.find((item) => item.language === pathLanguage);
-      if (!entry) {
-        setStudyPathPack(null);
-        setPathError(false);
-        return;
-      }
-      try {
-        const loaded = await packLoader.loadStudyPathPack(entry.path);
-        if (!cancelled) {
-          setStudyPathPack(loaded);
-          setPathError(false);
-        }
-      } catch {
-        if (!cancelled) {
-          setStudyPathPack(null);
-          setPathError(true);
-        }
-      }
-    };
-    void loadPath();
-    return () => {
-      cancelled = true;
-    };
-  }, [manifest, packLoader, pathLanguage, retryTick]);
+  const {
+    pack: studyPathPack,
+    error: pathError,
+    retry: retryPath,
+    pathLanguage,
+    isBuiltinPathLang,
+  } = useStudyPathPack(activeLang);
 
   const completedIds = settings.studyPathProgress?.[pathLanguage]?.completedLessonIds;
   const completedSet = useMemo(() => new Set(completedIds ?? []), [completedIds]);
@@ -134,8 +101,6 @@ export function useHomePlan(): HomePlan {
     },
     [studyPathPack],
   );
-
-  const retryPath = useCallback(() => setRetryTick((tick) => tick + 1), []);
 
   return {
     plan,

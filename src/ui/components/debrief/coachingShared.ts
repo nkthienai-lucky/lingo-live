@@ -19,5 +19,9 @@ export interface CoachingContext {
   /** Learner turn (and clip) behind an Evaluator item, or `null` when it cannot be identified. */
   sourceFor: (turnIndex: number | undefined, utterance: string) => SourceTurn | null;
   blobFor: (turn: TurnRecord) => Blob | null;
-  onLaunchRetryDrill: (sentences: string[], mistakeIds: string[]) => void;
+  onLaunchRetryDrill: (
+    sentences: string[],
+    mistakeIds: string[],
+    options?: { phonological?: boolean },
+  ) => void;
 }

@@ -1,8 +1,9 @@
 import { compileCatalogSituationToScenario } from '../core/packs/CatalogCompiler';
 import type { DailyPlanItem } from '../core/scoring/DailySpeakingPlanner';
 import { NBA_MAX_DRILL_SENTENCES } from '../core/scoring/NextBestActionPlanner';
-import type { CatalogSituation, SessionRecord } from '../core/storage/types';
+import type { CatalogSituation, SessionRecord, TrainingMode } from '../core/storage/types';
 import { selectAiCatalogSituations, useAppStore } from './appStore';
+import { launchRetryDrill as retryDrill } from './retryDrill';
 import { useSessionStore } from './sessionStore';
 
 /**
@@ -45,33 +46,35 @@ function cleanSentences(sentences: ReadonlyArray<string>): string[] {
 }
 
 /**
- * Starts a Pronunciation Retry Drill for specific corrected sentences (`BR-24`). Used by the
- * per-mistake / per-upgrade buttons; returns `false` when nothing was started.
+ * Starts a Retry Drill for specific corrected sentences (`BR-24`) through the one launcher in
+ * `retryDrill.ts` (key guard, grading guard, level from the session). `mode` follows the finished
+ * session (`UX-DBF-25`): a Coach session retries non-sound mistakes in Coach, everything else is a
+ * Pronunciation drill of the corrected sentences. Returns `false` when nothing was started.
  */
 export function launchRetryDrill(
-  session: Pick<SessionRecord, 'language' | 'track' | 'targetBand' | 'situationId'>,
+  session: Pick<SessionRecord, 'language' | 'track' | 'targetBand' | 'situationId' | 'mode'>,
   sentences: ReadonlyArray<string>,
   mistakeIds: ReadonlyArray<string>,
+  options: { phonological?: boolean } = {},
 ): boolean {
-  unlockAudio();
-  if (useSessionStore.getState().sessionState === 'Evaluating') {
-    return false;
-  }
   const targetSentences = cleanSentences(sentences);
   if (targetSentences.length === 0) {
+    unlockAudio();
     return false;
   }
-  void useSessionStore.getState().startSession({
-    language: session.language,
-    track: session.track,
-    targetBand: session.targetBand,
-    mode: 'pronunciation',
-    targetSentences,
-    ...(mistakeIds.length > 0 ? { targetMistakeIds: [...mistakeIds] } : {}),
-    ...(session.situationId ? { situationId: session.situationId } : {}),
-  });
-  useAppStore.getState().setActiveScreen('stage');
-  return true;
+  const mode: TrainingMode =
+    session.mode === 'coach' && options.phonological === false ? 'coach' : 'pronunciation';
+  return (
+    retryDrill({
+      language: session.language,
+      mode,
+      track: session.track,
+      targetBand: session.targetBand,
+      ...(session.situationId ? { situationId: session.situationId } : {}),
+      sentences: targetSentences,
+      mistakeIds,
+    }) === 'started'
+  );
 }
 
 /**
@@ -79,7 +82,7 @@ export function launchRetryDrill(
  * the other launch buttons, instead of every sentence of the session.
  */
 export function launchBatchRetryDrill(
-  session: Pick<SessionRecord, 'language' | 'track' | 'targetBand' | 'situationId'>,
+  session: Pick<SessionRecord, 'language' | 'track' | 'targetBand' | 'situationId' | 'mode'>,
   sentences: ReadonlyArray<string>,
   mistakeIds: ReadonlyArray<string>,
 ): DebriefLaunchResult {

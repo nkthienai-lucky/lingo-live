@@ -1,5 +1,8 @@
 import { ArrowRight } from 'lucide-react';
-import { findMistakeByExtractedPattern } from '../../../core/scoring/MistakeBankManager';
+import {
+  findMistakeByExtractedPattern,
+  isPhonologicalMistakeCategory,
+} from '../../../core/scoring/MistakeBankManager';
 import type { ExtractedMistake } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { CategoryChip } from '../mistakes/CategoryChip';
@@ -64,7 +67,13 @@ export function CoachingMistakeItem({
       }
       retryTestId={`retry-mistake-${idx}`}
       onRetry={() =>
-        ctx.onLaunchRetryDrill([mistake.correctedUtterance], matchedEntry ? [matchedEntry.id] : [])
+        ctx.onLaunchRetryDrill(
+          [mistake.correctedUtterance],
+          matchedEntry ? [matchedEntry.id] : [],
+          {
+            phonological: isPhonologicalMistakeCategory(mistake.category),
+          },
+        )
       }
       {...(compact
         ? {

@@ -299,8 +299,8 @@ function DebriefBody({
         mistakes={mistakes}
         isRubyAst={isRubyAst}
         rankedMistakes={viewModel.rankedMistakes}
-        onLaunchRetryDrill={(sentences, mistakeIds) => {
-          launchRetryDrill(session, sentences, mistakeIds);
+        onLaunchRetryDrill={(sentences, mistakeIds, options) => {
+          launchRetryDrill(session, sentences, mistakeIds, options);
         }}
       />
 
@@ -347,8 +347,8 @@ function DebriefBody({
         session={session}
         mistakes={mistakes}
         isRubyAst={isRubyAst}
-        onLaunchRetryDrill={(sentences, mistakeIds) => {
-          launchRetryDrill(session, sentences, mistakeIds);
+        onLaunchRetryDrill={(sentences, mistakeIds, options) => {
+          launchRetryDrill(session, sentences, mistakeIds, options);
         }}
       />
 
