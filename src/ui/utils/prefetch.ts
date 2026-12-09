@@ -23,16 +23,35 @@ function runPrefetch(load: () => Promise<unknown>): void {
     });
 }
 
+/** Quiet period after the `load` event before background prefetch starts. */
+const PREFETCH_DELAY_MS = 3_000;
+
+type ConnectionInfo = { saveData?: boolean; effectiveType?: string };
+
+/** Data-saver or 2g users never pay for speculative downloads. */
+function isConstrainedConnection(): boolean {
+  const connection = (navigator as Navigator & { connection?: ConnectionInfo }).connection;
+  return (
+    connection?.saveData === true ||
+    connection?.effectiveType === 'slow-2g' ||
+    connection?.effectiveType === '2g'
+  );
+}
+
 /**
- * Warms lazy chunks after first paint (`UX-XC-37`): runs each loader once, in idle time, and swallows
- * failures (a missed prefetch must never surface an error). Returns a canceller for unmount.
+ * Warms lazy chunks well after first paint (`UX-XC-37`): waits for the `load` event plus a quiet
+ * delay so the speculative requests never compete with the first screen (Lighthouse mobile LCP),
+ * then runs each loader once in idle time and swallows failures (a missed prefetch must never
+ * surface an error). Skipped on data-saver/2g. Returns a canceller for unmount.
  */
 export function prefetchOnIdle(loaders: ReadonlyArray<() => Promise<unknown>>): () => void {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || isConstrainedConnection()) {
     return () => undefined;
   }
   const idleWindow = window as IdleWindow;
   let cancelled = false;
+  let timer: number | undefined;
+  let idleId: number | undefined;
   const run = () => {
     for (const load of loaders) {
       if (cancelled || started.has(load)) {
@@ -41,17 +60,29 @@ export function prefetchOnIdle(loaders: ReadonlyArray<() => Promise<unknown>>): 
       runPrefetch(load);
     }
   };
-  if (typeof idleWindow.requestIdleCallback === 'function') {
-    const id = idleWindow.requestIdleCallback(run, { timeout: 4_000 });
-    return () => {
-      cancelled = true;
-      (window as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-    };
+  const schedule = () => {
+    timer = window.setTimeout(() => {
+      if (typeof idleWindow.requestIdleCallback === 'function') {
+        idleId = idleWindow.requestIdleCallback(run, { timeout: 4_000 });
+      } else {
+        run();
+      }
+    }, PREFETCH_DELAY_MS);
+  };
+  if (document.readyState === 'complete') {
+    schedule();
+  } else {
+    window.addEventListener('load', schedule, { once: true });
   }
-  const timer = window.setTimeout(run, 1_500);
   return () => {
     cancelled = true;
-    window.clearTimeout(timer);
+    window.removeEventListener('load', schedule);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+    }
+    if (idleId !== undefined) {
+      (window as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleId);
+    }
   };
 }
 
