@@ -1,5 +1,5 @@
 import type { PhraseMastery, PhrasebookEntry } from '../core/storage/types';
-import { useAppStore } from './appStore';
+import { requestAutoGoogleSync, useAppStore } from './appStore';
 
 /**
  * Status shown for a phrase (`UX-BM-13`): the learner's explicit choice, otherwise "practicing"
@@ -23,5 +23,6 @@ export async function setPhraseMastery(id: string, mastery: PhraseMastery): Prom
   useAppStore.setState((state) => ({
     phrasebook: state.phrasebook.map((entry) => (entry.id === id ? next : entry)),
   }));
+  requestAutoGoogleSync();
   return true;
 }

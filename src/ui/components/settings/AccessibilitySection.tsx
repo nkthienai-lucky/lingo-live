@@ -67,6 +67,12 @@ export function AccessibilitySection() {
           onChange={(next) => void apply({ hapticsEnabled: next })}
         />
         <SwitchRow
+          label={t('uxSettings.a11y.celebrations')}
+          hint={t('uxSettings.a11y.celebrationsHint')}
+          checked={ux.celebrationsEnabled}
+          onChange={(next) => void apply({ celebrationsEnabled: next })}
+        />
+        <SwitchRow
           label={t('uxSettings.a11y.confirmEnd')}
           hint={t('uxSettings.a11y.confirmEndHint')}
           checked={ux.confirmEndSession}

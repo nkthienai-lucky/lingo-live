@@ -1,5 +1,5 @@
 import type { MistakeEntry } from '../core/storage/types';
-import { useAppStore } from './appStore';
+import { requestAutoGoogleSync, useAppStore } from './appStore';
 
 /** How long the "Hoàn tác" window stays open after reporting "not a mistake" (`UX-DBF-29`). */
 export const DISMISS_UNDO_MS = 5_000;
@@ -21,6 +21,7 @@ async function writeDismissal(id: string, dismissedAt: number | null): Promise<b
   useAppStore.setState((state) => ({
     mistakes: state.mistakes.map((entry) => (entry.id === id ? next : entry)),
   }));
+  requestAutoGoogleSync();
   return true;
 }
 

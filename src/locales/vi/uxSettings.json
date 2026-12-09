@@ -126,7 +126,9 @@
     "timeExtensionHint": "Áp dụng cho Nhật ký giọng nói và Luyện trôi chảy 4-3-2. Không áp dụng cho Thi thử.",
     "timeNormal": "Bình thường",
     "timeX15": "×1,5",
-    "timeX2": "×2"
+    "timeX2": "×2",
+    "celebrations": "Ghi nhận khi có tiến bộ",
+    "celebrationsHint": "Hiện lời chúc ngắn trên màn kết quả khi bạn đạt mốc mới (chuỗi ngày, lỗi đã vững)."
   },
   "advanced": {
     "summary": "Model đã khám phá",

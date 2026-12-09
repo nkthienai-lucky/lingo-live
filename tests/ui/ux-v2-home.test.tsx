@@ -11,6 +11,7 @@ import type {
 } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+import { resetUiEphemeralStoreForTesting } from '../../src/state/uiEphemeralStore';
 import { HomeSpeakingHub } from '../../src/ui/components/m4/HomeSpeakingHub';
 import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { seriousAxeViolations } from './helpers/axeScan';
@@ -185,6 +186,7 @@ describe('WP-2.8 Home v2: hero and start guard', () => {
   beforeEach(() => {
     resetAppStoreForTesting();
     resetSessionStoreForTesting();
+    resetUiEphemeralStoreForTesting();
   });
   afterEach(() => {
     cleanup();
@@ -323,6 +325,19 @@ describe('WP-2.8 Home v2: hero and start guard', () => {
     expect(mocks.setActiveStudyPathLesson).not.toHaveBeenCalled();
   });
 
+  it('keeps a lesson picked in Explore as the hero after Home remounts', async () => {
+    seedHome();
+    const first = render(<HomeSpeakingHub />);
+    expect(await screen.findByText('Bài hôm nay')).toBeInTheDocument();
+    first.unmount();
+
+    // The learner picks a lesson in Explore while Home is not mounted, then returns.
+    act(() => useAppStore.setState({ selectedScenarioId: 'en-a1-001' }));
+    render(<HomeSpeakingHub />);
+    expect(await screen.findByText('Bài đang chọn')).toBeInTheDocument();
+    expect(screen.getByTestId('home-hero-title')).toHaveTextContent('Đặt cà phê sáng');
+  });
+
   it('opens the setup sheet from the config chip and shows "Về gợi ý hôm nay" after it was applied', async () => {
     seedHome();
     const onOpenSetup = vi.fn<(opts?: { onApplied?: () => void }) => void>();
@@ -344,6 +359,7 @@ describe('WP-2.8 Home v2: layout and states', () => {
   beforeEach(() => {
     resetAppStoreForTesting();
     resetSessionStoreForTesting();
+    resetUiEphemeralStoreForTesting();
   });
   afterEach(() => {
     cleanup();

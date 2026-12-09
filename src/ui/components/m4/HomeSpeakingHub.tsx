@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { InlineAlert } from '../ui/InlineAlert';
 import '../../../locales/lazy/home';
 import type { DailyPlanItem } from '../../../core/scoring/DailySpeakingPlanner';
@@ -6,6 +6,7 @@ import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useOnboardingStore } from '../../../state/onboardingStore';
 import { useSessionStore } from '../../../state/sessionStore';
+import { useUiEphemeralStore } from '../../../state/uiEphemeralStore';
 import { canReloadNow } from '../../utils/reloadApp';
 import { formatUiError } from '../../utils/formatUiError';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
@@ -47,7 +48,9 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
   const view = useSetupAxes();
   const { plan, pathLanguage, nextLesson, pathError, retryPath, minutesFor } = useHomePlan();
 
-  const [heroSource, setHeroSource] = useState<'plan' | 'setup'>('plan');
+  // Kept outside the component so the choice survives Home remounting after a trip to Explore.
+  const heroSource = useUiEphemeralStore((s) => s.heroSource);
+  const setHeroSource = useUiEphemeralStore((s) => s.setHeroSource);
   const [blocked, setBlocked] = useState<BlockedKind | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
@@ -55,16 +58,17 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
   // A lesson picked while Home is open (BYO modal, placement, ...) must become what the hero starts;
   // otherwise "Nói ngay" would silently launch today's suggestion instead of the lesson just chosen.
   const selectionKey = `${view.activeScenario?.id ?? ''}|${view.activeCatalogSituation?.id ?? ''}|${view.selectedExam?.id ?? ''}`;
-  const lastSelectionKey = useRef(selectionKey);
   useEffect(() => {
-    if (lastSelectionKey.current === selectionKey) {
+    const { heroSelectionKey, setHeroSelectionKey } = useUiEphemeralStore.getState();
+    if (heroSelectionKey === selectionKey) {
       return;
     }
-    lastSelectionKey.current = selectionKey;
-    if (!isLaunching) {
+    setHeroSelectionKey(selectionKey);
+    // First sight of a selection only records it; a change (also while Home was unmounted) is a pick.
+    if (heroSelectionKey !== null && !isLaunching) {
       setHeroSource('setup');
     }
-  }, [selectionKey, isLaunching]);
+  }, [selectionKey, isLaunching, setHeroSource]);
 
   const isFirstSession = useMemo(() => sessions.every((session) => session.deletedAt), [sessions]);
   // The onboarding checklist stays until a session with >= 60s of speaking exists (`UX-NAV-09`).

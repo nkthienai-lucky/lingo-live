@@ -30,7 +30,7 @@ describe('haptic feedback honours the Settings switch (P2-f)', () => {
     setHaptics(undefined);
     vibrateShort();
     expect(vibrate).toHaveBeenCalledTimes(1);
-    expect(vibrate).toHaveBeenCalledWith(10);
+    expect(vibrate).toHaveBeenCalledWith(15);
 
     vibrate.mockClear();
     setHaptics(false);

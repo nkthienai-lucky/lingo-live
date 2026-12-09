@@ -341,6 +341,11 @@ function scheduleAutoGoogleSync(get: () => AppStoreState): void {
   }, AUTO_SYNC_DEBOUNCE_MS);
 }
 
+/** For state modules outside the store (phrase status, dismissed mistakes): debounce a cloud sync. */
+export function requestAutoGoogleSync(): void {
+  scheduleAutoGoogleSync(useAppStore.getState);
+}
+
 /** Returns active BYO scenarios (`!c.pack.catalogMeta`), isolated from `#101+` AI Catalog situations. */
 export function selectByoScenarios(
   customScenarios: CustomScenarioRecord[],
