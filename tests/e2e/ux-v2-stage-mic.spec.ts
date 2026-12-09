@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { seedActiveKeyViaUi, setupMockLiveWs } from './helpers/mockGemini';
 import { stubMicrophoneOnWebkit } from './helpers/stubMicrophone';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
 
 /**
  * WP-2.1 acceptance (mobile, 360x640): the Turn Pill and the mic button are inside the first screen,
@@ -41,9 +42,8 @@ async function openStage(page: Page, mode: 'coach' | 'roleplay') {
   const wsMock = await setupMockLiveWs(page);
   await page.goto('/');
   await seedActiveKeyViaUi(page, 'Key Stage', MOCK_KEY);
-  await page.getByLabel('Chế độ').selectOption(mode);
-  await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-  await page.getByRole('button', { name: 'Bỏ qua' }).click();
+  await setHomeAxes(page, { mode });
+  await homeStartButton(page).click();
   return wsMock;
 }
 

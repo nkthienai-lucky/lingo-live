@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { seedActiveKeyViaUi, setupMockLiveWs } from './helpers/mockGemini';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
 
 /**
  * Desktop 1280x720 (a common laptop): the mic dock is one compact row, so the Stage content area
@@ -34,9 +35,8 @@ async function openCoachStage(page: Page): Promise<void> {
   const wsMock = await setupMockLiveWs(page);
   await page.goto('/');
   await seedActiveKeyViaUi(page, 'Key Desktop Dock', MOCK_KEY);
-  await page.getByLabel('Chế độ').selectOption('coach');
-  await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-  await page.getByRole('button', { name: 'Bỏ qua' }).click();
+  await setHomeAxes(page, { mode: 'coach' });
+  await homeStartButton(page).click();
   const ws = await wsMock.waitForSession(0);
   ws.sendJson({ setupComplete: {} });
   await expect(page.getByTestId('turn-pill')).toContainText('Lượt của bạn');

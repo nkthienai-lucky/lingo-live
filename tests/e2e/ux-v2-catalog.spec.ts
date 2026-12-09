@@ -43,7 +43,7 @@ test.describe('Explore catalog (mobile)', () => {
     await openExplore(page);
     await page.getByTestId('catalog-search-input').fill('phong van');
     await expect(page.getByTestId('catalog-scope-chip')).toContainText('Chỉ cấp');
-    await expect(page.getByTestId('catalog-pagination-info')).not.toContainText('0 tình huống');
+    await expect(page.getByTestId('catalog-pagination-info')).not.toHaveText(/(^|[^\d])0 tình huống/);
     const cards = page.locator('[data-testid^="catalog-card-"]');
     expect(await cards.count()).toBeGreaterThan(0);
 

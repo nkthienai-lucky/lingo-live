@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { seedActiveKeyViaUi, setupMockLiveWs } from './helpers/mockGemini';
 import { stubMicrophoneOnWebkit } from './helpers/stubMicrophone';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
 
 /**
  * WP-2.7 — IA 4 tab, history/Back and deep links on the phone viewport (360x640). The bottom bar
@@ -120,9 +121,8 @@ test.describe('Back during a live session (mobile)', () => {
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
     await seedActiveKeyViaUi(page, 'Key Nav', MOCK_KEY);
-    await page.getByLabel('Chế độ').selectOption('coach');
-    await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-    await page.getByRole('button', { name: 'Bỏ qua' }).click();
+    await setHomeAxes(page, { mode: 'coach' });
+    await homeStartButton(page).click();
     const ws = await wsMock.waitForSession(0);
     ws.sendJson({ setupComplete: {} });
     await expect(page.getByTestId('turn-pill')).toBeVisible();

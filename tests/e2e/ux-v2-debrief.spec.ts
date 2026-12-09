@@ -6,7 +6,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
-import { homeStartButton } from './helpers/homeSetup';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
 
 /**
  * UX v2 Debrief (`WP-2.3`): the waiting screen shows real steps, the finished Debrief reads
@@ -111,6 +111,9 @@ async function setupEvaluatorRest(page: Page): Promise<EvalController> {
 }
 
 async function speakOneTurnAndEnd(page: Page, wsMock: Awaited<ReturnType<typeof setupMockLiveWs>>) {
+  // The hero starts today's suggestion (a Voice Diary for a new learner); pin the stored default
+  // axes (Roleplay) so the Turn Pill starts in "Lượt của bạn".
+  await setHomeAxes(page, {});
   await homeStartButton(page).click();
   const ws = await wsMock.waitForSession(0);
   ws.sendJson({ setupComplete: {} });

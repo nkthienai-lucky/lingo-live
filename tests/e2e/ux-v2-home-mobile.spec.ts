@@ -85,6 +85,8 @@ test.describe('Home v2 (mobile)', () => {
 
     const chip = page.getByTestId('home-config-chip');
     await expect(chip).toBeVisible();
+    // The chip first mirrors the stored setup, then today's suggestion once the plan has loaded.
+    await expect(page.getByTestId('home-hero')).toContainText('Bài hôm nay');
     const before = await chip.innerText();
 
     await chip.click();
