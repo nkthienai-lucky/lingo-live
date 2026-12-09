@@ -1,7 +1,12 @@
 import { Play, Radar } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { useMemo, useState } from 'react';
-import { computeWeaknessRadar, type WeaknessAxisId } from '../../../core/scoring/WeaknessRadarCalc';
+import {
+  computeEarlierWeaknessRadar,
+  computeWeaknessRadar,
+  RADAR_COMPARE_SKIP_SESSIONS,
+  type WeaknessAxisId,
+} from '../../../core/scoring/WeaknessRadarCalc';
 import type {
   AppSettings,
   SessionRecord,
@@ -120,17 +125,69 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
     return map;
   }, [summary.axes]);
 
-  const polygonPoints = useMemo(() => {
-    return (['fluency', 'lexical', 'grammar', 'pronunciation'] as const)
+  // The radar before the latest 5 sessions: a faded outline to see what moved (`UX-DBF-32`).
+  const earlierScoreMap = useMemo(() => {
+    if (!summary.eligible) {
+      return null;
+    }
+    const earlier = computeEarlierWeaknessRadar(sessions, activeLang);
+    if (!earlier) {
+      return null;
+    }
+    const map = {} as Record<WeaknessAxisId, { score: number; hasData: boolean }>;
+    for (const item of earlier.axes) {
+      map[item.axis] = { score: item.scorePercent, hasData: item.sampleCount > 0 };
+    }
+    return map;
+  }, [sessions, activeLang, summary.eligible]);
+
+  const toPolygon = (scores: Record<WeaknessAxisId, number>) =>
+    (['fluency', 'lexical', 'grammar', 'pronunciation'] as const)
       .map((axis) => {
         const vec = AXIS_VECTORS[axis];
-        const ratio = Math.max(0.08, axisScoreMap[axis] / 100);
+        const ratio = Math.max(0.08, scores[axis] / 100);
         const x = (CENTER_X + vec.dx * MAX_RADIUS * ratio).toFixed(1);
         const y = (CENTER_Y + vec.dy * MAX_RADIUS * ratio).toFixed(1);
         return `${x},${y}`;
       })
       .join(' ');
-  }, [axisScoreMap]);
+  const polygonPoints = useMemo(() => toPolygon(axisScoreMap), [axisScoreMap]);
+  const earlierPoints = useMemo(
+    () =>
+      earlierScoreMap
+        ? toPolygon({
+            fluency: earlierScoreMap.fluency.score,
+            lexical: earlierScoreMap.lexical.score,
+            grammar: earlierScoreMap.grammar.score,
+            pronunciation: earlierScoreMap.pronunciation.score,
+          })
+        : null,
+    [earlierScoreMap],
+  );
+
+  const renderDelta = (axis: WeaknessAxisId, score: number | null) => {
+    const earlier = earlierScoreMap?.[axis];
+    if (score === null || !earlier || !earlier.hasData) {
+      return '—';
+    }
+    const delta = score - earlier.score;
+    return (
+      <span
+        data-testid={`weakness-radar-delta-${axis}`}
+        aria-label={t(
+          delta > 0
+            ? 'uxProgress.radar.deltaUp'
+            : delta < 0
+              ? 'uxProgress.radar.deltaDown'
+              : 'uxProgress.radar.deltaSame',
+          { value: Math.abs(delta) },
+        )}
+      >
+        {delta > 0 ? '▲ +' : delta < 0 ? '▼ −' : '= '}
+        {Math.abs(delta)}
+      </span>
+    );
+  };
 
   const emptyProgressPct =
     summary.minRequired > 0
@@ -359,6 +416,18 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 strokeWidth={1}
               />
 
+              {earlierPoints && (
+                <polygon
+                  data-testid="weakness-radar-earlier"
+                  points={earlierPoints}
+                  fill="none"
+                  stroke="var(--text-secondary)"
+                  strokeOpacity={0.55}
+                  strokeWidth={1.5}
+                  strokeDasharray="4 3"
+                />
+              )}
+
               <polygon
                 points={polygonPoints}
                 fill="var(--state-ai-speaking)"
@@ -409,6 +478,14 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 );
               })}
             </svg>
+            {earlierPoints && (
+              <p
+                data-testid="weakness-radar-earlier-legend"
+                className="text-2xs text-[var(--text-secondary)]"
+              >
+                {t('uxProgress.radar.earlierLegend', { count: RADAR_COMPARE_SKIP_SESSIONS })}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -422,6 +499,11 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                   <th className="py-2 text-right font-medium">
                     {t('components.weaknessRadar.scoreColumn')}
                   </th>
+                  {earlierScoreMap && (
+                    <th className="py-2 pl-2 text-right font-medium">
+                      {t('uxProgress.radar.deltaColumn', { count: RADAR_COMPARE_SKIP_SESSIONS })}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -453,6 +535,11 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                         </span>
                       </div>
                     </td>
+                    {earlierScoreMap && (
+                      <td className="py-2.5 pl-2 text-right text-2xs tabular-nums text-[var(--text-secondary)]">
+                        {renderDelta(item.axis, item.sampleCount > 0 ? item.scorePercent : null)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

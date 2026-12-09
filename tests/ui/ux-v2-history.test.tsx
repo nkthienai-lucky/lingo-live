@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionRecord } from '../../src/core/storage/types';
 import * as debriefActions from '../../src/state/debriefActions';
-import { resetAppStoreForTesting } from '../../src/state/appStore';
+import type { PlatformAdapters } from '../../src/core/storage/ports';
+import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting } from '../../src/state/sessionStore';
 import { LibraryHistoryPanel } from '../../src/ui/components/library/LibraryHistoryPanel';
 import { seriousAxeViolations } from './helpers/axeScan';
@@ -121,7 +122,81 @@ describe('WP-3.3 history (UX-NAV-38, UX-DBF-40)', () => {
     const session = make(0);
     render(<LibraryHistoryPanel visibleSessions={[session]} />);
     fireEvent.click(screen.getByRole('button', { name: /Nói lại bài Topic 0/ }));
-    expect(replay).toHaveBeenCalledWith(session);
+    expect(replay).toHaveBeenCalledWith(session, { keepTwist: true });
+  });
+
+  it('compares two sessions with a delta per measure (UX-DBF-45)', () => {
+    const earlier = make(5, {
+      createdAt: NOW - 5 * DAY,
+      speedMetric: 90,
+      fillerCount: 4,
+      evaluation: {
+        ...make(5).evaluation!,
+        overallBand: '5.5',
+        dimensions: [{ key: 'fc', labelVi: 'Trôi chảy', score: 5, maxScore: 9 }],
+      },
+    });
+    const later = make(1, {
+      speedMetric: 110,
+      fillerCount: 1,
+      evaluation: {
+        ...make(1).evaluation!,
+        overallBand: '6.5',
+        dimensions: [{ key: 'fc', labelVi: 'Trôi chảy', score: 7, maxScore: 9 }],
+      },
+    });
+    render(<LibraryHistoryPanel visibleSessions={[later, earlier]} />);
+    fireEvent.click(screen.getByTestId('history-compare-check-h-1'));
+    expect(screen.queryByTestId('history-compare-open')).toBeNull();
+    fireEvent.click(screen.getByTestId('history-compare-check-h-5'));
+    fireEvent.click(screen.getByTestId('history-compare-open'));
+
+    const compare = screen.getByTestId('history-compare');
+    expect(within(compare).getByTestId('history-compare-band')).toHaveTextContent('▲ +1');
+    expect(within(compare).getByTestId('history-compare-speed')).toHaveTextContent('▲ +20');
+    // Fewer fillers is better: the arrow shows the change, the label says which way is good.
+    expect(within(compare).getByTestId('history-compare-filler')).toHaveTextContent('▼ −3');
+    expect(within(compare).getByTestId('history-compare-filler')).toHaveAttribute(
+      'aria-label',
+      'Tốt hơn',
+    );
+    expect(within(compare).getByTestId('history-compare-dim-fc')).toHaveTextContent('▲');
+  });
+
+  it('only keeps two sessions selected for comparison', () => {
+    render(<LibraryHistoryPanel visibleSessions={[make(0), make(1), make(2)]} />);
+    for (const id of ['h-0', 'h-1', 'h-2']) {
+      fireEvent.click(screen.getByTestId(`history-compare-check-${id}`));
+    }
+    expect(screen.getByTestId('history-compare-check-h-0')).not.toBeChecked();
+    expect(screen.getByTestId('history-compare-check-h-1')).toBeChecked();
+    expect(screen.getByTestId('history-compare-check-h-2')).toBeChecked();
+  });
+
+  it('shows "Audio đã dọn" only when a recorded clip is gone from local storage (BR-25)', async () => {
+    const turns = [
+      {
+        id: 'u1',
+        speaker: 'user' as const,
+        text: 'hi',
+        durationSec: 2,
+        hasAudioClip: true,
+        timestampMs: 1,
+      },
+    ];
+    const getAudioBlob = vi.fn(async (id: string) =>
+      id === 'h-0:u1' ? { blob: new Blob(['x']) } : null,
+    );
+    useAppStore.setState({
+      adapters: { localDb: { getAudioBlob } } as unknown as PlatformAdapters,
+    });
+    render(
+      <LibraryHistoryPanel
+        visibleSessions={[make(0, { turns }), make(1, { turns }), make(2, { turns: [] })]}
+      />,
+    );
+    expect(await screen.findAllByTestId('history-audio-purged')).toHaveLength(1);
+    expect(screen.getByTestId('history-audio-purged')).toHaveTextContent('Audio đã dọn');
   });
 
   it('has no serious axe violations', async () => {

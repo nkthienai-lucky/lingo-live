@@ -68,8 +68,8 @@ describe('Debrief next best action loads the Study Path (§0.5 #10)', () => {
       packLoader: { ...useAppStore.getState().packLoader, loadStudyPathPack },
       settings: {
         ...useAppStore.getState().settings,
-        studyPathProgress: { en: { completedLessonIds: ['en-sp-01'] } },
-      } as ReturnType<typeof useAppStore.getState>['settings'],
+        studyPathProgress: { en: { completedLessonIds: ['en-sp-01'], updatedAt: 1 } },
+      },
     });
 
     const { result } = renderHook(() =>

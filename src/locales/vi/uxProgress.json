@@ -65,7 +65,12 @@
     "unlockProgress": "Tiến độ mở khóa Radar",
     "unlockCount": "{{count}}/{{required}} buổi",
     "provisional": "Sơ bộ: cần thêm 1–2 buổi để ổn định",
-    "goHome": "Về trang chủ để luyện"
+    "goHome": "Về trang chủ để luyện",
+    "earlierLegend": "Nét đứt mờ: kỹ năng của bạn trước {{count}} buổi gần nhất.",
+    "deltaColumn": "So với trước {{count}} buổi",
+    "deltaUp": "Tăng {{value}} điểm phần trăm",
+    "deltaDown": "Giảm {{value}} điểm phần trăm",
+    "deltaSame": "Không đổi"
   },
   "history": {
     "filterMode": "Lọc theo chế độ",
@@ -83,6 +88,23 @@
     "goHome": "Về trang chủ để luyện",
     "noMatch": "Không có buổi học nào khớp bộ lọc đã chọn.",
     "reset": "Đặt lại bộ lọc",
+    "audioPurged": "Audio đã dọn",
+    "compare": {
+      "toggle": "So sánh buổi {{topic}}",
+      "toggleLabel": "So sánh",
+      "hint": "Chọn thêm 1 buổi để so sánh (tối đa 2).",
+      "title": "So sánh 2 buổi",
+      "close": "Đóng so sánh",
+      "measure": "Chỉ số",
+      "change": "Thay đổi",
+      "band": "Điểm tổng",
+      "speed": "Tốc độ ({{unit}})",
+      "filler": "Từ đệm",
+      "time": "Thời gian nói",
+      "same": "Không đổi",
+      "better": "Tốt hơn",
+      "worse": "Kém hơn"
+    },
     "retryFailed": "Chưa bắt đầu lại được. Kiểm tra khóa API và phiên đang chạy rồi thử lại."
   },
   "streak": {

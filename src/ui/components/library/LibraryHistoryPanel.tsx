@@ -18,6 +18,8 @@ import {
   isRubyAstLanguage,
 } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
+import { HistoryAudioStatus } from './HistoryAudioStatus';
+import { HistoryCompare } from './HistoryCompare';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
 const PAGE_SIZE = 20;
@@ -49,6 +51,8 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
   const [modeFilter, setModeFilter] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -87,7 +91,8 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
   const handleReplay = async (session: SessionRecord) => {
     setHistoryError(null);
     try {
-      const result = await replayWithNewTwist(session);
+      // "Nói lại" repeats the same situation with the twist that was played (`UX-DBF-45`).
+      const result = await replayWithNewTwist(session, { keepTwist: true });
       if (result !== 'started') {
         setHistoryError(t('uxProgress.history.retryFailed'));
       }
@@ -95,6 +100,20 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
       setHistoryError(formatUiError(err));
     }
   };
+
+  const toggleCompare = (id: string) => {
+    setCompareOpen(false);
+    setCompareIds((ids) => {
+      if (ids.includes(id)) {
+        return ids.filter((item) => item !== id);
+      }
+      return ids.length >= 2 ? [ids[1]!, id] : [...ids, id];
+    });
+  };
+  const compared = compareIds
+    .map((id) => visibleSessions.find((session) => session.id === id))
+    .filter((session): session is SessionRecord => session !== undefined)
+    .sort((x, y) => x.createdAt - y.createdAt);
 
   const handleGoHome = () => {
     const sessionState = useSessionStore.getState().sessionState;
@@ -160,6 +179,47 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
           </div>
         )}
       </div>
+
+      {compared.length === 2 && compareOpen && (
+        <HistoryCompare
+          sessions={[compared[0]!, compared[1]!]}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
+      {compareIds.length > 0 && (
+        <div
+          data-testid="history-compare-bar"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs"
+        >
+          <span role="status" className="text-[var(--text-secondary)]">
+            {compared.length === 2
+              ? t('uxProgress.history.compare.title')
+              : t('uxProgress.history.compare.hint')}
+          </span>
+          <div className="flex items-center gap-2">
+            {compared.length === 2 && (
+              <button
+                type="button"
+                data-testid="history-compare-open"
+                onClick={() => setCompareOpen(true)}
+                className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)]"
+              >
+                {t('uxProgress.history.compare.toggleLabel')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setCompareIds([]);
+                setCompareOpen(false);
+              }}
+              className="lingo-press lingo-focusable min-h-11 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-secondary)]"
+            >
+              {t('uxProgress.history.compare.close')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {historyError && (
         <InlineAlert tone="danger" className="text-xs">
@@ -262,6 +322,7 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                               {formatNumber(Math.abs(delta))}
                             </span>
                           )}
+                          <HistoryAudioStatus session={session} />
                           <span
                             className={`rounded-md px-2 py-0.5 font-medium ${
                               isFallback
@@ -303,6 +364,19 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                       </div>
 
                       <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+                        <label className="lingo-focusable min-h-11 inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold text-[var(--text-secondary)]">
+                          <input
+                            type="checkbox"
+                            data-testid={`history-compare-check-${session.id}`}
+                            checked={compareIds.includes(session.id)}
+                            onChange={() => toggleCompare(session.id)}
+                            aria-label={t('uxProgress.history.compare.toggle', {
+                              topic: session.topicTitle.replace(/[{}|]/g, ''),
+                            })}
+                            className="h-4 w-4"
+                          />
+                          {t('uxProgress.history.compare.toggleLabel')}
+                        </label>
                         <button
                           type="button"
                           onClick={() => {

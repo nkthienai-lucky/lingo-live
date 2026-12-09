@@ -136,8 +136,14 @@ export async function launchPlanItem(item: DailyPlanItem): Promise<DebriefLaunch
   return 'started';
 }
 
-/** Replays the same situation with a different twist (`UC-06`), reusing the finished session setup. */
-export async function replayWithNewTwist(session: SessionRecord): Promise<DebriefLaunchResult> {
+/**
+ * Replays the same situation with a different twist (`UC-06`), reusing the finished session setup.
+ * `keepTwist` (History "Nói lại") replays the twist that was played when it still exists.
+ */
+export async function replayWithNewTwist(
+  session: SessionRecord,
+  options: { keepTwist?: boolean } = {},
+): Promise<DebriefLaunchResult> {
   unlockAudio();
   const guard = canStartDebriefSession();
   if (!guard.ok) {
@@ -173,10 +179,16 @@ export async function replayWithNewTwist(session: SessionRecord): Promise<Debrie
   }
   if (catalogSit) {
     const situation = catalogSit;
+    const sameTwistIdx = options.keepTwist
+      ? situation.twists.findIndex((twist) => twist === session.twistApplied)
+      : -1;
     const candidates = [0, 1, 2].filter(
       (idx) => situation.twists[idx] && situation.twists[idx] !== session.twistApplied,
     );
-    const nextTwistIdx = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+    const nextTwistIdx =
+      sameTwistIdx >= 0
+        ? sameTwistIdx
+        : (candidates[Math.floor(Math.random() * candidates.length)] ?? 0);
     const compiled = compileCatalogSituationToScenario(situation, {
       twistIndex: nextTwistIdx,
       personaMood: app.settings.personaMood,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformAdapters } from '../../src/core/storage/ports';
-import type { ApiKeyProfile, SessionRecord } from '../../src/core/storage/types';
+import type { ApiKeyProfile, CatalogSituation, SessionRecord } from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import {
   canStartDebriefSession,
@@ -117,15 +117,19 @@ describe('debriefActions (UX-DBF-23, UX-DBF-47)', () => {
         phonological: false,
       }),
     ).toBe(true);
-    expect(startSession.mock.calls[0]![0]).toMatchObject({
+    expect((startSession.mock.calls as unknown[][])[0]![0]).toMatchObject({
       mode: 'coach',
       targetMistakeIds: ['m1'],
     });
     // Sound mistakes, upgrade sentences and other session modes stay a Pronunciation drill.
     launchRetryDrill(session({ mode: 'coach' }), ['I went there'], [], { phonological: true });
     launchRetryDrill(session({ mode: 'roleplay' }), ['I went there'], [], { phonological: false });
-    expect(startSession.mock.calls[1]![0]).toMatchObject({ mode: 'pronunciation' });
-    expect(startSession.mock.calls[2]![0]).toMatchObject({ mode: 'pronunciation' });
+    expect((startSession.mock.calls as unknown[][])[1]![0]).toMatchObject({
+      mode: 'pronunciation',
+    });
+    expect((startSession.mock.calls as unknown[][])[2]![0]).toMatchObject({
+      mode: 'pronunciation',
+    });
   });
 
   it('never starts a session while a background evaluation runs', () => {
@@ -144,6 +148,38 @@ describe('debriefActions (UX-DBF-23, UX-DBF-47)', () => {
     expect(launchBatchRetryDrill(session(), sentences, [])).toBe('no_key');
     expect(noKey.startSession).not.toHaveBeenCalled();
     expect(noKey.initOnUserGesture).not.toHaveBeenCalled();
+  });
+
+  it('replayWithNewTwist({ keepTwist }) replays the twist that was played (UX-DBF-45)', async () => {
+    const { startSession } = setup();
+    const situation: CatalogSituation = {
+      id: 'sit-1',
+      num: 1,
+      language: 'en',
+      level: 'A2',
+      domain: 'daily_life',
+      titleVi: 'Mua cà phê',
+      setting: 'cafe',
+      userRole: 'khách',
+      aiRole: 'barista',
+      goalVi: 'g',
+      twists: ['Twist A', 'Twist B', 'Twist C'],
+      starterSentences: ['One', 'Two', 'Three'],
+    };
+    useAppStore.setState({
+      catalogsByLanguage: { en: [situation] } as unknown as ReturnType<
+        typeof useAppStore.getState
+      >['catalogsByLanguage'],
+    });
+    const played = session({ situationId: 'sit-1', twistApplied: 'Twist B' });
+    await replayWithNewTwist(played, { keepTwist: true });
+    expect(
+      (startSession.mock.calls as unknown[][])[0]![0] as { twistApplied?: string },
+    ).toMatchObject({ twistApplied: 'Twist B' });
+    await replayWithNewTwist(played);
+    expect(
+      (startSession.mock.calls as unknown[][])[1]![0] as { twistApplied?: string },
+    ).not.toMatchObject({ twistApplied: 'Twist B' });
   });
 
   it('replayWithNewTwist restarts an empty Interpret session in the same mode instead of reporting busy', async () => {
