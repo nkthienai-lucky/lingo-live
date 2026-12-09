@@ -20,7 +20,8 @@
  * uxNav                                lazy/nav.ts      Nav layer, Explore, Review
  * uxHome.entry                         eager (Home shell: connect-key card, hub skeleton)
  * uxMode                               eager while empty (reserved; move to lazy/ once chunk-only)
- * uxOnboarding uxReview uxProgress      (same)
+ * uxOnboarding uxProgress             (same)
+ * uxReview                            lazy/uxReview.ts  Review tab panels, Debrief coaching/playback
  * uxPlatform
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
  * uxStage uxMic
@@ -44,7 +45,6 @@ import uxMicEntry from './vi/uxMic.entry.json';
 import uxMode from './vi/uxMode.json';
 import uxHomeEntry from './vi/uxHome.entry.json';
 import uxOnboarding from './vi/uxOnboarding.json';
-import uxReview from './vi/uxReview.json';
 import uxProgress from './vi/uxProgress.json';
 import uxPlatform from './vi/uxPlatform.json';
 // Lazy fragments: types only here (erased at build); values live in `./lazy/*`.
@@ -60,6 +60,7 @@ import type uxDebrief from './vi/uxDebrief.json';
 import type uxSettings from './vi/uxSettings.json';
 import type uxNav from './vi/uxNav.json';
 import type uxHome from './vi/uxHome.json';
+import type uxReview from './vi/uxReview.json';
 
 /** Full key space (eager + lazy); drives `LocaleKey` so lazy keys stay type-checked. */
 type ViDictionary = {
@@ -167,7 +168,6 @@ registerLocaleFragment({
   uxMode,
   uxHome: uxHomeEntry,
   uxOnboarding,
-  uxReview,
   uxProgress,
   uxPlatform,
 });

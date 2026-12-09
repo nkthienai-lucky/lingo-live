@@ -23,8 +23,11 @@ import {
   isRubyAstLanguage,
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
+import { useKeyGuard } from '../hooks/useKeyGuard';
+import { PhraseMasteryControl } from './mistakes/PhraseMasteryControl';
 import { RubyText } from './RubyText';
 import { SelectField } from './ui/SelectField';
+import '../../locales/lazy/uxReview';
 
 type LanguageFilter = string;
 
@@ -39,8 +42,6 @@ export interface PhrasebookPanelProps {
  */
 export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
   const phrasebook = useAppStore((s) => s.phrasebook);
-  const apiKeys = useAppStore((s) => s.apiKeys);
-  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
@@ -50,7 +51,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
   void customLanguageProfiles.length;
   const languageProfiles = languageRegistry.listProfiles();
-  const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
+  const { requireKey } = useKeyGuard(onOpenKeyVault);
 
   const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -202,7 +203,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                 ) : (
                   <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>Tự nhớ L2</span>
+                <span>{t('uxReview.phrase.recallToggle')}</span>
               </button>
 
               <button
@@ -224,11 +225,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                   if (duePracticeTarget.entries.length === 0) {
                     return;
                   }
-                  if (!hasActiveKey) {
-                    setDeleteError(
-                      'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện cụm câu.',
-                    );
-                    onOpenKeyVault?.();
+                  if (!requireKey(setDeleteError)) {
                     return;
                   }
                   const currentState = useSessionStore.getState().sessionState;
@@ -247,7 +244,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
-                  Luyện nói cụm đến hạn
+                  {t('uxReview.phrase.practiceDue')}
                   {duePracticeTarget.entries.length > 0
                     ? ` (${duePracticeTarget.entries.length})`
                     : ''}
@@ -264,7 +261,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
               <option value="all">{t('components.phrasebookPanel.languageAll')}</option>
               {languageProfiles.map((profile) => (
                 <option key={profile.code} value={profile.code}>
-                  Ngôn ngữ: {profile.code.toUpperCase()}
+                  {t('uxReview.bank.languageOption', { code: profile.code.toUpperCase() })}
                 </option>
               ))}
             </SelectField>
@@ -289,7 +286,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
               {searchQuery && (
                 <button
                   type="button"
-                  aria-label="Xóa từ khóa tìm kiếm"
+                  aria-label={t('uxReview.phrase.clearSearch')}
                   onClick={() => setSearchQuery('')}
                   className="lingo-press lingo-focusable absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                 >
@@ -307,7 +304,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
               <option value="all">{t('components.phrasebookPanel.languageAll')}</option>
               {languageProfiles.map((profile) => (
                 <option key={profile.code} value={profile.code}>
-                  Ngôn ngữ: {profile.code.toUpperCase()}
+                  {t('uxReview.bank.languageOption', { code: profile.code.toUpperCase() })}
                 </option>
               ))}
             </SelectField>
@@ -334,7 +331,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
           </div>
           <div className="flex max-w-md flex-col gap-1">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
-              Sổ tay cụm câu đắt giá đang sẵn sàng
+              {t('uxReview.phrase.emptyTitle')}
             </p>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               {t('components.phrasebookPanel.empty')}
@@ -358,7 +355,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
             onClick={handleResetFilters}
             className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
-            Đặt lại bộ lọc
+            {t('uxReview.bank.resetFilters')}
           </button>
         </div>
       ) : (
@@ -387,17 +384,18 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                     </span>
                     {isPhraseDue(entry) ? (
                       <span className="rounded-md bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
-                        Đến hạn ôn
+                        {t('uxReview.bank.dueBadge')}
                       </span>
                     ) : entry.dueAt ? (
                       <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums text-xs font-medium text-[var(--state-success)]">
-                        Ôn lại sau {Math.max(1, Math.ceil((entry.dueAt - Date.now()) / 86_400_000))}{' '}
-                        ngày
+                        {t('uxReview.bank.dueIn', {
+                          days: Math.max(1, Math.ceil((entry.dueAt - Date.now()) / 86_400_000)),
+                        })}
                       </span>
                     ) : null}
                     {(entry.practiceCount ?? 0) > 0 && (
                       <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
-                        Đã luyện {entry.practiceCount} lần
+                        {t('uxReview.phrase.practiced', { count: entry.practiceCount ?? 0 })}
                       </span>
                     )}
                   </div>
@@ -437,7 +435,11 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                         isEntryHidden ? 'select-none opacity-75 blur-sm' : 'opacity-100'
                       }`}
                     >
-                      {isRubyAst ? <RubyText text={entry.phrase} /> : entry.phrase}
+                      {isRubyAst ? (
+                        <RubyText text={entry.phrase} lang={entry.language} />
+                      ) : (
+                        entry.phrase
+                      )}
                     </p>
                     {isEntryHidden && (
                       <button
@@ -445,7 +447,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                         onClick={() => setRevealedIds((prev) => ({ ...prev, [entry.id]: true }))}
                         className="lingo-press lingo-focusable mt-1 min-h-9 max-sm:min-h-11 inline-flex items-center py-1.5 text-xs font-medium text-[var(--accent-text)] underline underline-offset-2"
                       >
-                        Chạm để hiện L2
+                        {t('uxReview.phrase.reveal')}
                       </button>
                     )}
                   </div>
@@ -458,7 +460,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                       className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)] hover:bg-[var(--tint-wait-bg)] disabled:opacity-50"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                      <span>Quên</span>
+                      <span>{t('uxReview.phrase.forgot')}</span>
                     </button>
                     <button
                       type="button"
@@ -467,7 +469,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                       className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--state-success)] hover:bg-[var(--tint-success-bg)] disabled:opacity-50"
                     >
                       <Check className="h-3 w-3" aria-hidden="true" />
-                      <span>Nhớ</span>
+                      <span>{t('uxReview.phrase.remembered')}</span>
                     </button>
                   </div>
                 </div>
@@ -486,6 +488,8 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
                 <p className="text-sm text-[var(--text-primary)]">{entry.meaningVi}</p>
 
+                <PhraseMasteryControl entry={entry} />
+
                 {entry.contextNote && (
                   <p
                     lang={entry.language}
@@ -494,7 +498,11 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
                       isEntryHidden ? 'select-none opacity-0 blur-sm' : 'opacity-100'
                     }`}
                   >
-                    {isRubyAst ? <RubyText text={entry.contextNote} /> : entry.contextNote}
+                    {isRubyAst ? (
+                      <RubyText text={entry.contextNote} lang={entry.language} />
+                    ) : (
+                      entry.contextNote
+                    )}
                   </p>
                 )}
 

@@ -158,6 +158,7 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
       items: {
         type: 'OBJECT',
         properties: {
+          turnIndex: { type: 'INTEGER' },
           userSaid: { type: 'STRING' },
           naturalTargetBand: { type: 'STRING' },
           plusOneBand: { type: 'STRING' },
@@ -172,6 +173,7 @@ export const EVALUATOR_RESPONSE_SCHEMA: Record<string, unknown> = {
       items: {
         type: 'OBJECT',
         properties: {
+          turnIndex: { type: 'INTEGER' },
           category: {
             type: 'STRING',
             enum: [
@@ -358,7 +360,7 @@ function resolveTargetedRetryMistakes(
 ): MistakeEntry[] {
   const byId = new Map<string, MistakeEntry>();
   for (const m of mistakes) {
-    if (m.language === language && m.status === 'open' && !m.deletedAt) {
+    if (m.language === language && m.status === 'open' && !m.deletedAt && !m.dismissedAt) {
       byId.set(m.id, m);
     }
   }
@@ -616,6 +618,7 @@ export function buildEvaluatorRequest(
     buildRubricInstruction(params),
     `Contextual Filler Counting (contextualFillerCount): Count ONLY genuine hesitation fillers (${fillerGuide}) and exclude meaningful lexical uses; output the integer total in contextualFillerCount.`,
     'Upgrade Ladder Rules (upgradeLadder): Quote userSaid verbatim from the learner transcript, and produce 2–4 upgrades showing clear escalation from naturalTargetBand (natural spoken phrasing at targetBand) to plusOneBand (stronger +1 proficiency band expression), with meaningVi (concise Vietnamese translation/meaning of naturalTargetBand) and concise Vietnamese whyBetterVi.',
+    'Turn Index Rule (turnIndex): For every upgradeLadder and extractedMistakes item, set turnIndex to the [n] number of the USER transcript line that contains the quoted userSaid / userUtterance. Use only numbers of USER lines; omit turnIndex when you cannot identify the exact line.',
     'Vietnamese Output Rule: Write labelVi, audioPronunciationNotesVi, meaningVi, whyBetterVi, and explanationVi in natural, constructive Vietnamese.',
   ];
 
