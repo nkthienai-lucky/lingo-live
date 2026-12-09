@@ -13,7 +13,7 @@
  * Fragment                              Loaded with
  * ------------------------------------  ---------------------------------------------------------
  * app nav err errors exam screens       eager (App shell, Home, error surfaces, session helpers)
- * components uxShell uxOverlay          eager (QuickSetupBar, PWA banner, ErrorSurface, SelectField)
+ * components uxShell uxOverlay          eager (Home, SetupSheet, PWA banner, ErrorSurface, SelectField)
  * uxPrimitives                          eager (shared primitives; Home will use them)
  * uxDebrief.entry uxMic.entry           eager (background-grading toast/labels, mic device toast)
  * uxDrill                              lazy/drill.ts    Drill panels (m3/, m4/, Shadowing, Placement)

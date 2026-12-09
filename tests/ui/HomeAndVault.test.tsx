@@ -15,7 +15,6 @@ import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/se
 import { CloudSyncSettingsPanel } from '../../src/ui/components/CloudSyncSettingsPanel';
 import { KeyVaultModal } from '../../src/ui/components/KeyVaultModal';
 import { PwaUpdateBanner } from '../../src/ui/components/PwaUpdateBanner';
-import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
 import { WarmupCard } from '../../src/ui/components/WarmupCard';
 import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { WarmupScreen } from '../../src/ui/screens/WarmupScreen';
@@ -140,7 +139,7 @@ function makeKey(overrides: Partial<ApiKeyProfile> = {}): ApiKeyProfile {
   };
 }
 
-describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync', () => {
+describe('Task 4 UI: Home, Warmup, KeyVault, PwaBanner, CloudSync', () => {
   const originalSpeechSynthesis = window.speechSynthesis;
   const originalUtterance = window.SpeechSynthesisUtterance;
 
@@ -173,24 +172,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
     vi.restoreAllMocks();
   });
 
-  describe('HomeScreen & QuickSetupBar', () => {
-    it('renders HTTPS LL-AUD-301 warning and blocks start when !isSecureContext (TC-12)', () => {
-      const startSessionMock = vi.fn(async () => undefined);
-      useSessionStore.setState({ startSession: startSessionMock });
-      useAppStore.setState({ isSecureContext: false });
-
-      render(<QuickSetupBar />);
-
-      const alert = screen.getByRole('alert');
-      expect(alert).toHaveTextContent(/LL-AUD-301/);
-      expect(alert).toHaveTextContent(/HTTPS/i);
-
-      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
-      expect(startBtn).toBeDisabled();
-      fireEvent.click(startBtn);
-      expect(startSessionMock).not.toHaveBeenCalled();
-    });
-
+  describe('HomeScreen', () => {
     it('shows empty Key Vault CTA opening KeyVaultModal, headphone tip, and top-2 open mistakes (BR-07, BR-18)', async () => {
       const mistakes: MistakeEntry[] = [
         makeMistake({ id: 'm1', patternSummary: 'Lỗi 1 (ít hơn)', occurrences: 2 }),
@@ -288,196 +270,6 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       fireEvent.click(within(dialogs[0]!).getByRole('button', { name: 'Đóng' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(document.querySelector('[inert]')).toBeNull();
-    });
-
-    it('triggers selectSetupAxis on axis switches, locks exam_sim with TOEIC part filter on exam track, and starts session synchronously', async () => {
-      const selectSetupAxisMock = vi.fn(async () => undefined);
-      const startSessionMock = vi.fn(async () => undefined);
-      const enterWarmupMock = vi.fn();
-      const setActiveScreenMock = vi.fn();
-
-      useAppStore.setState({
-        apiKeys: [makeKey()],
-        activeKeyId: 'key-1',
-        selectSetupAxis: selectSetupAxisMock,
-        setActiveScreen: setActiveScreenMock,
-      });
-      useSessionStore.setState({
-        startSession: startSessionMock,
-        enterWarmup: enterWarmupMock,
-      });
-
-      const { rerender } = render(<QuickSetupBar />);
-
-      const langSelect = screen.getByLabelText(/Ngôn ngữ/i);
-      fireEvent.change(langSelect, { target: { value: 'zh' } });
-      expect(selectSetupAxisMock).toHaveBeenCalledWith({ language: 'zh' });
-
-      const trackSelect = screen.getByLabelText(/Chủ đề/i);
-      fireEvent.change(trackSelect, { target: { value: 'exam' } });
-      expect(selectSetupAxisMock).toHaveBeenCalledWith({ track: 'exam' });
-
-      // Simulate store updated to exam track
-      useAppStore.setState({
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredTrack: 'exam',
-        },
-        selectedMode: 'exam_sim',
-      });
-      rerender(<QuickSetupBar />);
-
-      const modeSelect = screen.getByLabelText(/Chế độ/i) as HTMLSelectElement;
-      expect(modeSelect).toBeDisabled();
-      expect(modeSelect.value).toBe('exam_sim');
-
-      const partSelect = screen.getByLabelText(/Phần thi TOEIC/i);
-      fireEvent.change(partSelect, { target: { value: 'picture' } });
-      expect(selectSetupAxisMock).toHaveBeenCalledWith({ examPartFilter: 'picture' });
-
-      // Switch back to everyday to verify Warm-up CTA & Start CTA
-      useAppStore.setState({
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredTrack: 'everyday',
-        },
-        selectedMode: 'roleplay',
-      });
-      rerender(<QuickSetupBar />);
-
-      const warmupBtn = screen.getByRole('button', { name: /Warm-up 30s/i });
-      fireEvent.click(warmupBtn);
-      expect(enterWarmupMock).toHaveBeenCalledTimes(1);
-      expect(setActiveScreenMock).toHaveBeenCalledWith('warmup');
-
-      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
-      fireEvent.click(startBtn);
-      expect(startSessionMock).toHaveBeenCalledTimes(1);
-    });
-
-    it('hides TOEIC_PARTS, disables exam option & Start, and displays invalidComboNotice for zh + exam when no zh exam exists', () => {
-      const startSessionMock = vi.fn(async () => undefined);
-      useSessionStore.setState({ startSession: startSessionMock });
-      useAppStore.setState({
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredLanguage: 'zh',
-          preferredTrack: 'everyday',
-          preferredBand: 'HSK 3',
-        },
-        selectedScenarioId: 'zh-ev-restaurant',
-      });
-
-      const { rerender } = render(<QuickSetupBar />);
-
-      const trackSelect = screen.getByLabelText(/Chủ đề/i) as HTMLSelectElement;
-      const examOption = within(trackSelect).getByRole('option', {
-        name: /Luyện thi/i,
-      }) as HTMLOptionElement;
-      expect(examOption).toBeDisabled();
-
-      // Simulate store state reaching zh + exam (e.g. switching language from en+exam)
-      useAppStore.setState({
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredLanguage: 'zh',
-          preferredTrack: 'exam',
-          preferredBand: 'HSK 3',
-        },
-        selectedMode: 'exam_sim',
-      });
-      rerender(<QuickSetupBar />);
-
-      expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
-      expect(screen.queryByLabelText(/Đề thi chuẩn/i)).not.toBeInTheDocument();
-      expect(
-        screen.getByText(/Tổ hợp trình độ và mục tiêu này không khả dụng/i),
-      ).toBeInTheDocument();
-
-      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
-      expect(startBtn).toBeDisabled();
-      fireEvent.click(startBtn);
-      expect(startSessionMock).not.toHaveBeenCalled();
-    });
-
-    it('gates TOEIC_PARTS to toeic exams, excludes A0 on exam track, hides technical live model badge, and disables Start when beginner track has no scenarios', () => {
-      useAppStore.setState({
-        apiKeys: [makeKey()],
-        activeKeyId: 'key-1',
-        manifest: {
-          ...makeManifest(),
-          exams: [
-            {
-              id: 'ielts-speaking-01',
-              examType: 'ielts_speaking',
-              language: 'en',
-              titleVi: 'IELTS Speaking 01',
-              path: '/packs/exams/ielts-speaking-01.json',
-            },
-          ],
-        },
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredLanguage: 'en',
-          preferredTrack: 'exam',
-          liveModelId: 'gemini-4-live',
-        },
-        selectedExamId: 'ielts-speaking-01',
-        selectedMode: 'exam_sim',
-      });
-
-      const { rerender } = render(<QuickSetupBar />);
-      expect(screen.getByLabelText(/Đề thi chuẩn/i)).toBeInTheDocument();
-      expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/Model Live/i)).not.toBeInTheDocument();
-      const bandSelect = screen.getByLabelText(/Trình độ mục tiêu/i);
-      expect(within(bandSelect).queryByRole('option', { name: 'A0' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).not.toBeDisabled();
-
-      // Beginner track with no beginner scenarios in manifest
-      useAppStore.setState({
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredLanguage: 'en',
-          preferredTrack: 'beginner',
-        },
-        selectedMode: 'roleplay',
-      });
-      rerender(<QuickSetupBar />);
-      expect(
-        screen.getByText(/Tổ hợp trình độ và mục tiêu này không khả dụng/i),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
-    });
-
-    it('disables Start and Warm-up and renders Key Vault CTA in QuickSetupBar when keys exist but none is active', () => {
-      const onOpenKeyVault = vi.fn();
-      const enterWarmupMock = vi.fn();
-      const startSessionMock = vi.fn(async () => undefined);
-      useSessionStore.setState({
-        enterWarmup: enterWarmupMock,
-        startSession: startSessionMock,
-      });
-      useAppStore.setState({
-        apiKeys: [{ ...makeKey(), isActive: false }],
-        activeKeyId: null,
-      });
-
-      render(<QuickSetupBar onOpenKeyVault={onOpenKeyVault} />);
-
-      const vaultCta = screen.getByTestId('empty-key-vault-cta');
-      expect(vaultCta).toBeInTheDocument();
-      fireEvent.click(vaultCta);
-      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
-
-      const warmupBtn = screen.getByRole('button', { name: /Warm-up 30s/i });
-      const startBtn = screen.getByRole('button', { name: /Bắt đầu ngay/i });
-      expect(warmupBtn).toBeDisabled();
-      expect(startBtn).toBeDisabled();
-      fireEvent.click(warmupBtn);
-      fireEvent.click(startBtn);
-      expect(enterWarmupMock).not.toHaveBeenCalled();
-      expect(startSessionMock).not.toHaveBeenCalled();
     });
   });
 

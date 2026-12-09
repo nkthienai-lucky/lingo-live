@@ -474,11 +474,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
-              Kho Tình huống Nói ({activeLevelBadge} ·{' '}
+              {t('components.catalogBrowser.heading', { level: activeLevelBadge })}{' '}
               <span data-testid="catalog-level-completion">
                 {levelCompletedCount}/{levelSituations.length}
               </span>{' '}
-              đã nói)
+              {t('components.catalogBrowser.headingSpoken')}
             </h2>
           </div>
           <p className="text-xs text-[var(--text-secondary)]">{catalogSubtitle}</p>
@@ -546,10 +546,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             selectClassName="h-11 min-w-[144px]"
             onChange={(e) => setStatusFilter(e.target.value as CatalogStatusFilter)}
           >
-            <option value="all">Tất cả</option>
-            <option value="uncompleted">Chưa nói</option>
-            <option value="completed">Đã xong</option>
-            <option value="favorite">Yêu thích</option>
+            <option value="all">{t('components.catalogBrowser.filterAll')}</option>
+            <option value="uncompleted">{t('components.catalogBrowser.filterUncompleted')}</option>
+            <option value="completed">{t('components.catalogBrowser.filterCompleted')}</option>
+            <option value="favorite">{t('components.catalogBrowser.filterFavorite')}</option>
           </SelectField>
         </div>
 
@@ -647,7 +647,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
-          Tất cả
+          {t('components.catalogBrowser.filterAll')}
         </button>
         {SPEAKING_DOMAINS.map((domain) => {
           const active = selectedDomain === domain;
@@ -799,7 +799,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                           className="inline-flex items-center gap-1 rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 font-medium text-[var(--state-success)]"
                         >
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          <span>Đã nói</span>
+                          <span>{t('components.catalogBrowser.spokenBadge')}</span>
                         </span>
                       )}
                     </div>
@@ -883,7 +883,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                       data-testid={`catalog-twist-preview-${sit.id}`}
                       className="lingo-twist-enter mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-waiting)]/35 bg-gradient-to-r from-[var(--tint-wait-bg)] to-[var(--tint-wait-bg)]/60 px-3 py-2 text-xs leading-snug text-[var(--state-waiting)]"
                     >
-                      <span>Biến cố: {sit.twists[twistIdx]}</span>
+                      <span>
+                        {t('components.catalogBrowser.twist', {
+                          twist: sit.twists[twistIdx] ?? '',
+                        })}
+                      </span>
                       <button
                         type="button"
                         aria-label={`Bỏ biến cố ${numLabel}`}
@@ -912,7 +916,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                       }
                       aria-hidden="true"
                     />
-                    <span>Đổi Twist</span>
+                    <span>{t('components.catalogBrowser.changeTwist')}</span>
                   </button>
 
                   <button
@@ -925,19 +929,19 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Khởi động</span>
+                    <span>{t('components.catalogBrowser.warmup')}</span>
                   </button>
 
                   <button
                     type="button"
                     data-testid={`catalog-start-btn-${sit.id}`}
                     disabled={!canStartLive}
-                    title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
+                    title={!hasActiveKey ? t('components.catalogBrowser.needKey') : undefined}
                     onClick={() => handleStartNow(sit)}
                     className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Nói ngay</span>
+                    <span>{t('components.catalogBrowser.speakNow')}</span>
                     <span
                       data-testid={`catalog-start-mode-${sit.id}`}
                       className="rounded bg-[var(--bg-recessed)] px-1 py-px text-[10px] font-medium text-[var(--text-secondary)]"
@@ -969,7 +973,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             className="lingo-press lingo-focusable min-h-11 inline-flex w-full justify-center sm:w-auto items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Trang trước</span>
+            <span>{t('components.catalogBrowser.prevPage')}</span>
           </button>
           <button
             type="button"

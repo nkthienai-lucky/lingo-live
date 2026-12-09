@@ -552,7 +552,7 @@ export function WarmupCard({
               className="lingo-press lingo-focusable col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
             >
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Hiện câu</span>
+              <span>{t('uxOnboarding.warmup.showPhrase')}</span>
             </button>
           )}
         </div>
@@ -577,7 +577,10 @@ export function WarmupCard({
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
               >
                 <span>
-                  Đã nghe {listenedCount}/{phrases.length} cụm
+                  {t('uxOnboarding.warmup.listened', {
+                    done: listenedCount,
+                    total: phrases.length,
+                  })}
                 </span>
                 <span
                   aria-hidden="true"
@@ -641,7 +644,7 @@ export function WarmupCard({
               ) : (
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>Tự nhớ L2</span>
+              <span>{t('uxOnboarding.warmup.recallL2')}</span>
             </button>
           </div>
         )}
@@ -757,14 +760,16 @@ export function WarmupCard({
 
           {missionGoal && (
             <p className="text-xs leading-relaxed text-[var(--text-primary)]">
-              <span className="font-semibold">Mục tiêu: </span>
+              <span className="font-semibold">{t('uxOnboarding.warmup.goalLabel')}</span>
               {isRubyAst ? <RubyText text={missionGoal} lang={resolvedLanguage} /> : missionGoal}
             </p>
           )}
 
           {missionStarter && (
             <div className="rounded-xl bg-[var(--bg-surface)]/85 px-3 py-2 text-xs">
-              <span className="font-medium text-[var(--text-secondary)]">Câu mở đầu: </span>
+              <span className="font-medium text-[var(--text-secondary)]">
+                {t('uxOnboarding.warmup.starterLabel')}
+              </span>
               <span lang={resolvedLanguage} className="font-medium text-[var(--text-primary)]">
                 {isRubyAst ? (
                   <RubyText text={missionStarter} lang={resolvedLanguage} />
@@ -821,14 +826,16 @@ export function WarmupCard({
           data-testid="warmup-twist-badge"
           className="rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3 py-2 text-xs font-medium text-[var(--state-waiting)]"
         >
-          Biến cố: {matchedCatalogSituation.twists[selectedSituationTwistIndex]}
+          {t('uxOnboarding.warmup.twist', {
+            twist: matchedCatalogSituation.twists[selectedSituationTwistIndex] ?? '',
+          })}
         </div>
       )}
 
       {isHydratingWarmup && (
         <div className="flex flex-col gap-3" aria-live="polite">
           <p className="text-xs text-[var(--text-secondary)]">
-            Đang tạo cụm từ khởi động riêng cho tình huống...
+            {t('uxOnboarding.warmup.hydrating')}
           </p>
           {phrases.length === 0 && (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
@@ -856,8 +863,9 @@ export function WarmupCard({
           data-testid="warmup-static-fallback-notice"
           className="rounded-xl border border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)]"
         >
-          Đang dùng câu mở đầu & chiến lược mẫu cấp độ {matchedCatalogSituation?.level} (ngoại tuyến
-          hoặc giới hạn API). Bạn có thể vào nói trực tiếp ngay.
+          {t('uxOnboarding.warmup.staticFallback', {
+            level: matchedCatalogSituation?.level ?? '',
+          })}
         </p>
       )}
 
@@ -878,12 +886,15 @@ export function WarmupCard({
               className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Trước</span>
+              <span>{t('uxOnboarding.warmup.prev')}</span>
             </button>
 
             <div className="flex items-center gap-2">
               <span className="tabular-nums text-xs font-semibold text-[var(--text-secondary)]">
-                Thẻ {safeDeckIndex + 1} / {phrases.length}
+                {t('uxOnboarding.warmup.cardOf', {
+                  current: safeDeckIndex + 1,
+                  total: phrases.length,
+                })}
               </span>
               <div className="hidden items-center gap-1 sm:flex" aria-hidden="true">
                 {phrases.map((item, idx) => (
@@ -929,7 +940,9 @@ export function WarmupCard({
           className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-subtle)]/75 bg-[var(--bg-elevated)]/80 p-3.5"
         >
           <p className="text-xs font-semibold text-[var(--text-secondary)]">
-            Chiến lược giao tiếp ({matchedCatalogSituation?.level})
+            {t('uxOnboarding.warmup.strategyTitle', {
+              level: matchedCatalogSituation?.level ?? '',
+            })}
           </p>
           <ul className="list-disc space-y-1 pl-4 text-xs text-[var(--text-primary)]">
             {catalogStaticHints.map((hint) => (

@@ -22,7 +22,7 @@ import { ExamControlHeader } from '../../src/ui/components/ExamControlHeader';
 import { GuidedTemplatesBar } from '../../src/ui/components/GuidedTemplatesBar';
 import { HintRescueSheet } from '../../src/ui/components/HintRescueSheet';
 import { QuickPlacementModal } from '../../src/ui/components/QuickPlacementModal';
-import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
+import { SetupSheet } from '../../src/ui/components/setup/SetupSheet';
 import { RubyText } from '../../src/ui/components/RubyText';
 import { ShadowingStage } from '../../src/ui/components/ShadowingStage';
 import { TranscriptPane } from '../../src/ui/components/TranscriptPane';
@@ -752,7 +752,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
     });
   });
 
-  describe('QuickSetupBar, ExamControlHeader, DebriefScoreCard & LibraryScreen (M2 Full Coverage)', () => {
+  describe('SetupSheet, ExamControlHeader, DebriefScoreCard & LibraryScreen (M2 Full Coverage)', () => {
     it('renders all 4 built-in + custom languages, 5 tracks, 7 exams, shadowing mode, and lazy modal triggers', async () => {
       const registry = new LanguageRegistry();
       const frProfile: LanguageProfile = {
@@ -778,7 +778,9 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         selectedExamId: 'hskk-basic-01',
       });
 
-      render(<QuickSetupBar />);
+      render(
+        <SetupSheet isOpen onClose={vi.fn()} onChangeLesson={vi.fn()} onOpenAiExam={vi.fn()} />,
+      );
 
       const langSelect = screen.getByLabelText(/Ngôn ngữ/i);
       expect(within(langSelect).getByRole('option', { name: /EN/i })).toBeInTheDocument();
@@ -800,29 +802,16 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       ).toBeInTheDocument();
       expect(within(examSelect).getByRole('option', { name: /HSKK Cao cấp/i })).toBeInTheDocument();
 
-      // Lazy modal trigger opens QuickPlacementModal
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }));
+      // BYO track stays selectable for every language (incl. custom 'fr'); the lazy placement
+      // modal is opened from the Home screen (UX-NAV-17).
+      cleanup();
+      render(<HomeScreen />);
+      fireEvent.click(await screen.findByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }));
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveTextContent(/Kiểm tra trình độ nhanh/i);
       });
+      cleanup();
 
-      // Empty BYO track renders byoEmptyCta instead of invalid-combo-notice and disables start
-      act(() => {
-        useAppStore.setState({
-          settings: {
-            ...useAppStore.getState().settings,
-            preferredLanguage: 'en',
-            preferredTrack: 'byo',
-            preferredBand: 'A2',
-          },
-          customScenarios: [],
-        });
-      });
-      expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
-      expect(screen.getByTestId('quicksetup-byo-empty-cta')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
-
-      // Custom LanguageProfile ('fr') universally allows 'byo' and starts free conversation on 'everyday' without starter packs
       act(() => {
         useAppStore.setState({
           apiKeys: [
@@ -845,10 +834,11 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
           },
         });
       });
+      render(
+        <SetupSheet isOpen onClose={vi.fn()} onChangeLesson={vi.fn()} onOpenAiExam={vi.fn()} />,
+      );
       const frTrackSelect = screen.getByLabelText(/Chủ đề/i);
       expect(within(frTrackSelect).getByRole('option', { name: /Tự nhập \(BYO\)/i })).toBeEnabled();
-      expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeEnabled();
     });
 
     it('masks HomeScreen <main> with inert when opening M2 modals via HomeScreen (SPEC-UX-01)', async () => {

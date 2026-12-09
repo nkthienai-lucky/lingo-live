@@ -1,12 +1,10 @@
 {
   "home": {
     "title": "Chọn cấu hình luyện nói",
-    "subtitle": "Thiết lập ngôn ngữ, mục tiêu, tình huống và bắt đầu hội thoại trực tiếp.",
     "statsSummary": "Tổng quan luyện tập",
     "totalSessions": "Buổi luyện",
     "openMistakes": "Lỗi đang mở",
-    "pinnedPhrases": "Cụm đã ghim",
-    "manageKeysCta": "Quản lý API Key"
+    "pinnedPhrases": "Cụm đã ghim"
   },
   "warmup": {
     "title": "Khởi động nhanh",
@@ -15,25 +13,19 @@
   "stage": {
     "title": "Hội thoại trực tiếp",
     "endSession": "Kết thúc phiên",
-    "activeClock": "Đang ghi: {{time}} Active Speaking",
     "dismissError": "Đóng thông báo"
   },
   "debrief": {
     "title": "Tổng kết & Chấm điểm",
     "subtitle": "Xem điểm ước lượng, nghe lại lượt nói và lưu lỗi cần khắc phục.",
-    "backHome": "Về trang chủ",
-    "newSession": "Luyện buổi mới",
-    "openMistakes": "Mở Sổ lỗi sai"
+    "backHome": "Về trang chủ"
   },
   "library": {
-    "title": "Thư viện học tập",
-    "subtitle": "Ôn tập sổ lỗi sai, sổ tay cụm câu, lộ trình 15 bài và lịch sử luyện nói.",
     "tabs": {
       "mistakes": "Sổ lỗi sai",
       "phrasebook": "Sổ tay cụm câu",
       "progress": "Lộ trình & Radar",
-      "history": "Lịch sử buổi học",
-      "settings": "Cài đặt & Dữ liệu"
+      "history": "Lịch sử buổi học"
     },
     "historyPanel": {
       "empty": "Chưa có buổi học nào được lưu.",
@@ -44,13 +36,9 @@
       "bandLabel": "Band: {{band}}"
     },
     "settingsPanel": {
-      "preferencesTitle": "Tùy chọn luyện nói & Giao diện",
       "micModeLabel": "Chế độ Micro",
       "micHandsFree": "Rảnh tay (Hands-Free)",
       "micPushToTalk": "Nhấn giữ (Push-to-Talk)",
-      "vadSilenceLabel": "Ngưỡng im lặng VAD",
-      "vadMsOption": "{{ms}} ms",
-      "a11yTapToToggleLabel": "Tap-to-Toggle PTT (Hỗ trợ tiếp cận)",
       "slowModeLabel": "Tốc độ phát AI mặc định",
       "slowNormal": "1.0x (Bình thường)",
       "slowSlow": "0.85x (Chậm)",
@@ -60,38 +48,22 @@
       "themeDark": "Tối (Dark)",
       "themeLight": "Sáng (Light)",
       "keyVaultTitle": "Kết nối Gemini API Key",
-      "keyVaultDesc": "Kết nối trực tiếp với Google Gemini — chỉ lưu cục bộ trên thiết bị.",
-      "openKeyVault": "Mở Key Vault",
-      "backupTitle": "Sao lưu & Khôi phục JSON",
-      "backupDesc": "Xuất hoặc khôi phục toàn bộ lịch sử, lỗi sai, cụm từ và cài đặt (không kèm WAV).",
       "includeApiKeysLabel": "Bao gồm API Keys (mã hóa bằng mật khẩu)",
       "exportPassphraseLabel": "Mật khẩu mã hóa API Keys",
       "exportPassphrasePlaceholder": "Nhập mật khẩu bảo vệ file backup...",
       "exportPassphraseRequired": "Vui lòng nhập mật khẩu trước khi xuất kèm API Keys.",
-      "exportBackupBtn": "Xuất Backup JSON",
       "exportSuccess": "Đã xuất bản sao lưu {{filename}}.",
-      "importBackupLabel": "Khôi phục từ file Backup JSON",
       "importPassphraseLabel": "Mật khẩu giải mã API Keys (nếu có)",
       "importPassphrasePlaceholder": "Nhập mật khẩu giải mã (bỏ trống nếu file không mã hóa)...",
       "importPassphraseNeeded": "File sao lưu này có chứa API Keys được mã hóa. Vui lòng nhập mật khẩu để khôi phục.",
-      "importConfirmBtn": "Xác nhận khôi phục",
       "importSuccess": "Khôi phục thành công ({{sessions}} buổi, {{mistakes}} lỗi, {{phrases}} cụm từ).",
       "diagnosticsTitle": "Gói chẩn đoán kỹ thuật (Zero-Telemetry)",
       "diagnosticsDesc": "Xuất sự kiện trạng thái đã cắt lọc 100% API key, token, transcript và audio.",
       "exportDiagnosticsBtn": "Xuất gói chẩn đoán",
-      "diagnosticsSuccess": "Đã xuất gói chẩn đoán {{filename}}.",
-      "byoTitle": "Bài luyện tự nhập (BYO)",
-      "byoDesc": "Quản lý, chọn luyện hoặc xóa các kịch bản BYO đã tạo.",
-      "byoCreateBtn": "Tạo bài BYO",
-      "byoEmpty": "Chưa có kịch bản BYO nào.",
-      "byoLaunchBtn": "Chọn luyện",
-      "customLangTitle": "Ngôn ngữ tùy chỉnh",
-      "customLangDesc": "Thêm hoặc xóa hồ sơ ngôn ngữ JSON tùy chỉnh.",
-      "customLangBtn": "Quản lý ngôn ngữ tùy chỉnh"
+      "diagnosticsSuccess": "Đã xuất gói chẩn đoán {{filename}}."
     }
   },
   "settings": {
-    "title": "Cài đặt",
-    "subtitle": "Tài khoản Google, Gemini API Key và tùy chọn luyện nói."
+    "title": "Cài đặt"
   }
 }

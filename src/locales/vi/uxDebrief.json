@@ -36,7 +36,6 @@
     "fillerUnavailable": "Cần chấm bằng audio để đếm từ đệm theo ngữ cảnh.",
     "todayTitle": "Hôm nay",
     "todayMinutes": "{{sessionMinutes}} phút buổi này · {{minutes}}/{{goal}} phút hôm nay",
-    "streak": "Chuỗi {{days}} ngày",
     "mistakeStep": "{{count}} lỗi tiến thêm 1 bước",
     "mistakeStepSingle": "1 lỗi tiến thêm 1 bước ({{resolved}}/3)",
     "mistakeMastered": "{{count}} lỗi đã sửa dứt điểm",

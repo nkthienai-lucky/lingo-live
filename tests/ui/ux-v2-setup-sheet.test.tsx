@@ -1,9 +1,16 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiKeyProfile, ExamPack, PackManifest } from '../../src/core/storage/types';
+import type {
+  ApiKeyProfile,
+  ExamPack,
+  LanguageProfile,
+  PackManifest,
+} from '../../src/core/storage/types';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+import { LanguageRegistry } from '../../src/core/languages/LanguageRegistry';
+
 import { AiExamGeneratorModal } from '../../src/ui/components/m4/AiExamGeneratorModal';
 import { SpeakingPartnerBar } from '../../src/ui/components/m4/SpeakingPartnerBar';
 import { SetupSheet } from '../../src/ui/components/setup/SetupSheet';
@@ -218,6 +225,70 @@ describe('WP-2.8 SetupSheet (UX-NAV-17/25, UX-MODE-06)', () => {
       }),
     );
     expect((selectSetupAxis.mock.calls as unknown[][])[0]![0]).not.toHaveProperty('mode');
+  });
+
+  it('lists built-in and custom languages, tracks (incl. BYO) and exam options on the exam track (ported from QuickSetupBar)', () => {
+    seedSetup();
+    const registry = new LanguageRegistry();
+    const fr: LanguageProfile = {
+      code: 'fr',
+      nameVi: 'Tiếng Pháp',
+      bcp47: 'fr-FR',
+      speedUnit: 'wpm',
+      phoneticsMode: 'none',
+      defaultVoiceName: 'Aoede',
+      bandOptions: ['A0', 'B1'],
+      availableTracks: ['beginner', 'everyday'],
+    };
+    registry.registerCustomProfile(fr);
+    useAppStore.setState({ languageRegistry: registry, customLanguageProfiles: [fr] });
+    renderSheet();
+
+    const lang = screen.getByLabelText(/^Ngôn ngữ$/);
+    for (const code of [/EN/i, /ZH/i, /JA/i, /KO/i, /FR/i]) {
+      expect(within(lang).getByRole('option', { name: code })).toBeInTheDocument();
+    }
+    const track = screen.getByLabelText(/^Chủ đề$/);
+    expect(within(track).getByRole('option', { name: /Người mới/i })).toBeInTheDocument();
+    expect(within(track).getByRole('option', { name: /Tự nhập \(BYO\)/i })).toBeInTheDocument();
+  });
+
+  it('on a language without exam packs the exam track is disabled (ported invalid-combo guard)', () => {
+    seedSetup();
+    setSettings({ preferredLanguage: 'ja', preferredTrack: 'everyday', preferredBand: 'N5' });
+    renderSheet();
+    const track = screen.getByLabelText(/^Chủ đề$/);
+    const exam = within(track).queryByRole('option', { name: /Luyện thi/i });
+    if (exam) {
+      expect(exam).toBeDisabled();
+    }
+  });
+
+  it('hides the TOEIC part filter for IELTS and excludes A0 on the exam track (ported)', () => {
+    seedSetup();
+    useAppStore.setState({
+      manifest: {
+        ...MANIFEST,
+        exams: [
+          {
+            id: 'ielts-speaking-01',
+            examType: 'ielts_speaking',
+            language: 'en',
+            titleVi: 'IELTS Speaking 01',
+            path: '/packs/exams/ielts-speaking-01.json',
+          },
+        ],
+      },
+      selectedExamId: 'ielts-speaking-01',
+    });
+    setSettings({ preferredTrack: 'exam', preferredBand: 'IELTS 5.5' });
+    renderSheet();
+
+    expect(screen.getByLabelText(/Đề thi chuẩn/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Phần thi TOEIC/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Model Live/i)).not.toBeInTheDocument();
+    const band = screen.getByLabelText(/^Trình độ mục tiêu$/);
+    expect(within(band).queryByRole('option', { name: 'A0' })).not.toBeInTheDocument();
   });
 
   it('summarizes the AI partner on one line and "Đổi bài" hands over to Explore', () => {

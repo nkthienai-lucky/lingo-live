@@ -530,10 +530,12 @@ export function WordLookupModal({
             className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Quay lại</span>
+            <span>{t('components.wordLookupModal.back')}</span>
           </button>
           <span className="truncate text-[11px] text-[var(--text-secondary)]">
-            Từ trước: {historyStack[historyStack.length - 1]?.phrase}
+            {t('components.wordLookupModal.previousWord', {
+              phrase: historyStack[historyStack.length - 1]?.phrase ?? '',
+            })}
           </span>
         </div>
       )}
@@ -621,7 +623,7 @@ export function WordLookupModal({
         return (
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-2">
             <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-              Tra từng từ:
+              {t('components.wordLookupModal.lookupEach')}
             </span>
             {tokens.map((tok) => (
               <button
@@ -662,7 +664,7 @@ export function WordLookupModal({
             onClick={() => setRetrySeq((s) => s + 1)}
             className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg border border-[var(--state-recording)]/50 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
           >
-            Thử lại
+            {t('components.wordLookupModal.retry')}
           </button>
         </div>
       )}

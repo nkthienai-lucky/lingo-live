@@ -35,7 +35,7 @@ function isRecommendedDebateBand(band: string): boolean {
 }
 
 /**
- * Lazy-loaded setup panel for `Debate Mode` (`FR-16`) rendered inside `QuickSetupBar`:
+ * Lazy-loaded setup panel for `Debate Mode` (`FR-16`) rendered inside `SetupSheet`:
  * lets learners pick a 1-line motion, stance (`pro`/`con`), and warns below `7.0+`/`B2+`.
  */
 export default function DebateSetupBar({ disabled }: { disabled?: boolean }) {

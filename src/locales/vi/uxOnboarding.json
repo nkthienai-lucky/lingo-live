@@ -96,7 +96,18 @@
       "granted": "Đã cấp quyền micro, sẵn sàng thu âm.",
       "noMeter": "Đã cấp quyền micro (chưa đo được mức âm thanh thử nghiệm)."
     },
-    "startLive": "Vào nói"
+    "startLive": "Vào nói",
+    "showPhrase": "Hiện câu",
+    "listened": "Đã nghe {{done}}/{{total}} cụm",
+    "recallL2": "Tự nhớ L2",
+    "goalLabel": "Mục tiêu: ",
+    "starterLabel": "Câu mở đầu: ",
+    "twist": "Biến cố: {{twist}}",
+    "hydrating": "Đang tạo cụm từ khởi động riêng cho tình huống...",
+    "staticFallback": "Đang dùng câu mở đầu & chiến lược mẫu cấp độ {{level}} (ngoại tuyến hoặc giới hạn API). Bạn có thể vào nói trực tiếp ngay.",
+    "prev": "Trước",
+    "cardOf": "Thẻ {{current}} / {{total}}",
+    "strategyTitle": "Chiến lược giao tiếp ({{level}})"
   },
   "home": {
     "firstRunTitle": "Bắt đầu nói trong 5 chạm",

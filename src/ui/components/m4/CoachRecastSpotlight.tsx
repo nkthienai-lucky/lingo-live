@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
+import { t } from '../../../locales';
 import { formatUiError } from '../../utils/formatUiError';
 import {
   getLanguagePhoneticsMode,
@@ -143,11 +144,11 @@ export function CoachRecastSpotlight() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--state-success)]">
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Điểm nhấn sửa câu (Coach)</span>
+          <span>{t('components.coachRecast.title')}</span>
         </div>
 
         <span className="rounded-full border border-[var(--state-success)]/40 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--state-success)]">
-          Hãy nói lại câu này để ghi nhớ
+          {t('components.coachRecast.repeatHint')}
         </span>
       </div>
 
@@ -175,7 +176,7 @@ export function CoachRecastSpotlight() {
           className="min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:w-auto"
         >
           <Volume2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
-          <span>Nghe mẫu</span>
+          <span>{t('components.coachRecast.listenSample')}</span>
         </button>
 
         <button

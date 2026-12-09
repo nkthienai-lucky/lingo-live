@@ -1,6 +1,5 @@
 {
   "quickSetupBar": {
-    "title": "Cấu hình nhanh",
     "addKeyPrompt": "Chưa có Gemini API key đang hoạt động. Thêm key để bắt đầu.",
     "openKeyVault": "Thêm API Key",
     "languageLabel": "Ngôn ngữ",
@@ -9,15 +8,8 @@
     "bandLabel": "Trình độ mục tiêu",
     "examVariantLabel": "Đề thi chuẩn",
     "examPartLabel": "Phần thi TOEIC",
-    "scenarioLabel": "Tình huống",
-    "noScenarioOption": "Chưa có tình huống phù hợp",
-    "modelLabel": "Model Live",
-    "startSession": "Bắt đầu ngay",
-    "warmupCta": "Warm-up 30s",
     "insecureContextBanner": "Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Cần HTTPS hoặc localhost để bật Micro.",
-    "invalidComboNotice": "Tổ hợp trình độ và mục tiêu này không khả dụng.",
     "headphoneTip": "Nên dùng tai nghe để chấm phát âm chuẩn nhất.",
-    "mistakeBankTitle": "AI sẽ tự động ôn lại {{count}} lỗi hay mắc",
     "mistakeOccurrences": "{{count}} lần",
     "tracks": {
       "beginner": "Người mới (A0)",
@@ -41,8 +33,6 @@
     },
     "placementCta": "Kiểm tra trình độ (3 phút)",
     "byoCta": "Tạo bài từ nội dung của bạn",
-    "customLangCta": "Ngôn ngữ tùy chỉnh",
-    "byoEmptyCta": "Tạo kịch bản BYO ngay",
     "byoFallbackBanner": "Đang dùng kịch bản BYO cục bộ do giới hạn/ngoại tuyến — bạn có thể vào nói ngay.",
     "dismissBanner": "Đóng",
     "examParts": {
@@ -57,10 +47,6 @@
   "warmupCard": {
     "title": "Cụm từ khởi động",
     "listenSample": "Nghe mẫu",
-    "pinPhrase": "Ghim vào Phrasebook",
-    "pinned": "Đã ghim",
-    "startLiveCta": "Vào nói luôn",
-    "skipCta": "Bỏ qua",
     "backHomeCta": "Về trang chủ",
     "emptyNotice": "Chưa có cụm từ khởi động cho tình huống này. Bạn có thể vào nói trực tiếp ngay."
   },
@@ -101,7 +87,6 @@
     "resumeMic": "Tiếp tục thu âm",
     "waitingSetup": "Đang chờ máy chủ sẵn sàng...",
     "lockedExamPhase": "Micro tạm khóa trong pha đọc đề / chuẩn bị",
-    "lockedExamAutoSpeak": "Đang thu bài thi tự động",
     "lockedShadowingModel": "Micro tạm khóa khi phát mẫu / đối chiếu A/B",
     "lockedErrorState": "Micro tạm khóa do lỗi kết nối",
     "micPermissionDenied": "Chưa có quyền truy cập Micro. Vui lòng cấp quyền trong cài đặt trình duyệt.",
@@ -119,27 +104,13 @@
     "userSpeaker": "Bạn",
     "tapWordHint": "Chạm vào bất kỳ từ nào để tra nghĩa & ghim Phrasebook",
     "hiddenNotice": "Transcript đang ẩn — bấm [T] hoặc chọn mức 1–3 để xem",
-    "replayAiTurn": "Nghe lại câu AI vừa nói",
     "offlinePreserved": "Mất kết nối — nội dung đã thu vẫn được giữ nguyên."
   },
   "examControlHeader": {
-    "readingPrompt": "Đang đọc đề...",
-    "infoPhase": "Đọc bảng thông tin",
-    "prepPhase": "Chuẩn bị",
-    "speakPhase": "Đang trả lời",
-    "skipPrep": "Bỏ qua chuẩn bị",
-    "submitEarly": "Nộp sớm",
-    "vadLocked": "Chế độ thi tự động khóa VAD",
-    "timerLabel": "Thời gian còn lại",
-    "pictureAlt": "Hình ảnh câu hỏi {{qNum}}",
     "infoTimeCol": "Thời gian",
     "infoLabelCol": "Nội dung",
     "infoNoteCol": "Ghi chú",
-    "cueCardTitle": "Thẻ gợi ý (Cue Card)",
-    "staticAudioBadge": "Audio mẫu (.m4a)",
-    "staticAudioPlaying": "Đang phát audio mẫu — Micro đã khóa",
-    "flexiblePttBadge": "Trả lời linh hoạt (PTT)",
-    "finishAnswerBtn": "Xong câu trả lời"
+    "cueCardTitle": "Thẻ gợi ý (Cue Card)"
   },
   "scratchpad": {
     "title": "Giấy nháp chuẩn bị",
@@ -188,19 +159,20 @@
     "aiContextLoading": "Đang phân tích ngữ cảnh...",
     "pinPhrasebook": "Ghim Phrasebook",
     "pinned": "Đã ghim vào Phrasebook",
-    "offlineError": "Đang ngoại tuyến — chưa thể tra từ ngoài bộ khởi động."
+    "offlineError": "Đang ngoại tuyến — chưa thể tra từ ngoài bộ khởi động.",
+    "back": "Quay lại",
+    "previousWord": "Từ trước: {{phrase}}",
+    "lookupEach": "Tra từng từ:",
+    "retry": "Thử lại"
   },
   "confirmEndExamModal": {
     "title": "Xác nhận nộp bài thi sớm?",
-    "incompleteWarning": "Bạn mới hoàn thành {{completed}}/{{total}} phần thi. Nếu nộp ngay, hệ thống chỉ chấm phần đã ghi âm.",
     "cancel": "Tiếp tục làm bài",
     "confirm": "Xác nhận chấm phần đã làm"
   },
   "debriefScoreCard": {
     "empty": "Chưa có buổi luyện nào để đánh giá.",
     "emptySessionTitle": "Chưa ghi nhận lượt nói nào",
-    "emptySessionDesc": "Phiên luyện kết thúc với 0 lượt nói hợp lệ (LL-EVAL-505) nên hệ thống không gửi chấm điểm.",
-    "analyzing": "Đang phân tích phát âm và ngữ pháp...",
     "overallBand": "Điểm tổng ước lượng",
     "cefrLabel": "Quy đổi CEFR: {{level}}",
     "toeicScoreLabel": "TOEIC Speaking: {{score}}/200",
@@ -215,14 +187,10 @@
     "activeSpeakingLabel": "Active Speaking",
     "speedLabel": "Tốc độ nói",
     "fillerLabel": "Từ đệm",
-    "criteriaTitle": "Điểm theo từng tiêu chí",
-    "selfPlaybackTitle": "Nghe lại giọng mình (WAV 16kHz)",
     "noUserTurns": "Chưa có lượt nói nào.",
     "turnLabel": "Lượt #{{index}}",
     "turnAudioLabel": "Nghe lại lượt nói #{{index}}",
     "wavMissing": "Chưa có file WAV khả dụng cho lượt này.",
-    "audioNotesTitle": "Nhận xét phát âm từ audio",
-    "noAudioNotes": "Chưa có nhận xét phát âm chi tiết.",
     "interpretSummaryTitle": "Tóm tắt Phiên dịch Song ngữ & Độ trễ",
     "interpretAvgLatency": "Độ trễ TB: {{ms}} ms",
     "interpretP95Latency": "P95: {{ms}} ms",
@@ -236,23 +204,12 @@
     "diaryPlusOneLabel": "Bản nâng +1 band",
     "drill432Title": "Tiến trình tốc độ 4-3-2 Fluency Drill",
     "drill432RoundRow": "Vòng {{round}} ({{limit}}s): {{speed}} {{unit}} · {{words}} từ ({{sec}}s nói)",
-    "upgradeLadderTitle": "Nấc thang nâng cấp câu",
     "noUpgradeLadder": "Chưa có gợi ý nâng cấp câu cho phiên này.",
-    "userSaidLabel": "Bạn nói",
-    "naturalTargetLabel": "Tự nhiên ({{band}})",
-    "plusOneBandLabel": "Ăn điểm (+1 Band)",
     "whyBetterLabel": "Lý do",
-    "extractedMistakesTitle": "Lỗi đã trích xuất vào Sổ lỗi sai",
-    "extractedMistakesNote": "Đã tự động lưu vào Sổ lỗi sai để AI gài lại ôn tập ở các buổi sau.",
-    "noExtractedMistakes": "Không ghi nhận lỗi mới nào trong buổi luyện này.",
-    "textFallbackBanner": "Chấm nhanh từ transcript (dự phòng 429/503) — file ghi âm WAV vẫn được giữ lại.",
-    "retryEval": "Chấm lại bằng Audio",
-    "retryingEval": "Đang chấm lại bằng Audio...",
-    "retryDisabledNoWav": "Không còn file WAV để chấm lại"
+    "noExtractedMistakes": "Không ghi nhận lỗi mới nào trong buổi luyện này."
   },
   "mistakeBankPanel": {
     "title": "Sổ lỗi sai (Mistake Bank)",
-    "empty": "Chưa có lỗi nào được ghi nhận. Hoàn thành buổi luyện đầu tiên để theo dõi.",
     "emptyCta": "Về trang chủ để luyện",
     "languageFilterLabel": "Ngôn ngữ",
     "languageAll": "Tất cả ngôn ngữ",
@@ -307,8 +264,6 @@
     "keyField": "Gemini API Key",
     "addPlaceholder": "Dán Gemini API Key (AIza...)",
     "labelPlaceholder": "Tên gợi nhớ (vd: Key cá nhân 1)",
-    "customModelLabel": "Custom Model ID (tùy chọn)",
-    "customModelPlaceholder": "vd: gemini-2.5-flash-native-audio-preview-09-2025",
     "saveAndVerify": "Kiểm tra & Lưu Key",
     "checking": "Đang kiểm tra & lưu...",
     "setActive": "Chọn dùng",
@@ -316,34 +271,13 @@
     "deleteKey": "Xóa",
     "confirmDeletePrompt": "Xác nhận xóa",
     "cancelDelete": "Hủy",
-    "liveModelLabel": "Live Model",
-    "evalModelLabel": "Evaluator Model",
-    "translateModelLabel": "Translate Model",
-    "customLiveOverrideLabel": "Ghi đè Live Model thủ công",
-    "applyOverride": "Áp dụng",
     "updatedAtLabel": "Cập nhật: {{time}}",
     "keyInvalidError": "Key không hợp lệ hoặc hết quyền (401/403)."
   },
   "interpretControls": {
     "title": "Điều khiển Phiên dịch Đồng thời",
     "directionLabel": "Chiều dịch hiện tại",
-    "swapBtn": "Đổi chiều dịch",
-    "tpmStatus": "{{used}} / {{limit}} TPM · Rollover {{rollovers}}"
-  },
-  "diaryTimerBar": {
-    "title": "Daily Voice Diary (120s)",
-    "silentNote": "AI im lặng lắng nghe trong 120s để bạn nói tự nhiên.",
-    "drainingNote": "Đang chốt transcript cuối và chuyển sang Debrief...",
-    "finishBtn": "Kết thúc sớm"
-  },
-  "drill432Panel": {
-    "title": "4-3-2 Fluency Drill",
-    "roundHeading": "Vòng {{round}}/3 · Mục tiêu {{seconds}}s",
-    "speakingNote": "Nói trôi chảy hết cỡ, AI không ngắt lời giữa chừng.",
-    "tipLoading": "Đang tổng hợp gợi ý ngắn giữa vòng...",
-    "readyNextNote": "Sẵn sàng vào Vòng {{nextRound}} nói lại nhanh và mượt hơn!",
-    "finishRoundBtn": "Xong vòng này",
-    "startNextBtn": "Bắt đầu Vòng {{nextRound}}"
+    "swapBtn": "Đổi chiều dịch"
   },
   "debateSetupBar": {
     "title": "Thiết lập Tranh biện (Debate Mode)",
@@ -355,31 +289,10 @@
     "bandAdvisory": "Trình độ {{band}} đang chọn thấp hơn mức khuyến nghị (7.0+ / B2+) cho tranh biện."
   },
   "cloudSyncSettingsPanel": {
-    "title": "Đồng bộ đám mây (Cloudflare D1)",
-    "localFirstDesc": "Mặc định tắt (Local-First). Dữ liệu học tập chỉ lưu trên thiết bị trừ khi bạn bật đồng bộ.",
-    "enableToggle": "Bật đồng bộ Cloud Sync",
-    "tokenLabel": "Mã SYNC_TOKEN",
-    "tokenPlaceholder": "Nhập SYNC_TOKEN của Cloudflare Pages",
-    "saveToken": "Lưu Token",
-    "clearToken": "Xóa Token",
-    "tokenConfigured": "Đã cấu hình SYNC_TOKEN",
-    "tokenMissing": "Chưa cấu hình SYNC_TOKEN",
-    "endpointLabel": "Sync Endpoint URL",
-    "endpointPlaceholder": "/api/sync",
-    "includeApiKeysLabel": "Đồng bộ kèm API Key (mã hóa E2EE bằng mật khẩu)",
-    "passphraseLabel": "Mật khẩu mã hóa E2EE (chỉ dùng tạm thời)",
-    "passphrasePlaceholder": "Nhập mật khẩu E2EE để đồng bộ Key Vault...",
-    "testConnection": "Kiểm tra kết nối",
-    "testing": "Đang kiểm tra...",
-    "connectionOk": "Kết nối Cloud Sync thành công.",
-    "connectionFailed": "Kiểm tra kết nối Cloud Sync thất bại.",
-    "nativeHttpsRequired": "Bản Mobile/Desktop cần URL HTTPS đầy đủ (vd: https://<app>.pages.dev/api/sync), không dùng /api/sync.",
-    "syncNow": "Đồng bộ ngay",
     "syncing": "Đang đồng bộ...",
     "lastSyncedAt": "Lần đồng bộ gần nhất: {{time}}",
     "neverSynced": "Chưa đồng bộ lần nào",
-    "syncStats": "Đẩy lên: {{pushed}} · Kéo về: {{pulled}} · Xung đột LWW: {{conflicts}}",
-    "vaultPendingPassphrase": "Đã đồng bộ dữ liệu học tập, nhưng Key Vault đang chờ nhập mật khẩu E2EE để giải mã."
+    "syncStats": "Đẩy lên: {{pushed}} · Kéo về: {{pulled}} · Xung đột LWW: {{conflicts}}"
   },
   "byoModal": {
     "title": "Tạo bài từ nội dung của bạn (BYO)",
@@ -405,9 +318,6 @@
     "phaseCompare": "3. So sánh A/B",
     "sentenceLabel": "Câu {{index}}",
     "playModelBtn": "Nghe mẫu",
-    "pttHoldBtn": "Giữ để nhại lại",
-    "pttToggleBtn": "Chạm bật/tắt nhại lại",
-    "pttActiveBtn": "Đang thu — nhả/chạm để dừng",
     "abCompareBtn": "So sánh A/B",
     "stopBtn": "Dừng",
     "speedBtn": "Tốc độ: {{rate}}"
@@ -420,7 +330,6 @@
     "stopTurnBtn": "Lưu lượt nói",
     "transcriptLabel": "Ghi chú câu trả lời (tùy chọn)",
     "transcriptPlaceholder": "Nội dung bạn vừa nói (nếu muốn ghi chú thêm)...",
-    "skipBtn": "Bỏ qua — Xếp A0",
     "finishBtn": "Hoàn tất đánh giá",
     "evaluating": "Đang đánh giá trình độ...",
     "resultTitle": "Trình độ đề xuất: {{level}}",
@@ -454,7 +363,8 @@
     "markDone": "Đánh dấu xong",
     "markUndone": "Đã xong",
     "minutes": "{{min}} phút",
-    "lessonOrder": "Bài {{order}}"
+    "lessonOrder": "Bài {{order}}",
+    "nextUp": "Tiếp theo"
   },
   "weaknessRadar": {
     "title": "Radar Kỹ năng 4 trục",
@@ -473,5 +383,25 @@
       "grammar": "Ngữ pháp / Văn phong",
       "pronunciation": "Phát âm / Thanh điệu"
     }
+  },
+  "catalogBrowser": {
+    "heading": "Kho Tình huống Nói ({{level}} ·",
+    "headingSpoken": "đã nói)",
+    "filterAll": "Tất cả",
+    "filterUncompleted": "Chưa nói",
+    "filterCompleted": "Đã xong",
+    "filterFavorite": "Yêu thích",
+    "spokenBadge": "Đã nói",
+    "twist": "Biến cố: {{twist}}",
+    "changeTwist": "Đổi Twist",
+    "warmup": "Khởi động",
+    "speakNow": "Nói ngay",
+    "needKey": "Thêm API Key để bắt đầu nói",
+    "prevPage": "Trang trước"
+  },
+  "coachRecast": {
+    "title": "Điểm nhấn sửa câu (Coach)",
+    "repeatHint": "Hãy nói lại câu này để ghi nhớ",
+    "listenSample": "Nghe mẫu"
   }
 }

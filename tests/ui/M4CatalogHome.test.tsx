@@ -11,14 +11,18 @@ import type {
   SpeakingDomainId,
   StudyPathPack,
 } from '../../src/core/storage/types';
-import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import {
+  resetAppStoreForTesting,
+  selectAiCatalogScenarios,
+  selectByoScenarios,
+  useAppStore,
+} from '../../src/state/appStore';
 import { resetUiEphemeralStoreForTesting } from '../../src/state/uiEphemeralStore';
 import {
   resetSessionStoreForTesting,
   useSessionStore,
   type StartSessionParams,
 } from '../../src/state/sessionStore';
-import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
 import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { WarmupCard } from '../../src/ui/components/WarmupCard';
 import { StudyPathPanel } from '../../src/ui/components/m3/StudyPathPanel';
@@ -735,7 +739,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(deleteCustomExamPack).toHaveBeenCalledWith('custom-toeic-1');
     });
 
-    it('excludes catalogMeta from BYO track in QuickSetupBar & LibraryScreen, and launches situationId in StudyPathPanel', async () => {
+    it('excludes catalogMeta from the BYO selector & LibraryScreen, and launches situationId in StudyPathPanel', async () => {
       const aiSituation = makeCatalogSituations(1)[0]!;
       const aiRecord: CustomScenarioRecord = {
         id: 'en-a1-101',
@@ -789,13 +793,13 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         },
       });
 
-      const { unmount } = render(<QuickSetupBar />);
-      const scenarioSelect = screen.getByLabelText(/Tình huống/i);
-      expect(within(scenarioSelect).getByText(/BYO Real Presentation/)).toBeInTheDocument();
+      const byoIds = selectByoScenarios(useAppStore.getState().customScenarios, 'en').map(
+        (c) => c.id,
+      );
+      expect(byoIds).toEqual(['byo-real-1']);
       expect(
-        within(scenarioSelect).queryByText(/AI Catalog Item Should Not Be BYO/),
-      ).not.toBeInTheDocument();
-      unmount();
+        selectAiCatalogScenarios(useAppStore.getState().customScenarios, 'en').map((c) => c.id),
+      ).toEqual(['en-a1-101']);
 
       render(<LibraryScreen />);
       expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
@@ -832,43 +836,6 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(selectCatalogSituation).toHaveBeenCalledWith('en-a1-001');
         expect(setActiveScreen).toHaveBeenCalledWith('warmup');
       });
-    });
-
-    it('lists active-level catalog situations inside QuickSetupBar Tình huống dropdown and jump-to-catalog button', () => {
-      const selectCatalogSituation = vi.fn(async () => undefined);
-      const [a1Sit1, a1Sit2] = makeCatalogSituations(2);
-      const b2Sit1: CatalogSituation = {
-        ...a1Sit1!,
-        id: 'en-b2-001',
-        level: 'B2',
-        titleVi: 'Thuyết trình báo cáo B2',
-      };
-
-      useAppStore.setState({
-        catalogsByLanguage: {
-          en: [a1Sit1!, a1Sit2!, b2Sit1],
-        },
-        selectCatalogSituation,
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredLanguage: 'en',
-          preferredTrack: 'everyday',
-          preferredBand: 'A1',
-        },
-      });
-
-      render(<QuickSetupBar />);
-
-      const jumpBtn = screen.getByTestId('jump-to-catalog-btn');
-      expect(jumpBtn).toHaveTextContent('Kho 3 tình huống (A0–C2)');
-
-      const scenarioSelect = screen.getByLabelText(/Tình huống/i);
-      expect(within(scenarioSelect).getByText(/#001 Tình huống mẫu 001/)).toBeInTheDocument();
-      expect(within(scenarioSelect).getByText(/#002 Tình huống mẫu 002/)).toBeInTheDocument();
-      expect(within(scenarioSelect).queryByText(/Thuyết trình báo cáo B2/)).not.toBeInTheDocument();
-
-      fireEvent.change(scenarioSelect, { target: { value: a1Sit2!.id } });
-      expect(selectCatalogSituation).toHaveBeenCalledWith(a1Sit2!.id, null);
     });
   });
 });

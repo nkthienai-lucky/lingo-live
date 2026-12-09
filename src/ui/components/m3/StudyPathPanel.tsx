@@ -430,7 +430,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                 </span>
                                 {isNext && (
                                   <span className="rounded bg-[var(--accent-solid-bg)] px-2 py-0.5 font-semibold text-white">
-                                    Tiếp theo
+                                    {t('components.studyPath.nextUp')}
                                   </span>
                                 )}
                                 <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">

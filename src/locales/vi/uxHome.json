@@ -54,10 +54,7 @@
   },
   "first": {
     "title": "Buổi nói đầu tiên của bạn",
-    "subtitle": "Chỉ khoảng 60 giây, không cần chuẩn bị. Nói sai cũng không sao.",
-    "step1": "Kết nối key Gemini",
-    "step2": "Nói với AI khoảng 60 giây",
-    "step3": "Xem nhận xét ngắn sau buổi nói"
+    "subtitle": "Chỉ khoảng 60 giây, không cần chuẩn bị. Nói sai cũng không sao."
   },
   "review": {
     "title": "Ôn nhanh",

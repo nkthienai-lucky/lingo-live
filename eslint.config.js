@@ -29,13 +29,13 @@ export default tseslint.config(
     },
   },
   {
-    // `UX-XC-18`: user-facing Vietnamese must come from `t()` (src/locales). Warn until WP-3.5
-    // flips this to `error`; the regex spans the Latin-1 Supplement..Latin Extended Additional
+    // `UX-XC-18`: user-facing Vietnamese must come from `t()` (src/locales); an `error` since
+    // WP-3.5. The regex spans the Latin-1 Supplement..Latin Extended Additional
     // block, which covers every accented Vietnamese letter.
     files: ['src/**/*.tsx'],
     rules: {
       'no-restricted-syntax': [
-        'warn',
+        'error',
         {
           selector: 'JSXText[value=/[\u00C0-\u1EF9]/]',
           message:
