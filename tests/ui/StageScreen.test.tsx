@@ -2027,7 +2027,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       render(<App />);
       expect(screen.queryByText(/Đã có bản cập nhật mới/i)).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Trang chủ' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Nói' }));
       expect(useSessionStore.getState().sessionState).toBe('Idle');
       await waitFor(() => {
         expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();

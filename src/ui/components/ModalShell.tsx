@@ -8,7 +8,12 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../locales';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { closeTopDialog, useDialogFocus } from '../hooks/useDialogFocus';
+
+/** Back handling closes the top dialog through this wrapper so `useDialogFocus` stays in this chunk (`WP-2.7`). */
+export function closeTopModal(): boolean {
+  return closeTopDialog();
+}
 
 export interface ModalShellProps {
   isOpen: boolean;

@@ -59,14 +59,7 @@ import type {
 } from '../core/storage/types';
 
 export type AppScreen =
-  | 'home'
-  | 'warmup'
-  | 'stage'
-  | 'debrief'
-  | 'library'
-  | 'settings'
-  | 'explore'
-  | 'review';
+  'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings' | 'explore' | 'review';
 export type AppTheme = 'system' | 'dark' | 'light';
 export type M1PracticeMode = Exclude<TrainingMode, 'placement'>;
 
@@ -248,6 +241,8 @@ export interface AppStoreState {
     options?: CreateByoScenarioOptions,
   ) => Promise<CreateByoScenarioResult>;
   deleteCustomScenario: (id: string) => Promise<void>;
+  /** Undo of `deleteCustomScenario` (soft delete): clears the tombstone of a record taken before it. */
+  restoreCustomScenario: (record: CustomScenarioRecord) => Promise<void>;
   clearByoFallbackNotice: () => void;
   setDebateDraft: (patch: Partial<DebateSessionConfig>) => void;
   setActiveStudyPathLesson: (lessonId: string | null) => void;
@@ -1187,7 +1182,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   openLibraryTab(tab) {
-    set({ activeLibraryTab: tab, activeScreen: 'library' });
+    set({ activeLibraryTab: tab, activeScreen: 'review' });
   },
 
   setTheme(theme) {
@@ -2184,6 +2179,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     scheduleAutoGoogleSync(get);
   },
 
+  async restoreCustomScenario(record) {
+    const adapters = requireAdapters(get());
+    const restored: CustomScenarioRecord = { ...record, deletedAt: null, updatedAt: Date.now() };
+    await adapters.localDb.saveCustomScenario(restored);
+    set((state) => ({
+      customScenarios: [
+        ...state.customScenarios.filter((entry) => entry.id !== record.id),
+        restored,
+      ],
+    }));
+    scheduleAutoGoogleSync(get);
+  },
+
   clearByoFallbackNotice() {
     set({ byoFallbackNotice: null });
   },
@@ -2436,14 +2444,24 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         const currentUrl = new URL(window.location.href);
         const authParam = currentUrl.searchParams.get('auth');
         const authErrorParam = currentUrl.searchParams.get('auth_error');
-        const screenParam = currentUrl.searchParams.get('screen');
-        // Deep links (`/?screen=settings` after OAuth, `/?screen=library` for the Lighthouse route).
-        const deepLinkScreen =
-          screenParam === 'settings' || screenParam === 'library' ? screenParam : null;
+        // Loaded on demand so the entry chunk does not carry the link parser (`ADR-001`).
+        const { DEEP_LINK_PARAMS, applyDeepLinkToCatalogUi, parseDeepLink } =
+          await import('../ui/nav/deepLinks');
+        const link = parseDeepLink(currentUrl.search);
+        // Deep links (`/?screen=settings` after OAuth, `?tab=explore&level=B1&q=...`, `?situation=<id>`)
+        // only pre-select state; they never start a session (`ADR-002`).
+        const deepLinkScreen = link.screen;
         if (authParam || authErrorParam || deepLinkScreen) {
           if (deepLinkScreen) {
             set({ activeScreen: deepLinkScreen });
           }
+          if (link.libraryTab) {
+            set({ activeLibraryTab: link.libraryTab });
+          }
+          applyDeepLinkToCatalogUi(
+            link,
+            `${get().settings.preferredLanguage}|${get().settings.preferredBand}`,
+          );
           if (authParam === 'connected') {
             set({ activeScreen: 'settings' });
           }
@@ -2452,7 +2470,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           }
           currentUrl.searchParams.delete('auth');
           currentUrl.searchParams.delete('auth_error');
-          currentUrl.searchParams.delete('screen');
+          for (const name of DEEP_LINK_PARAMS) {
+            currentUrl.searchParams.delete(name);
+          }
           const nextSearch = currentUrl.searchParams.toString();
           const cleanPath = `${currentUrl.pathname}${nextSearch ? `?${nextSearch}` : ''}${currentUrl.hash}`;
           window.history.replaceState({}, '', cleanPath);

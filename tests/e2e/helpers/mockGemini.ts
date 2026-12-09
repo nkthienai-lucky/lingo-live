@@ -331,5 +331,5 @@ export async function seedActiveKeyViaUi(
   await page.getByRole('textbox', { name: 'Gemini API Key', exact: true }).fill(rawKey);
   await page.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
   await expect(page.getByText('Đang dùng', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Trang chủ' }).click();
+  await page.getByRole('button', { name: 'Nói', exact: true }).click();
 }

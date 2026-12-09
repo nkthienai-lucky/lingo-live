@@ -53,7 +53,7 @@ test.describe('UX v2 axe smoke (mobile)', () => {
   test('Library has a measured axe baseline', async ({ page }, testInfo) => {
     skipOutsideMobileProjects(testInfo);
     await goHome(page);
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await expect(page.getByRole('tablist').first()).toBeVisible();
     await scanAndRecord(page, testInfo, 'library');
   });

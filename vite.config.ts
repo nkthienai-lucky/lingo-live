@@ -76,6 +76,24 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           background_color: '#090b10',
           theme_color: '#090b10',
+          // Launcher shortcuts only pre-select a screen (`parseDeepLink`); starting a session still
+          // needs a tap (`ADR-002`).
+          shortcuts: [
+            {
+              name: 'Nói ngay',
+              short_name: 'Nói ngay',
+              description: 'Mở tab Nói để bắt đầu buổi luyện nói',
+              url: '/?tab=speak',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Ôn lỗi',
+              short_name: 'Ôn lỗi',
+              description: 'Mở Sổ lỗi trong tab Ôn tập',
+              url: '/?screen=review&tab=mistakes',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
           icons: [
             { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
             { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

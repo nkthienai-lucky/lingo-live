@@ -291,7 +291,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     // Switch to PTT in settings so Active Speaking can accumulate deterministically in Stage
     await page.getByRole('button', { name: 'Cài đặt' }).click();
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
     // Verify CatalogBrowser loaded 100 items for A1 (20/page -> Trang 1/5)
     const catalog = page.getByTestId('catalog-browser');

@@ -5,5 +5,8 @@
   "settings": "Cài đặt",
   "libraryAndSettings": "Thư viện & Cài đặt",
   "keyVault": "API Key",
-  "closeError": "Đóng thông báo lỗi"
+  "closeError": "Đóng thông báo lỗi",
+  "speakTab": "Nói",
+  "explore": "Khám phá",
+  "review": "Ôn tập"
 }

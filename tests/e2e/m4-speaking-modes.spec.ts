@@ -351,7 +351,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     expect(rest.getEvalCalls()).toBeGreaterThanOrEqual(3);
 
     // 4. Open Library -> Tiến độ (Lộ trình & Radar) tab -> verify SpeakingProgressChart
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Lộ trình & Radar' }).click();
     await expect(page.getByTestId('speaking-progress-chart')).toBeVisible();
     await expect(page.getByTestId('speaking-minutes-14d-svg')).toBeVisible();

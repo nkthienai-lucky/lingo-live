@@ -1,1 +1,65 @@
-{}
+{
+  "explore": {
+    "title": "Khám phá",
+    "subtitle": "Tìm tình huống theo cấp độ, đi theo lộ trình hoặc chọn đề thi.",
+    "tabsLabel": "Mục Khám phá",
+    "tab": {
+      "catalog": "Kho tình huống",
+      "path": "Lộ trình",
+      "exams": "Đề thi"
+    },
+    "exams": {
+      "title": "Đề thi mô phỏng",
+      "intro": "Chọn một đề, rồi quay lại tab Nói để bắt đầu thi thử.",
+      "empty": "Chưa có đề thi nào cho ngôn ngữ này.",
+      "select": "Chọn đề",
+      "selected": "Đang chọn",
+      "custom": "Đề của bạn",
+      "builtin": "Đề có sẵn",
+      "pickedToast": "Đã chọn đề: {{title}}. Mở tab Nói để bắt đầu.",
+      "pickFailed": "Không chọn được đề. Hãy thử lại.",
+      "goSpeak": "Mở tab Nói"
+    }
+  },
+  "review": {
+    "title": "Ôn tập",
+    "subtitle": "Sổ lỗi, cụm câu, lịch sử và tiến độ của bạn.",
+    "subTab": {
+      "charts": "Biểu đồ & Radar",
+      "path": "Lộ trình 15 bài"
+    }
+  },
+  "catalog": {
+    "loading": "Đang tải kho tình huống...",
+    "subtitle": "{{count}} tình huống chuẩn hóa theo cấp độ {{first}}–{{last}} kèm Twist ngẫu nhiên và mở rộng vô hạn #101+.",
+    "subtitleNoCount": "Tình huống chuẩn hóa theo cấp độ {{first}}–{{last}} kèm Twist ngẫu nhiên và mở rộng vô hạn #101+.",
+    "scopeChip": "Chỉ cấp {{level}}",
+    "scopeChipHint": "Đang tìm ở mọi cấp. Bấm để chỉ tìm trong cấp {{level}}.",
+    "scopeChipActiveHint": "Đang chỉ tìm trong cấp {{level}}. Bấm để tìm ở mọi cấp.",
+    "searchAllLevelsNote": "Đang tìm ở mọi cấp",
+    "empty": {
+      "title": "Không tìm thấy tình huống nào khớp bộ lọc hiện tại.",
+      "clearFilters": "Xóa bộ lọc",
+      "searchAllLevels": "Tìm ở mọi cấp",
+      "generateAi": "Tạo 10 tình huống AI về “{{query}}”"
+    },
+    "error": {
+      "title": "Không tải được kho tình huống",
+      "offline": "Bạn đang ngoại tuyến và kho chưa được lưu trên máy này. Kết nối mạng rồi thử lại.",
+      "generic": "Kho tình huống chưa tải được. Hãy kiểm tra kết nối rồi thử lại.",
+      "retry": "Thử lại"
+    },
+    "undo": {
+      "deleted": "Đã xóa tình huống AI {{num}}",
+      "action": "Hoàn tác",
+      "restored": "Đã khôi phục tình huống {{num}}"
+    },
+    "pageInfo": "Trang {{page}}/{{total}} · {{count}} tình huống"
+  },
+  "backConfirm": {
+    "title": "Rời khỏi buổi nói?",
+    "body": "Quay lại sẽ kết thúc buổi nói đang chạy và chuyển sang chấm điểm. Bạn muốn kết thúc buổi nói này?",
+    "stay": "Ở lại buổi nói",
+    "end": "Kết thúc buổi nói"
+  }
+}

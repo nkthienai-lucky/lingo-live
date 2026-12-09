@@ -322,7 +322,8 @@ describe('lazy locale fragments: import-graph guard', () => {
         'StageScreen.tsx',
         'DebriefScreen.tsx',
         'SettingsScreen.tsx',
-        'LibraryScreen.tsx',
+        'ReviewScreen.tsx',
+        'ExploreScreen.tsx',
       ]),
     );
     expect(entrySet.has(resolve(SRC, 'App.tsx'))).toBe(true);

@@ -17,7 +17,8 @@
  * uxPrimitives                          eager (shared primitives; Home will use them)
  * uxDebrief.entry uxMic.entry           eager (background-grading toast/labels, mic device toast)
  * uxDrill                              lazy/drill.ts    Drill panels (m3/, m4/, Shadowing, Placement)
- * uxMode uxNav uxHome                   eager while empty (reserved; move to lazy/ once chunk-only)
+ * uxNav                                lazy/nav.ts      Nav layer, Explore, Review
+ * uxMode uxHome                        eager while empty (reserved; move to lazy/ once chunk-only)
  * uxOnboarding uxReview uxProgress      (same)
  * uxPlatform
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
@@ -25,6 +26,7 @@
  * uxDebrief                             lazy/debrief.ts  DebriefScreen
  * debriefTrust                          lazy/debriefTrust.ts  DebriefScreen, LibraryScreen, progress chart
  * uxSettings settingsRecovery           lazy/settings.ts SettingsScreen, KeyVaultModal, BYO/language modals
+ * uxNav                                 lazy/nav.ts      ExploreScreen, ReviewScreen, CatalogBrowser
  */
 import app from './vi/app.json';
 import nav from './vi/nav.json';
@@ -39,7 +41,6 @@ import uxShell from './vi/uxShell.json';
 import uxDebriefEntry from './vi/uxDebrief.entry.json';
 import uxMicEntry from './vi/uxMic.entry.json';
 import uxMode from './vi/uxMode.json';
-import uxNav from './vi/uxNav.json';
 import uxHome from './vi/uxHome.json';
 import uxOnboarding from './vi/uxOnboarding.json';
 import uxReview from './vi/uxReview.json';
@@ -56,6 +57,7 @@ import type uxMic from './vi/uxMic.json';
 import type uxStage from './vi/uxStage.json';
 import type uxDebrief from './vi/uxDebrief.json';
 import type uxSettings from './vi/uxSettings.json';
+import type uxNav from './vi/uxNav.json';
 
 /** Full key space (eager + lazy); drives `LocaleKey` so lazy keys stay type-checked. */
 type ViDictionary = {
@@ -161,7 +163,6 @@ registerLocaleFragment({
   uxDebrief: uxDebriefEntry,
   uxMic: uxMicEntry,
   uxMode,
-  uxNav,
   uxHome,
   uxOnboarding,
   uxReview,

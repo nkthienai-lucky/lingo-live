@@ -1,4 +1,4 @@
-import { BookOpen, Home, LogIn, Monitor, Moon, Settings, Sun } from 'lucide-react';
+import { BookOpen, Compass, LogIn, Mic, Monitor, Moon, Settings, Sun } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createAppError,
@@ -19,6 +19,8 @@ import { InlineAlert } from './ui/components/ui/InlineAlert';
 import { ToastRegion } from './ui/components/ui/ToastRegion';
 import { useToastStore } from './state/toastStore';
 import { useDocumentTitle } from './ui/hooks/useDocumentTitle';
+import { goToTab } from './ui/nav/goToTab';
+import { canonicalScreen } from './ui/nav/navScreens';
 import { useOnlineStatus } from './ui/hooks/useOnlineStatus';
 import { HomeScreen } from './ui/screens/HomeScreen';
 import { isPrefetchInFlight, prefetchNow, prefetchOnIdle } from './ui/utils/prefetch';
@@ -27,7 +29,8 @@ import { canReloadNow, reloadApp } from './ui/utils/reloadApp';
 const loadKeyVault = () => import('./ui/components/KeyVaultModal');
 const loadStage = () => import('./ui/screens/StageScreen');
 const loadWarmup = () => import('./ui/screens/WarmupScreen');
-const loadLibrary = () => import('./ui/screens/LibraryScreen');
+const loadExplore = () => import('./ui/screens/ExploreScreen');
+const loadReview = () => import('./ui/screens/ReviewScreen');
 const loadSettings = () => import('./ui/screens/SettingsScreen');
 
 const KeyVaultModal = lazy(loadKeyVault);
@@ -39,8 +42,18 @@ declare global {
 const StageScreen = lazy(() => loadStage().then((mod) => ({ default: mod.StageScreen })));
 const WarmupScreen = lazy(() => loadWarmup().then((mod) => ({ default: mod.WarmupScreen })));
 const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
-const LibraryScreen = lazy(loadLibrary);
+const ExploreScreen = lazy(loadExplore);
+const ReviewScreen = lazy(loadReview);
+const NavLayer = lazy(() => import('./ui/nav/NavLayer'));
 const SettingsScreen = lazy(loadSettings);
+
+/** Bottom bar / rail order: Nói · Khám phá · Ôn tập · Cài đặt (`OD-05`). */
+const NAV_ITEMS = [
+  { id: 'home', labelKey: 'nav.speakTab', Icon: Mic, load: undefined },
+  { id: 'explore', labelKey: 'nav.explore', Icon: Compass, load: loadExplore },
+  { id: 'review', labelKey: 'nav.review', Icon: BookOpen, load: loadReview },
+  { id: 'settings', labelKey: 'nav.settings', Icon: Settings, load: loadSettings },
+] as const;
 
 const THEME_MIRROR_KEY = 'lingo.theme.v1';
 const CANVAS_FALLBACK = { dark: '#090b10', light: '#f6f7fa' } as const;
@@ -77,7 +90,7 @@ function ScreenSkeleton({ screen, testId }: { screen: AppScreen; testId: string 
       className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6"
     >
       <span className="sr-only">{t('uxShell.loadingScreen')}</span>
-      {screen === 'library' ? (
+      {screen === 'review' || screen === 'explore' ? (
         <>
           <SkeletonBlock className="h-11 w-full max-w-md" />
           <SkeletonBlock className="h-28 w-full" />
@@ -133,6 +146,7 @@ function toBootRetryError(err: AppError): LingoAppError {
 export function App() {
   const bootstrapped = useAppStore((s) => s.bootstrapped);
   const activeScreen = useAppStore((s) => s.activeScreen);
+  const hasSession = useAppStore((s) => s.sessions.some((session) => session.deletedAt == null));
   const theme = useAppStore((s) => s.theme);
   const motionPreference = useAppStore((s) => s.settings.motionPreference);
   const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
@@ -148,6 +162,7 @@ export function App() {
   const sessionState = useSessionStore((s) => s.sessionState);
   const evaluatingOrigin = useSessionStore((s) => s.evaluatingOrigin);
 
+  const screen = canonicalScreen(activeScreen);
   const [isKeyVaultOpen, setIsKeyVaultOpen] = useState(false);
   const [bootAttempt, setBootAttempt] = useState(0);
   const [chunkFailed, setChunkFailed] = useState(false);
@@ -163,7 +178,7 @@ export function App() {
     state: SessionState;
     origin: 'stage' | 'debrief' | null;
   }>({ state: sessionState, origin: evaluatingOrigin });
-  const prevScreenRef = useRef<AppScreen>(activeScreen);
+  const prevScreenRef = useRef<AppScreen>(screen);
   const screenShellRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -288,8 +303,10 @@ export function App() {
     return prefetchOnIdle([loadKeyVault, loadWarmup, loadStage]);
   }, [bootstrapped]);
 
-  useDocumentTitle(t(SCREEN_TITLE_KEY[activeScreen]));
+  useDocumentTitle(t(SCREEN_TITLE_KEY[screen]));
 
+  // Back (browser, PWA and Android) follows `history`; it only ever asks before leaving a live
+  // session and never ends it or reloads (`BR-31`, `UX-NAV-01`, `UX-XC-40`).
   useEffect(() => {
     const prev = prevSessionRef.current;
     prevSessionRef.current = { state: sessionState, origin: evaluatingOrigin };
@@ -316,11 +333,14 @@ export function App() {
     if (isKeyVaultOpen) {
       return;
     }
-    if (prevScreenRef.current === activeScreen) {
+    if (prevScreenRef.current === screen) {
       return;
     }
-    prevScreenRef.current = activeScreen;
+    prevScreenRef.current = screen;
     if (
+      // Explore/Review restore their own remembered offset (`UX-NAV-07`).
+      screen !== 'explore' &&
+      screen !== 'review' &&
       typeof window !== 'undefined' &&
       typeof window.scrollTo === 'function' &&
       !/jsdom/i.test(navigator.userAgent)
@@ -356,7 +376,7 @@ export function App() {
     });
     observer.observe(container, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [activeScreen, isKeyVaultOpen]);
+  }, [screen, isKeyVaultOpen]);
 
   const isBusyLiveSession =
     sessionState === 'Connecting' ||
@@ -367,14 +387,6 @@ export function App() {
   // Home stays reachable while grading runs in the background (`UX-DBF-16`); other screens could
   // start a session and discard the in-flight evaluation, so they stay locked.
   const isHomeLocked = isBusyLiveSession && sessionState !== 'Evaluating';
-
-  const navigateTopNav = (screen: 'home' | 'library' | 'settings') => {
-    const current = useSessionStore.getState().sessionState;
-    if (current === 'Warmup' || current === 'ErrorFallback' || current === 'Debrief') {
-      useSessionStore.getState().resetToIdle();
-    }
-    setActiveScreen(screen);
-  };
 
   const cycleTheme = () => {
     const nextTheme = theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system';
@@ -406,7 +418,7 @@ export function App() {
       case 'EXPORT_BACKUP':
       case 'CONFIGURE_SYNC':
         clearLastError();
-        navigateTopNav('settings');
+        goToTab('settings');
         break;
       case 'OPEN_HTTPS':
         window.location.assign(window.location.href.replace(/^http:/, 'https:'));
@@ -451,8 +463,7 @@ export function App() {
 
   const chunkReloadable = canReloadNow();
 
-  const isCompactStageHeader =
-    (activeScreen === 'stage' && isBusyLiveSession) || activeScreen === 'warmup';
+  const isCompactStageHeader = (screen === 'stage' && isBusyLiveSession) || screen === 'warmup';
   const showPwaBanner =
     pwaUpdateAvailable && (sessionState === 'Idle' || sessionState === 'Debrief');
   const isGoogleSignedIn = googleAuthStatus === 'signed_in' && googleUser !== null;
@@ -478,7 +489,7 @@ export function App() {
               type="button"
               aria-label={t('app.name')}
               disabled={isHomeLocked}
-              onClick={() => navigateTopNav('home')}
+              onClick={() => goToTab('home')}
               className="lingo-press lingo-focusable min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)] ring-1 ring-inset ring-white/10">
@@ -499,68 +510,7 @@ export function App() {
               <span className="tracking-tight">{t('app.name')}</span>
             </button>
 
-            <nav
-              aria-label={t('uxShell.navLabel')}
-              className={`${
-                isCompactStageHeader
-                  ? 'hidden md:inline-flex'
-                  : 'inline-flex max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:border-t max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)]/95 max-sm:px-2 max-sm:pt-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-md'
-              } order-2 items-center gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] p-1 sm:ml-auto`}
-            >
-              <button
-                type="button"
-                aria-label={t('nav.home')}
-                disabled={isHomeLocked}
-                aria-current={activeScreen === 'home' ? 'page' : undefined}
-                onClick={() => navigateTopNav('home')}
-                className={`lingo-press lingo-focusable min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeScreen === 'home'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/45 hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('nav.home')}</span>
-              </button>
-
-              <button
-                type="button"
-                aria-label={t('nav.library')}
-                disabled={isBusyLiveSession}
-                aria-current={activeScreen === 'library' ? 'page' : undefined}
-                onClick={() => navigateTopNav('library')}
-                onPointerEnter={() => prefetchNow(loadLibrary)}
-                onFocus={() => prefetchNow(loadLibrary)}
-                className={`lingo-press lingo-focusable min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeScreen === 'library'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/45 hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('nav.library')}</span>
-              </button>
-
-              <button
-                type="button"
-                aria-label={t('nav.settings')}
-                disabled={isBusyLiveSession}
-                aria-current={activeScreen === 'settings' ? 'page' : undefined}
-                onClick={() => navigateTopNav('settings')}
-                onPointerEnter={() => prefetchNow(loadSettings)}
-                onFocus={() => prefetchNow(loadSettings)}
-                className={`lingo-press lingo-focusable min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-                  activeScreen === 'settings'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/45 hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{t('nav.settings')}</span>
-              </button>
-            </nav>
-
-            <div className="order-3 flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="order-3 ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
               {!isOnline && (
                 <span
                   data-testid="offline-pill"
@@ -575,7 +525,7 @@ export function App() {
                   data-testid="header-google-profile-btn"
                   aria-label={t('uxShell.googleAccount', { name: googleUser.name })}
                   disabled={isBusyLiveSession}
-                  onClick={() => navigateTopNav('settings')}
+                  onClick={() => goToTab('settings')}
                   className="lingo-press lingo-focusable min-h-10 sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/45 bg-[var(--tint-success-bg)]/50 px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--tint-success-bg)] disabled:opacity-50 sm:px-2.5"
                 >
                   <span
@@ -589,7 +539,10 @@ export function App() {
                   </span>
                 </button>
               ) : (
-                googleAuthStatus === 'signed_out' && (
+                // Sign-in is optional (`BR-35`): hidden until the learner has a session, so it never
+                // competes with the first-run "add an API key" CTA (`UX-NAV-05`).
+                googleAuthStatus === 'signed_out' &&
+                hasSession && (
                   <button
                     type="button"
                     data-testid="header-google-signin-btn"
@@ -604,12 +557,13 @@ export function App() {
                 )
               )}
 
+              {/* Theme lives in Settings; the cycling shortcut stays on desktop only (`UX-NAV-06`). */}
               <button
                 type="button"
                 aria-label={themeAriaLabel}
                 title={themeAriaLabel}
                 onClick={cycleTheme}
-                className="lingo-press lingo-focusable min-h-10 min-w-10 sm:min-h-11 sm:min-w-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] hover:border-[var(--border-control-hover)] hover:bg-[var(--surface-control-hover)] hover:text-[var(--text-primary)]"
+                className="lingo-press lingo-focusable max-sm:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] hover:border-[var(--border-control-hover)] hover:bg-[var(--surface-control-hover)] hover:text-[var(--text-primary)]"
               >
                 {theme === 'dark' ? (
                   <Moon className="h-4 w-4" aria-hidden="true" />
@@ -622,6 +576,41 @@ export function App() {
             </div>
           </div>
         </header>
+
+        {/* Bottom bar below `lg`, left rail from `lg` (`UX-NAV-03`, `UX-NAV-04`). */}
+        <nav
+          aria-label={t('uxShell.navLabel')}
+          className={
+            isCompactStageHeader
+              ? 'hidden'
+              : 'fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 gap-1 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-14 lg:flex lg:w-20 lg:flex-col lg:gap-1.5 lg:border-r lg:border-t-0 lg:px-2 lg:py-4'
+          }
+        >
+          {NAV_ITEMS.map(({ id, labelKey, Icon, load }) => {
+            const active = screen === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`nav-tab-${id}`}
+                aria-label={t(labelKey)}
+                disabled={id === 'home' ? isHomeLocked : isBusyLiveSession}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => goToTab(id)}
+                onPointerEnter={load ? () => prefetchNow(load) : undefined}
+                onFocus={load ? () => prefetchNow(load) : undefined}
+                className={`lingo-press lingo-focusable min-h-12 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl px-1 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                  active
+                    ? 'bg-[var(--tint-brand-bg)] text-[var(--accent-text)] ring-1 ring-[var(--border-subtle)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t(labelKey)}</span>
+              </button>
+            );
+          })}
+        </nav>
 
         {(showPwaBanner || Boolean(lastAppError) || !isOnline || chunkFailed) && (
           <div className="mx-auto flex max-w-6xl flex-col gap-3 px-[max(1rem,var(--safe-left,env(safe-area-inset-left,0px)))] pr-[max(1rem,var(--safe-right,env(safe-area-inset-right,0px)))] pt-3">
@@ -664,7 +653,10 @@ export function App() {
           </div>
         )}
 
-        <div ref={screenShellRef}>
+        <div
+          ref={screenShellRef}
+          className={isCompactStageHeader ? undefined : 'sm:max-lg:pb-16 lg:pl-20'}
+        >
           <AppErrorBoundary>
             {!bootstrapped ? (
               lastAppError ? (
@@ -672,32 +664,33 @@ export function App() {
                   <ErrorSurface error={toBootRetryError(lastAppError)} onAction={retryBoot} />
                 </div>
               ) : (
-                <ScreenSkeleton screen={activeScreen} testId="app-boot-skeleton" />
+                <ScreenSkeleton screen={screen} testId="app-boot-skeleton" />
               )
             ) : (
-              <Suspense
-                fallback={<ScreenSkeleton screen={activeScreen} testId="screen-skeleton" />}
-              >
-                <div key={activeScreen} className="lingo-screen-in">
-                  {activeScreen === 'home' && (
+              <Suspense fallback={<ScreenSkeleton screen={screen} testId="screen-skeleton" />}>
+                <div key={screen} className="lingo-screen-in">
+                  {screen === 'home' && (
                     <HomeScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
                   )}
-                  {activeScreen === 'warmup' && (
+                  {screen === 'warmup' && (
                     <WarmupScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
                   )}
-                  {activeScreen === 'stage' && (
+                  {screen === 'stage' && (
                     <StageScreen
                       isKeyVaultOpen={isKeyVaultOpen}
                       onOpenKeyVault={() => setIsKeyVaultOpen(true)}
                     />
                   )}
-                  {activeScreen === 'debrief' && (
+                  {screen === 'debrief' && (
                     <DebriefScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
                   )}
-                  {activeScreen === 'library' && (
-                    <LibraryScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                  {screen === 'explore' && (
+                    <ExploreScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
                   )}
-                  {activeScreen === 'settings' && <SettingsScreen />}
+                  {screen === 'review' && (
+                    <ReviewScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                  )}
+                  {screen === 'settings' && <SettingsScreen />}
                 </div>
               </Suspense>
             )}
@@ -715,6 +708,9 @@ export function App() {
           </Suspense>
         </LazyPanelBoundary>
       )}
+      <Suspense fallback={null}>
+        <NavLayer screen={screen} />
+      </Suspense>
       <ToastRegion />
     </div>
   );
