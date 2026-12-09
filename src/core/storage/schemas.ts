@@ -207,6 +207,7 @@ export const ExamQuestionItemSchema: z.ZodType<ExamQuestionItem> = z.object({
   cueCardBullets: z.array(z.string().min(1)).optional(),
   promptText: z.string().min(1),
   imageAssetPath: PackAssetPathSchema.optional(),
+  imageAltVi: z.string().min(1).max(240).optional(),
   audioAssetPath: PackAssetPathSchema.optional(),
   infoCard: z
     .object({
@@ -727,6 +728,7 @@ export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
   topicTitle: z.string(),
   examType: ExamTypeSchema.optional(),
   examPartFilter: z.string().optional(),
+  reconnectPausedSec: z.number().int().nonnegative().optional(),
   maxRawScore: z.number().optional(),
   activeSpeakingSec: z.number().nonnegative(),
   totalWordCount: z.number().int().nonnegative(),

@@ -1258,6 +1258,7 @@ describe('sessionStore', () => {
     ws.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
     await vi.advanceTimersByTimeAsync(150);
     useSessionStore.getState().skipExamPrep();
+    await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
 
     await useSessionStore.getState().submitExamEarly();
@@ -1565,6 +1566,7 @@ describe('sessionStore', () => {
     h.audio.triggerDrained();
     await vi.advanceTimersByTimeAsync(150);
     useSessionStore.getState().skipExamPrep();
+    await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
 
     // End session with failing eval -> text_fallback, then retryAudioEvaluation -> must match partial exam maxRawScore (35)
@@ -2520,6 +2522,7 @@ describe('sessionStore', () => {
     // Skip prep -> enters 120s speak; finish Q2 via completeFlexibleExamTurn? No, Q2 is locked_timer; let's verify timer advances to Q3
     useSessionStore.getState().skipExamPrep();
     expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     expect(h.adapters.audio.isMicGateOpen()).toBe(true);
     h.audio.emitCaptureChunk(makeSpeechChunk());
 

@@ -579,7 +579,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       );
       await expect(page.getByText('Đang đọc đề...')).toBeVisible();
       wsIelts.sendJson({ serverContent: { turnComplete: true } });
-      await expect(page.getByText('Trả lời linh hoạt (PTT)')).toBeVisible();
+      await expect(page.getByText('Bấm micro để trả lời, bấm Xong khi trả lời xong')).toBeVisible();
       const finishTurnBtn = page.getByRole('button', { name: 'Xong câu trả lời' });
       await expect(finishTurnBtn).toBeVisible();
       if (q === 1) {

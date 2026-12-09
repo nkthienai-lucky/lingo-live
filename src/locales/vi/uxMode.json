@@ -1,1 +1,75 @@
-{}
+{
+  "exam": {
+    "practiceBadge": "Chế độ luyện",
+    "submit": "Nộp bài",
+    "submitEarlyHint": "nộp sớm",
+    "reading": "Đang đọc đề...",
+    "reconnecting": "Đang nối lại — đồng hồ tạm dừng",
+    "stepsLabel": "Tiến trình câu thi",
+    "stepOf": "Bước {{current}}/{{total}} · {{label}}",
+    "steps": {
+      "info": "Đọc bảng",
+      "readingAudio": "Nghe đề",
+      "readingText": "Đọc đề",
+      "prep": "Chuẩn bị",
+      "speak": "Nói"
+    },
+    "phase": {
+      "info": "Câu {{current}}/{{total}} · Đọc bảng {{sec}} giây",
+      "reading": "Câu {{current}}/{{total}} · Đang đọc đề",
+      "prep": "Câu {{current}}/{{total}} · Chuẩn bị {{sec}} giây",
+      "speak": "Câu {{current}}/{{total}} · Bắt đầu nói — {{sec}} giây",
+      "speakFlexible": "Câu {{current}}/{{total}} · Đến lượt bạn trả lời — bấm micro để bắt đầu"
+    },
+    "resumed": "Tiếp tục câu {{current}} · còn {{time}}",
+    "lock": {
+      "auto": "Micro tự bật khi đến lượt nói",
+      "flexible": "Bấm micro để trả lời, bấm Xong khi trả lời xong",
+      "audioPlaying": "Đang phát đề nghe",
+      "audioReady": "Đề nghe"
+    },
+    "finishAnswer": "Xong câu trả lời",
+    "skipPrep": "Bỏ qua chuẩn bị",
+    "hskk": {
+      "maskBanner": "Nghe đề âm thanh (ẩn chữ như thi thật)",
+      "showText": "Hiện chữ (luyện tập)",
+      "hideText": "Ẩn chữ như thi thật"
+    },
+    "stimulus": {
+      "storyboardTitle": "Trình tự 4 tranh",
+      "storyboardHint": "Gợi ý cấu trúc — không phải đề",
+      "panelTitles": {
+        "1": "Bối cảnh ban đầu",
+        "2": "Sự việc phát sinh",
+        "3": "Hành động xử lý",
+        "4": "Kết quả / Kết luận"
+      },
+      "panelGuides": {
+        "1": "Giới thiệu nhân vật, địa điểm và tình huống mở đầu.",
+        "2": "Mô tả sự cố hoặc tình huống bất ngờ xảy ra.",
+        "3": "Nêu cách nhân vật giải quyết hoặc trao đổi.",
+        "4": "Kết thúc câu chuyện và nêu kết quả cuối cùng."
+      },
+      "chartLabel": "Biểu đồ số liệu {{title}}",
+      "dataColumn": "Số liệu",
+      "pictureAlt": "Hình ảnh câu hỏi {{qNum}}"
+    },
+    "confirm": {
+      "body": "Đã xong {{completed}}/{{total}}. Câu {{current}} đang làm dở sẽ được chấm phần đã ghi.",
+      "strictClock": "Đồng hồ vẫn chạy — còn {{time}}.",
+      "practiceClock": "Đồng hồ và micro tạm dừng cho tới khi bạn chọn tiếp."
+    },
+    "phaseLabel": {
+      "info": "Đọc bảng",
+      "prep": "Chuẩn bị",
+      "speak": "Đang trả lời"
+    }
+  },
+  "dock": {
+    "hint": "Gợi ý",
+    "more": "Thêm tùy chọn",
+    "moreShort": "Thêm",
+    "menuSubtitles": "Đổi mức phụ đề",
+    "menuEnd": "Kết thúc phiên"
+  }
+}
