@@ -102,7 +102,7 @@ export function ModalShell({
           onClose();
         }
       }}
-      className={`lingo-backdrop-in fixed inset-0 z-50 flex justify-center bg-[var(--scrim,rgb(2_6_23/0.7))] p-3 backdrop-blur-sm max-sm:backdrop-blur-none sm:p-4 ${
+      className={`lingo-backdrop-in fixed inset-0 z-50 flex justify-center bg-[var(--scrim)] p-3 backdrop-blur-sm max-sm:backdrop-blur-none sm:p-4 ${
         isSheet ? 'items-end max-sm:p-0 sm:items-center' : 'items-center'
       }`}
     >

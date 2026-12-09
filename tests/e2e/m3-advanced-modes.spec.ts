@@ -493,7 +493,8 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await expect(page.getByTestId('study-path-panel')).toBeVisible();
     await expect(page.getByTestId('study-lesson-en-sp-15')).toBeVisible();
 
-    // Export Anki CSV for Mistakes & verify OWASP neutralization
+    // Export Anki CSV for Mistakes & verify OWASP neutralization (back to Ôn tập from Khám phá)
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Sổ lỗi sai' }).click();
     const [mistakesDownload] = await Promise.all([
       page.waitForEvent('download'),
