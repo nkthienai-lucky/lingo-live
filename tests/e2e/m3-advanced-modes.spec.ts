@@ -169,7 +169,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
 
     // 1. Daily Voice Diary 120s
     await page.getByLabel('Chế độ').selectOption('diary');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await homeStartButton(page).click();
 
     const wsDiary = await wsMock.waitForSession(0);
     wsDiary.sendJson({ setupComplete: {} });
@@ -206,7 +206,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
 
     // 2. 4-3-2 Fluency Drill (180s -> 120s -> 90s)
     await page.getByLabel('Chế độ').selectOption('drill_432');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await homeStartButton(page).click();
 
     const wsDrill = await wsMock.waitForSession(1);
     wsDrill.sendJson({ setupComplete: {} });
@@ -251,7 +251,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
       .fill('Remote engineering beats open offices');
     await debateSetup.getByLabel('Lập trường của bạn').selectOption('con');
 
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await homeStartButton(page).click();
     const wsDebate = await wsMock.waitForSession(2);
     const setupMsg = await wsDebate.waitForSent((m) => 'setup' in m);
     expect(JSON.stringify(setupMsg.setup)).toContain('Remote engineering beats open offices');
@@ -273,7 +273,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
     await page.getByLabel('Chế độ').selectOption('interpret');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await homeStartButton(page).click();
 
     const ws0 = await wsMock.waitForSession(0);
     const setup0 = await ws0.waitForSent((m) => 'setup' in m);

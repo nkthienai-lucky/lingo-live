@@ -110,7 +110,7 @@ async function setupEvaluatorRest(page: Page): Promise<EvalController> {
 }
 
 async function speakOneTurnAndEnd(page: Page, wsMock: Awaited<ReturnType<typeof setupMockLiveWs>>) {
-  await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+  await homeStartButton(page).click();
   const ws = await wsMock.waitForSession(0);
   ws.sendJson({ setupComplete: {} });
   // On a phone the Turn Pill replaces the waveform orb (`UX-STG-15`), so the listening state is its label.

@@ -22,7 +22,7 @@ function skipOutsideMobileProjects(testInfo: TestInfo): void {
 
 async function goHome(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
   // Bootstrap finished once the Home stat tiles render; scanning earlier misses lazy content.
   await expect(page.getByTestId('home-stat-sessions')).toBeVisible();
   await page.waitForLoadState('networkidle');
