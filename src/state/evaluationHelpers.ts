@@ -9,6 +9,7 @@ import type {
   LanguageCode,
   PronunciationMetrics,
   PronunciationSentenceResult,
+  SessionRecord,
   TrackId,
   TurnRecord,
 } from '../core/storage/types';
@@ -85,6 +86,50 @@ export function buildFallbackDimensions(
   ];
 }
 
+/** Marker note written only by `buildTextFallbackEvaluation` (persisted verbatim on the session). */
+export const TEXT_FALLBACK_NOTES_VI =
+  'Chấm nhanh từ transcript (Audio Evaluator tạm thời quá tải hoặc ngoại tuyến). Các đoạn ghi âm WAV vẫn được giữ lại để bạn bấm "Chấm lại bằng audio".';
+
+/**
+ * Display-only trust level of a persisted evaluation (`HF-01`, `BR-17`):
+ * - `audio`: real Evaluator result (multimodal audio or legacy/interpret modes).
+ * - `estimated`: real text-only result or Decision-calibrated fallback — show as "Ước lượng".
+ * - `placeholder`: deterministic local fallback (band = target band, hardcoded ratios) — no real score.
+ * - `unscored`: no evaluation stored.
+ */
+export type EvaluationTrustLevel = 'audio' | 'estimated' | 'placeholder' | 'unscored';
+
+/** Derives the display trust level from existing persisted fields (no schema change). */
+export function getEvaluationTrustLevel(
+  session: Pick<SessionRecord, 'evaluation' | 'evaluationMode'>,
+): EvaluationTrustLevel {
+  const evaluation = session.evaluation;
+  if (!evaluation) {
+    return 'unscored';
+  }
+  if (session.evaluationMode !== 'text_fallback') {
+    return 'audio';
+  }
+  if (
+    !evaluation.decisionCalibration &&
+    evaluation.audioPronunciationNotesVi === TEXT_FALLBACK_NOTES_VI
+  ) {
+    return 'placeholder';
+  }
+  return 'estimated';
+}
+
+/** Returns the band that may be shown as a score, or `null` when no real score exists. */
+export function getTrustedBandDisplay(
+  session: Pick<SessionRecord, 'evaluation' | 'evaluationMode'>,
+): string | null {
+  const level = getEvaluationTrustLevel(session);
+  if (level === 'audio' || level === 'estimated') {
+    return session.evaluation?.overallBand ?? null;
+  }
+  return null;
+}
+
 /**
  * Generates a deterministic local `text_fallback` evaluation when the Multimodal Audio Evaluator
  * fails (`429`/`503`/offline), preserving WAV clips for `retryAudioEvaluation()` (`BR-17`, `TC-19`).
@@ -131,8 +176,7 @@ export function buildTextFallbackEvaluation(params: {
     ...(scaledNumericScore !== undefined ? { scaledNumericScore } : {}),
     ...(partialSampleWarning !== undefined ? { partialSampleWarning } : {}),
     dimensions,
-    audioPronunciationNotesVi:
-      'Chấm nhanh từ transcript (Audio Evaluator tạm thời quá tải hoặc ngoại tuyến). Các đoạn ghi âm WAV vẫn được giữ lại để bạn bấm "Chấm lại bằng audio".',
+    audioPronunciationNotesVi: TEXT_FALLBACK_NOTES_VI,
     contextualFillerCount: 0,
     upgradeLadder: [],
     extractedMistakes: [],

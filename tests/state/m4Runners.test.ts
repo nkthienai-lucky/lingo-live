@@ -1219,4 +1219,83 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     hRetell.audio.triggerDrained();
     expect(useSessionStore.getState().readySubState).toBe('Listening');
   });
+  it.each([
+    ['diary', 'diaryRunner'],
+    ['drill_432', 'drill432Runner'],
+  ] as const)(
+    'toggleHandsFreePause really pauses/resumes %s monologue and the mic gate under micMode=push_to_talk',
+    async (mode, runnerFile) => {
+      await import(`../../src/state/runners/${runnerFile}`);
+      vi.useFakeTimers();
+      const h = setupHarness({ settings: { micMode: 'push_to_talk' } });
+
+      await useSessionStore.getState().startSession({
+        language: 'en',
+        track: 'everyday',
+        mode,
+        targetBand: 'B1',
+        wsFactory: h.wsFactory,
+        restClient: h.restClient,
+      });
+      const ws = h.sockets[0]!;
+      ws.open();
+      ws.emitServerJson({ setupComplete: {} });
+      await flushMicrotasks();
+
+      const st = () => useSessionStore.getState();
+      expect(st().micMode).toBe('push_to_talk');
+      expect(st().isMicPaused).toBe(false);
+      expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+
+      st().toggleHandsFreePause();
+      expect(st().isMicPaused).toBe(true);
+      expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+
+      st().toggleHandsFreePause();
+      expect(st().isMicPaused).toBe(false);
+      expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    },
+  );
+  it('records storyTurnCount (AI turns so far) when Retell moves to user_retell', async () => {
+    await import('../../src/state/runners/retellRunner');
+    vi.useFakeTimers();
+    const h = setupHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'retell',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0]!;
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    useSessionStore.setState({
+      turns: [
+        {
+          id: 'story-1',
+          speaker: 'ai',
+          text: 'Story part one.',
+          durationSec: 3,
+          hasAudioClip: false,
+          timestampMs: 1000,
+        },
+        {
+          id: 'story-2',
+          speaker: 'ai',
+          text: 'Story part two.',
+          durationSec: 3,
+          hasAudioClip: false,
+          timestampMs: 2000,
+        },
+      ],
+    });
+    useSessionStore.getState().startRetellSpeaking();
+    expect(useSessionStore.getState().retellState?.phase).toBe('user_retell');
+    expect(useSessionStore.getState().retellState?.storyTurnCount).toBe(2);
+  });
 });

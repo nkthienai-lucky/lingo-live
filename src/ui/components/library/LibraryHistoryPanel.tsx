@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatClock } from '../../utils/formatClock';
 import { formatUiError } from '../../utils/formatUiError';
@@ -130,7 +131,14 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
       ) : (
         <ul className="flex flex-col gap-3">
           {filteredSessions.map((session) => {
-            const band = session.evaluation?.overallBand ?? session.targetBand;
+            const trustLevel = getEvaluationTrustLevel(session);
+            const band = session.evaluation?.overallBand;
+            const bandText =
+              trustLevel === 'audio' && band
+                ? t('screens.library.historyPanel.bandLabel', { band })
+                : trustLevel === 'estimated' && band
+                  ? t('debriefTrust.bandEstimated', { band })
+                  : t('debriefTrust.bandUnscored');
             const isFallback = session.evaluationMode === 'text_fallback';
             return (
               <li
@@ -145,8 +153,15 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
                     <span className="text-[var(--text-secondary)]">
                       {formatTrackLabel(session.track)} · {formatTrainingModeLabel(session.mode)}
                     </span>
-                    <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums font-semibold text-[var(--state-success)]">
-                      {t('screens.library.historyPanel.bandLabel', { band })}
+                    <span
+                      data-trust={trustLevel}
+                      className={`rounded-md px-2 py-0.5 tabular-nums font-semibold ${
+                        trustLevel === 'audio'
+                          ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                          : 'bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {bandText}
                     </span>
                     <span
                       className={`rounded-md px-2 py-0.5 font-medium ${

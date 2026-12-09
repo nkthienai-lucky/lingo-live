@@ -446,8 +446,10 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     fireEvent.click(btn);
     expect(toggleHandsFreePause).toHaveBeenCalledTimes(1);
 
-    // retell qa respects hands_free so learner can answer naturally without forced PTT
+    // retell qa: the real mic gate opens only on isPttPressed (auto-VAD is always disabled
+    // for retell, SPEC-API-01), so the button must drive PTT even under hands_free (HF-04).
     toggleHandsFreePause.mockClear();
+    setPttPressed.mockClear();
     useSessionStore.setState({
       micMode: 'hands_free',
       retellState: {
@@ -458,8 +460,9 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     });
     rerender(<MicPttControl />);
     expect(btn).toBeEnabled();
-    fireEvent.click(btn);
-    expect(toggleHandsFreePause).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(btn, { pointerId: 2 });
+    expect(setPttPressed).toHaveBeenCalledWith(true);
+    expect(toggleHandsFreePause).not.toHaveBeenCalled();
   });
 
   it('StageScreen mounts lazy M4 mode panels, checklist, suppresses SilenceNudgeBanner & [H], and wires [R] locally', async () => {

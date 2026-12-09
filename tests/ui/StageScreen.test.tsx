@@ -699,20 +699,16 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
 
       const { container } = render(<StageScreen />);
 
-      // Main sr-only h1, inline stage-mic-card (no fixed bottom overlay or duplicate dock buttons), TranscriptPane order-first lg:order-last
+      // Main sr-only h1, in-flow mic dock (no fixed bottom overlay), TranscriptPane order-first lg:order-last
       expect(
         screen.getByRole('heading', { level: 1, name: /Hội thoại trực tiếp/i }),
       ).toBeInTheDocument();
       const mainEl = container.querySelector('main');
-      expect(mainEl?.className).toContain('pb-6');
       expect(mainEl?.className).not.toContain('pb-52');
       expect(container.querySelector('.order-first.lg\\:order-last')).not.toBeNull();
       expect(container.querySelector('.fixed.inset-x-0.bottom-0')).toBeNull();
-      const micCard = screen.getByTestId('stage-mic-card');
-      expect(micCard).toBeInTheDocument();
-      expect(within(micCard).queryByText('Chậm')).toBeNull();
-      expect(within(micCard).queryByText('Gợi ý')).toBeNull();
-      expect(within(micCard).queryByText('Phụ đề')).toBeNull();
+      const micDock = screen.getByTestId('stage-mic-dock');
+      expect(within(micDock).getByTestId('mic-ptt-button')).toBeInTheDocument();
 
       // Inline Ready non-fatal error LL-AUD-304 & dismiss
       const alert = screen.getByRole('alert');
@@ -922,9 +918,90 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       rerender(<MicPttControl />);
       const btn = screen.getByTestId('mic-ptt-button');
       expect(btn).toBeDisabled();
-      expect(btn).toHaveAttribute('aria-label', expect.stringMatching(/Đang thu bài thi tự động/i));
-      expect(screen.getByText(/Đang thu bài thi tự động/i)).toBeInTheDocument();
+      expect(btn).toHaveAttribute('aria-label', expect.stringMatching(/Đang ghi bài thi/i));
+      expect(screen.getByText(/Đang ghi bài thi/i)).toBeInTheDocument();
       expect(screen.queryByText(/Giữ SPACE/i)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Stage mobile layout: mic dock & exam-first order (HF-05, HF-06)', () => {
+    it('renders the mic dock as a non-scrolling last row after the transcript with safe-area padding', () => {
+      render(<StageScreen />);
+      const main = document.querySelector('main')!;
+      expect(main.className).toContain('max-lg:h-[calc(100dvh-4rem)]');
+      expect(main.className).toContain('max-lg:overflow-hidden');
+
+      const scroll = screen.getByTestId('stage-scroll-region');
+      expect(scroll.className).toContain('min-h-0');
+      expect(scroll.className).toContain('max-lg:overflow-y-auto');
+
+      const transcript = screen.getByTestId('stage-transcript-region');
+      const dock = screen.getByTestId('stage-mic-dock');
+      expect(scroll.contains(dock)).toBe(false);
+      expect(
+        transcript.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(dock.className).toContain('shrink-0');
+      expect(dock.className).toContain('safe-area-inset-bottom');
+      expect(dock.className).not.toMatch(/(^|\s)fixed(\s|$)/);
+      expect(within(dock).getByTestId('mic-ptt-button')).toBeInTheDocument();
+    });
+
+    it('restores Chậm (R) and Phụ đề (T) one-tap buttons in the mobile dock', () => {
+      const requestSlowRepeat = vi.fn();
+      const cycleTranscriptLevel = vi.fn(async () => undefined);
+      useSessionStore.setState({ requestSlowRepeat, cycleTranscriptLevel });
+      render(<StageScreen />);
+      const dock = screen.getByTestId('stage-mic-dock');
+
+      fireEvent.click(within(dock).getByRole('button', { name: /R: Nói lại chậm hơn/i }));
+      expect(requestSlowRepeat).toHaveBeenCalledTimes(1);
+      expect(within(dock).getByText('Chậm')).toBeInTheDocument();
+
+      const subtitles = within(dock).getByRole('button', { name: /T: Đổi mức hiển thị chữ/i });
+      expect(subtitles.className).toContain('lg:hidden');
+      fireEvent.click(subtitles);
+      expect(cycleTranscriptLevel).toHaveBeenCalledTimes(1);
+    });
+
+    it('exam_sim on mobile puts ExamControlHeader before a shorter transcript (no order-first)', () => {
+      const exam = makeToeicExamPack();
+      useSessionStore.setState({
+        activeMode: 'exam_sim',
+        readySubState: 'ExamPrep',
+        examState: {
+          examId: exam.id,
+          titleVi: exam.titleVi,
+          questions: exam.questions,
+          questionIndex: 0,
+          phase: 'prep',
+          remainingSec: 30,
+          scratchpadByQNum: {},
+          announcementText: '',
+        } as ExamRuntimeState,
+      });
+      render(<StageScreen />);
+      const transcript = screen.getByTestId('stage-transcript-region');
+      expect(transcript.className).not.toContain('order-first');
+      expect(transcript.className).not.toContain('max-lg:max-h-[42vh]');
+      expect(transcript.className).toContain('max-lg:max-h-[28vh]');
+
+      const header = screen.getByTestId('exam-countdown-timer');
+      expect(
+        header.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      // Exam mode: Chậm (R) is not offered, Phụ đề (T) still is
+      const dock = screen.getByTestId('stage-mic-dock');
+      expect(within(dock).queryByText('Chậm')).toBeNull();
+      expect(within(dock).getByText('Phụ đề')).toBeInTheDocument();
+    });
+
+    it('non-exam modes keep the transcript first on mobile', () => {
+      render(<StageScreen />);
+      const transcript = screen.getByTestId('stage-transcript-region');
+      expect(transcript.className).toContain('order-first');
+      expect(transcript.className).toContain('max-lg:max-h-[42vh]');
     });
   });
 
@@ -1989,9 +2066,11 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(onCancelConfirm).toHaveBeenCalledTimes(1);
 
       // HintRescueSheet mobile bottom-sheet drawer classes
-      expect(
-        container.querySelector('.max-sm\\:fixed.max-sm\\:inset-x-0.max-sm\\:bottom-24'),
-      ).not.toBeNull();
+      // anchored above the bottom mic dock via --stage-dock-h (HF-05), not the old dock offsets
+      const hintDrawer = container.querySelector('.max-sm\\:fixed.max-sm\\:inset-x-0');
+      expect(hintDrawer).not.toBeNull();
+      expect(hintDrawer?.className).toContain('--stage-dock-h');
+      expect(hintDrawer?.className).not.toContain('mb-36');
     });
 
     it('renders localized track label in Stage header, places clean Mở rộng/Thu gọn button inside TranscriptPane, and omits duplicate LL-AUD-303 alert from MicPttControl during ErrorFallback', () => {

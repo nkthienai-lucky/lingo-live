@@ -5,7 +5,9 @@ import {
   computeDailyMinutesHistory,
   DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
 } from '../../../core/scoring/SpeakingStreakCalculator';
+import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
 const DAILY_SVG_W = 420;
@@ -530,7 +532,14 @@ export function SpeakingProgressChart() {
                     .map((session) => {
                       const filler =
                         session.evaluation?.contextualFillerCount ?? session.fillerCount ?? 0;
-                      const band = session.evaluation?.overallBand ?? session.targetBand;
+                      const trustLevel = getEvaluationTrustLevel(session);
+                      const band = session.evaluation?.overallBand;
+                      const bandText =
+                        trustLevel === 'audio' && band
+                          ? band
+                          : trustLevel === 'estimated' && band
+                            ? t('debriefTrust.bandEstimatedShort', { band })
+                            : t('debriefTrust.bandUnscored');
                       return (
                         <tr key={session.id}>
                           <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
@@ -546,8 +555,15 @@ export function SpeakingProgressChart() {
                           <td className="px-3 py-2 tabular-nums text-[var(--text-secondary)]">
                             {filler}
                           </td>
-                          <td className="px-3 py-2 tabular-nums font-semibold text-[var(--state-success)]">
-                            {band}
+                          <td
+                            data-trust={trustLevel}
+                            className={`px-3 py-2 tabular-nums font-semibold ${
+                              trustLevel === 'audio'
+                                ? 'text-[var(--state-success)]'
+                                : 'text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {bandText}
                           </td>
                         </tr>
                       );

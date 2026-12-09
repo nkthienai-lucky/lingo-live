@@ -895,9 +895,9 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       expect(screen.getByRole('button', { name: /Kiểm tra & Lưu Key/i })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Mở Key Vault/i })).not.toBeInTheDocument();
 
-      // Clutter removed
-      expect(screen.queryByRole('button', { name: /Xuất Backup JSON/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Xuất gói chẩn đoán/i })).not.toBeInTheDocument();
+      // Backup/restore/diagnostics restored as one "Dữ liệu & sao lưu" group (HF-02, UX-NAV-42)
+      expect(screen.getByRole('button', { name: /^Xuất bản sao lưu$/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Xuất gói chẩn đoán/i })).toBeInTheDocument();
       expect(screen.queryByLabelText(/Ngưỡng im lặng VAD/i)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Tap-to-Toggle PTT/i)).not.toBeInTheDocument();
       expect(screen.queryByTestId('legacy-sync-token-details')).not.toBeInTheDocument();

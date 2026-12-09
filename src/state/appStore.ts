@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { createAppError, LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
+import {
+  createAppError,
+  LingoAppError,
+  type LingoErrorCode,
+  type RecoveryAction,
+} from '../core/errors/AppError';
 import type { ByoAiAttitude } from '../core/gemini/ByoGenerator';
 import type {
   HydrateSituationWarmupResult,
@@ -145,6 +150,8 @@ export interface AppStoreState {
   isSecureContext: boolean;
   activeScreen: AppScreen;
   activeLibraryTab: LibraryTabId;
+  /** One-shot Settings section to scroll/focus after an error recovery CTA (UX-NAV-42/43). */
+  settingsFocusSection: SettingsFocusSection | null;
   theme: AppTheme;
   appVersion: string;
 
@@ -189,6 +196,7 @@ export interface AppStoreState {
 
   bootstrap: (adapters: PlatformAdapters, options?: BootstrapOptions) => Promise<void>;
   setActiveScreen: (screen: AppScreen) => void;
+  clearSettingsFocusSection: () => void;
   setActiveLibraryTab: (tab: LibraryTabId) => void;
   openLibraryTab: (tab: LibraryTabId) => void;
   setTheme: (theme: AppTheme) => void;
@@ -960,6 +968,7 @@ function buildInitialDataState() {
     isSecureContext: detectIsSecureContext(),
     activeScreen: 'home' as AppScreen,
     activeLibraryTab: 'mistakes' as LibraryTabId,
+    settingsFocusSection: null as SettingsFocusSection | null,
     theme: 'system' as AppTheme,
     appVersion: detectDefaultAppVersion(),
 
@@ -1011,10 +1020,68 @@ function buildInitialDataState() {
  * Root application, Key Vault, Library, Pack, PWA, and Cloud Sync Zustand store (`SPEC-P1-M1`).
  * Receives platform adapters via `bootstrap()` and depends strictly on `src/core/`.
  */
+export type SettingsFocusSection = 'backup' | 'model';
+
+function recoveryActionToSettingsSection(
+  action: RecoveryAction | undefined,
+): SettingsFocusSection | null {
+  if (action === 'EXPORT_BACKUP') return 'backup';
+  if (action === 'SELECT_MODEL') return 'model';
+  return null;
+}
+
+/**
+ * Recovery target of the live session error (`EXPORT_BACKUP` / `SELECT_MODEL`). Stage error CTAs
+ * call `resetToIdle()` (clearing the session error) and then `setActiveScreen('settings')` in the
+ * same tick, so the target is promoted to `pendingRecoverySection` only when the error clears and
+ * expires on the next macrotask. A plain nav click to Settings never consumes it.
+ */
+let activeErrorSection: SettingsFocusSection | null = null;
+let pendingRecoverySection: SettingsFocusSection | null = null;
+let pendingRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPendingRecoverySection(): void {
+  pendingRecoverySection = null;
+  if (pendingRecoveryTimer !== null) {
+    clearTimeout(pendingRecoveryTimer);
+    pendingRecoveryTimer = null;
+  }
+}
+let recoveryIntentSubscribed = false;
+
+/**
+ * Lazily subscribes to session errors. Deferred to runtime (bootstrap / first navigation) because
+ * `sessionStore` statically imports this module; importing it at module load breaks the cycle.
+ */
+function ensureRecoveryIntentSubscription(): void {
+  if (recoveryIntentSubscribed) return;
+  recoveryIntentSubscribed = true;
+  void import('./sessionStore')
+    .then(({ useSessionStore }) => {
+      useSessionStore.subscribe((state, prev) => {
+        if (state.error && state.error !== prev.error) {
+          clearPendingRecoverySection();
+          activeErrorSection = recoveryActionToSettingsSection(state.error.recoveryAction);
+        } else if (!state.error && prev.error) {
+          clearPendingRecoverySection();
+          if (activeErrorSection) {
+            pendingRecoverySection = activeErrorSection;
+            pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
+          }
+          activeErrorSection = null;
+        }
+      });
+    })
+    .catch(() => {
+      recoveryIntentSubscribed = false;
+    });
+}
+
 export const useAppStore = create<AppStoreState>()((set, get) => ({
   ...buildInitialDataState(),
 
   async bootstrap(adapters, options = {}) {
+    ensureRecoveryIntentSubscription();
     const packLoader = options.packLoader ?? get().packLoader;
     const restClient = options.restClient ?? get().restClient;
     const languageRegistry = options.languageRegistry ?? get().languageRegistry;
@@ -1085,7 +1152,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   setActiveScreen(screen) {
-    set({ activeScreen: screen });
+    ensureRecoveryIntentSubscription();
+    if (screen !== 'settings') {
+      clearPendingRecoverySection();
+      set({ activeScreen: screen, settingsFocusSection: null });
+      return;
+    }
+    const section = pendingRecoverySection;
+    clearPendingRecoverySection();
+    set({ activeScreen: screen, settingsFocusSection: section });
+  },
+
+  clearSettingsFocusSection() {
+    set({ settingsFocusSection: null });
   },
 
   setActiveLibraryTab(tab) {
@@ -2562,6 +2641,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
 /** Resets `useAppStore` back to clean initial defaults between test runs. */
 export function resetAppStoreForTesting(): void {
+  clearPendingRecoverySection();
+  activeErrorSection = null;
   googleAccountVaultSecret = null;
   googleAccountVaultSecretChecked = false;
   if (autoSyncTimerId !== null) {

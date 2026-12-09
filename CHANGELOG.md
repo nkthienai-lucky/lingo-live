@@ -3,6 +3,17 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-0` Hotfix — niềm tin điểm số, ngõ cụt khôi phục & trạng thái mic (`SPEC-UX-V2`, `HF-01..08`)
+- `fix:` **Debrief không báo điểm giả (`HF-01`)**: khi chấm dự phòng bằng văn bản (`text_fallback`) hoặc phiên chưa chấm, Debrief, Lịch sử và biểu đồ tiến độ không còn dùng band mục tiêu như điểm đạt được; hiển thị nhãn "Ước lượng"/"Chưa chấm", ẩn vòng điểm xanh và thanh tiêu chí giả, thay "Không ghi nhận lỗi mới" bằng thông điệp trung tính, thêm banner khi phiên cũ không còn WAV (`BR-25`). Không đổi schema lưu trữ.
+- `fix:` **Khôi phục Sao lưu/Khôi phục/Xuất chẩn đoán trong Cài đặt (`HF-02`, `FR-14`)**: nhóm "Dữ liệu & sao lưu" mới; xuất mặc định bỏ khóa API thô (`BR-22`), khôi phục có xác nhận ghi đè; CTA lỗi `EXPORT_BACKUP` dẫn tới nút thật.
+- `fix:` **Ô nhập tay Model ID (`HF-03`, `BR-01`)**: override thủ công + "Xóa ghi đè"; CTA `SELECT_MODEL` dẫn tới đúng ô; không hardcode model ID.
+- `fix:` **Trạng thái mic trung thực (`HF-04`)**: `selectMicUiState` dùng chung `shouldMicGateBeOpen` cho nút mic và phím tắt; AI đang nói ở Hands-Free hiển thị "micro tạm đóng"; thi tự ghi hiển thị "Đang ghi bài thi"; sửa Retell Q&A Hands-Free không mở được lượt nói. Ở Diary/4-3-2 với `push_to_talk`, phím Space nay bật/tắt tạm dừng như gate và bị bỏ qua giữa các vòng drill.
+- `fix:` **Mobile Stage (`HF-05`, `HF-06`)**: dock mic không cuộn, luôn ở hàng cuối màn hình (có `safe-area`), khôi phục Chậm (R) và Phụ đề (T), `HintRescueSheet` neo theo dock; Exam đặt đồng hồ/đề lên trước Transcript (giới hạn `28vh`).
+- `fix:` **Retell không lộ truyện (`HF-07`)**: che truyện ở các pha nghe, kể lại và hỏi-đáp; hiện lại ở Debrief.
+- `fix:` **Contrast nút KeyVault (`HF-08`)**: thêm `--state-success-solid`, `--state-success-solid-hover`, `--on-success` (≥ `4,5:1` ở cả hai theme) kèm test đọc thẳng `tokens.css`.
+- `fix:` Sau review độc lập: Diary/4-3-2 với `push_to_talk` nay thật sự tạm dừng mic khi bấm nút/Space (trước đó hiển thị "Tạm dừng" nhưng không có tác dụng); Retell lưu `storyTurnCount` để không che nhầm câu hỏi Q&A; banner dự phòng `429/503` không hiện sai ở phiên chấm text-only thành công; ẩn "Xóa ghi đè" khi chưa có danh sách model; chỉ focus mục Cài đặt khi đi từ CTA khôi phục lỗi.
+- `perf:` Entry JS `147.682 B` gzip (trước `145.730 B`), dưới ngân sách `180 KiB`.
+
 ### Phase 3 (`M3` = `GATE_REVIEW`: `M3-A` Web Live + `M3-B` Native Mobile Capacitor 7, Tauri v2 Desktop & Release CI)
 - **Track `M3-B` — Native Mobile (`Capacitor 7`), Desktop (`Tauri v2`) & Release CI (`FR-18`, `FR-19`, `TC-43..46`)**:
   - Triển khai project `Capacitor 7` (`android/`, `ios/`, `capacitor.config.ts`), plugin âm thanh gốc `LingoAudioPlugin.kt` (Android API 29–35 HFP/SCO vs `setCommunicationDevice`, `BLUETOOTH_CONNECT` denial fallback, `AudioFocus`, null-safe AEC, `PlaybackParams` `0.85x`, `MediaExtractor`+`MediaCodec` cho `.m4a`) & `LingoAudioPlugin.swift` (iOS `AVAudioSession.voiceChat`, VPIO, `AVAudioConverter`, `AVAudioUnitTimePitch`, hardware `.dataPlayedBack`), cùng `NativeCapacitorAudioEngine` giữ JS shadow state (`flushPlayback() < 100ms`).

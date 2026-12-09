@@ -1,4 +1,35 @@
 {
+  "settingsRecovery": {
+    "dataSectionTitle": "Dữ liệu & sao lưu",
+    "dataSectionDesc": "Lưu lịch sử, lỗi sai, cụm từ và cài đặt ra tệp JSON trên máy (không kèm ghi âm). Mặc định tệp không chứa API key.",
+    "exportBtn": "Xuất bản sao lưu",
+    "exporting": "Đang xuất bản sao lưu…",
+    "chooseFileLabel": "Chọn tệp sao lưu (.json)",
+    "readingFile": "Đang kiểm tra tệp…",
+    "importing": "Đang khôi phục…",
+    "dangerZoneTitle": "Khôi phục từ tệp (ghi đè dữ liệu)",
+    "dangerZoneDesc": "Khôi phục sẽ thay thế lịch sử, lỗi sai, cụm từ và cài đặt hiện có trên máy này. Hãy xuất bản sao lưu hiện tại trước.",
+    "importConfirmPrompt": "Ghi đè dữ liệu trên máy này bằng tệp {{filename}} ({{sessions}} buổi, {{mistakes}} lỗi, {{phrases}} cụm từ)?",
+    "importConfirmBtn": "Ghi đè & khôi phục",
+    "cancelBtn": "Hủy",
+    "modelOverrideLabel": "Model ID nhập tay (ghi đè)",
+    "modelOverrideDesc": "Chỉ dùng khi model tự chọn bị lỗi hoặc vừa bị Google đổi tên. Dán Model ID hỗ trợ Live lấy từ Google AI Studio.",
+    "modelOverrideHint": "Định dạng: tên model, có thể có tiền tố models/, không chứa khoảng trắng.",
+    "modelOverrideSaveBtn": "Lưu Model ID",
+    "modelOverrideClearBtn": "Xóa ghi đè",
+    "modelOverrideActiveBadge": "Đang ghi đè",
+    "modelOverrideEmptyError": "Vui lòng nhập Model ID (không để trống).",
+    "modelOverrideInvalidError": "Model ID không được chứa khoảng trắng.",
+    "modelOverrideSaved": "Đã dùng Model ID {{model}} cho phiên nói.",
+    "modelOverrideCleared": "Đã quay lại model tự chọn."
+  },
+  "retellMask": {
+    "maskedNotice": "Đang ẩn đoạn truyện để bạn tự nhớ và kể lại.",
+    "revealWarning": "Hiện chữ sẽ ảnh hưởng kết quả bài tập.",
+    "showText": "Hiện chữ",
+    "hideText": "Ẩn chữ",
+    "draftPlaying": "Đang phát đoạn truyện..."
+  },
   "app": {
     "name": "LingoLive",
     "loading": "Đang tải màn hình...",
@@ -587,6 +618,24 @@
       }
     }
   },
+  "stageMic": {
+    "aiSpeakingMicClosed": "AI đang nói — micro tạm đóng",
+    "aiSpeakingSub": "Micro tự mở lại khi AI nói xong",
+    "examRecording": "Đang ghi bài thi",
+    "examRecordingSub": "Tự dừng khi hết giờ",
+    "reconnecting": "Đang nối lại phiên — micro tạm đóng",
+    "inactive": "Micro đang tắt",
+    "pronunciationDone": "Đã hoàn thành lượt luyện",
+    "pronunciationModel": "Đang phát mẫu / nhận xét",
+    "retellListening": "Đang nghe đoạn mẫu",
+    "retellPaused": "Đã tạm dừng kể lại — Bấm để nói tiếp",
+    "retellSpeaking": "Đang kể lại 60–90s — Bấm để tạm dừng",
+    "retellSub": "Pha 2: Kể lại liên tục — bấm Kể xong khi hoàn tất",
+    "betweenRounds": "Micro tạm đóng giữa các vòng",
+    "slowBtn": "Chậm",
+    "hintBtn": "Gợi ý",
+    "subtitlesBtn": "Phụ đề"
+  },
   "shortcuts": {
     "barTitle": "Phím tắt",
     "space": "Space: Giữ để nói / Bật-tắt Micro",
@@ -615,6 +664,22 @@
     "selectModel": "Chọn lại Model",
     "reloadApp": "Tải lại ứng dụng",
     "exportBackup": "Xuất bản sao lưu"
+  },
+  "debriefTrust": {
+    "estimatedTitle": "Ước lượng từ văn bản — chưa chấm bằng audio",
+    "estimatedBadge": "Ước lượng",
+    "placeholderDesc": "Chưa có điểm thật: hệ thống mới chỉ đọc transcript nên chưa tính band hay tiêu chí. Hãy chấm lại bằng audio (nếu còn ghi âm) để nhận điểm và lỗi phát âm.",
+    "estimatedDesc": "Điểm này chỉ ước lượng từ văn bản, chưa phản ánh phát âm và ngữ điệu.",
+    "unscoredTitle": "Chưa chấm",
+    "unscoredDesc": "Phiên này chưa có kết quả chấm điểm.",
+    "bandUnscored": "Chưa chấm",
+    "bandEstimated": "Band ≈ {{band}} (ước lượng)",
+    "bandEstimatedShort": "≈ {{band}}",
+    "criteriaPlaceholder": "Chưa chấm theo tiêu chí — cần chấm bằng audio để có điểm từng tiêu chí.",
+    "noMistakesData": "Chưa đủ dữ liệu để phát hiện lỗi (chấm bằng văn bản). Lỗi sẽ xuất hiện sau khi chấm bằng audio.",
+    "noUpgradeData": "Chưa có gợi ý nâng câu (chấm bằng văn bản). Gợi ý sẽ xuất hiện sau khi chấm bằng audio.",
+    "audioPurged": "Bản ghi âm của phiên này đã được dọn để tiết kiệm bộ nhớ — không có điểm/lỗi audio và không thể chấm lại.",
+    "noAudioRecorded": "Phiên này không có bản ghi âm nên chỉ chấm được từ văn bản."
   },
   "err": {
     "cnt": {

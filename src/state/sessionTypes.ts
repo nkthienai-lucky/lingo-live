@@ -168,6 +168,8 @@ export interface RetellRuntimeState {
   qaTurnsCompleted: number;
   isSpeakingRetell: boolean;
   fallbackUsed: boolean;
+  /** AI turns recorded when the story ended (entering `user_retell`); masks exactly these turns. */
+  storyTurnCount?: number;
 }
 
 export interface StartSessionParams {

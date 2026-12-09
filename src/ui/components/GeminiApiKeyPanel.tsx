@@ -20,6 +20,11 @@ function formatTimestamp(ts: number): string {
   return new Date(ts).toLocaleString('vi-VN');
 }
 
+/** Normalizes a user-typed model ID (`models/` prefix optional). Never supplies a default. */
+function normalizeModelInput(raw: string): string {
+  return raw.trim().replace(/^models\//, '');
+}
+
 function formatErrorBanner(err: unknown): string {
   return formatUiError(err, t('components.keyVaultModal.keyInvalidError'));
 }
@@ -27,7 +32,8 @@ function formatErrorBanner(err: unknown): string {
 /**
  * Clean Gemini API Key manager shared between Settings (inline) and `KeyVaultModal` (when
  * opened from Home/Warmup/Stage missing-key prompts). Automatically picks the optimal Gemini
- * model under the hood without exposing manual model dropdowns or custom overrides.
+ * model via discovery, and exposes a manual Live Model ID override (BR-01) that the
+ * `SELECT_MODEL` recovery path (KeyVaultModal / Settings) lands on.
  */
 export function GeminiApiKeyPanel({
   resetKey = 0,
@@ -42,6 +48,7 @@ export function GeminiApiKeyPanel({
   const addAndTestApiKey = useAppStore((s) => s.addAndTestApiKey);
   const switchActiveKey = useAppStore((s) => s.switchActiveKey);
   const deleteApiKey = useAppStore((s) => s.deleteApiKey);
+  const updateSettings = useAppStore((s) => s.updateSettings);
 
   const [labelInput, setLabelInput] = useState('');
   const [rawKeyInput, setRawKeyInput] = useState('');
@@ -50,6 +57,12 @@ export function GeminiApiKeyPanel({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [modelInput, setModelInput] = useState('');
+  const [modelBusy, setModelBusy] = useState(false);
+  const [modelFeedback, setModelFeedback] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     setRawKeyInput('');
@@ -57,6 +70,8 @@ export function GeminiApiKeyPanel({
     setShowRawKey(false);
     setErrorMessage(null);
     setConfirmDeleteId(null);
+    setModelInput('');
+    setModelFeedback(null);
   }, [resetKey]);
 
   useEffect(() => {
@@ -66,6 +81,63 @@ export function GeminiApiKeyPanel({
   }, [confirmDeleteId]);
 
   const activeKey = apiKeys.find((k) => k.id === activeKeyId || k.isActive) ?? null;
+  // With no discovered models there is nothing to revert to (BR-01: no hardcoded fallback ID),
+  // so an override can neither be shown nor cleared.
+  const isModelOverridden = Boolean(
+    activeKey &&
+    settings.liveModelId &&
+    activeKey.discoveredLiveModels.length > 0 &&
+    !activeKey.discoveredLiveModels.some(
+      (id) => normalizeModelInput(id) === normalizeModelInput(settings.liveModelId),
+    ),
+  );
+
+  const handleSaveModelOverride = async (event: FormEvent) => {
+    event.preventDefault();
+    setModelFeedback(null);
+    const modelId = normalizeModelInput(modelInput);
+    if (!modelId) {
+      setModelFeedback({ kind: 'error', message: t('settingsRecovery.modelOverrideEmptyError') });
+      return;
+    }
+    if (/\s/.test(modelId)) {
+      setModelFeedback({
+        kind: 'error',
+        message: t('settingsRecovery.modelOverrideInvalidError'),
+      });
+      return;
+    }
+    setModelBusy(true);
+    try {
+      await updateSettings({ liveModelId: modelId });
+      setModelInput('');
+      setModelFeedback({
+        kind: 'success',
+        message: t('settingsRecovery.modelOverrideSaved', { model: modelId }),
+      });
+    } catch (err) {
+      setModelFeedback({ kind: 'error', message: formatUiError(err) });
+    } finally {
+      setModelBusy(false);
+    }
+  };
+
+  const handleClearModelOverride = async () => {
+    if (!activeKey) {
+      return;
+    }
+    setModelFeedback(null);
+    setModelBusy(true);
+    try {
+      // Re-reconciles liveModelId against the active key's discovered models (no discovery change).
+      await switchActiveKey(activeKey.id);
+      setModelFeedback({ kind: 'success', message: t('settingsRecovery.modelOverrideCleared') });
+    } catch (err) {
+      setModelFeedback({ kind: 'error', message: formatUiError(err) });
+    } finally {
+      setModelBusy(false);
+    }
+  };
 
   const handleSubmitNewKey = async (event: FormEvent) => {
     event.preventDefault();
@@ -323,7 +395,80 @@ export function GeminiApiKeyPanel({
           <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
             {settings.liveModelId}
           </span>
+          {isModelOverridden && (
+            <span className="inline-flex items-center rounded-full bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+              {t('settingsRecovery.modelOverrideActiveBadge')}
+            </span>
+          )}
         </div>
+      )}
+
+      {activeKey && (
+        <form
+          onSubmit={(e) => void handleSaveModelOverride(e)}
+          className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+        >
+          <label
+            htmlFor="settings-model-override"
+            className="text-sm font-medium text-[var(--text-secondary)]"
+          >
+            {t('settingsRecovery.modelOverrideLabel')}
+          </label>
+          <p id="settings-model-override-desc" className="text-xs text-[var(--text-secondary)]">
+            {t('settingsRecovery.modelOverrideDesc')} {t('settingsRecovery.modelOverrideHint')}
+          </p>
+          <input
+            id="settings-model-override"
+            type="text"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            aria-describedby="settings-model-override-desc"
+            aria-invalid={modelFeedback?.kind === 'error' ? true : undefined}
+            value={modelInput}
+            onChange={(e) => setModelInput(e.target.value)}
+            className="lingo-field min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
+          />
+          <div className="grid grid-cols-1 gap-2 sm:flex">
+            <button
+              type="submit"
+              disabled={modelBusy}
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:opacity-60"
+            >
+              {modelBusy && (
+                <Loader2
+                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              )}
+              <span>{t('settingsRecovery.modelOverrideSaveBtn')}</span>
+            </button>
+            {isModelOverridden && (
+              <button
+                type="button"
+                disabled={modelBusy}
+                onClick={() => {
+                  void handleClearModelOverride();
+                }}
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-60"
+              >
+                {t('settingsRecovery.modelOverrideClearBtn')}
+              </button>
+            )}
+          </div>
+          {modelFeedback && (
+            <p
+              role={modelFeedback.kind === 'error' ? 'alert' : 'status'}
+              className={`text-xs font-medium ${
+                modelFeedback.kind === 'error'
+                  ? 'text-[var(--state-recording)]'
+                  : 'text-[var(--state-success)]'
+              }`}
+            >
+              {modelFeedback.message}
+            </p>
+          )}
+        </form>
       )}
     </div>
   );

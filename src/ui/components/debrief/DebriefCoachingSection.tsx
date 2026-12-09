@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Gauge,
+  Info,
   RefreshCw,
   Sparkles,
   Volume2,
@@ -16,6 +17,7 @@ import { findMistakeByExtractedPattern } from '../../../core/scoring/MistakeBank
 import type { MistakeEntry, SessionRecord, TurnRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { useSessionStore } from '../../../state/sessionStore';
 import { getMistakeCategoryLabel } from '../../utils/mistakeLabels';
 import { RubyText } from '../RubyText';
@@ -259,6 +261,7 @@ export function DebriefCoachingSection({
   const evaluation = session.evaluation;
   const upgradeLadder = evaluation?.upgradeLadder ?? [];
   const extractedMistakes = evaluation?.extractedMistakes ?? [];
+  const isAudioEvaluation = getEvaluationTrustLevel(session) === 'audio';
 
   const handlePinCoachingPhrase = async (
     key: string,
@@ -349,7 +352,12 @@ export function DebriefCoachingSection({
             {t('components.debriefScoreCard.upgradeLadderTitle')}
           </h3>
         </div>
-        {upgradeLadder.length === 0 ? (
+        {upgradeLadder.length === 0 && !isAudioEvaluation ? (
+          <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm text-[var(--text-secondary)]">
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('debriefTrust.noUpgradeData')}</span>
+          </div>
+        ) : upgradeLadder.length === 0 ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-success-bg)] p-3.5 text-sm text-[var(--state-success)]">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('components.debriefScoreCard.noUpgradeLadder')}</span>
@@ -482,7 +490,15 @@ export function DebriefCoachingSection({
             {t('components.debriefScoreCard.extractedMistakesTitle')}
           </h3>
         </div>
-        {extractedMistakes.length === 0 ? (
+        {extractedMistakes.length === 0 && !isAudioEvaluation ? (
+          <div
+            data-testid="debrief-mistakes-no-data"
+            className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 text-sm text-[var(--text-secondary)]"
+          >
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('debriefTrust.noMistakesData')}</span>
+          </div>
+        ) : extractedMistakes.length === 0 ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-success-bg)] p-3.5 text-sm text-[var(--state-success)]">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('components.debriefScoreCard.noExtractedMistakes')}</span>

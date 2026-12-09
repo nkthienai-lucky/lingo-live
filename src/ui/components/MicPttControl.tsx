@@ -1,6 +1,8 @@
 import { AlertCircle, Hand, Lock, Mic, MicOff, Play, RefreshCw, Send } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { t } from '../../locales';
+import { selectMicUiState } from '../../state/selectMicUiState';
 import { useSessionStore } from '../../state/sessionStore';
 import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
 import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
@@ -21,15 +23,13 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
   const activeMode = useSessionStore((s) => s.activeMode);
-  const shadowingPhase = useSessionStore((s) => s.shadowingPhase);
-  const pronunciationState = useSessionStore((s) => s.pronunciationState);
-  const retellState = useSessionStore((s) => s.retellState);
-  const examState = useSessionStore((s) => s.examState);
   const micMode = useSessionStore((s) => s.micMode);
   const isPttPressed = useSessionStore((s) => s.isPttPressed);
-  const isMicPaused = useSessionStore((s) => s.isMicPaused);
   const a11yTapToTogglePtt = useSessionStore((s) => s.a11yTapToTogglePtt);
+  const examState = useSessionStore((s) => s.examState);
+  const retellPhase = useSessionStore((s) => s.retellState?.phase ?? null);
   const error = useSessionStore((s) => s.error);
+  const micUi = useSessionStore(useShallow((s) => selectMicUiState(s)));
 
   const setPttPressed = useSessionStore((s) => s.setPttPressed);
   const toggleA11yPtt = useSessionStore((s) => s.toggleA11yPtt);
@@ -42,99 +42,21 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   );
 
   const isExamMode = activeMode === 'exam_sim' || examState !== null;
-  const currentExamQ = examState ? examState.questions[examState.questionIndex] : null;
-  const isFlexibleExam =
-    isExamMode && examState?.phase === 'speak' && currentExamQ?.turnControlMode === 'flexible_ptt';
-  const isExamLocked =
-    readySubState === 'ReadingPrompt' ||
-    readySubState === 'ExamPrep' ||
-    (isExamMode && examState !== null && examState.phase !== 'speak');
-  const isExamAutoSpeak =
-    sessionState === 'Ready' && isExamMode && !isExamLocked && !isFlexibleExam;
   const isShadowing = activeMode === 'shadowing';
-  const isShadowingLocked = isShadowing && shadowingPhase !== 'ShadowingUser';
   const isPronunciation = activeMode === 'pronunciation';
-  const isPronunciationLocked = isPronunciation && pronunciationState?.phase !== 'user_speak';
   const isRetell = activeMode === 'retell';
-  const isRetellListenLocked = isRetell && (!retellState || retellState.phase === 'listen_story');
-  const isRetellUserSpeaking = isRetell && retellState?.phase === 'user_retell';
+  const isRetellUserSpeaking = isRetell && retellPhase === 'user_retell';
+  const isRetellListenLocked = isRetell && (retellPhase === null || retellPhase === 'listen_story');
 
-  const isHardDisabled =
-    sessionState !== 'Ready' ||
-    isExamLocked ||
-    (isExamMode && !isFlexibleExam) ||
-    isShadowingLocked ||
-    isPronunciationLocked ||
-    isRetellListenLocked;
-
-  const effectivePttMode =
-    (micMode === 'push_to_talk' && !isRetellUserSpeaking) ||
-    isFlexibleExam ||
-    isShadowing ||
-    isPronunciation;
-  const isHoldPtt = effectivePttMode && !a11yTapToTogglePtt;
-  const isTogglePtt = effectivePttMode && a11yTapToTogglePtt;
-  const isSpeakingActive =
-    (effectivePttMode && isPttPressed) ||
-    (!effectivePttMode &&
-      !isMicPaused &&
-      (readySubState === 'UserSpeaking' || isRetellUserSpeaking));
-
-  const getControlLabel = (): string => {
-    if (sessionState === 'Connecting' || sessionState === 'SetupPending') {
-      return t('components.micPttControl.waitingSetup');
-    }
-    if (sessionState === 'ErrorFallback') {
-      return t('components.micPttControl.lockedErrorState');
-    }
-    if (isExamLocked) {
-      return t('components.micPttControl.lockedExamPhase');
-    }
-    if (isShadowingLocked) {
-      return t('components.micPttControl.lockedShadowingModel');
-    }
-    if (isPronunciationLocked) {
-      return pronunciationState?.phase === 'done'
-        ? 'Đã hoàn thành lượt luyện'
-        : 'Đang phát mẫu / nhận xét';
-    }
-    if (isRetellListenLocked) {
-      return 'Đang nghe đoạn mẫu';
-    }
-    if (isExamAutoSpeak) {
-      return t('components.micPttControl.lockedExamAutoSpeak');
-    }
-    if (isRetellUserSpeaking) {
-      return isMicPaused
-        ? 'Đã tạm dừng kể lại — Bấm để nói tiếp'
-        : 'Đang kể lại 60–90s — Bấm để tạm dừng';
-    }
-    if (isHoldPtt) {
-      return isPttPressed
-        ? t('components.micPttControl.pttActive')
-        : t('components.micPttControl.holdToTalk');
-    }
-    if (isTogglePtt) {
-      return isPttPressed
-        ? t('components.micPttControl.tapActiveStop')
-        : t('components.micPttControl.tapToToggle');
-    }
-    return isMicPaused
-      ? t('components.micPttControl.resumeMic')
-      : t('components.micPttControl.pauseMic');
-  };
-
-  const getSubStatus = (): string | null => {
-    if (isRetellUserSpeaking && !isHardDisabled) {
-      return 'Pha 2: Kể lại liên tục — bấm Kể xong khi hoàn tất';
-    }
-    if (!effectivePttMode && !isHardDisabled) {
-      return isMicPaused
-        ? t('components.micPttControl.handsFreePaused')
-        : t('components.micPttControl.handsFreeActive');
-    }
-    return null;
-  };
+  const isHardDisabled = !micUi.interactive;
+  const isExamRecording = micUi.kind === 'exam_recording';
+  const effectivePttMode = micUi.control === 'hold' || micUi.control === 'toggle';
+  const isHoldPtt = micUi.control === 'hold';
+  const isTogglePtt = micUi.control === 'toggle';
+  const isSpeakingActive = micUi.kind === 'user_speaking' || isExamRecording;
+  const isMicPausedUi = micUi.kind === 'paused';
+  const controlLabel = t(micUi.labelKey);
+  const subStatus = micUi.subLabelKey ? t(micUi.subLabelKey) : null;
 
   const {
     handlePointerDown,
@@ -162,17 +84,17 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         ? t('components.micPttControl.micNotFound')
         : null;
 
-  const buttonColorClass = isHardDisabled
-    ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
-    : isSpeakingActive
-      ? 'border-[var(--accent-coral)] bg-[var(--state-recording-btn)] text-white ring-4 ring-[var(--accent-coral)]/35 ring-offset-2 ring-offset-[var(--bg-surface)]'
-      : !effectivePttMode && isMicPaused
-        ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-        : !effectivePttMode
-          ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-2 ring-[var(--state-success)]/40'
-          : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]';
-
-  const subStatus = getSubStatus();
+  const buttonColorClass = isSpeakingActive
+    ? 'border-[var(--accent-coral)] bg-[var(--state-recording-btn)] text-white ring-4 ring-[var(--accent-coral)]/35 ring-offset-2 ring-offset-[var(--bg-surface)]'
+    : isHardDisabled
+      ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
+      : micUi.kind === 'ai_speaking'
+        ? 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+        : isMicPausedUi
+          ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
+          : !effectivePttMode
+            ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-2 ring-[var(--state-success)]/40'
+            : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]';
 
   const showBargeInButton =
     sessionState === 'Ready' &&
@@ -237,7 +159,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   const hasSideSlots = Boolean(leftSlot || rightSlot);
   const micOrb = (
     <div className="relative inline-flex items-center justify-center">
-      {isSpeakingActive && !isHardDisabled && (
+      {isSpeakingActive && (
         <span
           aria-hidden="true"
           className="lingo-orb-halo pointer-events-none absolute -inset-2 rounded-full border border-[var(--accent-coral)]/70 bg-[var(--accent-coral)]/15 motion-reduce:hidden"
@@ -246,13 +168,18 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
       <button
         type="button"
         data-testid="mic-ptt-button"
+        data-mic-state={micUi.kind}
         disabled={isHardDisabled}
         draggable={false}
         aria-disabled={isHardDisabled}
         aria-pressed={
-          effectivePttMode ? isPttPressed : !effectivePttMode ? !isMicPaused : undefined
+          effectivePttMode
+            ? isPttPressed
+            : micUi.control === 'hands_free'
+              ? !isMicPausedUi
+              : undefined
         }
-        aria-label={getControlLabel()}
+        aria-label={controlLabel}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerRelease}
         onPointerCancel={handlePointerRelease}
@@ -261,9 +188,9 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         onClick={handleClick}
         className={`lingo-press lingo-focusable lingo-hold-surface relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-3.5 disabled:cursor-not-allowed sm:p-4 ${buttonColorClass}`}
       >
-        {isHardDisabled ? (
+        {micUi.showLock ? (
           <Lock className="h-7 w-7" aria-hidden="true" />
-        ) : !effectivePttMode && isMicPaused ? (
+        ) : isMicPausedUi || micUi.kind === 'ai_speaking' ? (
           <MicOff className="h-7 w-7" aria-hidden="true" />
         ) : isTogglePtt && isPttPressed ? (
           <Play className="h-7 w-7" aria-hidden="true" />
@@ -290,7 +217,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
 
       <div className="flex w-full max-w-sm flex-col items-center gap-1">
         <span className="max-w-full truncate text-center text-xs font-medium leading-tight text-[var(--text-primary)]">
-          {getControlLabel()}
+          {controlLabel}
         </span>
 
         {subStatus && (

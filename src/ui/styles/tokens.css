@@ -21,6 +21,10 @@
   --accent-amber: #f59e0b;
   --state-waiting: #fbbf24;
   --state-success: #34d399;
+  /* HF-08 (UX-DS-01): solid success CTA; #fff on #047857 = 5.48:1, hover #065f46 = 7.68:1 */
+  --state-success-solid: #047857;
+  --state-success-solid-hover: #065f46;
+  --on-success: #ffffff;
   --border-subtle: rgb(148 163 184 / 0.14);
   --border-chip: rgb(148 163 184 / 0.16);
   --border-control: rgb(148 163 184 / 0.24);
@@ -63,6 +67,10 @@
     --accent-amber: #d97706;
     --state-waiting: #92400e;
     --state-success: #046c4e;
+    /* HF-08 (UX-DS-01): solid success CTA; #fff on #047857 = 5.48:1, hover #065f46 = 7.68:1 */
+    --state-success-solid: #047857;
+    --state-success-solid-hover: #065f46;
+    --on-success: #ffffff;
     --border-subtle: rgb(15 23 42 / 0.1);
     --border-chip: rgb(15 23 42 / 0.11);
     --border-control: rgb(15 23 42 / 0.18);
@@ -108,6 +116,10 @@
   --accent-amber: #d97706;
   --state-waiting: #92400e;
   --state-success: #046c4e;
+  /* HF-08 (UX-DS-01): solid success CTA; #fff on #047857 = 5.48:1, hover #065f46 = 7.68:1 */
+  --state-success-solid: #047857;
+  --state-success-solid-hover: #065f46;
+  --on-success: #ffffff;
   --border-subtle: rgb(15 23 42 / 0.1);
   --border-chip: rgb(15 23 42 / 0.11);
   --border-control: rgb(15 23 42 / 0.18);
