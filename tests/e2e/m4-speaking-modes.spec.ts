@@ -182,12 +182,14 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     const setupSheet = page.getByTestId('setup-sheet');
     await expect(setupSheet).toBeVisible();
     await setupSheet.getByTestId('toggle-speaking-partner-btn').click();
-    const partnerBar = setupSheet.getByTestId('speaking-partner-bar');
+    const partnerBar = page.getByTestId('speaking-partner-bar');
     await expect(partnerBar).toBeVisible();
     await partnerBar.getByTestId('partner-correction-strict').click();
     await partnerBar.getByTestId('partner-pace-fast_challenging').click();
     await partnerBar.getByTestId('partner-mood-skeptical').click();
     await partnerBar.getByTestId('partner-voice-select').selectOption('Fenrir');
+    await page.getByTestId('partner-sheet').getByRole('button', { name: 'Xong' }).click();
+    await expect(partnerBar).toBeHidden();
 
     await setupSheet.getByLabel('Chế độ', { exact: true }).selectOption('reflex');
     await setupSheet.getByTestId('setup-apply-btn').click();

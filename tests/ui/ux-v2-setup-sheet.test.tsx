@@ -14,6 +14,7 @@ import { LanguageRegistry } from '../../src/core/languages/LanguageRegistry';
 import { AiExamGeneratorModal } from '../../src/ui/components/m4/AiExamGeneratorModal';
 import { SpeakingPartnerBar } from '../../src/ui/components/m4/SpeakingPartnerBar';
 import { SetupSheet } from '../../src/ui/components/setup/SetupSheet';
+import { PartnerSummary } from '../../src/ui/components/setup/PartnerSummary';
 import {
   reconcileDraft,
   type SetupContext,
@@ -388,5 +389,24 @@ describe('WP-2.8 voice preview (UX-STG-34, decision D-3)', () => {
     render(<SpeakingPartnerBar activeLanguage="en" defaultVoiceName="Aoede" />);
     expect(screen.getByTestId('partner-voice-select')).toBeInTheDocument();
     expect(screen.queryByTestId('partner-voice-preview-btn')).not.toBeInTheDocument();
+  });
+});
+
+describe('WP-3.6 partner sheet (UX-NAV-25 / UX-STG-34)', () => {
+  beforeEach(() => {
+    resetAppStoreForTesting();
+  });
+  afterEach(() => cleanup());
+
+  it('opens the partner bar in its own dialog and "Xong" closes it', () => {
+    render(<PartnerSummary profile={{ code: 'en', defaultVoiceName: 'Aoede' }} />);
+    expect(screen.queryByTestId('partner-sheet')).toBeNull();
+    const trigger = screen.getByTestId('toggle-speaking-partner-btn');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(trigger);
+    const sheet = screen.getByTestId('partner-sheet');
+    expect(within(sheet).getByTestId('speaking-partner-bar')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Xong' }));
+    expect(screen.queryByTestId('partner-sheet')).toBeNull();
   });
 });

@@ -101,7 +101,6 @@
       "title": "Bạn đối thoại AI",
       "summary": "Sửa {{correction}} · {{pace}} · {{mood}} · Giọng {{voice}}",
       "expand": "Tùy chỉnh",
-      "collapse": "Thu gọn",
       "preview": "Nghe thử giọng {{voice}}",
       "correction": {
         "gentle": "Nhẹ",
@@ -117,7 +116,8 @@
         "busy": "Bận rộn",
         "friendly": "Thân thiện",
         "skeptical": "Khó tính"
-      }
+      },
+      "done": "Xong"
     },
     "modeDescription": {
       "roleplay": "Nhập vai hội thoại thực tế với AI theo bối cảnh.",
