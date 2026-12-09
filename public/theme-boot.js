@@ -1,4 +1,4 @@
-/* Applies the saved theme before first paint (UX-DS-10). Static file: CSP script-src 'self'.
+/* Applies the saved theme before the app first renders (UX-DS-10). Loaded with `defer` (never parser-blocking: blocking it cost ~1.2s LCP). Static file: CSP script-src 'self'.
    App.tsx mirrors the user's choice into localStorage 'lingo.theme.v1'; 'system' or unset keeps the OS preference. */
 (function () {
   try {
