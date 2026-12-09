@@ -126,7 +126,8 @@ describe('StageScreen v2 (WP-2.1)', () => {
         useSessionStore.setState({ endSession });
         render(<StageScreen />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Nhấn giữ' }));
+        fireEvent.click(screen.getByTestId('stage-dock-more-btn'));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: /Nhấn giữ/ }));
         expect(screen.getByTestId('mic-mode-switch-confirm-btn')).toBeInTheDocument();
 
         fireEvent.keyDown(window, { key: 'Escape' });

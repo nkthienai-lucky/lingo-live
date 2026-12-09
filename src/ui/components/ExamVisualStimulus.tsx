@@ -2,6 +2,7 @@ import { CalendarClock, FileText, Layers } from 'lucide-react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { ExamQuestionItem, LanguageCode } from '../../core/storage/types';
 import { t } from '../../locales';
+import { ExamImageZoom } from './ExamImageZoom';
 import { RubyText } from './RubyText';
 
 export interface ExamVisualStimulusProps {
@@ -101,7 +102,7 @@ function parseFourPanelScenes(
 /**
  * Rich visual stimulus renderer for `exam_sim`:
  * - Picture prompt (`imageAssetPath`)
- * - Numeric survey/data `infoCard` -> inline SVG horizontal Bar Chart + table (`TOPIK Q4/Q5`)
+ * - Numeric survey/data `infoCard` -> HTML horizontal bars (text >= 14px) + the table in a `<details>` (`TOPIK Q4/Q5`)
  * - Schedule/event `infoCard` -> structured Schedule Table Card (`TOEIC Q8-Q10`, `BJT`)
  * - 4-panel picture sequence -> 4-step Storyboard Frame (`TOPIK Q3`)
  * - `cueCardBullets` -> styled Cue Card frame (`IELTS Part 2`)
@@ -136,20 +137,14 @@ export function ExamVisualStimulus({
 
   const maxNumericValue =
     numericRows.length > 0 ? Math.max(...numericRows.map((r) => r.value), 1) : 100;
-  const chartHeight = Math.max(88, numericRows.length * 32 + 12);
 
   return (
     <div className="flex flex-col gap-3">
       {imageSrc && (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-          <img
-            src={imageSrc}
-            alt={
-              question.imageAltVi ?? t('uxMode.exam.stimulus.pictureAlt', { qNum: question.qNum })
-            }
-            className="max-h-64 w-full object-contain"
-          />
-        </div>
+        <ExamImageZoom
+          src={imageSrc}
+          alt={question.imageAltVi ?? t('uxMode.exam.stimulus.pictureAlt', { qNum: question.qNum })}
+        />
       )}
 
       {showStoryboard && (
@@ -244,120 +239,171 @@ export function ExamVisualStimulus({
           </div>
 
           {isNumericDataCard && (
-            <svg
-              role="img"
+            <ul
               data-testid="exam-visual-bar-chart"
               aria-label={t('uxMode.exam.stimulus.chartLabel', { title: infoCard.title })}
-              viewBox={`0 0 420 ${chartHeight}`}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+              className="flex flex-col gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
             >
               {numericRows.map((row, idx) => {
-                const y = 8 + idx * 32;
-                const barMaxW = 210;
-                const barW = Math.max(10, Math.round((row.value / maxNumericValue) * barMaxW));
+                const pct = Math.max(2, Math.round((row.value / maxNumericValue) * 100));
                 const cleanLabel = row.label.includes('{')
                   ? stripJaRubyAnnotations(row.label)
                   : row.label;
-                const shortLabel =
-                  cleanLabel.length > 18 ? `${cleanLabel.slice(0, 17)}…` : cleanLabel;
                 return (
-                  <g key={`${question.qNum}-bar-${idx}`}>
-                    <text
-                      x={4}
-                      y={y + 14}
-                      fontSize="11"
-                      fill="var(--text-primary)"
-                      fontWeight="500"
+                  <li
+                    key={`${question.qNum}-bar-${idx}`}
+                    lang={activeLanguage}
+                    className="flex flex-col gap-1"
+                  >
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="font-medium text-[var(--text-primary)]">{cleanLabel}</span>
+                      <span className="tabular-nums font-bold text-[var(--accent-text)]">
+                        {row.displayValue}
+                      </span>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="h-3.5 w-full overflow-hidden rounded bg-[var(--bg-recessed)]"
                     >
-                      {shortLabel}
-                    </text>
-                    <rect
-                      x={145}
-                      y={y + 2}
-                      width={barMaxW}
-                      height={16}
-                      rx={4}
-                      fill="var(--bg-recessed)"
-                    />
-                    <rect
-                      x={145}
-                      y={y + 2}
-                      width={barW}
-                      height={16}
-                      rx={4}
-                      fill="var(--accent-solid-bg)"
-                    />
-                    <text
-                      x={364}
-                      y={y + 14}
-                      fontSize="11"
-                      fontWeight="700"
-                      fill="var(--accent-text)"
-                    >
-                      {row.displayValue}
-                    </text>
-                  </g>
+                      <div
+                        className="h-full rounded bg-[var(--accent-solid-bg)]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </li>
                 );
               })}
-            </svg>
+            </ul>
           )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-start text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                  <th className="py-1.5 pe-3 font-medium">
-                    {isNumericDataCard
-                      ? t('uxMode.exam.stimulus.dataColumn')
-                      : t('components.examControlHeader.infoTimeCol')}
-                  </th>
-                  <th className="py-1.5 pe-3 font-medium">
-                    {t('components.examControlHeader.infoLabelCol')}
-                  </th>
-                  <th className="py-1.5 font-medium">
-                    {t('components.examControlHeader.infoNoteCol')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {infoCard.rows.map((row, idx) => (
-                  <tr
-                    key={`${question.qNum}-row-${idx}`}
-                    className="border-b border-[var(--border-subtle)] last:border-b-0"
-                  >
-                    <td className="tabular-nums py-1.5 pe-3 font-semibold text-[var(--accent-text)]">
-                      {row.time ? (
-                        isRubyAst ? (
-                          <RubyText text={row.time} lang={activeLanguage} />
-                        ) : (
-                          row.time
-                        )
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td
-                      lang={activeLanguage}
-                      className="py-1.5 pe-3 font-medium text-[var(--text-primary)]"
-                    >
-                      {isRubyAst ? <RubyText text={row.label} lang={activeLanguage} /> : row.label}
-                    </td>
-                    <td lang={activeLanguage} className="py-1.5 text-[var(--text-secondary)]">
-                      {row.note ? (
-                        isRubyAst ? (
-                          <RubyText text={row.note} lang={activeLanguage} />
-                        ) : (
-                          row.note
-                        )
-                      ) : (
-                        '—'
-                      )}
-                    </td>
+          {isNumericDataCard ? (
+            <details data-testid="exam-visual-data-table" className="text-sm">
+              <summary className="min-h-11 inline-flex cursor-pointer items-center font-medium text-[var(--accent-text)] lingo-focusable">
+                {t('uxMode.exam.stimulus.showTable')}
+              </summary>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-start text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                      <th className="py-1.5 pe-3 font-medium">
+                        {isNumericDataCard
+                          ? t('uxMode.exam.stimulus.dataColumn')
+                          : t('components.examControlHeader.infoTimeCol')}
+                      </th>
+                      <th className="py-1.5 pe-3 font-medium">
+                        {t('components.examControlHeader.infoLabelCol')}
+                      </th>
+                      <th className="py-1.5 font-medium">
+                        {t('components.examControlHeader.infoNoteCol')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {infoCard.rows.map((row, idx) => (
+                      <tr
+                        key={`${question.qNum}-row-${idx}`}
+                        className="border-b border-[var(--border-subtle)] last:border-b-0"
+                      >
+                        <td className="tabular-nums py-1.5 pe-3 font-semibold text-[var(--accent-text)]">
+                          {row.time ? (
+                            isRubyAst ? (
+                              <RubyText text={row.time} lang={activeLanguage} />
+                            ) : (
+                              row.time
+                            )
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td
+                          lang={activeLanguage}
+                          className="py-1.5 pe-3 font-medium text-[var(--text-primary)]"
+                        >
+                          {isRubyAst ? (
+                            <RubyText text={row.label} lang={activeLanguage} />
+                          ) : (
+                            row.label
+                          )}
+                        </td>
+                        <td lang={activeLanguage} className="py-1.5 text-[var(--text-secondary)]">
+                          {row.note ? (
+                            isRubyAst ? (
+                              <RubyText text={row.note} lang={activeLanguage} />
+                            ) : (
+                              row.note
+                            )
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-start text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                    <th className="py-1.5 pe-3 font-medium">
+                      {isNumericDataCard
+                        ? t('uxMode.exam.stimulus.dataColumn')
+                        : t('components.examControlHeader.infoTimeCol')}
+                    </th>
+                    <th className="py-1.5 pe-3 font-medium">
+                      {t('components.examControlHeader.infoLabelCol')}
+                    </th>
+                    <th className="py-1.5 font-medium">
+                      {t('components.examControlHeader.infoNoteCol')}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {infoCard.rows.map((row, idx) => (
+                    <tr
+                      key={`${question.qNum}-row-${idx}`}
+                      className="border-b border-[var(--border-subtle)] last:border-b-0"
+                    >
+                      <td className="tabular-nums py-1.5 pe-3 font-semibold text-[var(--accent-text)]">
+                        {row.time ? (
+                          isRubyAst ? (
+                            <RubyText text={row.time} lang={activeLanguage} />
+                          ) : (
+                            row.time
+                          )
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td
+                        lang={activeLanguage}
+                        className="py-1.5 pe-3 font-medium text-[var(--text-primary)]"
+                      >
+                        {isRubyAst ? (
+                          <RubyText text={row.label} lang={activeLanguage} />
+                        ) : (
+                          row.label
+                        )}
+                      </td>
+                      <td lang={activeLanguage} className="py-1.5 text-[var(--text-secondary)]">
+                        {row.note ? (
+                          isRubyAst ? (
+                            <RubyText text={row.note} lang={activeLanguage} />
+                          ) : (
+                            row.note
+                          )
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

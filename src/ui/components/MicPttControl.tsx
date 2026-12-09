@@ -22,12 +22,29 @@ import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
 
 type MicModeOptionValue = 'hands_free' | 'ptt_hold' | 'ptt_toggle';
 
+const MIC_MODE_LABEL_KEYS: Record<MicModeOptionValue, () => string> = {
+  hands_free: () => t('uxMic.micModes.handsFree'),
+  ptt_hold: () => t('uxMic.micModes.pttHold'),
+  ptt_toggle: () => t('uxMic.micModes.pttToggle'),
+};
+
 /** Touch/pen must hold this long to interrupt the AI, so a stray tap while it talks does nothing. */
 const BARGE_IN_TOUCH_HOLD_MS = 300;
 
+export interface MicModeMenuItem {
+  id: string;
+  label: string;
+  checked: boolean;
+  testId: string;
+  onSelect: () => void;
+}
+
 export interface MicPttControlProps {
   leftSlot?: ReactNode;
-  rightSlot?: ReactNode;
+  /** Receives the mic-mode choices when `modeSwitch="menu"` so the dock's `⋯` menu can list them. */
+  rightSlot?: ReactNode | ((micModeItems: ReadonlyArray<MicModeMenuItem>) => ReactNode);
+  /** `inline` shows the segmented switch under the mic; `menu` moves it into the `⋯` menu (`UX-STG-12`). */
+  modeSwitch?: 'inline' | 'menu';
 }
 
 /**
@@ -35,7 +52,11 @@ export interface MicPttControlProps {
  * Guarantees `>= 64x64px` touch target (`min-w-16 min-h-16`) and handles Hold-PTT,
  * A11y Tap-to-Toggle PTT, Hands-Free pause/resume, and mic permission recovery.
  */
-export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) {
+export function MicPttControl({
+  leftSlot,
+  rightSlot: rightSlotProp,
+  modeSwitch = 'inline',
+}: MicPttControlProps = {}) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
   const activeMode = useSessionStore((s) => s.activeMode);
@@ -215,6 +236,18 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     applyMicMode(next);
   };
 
+  const micModeMenuItems: ReadonlyArray<MicModeMenuItem> =
+    modeSwitch === 'menu' && !isMicModeSelectorLocked
+      ? micModeOptions.map((option) => ({
+          id: option.testId ?? option.value,
+          label: t('uxMic.micModes.menuItem', { mode: MIC_MODE_LABEL_KEYS[option.value]() }),
+          checked: option.value === currentMicModeValue,
+          testId: option.testId ?? option.value,
+          onSelect: () => handleMicModeChange(option.value),
+        }))
+      : [];
+  const rightSlot =
+    typeof rightSlotProp === 'function' ? rightSlotProp(micModeMenuItems) : rightSlotProp;
   const hasSideSlots = Boolean(leftSlot || rightSlot);
   const micOrb = (
     <div className="relative inline-flex items-center justify-center">
@@ -300,17 +333,19 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         )}
       </div>
 
-      <SegmentedControl
-        ariaLabel={t('uxMic.micModes.label')}
-        testId="mic-mode-pill-group"
-        size="sm"
-        variant="accent"
-        fullWidth
-        options={micModeOptions}
-        value={currentMicModeValue}
-        onChange={handleMicModeChange}
-        className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-2xs sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
-      />
+      {modeSwitch === 'inline' && (
+        <SegmentedControl
+          ariaLabel={t('uxMic.micModes.label')}
+          testId="mic-mode-pill-group"
+          size="sm"
+          variant="accent"
+          fullWidth
+          options={micModeOptions}
+          value={currentMicModeValue}
+          onChange={handleMicModeChange}
+          className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-2xs sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
+        />
+      )}
 
       {isMicLost && (
         <div

@@ -6,6 +6,9 @@ export interface StageDockMenuItem {
   id: string;
   label: string;
   onSelect: () => void;
+  /** Set for a single-choice entry (mic mode): rendered as `menuitemradio`. */
+  checked?: boolean;
+  testId?: string;
 }
 
 export interface StageDockMenuProps {
@@ -28,7 +31,7 @@ export function StageDockMenu({ items, buttonClassName }: StageDockMenuProps) {
     if (!open) {
       return;
     }
-    rootRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    rootRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus();
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false);
@@ -65,7 +68,7 @@ export function StageDockMenu({ items, buttonClassName }: StageDockMenuProps) {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
           event.preventDefault();
           const nodes = Array.from(
-            rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+            rootRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [],
           );
           const at = nodes.indexOf(document.activeElement as HTMLButtonElement);
           const next = (at + (event.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length;
@@ -98,7 +101,9 @@ export function StageDockMenu({ items, buttonClassName }: StageDockMenuProps) {
             <button
               key={item.id}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={item.checked}
+              data-testid={item.testId}
               onClick={() => {
                 close(false);
                 item.onSelect();

@@ -1322,7 +1322,12 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     const latest = get();
     const hasValidTurns = hasValidUserContent(latest.turns, latest.pendingTurnClips.length);
     const activeProfile = useAppStore.getState().languageRegistry.getProfile(latest.activeLanguage);
-    const baseSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
+    const builtSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
+    // Seconds the Exam clock stood still while offline (`UX-MODE-07`); the runner module is lazy.
+    const baseSession =
+      latest.activeMode === 'exam_sim' && runtimeBundleCache
+        ? { ...builtSession, reconnectPausedSec: runtimeBundleCache.getExamReconnectPausedSec() }
+        : builtSession;
     const evalAdapters = rt.adapters;
     const evalRestClient = rt.restClient;
     const evalScorerRegistry = rt.examScorerRegistry;

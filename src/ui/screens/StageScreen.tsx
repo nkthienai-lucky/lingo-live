@@ -20,7 +20,7 @@ import { resolveExamStrictness } from '../../state/examHelpers';
 import { useSessionStore } from '../../state/sessionStore';
 import { ConfirmEndExamModal } from '../components/ConfirmEndExamModal';
 import { HintRescueSheet } from '../components/HintRescueSheet';
-import { MicPttControl } from '../components/MicPttControl';
+import { MicPttControl, type MicModeMenuItem } from '../components/MicPttControl';
 import { useExamSubmitPause } from '../components/mode/useExamSubmitPause';
 import { SilenceNudgeBanner } from '../components/SilenceNudgeBanner';
 import { ActiveClock } from '../components/stage/ActiveClock';
@@ -385,7 +385,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       ? []
       : [{ id: 'end', label: t('uxMode.dock.menuEnd'), onSelect: handleRequestEndSession }]),
   ];
-  const dockMoreMenu = <StageDockMenu items={dockMenuItems} buttonClassName={dockButtonClass} />;
 
   const dockLeftSlot =
     replayDockButton || hintDockButton ? (
@@ -394,10 +393,13 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         {replayDockButton}
       </>
     ) : null;
-  const dockRightSlot = (
+  const renderDockRightSlot = (micModeItems: ReadonlyArray<MicModeMenuItem>) => (
     <>
       {subtitlesDockButton}
-      {dockMoreMenu}
+      <StageDockMenu
+        items={[...micModeItems, ...dockMenuItems]}
+        buttonClassName={dockButtonClass}
+      />
     </>
   );
 
@@ -743,7 +745,11 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           <div className="w-full lg:w-auto lg:shrink-0">
             <TurnPill />
           </div>
-          <MicPttControl leftSlot={dockLeftSlot} rightSlot={dockRightSlot} />
+          <MicPttControl
+            leftSlot={dockLeftSlot}
+            rightSlot={renderDockRightSlot}
+            modeSwitch="menu"
+          />
         </div>
 
         <footer

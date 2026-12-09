@@ -70,7 +70,8 @@
     "label": "Chế độ micro",
     "handsFree": "Rảnh tay",
     "pttHold": "Nhấn giữ",
-    "pttToggle": "Chạm bật-tắt"
+    "pttToggle": "Chạm bật-tắt",
+    "menuItem": "Mic: {{mode}}"
   },
   "micLost": {
     "message": "Micro đã ngắt (rút tai nghe hoặc đổi thiết bị). Bật lại để tiếp tục nói.",

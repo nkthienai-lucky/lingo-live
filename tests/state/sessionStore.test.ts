@@ -1261,9 +1261,15 @@ describe('sessionStore', () => {
     await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
 
+    // The clock stands still for 3 offline seconds; the record keeps that figure (`UX-MODE-07`).
+    useSessionStore.setState({ sessionState: 'Reconnecting' });
+    await vi.advanceTimersByTimeAsync(3000);
+    useSessionStore.setState({ sessionState: 'Ready' });
+
     await useSessionStore.getState().submitExamEarly();
     const examSession = useSessionStore.getState().activeSessionRecord;
     expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(examSession?.reconnectPausedSec).toBe(3);
     expect(examSession?.evaluation?.scaledNumericScore).toBe(160);
     expect(examSession?.evaluation?.overallBand).toBe('160 (Level 7)');
     expect(examSession?.maxRawScore).toBe(35);

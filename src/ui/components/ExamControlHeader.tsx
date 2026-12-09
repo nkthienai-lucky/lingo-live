@@ -6,6 +6,7 @@ import { buildExamSteps, resolveExamStrictness, type ExamStepId } from '../../st
 import { useSessionStore } from '../../state/sessionStore';
 import { isRubyAstLanguage } from '../utils/languageHelpers';
 import { ExamPhaseBar } from './mode/ExamPhaseBar';
+import { ExamPartInterstitial } from './mode/ExamPartInterstitial';
 import { ModeShell } from './mode/ModeShell';
 import { PhaseAnnouncer } from './mode/PhaseAnnouncer';
 import { ExamVisualStimulus } from './ExamVisualStimulus';
@@ -177,6 +178,11 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
         </>
       }
     >
+      <ExamPartInterstitial
+        examId={examState.examId}
+        questions={examState.questions}
+        questionIndex={questionIndex}
+      />
       <ExamVisualStimulus
         examId={examState.examId}
         question={currentQuestion}

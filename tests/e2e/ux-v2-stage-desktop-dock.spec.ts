@@ -62,8 +62,8 @@ test('desktop 1280x720: the mic dock is a compact row and the content area does 
   const log = await page.getByRole('log').boundingBox();
   expect(log!.height).toBeGreaterThanOrEqual(160);
 
-  // The mic, its label and the mode switch stay inside the viewport.
-  for (const id of ['mic-ptt-button', 'mic-mode-pill-group']) {
+  // The mic, its label and the `⋯` menu (mic mode lives there) stay inside the viewport.
+  for (const id of ['mic-ptt-button', 'stage-dock-more-btn']) {
     const box = await page.getByTestId(id).boundingBox();
     expect(box!.y + box!.height, `${id} must be inside the viewport`).toBeLessThanOrEqual(720);
   }

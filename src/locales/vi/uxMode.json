@@ -52,7 +52,14 @@
       },
       "chartLabel": "Biểu đồ số liệu {{title}}",
       "dataColumn": "Số liệu",
-      "pictureAlt": "Hình ảnh câu hỏi {{qNum}}"
+      "pictureAlt": "Hình ảnh câu hỏi {{qNum}}",
+      "zoomOpen": "Phóng to ảnh đề",
+      "zoomHint": "Chạm để phóng to",
+      "zoomTitle": "Ảnh đề",
+      "zoomClose": "Đóng ảnh",
+      "zoomIn": "Phóng to 2 lần",
+      "zoomOut": "Vừa khung",
+      "showTable": "Xem bảng số liệu"
     },
     "confirm": {
       "body": "Đã xong {{completed}}/{{total}}. Câu {{current}} đang làm dở sẽ được chấm phần đã ghi.",
@@ -63,6 +70,11 @@
       "info": "Đọc bảng",
       "prep": "Chuẩn bị",
       "speak": "Đang trả lời"
+    },
+    "partChange": {
+      "partN": "Part {{n}}",
+      "title": "Chuyển sang {{part}}",
+      "hint": "Chưa tính giờ · {{steps}}"
     }
   },
   "dock": {
