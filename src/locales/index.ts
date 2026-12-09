@@ -61,6 +61,7 @@ import type uxNav from './vi/uxNav.json';
 import type uxHome from './vi/uxHome.json';
 import type uxOnboarding from './vi/uxOnboarding.json';
 import type uxReview from './vi/uxReview.json';
+import type uxProgress from './vi/uxProgress.json';
 
 /** Full key space (eager + lazy); drives `LocaleKey` so lazy keys stay type-checked. */
 type ViDictionary = {
