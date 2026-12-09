@@ -41,6 +41,11 @@ export async function scanAxe(
   label: string,
   options: AxeScanOptions = {},
 ): Promise<AxeScanSummary> {
+  // Contrast is computed from live colours: a CSS transition still in flight (WebKit starts them
+  // late) blends foreground/background and yields a different node count on every run.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))),
+  );
   let builder = new AxeBuilder({ page }).withTags([...AXE_WCAG_TAGS]);
   for (const selector of options.include ?? []) {
     builder = builder.include(selector);

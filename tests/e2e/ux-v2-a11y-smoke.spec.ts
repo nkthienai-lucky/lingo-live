@@ -36,7 +36,7 @@ async function scanAndRecord(
   const summary = await scanAxe(page, label);
   await attachAxeSummary(testInfo, summary);
   console.log(
-    `[axe-baseline] ${testInfo.project.name}/${label}: rules=${summary.violations.length} serious+critical=${summary.seriousOrCritical} incomplete=${summary.incomplete} byImpact=${JSON.stringify(summary.byImpact)} ids=${summary.violations.map((v) => `${v.id}(${v.impact}x${v.nodes})`).join(',')}`,
+    `[axe-baseline] ${testInfo.project.name}/${label}: rules=${summary.violations.length} serious+critical=${summary.seriousOrCritical} incomplete=${summary.incomplete} byImpact=${JSON.stringify(summary.byImpact)} ids=${summary.violations.map((v) => `${v.id}(${v.impact}x${v.nodes}:${v.targets.join('|')})`).join(',')}`,
   );
   expect(summary.passes).toBeGreaterThan(0);
   expect(summary.seriousOrCritical).toBeLessThanOrEqual(SERIOUS_OR_CRITICAL_BASELINE[label]);
