@@ -81,6 +81,19 @@ describe('Transcript v2 accessibility (UX-XC-01/02/05/11, UX-STG-16/17/18/19/21,
     expect(screen.getByRole('log')).toHaveAttribute('aria-live', 'off');
   });
 
+  it('stays silent while the AI audio is still playing, polite otherwise (A-16)', () => {
+    seed();
+    act(() => {
+      useSessionStore.setState({ readySubState: 'AiSpeaking' });
+    });
+    render(<TranscriptPane onWordClick={vi.fn()} />);
+    expect(screen.getByRole('log')).toHaveAttribute('aria-live', 'off');
+    act(() => {
+      useSessionStore.setState({ readySubState: 'Listening' });
+    });
+    expect(screen.getByRole('log')).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('gives every turn one tab stop and keeps word buttons out of the tab order', () => {
     seed();
     const { container } = render(<TranscriptPane onWordClick={vi.fn()} />);

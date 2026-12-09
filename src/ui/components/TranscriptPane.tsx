@@ -38,6 +38,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
   const hasLiveDraft = useSessionStore((s) => Boolean(s.interimUserText || s.aiDraftText));
   const activeTargetPhrases = useSessionStore((s) => s.activeTargetPhrases);
   const transcriptLevel = useSessionStore((s) => s.transcriptLevel);
+  const readySubState = useSessionStore((s) => s.readySubState);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const canReplayAiTurn = useSessionStore((s) => s.canReplayAiTurn);
@@ -301,7 +302,11 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
             role="log"
             tabIndex={0}
             aria-label={t('uxStage.transcript.logLabel')}
-            aria-live={srAnnouncements === 'off' ? 'off' : 'polite'}
+            // An AI turn is committed at `turnComplete`, while its audio may still be playing: stay silent
+            // until then so a screen reader never talks over the AI (`UX-XC-01`, `A-16`).
+            aria-live={
+              srAnnouncements === 'off' || readySubState === 'AiSpeaking' ? 'off' : 'polite'
+            }
             aria-relevant="additions"
             data-font-scale={fontScale}
             onScroll={handleScroll}
