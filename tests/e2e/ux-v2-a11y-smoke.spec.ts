@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { attachAxeSummary, scanAxe, type AxeScanSummary } from './helpers/axe';
+import { homeStartButton } from './helpers/homeSetup';
 
 /**
  * UX v2 accessibility smoke (`UX-XC-50`, `WP-1.0`): scans Home, Library and Settings on a phone

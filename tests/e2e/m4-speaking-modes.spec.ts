@@ -7,6 +7,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { setHomeAxes } from './helpers/homeSetup';
 
 const MOCK_KEY_M4B = 'AIzaSyTEST_MOCK_KEY_M4B_PRIMARY_2222';
 
@@ -184,7 +185,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     await partnerBar.getByTestId('partner-mood-skeptical').click();
     await partnerBar.getByTestId('partner-voice-select').selectOption('Fenrir');
 
-    await page.getByLabel('Chế độ').selectOption('reflex');
+    await setHomeAxes(page, { mode: 'reflex' });
     await page.getByTestId('start-session-btn').click();
 
     const wsReflex = await wsMock.waitForSession(0);
@@ -285,7 +286,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
 
     // 3. Back Home -> Retell 3-phase flow
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Chế độ').selectOption('retell');
+    await setHomeAxes(page, { mode: 'retell' });
     await page.getByTestId('start-session-btn').click();
 
     const wsRetell = await wsMock.waitForSession(2);

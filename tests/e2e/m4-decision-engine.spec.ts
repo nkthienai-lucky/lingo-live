@@ -7,6 +7,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { setHomeAxes } from './helpers/homeSetup';
 
 const MOCK_KEY_DEC = 'AIzaSyTEST_MOCK_KEY_DECISION_E2E_1111';
 
@@ -150,7 +151,7 @@ test.describe('Phase 4 Gemini Decision 1 E2E Integration', () => {
     await seedActiveKeyViaUi(page, 'Decision Key', MOCK_KEY_DEC);
 
     // 1) Pronunciation mode auto-discovers gemini-decision-1 + ObjectiveChecklist on Stage
-    await page.getByLabel('Chế độ').selectOption('pronunciation');
+    await setHomeAxes(page, { mode: 'pronunciation' });
     await page.getByTestId('start-session-btn').click();
 
     const ws1 = await wsMock.waitForSession(0);
@@ -201,7 +202,7 @@ test.describe('Phase 4 Gemini Decision 1 E2E Integration', () => {
 
     // 2) Roleplay mode automatic Stage ObjectiveChecklist verification via Gemini Decision 1
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Chế độ').selectOption('roleplay');
+    await setHomeAxes(page, { mode: 'roleplay' });
     await page.getByTestId('start-session-btn').click();
 
     const ws2 = await wsMock.waitForSession(1);

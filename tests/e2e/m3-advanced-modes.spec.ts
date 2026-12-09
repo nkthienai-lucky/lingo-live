@@ -7,6 +7,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
 
 const MOCK_KEY_M3 = 'AIzaSyTEST_MOCK_KEY_M3_PRIMARY_1111';
 
@@ -168,7 +169,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
     // 1. Daily Voice Diary 120s
-    await page.getByLabel('Chế độ').selectOption('diary');
+    await setHomeAxes(page, { mode: 'diary' });
     await homeStartButton(page).click();
 
     const wsDiary = await wsMock.waitForSession(0);
@@ -205,7 +206,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
     // 2. 4-3-2 Fluency Drill (180s -> 120s -> 90s)
-    await page.getByLabel('Chế độ').selectOption('drill_432');
+    await setHomeAxes(page, { mode: 'drill_432' });
     await homeStartButton(page).click();
 
     const wsDrill = await wsMock.waitForSession(1);
@@ -242,14 +243,18 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
 
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
-    // 3. Debate setup & opposing stance propagation
-    await page.getByLabel('Chế độ').selectOption('debate');
-    const debateSetup = page.getByTestId('debate-setup-bar');
+    // 3. Debate setup & opposing stance propagation (the Debate bar now lives in the setup sheet)
+    await page.getByTestId('home-config-chip').click();
+    const setupSheet = page.getByTestId('setup-sheet');
+    await setupSheet.getByLabel('Chế độ', { exact: true }).selectOption('debate');
+    const debateSetup = setupSheet.getByTestId('debate-setup-bar');
     await expect(debateSetup).toBeVisible();
     await debateSetup
       .getByLabel('Luận đề tranh biện (Motion)')
       .fill('Remote engineering beats open offices');
     await debateSetup.getByLabel('Lập trường của bạn').selectOption('con');
+    await setupSheet.getByTestId('setup-apply-btn').click();
+    await expect(setupSheet).toBeHidden();
 
     await homeStartButton(page).click();
     const wsDebate = await wsMock.waitForSession(2);
@@ -272,7 +277,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await page.goto('/');
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
-    await page.getByLabel('Chế độ').selectOption('interpret');
+    await setHomeAxes(page, { mode: 'interpret' });
     await homeStartButton(page).click();
 
     const ws0 = await wsMock.waitForSession(0);

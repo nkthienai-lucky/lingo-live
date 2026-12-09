@@ -6,6 +6,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { homeStartButton } from './helpers/homeSetup';
 
 /**
  * UX v2 Debrief (`WP-2.3`): the waiting screen shows real steps, the finished Debrief reads
