@@ -3,6 +3,14 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-3` Quét cuối (`SPEC-UX-V2`, `WP-3.5`) — `M5` = `GATE_REVIEW`
+- `refactor:` **Khóa chất lượng UI v2**: ESLint chặn chuỗi tiếng Việt cứng ở mức `error`; `check:locales --strict` (0 thiếu, 0 thừa; xóa 135 khóa chết); test grep `ux-v2-ui-hygiene` cấm `text-[10px]/[11px]`, `focus-visible:ring-`, `vh` tùy ý, `'vi-VN'`/`'en-US'` ngoài `format.ts`; codemod `text-2xs`, `.lingo-focusable`, `dvh`, `max-sm:min-h-11`; xóa `QuickSetupBar`.
+- `fix:` Số hiển thị theo `vi-VN` (ví dụ TPM `50.000 / 65.000`), ngày giờ qua `formatDateTime`; 19 thông báo lỗi dạng đoạn văn dùng `InlineAlert`; Debrief trên điện thoại đưa chú thích SRS/glossary xuống dưới CTA để CTA nằm trong màn đầu 360×640; nút *Phụ đề* và *Ghim vào Phrasebook* có tên truy cập khớp nhãn hiển thị (axe `label-content-name-mismatch`).
+- `feat:` Cài đặt → Trợ năng có công tắc *Ghi nhận khi có tiến bộ* (`celebrationsEnabled`); Cụm câu lọc theo mức dùng được; đổi trạng thái cụm câu/*Không phải lỗi* tự kích đồng bộ Google khi đã đăng nhập; hero Home giữ bài vừa chọn ở Khám phá khi quay lại; rung nhẹ mic dùng haptic nền tảng.
+- `perf:` Bíp thi được precache cho dùng ngoại tuyến; tách `DebriefHeroCard` (599 → 298 dòng) và `PhrasebookPanel` (552 → 290); entry web `142.064 B` (tổng `142.547 B`, capacitor `142.283 B`, tauri `142.372 B`).
+- `test:` Thêm `ux-v2-a11y` (axe 0 `serious/critical`, 11 cảnh × sáng/tối × chromium/mobile) và `ux-v2-visual` (44 ảnh baseline; **opt-in** `UX_VISUAL=1` vì pixel phụ thuộc bản Chromium).
+- **Hoãn (xem `ux-v2-deltas/WP-3.5.md`, `OPEN-ITEMS.md`)**: `UX-MODE-11/12/16`, `UX-STG-12`, `UX-NAV-25/31/34`, tô màu transcript theo trạng thái cụm câu, tách `CatalogBrowser`/`WarmupCard` (> 300 dòng); `webkit`/`mobile-webkit` và thiết bị thật chưa chạy; quyết định `D-1..D-6`.
+
 ### `UX-3` Khác biệt hóa & nền tảng (`SPEC-UX-V2`, `WP-3.1..3.4`) — `M5` = `GATE_REVIEW`
 - `feat:` **Thiết lập nhanh ≤ 5 chạm và `pendingIntent` (`WP-3.1`, `UX-NAV-08/09/12/37`, `OD-04`)**: wizard Ngôn ngữ → Key → Trình độ → *Nói ngay* tới `Connecting` trong 5 chạm (mọi bước *Bỏ qua* được, không ép đăng nhập Google, lưu key không tự khởi động phiên, `AudioContext` mở trong click); thẻ first-run trên Home; checklist 3 bước (Key → Trình độ → Nói 60s đầu); chạm *Nói ngay*/*Vào nói* khi chưa có key → KeyVault (focus ô key, *Dán từ clipboard*, kiểm định dạng `AIza…`) rồi *Tiếp tục: {bài}* bằng một chạm mới.
 - `feat:` **Nói thử không cần key (`WP-3.1`, `UX-BM-02`, `OD-04`)**: nghe câu mẫu, thu tối đa 20s, nghe lại — `TurnWavRecorder` + engine dùng chung, không `MediaRecorder`, `0` request mạng (`UC-14`, `TC-84`).
