@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-FUNC-01` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: ghi chú bổ sung `BR-07` (TTS mẫu, `restartMicCapture`, trường hiển thị), `BR-17` (hủy chấm giữ WAV, backoff `429`), `BR-19`, `BR-22`, `BR-31` (`Evaluating` cho về Home, xóa dữ liệu bị chặn trong phiên), `BR-33`, `BR-35` (copy trung thực) và cập nhật `UC-04`/`UC-06`/`UC-08`; **không đổi nội dung các `BR`**; trước đó `v1.3` UX-1: `suspendMicGate`, `vite:preloadError`, đính chính `BR-35`; `v1.2`: 35 BRs, 11 UCs)* |
+| **Phiên bản** | `v1.5` *(UX-2 lượt B + UX-3: `BR-08` áp cho Pronunciation (`OD-06`), pha `ready` Diary/4-3-2, Exam `strict/practice` + bíp + dừng đồng hồ khi `Reconnecting`, ghi chú `BR-05/07/17/18/19/22/31/35`, `UC-03/05/06/07/10` cập nhật, thêm `UC-12` Điều hướng & Back, `UC-13` First-run, `UC-14` Nói thử không key; **không đổi nội dung các `BR`**; trước đó `v1.4` — UX-2 lượt A: ghi chú bổ sung `BR-07` (TTS mẫu, `restartMicCapture`, trường hiển thị), `BR-17` (hủy chấm giữ WAV, backoff `429`), `BR-19`, `BR-22`, `BR-31` (`Evaluating` cho về Home, xóa dữ liệu bị chặn trong phiên), `BR-33`, `BR-35` (copy trung thực) và cập nhật `UC-04`/`UC-06`/`UC-08`; **không đổi nội dung các `BR`**; trước đó `v1.3` UX-1: `suspendMicGate`, `vite:preloadError`, đính chính `BR-35`; `v1.2`: 35 BRs, 11 UCs)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [01-product-prd.md](../01-product-prd.md) · [scoring-and-rubric-spec.md](scoring-and-rubric-spec.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
@@ -66,11 +66,23 @@
 - **`BR-33` — đổi chế độ micro giữa phiên**: *Rảnh tay ↔ Push-to-Talk* phải hỏi xác nhận và **nối lại kết nối (~1 giây)** (`reconnectReason = mic_mode_switch`; cổng mic đóng bằng `suspendMicGate('mic_mode_confirm')` trong lúc hỏi); *Nhấn giữ ↔ Chạm bật-tắt* áp dụng ngay, không reconnect. PTT vẫn luôn `automaticActivityDetection.disabled = true`.
 - **Kết thúc phiên (`UC-04`)**: `Esc` và nút *Kết thúc phiên* ở Stage (khi `Ready`/`Reconnecting`, không phải `exam_sim`) **không** kết thúc ngay mà mở `EndSessionConfirm`, trừ khi `AppSettings.confirmEndSession === false`; `Enter` xác nhận, `Esc` ở lại; cổng mic đóng bằng `suspendMicGate('end_session_confirm')` trong lúc hỏi. `exam_sim` giữ `ConfirmEndExamModal`. Khi `Reconnecting`, Pill có lối thoát *Kết thúc & chấm phần đã nói*.
 - **`BR-17` — hủy chấm & chấm lại (`UC-06`)**: người dùng có thể hủy lần gọi Evaluator đang chờ (sau `20s` ở bước *gửi*) để lấy **bản nhanh từ chữ**: `AbortSignal` hủy request (`LL-EVAL-506`, `reason: 'aborted'` là hành động của người dùng, **không** phải lỗi hiển thị), bỏ qua model-fallback, **giữ nguyên WAV** và `error = null`. Sau `429` (`LL-EVAL-503`) nút *Chấm lại bằng Audio* bị khóa `60s` (theo mốc đồng hồ thật) và CTA chính là *Đổi API key*; hết WAV (`BR-25`) nút `disabled` kèm lý do. Logic chấm, ngưỡng, `429 → text fallback` và guard `isStale()`/`seqAtStart` không đổi.
-- **`BR-31` — `Evaluating` & xóa dữ liệu**: chấm điểm là tác vụ nền; ở `Evaluating` người dùng được về Trang chủ (không `resetToIdle`, chấm tiếp ở nền) và được báo bằng toast khi xong nếu đã rời Debrief/Stage; Library/Settings/đăng nhập Google vẫn khóa. Chặn `startSession` từ Trang chủ khi đang chấm nền **chưa** có ở `sessionStore` (mới chặn ở các CTA của Debrief) — xem Tồn đọng. **Xóa toàn bộ dữ liệu cục bộ** bị chặn khi `SessionState ∉ {Idle, Debrief}` (`appStore.eraseAllLocalData()` trả `false`; nút `disabled` ở UI).
+- **`BR-31` — `Evaluating` & xóa dữ liệu**: chấm điểm là tác vụ nền; ở `Evaluating` người dùng được về Trang chủ (không `resetToIdle`, chấm tiếp ở nền) và được báo bằng toast khi xong nếu đã rời Debrief/Stage; Library/Settings/đăng nhập Google vẫn khóa. Từ UX-2 lượt B, `startSession`/`viewPastSession` bị chặn ở `sessionStore` khi `Evaluating` (`refuseWhileGrading`, có test); `resetToIdle` **cố ý chưa chặn** (là đường hủy chấm và lối thoát của `AppErrorBoundary`), nên nút ở Trang chủ phải kiểm `Evaluating` trước khi gọi. **Xóa toàn bộ dữ liệu cục bộ** bị chặn khi `SessionState ∉ {Idle, Debrief}` (`appStore.eraseAllLocalData()` trả `false`; nút `disabled` ở UI).
 - **`BR-19` — hiển thị tiến độ lỗi**: UI chỉ ghi *"Đã sửa x/3 lần"*/*"tiến thêm 1 bước (x/3)"*; *"đã nắm vững"* chỉ khi `resolvedCount >= 3`.
 - **`BR-08` — scaffold tiếng Việt theo band**: bản dịch VI của lượt AI mặc định hiện ở `A0–A2`, gập sau *Hiện bản dịch* từ `B1`; chỉ là chữ UI, audio AI vẫn thuần ngôn ngữ đích.
 - **`BR-22`/`BR-03` — xóa dữ liệu & sao lưu**: xuất mặc định vẫn bỏ key thô; hộp thoại *Xóa toàn bộ dữ liệu trên máy này* nhắc xuất sao lưu trước. Lỗi form key (`addAndTestApiKey`/`switchActiveKey`/`deleteApiKey`) chỉ hiện trong form, không ghi `lastAppError`; không log key.
 - **`BR-35` — copy trung thực (không đổi mật mã, `OD-07` còn mở)**: UI có 4 trạng thái (`native`/`local`/`synced`/`pending`) theo `appStore.googleKeySyncActive` (`true` chỉ khi `fetchGoogleAccountVaultSecret()` trả khóa). Ở `synced`, copy phải nói khóa mã hóa do **máy chủ cấp theo tài khoản Google** và vận hành viên máy chủ về nguyên tắc giải mã được; **cấm** cụm "chỉ lưu cục bộ"/"đầu-cuối". Đăng xuất Google cần xác nhận và **giữ** key cục bộ. Xem ghi chú đính chính bên dưới và `ADR-005` §4.
+
+### Ghi chú bổ sung UX-2 lượt B & UX-3 (2026-12-09) — không đổi nội dung các `BR`
+
+- **`BR-08` — Pronunciation với A0 (`OD-06`)**: `compileLiveSystemInstruction` với `mode = 'pronunciation'` và `track = 'beginner'` hoặc band `A0` **không** còn chỉ thị *"add 1 ultra-short Vietnamese tip"* trong audio; khối 4 là `[4. Beginner A0 Anti-Accent-Bleed]` kèm *"any Vietnamese pronunciation tip is shown as UI text only"*. Mẹo/`feedbackVi` vẫn hiển thị trên panel (chữ UI). Từ `B1` trở lên giữ nguyên prompt cũ. Scaffold VI theo band: bản dịch VI lượt AI mặc định hiện ở `A0–A2`, gập từ `B1`; `SetupSheet` đặt `transcriptLevel` mặc định (`3` với `A0–A2`, `1` từ `B1`) khi *Áp dụng* làm band qua ranh `A2/B1`.
+- **`BR-05` — Exam `strict`/`practice`, bíp & mất kết nối**: `examStrictness` = `params.examStrictness ?? settings.examStrictnessDefault ?? 'practice'`; track `beginner` luôn `practice` (`resolveExamStrictness`). `strict` ẩn Hint/Transcript/đồng hồ nói/*Bỏ qua chuẩn bị* và **không** dừng đồng hồ khi mở hộp thoại *Nộp bài*; `practice` dừng đồng hồ + đóng gate (`suspendMicGate('exam_submit_confirm')`). Ở nhánh `locked_timer` (không phải resume, không phải `flexible_ptt`), tiếng bíp (`public/audio/exam-beep.wav`) phát **khi gate còn đóng**; mic chỉ mở **sau khi phát xong** (trần chờ `1,5s`, lỗi phát vẫn mở mic) rồi mới `sendActivityStart`. Khi `SessionState !== 'Ready'` ba vòng đồng hồ của `examRunner` bỏ qua tick; ở `Reconnecting` cộng dồn giây vào `getExamReconnectPausedSec()` (`SessionRecord.reconnectPausedSec?`; **chưa được ghi** vào bản ghi phiên). Exam không có khối `[Correction Policy]` bất kể `correctionLevel` (`UX-AV-03`).
+- **`BR-07` — cue tĩnh & trial**: tiếng bíp Exam và clip nghe thử đi qua engine phát chung, không vào Turn WAV (cổng đóng khi phát). *Nói thử không key* (`UC-14`) dùng `TurnWavRecorder` chỉ khi `isMicGateOpen() && !isPlaying()`, **không** `MediaRecorder`.
+- **`BR-17` — A/B & `turnIndex`**: Evaluator có thể trả `turnIndex` (1-based theo `[n]` của `formatTranscript`) cho `upgradeLadder[]`/`extractedMistakes[]`; Debrief chọn clip nguồn của A/B theo `turnIndex` tin cậy → khớp mờ `>= 0,6` → **ẩn A/B** (không đoán lượt cuối). Hủy chấm (`AbortSignal`) vẫn giữ WAV.
+- **`BR-18` — lỗi đã báo sai & Ôn ngay**: `MistakeEntry.dismissedAt` loại lỗi khỏi chèn vào `systemInstruction`, khỏi `isMistakeDue`, `applyResolvedMistakes` và không bị mở lại khi Evaluator nêu lại. Sổ lỗi sắp đến hạn → `occurrences` → resolved; *Ôn ngay* khởi động mục `plan-drill-mistakes` của planner; Retry Drill giữ `track`/`targetBand`/`situationId` từ phiên đã chèn lỗi, nếu không có thì phiên gần nhất cùng ngôn ngữ, nếu không thì `settings` chỉ khi cùng `preferredLanguage`.
+- **`BR-19` — mức sửa lỗi theo mode (`AppSettings.correctionLevel`: `none | light | thorough`, mặc định `light`)**: khối `[Correction Policy]` chỉ có ở **Roleplay** (recast ngầm, không ngắt, dồn Debrief; `none` = không sửa) và **Coach** (elicitation, nói lại **một** lần; `thorough` tối đa 2 lỗi/lượt). Khi có cả `correctionIntensity` (thanh đối tác) và policy thì policy *overrides*; `none` bỏ dòng intensity. *Hiện chưa có điều khiển trong Cài đặt cho `correctionLevel`/`celebrationsEnabled`* (chỉ schema/mặc định).
+- **`BR-22`/`BR-35` — Cloud Sync**: chia sẻ tóm tắt (Debrief) và nói thử không đi qua mạng; xóa dữ liệu cục bộ đăng xuất Google trước, không xóa bản trên máy chủ. **Copy trung thực `BR-35` (`OD-07`)**: `OD-07` ở trạng thái *RESOLVED một phần* — copy đã đúng cơ chế (`KeySyncNotice` 4 trạng thái), mật mã `vaultKey` do server cấp **chưa đổi**, chờ `D-1`.
+- **`BR-31` — điều hướng**: Back phần cứng/cử chỉ **không** kết thúc phiên và không reload (`UC-12`); thẻ cài PWA (`InstallPrompt`) chỉ hiện khi `Idle`; `vite:preloadError` không `preventDefault()` và không reload trong phiên.
+- **`AppSettings` UX v2 (đọc qua `resolveUxSettings`)**: `singleKeyShortcuts` (`true`), `transcriptFontScale` (`md`), `hapticsEnabled` (`true`), `motionPreference` (`system`), `drillTimeExtension` (`1`/`1.5`/`2`; nhân đồng hồ Nhật ký, 4-3-2, ngưỡng Retell; **không** áp Exam), `srAnnouncements` (`short`), `confirmEndSession` (`true`), `examStrictnessDefault` (`practice`), `correctionLevel` (`light`), `celebrationsEnabled` (`true`), `weeklyGoalMinutes` (`1..10080`, **không có mặc định lưu và chưa có người đọc/điều khiển**: mục tiêu tuần luôn = mục tiêu ngày × `5` từ `computeWeeklySpeakingGoal`), `onboarding` (không mặc định). Bản ghi cũ không có trường → mặc định; không đổi version IndexedDB (`DOC-05`).
 
 ### Ghi chú đính chính `BR-35` (2026-12-09)
 
@@ -83,7 +95,7 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 
 ---
 
-## 2. Đặc tả Ca sử dụng Chi tiết (Use Cases `UC-01` → `UC-11`)
+## 2. Đặc tả Ca sử dụng Chi tiết (Use Cases `UC-01` → `UC-14`)
 
 ### `UC-01`: Onboarding, Quản lý Multi-Key & Khám phá Model
 - **Tác nhân**: Người dùng.
@@ -98,7 +110,7 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 
 ### `UC-03`: Thiết lập Nhanh, Khởi động Warm-up & Tạo Kịch bản BYO
 - **Tác nhân**: Người dùng.
-- **Luồng chính**: Chọn bộ 4 trục (`Ngôn ngữ × Track × Band × Chế độ` + `ExamVariant` nếu chọn `exam`, khóa tổ hợp vô nghĩa) → nạp `ScenarioPack` từ `public/packs/` (`< 50ms`) → tùy chọn xem `WarmupCard` (có nút nghe mẫu bằng `speechSynthesis` hệ thống) → bấm **Bắt đầu nói**.
+- **Luồng chính (Home v2)**: Home hiện *Hero* một CTA **Nói ngay** (bài từ `plan.primary` của `buildDailySpeakingPlan` hoặc axes đang lưu; `launchPlanItem` gọi `unlockAudioOnGesture()` đồng bộ ở dòng đầu). Muốn đổi cấu hình, mở `SetupSheet` (sửa trên bản nháp, *Áp dụng* gọi **một** `selectSetupAxis`, *Hủy* không ghi gì); muốn đổi bài, *Đổi bài* → tab Khám phá. CTA **không bị vô hiệu hóa**: thiếu key → KeyVault + `pendingIntent`; HTTP → `LL-AUD-301`; offline → *Cần có mạng để nói với AI*; tổ hợp sai → lý do + *Sửa cấu hình*. *(Mô tả cũ — còn đúng ở `SetupSheet`:)* Chọn bộ 4 trục (`Ngôn ngữ × Track × Band × Chế độ` + `ExamVariant` nếu chọn `exam`, khóa tổ hợp vô nghĩa) → nạp `ScenarioPack` từ `public/packs/` (`< 50ms`) → tùy chọn xem `WarmupCard` (có nút nghe mẫu bằng `speechSynthesis` hệ thống) → bấm **Bắt đầu nói**.
 - **Luồng thay thế (`BYO`)**: Nhập 1 dòng hoặc dán bài/JD (`<= 4,000` ký tự) → REST tạo `ScenarioPack` tạm lưu vào `customScenarios` (nếu `429`, cho nói thẳng bằng prompt gốc).
 - **Quy tắc liên kết**: `BR-09`, `BR-27`.
 
@@ -110,7 +122,8 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
   3. Khi nhận `interrupted: true`, gọi ngay `flushPlayback()`. Khi nhận `turnComplete && !isPlaying()` (+150ms guard), chuyển `AiSpeaking → Listening`.
   4. Hỗ trợ nút **Nghe lại câu AI vừa nói** (cache RAM, 0 token), nút `R` (nói chậm/đơn giản hơn), nút `H` (`staticHints[]` `< 50ms`), nút `Silence Nudge` (`> 4.5s`, chỉ khi cổng mic mở), 4 mức Transcript + chạm từ lưu `Phrasebook` (`BR-34`), và nút **Cảnh báo cập nhật PWA** chỉ hiện khi về `Idle`/`Debrief` (`BR-31`). Khi AI đang nói ở Hands-Free, chạm nút mic = chen lời (`bargeInAndSpeak`; cảm ứng giữ `>= 300ms`).
   5. Kết thúc phiên bằng `Esc`/nút header phải qua xác nhận (trừ khi tắt `confirmEndSession`; `exam_sim` dùng hộp thoại thi). Đổi chế độ micro giữa phiên xem `BR-33` (ghi chú UX-2).
-  6. Với `Shadowing`: chạy tuần tự danh sách câu mẫu qua `clientContent`, lưu clip mẫu tạm trong RAM để user nghe đối chiếu A/B với clip WAV vừa nhại.
+  6. Back (phím/cử chỉ) khi phiên đang chạy **không** kết thúc phiên: hỏi xác nhận (`UC-12`). Khi `Reconnecting`, Turn Pill có lối thoát *Kết thúc & chấm phần đã nói*.
+  7. Với `Shadowing`: chạy tuần tự danh sách câu mẫu qua `clientContent`, lưu clip mẫu tạm trong RAM để user nghe đối chiếu A/B với clip WAV vừa nhại.
 - **Quy tắc liên kết**: `BR-04`, `BR-06`, `BR-07`, `BR-08`, `BR-10..14`, `BR-18`, `BR-24`, `BR-26`, `BR-28`, `BR-31..34`.
 
 ### `UC-05`: Thi thử Mô phỏng Kỳ thi (`Exam Sim`)
@@ -118,16 +131,20 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 - **Luồng chính**:
   1. Chọn thi nguyên đề hoặc chọn từng Part. Khóa cứng `automaticActivityDetection.disabled = true` cho các phần độc thoại.
   2. Mỗi câu chạy tuần tự: gửi ảnh tĩnh qua `clientContent` lúc phiên đang `IDLE` (nếu có) → pha **`ReadingPrompt`** (khóa mic tới khi `turnComplete && !isPlaying()`) → pha **`ExamPrep`** (chạy đồng hồ chuẩn bị + bật `Scratchpad` nếu `Prep >= 30s`) → tiếng bíp → gửi `activityStart` và chạy pha **`UserSpeaking`** → hết giờ gửi `activityEnd`, lưu clip WAV câu đó.
-  3. Với `IELTS Part 1 & Part 3`: dùng nút `[Xong câu trả lời]` / PTT linh hoạt thay cho đồng hồ chết.
-- **Quy tắc liên kết**: `BR-05`, `BR-20`, `BR-21`.
+  3. Với `IELTS Part 1 & Part 3`: dùng nút `[Xong câu trả lời]` / PTT linh hoạt thay cho đồng hồ chết; header chỉ có *Xong câu trả lời*, điều khiển nói duy nhất là nút mic chính.
+  4. **`strict` / `practice`** (UX-2.B): `strict` mô phỏng thi thật (không Gợi ý/Transcript/đồng hồ nói/*Bỏ qua chuẩn bị*; đồng hồ không dừng khi mở hộp thoại *Nộp bài*); `practice` giữ trợ giúp và dừng đồng hồ khi mở hộp thoại; track `beginner` luôn `practice`. Chọn ở `SetupSheet` hoặc `examStrictnessDefault`.
+  5. **Bíp & mất kết nối**: bíp phát khi gate đóng, mic mở sau khi bíp xong; mất kết nối giữa lúc đếm giờ → đồng hồ **dừng** và không nhảy câu, khi nối lại thông báo *Tiếp tục câu N · còn M:SS* (chỉ dừng vì mất kết nối thật, không có nút tạm dừng thủ công).
+- **Quy tắc liên kết**: `BR-05`, `BR-07`, `BR-20`, `BR-21`, `BR-33`.
 
 ### `UC-06`: Chấm điểm Đa phương thức, Self-Playback & Debrief
 - **Luồng chính**: Chọn tối đa `3–5` clip WAV trong ngân sách `<= 5.5 MB` Base64 → gọi REST Evaluator (header `x-goog-api-key`) → hiển thị Band tổng, 4 tiêu chí (hoặc 5 Task TOEIC), `Self-Playback` WAV từng lượt, `Band Upgrade Ladder` (kèm `{kanji|kana}` cho JA) và danh sách lỗi trích xuất. Gặp `429`/`503` → fallback Text-only Debrief + giữ WAV để **[Chấm lại Audio]**.
 - **Trình bày (UX-2.A)**: Debrief hiện theo thứ bậc điểm kèm mức tin cậy → tối đa 2 lỗi chính → **Next Best Action** (1 CTA chính; cây quyết định ở `SPEC-SCORE-01` §2.5). Mọi CTA bắt đầu phiên gọi `initOnUserGesture()` đồng bộ ở đầu handler, bị từ chối khi đang chấm nền, và mở Key Vault nếu thiếu key/không secure context. Retry Drill luôn `mode: 'pronunciation'`, tối đa 5 câu (`BR-19`, `UC-07`).
+- **A/B & chia sẻ (UX-3)**: nút **A**/**B**/**A→B** dùng clip WAV của đúng lượt (`turnIndex` → khớp mờ `>= 0,6` → ẩn), B là TTS hệ thống (báo khi thiếu giọng); chỉ một player phát tại một thời điểm. *Chia sẻ tóm tắt* chỉ tạo văn bản client-side (không transcript mặc định, `0` request mạng). Xu hướng band chỉ dùng phiên có `trustLevel === 'audio'` (`SPEC-SCORE-01` §2.4).
 - **Quy tắc liên kết**: `BR-12`, `BR-15`, `BR-16`, `BR-17`, `BR-25`, `BR-31`.
 
 ### `UC-07`: Vòng lặp Sổ Lỗi Sai (`Mistake Bank`) & Sổ Tay Cụm Câu (`Phrasebook`)
 - **Luồng chính**: Hợp nhất `extractedMistakes` vào `mistakes` → tự nhúng tối đa 2 lỗi `open` vào `systemInstruction` buổi sau → khi Evaluator trả về trong `resolvedMistakeIds` đủ 3 lần (`resolvedCount >= 3`), chuyển sang `resolved`. Quản lý từ đã ghim trong `Phrasebook`.
+- **UX-3**: tab *Ôn tập* sắp lỗi đến hạn trước, có thanh *N lỗi đến hạn — Ôn ngay (~X phút)*; người dùng có thể đánh dấu *Không phải lỗi* (`dismissedAt`, Hoàn tác `5s`); cụm câu có trạng thái *Mới/Đang luyện/Dùng được* chỉ đổi khi người dùng chạm (`PhrasebookEntry.mastery`). Mục tiêu tuần = mục tiêu ngày × `5` (khoan dung, không league, không trả tiền sửa streak — `UX-AV-01/02`).
 - **Quy tắc liên kết**: `BR-18`, `BR-19`, `BR-34`.
 
 ### `UC-08`: Quản lý Dữ liệu Cục bộ, Dọn FIFO, `VersionError` & Sao lưu JSON
@@ -150,6 +167,7 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 
 ### `UC-10`: Luyện Chế độ Nâng cao (`Diary`, `4-3-2`, `Debate`, `Live Interpret` — `M3`)
 - **Luồng chính**:
+  - `Diary` / `4-3-2` (pha `ready`, UX-2.B): sau `setupComplete` vào pha `ready` — đồng hồ đứng, cổng mic **đóng**, **không** gửi `activityStart`; *Bắt đầu nói* (`startDrillSpeaking()`, đồng bộ trong click) mở cổng + `activityStart`; bị bỏ qua nếu chưa `setupComplete`; reconnect khi `ready` giữ `ready`.
   - `Diary`: khóa auto-VAD & tắt giọng AI trong 120s nói nhật ký, chấm Debrief bản tự nhiên + bản nâng band.
   - `4-3-2`: chạy 3 vòng `180s → 120s → 90s` (`TurnRecord.roundIndex`), nhận xét ngắn text-only giữa vòng (tự skip nếu `429`), đo tốc độ tăng qua 3 vòng.
   - `Debate`: AI phản biện liên tục theo lập luận user.
@@ -159,3 +177,18 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 ### `UC-11`: Lộ trình Học (`Study Path`), `Weakness Radar` & Xuất `Anki CSV` (`M3`)
 - **Luồng chính**: Theo dõi hoàn thành 15–30 bài trong `AppSettings.studyPathProgress`; hiển thị biểu đồ `Weakness Radar` bằng SVG thuần khi có `>= 3` phiên; xuất `Mistake Bank` & `Phrasebook` sang CSV kèm UTF-8 BOM và trung hòa formula injection (`=`, `+`, `-`, `@`).
 - **Quy tắc liên kết**: `FR-16`, `FR-18`, `FR-19`.
+
+### `UC-12`: Điều hướng 4 tab, Back & Deep link (UX-2.B)
+- **Luồng chính**: Điều hướng `Nói · Khám phá · Ôn tập · Cài đặt`; rời *Nói* sang tab → đẩy lịch sử, tab ↔ tab → thay thế (Back từ mọi tab về *Nói*). Back ưu tiên: đóng dialog trên cùng → nếu `SessionState ∈ {Connecting, SetupPending, Ready, Reconnecting}` hỏi *Rời khỏi buổi nói?* (*Ở lại* / *Kết thúc buổi nói*) → `Evaluating` bỏ qua → màn trước. Android (Capacitor) dùng `@capacitor/app` `backButton` cùng thứ tự; ở *Nói* thoát app.
+- **Deep link**: `?screen=`/`?tab=`/`?level=&q=`/`?situation=` chỉ **chọn sẵn**, không tự bắt đầu phiên (`ADR-002`); manifest `shortcuts` *Nói ngay*, *Ôn lỗi* chỉ mở màn.
+- **Ràng buộc**: Back **không** gọi `endSession` và không reload (`BR-31`); chỉ nút *Kết thúc buổi nói* gọi `endSession()`.
+- **Quy tắc liên kết**: `BR-31`, `BR-33`, `BR-35`.
+
+### `UC-13`: First-run — Thiết lập nhanh ≤ 5 chạm (UX-3)
+- **Luồng chính**: Home trống key/phiên hiện thẻ first-run → *Thiết lập nhanh*: chọn ngôn ngữ → *Dán từ clipboard* → *Kiểm tra & Lưu Key* → chọn trình độ → *Nói ngay* (tới `Connecting` trong 5 chạm; mọi bước có *Bỏ qua*). Lưu key chỉ chuyển bước; `unlockAudioOnGesture()` là dòng đầu của click *Nói ngay*. Chưa có key mà bấm *Nói ngay*/*Vào nói* → lưu `pendingIntent` rồi mở KeyVault; lưu xong chỉ một chạm **mới** *Tiếp tục: {bài}* mới chạy intent (không tự khởi động). Checklist 3 bước (Key → Trình độ → Nói 60s đầu) tới khi có phiên `activeSpeakingSec >= 60`.
+- **Minh bạch dữ liệu**: KeyVault/Cài đặt hiện khối *Dữ liệu của bạn đi đâu?* 3 dòng (câu chữ chờ duyệt, `D-4`).
+- **Quy tắc liên kết**: `BR-01`, `BR-03`, `BR-09`, `BR-35`.
+
+### `UC-14`: Nói thử không cần key (UX-3, `OD-04`)
+- **Luồng chính**: Từ thẻ first-run hoặc thẻ *Kết nối key* → nghe câu mẫu (`speechSynthesis`) → thu giọng mình tối đa `20s` → nghe lại. `initOnUserGesture()` đồng bộ trong click; ghi bằng `TurnWavRecorder` chỉ khi `isMicGateOpen() && !isPlaying()`; **không** `MediaRecorder`, **không** WebSocket/REST (`BR-09`: không có key thì không có REST); đóng/unmount → nhả mic.
+- **Quy tắc liên kết**: `BR-07`, `BR-09`.
