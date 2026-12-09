@@ -1,9 +1,9 @@
+import '../../locales/lazy/stage';
 import {
   AlertCircle,
   AlertTriangle,
   ChevronDown,
   ChevronUp,
-  Clock,
   KeyRound,
   LogOut,
   RotateCcw,
@@ -11,7 +11,7 @@ import {
   Subtitles,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -21,14 +21,22 @@ import { HintRescueSheet } from '../components/HintRescueSheet';
 import { MicPttControl } from '../components/MicPttControl';
 import { Scratchpad } from '../components/Scratchpad';
 import { SilenceNudgeBanner } from '../components/SilenceNudgeBanner';
+import { ActiveClock } from '../components/stage/ActiveClock';
+import { EndSessionConfirm } from '../components/stage/EndSessionConfirm';
+import { TurnPill } from '../components/stage/TurnPill';
+import { useSuspendMicWhile } from '../components/stage/useSuspendMicWhile';
 import { TpmGuardMeter } from '../components/TpmGuardMeter';
 import { TranscriptPane } from '../components/TranscriptPane';
 import { WaveformStage } from '../components/WaveformStage';
 import { WordLookupModal } from '../components/WordLookupModal';
 import { useStageShortcuts } from '../hooks/useStageShortcuts';
-import { formatClock } from '../utils/formatClock';
 import { formatTrackLabel, formatTrainingModeLabel } from '../utils/languageHelpers';
 import { formatUiError } from '../utils/formatUiError';
+
+/** Memoised so the Stage's own state (hint, dialogs) does not re-segment every transcript turn (`UX-XC-35`). */
+const MemoTranscriptPane = memo(TranscriptPane);
+
+const INFO_PILL_MS = 4_000;
 
 const ShadowingStage = lazy(() => import('../components/ShadowingStage'));
 const GuidedTemplatesBar = lazy(() => import('../components/GuidedTemplatesBar'));
@@ -58,7 +66,6 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const activeTrack = useSessionStore((s) => s.activeTrack);
   const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const activeMode = useSessionStore((s) => s.activeMode);
-  const activeSpeakingSec = useSessionStore((s) => s.activeSpeakingSec);
   const examState = useSessionStore((s) => s.examState);
   const activeTwistApplied = useSessionStore((s) => s.activeTwistApplied);
   const twistRevealedOnStage = useSessionStore((s) => s.twistRevealedOnStage);
@@ -75,9 +82,12 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const hotkeyAdapter = useAppStore((s) => s.adapters?.hotkey);
+  const confirmEndSession = useAppStore((s) => s.settings.confirmEndSession !== false);
+  const singleKeyShortcuts = useAppStore((s) => s.settings.singleKeyShortcuts !== false);
 
   const [isHintOpen, setIsHintOpen] = useState(false);
   const [isConfirmEndOpen, setIsConfirmEndOpen] = useState(false);
+  const [isEndSessionConfirmOpen, setIsEndSessionConfirmOpen] = useState(false);
   const [isTranscriptExpanded, setIsTranscriptExpanded] = useState(false);
   const [lookupTarget, setLookupTarget] = useState<{
     phrase: string;
@@ -180,8 +190,26 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       setIsConfirmEndOpen(true);
       return;
     }
+    // Ending spends Evaluator quota and cannot be undone, so ask first once the learner may have
+    // spoken (`UX-STG-10`). Exams have their own confirmation; Connecting has nothing to grade.
+    if (
+      confirmEndSession &&
+      activeMode !== 'exam_sim' &&
+      (sessionState === 'Ready' || sessionState === 'Reconnecting')
+    ) {
+      setIsEndSessionConfirmOpen(true);
+      return;
+    }
     void endSession();
-  }, [sessionState, isExamIncomplete, endSession, resetToIdle, setActiveScreen]);
+  }, [
+    sessionState,
+    isExamIncomplete,
+    confirmEndSession,
+    activeMode,
+    endSession,
+    resetToIdle,
+    setActiveScreen,
+  ]);
 
   const handleCloseActiveModal = useCallback(() => {
     if (isKeyVaultOpen) {
@@ -195,16 +223,29 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       setIsConfirmEndOpen(false);
       return;
     }
+    if (isEndSessionConfirmOpen) {
+      setIsEndSessionConfirmOpen(false);
+      return;
+    }
     if (isHintOpen) {
       setIsHintOpen(false);
     }
-  }, [isKeyVaultOpen, lookupTarget, isConfirmEndOpen, isHintOpen]);
+  }, [isKeyVaultOpen, lookupTarget, isConfirmEndOpen, isEndSessionConfirmOpen, isHintOpen]);
 
   const handleToggleHint = useCallback(() => {
     setIsHintOpen((prev) => !prev);
   }, []);
 
-  const hasLocalModal = Boolean(lookupTarget) || isConfirmEndOpen;
+  const handleWordClick = useCallback((phrase: string, contextSentence: string) => {
+    setLookupTarget({ phrase, contextSentence });
+  }, []);
+
+  const handleToggleTranscriptExpanded = useCallback(() => {
+    setIsTranscriptExpanded((prev) => !prev);
+  }, []);
+
+  const hasLocalModal = Boolean(lookupTarget) || isConfirmEndOpen || isEndSessionConfirmOpen;
+  useSuspendMicWhile(isEndSessionConfirmOpen, 'end_session_confirm');
 
   useStageShortcuts({
     enabled: true,
@@ -249,6 +290,14 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     requestSlowRepeat();
   };
 
+  const replayShortcutLabel = t(
+    singleKeyShortcuts ? 'shortcuts.replay' : 'uxMic.shortcuts.replayAlt',
+  );
+  const hintShortcutLabel = t(singleKeyShortcuts ? 'shortcuts.hint' : 'uxMic.shortcuts.hintAlt');
+  const transcriptShortcutLabel = t(
+    singleKeyShortcuts ? 'shortcuts.transcript' : 'uxMic.shortcuts.transcriptAlt',
+  );
+
   const dockButtonClass =
     'lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-xs';
 
@@ -257,8 +306,8 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       type="button"
       disabled={isReplayDisabled}
       onClick={handleReplayShortcut}
-      aria-label={t('shortcuts.replay')}
-      title={t('shortcuts.replay')}
+      aria-label={replayShortcutLabel}
+      title={replayShortcutLabel}
       className={dockButtonClass}
     >
       <RotateCcw className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
@@ -272,8 +321,8 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       onClick={() => {
         void cycleTranscriptLevel();
       }}
-      aria-label={t('shortcuts.transcript')}
-      title={t('shortcuts.transcript')}
+      aria-label={transcriptShortcutLabel}
+      title={transcriptShortcutLabel}
       className={`${dockButtonClass} lg:hidden`}
     >
       <Subtitles className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
@@ -284,13 +333,28 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const completedExamCount = examState ? examState.questionIndex : 0;
   const totalExamCount = examState ? examState.questions.length : 0;
 
-  const inlineReadyError =
+  // Mic permission / lost-device errors are handled next to the mic itself (MicPttControl).
+  const hasStageError =
     sessionState === 'Ready' &&
     error !== null &&
     error.code !== 'LL-AUD-302' &&
-    error.code !== 'LL-AUD-303'
-      ? error
-      : null;
+    error.code !== 'LL-AUD-303' &&
+    error.code !== 'LL-AUD-306';
+  const [hiddenInfoError, setHiddenInfoError] = useState<unknown>(null);
+  const infoPillError =
+    hasStageError && error.severity === 'INFO' && hiddenInfoError !== error ? error : null;
+  const inlineReadyError = hasStageError && error.severity !== 'INFO' ? error : null;
+
+  useEffect(() => {
+    if (!infoPillError) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setHiddenInfoError(infoPillError);
+      clearError();
+    }, INFO_PILL_MS);
+    return () => clearTimeout(timer);
+  }, [infoPillError, clearError]);
 
   const panelFallback = (
     <div
@@ -299,26 +363,29 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     />
   );
 
-  const mobileTranscriptExpandBtn = (
-    <button
-      type="button"
-      data-testid="mobile-transcript-expand-btn"
-      aria-expanded={isTranscriptExpanded}
-      onClick={() => setIsTranscriptExpanded((prev) => !prev)}
-      className="lingo-press lingo-focusable min-h-9 shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
-    >
-      {isTranscriptExpanded ? (
-        <>
-          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Thu gọn</span>
-        </>
-      ) : (
-        <>
-          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Mở rộng</span>
-        </>
-      )}
-    </button>
+  const mobileTranscriptExpandBtn = useMemo(
+    () => (
+      <button
+        type="button"
+        data-testid="mobile-transcript-expand-btn"
+        aria-expanded={isTranscriptExpanded}
+        onClick={handleToggleTranscriptExpanded}
+        className="lingo-press lingo-focusable min-h-9 shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
+      >
+        {isTranscriptExpanded ? (
+          <>
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('uxMic.stage.collapse')}</span>
+          </>
+        ) : (
+          <>
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('uxMic.stage.expand')}</span>
+          </>
+        )}
+      </button>
+    ),
+    [isTranscriptExpanded, handleToggleTranscriptExpanded],
   );
 
   return (
@@ -328,7 +395,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         tabIndex={-1}
         inert={hasLocalModal ? true : undefined}
         aria-hidden={hasLocalModal || undefined}
-        className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 pt-3 focus:outline-none max-lg:h-[calc(100dvh-4rem)] max-lg:overflow-hidden lg:h-[calc(100vh-4rem)] lg:gap-4 lg:overflow-hidden lg:pt-4 lg:pb-6"
+        className="relative mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 pt-3 focus:outline-none max-lg:h-[calc(100dvh-4rem)] max-lg:overflow-hidden lg:h-[calc(100vh-4rem)] lg:gap-4 lg:overflow-hidden lg:pt-4 lg:pb-6"
       >
         <h1 tabIndex={-1} className="sr-only">
           {t('screens.stage.title')}
@@ -357,31 +424,32 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           </button>
 
           <div className="col-span-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)]/60 pt-2 lg:order-2 lg:col-span-1 lg:gap-4 lg:border-t-0 lg:pt-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-recessed)]/85 px-2.5 py-1 text-xs text-[var(--text-secondary)]">
-              {sessionState === 'Ready' && (
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-[var(--state-success)] animate-pulse motion-reduce:animate-none"
-                />
-              )}
-              <Clock className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
-              <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                {t('screens.stage.activeClock', { time: formatClock(activeSpeakingSec) })}
-              </span>
-            </span>
+            <ActiveClock />
 
             <TpmGuardMeter />
           </div>
         </header>
 
+        {infoPillError && (
+          <div className="pointer-events-none absolute inset-x-4 top-16 z-10 flex justify-center">
+            <div
+              data-testid="stage-info-pill"
+              role="status"
+              className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-card)]"
+            >
+              <AlertCircle
+                className="h-3.5 w-3.5 shrink-0 text-[var(--state-waiting)]"
+                aria-hidden="true"
+              />
+              <span className="truncate">{formatUiError(infoPillError)}</span>
+            </div>
+          </div>
+        )}
+
         {inlineReadyError && (
           <div
-            role={inlineReadyError.severity === 'INFO' ? 'status' : 'alert'}
-            className={`flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
-              inlineReadyError.severity === 'INFO'
-                ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-                : 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
-            }`}
+            role="alert"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-4 py-2.5 text-sm text-[var(--state-recording)]"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -416,7 +484,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
         <div
           data-testid="stage-scroll-region"
-          className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid-cols-12 lg:content-stretch lg:overflow-hidden"
+          className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid-cols-12 lg:content-stretch lg:overflow-y-auto lg:overscroll-contain"
         >
           <div className="flex flex-col gap-3 lg:col-span-6 lg:overflow-y-auto lg:pr-1">
             <ExamControlHeader onRequestEndExam={handleRequestEndSession} />
@@ -492,7 +560,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <div className="flex flex-col gap-0.5">
                       <span className="font-bold uppercase tracking-wide">
-                        Biến cố bất ngờ đã kích hoạt
+                        {t('uxMic.stage.twistActive')}
                       </span>
                       <span className="text-sm font-medium text-[var(--text-primary)]">
                         {activeTwistApplied}
@@ -506,7 +574,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                         className="h-3.5 w-3.5 text-[var(--state-waiting)]"
                         aria-hidden="true"
                       />
-                      <span>Biến cố ẩn (Chờ lượt 2)</span>
+                      <span>{t('uxMic.stage.twistHidden')}</span>
                     </span>
                     <button
                       type="button"
@@ -515,7 +583,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                       onClick={() => triggerMidSessionTwist?.()}
                       className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--state-waiting)]/70 bg-[var(--tint-wait-bg)] px-3 py-1 font-semibold text-[var(--state-waiting)] hover:opacity-95 disabled:opacity-50 sm:w-auto"
                     >
-                      <span>Tung biến cố!</span>
+                      <span>{t('uxMic.stage.twistTrigger')}</span>
                     </button>
                   </>
                 )}
@@ -528,7 +596,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               <ObjectiveChecklistPanel />
             </Suspense>
 
-            {!isSpecializedMode && <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />}
+            {/* WP-2.2 mounts <StageContextRail /> in this column (objectives / twist / hint entry). */}
 
             {showGuidedTemplates && (
               <Suspense fallback={panelFallback}>
@@ -556,14 +624,12 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 : isExamLayout
                   ? 'max-lg:max-h-[28vh]'
                   : 'max-lg:max-h-[42vh]'
-            } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-0 lg:flex lg:flex-col`}
+            } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-[21rem] lg:flex lg:flex-col`}
           >
             <div className="min-h-0 flex-1">
-              <TranscriptPane
+              <MemoTranscriptPane
                 headerAction={mobileTranscriptExpandBtn}
-                onWordClick={(phrase, contextSentence) =>
-                  setLookupTarget({ phrase, contextSentence })
-                }
+                onWordClick={handleWordClick}
               />
             </div>
           </div>
@@ -572,8 +638,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         <div
           ref={micDockRef}
           data-testid="stage-mic-dock"
-          className="-mx-4 shrink-0 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
+          className="-mx-4 flex shrink-0 flex-col items-center gap-2 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
         >
+          {!isSpecializedMode && <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />}
+          <TurnPill />
           <MicPttControl leftSlot={replayDockButton} rightSlot={subtitlesDockButton} />
         </div>
 
@@ -585,19 +653,19 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           {showHintShortcut && (
             <>
               <span>·</span>
-              <span>{t('shortcuts.hint')}</span>
+              <span>{hintShortcutLabel}</span>
             </>
           )}
           {showReplayShortcut && (
             <>
               <span>·</span>
-              <span>{t('shortcuts.replay')}</span>
+              <span>{replayShortcutLabel}</span>
             </>
           )}
           <span>·</span>
-          <span>{t('shortcuts.transcript')}</span>
+          <span>{transcriptShortcutLabel}</span>
           <span>·</span>
-          <span>{t('shortcuts.escape')}</span>
+          <span>{t('uxMic.shortcuts.escape')}</span>
         </footer>
       </main>
 
@@ -606,6 +674,15 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         phrase={lookupTarget?.phrase ?? null}
         contextSentence={lookupTarget?.contextSentence}
         onClose={() => setLookupTarget(null)}
+      />
+
+      <EndSessionConfirm
+        isOpen={isEndSessionConfirmOpen}
+        onCancel={() => setIsEndSessionConfirmOpen(false)}
+        onConfirm={() => {
+          setIsEndSessionConfirmOpen(false);
+          void endSession();
+        }}
       />
 
       <ConfirmEndExamModal

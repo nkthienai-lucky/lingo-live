@@ -13,7 +13,7 @@ import { SpeakingProgressChart } from '../../src/ui/components/m4/SpeakingProgre
 const ESTIMATED_TITLE = 'Ước lượng từ văn bản — chưa chấm bằng audio';
 const NO_MISTAKES_DATA = /Chưa đủ dữ liệu để phát hiện lỗi \(chấm bằng văn bản\)/;
 const AUDIO_PURGED = /Bản ghi âm của phiên này đã được dọn để tiết kiệm bộ nhớ/;
-const FALLBACK_BANNER = /Chấm nhanh từ transcript \(dự phòng 429\/503\)/;
+const FALLBACK_BANNER = /chấm nhanh bằng chữ/;
 const NO_AUDIO_RECORDED = /Phiên này không có bản ghi âm/;
 
 function placeholderEval(): EvaluationResult {

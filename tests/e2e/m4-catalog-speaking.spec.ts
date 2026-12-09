@@ -5,6 +5,7 @@ import {
   seedActiveKeyViaUi,
   setupMockLiveWs,
 } from './helpers/mockGemini';
+import { endStageSession } from './helpers/endStageSession';
 
 const MOCK_KEY_M4 = 'AIzaSyTEST_MOCK_KEY_M4_PRIMARY_1111';
 
@@ -351,7 +352,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
 
     // Accumulate >= 60s Active Speaking to earn 1-day Streak
     await page.keyboard.down('Space');
-    await expect(page.getByText(/Đang ghi: 01:0\d Active Speaking/)).toBeVisible({
+    await expect(page.getByText(/Thời gian nói: 01:0\d/)).toBeVisible({
       timeout: 12000,
     });
     await page.keyboard.up('Space');
@@ -364,7 +365,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
       },
     });
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
 
     // Back Home -> Streak updated to 1 ngày and goal shows >= 1 phút

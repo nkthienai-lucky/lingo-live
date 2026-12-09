@@ -6,6 +6,7 @@ import {
   seedActiveKeyViaUi,
   setupMockLiveWs,
 } from './helpers/mockGemini';
+import { endStageSession } from './helpers/endStageSession';
 
 const MOCK_KEY_PRIMARY = 'AIzaSyTEST_MOCK_KEY_M2_PRIMARY_1111';
 
@@ -372,7 +373,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
 
     await page.keyboard.down('Space');
-    await expect(page.getByText(/Đang ghi: 00:0[6-9] Active Speaking/)).toBeVisible({
+    await expect(page.getByText(/Thời gian nói: 00:0[6-9]/)).toBeVisible({
       timeout: 5000,
     });
     await page.keyboard.up('Space');
@@ -395,7 +396,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(transcriptRegion.locator('img')).toHaveCount(0);
     expect(dialogFired).toBe(false);
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByTestId('debrief-speed-metric')).toContainText('CPM');
 
@@ -412,7 +413,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
 
     await page.keyboard.down('Space');
-    await expect(page.getByText(/Đang ghi: 00:0[6-9] Active Speaking/)).toBeVisible({
+    await expect(page.getByText(/Thời gian nói: 00:0[6-9]/)).toBeVisible({
       timeout: 5000,
     });
     await page.keyboard.up('Space');
@@ -431,7 +432,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     await expect(page.getByText('gam-sa-ham-ni-da', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByTestId('debrief-speed-metric')).toContainText('SPM');
     expect(dialogFired).toBe(false);
@@ -719,7 +720,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     const contentBox = byoDialog.getByLabel(/Nội dung bài đọc/i);
     const submitBtn = byoDialog.getByRole('button', { name: 'Tạo bài luyện nói' });
     await contentBox.fill('a'.repeat(4001));
-    await expect(byoDialog.getByTestId('byo-char-counter')).toHaveText('4,001 / 4,000');
+    await expect(byoDialog.getByTestId('byo-char-counter')).toHaveText('4.001 / 4.000');
     await expect(byoDialog.getByRole('alert')).toContainText('LL-CNT-704');
     await expect(submitBtn).toBeDisabled();
 

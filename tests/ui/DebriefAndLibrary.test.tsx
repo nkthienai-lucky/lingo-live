@@ -379,7 +379,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         screen.getByText(/Quên chia quá khứ đơn với mốc thời gian yesterday/i),
       ).toBeInTheDocument();
       expect(screen.getByText('Ngữ pháp / Thì')).toBeInTheDocument();
-      expect(screen.queryByText(/Chấm nhanh từ transcript/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/chấm nhanh bằng chữ/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/TOEIC Speaking:/i)).not.toBeInTheDocument();
     });
 
@@ -404,7 +404,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       render(<DebriefScoreCard />);
       expect(screen.queryByText(/TOEIC Speaking:/i)).not.toBeInTheDocument();
       expect(screen.getByText('Ước lượng theo Part — mẫu nhỏ')).toBeInTheDocument();
-      expect(screen.queryByText(/Chấm nhanh từ transcript/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/chấm nhanh bằng chữ/i)).not.toBeInTheDocument();
     });
 
     it('renders TOEIC 0-200 score, 5 tasks, and dash speed metric when < 6s (TC-18)', () => {
@@ -507,7 +507,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
 
       const { rerender } = render(<DebriefScoreCard />);
 
-      expect(screen.getByText(/Chấm nhanh từ transcript/i)).toBeInTheDocument();
+      expect(screen.getByText(/chấm nhanh bằng chữ/i)).toBeInTheDocument();
       const retryBtn = screen.getByRole('button', { name: /Chấm lại bằng Audio/i });
       expect(retryBtn).toBeEnabled();
       fireEvent.click(retryBtn);
@@ -615,7 +615,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
     });
 
-    it('DebriefScreen navigation buttons call resetToIdle() and navigate cleanly, and disable during Evaluating', () => {
+    it('DebriefScreen home button resets the finished session, keeps it while grading runs, and has no competing header CTAs (UX-DBF-12)', () => {
       const resetSpy = vi.fn();
       const setScreenSpy = vi.fn();
       useAppStore.setState({ setActiveScreen: setScreenSpy });
@@ -630,22 +630,17 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: /Về trang chủ/i }));
       expect(resetSpy).toHaveBeenCalledTimes(1);
       expect(setScreenSpy).toHaveBeenCalledWith('home');
-
-      fireEvent.click(screen.getByRole('button', { name: /Luyện buổi mới/i }));
-      expect(resetSpy).toHaveBeenCalledTimes(2);
-      expect(setScreenSpy).toHaveBeenCalledWith('home');
-
-      fireEvent.click(screen.getByRole('button', { name: /Mở Sổ lỗi sai/i }));
-      expect(resetSpy).toHaveBeenCalledTimes(3);
-      expect(setScreenSpy).toHaveBeenCalledWith('library');
+      expect(screen.queryByRole('button', { name: /Luyện buổi mới/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Mở Sổ lỗi sai/i })).not.toBeInTheDocument();
 
       act(() => {
         useSessionStore.setState({ sessionState: 'Evaluating', evaluatingOrigin: 'debrief' });
       });
       rerender(<DebriefScreen />);
-      expect(screen.getByRole('button', { name: /Về trang chủ/i })).toBeDisabled();
-      expect(screen.getByRole('button', { name: /Luyện buổi mới/i })).toBeDisabled();
-      expect(screen.getByRole('button', { name: /Mở Sổ lỗi sai/i })).toBeDisabled();
+      // While grading runs in the background the learner may leave, but the session is not reset.
+      fireEvent.click(screen.getByRole('button', { name: 'Về trang chủ' }));
+      expect(resetSpy).toHaveBeenCalledTimes(1);
+      expect(setScreenSpy).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -1332,7 +1327,15 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         expect(runCloudSyncSpy).toHaveBeenCalledWith();
       });
 
+      // UX-NAV-47: sign-out needs one confirmation; cancelling must not sign out.
       fireEvent.click(screen.getByTestId('google-signout-btn'));
+      expect(signOutSpy).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByRole('button', { name: 'Ở lại' }));
+      await waitFor(() => expect(screen.queryByTestId('google-signout-confirm-btn')).toBeNull());
+      expect(signOutSpy).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('google-signout-btn'));
+      fireEvent.click(await screen.findByTestId('google-signout-confirm-btn'));
       expect(signOutSpy).toHaveBeenCalledTimes(1);
     });
 

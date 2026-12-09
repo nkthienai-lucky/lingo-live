@@ -1,1 +1,50 @@
-{}
+{
+  "transcript": {
+    "logLabel": "Nội dung hội thoại",
+    "levelAria": "Mức hiển thị hội thoại",
+    "turnAi": "Lượt AI {{n}}",
+    "turnUser": "Lượt của bạn {{n}}",
+    "replayLatest": "Nghe lại",
+    "replayLatestLabel": "Nghe lại câu AI vừa nói (lượt {{n}})",
+    "replay1xLabel": "Phát lại lượt AI {{n}} (1.0x)",
+    "replaySlow": "0.85x",
+    "replaySlowLabel": "Phát chậm lượt AI {{n}} (0.85x)",
+    "translate": "Dịch VI",
+    "translating": "Đang dịch...",
+    "translateLabel": "Dịch VI lượt AI {{n}}",
+    "translatingLabel": "Đang dịch lượt AI {{n}}",
+    "translateFailed": "Không dịch được lượt này.",
+    "translateFailedCode": "Không dịch được lượt này ({{code}}).",
+    "translateRetry": "Thử lại",
+    "moreActionsLabel": "Thêm hành động cho lượt AI {{n}}",
+    "showTranslation": "Hiện bản dịch",
+    "recastLead": "Gợi ý nói tự nhiên hơn:",
+    "jumpLatest": "Mới nhất"
+  },
+  "hint": {
+    "sheetTitle": "Gợi ý hội thoại",
+    "closeLabel": "Đóng gợi ý",
+    "typingPaused": "Mic tạm dừng khi gõ",
+    "rescueTitle": "Bí từ? Tiếng Việt → Ngoại ngữ",
+    "rescuePlaceholder": "Nhập ý tiếng Việt (vd: cho tôi đổi lịch họp)...",
+    "rescueSubmit": "Dịch nhanh",
+    "rescueLoading": "Đang dịch...",
+    "targetPhrasesTitle": "Cụm Phrasebook nên dùng",
+    "listenSample": "Nghe mẫu",
+    "pin": "Ghim",
+    "pinned": "Đã ghim",
+    "usageTip": "Mẹo nói: {{tip}}"
+  },
+  "rail": {
+    "label": "Hỗ trợ trong phiên",
+    "tabsLabel": "Hỗ trợ trong phiên",
+    "objectives": "Mục tiêu",
+    "hints": "Gợi ý",
+    "templates": "Mẫu câu"
+  },
+  "objectives": {
+    "title": "Mục tiêu cần đạt",
+    "count": "{{done}}/{{total}} mục tiêu",
+    "autoConfirmed": "AI xác nhận · {{pct}}%"
+  }
+}

@@ -11,7 +11,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   resolveModelFallbackCandidates,
@@ -23,6 +23,7 @@ import { selectTopInjectedMistakes } from '../../core/scoring/MistakeBankManager
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { useAutoPauseMicWhile } from '../hooks/useAutoPauseMicWhile';
 import { formatUiError } from '../utils/formatUiError';
 import {
   getPhoneticsLangAttr,
@@ -30,6 +31,25 @@ import {
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
+import { Sheet } from './ui/Sheet';
+
+// Matches Tailwind's `sm` breakpoint: below it the hint panel is a bottom sheet (`UX-STG-06`).
+const MOBILE_QUERY = '(max-width: 639px)';
+
+function subscribeMobile(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => undefined;
+  }
+  const query = window.matchMedia(MOBILE_QUERY);
+  query.addEventListener?.('change', onChange);
+  return () => query.removeEventListener?.('change', onChange);
+}
+
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(MOBILE_QUERY).matches
+    : false;
+}
 
 export interface HintRescueSheetProps {
   isOpen: boolean;
@@ -76,6 +96,18 @@ export function HintRescueSheet({
   const [rescueResult, setRescueResult] = useState<ViToL2RescueResult | null>(null);
   const [rescueError, setRescueError] = useState<string | null>(null);
   const [pinningRescue, setPinningRescue] = useState(false);
+  const [viFocused, setViFocused] = useState(false);
+  const isMobile = useSyncExternalStore(subscribeMobile, isMobileViewport, () => false);
+  const micCanPause = sessionState === 'Ready' && activeMode !== 'exam_sim';
+
+  // Typing Vietnamese must never reach Live or the Turn WAV (`UX-STG-07`, `BR-07`).
+  useAutoPauseMicWhile(isOpen && viFocused, 'hint_typing');
+  // Rotating across the breakpoint swaps the inline panel and the sheet: the focused field unmounts
+  // without a `blur`, so drop the typing flag (and its mic hold) on layout change too.
+  useEffect(() => {
+    // Re-derive from the DOM: a sheet may focus its first field on open, before this effect runs.
+    setViFocused(isOpen && document.activeElement?.id === 'hint-vi-rescue-input');
+  }, [isOpen, isMobile]);
 
   useEffect(() => {
     setRescueResult(null);
@@ -169,6 +201,253 @@ export function HintRescueSheet({
     ? pinnedSet.has(rescueResult.phraseL2.trim().toLowerCase())
     : false;
 
+  const panelBody = (
+    <>
+      {targetPhrases.length > 0 && (
+        <div data-testid="hint-target-phrases-row" className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-success)]">
+            {t('uxStage.hint.targetPhrasesTitle')}
+          </h3>
+          <div className="flex flex-wrap gap-1.5">
+            {targetPhrases.map((entry) => {
+              const spoken = isRubyAst ? stripJaRubyAnnotations(entry.phrase) : entry.phrase;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  title={entry.meaningVi}
+                  onClick={() => speakSampleWithBrowserTts(spoken, bcp47)}
+                  className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90"
+                >
+                  <Volume2
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--state-success)]"
+                    aria-hidden="true"
+                  />
+                  <span lang={activeLanguage} className="font-semibold">
+                    {isRubyAst ? (
+                      <RubyText text={entry.phrase} lang={activeLanguage} />
+                    ) : (
+                      entry.phrase
+                    )}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    · {entry.meaningVi}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            htmlFor="hint-vi-rescue-input"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('uxStage.hint.rescueTitle')}</span>
+          </label>
+          {viFocused && micCanPause && (
+            <span
+              role="status"
+              className="inline-flex items-center rounded-full border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-waiting)]"
+            >
+              {t('uxStage.hint.typingPaused')}
+            </span>
+          )}
+        </div>
+        <form
+          data-testid="hint-vi-rescue-form"
+          onSubmit={(e) => {
+            void handleViRescueSubmit(e);
+          }}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"
+        >
+          <input
+            id="hint-vi-rescue-input"
+            data-testid="hint-vi-rescue-input"
+            type="text"
+            value={viQuery}
+            onChange={(e) => setViQuery(e.target.value)}
+            onFocus={() => setViFocused(true)}
+            onBlur={() => setViFocused(false)}
+            placeholder={t('uxStage.hint.rescuePlaceholder')}
+            disabled={rescueLoading}
+            className="lingo-field min-h-11 w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] sm:text-xs"
+          />
+          <button
+            type="submit"
+            data-testid="hint-vi-rescue-submit"
+            disabled={rescueLoading || !viQuery.trim()}
+            className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
+          >
+            {rescueLoading ? (
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {rescueLoading ? t('uxStage.hint.rescueLoading') : t('uxStage.hint.rescueSubmit')}
+            </span>
+          </button>
+        </form>
+
+        {rescueError && (
+          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+            {rescueError}
+          </p>
+        )}
+
+        {rescueResult && (
+          <div
+            data-testid="hint-vi-rescue-result"
+            className="lingo-panel-in flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-col gap-0.5">
+                <p
+                  lang={activeLanguage}
+                  className="text-sm font-semibold text-[var(--text-primary)]"
+                >
+                  {isRubyAst ? (
+                    <RubyText text={rescueResult.phraseL2} lang={activeLanguage} />
+                  ) : (
+                    rescueResult.phraseL2
+                  )}
+                </p>
+                {rescueResult.phonetics && (
+                  <p lang={phoneticsLangAttr} className="text-[11px] text-[var(--text-secondary)]">
+                    {rescueResult.phonetics}
+                  </p>
+                )}
+              </div>
+              <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const spoken = isRubyAst
+                      ? stripJaRubyAnnotations(rescueResult.phraseL2)
+                      : rescueResult.phraseL2;
+                    speakSampleWithBrowserTts(spoken, bcp47);
+                  }}
+                  className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
+                >
+                  <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
+                  <span>{t('uxStage.hint.listenSample')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isRescuePinned || pinningRescue}
+                  onClick={() => {
+                    void handlePinRescue();
+                  }}
+                  className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] sm:w-auto"
+                >
+                  {isRescuePinned ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{isRescuePinned ? t('uxStage.hint.pinned') : t('uxStage.hint.pin')}</span>
+                </button>
+              </div>
+            </div>
+            <p className="text-[var(--text-secondary)]">{rescueResult.explanationVi}</p>
+            <p className="font-medium text-[var(--state-success)]">
+              {t('uxStage.hint.usageTip', { tip: rescueResult.usageTipVi })}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {staticHints.length === 0 &&
+        templates.length === 0 &&
+        injectedMistakes.length === 0 &&
+        targetPhrases.length === 0 && (
+          <p className="text-xs text-[var(--text-secondary)]">
+            {t('components.hintRescueSheet.emptyHints')}
+          </p>
+        )}
+
+      {staticHints.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            {t('components.hintRescueSheet.staticHintsTab')}
+          </h3>
+          <ul className="list-disc space-y-1 ps-5 text-sm text-[var(--text-primary)]">
+            {staticHints.map((hint, idx) => (
+              <li key={`hint-${idx}`}>
+                {isRubyAst ? <RubyText text={hint} lang={activeLanguage} /> : hint}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {templates.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            {t('components.hintRescueSheet.templatesTab')}
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {templates.map((tpl, idx) => (
+              <li
+                key={`tpl-${idx}`}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5"
+              >
+                <p lang={activeLanguage} className="text-sm font-medium text-[var(--text-primary)]">
+                  {isRubyAst ? <RubyText text={tpl.pattern} lang={activeLanguage} /> : tpl.pattern}
+                </p>
+                {tpl.phonetics && (
+                  <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
+                    {tpl.phonetics}
+                  </p>
+                )}
+                <p className="text-xs text-[var(--state-success)]">{tpl.hintVi}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {injectedMistakes.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-waiting)]">
+            {t('components.hintRescueSheet.mistakesTitle')}
+          </h3>
+          <ul className="flex flex-col gap-1.5">
+            {injectedMistakes.map((mistake) => (
+              <li
+                key={mistake.id}
+                className="rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-2.5 text-xs"
+              >
+                <p className="font-semibold text-[var(--text-primary)]">
+                  {isRubyAst ? (
+                    <RubyText text={mistake.patternSummary} lang={activeLanguage} />
+                  ) : (
+                    mistake.patternSummary
+                  )}
+                </p>
+                <p lang={activeLanguage} className="text-[var(--state-success)]">
+                  {isRubyAst ? (
+                    <RubyText text={mistake.correctedUtterance} lang={activeLanguage} />
+                  ) : (
+                    mistake.correctedUtterance
+                  )}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <section
       aria-label={t('components.hintRescueSheet.title')}
@@ -232,262 +511,35 @@ export function HintRescueSheet({
         </div>
       </div>
 
-      {isOpen && (
-        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[calc(var(--stage-dock-h,0px)+0.5rem)] max-sm:z-40 max-sm:mx-3 max-sm:max-h-[44vh] max-sm:overflow-y-auto max-sm:rounded-2xl max-sm:border max-sm:border-[var(--border-subtle)] max-sm:bg-[var(--bg-surface)] max-sm:p-4 max-sm:shadow-2xl">
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2 sm:hidden">
+      {isOpen && isMobile && (
+        <Sheet
+          isOpen
+          onClose={onToggle}
+          title={t('uxStage.hint.sheetTitle')}
+          closeLabel={t('uxStage.hint.closeLabel')}
+          dialogTestId="hint-sheet"
+          bodyClassName="flex flex-col gap-3"
+        >
+          {panelBody}
+        </Sheet>
+      )}
+
+      {isOpen && !isMobile && (
+        <div className="lingo-panel-in flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2">
             <span className="text-xs font-semibold text-[var(--text-primary)]">
-              Gợi ý hội thoại
+              {t('uxStage.hint.sheetTitle')}
             </span>
             <button
               type="button"
               onClick={onToggle}
-              aria-label="Đóng gợi ý"
-              className="lingo-press lingo-focusable min-h-9 min-w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              aria-label={t('uxStage.hint.closeLabel')}
+              className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          {targetPhrases.length > 0 && (
-            <div data-testid="hint-target-phrases-row" className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-success)]">
-                Cụm Phrasebook nên dùng
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {targetPhrases.map((entry) => {
-                  const spoken = isRubyAst ? stripJaRubyAnnotations(entry.phrase) : entry.phrase;
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      title={entry.meaningVi}
-                      onClick={() => speakSampleWithBrowserTts(spoken, bcp47)}
-                      className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90"
-                    >
-                      <Volume2
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--state-success)]"
-                        aria-hidden="true"
-                      />
-                      <span lang={activeLanguage} className="font-semibold">
-                        {isRubyAst ? (
-                          <RubyText text={entry.phrase} lang={activeLanguage} />
-                        ) : (
-                          entry.phrase
-                        )}
-                      </span>
-                      <span className="text-[11px] text-[var(--text-secondary)]">
-                        · {entry.meaningVi}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-            <label
-              htmlFor="hint-vi-rescue-input"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]"
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Bí từ? Tiếng Việt → Ngoại ngữ</span>
-            </label>
-            <form
-              data-testid="hint-vi-rescue-form"
-              onSubmit={(e) => {
-                void handleViRescueSubmit(e);
-              }}
-              className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"
-            >
-              <input
-                id="hint-vi-rescue-input"
-                data-testid="hint-vi-rescue-input"
-                type="text"
-                value={viQuery}
-                onChange={(e) => setViQuery(e.target.value)}
-                placeholder="Nhập ý tiếng Việt (vd: cho tôi đổi lịch họp)..."
-                disabled={rescueLoading}
-                className="lingo-field min-h-10 w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-              />
-              <button
-                type="submit"
-                data-testid="hint-vi-rescue-submit"
-                disabled={rescueLoading || !viQuery.trim()}
-                className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
-              >
-                {rescueLoading ? (
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>{rescueLoading ? 'Đang dịch...' : 'Dịch nhanh'}</span>
-              </button>
-            </form>
-
-            {rescueError && (
-              <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
-                {rescueError}
-              </p>
-            )}
-
-            {rescueResult && (
-              <div
-                data-testid="hint-vi-rescue-result"
-                className="lingo-panel-in flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-xs"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex flex-col gap-0.5">
-                    <p
-                      lang={activeLanguage}
-                      className="text-sm font-semibold text-[var(--text-primary)]"
-                    >
-                      {isRubyAst ? (
-                        <RubyText text={rescueResult.phraseL2} lang={activeLanguage} />
-                      ) : (
-                        rescueResult.phraseL2
-                      )}
-                    </p>
-                    {rescueResult.phonetics && (
-                      <p
-                        lang={phoneticsLangAttr}
-                        className="text-[11px] text-[var(--text-secondary)]"
-                      >
-                        {rescueResult.phonetics}
-                      </p>
-                    )}
-                  </div>
-                  <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:items-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const spoken = isRubyAst
-                          ? stripJaRubyAnnotations(rescueResult.phraseL2)
-                          : rescueResult.phraseL2;
-                        speakSampleWithBrowserTts(spoken, bcp47);
-                      }}
-                      className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
-                    >
-                      <Volume2
-                        className="h-3.5 w-3.5 text-[var(--accent-text)]"
-                        aria-hidden="true"
-                      />
-                      <span>Nghe mẫu</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isRescuePinned || pinningRescue}
-                      onClick={() => {
-                        void handlePinRescue();
-                      }}
-                      className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] sm:w-auto"
-                    >
-                      {isRescuePinned ? (
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>{isRescuePinned ? 'Đã ghim' : 'Ghim'}</span>
-                    </button>
-                  </div>
-                </div>
-                <p className="text-[var(--text-secondary)]">{rescueResult.explanationVi}</p>
-                <p className="font-medium text-[var(--state-success)]">
-                  Mẹo nói: {rescueResult.usageTipVi}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {staticHints.length === 0 &&
-            templates.length === 0 &&
-            injectedMistakes.length === 0 &&
-            targetPhrases.length === 0 && (
-              <p className="text-xs text-[var(--text-secondary)]">
-                {t('components.hintRescueSheet.emptyHints')}
-              </p>
-            )}
-
-          {staticHints.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                {t('components.hintRescueSheet.staticHintsTab')}
-              </h3>
-              <ul className="list-disc space-y-1 ps-5 text-sm text-[var(--text-primary)]">
-                {staticHints.map((hint, idx) => (
-                  <li key={`hint-${idx}`}>
-                    {isRubyAst ? <RubyText text={hint} lang={activeLanguage} /> : hint}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {templates.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                {t('components.hintRescueSheet.templatesTab')}
-              </h3>
-              <ul className="flex flex-col gap-2">
-                {templates.map((tpl, idx) => (
-                  <li
-                    key={`tpl-${idx}`}
-                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5"
-                  >
-                    <p
-                      lang={activeLanguage}
-                      className="text-sm font-medium text-[var(--text-primary)]"
-                    >
-                      {isRubyAst ? (
-                        <RubyText text={tpl.pattern} lang={activeLanguage} />
-                      ) : (
-                        tpl.pattern
-                      )}
-                    </p>
-                    {tpl.phonetics && (
-                      <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
-                        {tpl.phonetics}
-                      </p>
-                    )}
-                    <p className="text-xs text-[var(--state-success)]">{tpl.hintVi}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {injectedMistakes.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--state-waiting)]">
-                {t('components.hintRescueSheet.mistakesTitle')}
-              </h3>
-              <ul className="flex flex-col gap-1.5">
-                {injectedMistakes.map((mistake) => (
-                  <li
-                    key={mistake.id}
-                    className="rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-2.5 text-xs"
-                  >
-                    <p className="font-semibold text-[var(--text-primary)]">
-                      {isRubyAst ? (
-                        <RubyText text={mistake.patternSummary} lang={activeLanguage} />
-                      ) : (
-                        mistake.patternSummary
-                      )}
-                    </p>
-                    <p lang={activeLanguage} className="text-[var(--state-success)]">
-                      {isRubyAst ? (
-                        <RubyText text={mistake.correctedUtterance} lang={activeLanguage} />
-                      ) : (
-                        mistake.correctedUtterance
-                      )}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {panelBody}
         </div>
       )}
     </section>

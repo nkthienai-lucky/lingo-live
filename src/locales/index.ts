@@ -1,22 +1,42 @@
-import settingsRecovery from './vi/settingsRecovery.json';
-import retellMask from './vi/retellMask.json';
+/**
+ * Vietnamese UI dictionary assembled from per-namespace fragments (`src/locales/vi/<ns>.json`,
+ * `PLAN-UX-V2` section 1.4). A fragment holds the body of one top-level namespace; `<ns>.entry.json`
+ * holds the part of a namespace that entry code needs while `<ns>.json` stays lazy.
+ *
+ * Only EAGER fragments are imported here (entry chunk). LAZY fragments are imported by the small
+ * register modules in `src/locales/lazy/` and so ship with the screen/modal chunks that render
+ * them; each lazy screen/modal imports its register module first. `t()` stays synchronous: a screen
+ * only renders after its chunk (and therefore its strings) is loaded. A lazy key that is not
+ * registered yet resolves to the raw key, like any missing key. `tests/locales/ux-v2-lazy-fragments`
+ * walks the import graph so a lazy key can neither leak into entry code nor go unregistered.
+ *
+ * Fragment                              Loaded with
+ * ------------------------------------  ---------------------------------------------------------
+ * app nav err errors exam screens       eager (App shell, Home, error surfaces, session helpers)
+ * components uxShell uxOverlay          eager (QuickSetupBar, PWA banner, ErrorSurface, SelectField)
+ * uxPrimitives                          eager (shared primitives; Home will use them)
+ * uxDebrief.entry uxMic.entry           eager (background-grading toast/labels, mic device toast)
+ * uxMode uxDrill uxNav uxHome           eager while empty (reserved; move to lazy/ once chunk-only)
+ * uxOnboarding uxReview uxProgress      (same)
+ * uxPlatform
+ * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
+ * uxStage uxMic
+ * uxDebrief                             lazy/debrief.ts  DebriefScreen
+ * debriefTrust                          lazy/debriefTrust.ts  DebriefScreen, LibraryScreen, progress chart
+ * uxSettings settingsRecovery           lazy/settings.ts SettingsScreen, KeyVaultModal, BYO/language modals
+ */
 import app from './vi/app.json';
 import nav from './vi/nav.json';
 import screens from './vi/screens.json';
 import components from './vi/components.json';
-import stageMic from './vi/stageMic.json';
-import shortcuts from './vi/shortcuts.json';
 import exam from './vi/exam.json';
 import errors from './vi/errors.json';
-import debriefTrust from './vi/debriefTrust.json';
 import err from './vi/err.json';
 import uxOverlay from './vi/uxOverlay.json';
 import uxPrimitives from './vi/uxPrimitives.json';
 import uxShell from './vi/uxShell.json';
-import uxMic from './vi/uxMic.json';
-import uxStage from './vi/uxStage.json';
-import uxDebrief from './vi/uxDebrief.json';
-import uxSettings from './vi/uxSettings.json';
+import uxDebriefEntry from './vi/uxDebrief.entry.json';
+import uxMicEntry from './vi/uxMic.entry.json';
 import uxMode from './vi/uxMode.json';
 import uxDrill from './vi/uxDrill.json';
 import uxNav from './vi/uxNav.json';
@@ -25,41 +45,50 @@ import uxOnboarding from './vi/uxOnboarding.json';
 import uxReview from './vi/uxReview.json';
 import uxProgress from './vi/uxProgress.json';
 import uxPlatform from './vi/uxPlatform.json';
+// Lazy fragments: types only here (erased at build); values live in `./lazy/*`.
+import type settingsRecovery from './vi/settingsRecovery.json';
+import type retellMask from './vi/retellMask.json';
+import type stageMic from './vi/stageMic.json';
+import type shortcuts from './vi/shortcuts.json';
+import type debriefTrust from './vi/debriefTrust.json';
+import type uxMic from './vi/uxMic.json';
+import type uxStage from './vi/uxStage.json';
+import type uxDebrief from './vi/uxDebrief.json';
+import type uxSettings from './vi/uxSettings.json';
 
-/**
- * Vietnamese UI dictionary assembled from per-namespace fragments (`src/locales/vi/<ns>.json`,
- * `PLAN-UX-V2` §1.4). Each fragment file holds the body of one top-level namespace, so a work
- * package only touches its own file. Imports stay static: the default locale is part of the entry.
- */
-const viDictionary = {
-  settingsRecovery,
-  retellMask,
-  app,
-  nav,
-  screens,
-  components,
-  stageMic,
-  shortcuts,
-  exam,
-  errors,
-  debriefTrust,
-  err,
-  uxOverlay,
-  uxPrimitives,
-  uxShell,
-  uxMic,
-  uxStage,
-  uxDebrief,
-  uxSettings,
-  uxMode,
-  uxDrill,
-  uxNav,
-  uxHome,
-  uxOnboarding,
-  uxReview,
-  uxProgress,
-  uxPlatform,
+/** Full key space (eager + lazy); drives `LocaleKey` so lazy keys stay type-checked. */
+type ViDictionary = {
+  settingsRecovery: typeof settingsRecovery;
+  retellMask: typeof retellMask;
+  app: typeof app;
+  nav: typeof nav;
+  screens: typeof screens;
+  components: typeof components;
+  stageMic: typeof stageMic;
+  shortcuts: typeof shortcuts;
+  exam: typeof exam;
+  errors: typeof errors;
+  debriefTrust: typeof debriefTrust;
+  err: typeof err;
+  uxOverlay: typeof uxOverlay;
+  uxPrimitives: typeof uxPrimitives;
+  uxShell: typeof uxShell;
+  uxMic: typeof uxMic & typeof uxMicEntry;
+  uxStage: typeof uxStage;
+  uxDebrief: typeof uxDebrief & typeof uxDebriefEntry;
+  uxSettings: typeof uxSettings;
+  uxMode: typeof uxMode;
+  uxDrill: typeof uxDrill;
+  uxNav: typeof uxNav;
+  uxHome: typeof uxHome;
+  uxOnboarding: typeof uxOnboarding;
+  uxReview: typeof uxReview;
+  uxProgress: typeof uxProgress;
+  uxPlatform: typeof uxPlatform;
 };
+
+/** Live `vi` dictionary: starts with the eager fragments and grows via `registerLocaleFragment`. */
+const viDictionary = {} as ViDictionary;
 
 type Primitive = string | number | boolean | null | undefined;
 
@@ -73,7 +102,7 @@ type DotPaths<T> = T extends Primitive
           : never;
     }[Extract<keyof T, string>];
 
-export type LocaleKey = DotPaths<typeof viDictionary>;
+export type LocaleKey = DotPaths<ViDictionary>;
 /** Base of a `<base>_other` entry; callable as `t(base, { count })` for plural forms. */
 export type PluralBaseKey = LocaleKey extends infer K
   ? K extends `${infer Base}_other`
@@ -84,6 +113,61 @@ export type TranslationVars = Record<string, string | number>;
 
 type Dictionary = Record<string, unknown>;
 export type LocaleLoader = () => Promise<{ default: Dictionary }>;
+
+type Tree = Record<string, unknown>;
+
+function mergeFragment(target: Tree, source: Tree, path: string): void {
+  for (const [name, value] of Object.entries(source)) {
+    const where = path ? `${path}.${name}` : name;
+    const existing = target[name];
+    if (typeof value === 'object' && value !== null) {
+      if (existing === undefined) {
+        target[name] = {};
+      } else if (typeof existing !== 'object' || existing === null) {
+        throw new Error(`Locale fragment conflict at "${where}"`);
+      }
+      mergeFragment(target[name] as Tree, value as Tree, where);
+    } else if (existing === undefined) {
+      target[name] = value;
+    } else if (existing !== value) {
+      // Same rule as the fragment test: a key may be defined only once (re-registering an
+      // identical fragment is a no-op, so lazy modules can run more than once safely).
+      throw new Error(`Locale key "${where}" is already defined with a different value`);
+    }
+  }
+}
+
+/**
+ * Registers a slice of the `vi` dictionary, `{ <namespace>: <body> }`, merging it deeply into the
+ * live dictionary. Idempotent for identical content; a different value for an existing key throws.
+ * Lazy screens call it (through `src/locales/lazy/*`) when their chunk loads.
+ */
+export function registerLocaleFragment(fragment: Dictionary): void {
+  mergeFragment(viDictionary as unknown as Tree, fragment, '');
+}
+
+registerLocaleFragment({
+  app,
+  nav,
+  screens,
+  components,
+  exam,
+  errors,
+  err,
+  uxOverlay,
+  uxPrimitives,
+  uxShell,
+  uxDebrief: uxDebriefEntry,
+  uxMic: uxMicEntry,
+  uxMode,
+  uxDrill,
+  uxNav,
+  uxHome,
+  uxOnboarding,
+  uxReview,
+  uxProgress,
+  uxPlatform,
+});
 
 const DEFAULT_LOCALE = 'vi';
 const dictionaries = new Map<string, Dictionary>([[DEFAULT_LOCALE, viDictionary]]);

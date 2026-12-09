@@ -1,3 +1,4 @@
+import { vibrateShort } from './haptics';
 import { create } from 'zustand';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
@@ -22,7 +23,9 @@ import type {
   TrainingMode,
   TurnAudioBlob,
 } from '../core/storage/types';
+import { t } from '../locales';
 import { useAppStore } from './appStore';
+import { useToastStore } from './toastStore';
 import {
   getExamScratchpadKey,
   isExamMicLocked,
@@ -100,6 +103,22 @@ interface LastRetryContext {
 }
 
 let activeRuntimeSeq = 0;
+
+/**
+ * Background grading (`Evaluating`) is only valid while its runtime sequence is current; starting
+ * or viewing another session bumps `activeRuntimeSeq` and the `isStale()` guard would silently
+ * drop the pending result (`BR-17`, `BR-31`). Returns `true` (after telling the learner) so callers
+ * bail out before any state change.
+ */
+function refuseWhileGrading(get: () => SessionStoreState): boolean {
+  if (get().sessionState !== 'Evaluating') {
+    return false;
+  }
+  useToastStore
+    .getState()
+    .push({ tone: 'info', message: t('uxDebrief.blockedWhileGrading.toast') });
+  return true;
+}
 let placementRequestSeq = 0;
 let placementAbortSeq = 0;
 let runtime: SessionRuntime | null = null;
@@ -472,6 +491,9 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
   },
 
   async startSession(params = {}) {
+    if (refuseWhileGrading(get)) {
+      return;
+    }
     abortPlacementCaptureSafely();
     clearRuntime(runtime);
     lastRetryContext = null;
@@ -1051,11 +1073,22 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
             }
             syncMicGate(get, nextRuntime);
           }
+          if (get().sessionState === 'Ready' && get().readySubState === 'AiSpeaking') {
+            // Display only: audio is done but the server has not closed the turn yet.
+            set(() => ({ aiFinishing: true }));
+          }
           if (!nextRuntime.pendingTurnComplete) {
             return;
           }
           nextRuntime.pendingTurnComplete = false;
           runtimeBundle.scheduleDrainTransition(deps, nextRuntime);
+        }),
+        adapters.audio.onRouteChange(() => {
+          if (nextRuntime.seq !== activeRuntimeSeq || get().sessionState !== 'Ready') {
+            return;
+          }
+          // No device labels in the message (privacy); the learner decides whether to restart the mic.
+          useToastStore.getState().push({ tone: 'info', message: t('uxMic.deviceChanged') });
         }),
         adapters.audio.onInterruption((type) => {
           if (nextRuntime.seq !== activeRuntimeSeq) {
@@ -1817,6 +1850,38 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     return suspendMicGateOnRuntime({ get, getActiveSeq: () => activeRuntimeSeq }, rt, reason);
   },
 
+  restartMicCapture() {
+    const rt = runtime;
+    const bundle = runtimeBundleCache;
+    if (!rt || !bundle || get().sessionState !== 'Ready') {
+      return;
+    }
+    const seq = rt.seq;
+    const deps = createDeps(set, get);
+    // `startCapture` runs `AudioContext.resume()` before its first await, so calling it here (inside
+    // the click) keeps the user gesture. It tears down the dead nodes itself.
+    rt.adapters.audio
+      .startCapture((chunk) => bundle.handleCaptureChunk(deps, rt, chunk))
+      .then(() => {
+        if (rt.seq !== seq || seq !== activeRuntimeSeq) {
+          void rt.adapters.audio.stopCapture().catch(() => undefined);
+          return;
+        }
+        rt.captureActive = true;
+        const current = get().error;
+        if (current?.code === 'LL-AUD-306') {
+          set(() => ({ error: null }));
+        }
+        syncMicGate(get, rt);
+      })
+      .catch((err) => {
+        if (rt.seq !== seq || seq !== activeRuntimeSeq) {
+          return;
+        }
+        set(() => ({ error: toSessionAppError(err, 'LL-AUD-304') }));
+      });
+  },
+
   toggleHandsFreePause() {
     const rt = runtime;
     const state = get();
@@ -1893,6 +1958,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
       return;
     }
 
+    vibrateShort();
     const deps = createDeps(set, get);
     rt.drainTimer = clearTimer(rt.drainTimer);
     rt.silenceNudgeTimer = clearTimer(rt.silenceNudgeTimer);
@@ -2553,6 +2619,9 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
   },
 
   async viewPastSession(session: SessionRecord) {
+    if (refuseWhileGrading(get)) {
+      return;
+    }
     clearRuntime(runtime);
     lastRetryContext = null;
     activeRuntimeSeq += 1;
@@ -2650,6 +2719,13 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     }));
   },
 })) as import('zustand').StateCreator<SessionStoreState>);
+
+// The mic button / Space / A11y toggle all end in `isPttPressed`, so one subscription covers them.
+useSessionStore.subscribe((state, prev) => {
+  if (state.isPttPressed !== prev.isPttPressed) {
+    vibrateShort();
+  }
+});
 
 /** Triggers immediate hands-free barge-in during AI speech, flushing playback and opening the mic gate. */
 export function bargeInAndSpeak(): void {

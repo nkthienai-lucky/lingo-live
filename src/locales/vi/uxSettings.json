@@ -1,1 +1,186 @@
-{}
+{
+  "page": {
+    "subtitle": "Kết nối AI, luyện nói, trợ năng, dữ liệu và nội dung của bạn."
+  },
+  "groups": {
+    "connect": {
+      "title": "Kết nối AI",
+      "desc": "Gemini API Key, model và cách dữ liệu của bạn được xử lý."
+    },
+    "speaking": {
+      "title": "Luyện nói",
+      "desc": "Mục tiêu mỗi ngày, micro, tốc độ AI và mức hiển thị lời thoại."
+    },
+    "a11y": {
+      "title": "Trợ năng",
+      "desc": "Tùy chỉnh cho bàn phím, trình đọc màn hình, chuyển động và người cần thêm thời gian."
+    },
+    "appearance": {
+      "title": "Giao diện",
+      "desc": "Chủ đề sáng hoặc tối."
+    },
+    "data": {
+      "title": "Dữ liệu & Đồng bộ",
+      "desc": "Sao lưu, khôi phục và đồng bộ tùy chọn qua tài khoản Google. Ghi âm luôn ở trên máy của bạn."
+    },
+    "content": {
+      "title": "Nội dung của tôi",
+      "desc": "Bài BYO, tình huống do AI tạo và ngôn ngữ tùy chỉnh."
+    },
+    "advanced": {
+      "title": "Nâng cao",
+      "desc": "Chọn model Gemini đã khám phá cho từng tác vụ."
+    },
+    "danger": {
+      "title": "Vùng nguy hiểm",
+      "desc": "Các thao tác không thể hoàn tác. Hãy xuất bản sao lưu trước."
+    }
+  },
+  "privacy": {
+    "summary": "Dữ liệu của bạn đi đâu?",
+    "whyKey": "API key là “chìa khóa” để LingoLive gọi Gemini thay bạn. Bạn tự tạo key tại Google AI Studio và thu hồi được bất cứ lúc nào ở đó.",
+    "quota": "Key miễn phí có hạn mức: khi hết, Gemini báo lỗi 429. Hãy chờ một lúc hoặc dùng key khác.",
+    "local": "Lịch sử, lỗi sai, cụm từ, cài đặt và ghi âm (WAV) nằm trên máy của bạn. Ghi âm không bao giờ được tải lên máy chủ LingoLive.",
+    "google": "Khi luyện nói, giọng nói và lời thoại đi thẳng từ máy bạn tới Google (Gemini API), không qua máy chủ LingoLive.",
+    "freeTier": "Với gói miễn phí của Gemini API, Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt; gói trả phí thì không (EEA, Thụy Sĩ và Anh áp dụng điều khoản như gói trả phí). Hãy đọc điều khoản của Google để chắc chắn.",
+    "termsLink": "Điều khoản dịch vụ của Gemini API"
+  },
+  "key": {
+    "sectionDesc": "Kết nối trực tiếp với Google Gemini. Nơi lưu key được ghi rõ ở dòng “Đang lưu” bên dưới.",
+    "bannerTitle": "Chỉ cần 1 Gemini API Key",
+    "bannerBody": "App tự chọn model Gemini tối ưu. Nơi lưu key được ghi ở dòng “Đang lưu” bên dưới.",
+    "show": "Hiện API Key",
+    "hide": "Ẩn API Key",
+    "optional": "(tùy chọn)",
+    "noKeyYet": "Chưa có key?",
+    "getKey": "Lấy key miễn phí tại Google AI Studio",
+    "autoModel": "Model Gemini tự động:"
+  },
+  "keySync": {
+    "native": "Đang lưu: chỉ trên máy này. Đồng bộ chỉ khả dụng trên bản Web.",
+    "local": "Đang lưu: chỉ trên máy này. Nếu bạn đăng nhập Google, key sẽ được đồng bộ lên máy chủ LingoLive để dùng trên máy khác.",
+    "synced": "Đang lưu: trên máy này và bản đồng bộ trên máy chủ LingoLive. Key được mã hóa AES-GCM bằng khóa do máy chủ LingoLive cấp riêng cho tài khoản Google của bạn, nên bên vận hành máy chủ có khả năng giải mã.",
+    "pending": "Đã đăng nhập Google nhưng chưa đồng bộ được key (máy chủ chưa sẵn sàng hoặc chưa cấp khóa mã hóa). Key hiện chỉ nằm trên máy này."
+  },
+  "sync": {
+    "title": "Tài khoản Google & Đồng bộ đám mây",
+    "region": "Tài khoản Google & Đồng bộ đám mây",
+    "descSignedOut": "Đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ giữa các thiết bị. Khi đăng nhập, Gemini API Key cũng được đồng bộ, mã hóa bằng khóa do máy chủ LingoLive cấp nên máy chủ có khả năng giải mã. Ghi âm không bao giờ được đồng bộ.",
+    "descSignedIn": "Đang đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ qua tài khoản Google. Ghi âm không bao giờ được đồng bộ.",
+    "connected": "Đã kết nối Google",
+    "disconnected": "Chưa đăng nhập",
+    "close": "Đóng",
+    "syncNow": "Đồng bộ ngay",
+    "signOut": "Đăng xuất",
+    "signInPrompt": "Đăng nhập bằng Google để sao lưu tự động",
+    "signInHint": "Chỉ 1 chạm ủy quyền Google, mọi thiết bị đăng nhập cùng tài khoản sẽ tự động đồng bộ.",
+    "unconfigured": "Đang chờ kích hoạt Google OAuth trên máy chủ Cloudflare Pages. Dữ liệu vẫn đang được lưu an toàn trên thiết bị.",
+    "nativeUnavailable": "Đồng bộ chỉ khả dụng trên bản Web. Dữ liệu của bạn vẫn được lưu trên thiết bị này; hãy dùng bản sao lưu để chuyển sang máy khác.",
+    "signInBtn": "Đăng nhập với Google",
+    "signOutTitle": "Đăng xuất khỏi Google?",
+    "signOutBody": "Key và dữ liệu trên máy này vẫn được giữ nguyên. Bản đồng bộ trên máy chủ cũng không bị xóa; bạn đăng nhập lại là tiếp tục đồng bộ. Khi đăng xuất, máy này ngừng đồng bộ.",
+    "signOutConfirm": "Đăng xuất",
+    "signOutCancel": "Ở lại"
+  },
+  "backup": {
+    "never": "Chưa sao lưu lần nào trên máy này.",
+    "last": "Sao lưu lần cuối: {{time}}"
+  },
+  "speaking": {
+    "goalLabel": "Mục tiêu mỗi ngày",
+    "goalOption": "{{minutes}} phút",
+    "micHandsFreeDesc": "Thu âm liên tục và tự động ngắt câu khi bạn ngừng nói.",
+    "micPushToTalkDesc": "Nhấn giữ nút Mic hoặc phím Space trong lúc nói.",
+    "slowNormalDesc": "Tốc độ trò chuyện tự nhiên như người bản xứ.",
+    "slowSlowDesc": "Chậm hơn 15% giúp nghe rõ âm cuối và ngữ điệu.",
+    "level0Desc": "Ẩn chữ hoàn toàn để tập trung luyện nghe phản xạ.",
+    "level1Desc": "Chỉ hiện chữ và chạm từ để tra nghĩa.",
+    "level2Desc": "Hiện chữ và phiên âm (ZH/JA/KO).",
+    "level3Desc": "Tách từng từ thành nút lớn dễ chạm.",
+    "vadLabel": "Ngưỡng im lặng",
+    "vadHint": "Thời gian im lặng trước khi AI coi bạn đã nói xong (chế độ rảnh tay).",
+    "vadFast": "Nhanh (1,2 giây)",
+    "vadRelaxed": "Thong thả (2,5 giây)"
+  },
+  "a11y": {
+    "tapToggle": "Chạm một lần để bật/tắt mic",
+    "tapToggleHint": "Thay vì giữ nút Mic hoặc phím Space khi dùng chế độ nhấn để nói.",
+    "singleKey": "Phím tắt một phím",
+    "singleKeyHint": "Tắt nếu bạn dùng điều khiển bằng giọng nói hoặc hay bấm nhầm phím.",
+    "haptics": "Rung phản hồi",
+    "hapticsHint": "Rung nhẹ trên thiết bị hỗ trợ khi đổi lượt hoặc có kết quả.",
+    "confirmEnd": "Xác nhận khi kết thúc phiên",
+    "confirmEndHint": "Hỏi lại trước khi kết thúc để tránh bấm nhầm.",
+    "motion": "Giảm chuyển động",
+    "motionSystem": "Theo thiết bị",
+    "motionReduce": "Luôn giảm",
+    "fontScale": "Cỡ chữ lời thoại",
+    "fontSm": "Nhỏ",
+    "fontMd": "Vừa",
+    "fontLg": "Lớn",
+    "srLevel": "Thông báo trạng thái lượt",
+    "srOff": "Tắt",
+    "srShort": "Ngắn",
+    "srFull": "Đầy đủ",
+    "timeExtension": "Gia hạn thời gian luyện",
+    "timeExtensionHint": "Áp dụng cho Nhật ký giọng nói và Luyện trôi chảy 4-3-2. Không áp dụng cho Thi thử.",
+    "timeNormal": "Bình thường",
+    "timeX15": "×1,5",
+    "timeX2": "×2"
+  },
+  "advanced": {
+    "summary": "Model đã khám phá",
+    "hint": "Danh sách lấy từ key đang dùng. Muốn nhập tay Model ID, dùng ô “Model ID nhập tay” ở nhóm Kết nối AI.",
+    "needKey": "Thêm một Gemini API Key để xem danh sách model.",
+    "live": "Model nói trực tiếp (Live)",
+    "evaluator": "Model chấm điểm (Evaluator)",
+    "translate": "Model dịch (Translate)"
+  },
+  "content": {
+    "byoTitle": "Bài BYO của tôi",
+    "byoEmpty": "Chưa có bài BYO. Tạo bài từ nội dung bạn muốn luyện nói.",
+    "byoCreate": "Tạo bài BYO",
+    "practice": "Luyện",
+    "practiceAria": "Luyện bài {{title}}",
+    "delete": "Xóa",
+    "deleteAria": "Xóa bài {{title}}",
+    "deleteConfirm": "Xác nhận xóa",
+    "deleteKeep": "Giữ lại",
+    "deleteError": "Không xóa được bài này.",
+    "aiTitle": "Tình huống do AI tạo",
+    "aiCount_other": "{{count}} tình huống do AI tạo.",
+    "aiNone": "Chưa có tình huống nào do AI tạo.",
+    "aiHint": "Mở Danh mục tình huống để xem hoặc xóa từng mục.",
+    "langTitle": "Ngôn ngữ tùy chỉnh",
+    "langCount_other": "{{count}} ngôn ngữ đã đăng ký.",
+    "langNone": "Chưa đăng ký ngôn ngữ tùy chỉnh nào.",
+    "langManage": "Quản lý ngôn ngữ tùy chỉnh",
+    "chooseJson": "Chọn .json"
+  },
+  "danger": {
+    "eraseTitle": "Xóa toàn bộ dữ liệu trên máy này",
+    "eraseDesc": "Xóa lịch sử, ghi âm, sổ lỗi, sổ cụm từ, bài BYO, cài đặt và mọi API key lưu trên thiết bị này.",
+    "eraseBtn": "Xóa toàn bộ dữ liệu trên máy này",
+    "blocked": "Đang có phiên luyện nói. Hãy kết thúc phiên trước khi xóa dữ liệu.",
+    "dialogTitle": "Xóa toàn bộ dữ liệu trên máy này?",
+    "dialogBody": "Sẽ xóa lịch sử luyện nói và ghi âm, sổ lỗi, sổ cụm từ, bài BYO, ngôn ngữ tùy chỉnh, cài đặt và mọi API key lưu trên máy này. Thao tác không thể hoàn tác.",
+    "dialogCloud": "Nếu đang đăng nhập Google, bạn sẽ bị đăng xuất. Bản đồng bộ trên máy chủ không bị xóa.",
+    "dialogBackup": "Nên xuất bản sao lưu trước khi xóa.",
+    "exportFirst": "Xuất bản sao lưu trước",
+    "keep": "Giữ lại dữ liệu",
+    "confirm": "Xóa tất cả",
+    "working": "Đang xóa…",
+    "done": "Đã xóa toàn bộ dữ liệu trên máy này.",
+    "refused": "Không thể xóa lúc này: hãy kết thúc phiên luyện nói đang chạy rồi thử lại."
+  },
+  "byo": {
+    "limitNear": "Đã dùng 90% giới hạn {{max}} ký tự.",
+    "limitReached": "Đã đạt giới hạn {{max}} ký tự.",
+    "cancel": "Hủy"
+  },
+  "appearance": {
+    "systemDesc": "Tự động theo giao diện Sáng/Tối của thiết bị.",
+    "darkDesc": "Nền tối dịu mắt khi luyện tập thiếu sáng.",
+    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày."
+  }
+}

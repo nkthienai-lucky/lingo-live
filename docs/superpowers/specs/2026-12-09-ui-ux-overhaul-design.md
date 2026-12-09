@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-V2` |
-| **Phiên bản** | `v0.2` *(ghi quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
+| **Phiên bản** | `v0.3` *(ghi tiến độ `UX-2` lượt A và tồn đọng chuyển đợt sau — xem `PLAN-UX-V2` §0.5; trước đó `v0.2`: quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
 | **Trạng thái** | `DRAFT` — chờ chủ sản phẩm duyệt §9 (Quyết định cần chốt) trước khi mở milestone |
 | **Ngày** | `2026-12-09` |
 | **Commit tham chiếu** | `c9dbda5` (`main`) |
@@ -152,6 +152,8 @@ Design System v2 + primitive, `ModalShell`/`SelectField`/focus ring, `ErrorSurfa
 
 ### Giai đoạn `UX-2` — Trải nghiệm lõi (`WS-B`, `C`, `D`, `E`, `F`)
 Stage v2 + Mic Dock + `WaitingAI`, `ModeShell` + Exam Focus Layout, Debrief v2 + Next Best Action, IA 4 tab + Home v2 + first-run wizard.
+
+> **Tiến độ (2026-12-09):** `UX-1` đã merge (PR `#2`). **`UX-2` lượt A** (`WP-2.1` Mic/Turn Pill/Stage, `WP-2.2` Transcript & panel phụ, `WP-2.3` Debrief & Next Best Action, `WP-2.4` Cài đặt v2) đã triển khai trên nhánh `feat/ux-2-screens`, chờ review/CI (`Gate UX-2.A`, `TC-66..74`). Lượt B (`WP-2.5..2.8`) chưa bắt đầu. Các mục chưa làm hoặc chỉ ở mức tối thiểu (ví dụ `UX-STG-20`, toast đổi thiết bị web chưa nối dây, mức transcript mặc định theo band, `UX-DBF-05/08`, `UX-BM-05`, `UX-NAV-49`) ghi ở `PLAN-UX-V2` §0.5 "Tồn đọng chuyển đợt sau".
 
 ### Giai đoạn `UX-3` — Khác biệt hóa & nền tảng (`WS-H`, phần còn lại của `WS-G`)
 Nói thử không key, chi phí theo phút nói, SRS đến hạn, biểu đồ xu hướng điểm, Wake Lock/safe-area/Back, gamification lành mạnh.

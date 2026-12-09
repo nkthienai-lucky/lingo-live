@@ -26,6 +26,7 @@ import type { LanguageCode, ScenarioPack } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { useAutoPauseMicWhile } from '../hooks/useAutoPauseMicWhile';
 import { formatUiError } from '../utils/formatUiError';
 import {
   getPhoneticsLangAttr,
@@ -44,25 +45,6 @@ export interface WordLookupModalProps {
   onClose: () => void;
 }
 
-function speakSlowBrowserTts(text: string, bcp47: string, rate = 0.85): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
-    return;
-  }
-  const UtteranceCtor = window.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
-  if (typeof UtteranceCtor !== 'function') {
-    return;
-  }
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new UtteranceCtor(text);
-    utterance.lang = bcp47;
-    utterance.rate = rate;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Gracefully ignore speechSynthesis failures on unsupported environments.
-  }
-}
-
 /**
  * Local-first + Gemini REST word lookup dialog (`SPEC-UX-01` §4, `TC-31`).
  * Checks `activeScenario.warmupPhrases` and `phrasebook` before falling back to REST,
@@ -76,6 +58,8 @@ export function WordLookupModal({
   scenario,
   onClose,
 }: WordLookupModalProps) {
+  // Reading a definition aloud or tapping words must not reach Live / the Turn WAV (`UX-STG-07`).
+  useAutoPauseMicWhile(isOpen, 'word_lookup');
   const storeActiveLanguage = useSessionStore((s) => s.activeLanguage);
   const storeActiveScenario = useSessionStore((s) => s.activeScenario);
   const activeLanguage = language ?? storeActiveLanguage;
@@ -573,7 +557,7 @@ export function WordLookupModal({
                 type="button"
                 data-testid="word-lookup-slow-tts-btn"
                 aria-label={`${t('components.warmupCard.listenSample')} chậm 0.85x`}
-                onClick={() => speakSlowBrowserTts(spokenPhrase, bcp47, 0.85)}
+                onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47, { rate: 0.85 })}
                 className="min-h-11 inline-flex items-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
               >
                 0.85x

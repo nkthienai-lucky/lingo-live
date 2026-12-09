@@ -1,1 +1,163 @@
-{}
+{
+  "evaluating": {
+    "title": "Đang chấm buổi nói…",
+    "regradeTitle": "Đang chấm lại bằng audio…",
+    "elapsed": "Đã chờ {{time}}",
+    "usual": "Thường mất 10–30 giây.",
+    "stepsLabel": "Tiến trình chấm điểm",
+    "stepPrepareAudio": "Chuẩn bị {{count}} đoạn ghi âm ({{size}})",
+    "stepPrepareText": "Tổng hợp nội dung buổi nói",
+    "stepSend": "Gửi tới máy chấm",
+    "stepScore": "Chấm tiêu chí và tìm lỗi",
+    "stepSave": "Lưu kết quả",
+    "stateDone": "xong",
+    "stateActive": "đang làm",
+    "statePending": "chờ",
+    "currentStep": "Đang thực hiện: {{step}}",
+    "quickView": "Xem bản nhanh từ chữ",
+    "quickViewHint": "Mình sẽ chấm tạm từ chữ. Ghi âm vẫn được giữ để chấm lại bằng audio sau.",
+    "quickViewPending": "Đang tạo bản nhanh…",
+    "cancelRegrade": "Hủy chấm lại",
+    "goHome": "Chấm ở nền và quay lại trang chủ",
+    "sizeMb": "{{mb}} MB",
+    "sizeKb": "{{kb}} KB"
+  },
+  "hero": {
+    "confidenceLabel": "Độ tin cậy: {{level}}",
+    "confidenceWithPct": "Độ tin cậy: {{level}} · {{pct}}%",
+    "levelHigh": "Cao (chấm bằng audio)",
+    "levelMedium": "Trung bình",
+    "levelLow": "Thấp (ước lượng từ chữ)",
+    "levelNone": "Chưa có",
+    "target": "Mục tiêu {{band}}",
+    "targetGap": "Mục tiêu {{band}} · còn {{gap}}",
+    "targetReached": "Mục tiêu {{band}} · đã đạt",
+    "statsTitle": "Chỉ số nói",
+    "fillerUnavailable": "Cần chấm bằng audio để đếm từ đệm theo ngữ cảnh.",
+    "todayTitle": "Hôm nay",
+    "todayMinutes": "{{sessionMinutes}} phút buổi này · {{minutes}}/{{goal}} phút hôm nay",
+    "streak": "Chuỗi {{days}} ngày",
+    "mistakeStep": "{{count}} lỗi tiến thêm 1 bước",
+    "mistakeStepSingle": "1 lỗi tiến thêm 1 bước ({{resolved}}/3)",
+    "mistakeMastered": "{{count}} lỗi đã sửa dứt điểm",
+    "speedDelta": "Tốc độ {{delta}} {{unit}} so với 5 buổi trước",
+    "fillerDelta": "Từ đệm {{delta}} so với 5 buổi trước",
+    "phrasebookLink": "Sổ cụm từ",
+    "progressLink": "Tiến độ và Radar",
+    "paceOptimal": "Đạt chuẩn {{cefr}} ({{min}}–{{max}})",
+    "paceSlow": "Hơi chậm · Chuẩn {{cefr}}: {{min}}–{{max}}",
+    "paceFast": "Nhanh · Chuẩn {{cefr}}: {{min}}–{{max}}",
+    "paceRange": "Chuẩn {{cefr}}: {{min}}–{{max}} {{unit}}",
+    "updating": "Đang cập nhật điểm và lỗi…"
+  },
+  "explain": {
+    "summary": "Cách tính",
+    "disclaimer": "Ước lượng bởi AI, không phải điểm chính thức.",
+    "ielts": "Điểm tổng = trung bình {{count}} tiêu chí: ({{terms}}) / {{count}} = {{mean}}, rồi làm tròn theo quy tắc IELTS (phần lẻ dưới 0,25 xuống, từ 0,25 đến dưới 0,75 thành 0,5, từ 0,75 lên) thành {{band}}.",
+    "toeic": "Điểm thô từng câu được cộng lại rồi quy đổi sang thang 0–200 (bước 10 điểm). Luyện riêng một Part chỉ là ước lượng vì mẫu nhỏ.",
+    "hskk": "Thang 0–100, đạt từ 60: Thanh điệu và phát âm 35%, Lưu loát 25%, Ngữ pháp và từ vựng 25%, Hoàn thành nhiệm vụ 15%.",
+    "topik": "Thang 0–200 quy ra cấp 1–6; 4 tiêu chí đồng trọng số. Dùng sai sắc thái kính ngữ trong tình huống trang trọng sẽ bị trừ điểm.",
+    "bjt": "Thang 0–800 quy ra cấp J5 đến J1+.",
+    "generic": "Điểm tổng được tổng hợp từ các tiêu chí của buổi luyện theo thang của mục tiêu {{band}}.",
+    "weakest": "Tiêu chí cần chú ý nhất: {{label}} ({{score}}/{{max}}).",
+    "noScore": "Chưa có điểm thật để giải thích. Hãy chấm bằng audio để xem cách tính."
+  },
+  "mistakes": {
+    "title": "Lỗi chính hôm nay",
+    "more": "Xem thêm {{count}} lỗi",
+    "times": "×{{count}} lần",
+    "fixedProgress": "Đã sửa {{resolved}}/3 lần",
+    "details": "Chi tiết"
+  },
+  "ladder": {
+    "title": "Nâng cấp câu (+1 band) ({{count}})",
+    "userSaid": "Bạn nói",
+    "plusOne": "Nâng cấp +1 band",
+    "natural": "Bản tự nhiên ({{band}})"
+  },
+  "criteria": {
+    "title": "Điểm từng tiêu chí ({{count}})",
+    "levelGood": "Tốt",
+    "levelFair": "Khá",
+    "levelLow": "Cần luyện",
+    "notesTitle": "Nhận xét phát âm từ audio"
+  },
+  "playback": {
+    "title": "Nghe lại các lượt nói ({{count}})"
+  },
+  "tech": {
+    "title": "Chi tiết kỹ thuật",
+    "calibration": "Hiệu chuẩn CEFR {{cefr}} · {{pct}}% tin cậy",
+    "forCurious": "Dành cho người tò mò"
+  },
+  "nba": {
+    "title": "Tiếp theo",
+    "estimate": "≈ {{minutes}} phút",
+    "alternatives": "Hoặc:",
+    "alternativesMore": "Khác ({{count}})",
+    "alternativesMoreLabel": "Lựa chọn khác ({{count}})",
+    "goalReached": "Bạn đã đạt mục tiêu hôm nay — luyện thêm là tùy bạn.",
+    "busy": "Đang chấm buổi nói — luyện tiếp sau khi chấm xong.",
+    "regrade": {
+      "title": "Chấm lại bằng audio",
+      "desc": "Ghi âm vẫn còn. Chấm lại để nhận điểm thật và lỗi phát âm.",
+      "cta": "Chấm lại bằng Audio",
+      "retrying": "Đang chấm lại bằng Audio..."
+    },
+    "switchKey": {
+      "title": "Đổi API key để chấm lại",
+      "desc": "Key hiện tại đang hết hạn mức chấm audio. Đổi key rồi chấm lại, hoặc đợi một lát.",
+      "cta": "Đổi API key",
+      "retryIn": "Thử lại sau {{seconds}}s"
+    },
+    "checkMic": {
+      "title": "Kiểm tra micro và thử lại",
+      "desc": "Giữ nút nói lâu hơn một chút, hoặc kiểm tra quyền micro của trình duyệt.",
+      "cta": "Thử lại tình huống này"
+    },
+    "retryDrill": {
+      "title": "Luyện lại {{count}} câu cần sửa",
+      "desc": "Nói lại đúng những câu vừa sai, mỗi câu một lượt.",
+      "cta": "Bắt đầu luyện ngay"
+    },
+    "reviewDue": {
+      "title": "Ôn {{count}} lỗi đến hạn",
+      "desc": "Những lỗi cũ đã đến lịch ôn — nói lại để giữ kết quả.",
+      "cta": "Ôn ngay"
+    },
+    "replay": {
+      "title": "Nói lại với biến cố mới",
+      "descGoal": "Còn khoảng {{minutes}} phút để đạt mục tiêu hôm nay.",
+      "desc": "Cùng tình huống, thêm một biến cố bất ngờ.",
+      "cta": "Nói lại ngay"
+    },
+    "weakest": {
+      "title": "Luyện {{axis}}",
+      "desc": "Đây là kỹ năng yếu nhất của bạn hiện tại.",
+      "cta": "Luyện ngay"
+    },
+    "plan": {
+      "title": "Bài tiếp theo: {{title}}",
+      "desc": "Gợi ý theo lộ trình của bạn.",
+      "cta": "Bắt đầu"
+    },
+    "rest": {
+      "title": "Hôm nay đủ rồi",
+      "desc": "Bạn đã đạt mục tiêu hôm nay. Nghỉ ngơi cũng là một phần của luyện nói."
+    },
+    "axis": {
+      "fluency": "Độ lưu loát",
+      "lexical": "Vốn từ",
+      "grammar": "Ngữ pháp",
+      "pronunciation": "Phát âm"
+    }
+  },
+  "empty": {
+    "desc": "Mình chưa nghe thấy lượt nói nào — kiểm tra micro hoặc thử giữ nút nói lâu hơn.",
+    "detailsTitle": "Chi tiết kỹ thuật",
+    "detailsBody": "Buổi luyện kết thúc với 0 lượt nói hợp lệ nên chưa gửi chấm điểm. Mã: {{code}}."
+  },
+  "toast": {
+    "regraded": "Đã chấm lại bằng audio — điểm và lỗi đã cập nhật."
+  }
+}

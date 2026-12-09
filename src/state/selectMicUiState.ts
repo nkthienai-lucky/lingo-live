@@ -18,6 +18,7 @@ export type MicUiInput = Pick<
   | 'retellState'
   | 'diaryState'
   | 'drill432State'
+  | 'aiFinishing'
 >;
 
 export type MicUiKind =
@@ -31,7 +32,15 @@ export type MicUiKind =
   | 'paused'
   | 'listening'
   | 'user_speaking'
-  | 'ptt_idle';
+  | 'ptt_idle'
+  | 'waiting_ai'
+  | 'ai_finishing';
+
+/** Whose turn it is right now, for the Turn Pill and announcements (`UX-BM-01`). */
+export type MicTurnOwner = 'user' | 'ai' | 'system';
+
+/** Shape cue shown next to colour so state never depends on colour alone (WCAG 1.4.1). */
+export type MicUiIcon = 'mic' | 'mic_off' | 'lock' | 'link';
 
 /** How the learner drives the mic right now: hold, tap-toggle, hands-free pause, or not at all. */
 export type MicUiControl = 'hold' | 'toggle' | 'hands_free' | 'none';
@@ -50,6 +59,12 @@ export interface MicUiState {
   /** Learner audio is being captured (red recording visual). */
   isRecording: boolean;
   showLock: boolean;
+  turnOwner: MicTurnOwner;
+  icon: MicUiIcon;
+  /** Short text for the Turn Pill. */
+  pillKey: LocaleKey;
+  /** Tapping the mic interrupts the AI (`bargeInAndSpeak`); hands-free only (`UX-STG-01`). */
+  canBargeIn: boolean;
 }
 
 export interface MicUiOptions {
@@ -73,6 +88,25 @@ function computeGate(input: MicUiInput, aiAudioBusy: boolean): boolean {
  * Single source of truth for mic UI (`UX-STG-01..03`): derives what the mic control shows and
  * accepts from the same inputs the real capture gate uses. Pure; does not touch state.
  */
+const KIND_DEFAULTS: Record<
+  MicUiKind,
+  { turnOwner: MicTurnOwner; icon: MicUiIcon; pillKey: LocaleKey }
+> = {
+  inactive: { turnOwner: 'system', icon: 'lock', pillKey: 'uxMic.pill.idle' },
+  connecting: { turnOwner: 'system', icon: 'link', pillKey: 'uxMic.pill.connecting' },
+  error: { turnOwner: 'system', icon: 'lock', pillKey: 'uxMic.pill.error' },
+  exam_locked: { turnOwner: 'system', icon: 'lock', pillKey: 'uxMic.pill.examLocked' },
+  exam_recording: { turnOwner: 'user', icon: 'mic', pillKey: 'uxMic.pill.examRecording' },
+  locked: { turnOwner: 'system', icon: 'lock', pillKey: 'uxMic.pill.locked' },
+  ai_speaking: { turnOwner: 'ai', icon: 'mic_off', pillKey: 'uxMic.pill.aiSpeaking' },
+  ai_finishing: { turnOwner: 'ai', icon: 'mic_off', pillKey: 'uxMic.pill.aiFinishing' },
+  waiting_ai: { turnOwner: 'ai', icon: 'mic', pillKey: 'uxMic.pill.waitingAi' },
+  paused: { turnOwner: 'system', icon: 'mic_off', pillKey: 'uxMic.pill.paused' },
+  listening: { turnOwner: 'user', icon: 'mic', pillKey: 'uxMic.pill.listening' },
+  user_speaking: { turnOwner: 'user', icon: 'mic', pillKey: 'uxMic.pill.userSpeaking' },
+  ptt_idle: { turnOwner: 'user', icon: 'mic', pillKey: 'uxMic.pill.pttIdle' },
+};
+
 export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): MicUiState {
   const aiAudioBusy = opts.aiAudioBusy ?? input.readySubState === 'AiSpeaking';
   const micGateOpen = computeGate(input, aiAudioBusy);
@@ -84,7 +118,10 @@ export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): Mi
     extra: Partial<MicUiState> = {},
   ): MicUiState => {
     const interactive = extra.interactive ?? control !== 'none';
+    const defaults = KIND_DEFAULTS[kind];
     return {
+      ...defaults,
+      canBargeIn: false,
       kind,
       control,
       labelKey,
@@ -106,7 +143,9 @@ export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): Mi
     return build('connecting', 'none', 'components.micPttControl.waitingSetup');
   }
   if (sessionState === 'Reconnecting') {
-    return build('connecting', 'none', 'stageMic.reconnecting');
+    return build('connecting', 'none', 'stageMic.reconnecting', {
+      pillKey: 'uxMic.pill.reconnecting',
+    });
   }
   if (sessionState === 'ErrorFallback') {
     return build('error', 'none', 'components.micPttControl.lockedErrorState');
@@ -134,7 +173,10 @@ export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): Mi
   }
 
   if (activeMode === 'shadowing' && input.shadowingPhase !== 'ShadowingUser') {
-    return build('locked', 'none', 'components.micPttControl.lockedShadowingModel');
+    return build('locked', 'none', 'components.micPttControl.lockedShadowingModel', {
+      turnOwner: 'ai',
+      pillKey: 'uxMic.pill.aiModel',
+    });
   }
   if (activeMode === 'pronunciation' && input.pronunciationState?.phase !== 'user_speak') {
     return build(
@@ -143,11 +185,17 @@ export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): Mi
       input.pronunciationState?.phase === 'done'
         ? 'stageMic.pronunciationDone'
         : 'stageMic.pronunciationModel',
+      input.pronunciationState?.phase === 'done'
+        ? {}
+        : { turnOwner: 'ai', pillKey: 'uxMic.pill.aiModel' },
     );
   }
   const retellPhase = activeMode === 'retell' ? (input.retellState?.phase ?? null) : undefined;
   if (activeMode === 'retell' && (retellPhase === null || retellPhase === 'listen_story')) {
-    return build('locked', 'none', 'stageMic.retellListening');
+    return build('locked', 'none', 'stageMic.retellListening', {
+      turnOwner: 'ai',
+      pillKey: 'uxMic.pill.aiModel',
+    });
   }
 
   if (retellPhase === 'user_retell') {
@@ -166,7 +214,9 @@ export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): Mi
     (activeMode === 'diary' && input.diaryState?.phase !== 'monologue') ||
     (activeMode === 'drill_432' && input.drill432State?.phase !== 'speaking')
   ) {
-    return build('locked', 'none', 'stageMic.betweenRounds');
+    return build('locked', 'none', 'stageMic.betweenRounds', {
+      pillKey: 'uxMic.pill.betweenRounds',
+    });
   }
 
   const isPttControlled =
@@ -202,12 +252,19 @@ export function selectMicUiState(input: MicUiInput, opts: MicUiOptions = {}): Mi
     });
   }
   if (aiAudioBusy) {
-    return build('ai_speaking', 'hands_free', 'stageMic.aiSpeakingMicClosed', {
-      subLabelKey: 'stageMic.aiSpeakingSub',
-    });
+    return build(
+      readySubState === 'AiSpeaking' && input.aiFinishing ? 'ai_finishing' : 'ai_speaking',
+      'hands_free',
+      'uxMic.aiSpeakingBargeIn',
+      { subLabelKey: 'uxMic.aiSpeakingBargeInSub', canBargeIn: true },
+    );
   }
   return build(
-    readySubState === 'UserSpeaking' ? 'user_speaking' : 'listening',
+    readySubState === 'UserSpeaking'
+      ? 'user_speaking'
+      : readySubState === 'WaitingAI' || readySubState === 'SilenceNudge'
+        ? 'waiting_ai'
+        : 'listening',
     'hands_free',
     'components.micPttControl.pauseMic',
     { subLabelKey: 'components.micPttControl.handsFreeActive' },

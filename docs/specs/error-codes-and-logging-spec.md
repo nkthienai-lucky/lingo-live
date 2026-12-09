@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-ERR-01` |
-| **Phiên bản** | `v1.3` *(UX-1: `ErrorSurface` theo severity, thông điệp người dùng `err.*` làm nguồn duy nhất, bảng §3.9 mã → bề mặt/CTA toàn cục, `LL-DB-606` fallback khởi tạo adapter; **không đổi mã/severity/retry/`recoveryAction`/`messageKey`**; đính chính tổng 51 mã)* |
+| **Phiên bản** | `v1.4` *(UX-2 lượt A: §3.9 cập nhật bề mặt/CTA của `LL-AUD-302/303/306/307/308` trên Stage và `LL-EVAL-502/503/505/506` ở Debrief (đếm lùi `60s` sau `429`, mã chỉ trong *Chi tiết kỹ thuật*); **không đổi mã/severity/retry/`recoveryAction`/`messageKey`**; trước đó `v1.3` UX-1: `ErrorSurface` theo severity, `err.*` làm nguồn duy nhất, bảng §3.9, `LL-DB-606`; đính chính tổng 51 mã)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](interface-and-protocol-spec.md) · [functional-spec.md](functional-spec.md) · [sdlc-and-cicd-spec.md](sdlc-and-cicd-spec.md) · [ui-ux-spec.md](ui-ux-spec.md) |
@@ -180,17 +180,19 @@ Bảng chỉ mô tả **cách `App` hiển thị** (banner toàn cục); không 
 | `LL-NET-205` | DEG | Banner vàng (`polite`) | Đổi API key | |
 | `LL-NET-207` | REC | Banner | Chọn model khác | Mở KeyVault |
 | `LL-AUD-301` | FATAL | Chặn | Mở bản HTTPS | CTA chỉ khi `Idle`/`Debrief` |
-| `LL-AUD-302` / `303` | REC | Banner | Tôi đã cấp quyền, thử lại | Hướng dẫn theo nền tảng: đợt 2 |
-| `LL-AUD-304` / `306` | REC | Banner | Thử lại | Gọi lại capture đồng bộ trong click (đợt 2) |
+| `LL-AUD-302` / `303` | REC | Banner; **trên Stage**: khối cạnh nút mic (không banner trùng) | Tôi đã cấp quyền, thử lại | `302` + `navigator.permissions.query` = `denied` → hướng dẫn theo nền tảng (iOS / Android / Safari / Chrome) vì trình duyệt không hỏi lại; chưa `denied` giữ CTA cũ. Phần *Mở cài đặt* native chưa làm |
+| `LL-AUD-304` | REC | Banner | Thử lại | |
+| `LL-AUD-306` | REC | Banner; **trên Stage**: khối cạnh nút mic | **Bật lại micro** (Stage) / Thử lại | Gọi `restartMicCapture()` **đồng bộ trong click** (giữ user-gesture); xóa lỗi khi xong, lỗi mới thì giữ lỗi mới; không mở cổng khi AI đang giữ khóa (`BR-07`) |
 | `LL-AUD-305` | FATAL | Chặn | Tải lại ứng dụng | CTA ẩn khi phiên chạy (`BR-31`) |
-| `LL-AUD-307` / `308` | INFO | Pill | — | |
+| `LL-AUD-307` / `308` | INFO | Pill (**trên Stage**: pill tự ẩn sau **4s**, `position: absolute`, `role="status"`) | — | Mã khác trên Stage giữ banner có nút đóng |
 | `LL-LIVE-401` | REC | Banner | Thử lại | |
 | `LL-LIVE-402` / `403` | INFO | Pill | — | Stage có bề mặt riêng ở đợt 2 |
 | `LL-LIVE-404` | REC | Banner | Đổi API key | |
 | `LL-LIVE-405` / `406` | DEG | **Không hiện** (chỉ ring log) | — | `ErrorSurface` vẫn render nếu bị đẩy vào `lastAppError`; hiện chưa có đường nào làm vậy |
-| `LL-EVAL-501` / `505` | INFO | Pill / trạng thái rỗng Debrief | — | |
-| `LL-EVAL-502` / `506` | DEG | Banner vàng (Debrief: đợt 2) | Thử lại | |
-| `LL-EVAL-503` | DEG | Banner vàng | Đổi API key | Đếm lùi "Chấm lại sau {{s}}s": đợt 2 |
+| `LL-EVAL-501` | INFO | Pill | — | |
+| `LL-EVAL-505` | INFO | **Debrief**: thẻ thân thiện *"kiểm tra micro"* + nói lại | Thử lại với biến cố mới | Mã chỉ nằm trong *Chi tiết kỹ thuật* |
+| `LL-EVAL-502` / `506` | DEG | Banner vàng; **Debrief**: thông điệp thân thiện | Thử lại (`506`: *Chấm lại bằng Audio* là CTA chính) | Mã chỉ trong *Chi tiết kỹ thuật*. `506` với `reason: 'aborted'` là **hành động của người dùng** (*Xem bản nhanh từ chữ*), không phải lỗi hiển thị; WAV được giữ (`BR-17`) |
+| `LL-EVAL-503` | DEG | Banner vàng; **Debrief**: thông điệp thân thiện | Đổi API key | Debrief: CTA chính *Đổi API key* (mở Key Vault) + *Chấm lại bằng Audio* khóa `60s` (`REGRADE_BACKOFF_SECONDS`, đếm theo mốc đồng hồ thật); mã chỉ trong *Chi tiết kỹ thuật* |
 | `LL-EVAL-504` | REC | Banner | Chọn model khác | |
 | `LL-DB-601` | DEG | **Pill** (không banner đỏ) | — | Tự ẩn 5s, xóa `lastAppError` |
 | `LL-DB-602` | REC | Banner | Thử lại | |
@@ -211,7 +213,9 @@ Bảng chỉ mô tả **cách `App` hiển thị** (banner toàn cục); không 
 | `LL-SYNC-803` | INFO | Pill | — | |
 | `LL-SYNC-805` | REC | Banner | — | |
 
-Chưa có trong UX-1 (thuộc gói sở hữu màn, đợt 2–3): đếm lùi `429`, "Gửi chẩn đoán", hướng dẫn micro theo nền tảng, UI khôi phục/sao lưu đầy đủ cho `LL-AUTH-103`/`LL-DB-607`, điều hướng `#backup`/`#sync` (app chưa có router theo hash/URL; CTA chỉ mở màn Cài đặt).
+Lỗi phát sinh **trong form Key Vault** (`addAndTestApiKey`, `switchActiveKey`, `deleteApiKey`) **không** ghi `lastAppError` (không lên banner toàn cục); chỉ hiện trong form (`UX-NAV-13`). Mã và `recoveryAction` không đổi.
+
+Đã làm ở UX-2 lượt A: đếm lùi `60s` sau `429` (Debrief), hướng dẫn micro theo nền tảng (web: iOS/Android/Safari/Chrome), *Bật lại micro* tại nút mic. Còn lại (đợt sau): "Gửi chẩn đoán", phần *Mở cài đặt* native của hướng dẫn micro, UI khôi phục/sao lưu đầy đủ cho `LL-AUTH-103`/`LL-DB-607`, điều hướng `#backup`/`#sync` (app chưa có router theo hash/URL; CTA chỉ mở màn Cài đặt).
 
 ---
 

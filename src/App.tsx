@@ -17,6 +17,7 @@ import { PwaUpdateBanner } from './ui/components/PwaUpdateBanner';
 import { ErrorSurface, isRecoveryActionAvailable } from './ui/components/ui/ErrorSurface';
 import { InlineAlert } from './ui/components/ui/InlineAlert';
 import { ToastRegion } from './ui/components/ui/ToastRegion';
+import { useToastStore } from './state/toastStore';
 import { useDocumentTitle } from './ui/hooks/useDocumentTitle';
 import { useOnlineStatus } from './ui/hooks/useOnlineStatus';
 import { HomeScreen } from './ui/screens/HomeScreen';
@@ -48,15 +49,13 @@ function isStageSessionState(
   state: SessionState,
   evaluatingOrigin: 'stage' | 'debrief' | null,
 ): boolean {
-  if (state === 'Evaluating' && evaluatingOrigin === 'debrief') {
-    return false;
-  }
+  // Evaluating belongs to the Debrief screen (real progress, `UX-DBF-16`), whatever the origin.
+  void evaluatingOrigin;
   return (
     state === 'Connecting' ||
     state === 'SetupPending' ||
     state === 'Ready' ||
     state === 'Reconnecting' ||
-    state === 'Evaluating' ||
     state === 'ErrorFallback'
   );
 }
@@ -133,6 +132,7 @@ export function App() {
   const bootstrapped = useAppStore((s) => s.bootstrapped);
   const activeScreen = useAppStore((s) => s.activeScreen);
   const theme = useAppStore((s) => s.theme);
+  const motionPreference = useAppStore((s) => s.settings.motionPreference);
   const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
   const googleUser = useAppStore((s) => s.googleUser);
   const pwaUpdateAvailable = useAppStore((s) => s.pwaUpdateAvailable);
@@ -206,6 +206,16 @@ export function App() {
       cancelled = true;
     };
   }, [bootstrap, bootstrapped, bootAttempt]);
+
+  useEffect(() => {
+    // "Giảm chuyển động" (Settings): `tokens.css` reduces animation under `data-motion="reduce"`.
+    const root = document.documentElement;
+    if (motionPreference === 'reduce') {
+      root.dataset.motion = 'reduce';
+    } else {
+      delete root.dataset.motion;
+    }
+  }, [motionPreference]);
 
   useEffect(() => {
     if (!bootstrapped && theme === 'system') {
@@ -285,8 +295,18 @@ export function App() {
     const wasStage = isStageSessionState(prev.state, prev.origin);
     if (isNowStage && !wasStage) {
       setActiveScreen('stage');
-    } else if (sessionState === 'Debrief' && prev.state !== 'Debrief') {
+    } else if (sessionState === 'Evaluating' && prev.state !== 'Evaluating') {
       setActiveScreen('debrief');
+    } else if (sessionState === 'Debrief' && prev.state !== 'Debrief') {
+      const current = useAppStore.getState().activeScreen;
+      if (prev.state === 'Evaluating' && current !== 'debrief' && current !== 'stage') {
+        // The learner left while grading ran in the background: notify instead of yanking them.
+        useToastStore
+          .getState()
+          .push({ tone: 'success', message: t('uxDebrief.toast.evalDoneInBackground') });
+      } else {
+        setActiveScreen('debrief');
+      }
     }
   }, [sessionState, evaluatingOrigin, setActiveScreen]);
 
@@ -342,6 +362,9 @@ export function App() {
     sessionState === 'Ready' ||
     sessionState === 'Reconnecting' ||
     sessionState === 'Evaluating';
+  // Home stays reachable while grading runs in the background (`UX-DBF-16`); other screens could
+  // start a session and discard the in-flight evaluation, so they stay locked.
+  const isHomeLocked = isBusyLiveSession && sessionState !== 'Evaluating';
 
   const navigateTopNav = (screen: 'home' | 'library' | 'settings') => {
     const current = useSessionStore.getState().sessionState;
@@ -452,7 +475,7 @@ export function App() {
             <button
               type="button"
               aria-label={t('app.name')}
-              disabled={isBusyLiveSession}
+              disabled={isHomeLocked}
               onClick={() => navigateTopNav('home')}
               className="lingo-press lingo-focusable min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -485,7 +508,7 @@ export function App() {
               <button
                 type="button"
                 aria-label={t('nav.home')}
-                disabled={isBusyLiveSession}
+                disabled={isHomeLocked}
                 aria-current={activeScreen === 'home' ? 'page' : undefined}
                 onClick={() => navigateTopNav('home')}
                 className={`lingo-press lingo-focusable min-h-11 sm:min-h-9 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] sm:px-3 sm:text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -666,7 +689,9 @@ export function App() {
                       onOpenKeyVault={() => setIsKeyVaultOpen(true)}
                     />
                   )}
-                  {activeScreen === 'debrief' && <DebriefScreen />}
+                  {activeScreen === 'debrief' && (
+                    <DebriefScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                  )}
                   {activeScreen === 'library' && (
                     <LibraryScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
                   )}

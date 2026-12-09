@@ -55,6 +55,8 @@ export type ReadySubState =
   | 'ShadowingUser'
   | 'ShadowingCompare';
 
+export type ReconnectReason = 'network' | 'mic_mode_switch' | 'direction_swap' | 'tpm_rollover';
+
 export type ShadowingPhase = 'ShadowingModel' | 'ShadowingUser' | 'ShadowingCompare';
 
 export interface ShadowingTurnEntry {
@@ -113,14 +115,14 @@ export interface ExamRuntimeState {
 }
 
 export interface DiaryRuntimeState {
-  totalSeconds: 120;
+  totalSeconds: number;
   remainingSec: number;
   phase: 'monologue' | 'draining';
 }
 
 export interface Drill432RuntimeState {
   roundIndex: 1 | 2 | 3;
-  roundSeconds: 180 | 120 | 90;
+  roundSeconds: number;
   remainingSec: number;
   phase: 'speaking' | 'inter_round_tip' | 'ready_next';
   rounds: Drill432RoundMetric[];
@@ -223,6 +225,15 @@ export interface SessionStoreState {
   isPttPressed: boolean;
   micMode: 'hands_free' | 'push_to_talk';
   a11yTapToTogglePtt: boolean;
+  /**
+   * Display only (`UX-STG-26` lead-in): AI audio finished playing but the server has not sent
+   * `turnComplete` yet. Never read by `shouldMicGateBeOpen`.
+   */
+  aiFinishing: boolean;
+  /** Display only: 1-based automatic reconnect attempt (`x/3`); `0` when not retrying. */
+  reconnectAttempt: number;
+  /** Display only: why the transport is `Reconnecting` (`UX-STG-12`, `UX-STG-23`). */
+  reconnectReason: ReconnectReason | null;
   slowModeRate: 0.85 | 1.0;
   transcriptLevel: 0 | 1 | 2 | 3;
   resumptionHandle: string | null;
@@ -275,6 +286,11 @@ export interface SessionStoreState {
    * counted; the returned release is idempotent. It can only close the gate, never open it (BR-07).
    */
   suspendMicGate: (reason: string) => () => void;
+  /**
+   * Restarts microphone capture after `LL-AUD-306` (unplugged headset, device switch). Must be called
+   * synchronously from a click so `AudioContext.resume()` keeps the user gesture (`ADR-002`).
+   */
+  restartMicCapture: () => void;
   sendSilenceNudge: () => void;
   replayLastAiTurn: () => void;
   replayAiTurnById: (turnId: string, rate?: 1 | 0.85) => Promise<void>;
@@ -455,6 +471,9 @@ export function buildInitialSessionState() {
     isPttPressed: false,
     micMode: 'hands_free' as 'hands_free' | 'push_to_talk',
     a11yTapToTogglePtt: false,
+    aiFinishing: false,
+    reconnectAttempt: 0,
+    reconnectReason: null as ReconnectReason | null,
     slowModeRate: 1.0 as 0.85 | 1.0,
     transcriptLevel: 2 as 0 | 1 | 2 | 3,
     resumptionHandle: null as string | null,

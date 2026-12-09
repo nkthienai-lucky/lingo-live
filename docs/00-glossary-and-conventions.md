@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-00` |
-| **Phiên bản** | `v1.3` *(UX-1: UI Glossary §4.1, ma trận truy vết `TC-59..65`, dải `TC` đến `TC-65`; trước đó `v1.2`: `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
+| **Phiên bản** | `v1.4` *(UX-2 lượt A: UI Glossary §4.1 thêm 6 thuật ngữ, ma trận truy vết `TC-66..74`, dải `TC` đến `TC-74`; trước đó `v1.3` UX-1: UI Glossary §4.1, ma trận truy vết `TC-59..65`, dải `TC` đến `TC-65`; trước đó `v1.2`: `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [PROJECT_STATE.md](PROJECT_STATE.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
@@ -45,7 +45,7 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `STATE-01` | Tài liệu Trạng thái & Tiến độ Dự án | `docs/PROJECT_STATE.md` |
 | `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503`, `LL-SYNC-802` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-005` |
-| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-65` |
+| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-74` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |
 | `LanguageCode` | Mã ngôn ngữ chuẩn ISO 639-1 (lowercase) | `'en' \| 'zh' \| 'ja' \| 'ko' \| string` |
 | `TrackId` | Mã Lộ trình học (snake/lowercase) | `'beginner' \| 'everyday' \| 'workplace' \| 'exam' \| 'byo'` |
@@ -92,6 +92,12 @@ Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ d
 | **Bản ghi âm** | `WAV`, `Turn WAV` |
 | **Mất kết nối với AI** | `WebSocket`, `1006` |
 | **Đồng bộ** | `D1`, `LWW`, `SYNC_TOKEN` |
+| **Xóa dữ liệu trên máy này** | `Wipe`, `eraseAllData`, `Reset DB` |
+| **Ngưỡng im lặng** (*Nhanh* / *Thong thả*) | `VAD`, `silenceDurationMs`, `vadSilenceMs` |
+| **Chạm một lần để bật/tắt mic** | `Tap-to-Toggle PTT` |
+| **Nhấn giữ** / **Chạm bật-tắt** | `Push-to-Talk`, `PTT` |
+| **Lượt của bạn** / **Đến lượt AI** | `Listening`/`AiSpeaking`, `turnOwner` |
+| **Cách tính** | `trustLevel`, `scoring formula` |
 
 *(Từ điển còn được mở rộng ở các đợt UX-2/UX-3; nguồn chân lý là `src/locales/vi/*.json`, được kiểm bởi `npm run check:locales`.)*
 
@@ -122,3 +128,4 @@ Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ d
 | `FR-19` Optional Cloud Sync (Cloudflare D1) | `UC-09` | `BR-35` | `ADR-005` | `TC-41`, `TC-42`, `TC-44` | `M1`/`M3` |
 | `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40`, `TC-50` | `M1`–`M3` |
 | `SPEC-UX-V2` đợt `UX-1` Nền tảng UI/UX v2 *(chưa gắn `FR-xx`; xem `STATE-01`)* | — | `BR-07`, `BR-17`, `BR-31` | `ADR-001`, `ADR-002` | `TC-59` → `TC-65` | — *(không thuộc `M0..M4`)* |
+| `SPEC-UX-V2` đợt `UX-2` lượt A Trải nghiệm lõi (Mic/Stage, Transcript, Debrief, Cài đặt) *(chưa gắn `FR-xx`; xem `STATE-01`)* | `UC-04`, `UC-06`, `UC-08` | `BR-07`, `BR-08`, `BR-17`, `BR-19`, `BR-22`, `BR-31`, `BR-33`, `BR-35` | `ADR-002`, `ADR-005` | `TC-66` → `TC-74` | — *(không thuộc `M0..M4`)* |

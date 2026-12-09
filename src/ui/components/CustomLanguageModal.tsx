@@ -1,3 +1,4 @@
+import '../../locales/lazy/settings';
 import { FileUp, Globe, Trash2 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { t } from '../../locales';
@@ -126,7 +127,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
             <span>{t('components.customLanguageModal.uploadLabel')}</span>
           </span>
           <span className="rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
-            Chọn .json
+            {t('uxSettings.content.chooseJson')}
           </span>
           <input
             type="file"

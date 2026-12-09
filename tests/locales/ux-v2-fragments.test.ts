@@ -69,8 +69,36 @@ const INTENTIONAL_COPY_CHANGES: Record<string, { was: string; reason: string }> 
   },
 };
 
+/** Files of a namespace: `<ns>.json` plus optional `<ns>.entry.json` (entry-chunk part, see `src/locales/index.ts`). */
+function fragmentFiles(ns: string): string[] {
+  return readdirSync(FRAGMENT_DIR)
+    .filter((f) => f === `${ns}.json` || f === `${ns}.entry.json`)
+    .sort();
+}
+
 function readFragment(ns: string): unknown {
-  return JSON.parse(readFileSync(resolve(FRAGMENT_DIR, `${ns}.json`), 'utf8'));
+  return fragmentFiles(ns)
+    .map(
+      (f) => JSON.parse(readFileSync(resolve(FRAGMENT_DIR, f), 'utf8')) as Record<string, unknown>,
+    )
+    .reduce((merged, body) => deepMerge(merged, body), {});
+}
+
+function deepMerge(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...a };
+  for (const [key, value] of Object.entries(b)) {
+    const prev = out[key];
+    if (typeof value === 'object' && value !== null && typeof prev === 'object' && prev !== null) {
+      out[key] = deepMerge(prev as Record<string, unknown>, value as Record<string, unknown>);
+    } else {
+      expect(prev, `${key} defined twice across fragment files`).toBeUndefined();
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 function flatten(node: unknown, prefix = '', out: Record<string, string> = {}) {
@@ -92,10 +120,13 @@ describe('vi locale fragments (WP-1.0, UX-XC-20)', () => {
 
   it('has one JSON fragment per namespace and no monolithic vi.json', () => {
     expect(existsSync(resolve(LOCALES_DIR, 'vi.json'))).toBe(false);
-    const files = readdirSync(FRAGMENT_DIR)
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => f.replace(/\.json$/, ''))
-      .sort();
+    const files = [
+      ...new Set(
+        readdirSync(FRAGMENT_DIR)
+          .filter((f) => f.endsWith('.json'))
+          .map((f) => f.split('.')[0]),
+      ),
+    ].sort();
     expect(files).toEqual([...EXISTING_NAMESPACES, ...RESERVED_NAMESPACES].sort());
   });
 

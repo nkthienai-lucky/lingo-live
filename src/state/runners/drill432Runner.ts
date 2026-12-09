@@ -13,6 +13,7 @@ import {
   syncMicGate,
   transitionReadySubState,
 } from '../sessionStateOps';
+import { extendDrillSeconds } from '../drillTime';
 import type { SessionRuntime, SessionRuntimeDeps } from '../sessionTypes';
 
 const DRILL_ROUND_SECONDS: Record<1 | 2 | 3, 180 | 120 | 90> = {
@@ -75,7 +76,7 @@ function beginRoundInternal(
     rt.monologueTimer = null;
   }
 
-  const roundSeconds = DRILL_ROUND_SECONDS[roundIndex];
+  const roundSeconds = extendDrillSeconds(DRILL_ROUND_SECONDS[roundIndex]);
   rt.drill432RoundActive = true;
 
   deps.set(() => ({
@@ -235,7 +236,8 @@ export async function finishCurrentDrill432Round(
 
   const metric: Drill432RoundMetric = {
     roundIndex: roundIdx,
-    durationLimitSec: roundLimit,
+    // Nominal round length: the persisted schema only allows 180/120/90 even when time is extended.
+    durationLimitSec: DRILL_ROUND_SECONDS[roundIdx],
     activeSpeakingSec: Number(roundSec.toFixed(2)),
     wordCount: speed.tokenCount,
     speedMetric: speed.speedMetric,

@@ -289,8 +289,10 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       fireEvent.keyDown(window, { key: 't' });
       expect(cycleTranscriptLevel).toHaveBeenCalledTimes(1);
 
-      // Esc with no open modal ends roleplay session
+      // Esc with no open modal asks first (UX-STG-10); confirming ends the roleplay session
       fireEvent.keyDown(window, { key: 'Escape' });
+      expect(endSession).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('end-session-confirm-btn'));
       expect(endSession).toHaveBeenCalledTimes(1);
     });
 
@@ -2032,9 +2034,9 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       });
     });
 
-    it('wraps Tab/Shift+Tab when activeElement is dialogEl, closes ConfirmEndExamModal & WordLookupModal on Escape via useDialogFocus, and renders HintRescueSheet mobile drawer classes', () => {
+    it('wraps Tab/Shift+Tab when activeElement is dialogEl, closes ConfirmEndExamModal & WordLookupModal on Escape via useDialogFocus, and renders HintRescueSheet as a dialog Sheet on mobile (inline panel from 640px)', () => {
       const onCancelConfirm = vi.fn();
-      const { container } = render(
+      const { unmount } = render(
         <div>
           <ConfirmEndExamModal
             isOpen={true}
@@ -2065,12 +2067,48 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(onCancelConfirm).toHaveBeenCalledTimes(1);
 
-      // HintRescueSheet mobile bottom-sheet drawer classes
-      // anchored above the bottom mic dock via --stage-dock-h (HF-05), not the old dock offsets
-      const hintDrawer = container.querySelector('.max-sm\\:fixed.max-sm\\:inset-x-0');
-      expect(hintDrawer).not.toBeNull();
-      expect(hintDrawer?.className).toContain('--stage-dock-h');
-      expect(hintDrawer?.className).not.toContain('mb-36');
+      // From 640px the hint stays an inline panel (no role=dialog).
+      expect(screen.queryAllByRole('dialog', { hidden: true })).toHaveLength(0);
+      expect(screen.getByTestId('hint-vi-rescue-form')).toBeInTheDocument();
+      unmount();
+
+      // Below 640px (UX-STG-06/07) the hint is a real Sheet: role=dialog, Esc closes,
+      // focus returns to the trigger, and the close button is a >= 44px target.
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: (query: string) => ({
+          matches: query.includes('max-width'),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          onchange: null,
+          dispatchEvent: () => false,
+        }),
+      });
+      try {
+        const onToggle = vi.fn();
+        const { rerender } = render(<HintRescueSheet isOpen={false} onToggle={onToggle} />);
+        const trigger = screen.getByRole('button', { name: /gợi ý/i, expanded: false });
+        trigger.focus();
+
+        rerender(<HintRescueSheet isOpen={true} onToggle={onToggle} />);
+        const hintDialog = screen.getByRole('dialog', { name: 'Gợi ý hội thoại' });
+        const closeBtn = within(hintDialog).getByRole('button', { name: 'Đóng gợi ý' });
+        expect(closeBtn.className).toContain('min-h-11');
+        expect(closeBtn.className).toContain('min-w-11');
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(onToggle).toHaveBeenCalledTimes(1);
+
+        rerender(<HintRescueSheet isOpen={false} onToggle={onToggle} />);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(trigger).toHaveFocus();
+      } finally {
+        Reflect.deleteProperty(window, 'matchMedia');
+      }
     });
 
     it('renders localized track label in Stage header, places clean Mở rộng/Thu gọn button inside TranscriptPane, and omits duplicate LL-AUD-303 alert from MicPttControl during ErrorFallback', () => {

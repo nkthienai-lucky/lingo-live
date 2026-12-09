@@ -4,6 +4,8 @@ import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/e
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
+import { ConfirmDialog } from './settings/ConfirmDialog';
+import { KeySyncNotice } from './settings/KeySyncNotice';
 
 function formatSyncTime(ts: number | null | undefined): string {
   if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) {
@@ -38,6 +40,8 @@ function GoogleMarkIcon() {
 /**
  * Clean Google OAuth + Multi-User Cloudflare D1 Cloud Sync panel.
  * Signed-in users automatically sync progress, history, mistakes, and phrasebook without manual tokens.
+ * The copy states the real key-sync mechanism (server-issued vault key, `OD-07`) and sign-out asks
+ * for confirmation (`UX-NAV-47`).
  */
 export function CloudSyncSettingsPanel() {
   const adapters = useAppStore((s) => s.adapters);
@@ -55,6 +59,7 @@ export function CloudSyncSettingsPanel() {
   const runCloudSync = useAppStore((s) => s.runCloudSync);
 
   const [syncError, setSyncError] = useState<LingoAppError | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   const reportError = (err: unknown, fallbackCode: LingoErrorCode) => {
     if (err instanceof LingoAppError) {
@@ -79,7 +84,7 @@ export function CloudSyncSettingsPanel() {
 
   return (
     <section
-      aria-label="Tài khoản Google & Đồng bộ đám mây"
+      aria-label={t('uxSettings.sync.region')}
       className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -88,12 +93,15 @@ export function CloudSyncSettingsPanel() {
             <Cloud className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
-              Tài khoản Google &amp; Đồng bộ đám mây
-            </h2>
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              {t('uxSettings.sync.title')}
+            </h3>
             <p className="text-xs text-[var(--text-secondary)]">
-              Tự động lưu lịch sử, tiến độ, sổ lỗi, sổ cụm từ và Gemini API Key (mã hóa) qua tài
-              khoản Google.
+              {isGoogleSignedIn
+                ? t('uxSettings.sync.descSignedIn')
+                : isNonWebTarget
+                  ? t('uxSettings.sync.nativeUnavailable')
+                  : t('uxSettings.sync.descSignedOut')}
             </p>
           </div>
         </div>
@@ -111,7 +119,9 @@ export function CloudSyncSettingsPanel() {
               isGoogleSignedIn ? 'bg-[var(--state-success)]' : 'bg-[var(--text-secondary)]/60'
             }`}
           />
-          <span>{isGoogleSignedIn ? 'Đã kết nối Google' : 'Chưa đăng nhập'}</span>
+          <span>
+            {isGoogleSignedIn ? t('uxSettings.sync.connected') : t('uxSettings.sync.disconnected')}
+          </span>
         </span>
       </div>
 
@@ -129,7 +139,7 @@ export function CloudSyncSettingsPanel() {
             onClick={() => clearGoogleAuthError()}
             className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)]"
           >
-            Đóng
+            {t('uxSettings.sync.close')}
           </button>
         </div>
       )}
@@ -167,7 +177,9 @@ export function CloudSyncSettingsPanel() {
                   aria-hidden="true"
                 />
                 <span>
-                  {syncBusy ? t('components.cloudSyncSettingsPanel.syncing') : 'Đồng bộ ngay'}
+                  {syncBusy
+                    ? t('components.cloudSyncSettingsPanel.syncing')
+                    : t('uxSettings.sync.syncNow')}
                 </span>
               </button>
 
@@ -175,25 +187,16 @@ export function CloudSyncSettingsPanel() {
                 type="button"
                 data-testid="google-signout-btn"
                 disabled={syncBusy}
-                onClick={() => {
-                  void signOutGoogle();
-                }}
+                onClick={() => setConfirmSignOut(true)}
                 className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:opacity-50"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đăng xuất</span>
+                <span>{t('uxSettings.sync.signOut')}</span>
               </button>
             </div>
           </div>
 
-          {googleDbReady && (
-            <p
-              data-testid="google-key-sync-badge"
-              className="text-xs font-medium text-[var(--state-success)]"
-            >
-              Gemini API Key được mã hóa AES-GCM và tự động đồng bộ theo tài khoản Google.
-            </p>
-          )}
+          <KeySyncNotice testId="google-key-sync-badge" />
 
           {syncBusy && (
             <div
@@ -208,13 +211,15 @@ export function CloudSyncSettingsPanel() {
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium text-[var(--text-primary)]">
-              Đăng nhập bằng Google để sao lưu tự động
+              {t('uxSettings.sync.signInPrompt')}
             </p>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {googleAuthStatus === 'unconfigured'
-                ? 'Đang chờ kích hoạt Google OAuth trên máy chủ Cloudflare Pages — dữ liệu vẫn đang được lưu an toàn trên thiết bị.'
-                : 'Chỉ 1 chạm ủy quyền Google, mọi thiết bị đăng nhập cùng tài khoản sẽ tự động đồng bộ.'}
-            </p>
+            {!isNonWebTarget && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {googleAuthStatus === 'unconfigured'
+                  ? t('uxSettings.sync.unconfigured')
+                  : t('uxSettings.sync.signInHint')}
+              </p>
+            )}
           </div>
 
           <button
@@ -225,7 +230,7 @@ export function CloudSyncSettingsPanel() {
             className="lingo-press lingo-focusable min-h-11 w-full shrink-0 inline-flex items-center justify-center gap-2.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
           >
             <GoogleMarkIcon />
-            <span>Đăng nhập với Google</span>
+            <span>{t('uxSettings.sync.signInBtn')}</span>
           </button>
         </div>
       )}
@@ -250,6 +255,21 @@ export function CloudSyncSettingsPanel() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={confirmSignOut}
+        title={t('uxSettings.sync.signOutTitle')}
+        cancelLabel={t('uxSettings.sync.signOutCancel')}
+        confirmLabel={t('uxSettings.sync.signOutConfirm')}
+        confirmTestId="google-signout-confirm-btn"
+        onCancel={() => setConfirmSignOut(false)}
+        onConfirm={() => {
+          setConfirmSignOut(false);
+          void signOutGoogle();
+        }}
+      >
+        <p>{t('uxSettings.sync.signOutBody')}</p>
+      </ConfirmDialog>
 
       <div
         role="status"

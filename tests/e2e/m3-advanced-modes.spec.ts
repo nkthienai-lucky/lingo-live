@@ -6,6 +6,7 @@ import {
   seedActiveKeyViaUi,
   setupMockLiveWs,
 } from './helpers/mockGemini';
+import { endStageSession } from './helpers/endStageSession';
 
 const MOCK_KEY_M3 = 'AIzaSyTEST_MOCK_KEY_M3_PRIMARY_1111';
 
@@ -186,6 +187,8 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
 
     await page.getByTestId('diary-finish-early-btn').click();
     await expect(page.getByTestId('debrief-diary-rewrites')).toBeVisible();
+    // The learner's own words live in the collapsed "Nghe lại" playback accordion (UX-DBF-07).
+    await page.getByTestId('debrief-playback-accordion').locator(':scope > summary').click();
     await expect(page.getByText('Today I finish two design review cleanly.')).toBeVisible();
     await expect(
       page.getByText('Today I wrapped up two design reviews ahead of schedule.'),
@@ -250,7 +253,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     expect(JSON.stringify(setupMsg.setup)).toContain('Remote engineering beats open offices');
     expect(JSON.stringify(setupMsg.setup)).toContain('AI stance (MANDATORY OPPOSING): PRO');
     wsDebate.sendJson({ setupComplete: {} });
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
   });
 
   test('TC-48: Live Interpret direction swap, hidden Hint/Replay, and summary-only bilingual Debrief', async ({
@@ -307,7 +310,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await expect(page.getByTestId('interpret-direction-label')).toHaveText('EN → VI');
 
     // End Interpret session -> Summary-only Debrief with 0 REST evaluator calls
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     const summaryPanel = page.getByTestId('debrief-interpret-summary');
     await expect(summaryPanel).toBeVisible();
     await expect(summaryPanel.getByText('Xin chào đối tác hôm nay')).toBeVisible();

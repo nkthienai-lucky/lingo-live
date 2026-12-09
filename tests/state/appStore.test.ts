@@ -331,7 +331,8 @@ describe('appStore', () => {
     ).rejects.toMatchObject({ code: 'LL-AUTH-102' });
     expect(useAppStore.getState().apiKeys).toHaveLength(1);
     expect(useAppStore.getState().activeKeyId).toBe(res1.profile.id);
-    expect(useAppStore.getState().lastAppError?.code).toBe('LL-AUTH-102');
+    // UX-NAV-13: the key form shows this error inline; it must not reach the global banner.
+    expect(useAppStore.getState().lastAppError).toBeNull();
 
     // Valid second key with customLiveModelId override
     const res2 = await useAppStore

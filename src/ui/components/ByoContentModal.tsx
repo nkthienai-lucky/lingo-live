@@ -1,8 +1,10 @@
+import '../../locales/lazy/settings';
 import { AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BYO_MAX_INPUT_LENGTH, type ByoAiAttitude } from '../../core/gemini/byoConstants';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { formatNumber } from '../utils/format';
 import { formatUiError } from '../utils/formatUiError';
 import { ModalShell } from './ModalShell';
 import { SegmentedControl } from './ui/SegmentedControl';
@@ -45,15 +47,24 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
   const charCount = combinedRawText.length;
   const isOverLimit = charCount > BYO_MAX_INPUT_LENGTH;
   const isBlank = combinedRawText.trim().length === 0;
-  const maxLimitEn = BYO_MAX_INPUT_LENGTH.toLocaleString('en-US');
-  const maxLimitVi = BYO_MAX_INPUT_LENGTH.toLocaleString('vi-VN');
+  const maxLimit = formatNumber(BYO_MAX_INPUT_LENGTH);
+  // Announced only when crossing 90% / 100%, never per keystroke (UX-XC-10).
+  const limitAnnouncement =
+    charCount >= BYO_MAX_INPUT_LENGTH
+      ? t('uxSettings.byo.limitReached', { max: maxLimit })
+      : charCount >= BYO_MAX_INPUT_LENGTH * 0.9
+        ? t('uxSettings.byo.limitNear', { max: maxLimit })
+        : '';
+  const errorMessage = isOverLimit
+    ? t('components.byoModal.charLimitError', { max: maxLimit })
+    : localError;
 
   const submitByo = async () => {
     if (isSubmitting) {
       return;
     }
     if (isOverLimit) {
-      setLocalError(t('components.byoModal.charLimitError', { max: maxLimitVi }));
+      setLocalError(t('components.byoModal.charLimitError', { max: maxLimit }));
       return;
     }
     if (isBlank) {
@@ -112,7 +123,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
             onClick={handleCloseAfterFallback}
             className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
           >
-            Hủy
+            {t('uxSettings.byo.cancel')}
           </button>
 
           <button
@@ -196,17 +207,21 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
             </label>
             <span
               data-testid="byo-char-counter"
-              aria-live="polite"
               className={`shrink-0 whitespace-nowrap tabular-nums text-xs font-medium ${
                 isOverLimit ? 'text-[var(--state-recording)]' : 'text-[var(--text-secondary)]'
               }`}
             >
-              {charCount.toLocaleString('en-US')} / {maxLimitEn}
+              {formatNumber(charCount)} / {maxLimit}
+            </span>
+            <span data-testid="byo-limit-announcer" aria-live="polite" className="sr-only">
+              {limitAnnouncement}
             </span>
           </div>
           <textarea
             id="byo-content-textarea"
             rows={6}
+            aria-invalid={errorMessage ? true : undefined}
+            aria-describedby={errorMessage ? 'byo-content-error' : undefined}
             value={content}
             onChange={(e) => {
               setContent(e.target.value);
@@ -238,11 +253,13 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
           />
         </div>
 
-        {(isOverLimit || localError) && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
-            {isOverLimit
-              ? t('components.byoModal.charLimitError', { max: maxLimitVi })
-              : localError}
+        {errorMessage && (
+          <p
+            id="byo-content-error"
+            role="alert"
+            className="text-xs font-medium text-[var(--state-recording)]"
+          >
+            {errorMessage}
           </p>
         )}
       </form>

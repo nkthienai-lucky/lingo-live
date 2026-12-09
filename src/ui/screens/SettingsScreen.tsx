@@ -1,9 +1,10 @@
+import '../../locales/lazy/settings';
 import { t } from '../../locales';
 import { LibrarySettingsPanel } from '../components/library/LibrarySettingsPanel';
 
 /**
- * Dedicated Settings Screen (separated cleanly from Learner Library):
- * hosts Google OAuth Cloud Sync, inline Gemini API Key setup, and essential speaking preferences.
+ * Dedicated Settings Screen (separated cleanly from Learner Library): eight ordered groups
+ * (AI connection, speaking, accessibility, appearance, data & sync, my content, advanced, danger zone).
  */
 export function SettingsScreen() {
   return (
@@ -19,7 +20,7 @@ export function SettingsScreen() {
           {t('screens.settings.title')}
         </h1>
         <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
-          {t('screens.settings.subtitle')}
+          {t('uxSettings.page.subtitle')}
         </p>
       </header>
 

@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-FUNC-01` |
-| **Phiên bản** | `v1.3` *(UX-1: ghi chú bổ sung `BR-07` (`suspendMicGate`), `BR-31` (`vite:preloadError`, `AppErrorBoundary`) và **ghi chú đính chính `BR-35`** về cơ chế khóa mã hóa key; trước đó `v1.2`: 35 BRs, 11 UCs)* |
+| **Phiên bản** | `v1.4` *(UX-2 lượt A: ghi chú bổ sung `BR-07` (TTS mẫu, `restartMicCapture`, trường hiển thị), `BR-17` (hủy chấm giữ WAV, backoff `429`), `BR-19`, `BR-22`, `BR-31` (`Evaluating` cho về Home, xóa dữ liệu bị chặn trong phiên), `BR-33`, `BR-35` (copy trung thực) và cập nhật `UC-04`/`UC-06`/`UC-08`; **không đổi nội dung các `BR`**; trước đó `v1.3` UX-1: `suspendMicGate`, `vite:preloadError`, đính chính `BR-35`; `v1.2`: 35 BRs, 11 UCs)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [01-product-prd.md](../01-product-prd.md) · [scoring-and-rubric-spec.md](scoring-and-rubric-spec.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
@@ -56,6 +56,22 @@
 - **`BR-07` — `suspendMicGate(reason): () => void`**: cơ chế **chỉ đóng** cho lớp phủ (Hint sheet, modal...) tạm khóa mic an toàn. Runtime giữ `micSuspensions: string[]` (đếm tham chiếu); `shouldMicGateBeOpen` trả `false` khi còn hold, đặt **sau** các kiểm tra `aiAudioLock`/`replayingAi`/`isPlaying()` nên **không bao giờ mở** gate. Hàm gỡ hold idempotent và đồng bộ lại gate; nếu runtime đã bị thay thì chỉ gỡ hold, không đụng audio adapter dùng chung. Không chạm `TurnWavRecorder`. `selectMicUiState` chưa phản ánh hold (đợt 2). `StartSessionParams.examStrictness?` chỉ được truyền qua, chưa có hành vi.
 - **`BR-31` — phạm vi áp dụng**: ngoài `PwaUpdateBanner`, việc nạp lại trang do **`vite:preloadError`** (chunk lỗi) và nút *Tải lại ứng dụng* của **`AppErrorBoundary`**/`ErrorSurface` (`RELOAD_PWA`) cũng chỉ được thực hiện khi `SessionState` là `Idle` hoặc `Debrief` và **chỉ sau khi người dùng bấm**; trong phiên chỉ báo phần này tạm chưa tải được hoặc cho *Thử lại* (render lại). Điểm kiểm tập trung: `canReloadNow()`/`reloadApp()` ở `src/ui/utils/reloadApp.ts`.
 
+### Ghi chú bổ sung UX-2 lượt A (2026-12-09) — không đổi nội dung các `BR`
+
+- **`BR-07` — TTS mẫu & khôi phục mic không làm lọt WAV**:
+  - `speakSampleWithBrowserTts` (mọi chip *Nghe mẫu*, *chậm* của `WordLookupModal`) trong `sessionState === 'Ready'` gọi `suspendMicGate('sample_tts')` **trước** `speak()` và nhả đúng một lần khi `onend`/`onerror`/`speak()` ném lỗi/quá `45s`; ngoài phiên không đổi gì. `useAutoPauseMicWhile` (Hint khi gõ, `WordLookupModal` mở) cũng chỉ dùng `suspendMicGate`; bỏ qua `exam_sim`. Hệ quả đã biết: bấm *Nghe mẫu* lúc đang nói dở sẽ cắt lượt nói.
+  - `restartMicCapture()` (store) gọi `adapters.audio.startCapture` **đồng bộ trong click** (giữ user-gesture cho `AudioContext.resume()`, `ADR-002`), xóa `LL-AUD-306` khi xong rồi `syncMicGate` (**không bao giờ mở cổng khi AI đang giữ khóa**); lỗi thì giữ lỗi mới. `AudioContext` không tạo lại ngoài click.
+  - Ba trường store `aiFinishing`, `reconnectAttempt` (`1..3`), `reconnectReason` (`network | mic_mode_switch | direction_swap | tpm_rollover`) **chỉ để hiển thị**, không được đọc trong `shouldMicGateBeOpen`; `AiSpeaking → Listening` vẫn chỉ khi `serverTurnComplete && !isPlaying()` (+`150ms`).
+  - `selectMicUiState` là nguồn duy nhất của UI mic/lượt và gọi lại `shouldMicGateBeOpen` (không tự suy cổng); `waiting_ai`/`ai_finishing` chỉ là trạng thái hiển thị, **không** thêm trạng thái vào state machine (`DOC-03` §3).
+- **`BR-33` — đổi chế độ micro giữa phiên**: *Rảnh tay ↔ Push-to-Talk* phải hỏi xác nhận và **nối lại kết nối (~1 giây)** (`reconnectReason = mic_mode_switch`; cổng mic đóng bằng `suspendMicGate('mic_mode_confirm')` trong lúc hỏi); *Nhấn giữ ↔ Chạm bật-tắt* áp dụng ngay, không reconnect. PTT vẫn luôn `automaticActivityDetection.disabled = true`.
+- **Kết thúc phiên (`UC-04`)**: `Esc` và nút *Kết thúc phiên* ở Stage (khi `Ready`/`Reconnecting`, không phải `exam_sim`) **không** kết thúc ngay mà mở `EndSessionConfirm`, trừ khi `AppSettings.confirmEndSession === false`; `Enter` xác nhận, `Esc` ở lại; cổng mic đóng bằng `suspendMicGate('end_session_confirm')` trong lúc hỏi. `exam_sim` giữ `ConfirmEndExamModal`. Khi `Reconnecting`, Pill có lối thoát *Kết thúc & chấm phần đã nói*.
+- **`BR-17` — hủy chấm & chấm lại (`UC-06`)**: người dùng có thể hủy lần gọi Evaluator đang chờ (sau `20s` ở bước *gửi*) để lấy **bản nhanh từ chữ**: `AbortSignal` hủy request (`LL-EVAL-506`, `reason: 'aborted'` là hành động của người dùng, **không** phải lỗi hiển thị), bỏ qua model-fallback, **giữ nguyên WAV** và `error = null`. Sau `429` (`LL-EVAL-503`) nút *Chấm lại bằng Audio* bị khóa `60s` (theo mốc đồng hồ thật) và CTA chính là *Đổi API key*; hết WAV (`BR-25`) nút `disabled` kèm lý do. Logic chấm, ngưỡng, `429 → text fallback` và guard `isStale()`/`seqAtStart` không đổi.
+- **`BR-31` — `Evaluating` & xóa dữ liệu**: chấm điểm là tác vụ nền; ở `Evaluating` người dùng được về Trang chủ (không `resetToIdle`, chấm tiếp ở nền) và được báo bằng toast khi xong nếu đã rời Debrief/Stage; Library/Settings/đăng nhập Google vẫn khóa. Chặn `startSession` từ Trang chủ khi đang chấm nền **chưa** có ở `sessionStore` (mới chặn ở các CTA của Debrief) — xem Tồn đọng. **Xóa toàn bộ dữ liệu cục bộ** bị chặn khi `SessionState ∉ {Idle, Debrief}` (`appStore.eraseAllLocalData()` trả `false`; nút `disabled` ở UI).
+- **`BR-19` — hiển thị tiến độ lỗi**: UI chỉ ghi *"Đã sửa x/3 lần"*/*"tiến thêm 1 bước (x/3)"*; *"đã nắm vững"* chỉ khi `resolvedCount >= 3`.
+- **`BR-08` — scaffold tiếng Việt theo band**: bản dịch VI của lượt AI mặc định hiện ở `A0–A2`, gập sau *Hiện bản dịch* từ `B1`; chỉ là chữ UI, audio AI vẫn thuần ngôn ngữ đích.
+- **`BR-22`/`BR-03` — xóa dữ liệu & sao lưu**: xuất mặc định vẫn bỏ key thô; hộp thoại *Xóa toàn bộ dữ liệu trên máy này* nhắc xuất sao lưu trước. Lỗi form key (`addAndTestApiKey`/`switchActiveKey`/`deleteApiKey`) chỉ hiện trong form, không ghi `lastAppError`; không log key.
+- **`BR-35` — copy trung thực (không đổi mật mã, `OD-07` còn mở)**: UI có 4 trạng thái (`native`/`local`/`synced`/`pending`) theo `appStore.googleKeySyncActive` (`true` chỉ khi `fetchGoogleAccountVaultSecret()` trả khóa). Ở `synced`, copy phải nói khóa mã hóa do **máy chủ cấp theo tài khoản Google** và vận hành viên máy chủ về nguyên tắc giải mã được; **cấm** cụm "chỉ lưu cục bộ"/"đầu-cuối". Đăng xuất Google cần xác nhận và **giữ** key cục bộ. Xem ghi chú đính chính bên dưới và `ADR-005` §4.
+
 ### Ghi chú đính chính `BR-35` (2026-12-09)
 
 Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn đồng bộ API key" ở `BR-35` mô tả quy trình mã hóa (PBKDF2 `600.000` vòng + AES-256-GCM, `BackupCrypto`) đúng với code, nhưng **không** nên đọc là "khóa do người dùng nắm giữ". Theo code đã đọc:
@@ -92,8 +108,9 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
   1. Trong `onClick` *Bắt đầu nói*, gọi đồng bộ `audioEngine.initOnUserGesture()` (`AudioContext.resume()`), mở WS và **chờ `setupComplete`** (`SetupPending → Ready`) trước khi gửi `realtimeInput`.
   2. `TurnWavRecorder` (Core) ghi clip WAV từng lượt chỉ khi `isMicGateOpen() && !isPlaying()`; cập nhật `Active Speaking Minutes` theo ngưỡng RMS động.
   3. Khi nhận `interrupted: true`, gọi ngay `flushPlayback()`. Khi nhận `turnComplete && !isPlaying()` (+150ms guard), chuyển `AiSpeaking → Listening`.
-  4. Hỗ trợ nút **Nghe lại câu AI vừa nói** (cache RAM, 0 token), nút `R` (nói chậm/đơn giản hơn), nút `H` (`staticHints[]` `< 50ms`), nút `Silence Nudge` (`> 4.5s`), 4 mức Transcript + chạm từ lưu `Phrasebook` (`BR-34`), và nút **Cảnh báo cập nhật PWA** chỉ hiện khi về `Idle`/`Debrief` (`BR-31`).
-  5. Với `Shadowing`: chạy tuần tự danh sách câu mẫu qua `clientContent`, lưu clip mẫu tạm trong RAM để user nghe đối chiếu A/B với clip WAV vừa nhại.
+  4. Hỗ trợ nút **Nghe lại câu AI vừa nói** (cache RAM, 0 token), nút `R` (nói chậm/đơn giản hơn), nút `H` (`staticHints[]` `< 50ms`), nút `Silence Nudge` (`> 4.5s`, chỉ khi cổng mic mở), 4 mức Transcript + chạm từ lưu `Phrasebook` (`BR-34`), và nút **Cảnh báo cập nhật PWA** chỉ hiện khi về `Idle`/`Debrief` (`BR-31`). Khi AI đang nói ở Hands-Free, chạm nút mic = chen lời (`bargeInAndSpeak`; cảm ứng giữ `>= 300ms`).
+  5. Kết thúc phiên bằng `Esc`/nút header phải qua xác nhận (trừ khi tắt `confirmEndSession`; `exam_sim` dùng hộp thoại thi). Đổi chế độ micro giữa phiên xem `BR-33` (ghi chú UX-2).
+  6. Với `Shadowing`: chạy tuần tự danh sách câu mẫu qua `clientContent`, lưu clip mẫu tạm trong RAM để user nghe đối chiếu A/B với clip WAV vừa nhại.
 - **Quy tắc liên kết**: `BR-04`, `BR-06`, `BR-07`, `BR-08`, `BR-10..14`, `BR-18`, `BR-24`, `BR-26`, `BR-28`, `BR-31..34`.
 
 ### `UC-05`: Thi thử Mô phỏng Kỳ thi (`Exam Sim`)
@@ -106,7 +123,8 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 
 ### `UC-06`: Chấm điểm Đa phương thức, Self-Playback & Debrief
 - **Luồng chính**: Chọn tối đa `3–5` clip WAV trong ngân sách `<= 5.5 MB` Base64 → gọi REST Evaluator (header `x-goog-api-key`) → hiển thị Band tổng, 4 tiêu chí (hoặc 5 Task TOEIC), `Self-Playback` WAV từng lượt, `Band Upgrade Ladder` (kèm `{kanji|kana}` cho JA) và danh sách lỗi trích xuất. Gặp `429`/`503` → fallback Text-only Debrief + giữ WAV để **[Chấm lại Audio]**.
-- **Quy tắc liên kết**: `BR-12`, `BR-15`, `BR-16`, `BR-17`, `BR-25`.
+- **Trình bày (UX-2.A)**: Debrief hiện theo thứ bậc điểm kèm mức tin cậy → tối đa 2 lỗi chính → **Next Best Action** (1 CTA chính; cây quyết định ở `SPEC-SCORE-01` §2.5). Mọi CTA bắt đầu phiên gọi `initOnUserGesture()` đồng bộ ở đầu handler, bị từ chối khi đang chấm nền, và mở Key Vault nếu thiếu key/không secure context. Retry Drill luôn `mode: 'pronunciation'`, tối đa 5 câu (`BR-19`, `UC-07`).
+- **Quy tắc liên kết**: `BR-12`, `BR-15`, `BR-16`, `BR-17`, `BR-25`, `BR-31`.
 
 ### `UC-07`: Vòng lặp Sổ Lỗi Sai (`Mistake Bank`) & Sổ Tay Cụm Câu (`Phrasebook`)
 - **Luồng chính**: Hợp nhất `extractedMistakes` vào `mistakes` → tự nhúng tối đa 2 lỗi `open` vào `systemInstruction` buổi sau → khi Evaluator trả về trong `resolvedMistakeIds` đủ 3 lần (`resolvedCount >= 3`), chuyển sang `resolved`. Quản lý từ đã ghim trong `Phrasebook`.
@@ -114,7 +132,8 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 
 ### `UC-08`: Quản lý Dữ liệu Cục bộ, Dọn FIFO, `VersionError` & Sao lưu JSON
 - **Luồng chính**: Tự dọn `audioBlobs` FIFO trong transaction khi `> 50MB` hoặc `> 15 phiên` (bảo toàn lịch sử); xử lý `VersionError` fallback mở DB version-less khi rollback Web; Export `BackupExportPayload` mặc định omit raw keys (hoặc mã hóa `PBKDF2 + AES-GCM` nếu user chọn xuất kèm key); Import validate bằng `zod` và check `schemaVersion`.
-- **Quy tắc liên kết**: `BR-22`, `BR-23`, `BR-25`.
+- **Xóa toàn bộ dữ liệu cục bộ (UX-2.A, Cài đặt › Vùng nguy hiểm)**: chỉ khi `SessionState ∈ {Idle, Debrief}` (`BR-31`); hộp thoại xác nhận nhắc xuất sao lưu trước. `appStore.eraseAllLocalData(): Promise<boolean>` (trả `false` nếu phiên đang chạy) theo thứ tự: đăng xuất Google (để cookie phiên không kéo dữ liệu về lại) → xóa mọi API key và `sync_token` → `LocalDbAdapter.eraseAllData()` → xóa `localStorage` do app sở hữu (`lingo_live_last_backup_at`, `lingo_live_catalog_warmup_v1`, `lingo.wordLookupCache.v1`) → (nếu đang ở `Debrief`) `resetToIdle` → `bootstrap` lại. IndexedDB xóa `settings, sessions, audioBlobs, mistakes, phrasebook, customScenarios` trong **một** transaction; SQLite (Capacitor) `DELETE` 7 bảng trong transaction + xóa file WAV + reset cache `sync_meta`. Thao tác này **không** gọi API xóa dữ liệu đã đồng bộ trên máy chủ (`UC-09`); hộp thoại nói rõ *"Bản đồng bộ trên máy chủ không bị xóa"* và người dùng đang đăng nhập Google sẽ bị đăng xuất.
+- **Quy tắc liên kết**: `BR-22`, `BR-23`, `BR-25`, `BR-31`.
 
 ### `UC-09`: Bật & Đồng bộ Dữ liệu Đa thiết bị (`Cloudflare D1 Sync` — Tùy chọn)
 - **Tác nhân**: Người dùng sử dụng cả PC và Điện thoại (hoặc muốn chống mất dữ liệu iOS Safari 7 ngày).

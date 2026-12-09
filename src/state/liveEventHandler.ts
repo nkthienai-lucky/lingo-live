@@ -233,6 +233,9 @@ export function resetTransportCleanly(
   rt.intentionalDisconnect = false;
 
   transitionSessionState(deps.set, deps.get, rt.nowFn, 'Reconnecting', {
+    reconnectAttempt: 0,
+    reconnectReason: options.reason,
+    aiFinishing: false,
     resumptionHandle: null,
     tpmTokens: 0,
     tpmWarning: false,
@@ -544,7 +547,13 @@ export function handleAttemptReconnect(
     deps.get,
     rt.nowFn,
     'Reconnecting',
-    { isPttPressed: false, isShadowingPlaying: false },
+    {
+      isPttPressed: false,
+      isShadowingPlaying: false,
+      reconnectAttempt: rt.reconnectAttempts,
+      reconnectReason: 'network',
+      aiFinishing: false,
+    },
     closeCode !== undefined ? { wsCloseCode: closeCode } : undefined,
   );
 
@@ -725,6 +734,8 @@ export function handleLiveWsEvent(
           ? resolveRestoredShadowingPhase(cur.shadowingTurns[cur.selectedSentenceIndex])
           : null;
         transitionSessionState(deps.set, deps.get, rt.nowFn, 'Ready', {
+          reconnectAttempt: 0,
+          reconnectReason: null,
           isPttPressed: false,
           isShadowingPlaying: false,
           ...(restoredShadowPhase
@@ -874,6 +885,9 @@ export function handleLiveWsEvent(
       }
       rt.aiAudioLock = true;
       rt.adapters.audio.setMicGate(false);
+      if (curState.aiFinishing) {
+        deps.set(() => ({ aiFinishing: false }));
+      }
 
       if (!rt.aiTurnActive) {
         if (curState.activeMode === 'reflex') {

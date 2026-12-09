@@ -6,6 +6,7 @@ import {
   seedActiveKeyViaUi,
   setupMockLiveWs,
 } from './helpers/mockGemini';
+import { endStageSession } from './helpers/endStageSession';
 
 const MOCK_KEY_M4B = 'AIzaSyTEST_MOCK_KEY_M4B_PRIMARY_2222';
 
@@ -230,7 +231,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     });
     await expect(page.getByTestId('reflex-ontime-ratio')).toHaveText('Đúng nhịp: 1 / 1');
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByTestId('debrief-reflex-summary')).toContainText('1/1');
     await expect(page.getByTestId('debrief-mistake-progress-0')).toHaveText('Đã sửa 0/3 lần');
@@ -278,7 +279,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     await page.getByTestId('pronunciation-self-pass-btn').click();
     await expect(page.getByTestId('pronunciation-passed-badge')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByTestId('debrief-pronunciation-summary')).toContainText('1/1 câu đạt');
 
@@ -344,7 +345,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     await page.keyboard.up('Space');
     await expect(page.getByTestId('retell-qa-count')).toContainText('1 lượt');
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByTestId('debrief-retell-keypoints')).toContainText('2 / 3 ý chính');
     expect(rest.getEvalCalls()).toBeGreaterThanOrEqual(3);

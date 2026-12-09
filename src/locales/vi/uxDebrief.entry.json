@@ -1,0 +1,9 @@
+{
+  "toast": {
+    "evalDoneInBackground": "Đã chấm xong buổi nói. Xem trong Thư viện, mục Lịch sử."
+  },
+  "blockedWhileGrading": {
+    "toast": "Đang chấm bài trước — đợi chấm xong rồi bắt đầu phiên mới nhé.",
+    "startLabel": "Đang chấm bài trước…"
+  }
+}

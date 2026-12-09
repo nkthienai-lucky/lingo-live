@@ -12,5 +12,12 @@
   "noMistakesData": "Chưa đủ dữ liệu để phát hiện lỗi (chấm bằng văn bản). Lỗi sẽ xuất hiện sau khi chấm bằng audio.",
   "noUpgradeData": "Chưa có gợi ý nâng câu (chấm bằng văn bản). Gợi ý sẽ xuất hiện sau khi chấm bằng audio.",
   "audioPurged": "Bản ghi âm của phiên này đã được dọn để tiết kiệm bộ nhớ — không có điểm/lỗi audio và không thể chấm lại.",
-  "noAudioRecorded": "Phiên này không có bản ghi âm nên chỉ chấm được từ văn bản."
+  "noAudioRecorded": "Phiên này không có bản ghi âm nên chỉ chấm được từ văn bản.",
+  "noticeBusy": "Máy chấm âm thanh đang bận nên mình chấm nhanh bằng chữ.",
+  "noticeRateLimited": "Máy chấm âm thanh đang quá tải hoặc key đã hết hạn mức nên mình chấm nhanh bằng chữ.",
+  "noticeQuickView": "Bạn chọn xem bản nhanh nên mình chấm tạm bằng chữ.",
+  "noticeReopened": "Buổi này mới chỉ được chấm nhanh bằng chữ, nên điểm và lỗi chưa đầy đủ.",
+  "noticeCode": "Mã lỗi: {{code}}",
+  "noticeDetails": "Chi tiết kỹ thuật",
+  "noticeWavKept": "Ghi âm vẫn còn — bạn có thể chấm lại bằng audio sau."
 }

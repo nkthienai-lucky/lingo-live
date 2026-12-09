@@ -5,6 +5,8 @@ import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { downloadJsonFile } from '../../utils/downloadJsonFile';
 import { formatUiError } from '../../utils/formatUiError';
+import { formatDate } from '../../utils/format';
+import { EXPORT_BACKUP_BUTTON_ID } from '../settings/ids';
 
 type Feedback = { kind: 'success' | 'error'; message: string } | null;
 type BusyState = 'idle' | 'exporting' | 'reading' | 'importing';
@@ -26,6 +28,26 @@ function readFileAsText(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'));
     reader.readAsText(file);
   });
+}
+
+/** Device-local stamp of the last successful export (not synced; wiped by "Xóa toàn bộ dữ liệu"). */
+const LAST_BACKUP_KEY = 'lingo_live_last_backup_at';
+
+function readLastBackupAt(): number | null {
+  try {
+    const value = Number(globalThis.localStorage?.getItem(LAST_BACKUP_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastBackupAt(timestamp: number): void {
+  try {
+    globalThis.localStorage?.setItem(LAST_BACKUP_KEY, String(timestamp));
+  } catch {
+    // Storage unavailable (private mode): the export itself already succeeded.
+  }
 }
 
 const BUTTON_SECONDARY =
@@ -52,6 +74,7 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
     const [busy, setBusy] = useState<BusyState>('idle');
     const [feedback, setFeedback] = useState<Feedback>(null);
     const [diagFeedback, setDiagFeedback] = useState<Feedback>(null);
+    const [lastBackupAt, setLastBackupAt] = useState<number | null>(readLastBackupAt);
 
     const isBusy = busy !== 'idle';
 
@@ -72,6 +95,9 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
         );
         setExportPassphrase('');
         await downloadJsonFile(result.json, result.filename);
+        const exportedAt = Date.now();
+        writeLastBackupAt(exportedAt);
+        setLastBackupAt(exportedAt);
         setFeedback({
           kind: 'success',
           message: t('screens.library.settingsPanel.exportSuccess', {
@@ -194,12 +220,12 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
             <DatabaseBackup className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>
-            <h2
+            <h3
               id="settings-backup-title"
               className="text-base font-semibold text-[var(--text-primary)]"
             >
               {t('settingsRecovery.dataSectionTitle')}
-            </h2>
+            </h3>
             <p className="text-xs text-[var(--text-secondary)]">
               {t('settingsRecovery.dataSectionDesc')}
             </p>
@@ -239,6 +265,7 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
 
           <button
             ref={exportBtnRef}
+            id={EXPORT_BACKUP_BUTTON_ID}
             type="button"
             disabled={isBusy}
             onClick={() => {
@@ -249,6 +276,13 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>{t('settingsRecovery.exportBtn')}</span>
           </button>
+          <p data-testid="last-backup-stamp" className="text-xs text-[var(--text-secondary)]">
+            {lastBackupAt === null
+              ? t('uxSettings.backup.never')
+              : t('uxSettings.backup.last', {
+                  time: formatDate(lastBackupAt, { dateStyle: 'medium', timeStyle: 'short' }),
+                })}
+          </p>
         </div>
 
         {/* Restore (destructive) */}
@@ -259,9 +293,9 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
               aria-hidden="true"
             />
             <div className="flex flex-col gap-0.5">
-              <h3 className="font-semibold text-[var(--text-primary)]">
+              <h4 className="font-semibold text-[var(--text-primary)]">
                 {t('settingsRecovery.dangerZoneTitle')}
-              </h3>
+              </h4>
               <p className="text-xs text-[var(--text-secondary)]">
                 {t('settingsRecovery.dangerZoneDesc')}
               </p>
@@ -361,9 +395,9 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
 
         {/* Diagnostics (scrubbed, zero-telemetry) */}
         <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+          <h4 className="text-sm font-semibold text-[var(--text-primary)]">
             {t('screens.library.settingsPanel.diagnosticsTitle')}
-          </h3>
+          </h4>
           <p className="text-xs text-[var(--text-secondary)]">
             {t('screens.library.settingsPanel.diagnosticsDesc')}
           </p>

@@ -1,13 +1,26 @@
-import { AlertCircle, Hand, Lock, Mic, MicOff, Play, RefreshCw, Send } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AlertCircle, Lock, Mic, MicOff, Play, RefreshCw, Send } from 'lucide-react';
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { t } from '../../locales';
 import { selectMicUiState } from '../../state/selectMicUiState';
 import { useSessionStore } from '../../state/sessionStore';
+import { useToastStore } from '../../state/toastStore';
 import { useHoldPttPointer } from '../hooks/useHoldPttPointer';
+import { detectMicGuidancePlatform, useMicPermissionState } from '../utils/micGuidance';
+import { MicModeSwitchConfirm } from './stage/MicModeSwitchConfirm';
 import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
 
 type MicModeOptionValue = 'hands_free' | 'ptt_hold' | 'ptt_toggle';
+
+/** Touch/pen must hold this long to interrupt the AI, so a stray tap while it talks does nothing. */
+const BARGE_IN_TOUCH_HOLD_MS = 300;
 
 export interface MicPttControlProps {
   leftSlot?: ReactNode;
@@ -37,6 +50,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   const reconnectSession = useSessionStore((s) => s.reconnectSession);
   const flushUserTurnNow = useSessionStore((s) => s.flushUserTurnNow);
   const setLiveMicMode = useSessionStore((s) => s.setLiveMicMode);
+  const restartMicCapture = useSessionStore((s) => s.restartMicCapture);
   const bargeInAndSpeak = useSessionStore(
     (s) => (s as typeof s & { bargeInAndSpeak?: () => void }).bargeInAndSpeak,
   );
@@ -57,9 +71,12 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   const isMicPausedUi = micUi.kind === 'paused';
   const controlLabel = t(micUi.labelKey);
   const subStatus = micUi.subLabelKey ? t(micUi.subLabelKey) : null;
+  const subStatusId = useId();
+  const pressRef = useRef<{ at: number; type: string } | null>(null);
+  const [pendingMicMode, setPendingMicMode] = useState<MicModeOptionValue | null>(null);
 
   const {
-    handlePointerDown,
+    handlePointerDown: handleHoldPointerDown,
     handlePointerRelease,
     releaseHeldPointerPtt,
     handleClick,
@@ -74,9 +91,42 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     onHandsFreeToggle: toggleHandsFreePause,
   });
 
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    pressRef.current = { at: Date.now(), type: event.pointerType };
+    handleHoldPointerDown(event);
+  };
+
+  // Tapping the mic while the AI talks interrupts it (`UX-STG-01`, `UX-BM-09`). Keyboard and mouse act
+  // at once; touch/pen need a short hold so a stray tap does not cut the AI off.
+  const handleMicClick = () => {
+    if (!micUi.canBargeIn) {
+      handleClick();
+      return;
+    }
+    const press = pressRef.current;
+    pressRef.current = null;
+    const isTouch = press !== null && (press.type === 'touch' || press.type === 'pen');
+    if (isTouch && Date.now() - press.at < BARGE_IN_TOUCH_HOLD_MS) {
+      useToastStore.getState().push({ tone: 'info', message: t('uxMic.bargeInHoldHint') });
+      return;
+    }
+    bargeInAndSpeak?.();
+  };
+
+  // Enter toggles hold-PTT for keyboard / switch-access users (`UX-STG-25`); Space is handled globally.
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Enter' && isHoldPtt && !isHardDisabled && !event.repeat) {
+      event.preventDefault();
+      setPttPressed(!isPttPressed);
+    }
+  };
+
   const isMicError =
     sessionState !== 'ErrorFallback' &&
     (error?.code === 'LL-AUD-302' || error?.code === 'LL-AUD-303');
+  const isMicLost = sessionState === 'Ready' && error?.code === 'LL-AUD-306';
+  const permissionState = useMicPermissionState(isMicError && error?.code === 'LL-AUD-302');
+  const isPermissionDenied = error?.code === 'LL-AUD-302' && permissionState === 'denied';
   const micErrorGuidance =
     error?.code === 'LL-AUD-302'
       ? t('components.micPttControl.micPermissionDenied')
@@ -88,20 +138,13 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     ? 'border-[var(--accent-coral)] bg-[var(--state-recording-btn)] text-white ring-4 ring-[var(--accent-coral)]/35 ring-offset-2 ring-offset-[var(--bg-surface)]'
     : isHardDisabled
       ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
-      : micUi.kind === 'ai_speaking'
+      : micUi.kind === 'ai_speaking' || micUi.kind === 'ai_finishing'
         ? 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
         : isMicPausedUi
           ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
           : !effectivePttMode
             ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-2 ring-[var(--state-success)]/40'
             : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]';
-
-  const showBargeInButton =
-    sessionState === 'Ready' &&
-    micMode === 'hands_free' &&
-    readySubState === 'AiSpeaking' &&
-    !isHardDisabled &&
-    !effectivePttMode;
 
   const showFlushTurnButton =
     sessionState === 'Ready' &&
@@ -130,30 +173,40 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   const micModeOptions: ReadonlyArray<SegmentedOption<MicModeOptionValue>> = [
     {
       value: 'hands_free',
-      label: 'Rảnh tay',
+      label: t('uxMic.micModes.handsFree'),
       testId: 'mic-mode-hands-free',
       disabled: isMicModeSelectorLocked,
     },
     {
       value: 'ptt_hold',
-      label: 'Nhấn giữ',
+      label: t('uxMic.micModes.pttHold'),
       testId: 'mic-mode-ptt-hold',
       disabled: isMicModeSelectorLocked,
     },
     {
       value: 'ptt_toggle',
-      label: 'Chạm bật-tắt',
+      label: t('uxMic.micModes.pttToggle'),
       testId: 'mic-mode-ptt-toggle',
       disabled: isMicModeSelectorLocked,
     },
   ];
 
-  const handleMicModeChange = (next: MicModeOptionValue) => {
+  const applyMicMode = (next: MicModeOptionValue) => {
     if (next === 'hands_free') {
       setLiveMicMode({ micMode: 'hands_free', tapToToggle: false });
       return;
     }
     setLiveMicMode({ micMode: 'push_to_talk', tapToToggle: next === 'ptt_toggle' });
+  };
+
+  // Hands-free <-> push-to-talk resets the Live transport (~1s), so it asks first (`UX-STG-12`).
+  const handleMicModeChange = (next: MicModeOptionValue) => {
+    const crossesVadMode = (next === 'hands_free') !== (micMode === 'hands_free');
+    if (crossesVadMode && sessionState === 'Ready') {
+      setPendingMicMode(next);
+      return;
+    }
+    applyMicMode(next);
   };
 
   const hasSideSlots = Boolean(leftSlot || rightSlot);
@@ -172,25 +225,22 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         disabled={isHardDisabled}
         draggable={false}
         aria-disabled={isHardDisabled}
-        aria-pressed={
-          effectivePttMode
-            ? isPttPressed
-            : micUi.control === 'hands_free'
-              ? !isMicPausedUi
-              : undefined
-        }
+        // The label already states the action in hands-free ("Tạm dừng Micro"), so no aria-pressed there.
+        aria-pressed={effectivePttMode ? isPttPressed : undefined}
         aria-label={controlLabel}
+        aria-describedby={subStatus ? subStatusId : undefined}
+        onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerRelease}
         onPointerCancel={handlePointerRelease}
         onLostPointerCapture={releaseHeldPointerPtt}
         onContextMenu={handleContextMenu}
-        onClick={handleClick}
+        onClick={handleMicClick}
         className={`lingo-press lingo-focusable lingo-hold-surface relative flex min-h-16 min-w-16 items-center justify-center rounded-full border-2 p-3.5 disabled:cursor-not-allowed sm:p-4 ${buttonColorClass}`}
       >
         {micUi.showLock ? (
           <Lock className="h-7 w-7" aria-hidden="true" />
-        ) : isMicPausedUi || micUi.kind === 'ai_speaking' ? (
+        ) : isMicPausedUi || micUi.kind === 'ai_speaking' || micUi.kind === 'ai_finishing' ? (
           <MicOff className="h-7 w-7" aria-hidden="true" />
         ) : isTogglePtt && isPttPressed ? (
           <Play className="h-7 w-7" aria-hidden="true" />
@@ -221,42 +271,31 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         </span>
 
         {subStatus && (
-          <span className="max-w-full truncate text-center text-[11px] leading-tight text-[var(--text-secondary)]">
+          <span
+            id={subStatusId}
+            className="max-w-full truncate text-center text-[11px] leading-tight text-[var(--text-secondary)]"
+          >
             {subStatus}
           </span>
         )}
 
-        {(showBargeInButton || showFlushTurnButton) && (
+        {showFlushTurnButton && (
           <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-            {showBargeInButton && (
-              <button
-                type="button"
-                data-testid="mic-barge-in-btn"
-                onClick={() => bargeInAndSpeak?.()}
-                className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
-              >
-                <Hand className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Ngắt lời</span>
-              </button>
-            )}
-
-            {showFlushTurnButton && (
-              <button
-                type="button"
-                data-testid="mic-flush-turn-btn"
-                onClick={() => flushUserTurnNow?.()}
-                className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-full border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95"
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Gửi AI ngay</span>
-              </button>
-            )}
+            <button
+              type="button"
+              data-testid="mic-flush-turn-btn"
+              onClick={() => flushUserTurnNow?.()}
+              className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3.5 py-1.5 text-sm font-semibold text-[var(--accent-text)] hover:opacity-95"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span>{t('uxMic.flushTurn')}</span>
+            </button>
           </div>
         )}
       </div>
 
       <SegmentedControl
-        ariaLabel="Chế độ micro"
+        ariaLabel={t('uxMic.micModes.label')}
         testId="mic-mode-pill-group"
         size="sm"
         variant="accent"
@@ -264,8 +303,31 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         options={micModeOptions}
         value={currentMicModeValue}
         onChange={handleMicModeChange}
-        className="max-w-sm rounded-full [&>span]:rounded-full [&_button]:min-h-8 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
+        className="max-w-sm rounded-full [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
       />
+
+      {isMicLost && (
+        <div
+          role="alert"
+          className="flex w-full max-w-md flex-col gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3 text-xs"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--state-waiting)]"
+              aria-hidden="true"
+            />
+            <p className="text-[var(--text-primary)]">{t('uxMic.micLost.message')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => restartMicCapture()}
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto sm:self-end"
+          >
+            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('uxMic.micLost.restart')}</span>
+          </button>
+        </div>
+      )}
 
       {isMicError && micErrorGuidance && (
         <div
@@ -279,6 +341,17 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
               {micErrorGuidance}
             </p>
           </div>
+          {isPermissionDenied && (
+            <div
+              data-testid="mic-permission-steps"
+              className="rounded-lg bg-[var(--bg-surface)] p-2 text-[var(--text-primary)]"
+            >
+              <p className="font-medium">{t('uxMic.permission.deniedIntro')}</p>
+              <p className="mt-1">
+                {t(`uxMic.permission.${detectMicGuidancePlatform(navigator.userAgent)}`)}
+              </p>
+            </div>
+          )}
           <div className="flex justify-end">
             <button
               type="button"
@@ -288,11 +361,27 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
               className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('components.micPttControl.grantMicBtn')}</span>
+              <span>
+                {isPermissionDenied
+                  ? t('uxMic.permission.retry')
+                  : t('components.micPttControl.grantMicBtn')}
+              </span>
             </button>
           </div>
         </div>
       )}
+
+      <MicModeSwitchConfirm
+        isOpen={pendingMicMode !== null}
+        onCancel={() => setPendingMicMode(null)}
+        onConfirm={() => {
+          const next = pendingMicMode;
+          setPendingMicMode(null);
+          if (next) {
+            applyMicMode(next);
+          }
+        }}
+      />
     </div>
   );
 }

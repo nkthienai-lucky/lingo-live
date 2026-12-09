@@ -1,3 +1,4 @@
+import '../../locales/lazy/debriefTrust';
 import { AlertTriangle, Bookmark, Compass, History, ShieldAlert, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { LibraryTabId } from '../../core/storage/types';
