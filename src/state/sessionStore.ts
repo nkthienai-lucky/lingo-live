@@ -53,6 +53,7 @@ import {
   ensureActiveUserTurn,
   finalizeActiveUserTurn,
   recordDiagnostic,
+  suspendMicGateOnRuntime,
   syncMicGate,
   teardownRuntime,
   transitionReadySubState,
@@ -671,6 +672,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         activeTrack: track,
         activeMode: mode,
         activeTargetBand: targetBand,
+        examStrictness:
+          params.examStrictness ?? appState.settings.examStrictnessDefault ?? 'practice',
         debateConfig,
         diaryState: null,
         drill432State: null,
@@ -974,6 +977,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         lastCompletedAiCacheTurnSeq: null,
         aiTurnActive: false,
         aiAudioLock: false,
+        micSuspensions: [],
         pendingTurnComplete: false,
         replayingAi: false,
         captureActive: false,
@@ -1803,6 +1807,14 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
       return;
     }
     get().setPttPressed(!state.isPttPressed);
+  },
+
+  suspendMicGate(reason) {
+    const rt = runtime;
+    if (!rt) {
+      return () => undefined;
+    }
+    return suspendMicGateOnRuntime({ get, getActiveSeq: () => activeRuntimeSeq }, rt, reason);
   },
 
   toggleHandsFreePause() {

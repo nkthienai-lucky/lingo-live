@@ -96,6 +96,26 @@ export type MistakeCategory =
   | 'word_choice'
   | 'fluency_filler';
 
+/** Transcript text size preference (`UX-XC-22`). */
+export type TranscriptFontScale = 'sm' | 'md' | 'lg';
+/** Reduced-motion override: follow the OS or always reduce (`UX-XC-24`). */
+export type MotionPreference = 'system' | 'reduce';
+/** Screen-reader announcement verbosity during a session. */
+export type SrAnnouncementLevel = 'off' | 'short' | 'full';
+/** Default exam rigor: `strict` mimics the real exam, `practice` allows aids. */
+export type ExamStrictness = 'strict' | 'practice';
+/** How much inline correction the learner wants (distinct from AI-partner `CorrectionIntensity`). */
+export type CorrectionLevel = 'none' | 'light' | 'thorough';
+/** Time multiplier for timed drills (accessibility extension). */
+export type DrillTimeExtension = 1 | 1.5 | 2;
+
+/** First-run onboarding milestones (epoch ms), all optional. */
+export interface OnboardingProgress {
+  completedAt?: number;
+  skippedAt?: number;
+  trialDoneAt?: number;
+}
+
 /** Stored Gemini BYOK key profile metadata (and wrapped cipher on Web). */
 export interface ApiKeyProfile {
   id: string;
@@ -144,6 +164,22 @@ export interface AppSettings {
   correctionIntensity?: CorrectionIntensity;
   aiPaceStyle?: AiPaceStyle;
   personaMood?: PersonaMood;
+  /**
+   * UX v2 preferences (`WP-1.0`): all optional so older records/backups stay valid; read them
+   * through `resolveUxSettings()` which applies `UX_V2_SETTINGS_DEFAULTS`.
+   */
+  singleKeyShortcuts?: boolean;
+  transcriptFontScale?: TranscriptFontScale;
+  hapticsEnabled?: boolean;
+  motionPreference?: MotionPreference;
+  drillTimeExtension?: DrillTimeExtension;
+  srAnnouncements?: SrAnnouncementLevel;
+  confirmEndSession?: boolean;
+  examStrictnessDefault?: ExamStrictness;
+  correctionLevel?: CorrectionLevel;
+  celebrationsEnabled?: boolean;
+  weeklyGoalMinutes?: number;
+  onboarding?: OnboardingProgress;
   updatedAt: number;
 }
 
@@ -266,6 +302,11 @@ export interface EvaluationResult {
   pronunciationSentenceResults?: PronunciationSentenceResult[];
   retellKeyPointsCovered?: RetellKeyPointsCovered;
   decisionCalibration?: DecisionCalibrationSummary;
+  /**
+   * Persisted marker set only by the local text fallback (`buildTextFallbackEvaluation`): the band
+   * is the target band, not a real score. Optional for backward compatibility (UX-0 residual (b)).
+   */
+  isLocalPlaceholder?: true;
 }
 
 /** One user-translated utterance pair recorded during `Live Interpret` (`FR-17`). */

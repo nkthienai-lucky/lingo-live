@@ -39,6 +39,9 @@ jobs:
       - name: Validate Scenario & Exam Packs
         run: npm run validate:packs
 
+      - name: Check Locale Keys & Placeholders
+        run: npm run check:locales
+
       - name: Lint
         run: npm run lint
 
@@ -70,6 +73,12 @@ jobs:
 
       - name: E2E Tests (Playwright WebKit)
         run: npx playwright test --project=webkit
+
+      - name: UX v2 Mobile E2E + axe smoke (Pixel 7 Chromium)
+        run: npx playwright test --project=mobile-chromium
+
+      - name: UX v2 Mobile E2E + axe smoke (iPhone 14 WebKit)
+        run: npx playwright test --project=mobile-webkit
 
       - name: Upload Playwright Report on Failure
         if: failure()

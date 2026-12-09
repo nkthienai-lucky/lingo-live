@@ -1,0 +1,18 @@
+{
+  "aiSpeakingMicClosed": "AI đang nói — micro tạm đóng",
+  "aiSpeakingSub": "Micro tự mở lại khi AI nói xong",
+  "examRecording": "Đang ghi bài thi",
+  "examRecordingSub": "Tự dừng khi hết giờ",
+  "reconnecting": "Đang nối lại phiên — micro tạm đóng",
+  "inactive": "Micro đang tắt",
+  "pronunciationDone": "Đã hoàn thành lượt luyện",
+  "pronunciationModel": "Đang phát mẫu / nhận xét",
+  "retellListening": "Đang nghe đoạn mẫu",
+  "retellPaused": "Đã tạm dừng kể lại — Bấm để nói tiếp",
+  "retellSpeaking": "Đang kể lại 60–90s — Bấm để tạm dừng",
+  "retellSub": "Pha 2: Kể lại liên tục — bấm Kể xong khi hoàn tất",
+  "betweenRounds": "Micro tạm đóng giữa các vòng",
+  "slowBtn": "Chậm",
+  "hintBtn": "Gợi ý",
+  "subtitlesBtn": "Phụ đề"
+}

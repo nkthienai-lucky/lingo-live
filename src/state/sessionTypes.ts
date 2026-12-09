@@ -19,6 +19,7 @@ import type {
   Drill432RoundMetric,
   ExamPack,
   ExamQuestionItem,
+  ExamStrictness,
   LanguageCode,
   MistakeEntry,
   PersonaMood,
@@ -190,6 +191,8 @@ export interface StartSessionParams {
   twistApplied?: string;
   retellPassage?: RetellPassage;
   reflexTurnTimeLimitSec?: 8 | 12 | 20;
+  /** Exam rigor for this session; defaults to `settings.examStrictnessDefault` (no behavior yet). */
+  examStrictness?: ExamStrictness;
   aiPartnerOverrides?: {
     correctionIntensity?: CorrectionIntensity;
     aiPaceStyle?: AiPaceStyle;
@@ -236,6 +239,8 @@ export interface SessionStoreState {
   activeTrack: TrackId;
   activeMode: TrainingMode;
   activeTargetBand: string;
+  /** Requested exam rigor for the active session (`WP-1.0` contract; behavior arrives in `WP-2.5`). */
+  examStrictness: ExamStrictness;
   interpretDirection: InterpretDirection;
   interpretRolloverCount: number;
   interpretDirectionSwaps: number;
@@ -265,6 +270,11 @@ export interface SessionStoreState {
   setPttPressed: (pressed: boolean) => void;
   toggleA11yPtt: () => void;
   toggleHandsFreePause: () => void;
+  /**
+   * Temporarily forces the capture mic gate closed (e.g. while a sheet/dialog is open). Reference
+   * counted; the returned release is idempotent. It can only close the gate, never open it (BR-07).
+   */
+  suspendMicGate: (reason: string) => () => void;
   sendSilenceNudge: () => void;
   replayLastAiTurn: () => void;
   replayAiTurnById: (turnId: string, rate?: 1 | 0.85) => Promise<void>;
@@ -356,6 +366,8 @@ export interface SessionRuntime {
   lastCompletedAiCacheTurnSeq: number | null;
   aiTurnActive: boolean;
   aiAudioLock: boolean;
+  /** Reasons of outstanding `suspendMicGate` holds; any entry keeps the capture gate closed. */
+  micSuspensions: string[];
   pendingTurnComplete: boolean;
   replayingAi: boolean;
   captureActive: boolean;
@@ -458,6 +470,7 @@ export function buildInitialSessionState() {
     activeTrack: 'everyday' as TrackId,
     activeMode: 'roleplay' as TrainingMode,
     activeTargetBand: 'B1',
+    examStrictness: 'practice' as ExamStrictness,
     interpretDirection: 'to_target' as InterpretDirection,
     interpretRolloverCount: 0,
     interpretDirectionSwaps: 0,

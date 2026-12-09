@@ -16,6 +16,7 @@
     "validate:docs": "node scripts/validate-docs.mjs",
     "validate:packs": "node scripts/validate-packs.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "check:locales": "node scripts/check-locales.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --project=chromium"
@@ -38,6 +39,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/android": "^7.6.11",
     "@capacitor/cli": "^7.6.11",
     "@capacitor/ios": "^7.6.11",
@@ -51,6 +53,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "@vitest/coverage-v8": "^3.0.0",
+    "axe-core": "^4.14.1",
     "eslint": "^9.18.0",
     "fake-indexeddb": "^6.2.8",
     "jsdom": "^26.0.0",

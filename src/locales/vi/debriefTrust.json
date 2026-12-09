@@ -1,0 +1,16 @@
+{
+  "estimatedTitle": "Ước lượng từ văn bản — chưa chấm bằng audio",
+  "estimatedBadge": "Ước lượng",
+  "placeholderDesc": "Chưa có điểm thật: hệ thống mới chỉ đọc transcript nên chưa tính band hay tiêu chí. Hãy chấm lại bằng audio (nếu còn ghi âm) để nhận điểm và lỗi phát âm.",
+  "estimatedDesc": "Điểm này chỉ ước lượng từ văn bản, chưa phản ánh phát âm và ngữ điệu.",
+  "unscoredTitle": "Chưa chấm",
+  "unscoredDesc": "Phiên này chưa có kết quả chấm điểm.",
+  "bandUnscored": "Chưa chấm",
+  "bandEstimated": "Band ≈ {{band}} (ước lượng)",
+  "bandEstimatedShort": "≈ {{band}}",
+  "criteriaPlaceholder": "Chưa chấm theo tiêu chí — cần chấm bằng audio để có điểm từng tiêu chí.",
+  "noMistakesData": "Chưa đủ dữ liệu để phát hiện lỗi (chấm bằng văn bản). Lỗi sẽ xuất hiện sau khi chấm bằng audio.",
+  "noUpgradeData": "Chưa có gợi ý nâng câu (chấm bằng văn bản). Gợi ý sẽ xuất hiện sau khi chấm bằng audio.",
+  "audioPurged": "Bản ghi âm của phiên này đã được dọn để tiết kiệm bộ nhớ — không có điểm/lỗi audio và không thể chấm lại.",
+  "noAudioRecorded": "Phiên này không có bản ghi âm nên chỉ chấm được từ văn bản."
+}

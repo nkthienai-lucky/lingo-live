@@ -240,6 +240,43 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   if (settings.personaMood !== undefined) {
     sanitized.personaMood = settings.personaMood;
   }
+  // UX v2 preferences (`WP-1.0`): explicit allow-list copy so they survive export/import.
+  if (settings.singleKeyShortcuts !== undefined) {
+    sanitized.singleKeyShortcuts = settings.singleKeyShortcuts;
+  }
+  if (settings.transcriptFontScale !== undefined) {
+    sanitized.transcriptFontScale = settings.transcriptFontScale;
+  }
+  if (settings.hapticsEnabled !== undefined) {
+    sanitized.hapticsEnabled = settings.hapticsEnabled;
+  }
+  if (settings.motionPreference !== undefined) {
+    sanitized.motionPreference = settings.motionPreference;
+  }
+  if (settings.drillTimeExtension !== undefined) {
+    sanitized.drillTimeExtension = settings.drillTimeExtension;
+  }
+  if (settings.srAnnouncements !== undefined) {
+    sanitized.srAnnouncements = settings.srAnnouncements;
+  }
+  if (settings.confirmEndSession !== undefined) {
+    sanitized.confirmEndSession = settings.confirmEndSession;
+  }
+  if (settings.examStrictnessDefault !== undefined) {
+    sanitized.examStrictnessDefault = settings.examStrictnessDefault;
+  }
+  if (settings.correctionLevel !== undefined) {
+    sanitized.correctionLevel = settings.correctionLevel;
+  }
+  if (settings.celebrationsEnabled !== undefined) {
+    sanitized.celebrationsEnabled = settings.celebrationsEnabled;
+  }
+  if (settings.weeklyGoalMinutes !== undefined) {
+    sanitized.weeklyGoalMinutes = settings.weeklyGoalMinutes;
+  }
+  if (settings.onboarding !== undefined) {
+    sanitized.onboarding = { ...settings.onboarding };
+  }
 
   return sanitized;
 }

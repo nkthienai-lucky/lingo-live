@@ -99,7 +99,7 @@ export const TEXT_FALLBACK_NOTES_VI =
  */
 export type EvaluationTrustLevel = 'audio' | 'estimated' | 'placeholder' | 'unscored';
 
-/** Derives the display trust level from existing persisted fields (no schema change). */
+/** Derives the display trust level from persisted fields (`isLocalPlaceholder`, legacy marker note). */
 export function getEvaluationTrustLevel(
   session: Pick<SessionRecord, 'evaluation' | 'evaluationMode'>,
 ): EvaluationTrustLevel {
@@ -110,9 +110,11 @@ export function getEvaluationTrustLevel(
   if (session.evaluationMode !== 'text_fallback') {
     return 'audio';
   }
+  // Persisted flag first (copy-proof); the note match stays for records saved before the flag.
   if (
     !evaluation.decisionCalibration &&
-    evaluation.audioPronunciationNotesVi === TEXT_FALLBACK_NOTES_VI
+    (evaluation.isLocalPlaceholder === true ||
+      evaluation.audioPronunciationNotesVi === TEXT_FALLBACK_NOTES_VI)
   ) {
     return 'placeholder';
   }
@@ -181,6 +183,7 @@ export function buildTextFallbackEvaluation(params: {
     upgradeLadder: [],
     extractedMistakes: [],
     resolvedMistakeIds: [],
+    isLocalPlaceholder: true,
   };
 }
 

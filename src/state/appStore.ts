@@ -32,6 +32,7 @@ import {
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
 import { isValidSyncEndpointUrl } from '../core/storage/constants';
+import { UX_V2_SETTINGS_DEFAULTS } from '../core/storage/uxSettingsDefaults';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
@@ -522,6 +523,7 @@ function createDefaultSettings(): AppSettings {
     syncIncludeApiKeys: false,
     syncCursor: null,
     lastSyncedAt: null,
+    ...UX_V2_SETTINGS_DEFAULTS,
     updatedAt: 0,
   };
 }

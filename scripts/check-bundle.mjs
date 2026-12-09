@@ -1,5 +1,5 @@
 /* global console, process */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -13,6 +13,12 @@ const INDEX_HTML_PATH = resolve(DIST_DIR, 'index.html');
 const TARGET = (process.env.VITE_TARGET || 'web').trim();
 const IS_NATIVE_TARGET = TARGET === 'capacitor' || TARGET === 'tauri';
 const MAX_ENTRY_JS_GZIP_BYTES = 184_320; // 180 KiB
+/** Lazy chunk ceilings (gzip-9 bytes) agreed in `PLAN-UX-V2` §1.6 so UI v2 cannot bloat Stage/CSS/modals. */
+export const CHUNK_BUDGET_BYTES = {
+  stage: 30 * 1024,
+  css: 20 * 1024,
+  modal: 10 * 1024,
+};
 const REQUIRED_DIST_FILES = IS_NATIVE_TARGET
   ? ['index.html', '404.html', 'worklets/pcm-processor.js']
   : [
@@ -172,6 +178,67 @@ function assertHeadersRules() {
   }
 }
 
+function classifyChunk(file) {
+  const base = file.split('/').pop() ?? file;
+  if (base.endsWith('.css')) {
+    return 'css';
+  }
+  if (/^StageScreen-[^/]*\.js$/.test(base)) {
+    return 'stage';
+  }
+  if (/Modal-[^/]*\.js$/.test(base)) {
+    return 'modal';
+  }
+  return null;
+}
+
+/** Pure budget check over `{ file, gzipBytes }` chunks; exported for unit tests. */
+export function evaluateChunkBudgets(chunks) {
+  const violations = [];
+  for (const chunk of chunks) {
+    const kind = classifyChunk(chunk.file);
+    if (kind && chunk.gzipBytes > CHUNK_BUDGET_BYTES[kind]) {
+      violations.push({
+        file: chunk.file,
+        kind,
+        gzipBytes: chunk.gzipBytes,
+        limit: CHUNK_BUDGET_BYTES[kind],
+      });
+    }
+  }
+  return { violations, summary: [...chunks] };
+}
+
+function collectDistChunks() {
+  const assetsDir = resolve(DIST_DIR, 'assets');
+  if (!existsSync(assetsDir)) {
+    return [];
+  }
+  return readdirSync(assetsDir)
+    .filter((name) => name.endsWith('.js') || name.endsWith('.css'))
+    .map((name) => ({
+      file: `assets/${name}`,
+      gzipBytes: gzipSync(readFileSync(resolve(assetsDir, name)), { level: 9 }).length,
+    }));
+}
+
+function assertChunkBudgets() {
+  const { violations, summary } = evaluateChunkBudgets(collectDistChunks());
+  const largest = [...summary].sort((a, b) => b.gzipBytes - a.gzipBytes).slice(0, 12);
+  console.log(
+    `[check-bundle] chunk sizes (gzip-9, ${summary.length} total; largest 12): ${largest
+      .map((chunk) => `${chunk.file.replace('assets/', '')}=${chunk.gzipBytes}`)
+      .join(', ')}`,
+  );
+  if (violations.length > 0) {
+    throw new Error(
+      `Chunk budget exceeded: ${violations
+        .map((v) => `${v.file} ${v.gzipBytes} B > ${v.limit} B (${v.kind})`)
+        .join('; ')}`,
+    );
+  }
+}
+
 function checkBundle() {
   assertRequiredFilesExist();
   if (!IS_NATIVE_TARGET) {
@@ -218,9 +285,19 @@ function checkBundle() {
     );
   }
 
+  assertChunkBudgets();
+
   console.log(
     `[check-bundle] OK (${TARGET}): ${totalGzipBytes} B gzip-9 (< ${MAX_ENTRY_JS_GZIP_BYTES} B / 180 KiB) across ${assetSummaries.length} entry JS assets [${assetSummaries.join(', ')}]; strict CSP & ${IS_NATIVE_TARGET ? 'clean native' : 'PWA/worklet'} artifacts verified; 0 pinyin-pro in entry JS.`,
   );
 }
 
-checkBundle();
+const isDirectRun =
+  typeof process !== 'undefined' &&
+  Array.isArray(process.argv) &&
+  process.argv[1] &&
+  resolve(process.argv[1]) === __filename;
+
+if (isDirectRun) {
+  checkBundle();
+}

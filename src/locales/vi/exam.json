@@ -1,0 +1,12 @@
+{
+  "milestones": {
+    "thirtySeconds": "Còn 30 giây",
+    "tenSeconds": "Còn 10 giây",
+    "timeUp": "Hết giờ!",
+    "readingPrompt": "Đang đọc đề thi",
+    "prepPhase": "Bắt đầu chuẩn bị",
+    "speakPhase": "Bắt đầu nói sau tiếng bíp",
+    "beepCue": "Bíp!",
+    "partProgress": "Câu {{current}} / {{total}}"
+  }
+}
