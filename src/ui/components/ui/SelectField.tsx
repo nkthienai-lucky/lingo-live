@@ -430,7 +430,7 @@ export function SelectField({
                     <div
                       key={`grp-${idx}-${entry.label}`}
                       role="presentation"
-                      className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+                      className="px-2.5 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
                     >
                       {entry.label}
                     </div>

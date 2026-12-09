@@ -1,4 +1,5 @@
 import { t } from '../../../locales';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useAppStore } from '../../../state/appStore';
 import { SelectField } from '../ui/SelectField';
 import { SettingsGroup } from './SettingsGroup';
@@ -50,9 +51,9 @@ export function AdvancedSection() {
         <div className="mt-3 flex flex-col gap-4">
           <p className="text-xs text-[var(--text-secondary)]">{t('uxSettings.advanced.hint')}</p>
           {error && (
-            <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+            <InlineAlert tone="danger" className="text-xs">
               {error}
-            </p>
+            </InlineAlert>
           )}
           {rows.length === 0 ? (
             <p className="text-xs text-[var(--text-secondary)]">

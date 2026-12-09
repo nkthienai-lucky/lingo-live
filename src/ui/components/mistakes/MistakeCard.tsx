@@ -8,6 +8,7 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import { isMistakeDue } from '../../../core/scoring/MistakeBankManager';
 import type { MistakeEntry } from '../../../core/storage/types';
@@ -206,9 +207,9 @@ export function MistakeCard({
       </div>
 
       {actionError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {actionError}
-        </p>
+        </InlineAlert>
       )}
 
       {isConfirmingDelete && (

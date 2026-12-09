@@ -1,4 +1,5 @@
 import '../../../locales/lazy/onboarding';
+import { InlineAlert } from '../ui/InlineAlert';
 import '../../../locales/lazy/home';
 import '../../../locales/lazy/settings';
 import { useRef, useState } from 'react';
@@ -229,9 +230,9 @@ export function FirstRunWizard({ isOpen, onClose, onOpenPlacement, onTry }: Firs
             {hasKey ? t('uxOnboarding.wizard.ready.body') : t('uxOnboarding.wizard.ready.noKey')}
           </p>
           {blockedMessage && (
-            <p role="alert" className="text-sm font-medium text-[var(--state-recording)]">
+            <InlineAlert tone="danger" className="text-sm">
               {blockedMessage}
-            </p>
+            </InlineAlert>
           )}
         </section>
       )}

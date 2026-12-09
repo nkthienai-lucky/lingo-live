@@ -137,7 +137,7 @@ export function TurnPlayer({ sessionId, turn, turnNumber, storeBlob }: TurnPlaye
               type="button"
               aria-pressed={rate === value}
               onClick={() => setRate(value)}
-              className={`lingo-press lingo-focusable min-h-9 min-w-9 rounded-md px-2 py-0.5 font-semibold ${
+              className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 min-w-9 rounded-md px-2 py-0.5 font-semibold ${
                 rate === value
                   ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

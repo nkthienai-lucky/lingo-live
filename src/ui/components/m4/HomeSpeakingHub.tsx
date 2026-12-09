@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { InlineAlert } from '../ui/InlineAlert';
 import '../../../locales/lazy/home';
 import type { DailyPlanItem } from '../../../core/scoring/DailySpeakingPlanner';
 import { t } from '../../../locales';
@@ -183,9 +184,9 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
         onReturnToPlan={() => setHeroSource('plan')}
       />
       {launchError && (
-        <p role="alert" className="text-sm font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-sm">
           {launchError}
-        </p>
+        </InlineAlert>
       )}
 
       {showChecklist && <FirstSessionCard />}

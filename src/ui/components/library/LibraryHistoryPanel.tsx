@@ -1,4 +1,5 @@
 import { Clock, History, RotateCcw } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useEffect, useMemo, useState } from 'react';
 import { computeBandDelta, groupSessionsByPeriod } from '../../../core/scoring/progressSeries';
 import type { SessionRecord } from '../../../core/storage/types';
@@ -161,9 +162,9 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
       </div>
 
       {historyError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {historyError}
-        </p>
+        </InlineAlert>
       )}
 
       {visibleSessions.length === 0 ? (

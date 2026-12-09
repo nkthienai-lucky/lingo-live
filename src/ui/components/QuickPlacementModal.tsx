@@ -1,4 +1,5 @@
 import '../../locales/lazy/drill';
+import { InlineAlert } from './ui/InlineAlert';
 import { AlertTriangle, Award, CheckCircle2, Clock, Mic, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
@@ -199,9 +200,9 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
       )}
 
       {(localError || placementState.error) && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {localError ?? formatUiError(placementState.error)}
-        </p>
+        </InlineAlert>
       )}
 
       {confirmClose && (
@@ -268,7 +269,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                 type="button"
                 data-testid="placement-first-session-btn"
                 onClick={handleStartFirstSession}
-                className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable"
               >
                 {t('uxDrill.placement.firstSession', {
                   level: placementState.outcome.recommendedLevel,
@@ -349,7 +350,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                 onClick={() => {
                   void handleToggleTurnCapture();
                 }}
-                className={`min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                className={`min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors lingo-focusable disabled:opacity-50 ${
                   isRecordingTurn
                     ? 'bg-[var(--state-recording-btn)] text-white'
                     : 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
@@ -381,7 +382,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                     value={effectiveTranscriptDraft}
                     onChange={(e) => updateTranscriptDraft(e.target.value)}
                     placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
-                    className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] lingo-focusable"
                   />
                 </label>
               </details>
@@ -397,7 +398,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               onClick={() => {
                 void handleFinish();
               }}
-              className={`min-h-11 inline-flex w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              className={`min-h-11 inline-flex w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors lingo-focusable disabled:opacity-50 ${
                 finishIsPrimary
                   ? 'bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
                   : 'border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'

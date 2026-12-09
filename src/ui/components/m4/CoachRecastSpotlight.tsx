@@ -1,4 +1,6 @@
 import { Bookmark, Check, Sparkles, Volume2 } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
+import { FALLBACK_SPEECH_BCP47 } from '../../utils/format';
 import { useEffect, useMemo, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import { useAppStore } from '../../../state/appStore';
@@ -75,7 +77,7 @@ export function CoachRecastSpotlight() {
   const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
   const needsLazyPhonetics = phoneticsMode === 'pinyin_lazy' || phoneticsMode === 'hangul_rr';
-  const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? 'en-US';
+  const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? FALLBACK_SPEECH_BCP47;
 
   useEffect(() => {
     setPinError(null);
@@ -147,7 +149,7 @@ export function CoachRecastSpotlight() {
           <span>{t('components.coachRecast.title')}</span>
         </div>
 
-        <span className="rounded-full border border-[var(--state-success)]/40 bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--state-success)]">
+        <span className="rounded-full border border-[var(--state-success)]/40 bg-[var(--bg-surface)] px-2.5 py-0.5 text-2xs font-semibold text-[var(--state-success)]">
           {t('components.coachRecast.repeatHint')}
         </span>
       </div>
@@ -163,9 +165,9 @@ export function CoachRecastSpotlight() {
       )}
 
       {pinError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {pinError}
-        </p>
+        </InlineAlert>
       )}
 
       <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
@@ -173,7 +175,7 @@ export function CoachRecastSpotlight() {
           type="button"
           data-testid="coach-recast-listen-btn"
           onClick={handleListen}
-          className="min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:w-auto"
+          className="min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] lingo-focusable sm:w-auto"
         >
           <Volume2 className="h-3.5 w-3.5 text-[var(--state-success)]" aria-hidden="true" />
           <span>{t('components.coachRecast.listenSample')}</span>
@@ -186,7 +188,7 @@ export function CoachRecastSpotlight() {
           onClick={() => {
             void handlePin();
           }}
-          className="min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] sm:w-auto"
+          className="min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] lingo-focusable disabled:border-[var(--state-success)] disabled:text-[var(--state-success)] sm:w-auto"
         >
           {isPinned ? (
             <Check className="h-3.5 w-3.5" aria-hidden="true" />

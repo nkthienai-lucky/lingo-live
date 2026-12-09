@@ -1,4 +1,5 @@
 import '../../locales/lazy/onboarding';
+import { formatNumber } from '../utils/format';
 import { AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { tokensToSpeakingMinutes } from '../../core/config/speakingCost';
@@ -89,7 +90,7 @@ export function TpmGuardMeter() {
       </svg>
 
       <div className="flex flex-col gap-1 max-sm:hidden">
-        <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
+        <div className="flex items-center justify-between gap-2 text-2xs leading-tight">
           <span className="text-[var(--text-secondary)]">
             {t('components.tpmGuardMeter.title')}
           </span>
@@ -103,8 +104,8 @@ export function TpmGuardMeter() {
             }`}
           >
             {t('components.tpmGuardMeter.usageLabel', {
-              used: tpmTokens.toLocaleString(),
-              limit: tpmLimit.toLocaleString(),
+              used: formatNumber(tpmTokens),
+              limit: formatNumber(tpmLimit),
             })}
           </span>
         </div>
@@ -125,7 +126,7 @@ export function TpmGuardMeter() {
         <span
           data-testid="tpm-minutes-left"
           title={t('uxOnboarding.tpm.minutesLeftLabel', { minutes: minutesText })}
-          className="tabular-nums text-[11px] leading-tight text-[var(--text-secondary)]"
+          className="tabular-nums text-2xs leading-tight text-[var(--text-secondary)]"
         >
           {t('uxOnboarding.tpm.minutesLeft', { minutes: minutesText })}
         </span>
@@ -133,7 +134,7 @@ export function TpmGuardMeter() {
 
       {isWarning && !warningDismissed && (
         <div className="flex flex-col gap-1.5">
-          <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--state-waiting)]">
+          <p className="flex items-center gap-1 text-2xs font-medium text-[var(--state-waiting)]">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {isExceeded

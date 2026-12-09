@@ -11,7 +11,7 @@ import { extractRecastSegments } from './recast';
 import { TurnBody, type WordClickHandler } from './TurnBody';
 
 const ACTION_BTN =
-  'inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:min-h-9';
+  'inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50 sm:min-h-9';
 
 export interface TurnItemProps {
   turn: TurnRecord;
@@ -172,7 +172,7 @@ function TurnItemImpl({
       aria-label={t(isAi ? 'uxStage.transcript.turnAi' : 'uxStage.transcript.turnUser', { n })}
       data-turn-id={turn.id}
       onKeyDown={onArticleKeyDown}
-      className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:max-w-[85%] ${borderClass} ${
+      className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 lingo-focusable sm:max-w-[85%] ${borderClass} ${
         isAi
           ? 'self-start rounded-tl-sm bg-[var(--bg-elevated)]'
           : 'self-end rounded-tr-sm bg-[var(--tint-brand-bg)]'
@@ -204,7 +204,7 @@ function TurnItemImpl({
                 type="button"
                 data-testid="retell-toggle-story-btn"
                 onClick={onToggleStory}
-                className={`${ACTION_BTN} text-[11px]`}
+                className={`${ACTION_BTN} text-2xs`}
               >
                 {storyRevealed ? (
                   <>
@@ -238,7 +238,7 @@ function TurnItemImpl({
                 aria-label={t('uxStage.transcript.replay1xLabel', { n })}
                 disabled={!sessionReady || !hasTurnAudio}
                 onClick={() => handleReplay(1)}
-                className={`${ACTION_BTN} text-[11px]`}
+                className={`${ACTION_BTN} text-2xs`}
               >
                 <Play className="h-3 w-3" aria-hidden="true" />
                 <span>1.0x</span>

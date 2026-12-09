@@ -479,14 +479,14 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
         {orbMicroStatus && (
           <span
             ref={isUserSpeaking ? signalRef : undefined}
-            className="text-[11px] font-medium text-[var(--text-secondary)]"
+            className="text-2xs font-medium text-[var(--text-secondary)]"
           >
             {orbMicroStatus}
           </span>
         )}
 
         {isUserSpeaking && isTooQuiet && (
-          <span className="text-[11px] font-semibold text-[var(--state-waiting)]">
+          <span className="text-2xs font-semibold text-[var(--state-waiting)]">
             {t('uxMic.waveform.tooQuiet')}
           </span>
         )}

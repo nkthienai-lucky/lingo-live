@@ -1,4 +1,5 @@
 import { Download, Sparkles } from 'lucide-react';
+import { InlineAlert } from './ui/InlineAlert';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isMistakeDue } from '../../core/scoring/MistakeBankManager';
 import { compareMistakesForReview } from '../../core/scoring/mistakeReviewOrder';
@@ -31,7 +32,7 @@ const ALL_MISTAKE_CATEGORIES: ReadonlyArray<MistakeCategory> = [
 ];
 
 const CHIP =
-  'lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium';
+  'lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium';
 const CHIP_ON = 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]';
 const CHIP_OFF =
   'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
@@ -244,9 +245,9 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
         </p>
       )}
       {panelError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {panelError}
-        </p>
+        </InlineAlert>
       )}
       {undoId && (
         <div

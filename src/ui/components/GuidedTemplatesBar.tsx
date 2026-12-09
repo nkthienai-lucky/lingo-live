@@ -1,4 +1,5 @@
 import { BookOpenCheck, Volume2 } from 'lucide-react';
+import { FALLBACK_SPEECH_BCP47 } from '../utils/format';
 import { useEffect, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { t } from '../../locales';
@@ -29,7 +30,7 @@ export function GuidedTemplatesBar() {
   const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
-  const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? 'en-US';
+  const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? FALLBACK_SPEECH_BCP47;
 
   useEffect(() => {
     setPhoneticsByIdx({});
@@ -97,7 +98,7 @@ export function GuidedTemplatesBar() {
                   type="button"
                   onClick={() => setFocusedIdx(isFocused ? null : idx)}
                   aria-pressed={isFocused}
-                  className="min-h-11 flex flex-1 flex-col gap-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="min-h-11 flex flex-1 flex-col gap-1 text-start lingo-focusable"
                 >
                   <span
                     lang={activeLanguage}
@@ -110,7 +111,7 @@ export function GuidedTemplatesBar() {
                     )}
                   </span>
                   {isFocused && (
-                    <span className="inline-flex w-fit rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+                    <span className="inline-flex w-fit rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-semibold text-[var(--accent-text)]">
                       {t('components.guidedTemplatesBar.activeFocus')}
                     </span>
                   )}
@@ -131,7 +132,7 @@ export function GuidedTemplatesBar() {
                     setFocusedIdx(idx);
                     speakSampleWithBrowserTts(spokenPlain, bcp47);
                   }}
-                  className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable"
                 >
                   <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t('components.guidedTemplatesBar.listenBtn')}</span>

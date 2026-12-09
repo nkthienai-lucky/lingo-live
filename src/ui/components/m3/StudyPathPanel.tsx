@@ -1,4 +1,5 @@
 import { Check, CheckCircle2, ChevronDown, Circle, Compass, Loader2, Play } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useEffect, useMemo, useState } from 'react';
 import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -309,9 +310,9 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       </div>
 
       {loadError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {loadError}
-        </p>
+        </InlineAlert>
       )}
 
       {isLoading ? (
@@ -353,14 +354,14 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                       [overrideKey]: !isExpanded,
                     }))
                   }
-                  className="lingo-press lingo-focusable flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-elevated)]/70"
+                  className="lingo-press lingo-focusable flex min-h-10 max-sm:min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-elevated)]/70"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                       {group.title}
                     </h3>
                     <span
-                      className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`tabular-nums rounded-full px-2 py-0.5 text-2xs font-semibold ${
                         isStageComplete
                           ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                           : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -424,7 +425,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               )}
                             </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
-                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <div className="flex flex-wrap items-center gap-1.5 text-2xs">
                                 <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">
                                   {t('components.studyPath.lessonOrder', { order: lesson.order })}
                                 </span>

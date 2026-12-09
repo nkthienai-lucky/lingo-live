@@ -74,7 +74,7 @@ export function Scratchpad() {
             updateExamScratchpad(currentQuestion.qNum, e.target.value);
           }
         }}
-        className={`w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+        className={`w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] lingo-focusable ${
           isReadOnly ? 'cursor-not-allowed bg-[var(--bg-recessed)]' : ''
         }`}
       />

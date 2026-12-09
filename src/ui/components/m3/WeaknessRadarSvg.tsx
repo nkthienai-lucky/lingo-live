@@ -1,4 +1,5 @@
 import { Play, Radar } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useMemo, useState } from 'react';
 import { computeWeaknessRadar, type WeaknessAxisId } from '../../../core/scoring/WeaknessRadarCalc';
 import type {
@@ -168,9 +169,9 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
       </div>
 
       {guardError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {guardError}
-        </p>
+        </InlineAlert>
       )}
 
       {isAllFilter && (
@@ -477,7 +478,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
             </div>
 
             {summary.textOnlyPronunciation && (
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className="text-2xs text-[var(--text-secondary)]">
                 {t('components.weaknessRadar.textFallbackNote')}
               </p>
             )}

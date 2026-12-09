@@ -1,4 +1,5 @@
 import { AlertTriangle, Cloud, LogOut, RefreshCw, ShieldAlert } from 'lucide-react';
+import { formatDateTime } from '../utils/format';
 import { useState } from 'react';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/errors/AppError';
 import { t } from '../../locales';
@@ -11,7 +12,7 @@ function formatSyncTime(ts: number | null | undefined): string {
   if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) {
     return t('components.cloudSyncSettingsPanel.neverSynced');
   }
-  return new Date(ts).toLocaleString('vi-VN');
+  return formatDateTime(ts);
 }
 
 function GoogleMarkIcon() {
@@ -137,7 +138,7 @@ export function CloudSyncSettingsPanel() {
           <button
             type="button"
             onClick={() => clearGoogleAuthError()}
-            className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)]"
+            className="lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)]"
           >
             {t('uxSettings.sync.close')}
           </button>

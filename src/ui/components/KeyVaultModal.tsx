@@ -1,4 +1,5 @@
 import '../../locales/lazy/settings';
+import { formatNumber } from '../utils/format';
 import '../../locales/lazy/onboarding';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -85,7 +86,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
             type="button"
             data-testid={pendingIntent ? 'key-vault-continue-btn' : 'key-vault-done-btn'}
             onClick={pendingIntent ? handleContinue : handleClose}
-            className="lingo-press lingo-focusable min-h-10 inline-flex w-full shrink-0 items-center justify-center rounded-xl bg-[var(--state-success-solid)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-success)] hover:bg-[var(--state-success-solid-hover)] sm:w-auto"
+            className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full shrink-0 items-center justify-center rounded-xl bg-[var(--state-success-solid)] px-3.5 py-1.5 text-xs font-semibold text-[var(--on-success)] hover:bg-[var(--state-success-solid-hover)] sm:w-auto"
           >
             {pendingIntent
               ? t('uxOnboarding.keyVault.continue', { label: pendingIntent.label })
@@ -103,7 +104,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
       <DataWhereBlock />
       <p data-testid="key-vault-cost-line" className="text-xs text-[var(--text-secondary)]">
         {t('uxOnboarding.keyVault.costLine', {
-          tokens: speakingMinutesToTokens(COST_EXAMPLE_MINUTES).toLocaleString('vi-VN'),
+          tokens: formatNumber(speakingMinutesToTokens(COST_EXAMPLE_MINUTES)),
         })}
       </p>
     </ModalShell>

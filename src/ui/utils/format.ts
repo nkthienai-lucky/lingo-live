@@ -47,6 +47,14 @@ export function formatDate(
   return cached('d', options, (l) => new Intl.DateTimeFormat(l, options)).format(value);
 }
 
+/** Date + time ("09/12/2026, 14:30:05") in the UI locale. */
+export function formatDateTime(value: number | Date): string {
+  return formatDate(value, { dateStyle: 'short', timeStyle: 'medium' });
+}
+
+/** Speech/BCP-47 tag used when a language profile does not declare one. */
+export const FALLBACK_SPEECH_BCP47 = 'en-US';
+
 const UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
   ['year', 31_536_000_000],
   ['month', 2_592_000_000],

@@ -188,7 +188,7 @@ export function DebriefHeroCard({
                       <Award className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />
                     ) : (
                       trustLevel === 'estimated' && (
-                        <span className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                        <span className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-semibold text-[var(--text-secondary)]">
                           {t('debriefTrust.estimatedBadge')}
                         </span>
                       )

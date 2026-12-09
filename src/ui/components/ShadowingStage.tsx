@@ -152,7 +152,7 @@ export function ShadowingStage() {
           onClick={() => {
             void toggleSlowModeRate();
           }}
-          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+          className={`min-h-11 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium lingo-focusable ${
             slowModeRate === 0.85
               ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
               : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
@@ -182,7 +182,7 @@ export function ShadowingStage() {
                 disabled={isPttPressed}
                 aria-pressed={selected}
                 onClick={() => selectShadowingSentence(item.index)}
-                className={`min-h-11 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                className={`min-h-11 inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium lingo-focusable disabled:opacity-50 ${
                   selected
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                     : 'border-[var(--border-control)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -225,7 +225,7 @@ export function ShadowingStage() {
           onClick={() => {
             void playShadowingAbComparison(activeEntry.index, slowModeRate);
           }}
-          className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.shadowingStage.abCompareBtn')}</span>
@@ -235,7 +235,7 @@ export function ShadowingStage() {
           type="button"
           disabled={!isReady}
           onClick={() => stopShadowingPlayback()}
-          className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] lingo-focusable disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Square className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.shadowingStage.stopBtn')}</span>

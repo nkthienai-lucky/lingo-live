@@ -481,7 +481,7 @@ export function PronunciationDrillPanel() {
             {koRules.map((note) => (
               <span
                 key={note.rule}
-                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-text)]"
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-medium text-[var(--accent-text)]"
               >
                 {note.labelVi}
               </span>
@@ -514,7 +514,7 @@ export function PronunciationDrillPanel() {
               stopSelfPlayback();
               playPronunciationModel(current.index, useSlowRate ? 0.85 : 1.0);
             }}
-            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 lingo-focusable disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
@@ -532,7 +532,7 @@ export function PronunciationDrillPanel() {
             aria-pressed={useSlowRate}
             aria-label={t('uxDrill.pronunciation.speedLabel')}
             onClick={() => setUseSlowRate((prev) => !prev)}
-            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold lingo-focusable ${
               useSlowRate
                 ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                 : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
@@ -553,7 +553,7 @@ export function PronunciationDrillPanel() {
               disabled={!userAudioUrl}
               aria-pressed={isPlayingSelf}
               onClick={handlePlaySelfRecording}
-              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50 ${
                 hasUserAudio ? '' : 'col-span-2'
               }`}
             >
@@ -572,7 +572,7 @@ export function PronunciationDrillPanel() {
               data-testid="pronunciation-ab-compare-btn"
               disabled={!isReady || isAbComparing}
               onClick={handleAbCompare}
-              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50 ${
                 lastUserTurnId ? '' : 'col-span-2'
               }`}
             >
@@ -592,7 +592,7 @@ export function PronunciationDrillPanel() {
             data-testid="pronunciation-retry-btn"
             disabled={!isReady}
             onClick={() => retryCurrentPronunciationSentence()}
-            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('uxDrill.pronunciation.retry')}</span>
@@ -607,7 +607,7 @@ export function PronunciationDrillPanel() {
             }
             aria-pressed={isPassed}
             onClick={() => togglePronunciationSelfPassed(current.index)}
-            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold lingo-focusable disabled:cursor-not-allowed disabled:opacity-50 ${
               isPassed
                 ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                 : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -644,7 +644,7 @@ export function PronunciationDrillPanel() {
                 aria-current={active ? 'step' : undefined}
                 data-testid={`pronunciation-pill-${idx}`}
                 onClick={() => selectPronunciationSentence(idx)}
-                className={`min-h-10 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                className={`min-h-10 max-sm:min-h-11 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold lingo-focusable disabled:opacity-50 ${
                   active
                     ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
                     : itemPassed

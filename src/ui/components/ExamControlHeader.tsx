@@ -205,7 +205,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                 data-testid="hskk-toggle-text-btn"
                 aria-pressed={showHskkPromptText}
                 onClick={() => setShowHskkPromptText(true)}
-                className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] lingo-focusable"
               >
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('uxMode.exam.hskk.showText')}</span>
@@ -228,7 +228,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                   data-testid="hskk-toggle-text-btn"
                   aria-pressed={showHskkPromptText}
                   onClick={() => setShowHskkPromptText(false)}
-                  className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] lingo-focusable"
                 >
                   <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t('uxMode.exam.hskk.hideText')}</span>
@@ -245,7 +245,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
             <button
               type="button"
               onClick={() => completeFlexibleExamTurn()}
-              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:w-auto"
+              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] lingo-focusable lg:w-auto"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>{t('uxMode.exam.finishAnswer')}</span>
@@ -256,7 +256,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
             <button
               type="button"
               onClick={() => skipExamPrep()}
-              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:w-auto"
+              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable lg:w-auto"
             >
               <SkipForward className="h-4 w-4" aria-hidden="true" />
               <span>{t('uxMode.exam.skipPrep')}</span>

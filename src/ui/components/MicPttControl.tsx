@@ -279,7 +279,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         {subStatus && (
           <span
             id={subStatusId}
-            className="max-w-full truncate text-center text-[11px] leading-tight text-[var(--text-secondary)]"
+            className="max-w-full truncate text-center text-2xs leading-tight text-[var(--text-secondary)]"
           >
             {subStatus}
           </span>
@@ -309,7 +309,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         options={micModeOptions}
         value={currentMicModeValue}
         onChange={handleMicModeChange}
-        className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
+        className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-2xs sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
       />
 
       {isMicLost && (

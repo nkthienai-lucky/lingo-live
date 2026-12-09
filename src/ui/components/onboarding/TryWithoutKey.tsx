@@ -1,4 +1,5 @@
 import '../../../locales/lazy/onboarding';
+import { FALLBACK_SPEECH_BCP47 } from '../../utils/format';
 import { Mic, Play, Square, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompletedTurnWav } from '../../../core/audio/TurnWavRecorder';
@@ -55,7 +56,7 @@ export function TryWithoutKey({ isOpen, onClose, onOpenKeyVault }: TryWithoutKey
   const phrase = TRIAL_PHRASES[language] ?? TRIAL_PHRASES.en;
   const phraseLang = TRIAL_PHRASES[language] ? language : 'en';
   const bcp47 = useMemo(
-    () => languageRegistry.getProfile(phraseLang)?.bcp47 ?? 'en-US',
+    () => languageRegistry.getProfile(phraseLang)?.bcp47 ?? FALLBACK_SPEECH_BCP47,
     [languageRegistry, phraseLang],
   );
 

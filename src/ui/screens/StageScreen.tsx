@@ -323,7 +323,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   );
 
   const dockButtonClass =
-    'lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-xs';
+    'lingo-press lingo-focusable min-h-11 min-w-11 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl border border-[var(--border-control)]/80 bg-[var(--bg-elevated)]/80 px-2 py-1.5 text-2xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:text-xs';
 
   const replayDockButton = showReplayButton ? (
     <button
@@ -441,7 +441,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         data-testid="mobile-transcript-expand-btn"
         aria-expanded={isTranscriptExpanded}
         onClick={handleToggleTranscriptExpanded}
-        className="lingo-press lingo-focusable min-h-9 shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
+        className="lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
       >
         {isTranscriptExpanded ? (
           <>
@@ -701,10 +701,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
                 isExamLayout ? '' : 'order-first'
               } ${
                 isTranscriptExpanded
-                  ? 'max-lg:max-h-[58vh]'
+                  ? 'max-lg:max-h-[58dvh]'
                   : isExamLayout
-                    ? 'max-lg:max-h-[28vh]'
-                    : 'max-lg:max-h-[42vh]'
+                    ? 'max-lg:max-h-[28dvh]'
+                    : 'max-lg:max-h-[42dvh]'
               } max-lg:min-h-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-[21rem] lg:flex lg:flex-col`}
             >
               <div className="min-h-0 flex-1">

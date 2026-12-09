@@ -29,7 +29,7 @@ function RewriteCard({
 }: RewriteCardProps) {
   const pinned = pin.isPinned(text);
   const button =
-    'lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]';
+    'lingo-press lingo-focusable min-h-9 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]';
   return (
     <div className="lingo-card-hover rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">

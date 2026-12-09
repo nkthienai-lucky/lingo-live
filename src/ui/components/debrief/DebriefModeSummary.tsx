@@ -100,7 +100,7 @@ export function DebriefModeSummary({
                     {speedDelta !== null && (
                       <span
                         data-testid={`debrief-drill432-delta-${round.roundIndex}`}
-                        className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-md px-1.5 py-0.5 text-2xs font-semibold ${
                           speedDelta >= 0
                             ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                             : 'bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
@@ -112,7 +112,7 @@ export function DebriefModeSummary({
                     )}
                   </div>
                   {round.interRoundTips && round.interRoundTips.length > 0 && (
-                    <ul className="list-disc space-y-0.5 ps-5 text-[11px] text-[var(--text-primary)]">
+                    <ul className="list-disc space-y-0.5 ps-5 text-2xs text-[var(--text-primary)]">
                       {round.interRoundTips.map((tip, tipIdx) => (
                         <li key={tipIdx}>{tip}</li>
                       ))}

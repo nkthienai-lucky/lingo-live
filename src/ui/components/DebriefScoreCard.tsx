@@ -1,4 +1,5 @@
 import { AlertTriangle, MessageSquare, RefreshCw } from 'lucide-react';
+import { InlineAlert } from './ui/InlineAlert';
 import { useState } from 'react';
 import type { SessionRecord } from '../../core/storage/types';
 import { t } from '../../locales';
@@ -254,9 +255,9 @@ function DebriefBody({
             </p>
           )}
           {activeRetryError && (
-            <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+            <InlineAlert tone="danger" className="text-xs">
               {activeRetryError}
-            </p>
+            </InlineAlert>
           )}
           {!canRetryAudio && (
             <>

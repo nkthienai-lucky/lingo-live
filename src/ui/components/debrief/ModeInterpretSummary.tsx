@@ -1,4 +1,5 @@
 import type { PhrasebookEntry, SessionRecord } from '../../../core/storage/types';
+import { InlineAlert } from '../ui/InlineAlert';
 import { t } from '../../../locales';
 import { formatUiError } from '../../utils/formatUiError';
 
@@ -61,9 +62,9 @@ export function ModeInterpretSummary({
       </div>
 
       {pinError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {pinError}
-        </p>
+        </InlineAlert>
       )}
       {session.interpretMetrics.bilingualPairs.length === 0 ? (
         <p className="text-xs text-[var(--text-secondary)]">

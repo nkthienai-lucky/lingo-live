@@ -11,6 +11,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { InlineAlert } from './ui/InlineAlert';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import { isPhraseDue, selectDuePhrasesForPractice } from '../../core/scoring/MistakeBankManager';
@@ -319,9 +320,9 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
       )}
 
       {deleteError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {deleteError}
-        </p>
+        </InlineAlert>
       )}
 
       {activePhrases.length === 0 ? (

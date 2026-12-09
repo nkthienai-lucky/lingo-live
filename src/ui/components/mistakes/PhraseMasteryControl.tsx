@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { InlineAlert } from '../ui/InlineAlert';
 import type { PhraseMastery, PhrasebookEntry } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { getPhraseMastery, setPhraseMastery } from '../../../state/phraseMastery';
@@ -42,9 +43,9 @@ export function PhraseMasteryControl({ entry }: { entry: PhrasebookEntry }) {
         ))}
       </div>
       {error && (
-        <p role="alert" className="text-xs text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {error}
-        </p>
+        </InlineAlert>
       )}
     </div>
   );

@@ -48,7 +48,7 @@ export default function InterpretControls() {
           data-testid="interpret-swap-direction-btn"
           disabled={sessionState !== 'Ready'}
           onClick={() => swapInterpretDirection()}
-          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 inline-flex items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ArrowLeftRight className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
           <span>{t('components.interpretControls.swapBtn')}</span>

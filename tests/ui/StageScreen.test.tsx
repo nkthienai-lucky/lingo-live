@@ -985,8 +985,8 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       render(<StageScreen />);
       const transcript = screen.getByTestId('stage-transcript-region');
       expect(transcript.className).not.toContain('order-first');
-      expect(transcript.className).not.toContain('max-lg:max-h-[42vh]');
-      expect(transcript.className).toContain('max-lg:max-h-[28vh]');
+      expect(transcript.className).not.toContain('max-lg:max-h-[42dvh]');
+      expect(transcript.className).toContain('max-lg:max-h-[28dvh]');
 
       const header = await screen.findByTestId('exam-countdown-timer');
       expect(
@@ -1003,7 +1003,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       render(<StageScreen />);
       const transcript = screen.getByTestId('stage-transcript-region');
       expect(transcript.className).toContain('order-first');
-      expect(transcript.className).toContain('max-lg:max-h-[42vh]');
+      expect(transcript.className).toContain('max-lg:max-h-[42dvh]');
     });
   });
 
@@ -1623,7 +1623,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       });
 
       render(<TpmGuardMeter />);
-      expect(screen.getByText('50,000 / 65,000')).toBeInTheDocument();
+      expect(screen.getByText('50.000 / 65.000')).toBeInTheDocument();
       expect(screen.getByText(/75%/)).toBeInTheDocument();
       expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50000');
     });

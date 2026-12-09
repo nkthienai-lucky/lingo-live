@@ -39,7 +39,7 @@ export function ObjectiveChecklistPanel({ defaultExpanded = false }: ObjectiveCh
           <ListChecks className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
           <span>{t('uxStage.objectives.title')}</span>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-recessed)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)]">
+        <span className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-recessed)] px-2.5 py-1 text-2xs font-semibold text-[var(--text-primary)]">
           <span className="tabular-nums">
             {t('uxStage.objectives.count', { done: completedCount, total: objectives.length })}
           </span>
@@ -104,7 +104,7 @@ export function ObjectiveChecklistPanel({ defaultExpanded = false }: ObjectiveCh
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleObjectiveChecked(idx)}
-                  className="h-5 w-5 shrink-0 rounded border-[var(--border-control)] accent-[var(--state-success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  className="h-5 w-5 shrink-0 rounded border-[var(--border-control)] accent-[var(--state-success)] lingo-focusable"
                 />
                 <span className="flex flex-1 flex-wrap items-center justify-between gap-1.5">
                   <span className={checked ? 'line-through text-[var(--text-secondary)]' : ''}>
@@ -113,7 +113,7 @@ export function ObjectiveChecklistPanel({ defaultExpanded = false }: ObjectiveCh
                   {checked && autoInfo && (
                     <span
                       data-testid={`objective-auto-badge-${idx}`}
-                      className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--state-success)]"
+                      className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-semibold text-[var(--state-success)]"
                     >
                       {t('uxStage.objectives.autoConfirmed', {
                         pct: Math.round(autoInfo.confidence * 100),

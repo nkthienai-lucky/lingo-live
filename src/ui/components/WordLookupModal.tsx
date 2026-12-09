@@ -497,7 +497,7 @@ export function WordLookupModal({
             onClick={() => {
               void handlePin();
             }}
-            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors lingo-focusable ${
               showAiContextBtn ? '' : 'sm:col-span-2'
             } ${
               isPinned
@@ -527,12 +527,12 @@ export function WordLookupModal({
             type="button"
             data-testid="word-lookup-back-btn"
             onClick={handleGoBack}
-            className="lingo-press lingo-focusable min-h-9 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
+            className="lingo-press lingo-focusable min-h-9 max-sm:min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('components.wordLookupModal.back')}</span>
           </button>
-          <span className="truncate text-[11px] text-[var(--text-secondary)]">
+          <span className="truncate text-2xs text-[var(--text-secondary)]">
             {t('components.wordLookupModal.previousWord', {
               phrase: historyStack[historyStack.length - 1]?.phrase ?? '',
             })}
@@ -550,7 +550,7 @@ export function WordLookupModal({
               <button
                 type="button"
                 onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47)}
-                className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] lingo-focusable"
               >
                 <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('components.warmupCard.listenSample')}</span>
@@ -560,7 +560,7 @@ export function WordLookupModal({
                 data-testid="word-lookup-slow-tts-btn"
                 aria-label={`${t('components.warmupCard.listenSample')} chậm 0.85x`}
                 onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47, { rate: 0.85 })}
-                className="min-h-11 inline-flex items-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                className="min-h-11 inline-flex items-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] lingo-focusable"
               >
                 0.85x
               </button>
@@ -570,12 +570,12 @@ export function WordLookupModal({
         {result && (
           <div className="flex flex-wrap items-center gap-1.5">
             {result.partOfSpeech && (
-              <span className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
+              <span className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-0.5 text-2xs font-medium text-[var(--text-primary)]">
                 {result.partOfSpeech}
               </span>
             )}
             {result.jlptOrLevel && (
-              <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+              <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 text-2xs font-semibold text-[var(--accent-text)]">
                 {result.jlptOrLevel}
               </span>
             )}
@@ -622,7 +622,7 @@ export function WordLookupModal({
         }
         return (
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 px-3 py-2">
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="text-2xs font-medium text-[var(--text-secondary)]">
               {t('components.wordLookupModal.lookupEach')}
             </span>
             {tokens.map((tok) => (
@@ -662,7 +662,7 @@ export function WordLookupModal({
           <button
             type="button"
             onClick={() => setRetrySeq((s) => s + 1)}
-            className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg border border-[var(--state-recording)]/50 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            className="lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 rounded-lg border border-[var(--state-recording)]/50 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
           >
             {t('components.wordLookupModal.retry')}
           </button>
@@ -705,7 +705,7 @@ export function WordLookupModal({
 
           {result.definitionL2 && (
             <div className="rounded-lg border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)] p-2.5">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              <p className="mb-1 text-2xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                 {t('components.wordLookupModal.definitionL2Label', {
                   lang: activeLanguage.toUpperCase(),
                 })}
@@ -725,14 +725,14 @@ export function WordLookupModal({
 
           {result.senses && result.senses.length > 0 && (
             <div className="flex flex-col gap-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              <p className="text-2xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                 {t('components.wordLookupModal.sensesLabel')}
               </p>
               <ul className="flex flex-col gap-1.5 text-xs">
                 {result.senses.slice(0, 4).map((sense, idx) => (
                   <li key={idx} className="flex flex-wrap items-baseline gap-1.5">
                     {sense.partOfSpeech && (
-                      <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                      <span className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-semibold text-[var(--text-secondary)]">
                         {sense.partOfSpeech}
                       </span>
                     )}
@@ -776,7 +776,7 @@ export function WordLookupModal({
 
           {result.synonyms && result.synonyms.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] text-[var(--text-secondary)]">
+              <span className="text-2xs text-[var(--text-secondary)]">
                 {t('components.wordLookupModal.synonymsLabel')}:
               </span>
               {result.synonyms.slice(0, 5).map((syn) => (
@@ -785,7 +785,7 @@ export function WordLookupModal({
                   type="button"
                   lang={activeLanguage}
                   onClick={() => handleLookupSynonym(syn)}
-                  className="lingo-press lingo-focusable min-h-8 cursor-pointer rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]"
+                  className="lingo-press lingo-focusable min-h-8 cursor-pointer rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-0.5 text-2xs font-medium text-[var(--accent-text)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]"
                 >
                   {syn}
                 </button>
@@ -805,7 +805,7 @@ export function WordLookupModal({
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.wordLookupModal.aiContextBtn')}</span>
             </span>
-            <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 text-2xs font-medium text-[var(--text-secondary)]">
               {t('components.wordLookupModal.restBadge')}
             </span>
           </div>

@@ -12,6 +12,7 @@ import {
   Mic,
   Volume2,
 } from 'lucide-react';
+import { FALLBACK_SPEECH_BCP47 } from '../utils/format';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SituationWarmupData } from '../../core/gemini/CatalogAiGenerator';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
@@ -237,7 +238,7 @@ export function WarmupCard({
     };
   }, [matchedCatalogSituationId, activeKeyIdentifier, hydrateCatalogWarmup]);
 
-  const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
+  const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? FALLBACK_SPEECH_BCP47;
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, resolvedLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, resolvedLanguage);
   const phrases: WarmupPhrase[] = useMemo(() => {
@@ -489,7 +490,7 @@ export function WarmupCard({
               {koRules.map((note) => (
                 <span
                   key={note.rule}
-                  className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-text)]"
+                  className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-medium text-[var(--accent-text)]"
                 >
                   {note.labelVi}
                 </span>
@@ -633,7 +634,7 @@ export function WarmupCard({
                 setActiveRecallMode((prev) => !prev);
                 setRevealedByPhrase({});
               }}
-              className={`lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium sm:w-auto ${
+              className={`lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium sm:w-auto ${
                 activeRecallMode
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -678,7 +679,7 @@ export function WarmupCard({
               onClick={() => {
                 void micCheck.toggle();
               }}
-              className={`lingo-press lingo-focusable relative min-h-10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+              className={`lingo-press lingo-focusable relative min-h-10 max-sm:min-h-11 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                 micCheckStatus === 'checking'
                   ? 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
                   : micCheckStatus === 'ready'
@@ -752,7 +753,7 @@ export function WarmupCard({
               </span>
             </div>
             {missionBandLabel && (
-              <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
+              <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-2xs font-bold text-[var(--accent-text)]">
                 {missionBandLabel}
               </span>
             )}
@@ -883,7 +884,7 @@ export function WarmupCard({
               data-testid="warmup-deck-prev"
               disabled={safeDeckIndex === 0}
               onClick={() => setDeckIndex((prev) => Math.max(0, prev - 1))}
-              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
+              className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               <span>{t('uxOnboarding.warmup.prev')}</span>
@@ -917,7 +918,7 @@ export function WarmupCard({
               data-testid="warmup-deck-next"
               disabled={safeDeckIndex >= phrases.length - 1}
               onClick={() => setDeckIndex((prev) => Math.min(phrases.length - 1, prev + 1))}
-              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
+              className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <span>Sau</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />

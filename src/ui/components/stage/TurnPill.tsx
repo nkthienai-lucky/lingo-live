@@ -121,7 +121,7 @@ export const TurnPill = memo(function TurnPill() {
         data-testid="turn-pill"
         data-owner={micUi.turnOwner}
         data-kind={micUi.kind}
-        className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${OWNER_CLASS[micUi.turnOwner]}`}
+        className={`inline-flex min-h-10 max-sm:min-h-11 max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${OWNER_CLASS[micUi.turnOwner]}`}
       >
         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">{label}</span>

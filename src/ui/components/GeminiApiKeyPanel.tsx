@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { formatDateTime } from '../utils/format';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -33,7 +34,7 @@ function formatTimestamp(ts: number): string {
   if (!Number.isFinite(ts) || ts <= 0) {
     return '—';
   }
-  return new Date(ts).toLocaleString('vi-VN');
+  return formatDateTime(ts);
 }
 
 /** Normalizes a user-typed model ID (`models/` prefix optional). Never supplies a default. */
@@ -457,7 +458,7 @@ export function GeminiApiKeyPanel({
       {activeKey && settings.liveModelId && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
           <span>{t('uxSettings.key.autoModel')}</span>
-          <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
+          <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-2xs font-medium text-[var(--text-primary)]">
             {settings.liveModelId}
           </span>
           {isModelOverridden && (

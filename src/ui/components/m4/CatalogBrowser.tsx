@@ -499,7 +499,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               data-testid={`catalog-level-tab-${spec.key}`}
               aria-pressed={active}
               onClick={() => setSelectedLevelKey(spec.key)}
-              className={`lingo-press lingo-focusable h-9 max-sm:h-10 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
+              className={`lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
                 active
                   ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
@@ -561,7 +561,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             value={topicHint}
             disabled={isGeneratingAi || isSessionLocked}
             onChange={(e) => setTopicHint(e.target.value)}
-            className="lingo-field h-9 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+            className="lingo-field h-9 max-sm:h-11 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
           />
           <button
             type="button"
@@ -570,7 +570,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             onClick={() => {
               void handleExpandAiCatalog();
             }}
-            className="lingo-press lingo-focusable h-9 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+            className="lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
@@ -591,7 +591,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               { level: activeLevelBadge },
             )}
             onClick={() => patchUi({ scope: searchScope === 'level' ? 'all' : 'level', page: 1 })}
-            className={`lingo-press lingo-focusable inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`lingo-press lingo-focusable inline-flex min-h-9 max-sm:min-h-11 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
               searchScope === 'level'
                 ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                 : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -641,7 +641,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           data-testid="catalog-domain-all"
           aria-pressed={selectedDomain === 'all'}
           onClick={() => setSelectedDomain('all')}
-          className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
+          className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
             selectedDomain === 'all'
               ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
               : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -658,7 +658,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               data-testid={`catalog-domain-${domain}`}
               aria-pressed={active}
               onClick={() => setSelectedDomain(domain)}
-              className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
+              className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
                 active
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -775,7 +775,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               >
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-2xs">
                       <span className="rounded-md bg-[var(--tint-brand-bg)]/70 px-1.5 py-0.5 font-mono font-semibold text-[var(--accent-text)]">
                         {numLabel}
                       </span>
@@ -869,7 +869,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                       {sit.recommendedModes.slice(0, 3).map((modeId) => (
                         <span
                           key={modeId}
-                          className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
+                          className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-medium text-[var(--text-secondary)]"
                         >
                           {formatTrainingModeLabel(modeId)}
                         </span>
@@ -905,7 +905,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     type="button"
                     data-testid={`catalog-twist-btn-${sit.id}`}
                     onClick={() => handleToggleRandomTwist(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] lg:px-2.5 lg:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-2xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] lg:px-2.5 lg:text-xs"
                   >
                     <Shuffle
                       key={spinSeq}
@@ -926,7 +926,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     onClick={() => {
                       void handleWarmup(sit);
                     }}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-2xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.catalogBrowser.warmup')}</span>
@@ -938,13 +938,13 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     disabled={!canStartLive}
                     title={!hasActiveKey ? t('components.catalogBrowser.needKey') : undefined}
                     onClick={() => handleStartNow(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-2xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t('components.catalogBrowser.speakNow')}</span>
                     <span
                       data-testid={`catalog-start-mode-${sit.id}`}
-                      className="rounded bg-[var(--bg-recessed)] px-1 py-px text-[10px] font-medium text-[var(--text-secondary)]"
+                      className="rounded bg-[var(--bg-recessed)] px-1 py-px text-2xs font-medium text-[var(--text-secondary)]"
                     >
                       {formatTrainingModeLabel(pickCardMode(sit, selectedMode))}
                     </span>

@@ -1,4 +1,5 @@
 import { Play, Volume2 } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useState } from 'react';
 import type {
   AiPaceStyle,
@@ -266,9 +267,9 @@ export function SpeakingPartnerBar({
       </div>
 
       {saveError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {saveError}
-        </p>
+        </InlineAlert>
       )}
     </section>
   );

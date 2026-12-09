@@ -163,7 +163,7 @@ export function DebateStagePanel() {
             aria-hidden="true"
           />
           <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+            <span className="text-2xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
               {t('uxDrill.debate.motionLabel')}
             </span>
             <p
@@ -200,7 +200,7 @@ export function DebateStagePanel() {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+        <span className="text-2xs font-semibold text-[var(--text-secondary)]">
           {t('uxDrill.debate.connectorsLabel', { band: activeTargetBand })}
         </span>
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -215,7 +215,7 @@ export function DebateStagePanel() {
                 // `UX-MODE-19`: text and meaning only. Browser TTS during a live session could be
                 // captured by the open mic and overlaps the AI audio outside the `isPlaying()` gate.
                 onClick={() => setSelectedChipIdx(isSelected ? null : idx)}
-                className={`min-h-10 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                className={`min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition-colors lingo-focusable ${
                   isSelected
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                     : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'

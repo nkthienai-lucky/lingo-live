@@ -114,7 +114,7 @@ export function DebriefCriteriaAccordion({ session, isRubyAst }: DebriefCriteria
               />
             </summary>
             <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] py-3">
-              <span className="tabular-nums text-[11px] text-[var(--text-secondary)]">
+              <span className="tabular-nums text-2xs text-[var(--text-secondary)]">
                 {t('uxDebrief.tech.forCurious')} · 0 output tokens
                 {calibration.latencyMs !== undefined ? ` · ${calibration.latencyMs}ms` : ''}
               </span>

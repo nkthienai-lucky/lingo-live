@@ -1,4 +1,5 @@
 import { Gauge, Mic, Subtitles } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -27,9 +28,9 @@ export function SpeakingSection() {
     >
       <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
         {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {error}
-          </p>
+          </InlineAlert>
         )}
 
         <div className="flex flex-col gap-1.5 text-sm">
