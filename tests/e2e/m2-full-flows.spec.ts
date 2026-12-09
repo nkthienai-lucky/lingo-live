@@ -479,6 +479,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await placementDialog.getByRole('button', { name: 'Bắt đầu nói nấc này' }).click();
     await expect(placementDialog.getByText(/00:0[2-9]/)).toBeVisible({ timeout: 5000 });
     await page.waitForTimeout(100);
+    await placementDialog.getByText('Thêm ghi chú bằng chữ (tùy chọn)').click();
     await placementDialog.getByLabel(/Ghi chú câu trả lời/i).fill('Hello I am Minh from Hanoi.');
     await placementDialog.getByRole('button', { name: 'Lưu lượt nói' }).click();
     await placementDialog.getByRole('button', { name: 'Hoàn tất đánh giá' }).click();
