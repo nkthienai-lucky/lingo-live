@@ -127,12 +127,12 @@ test.describe('First-run onboarding (WP-3.1)', () => {
     await installWebKitAudioMockIfNeeded(page, browserName);
     await page.goto('/');
     await page.getByTestId('first-run-later-btn').click();
-    await page.getByRole('tab', { name: 'Khám phá' }).click();
-    // Open any lesson's Warm-up from Explore, then check the CTA bar.
     await page
-      .getByRole('button', { name: /Warm-up/i })
+      .getByRole('button', { name: /^Khám phá$/ })
       .first()
       .click();
+    // Open any lesson's Warm-up from Explore, then check the CTA bar.
+    await page.locator('[data-testid^="catalog-warmup-btn-"]').first().click();
     await expect(page.getByRole('button', { name: 'Vào nói', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Bỏ qua' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Về trang chủ' })).toBeVisible();
