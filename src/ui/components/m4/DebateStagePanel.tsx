@@ -9,7 +9,8 @@ import { isRubyAstLanguage } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
 import { useTimerAnnouncer } from '../../hooks/useTimerAnnouncer';
 import { PhaseAnnouncer } from '../mode/PhaseAnnouncer';
-import { PhaseBar } from '../mode/PhaseBar';
+import { PhaseBar, type PhaseAction } from '../mode/PhaseBar';
+import { isAdvancedDebateBand } from './debateBands';
 
 interface ConnectorChip {
   phrase: string;
@@ -22,31 +23,11 @@ const DEBATE_STAGE_KEYS = [
   'uxDrill.debate.stageClosing',
 ] as const;
 
-function isAdvancedBand(targetBand: string): boolean {
-  const upper = targetBand.trim().toUpperCase();
-  if (
-    upper.includes('B2') ||
-    upper.includes('C1') ||
-    upper.includes('C2') ||
-    upper.includes('HSK 5') ||
-    upper.includes('HSK 6') ||
-    upper.includes('HSK 7') ||
-    upper.includes('N2') ||
-    upper.includes('N1') ||
-    upper.includes('J2') ||
-    upper.includes('J1') ||
-    upper.includes('TOPIK 4') ||
-    upper.includes('TOPIK 5') ||
-    upper.includes('TOPIK 6')
-  ) {
-    return true;
-  }
-  const num = Number.parseFloat(upper.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(num) && num >= 7.0 && num <= 9.0;
-}
+/** A debate round is about six learner turns (opening, rebuttals, closing); a guide, not a limit. */
+const DEBATE_TARGET_TURNS = 6;
 
 function getDiscourseConnectors(language: LanguageCode, targetBand: string): ConnectorChip[] {
-  const advanced = isAdvancedBand(targetBand);
+  const advanced = isAdvancedDebateBand(targetBand);
   switch (language) {
     case 'zh':
       return advanced
@@ -128,9 +109,15 @@ export function DebateStagePanel() {
 
   const [selectedChipIdx, setSelectedChipIdx] = useState<number | null>(null);
 
-  // The stage is derived from the number of learner turns (manual stage switch: `UX-MODE-28`, WP-3.5).
+  const [manualStageIdx, setManualStageIdx] = useState<number | null>(null);
+
+  // The stage follows the learner's turns until they move it by hand (`UX-MODE-28`): a manual
+  // choice sticks, so "Phản biện" can start earlier or "Mở bài" can be revisited. It is a guide for
+  // the learner; the AI partner is not told (no extra frame is sent).
   const userTurnCount = turns.filter((turn) => turn.speaker === 'user').length;
-  const activeStageIdx = userTurnCount === 0 ? 0 : userTurnCount <= 2 ? 1 : 2;
+  const autoStageIdx = userTurnCount === 0 ? 0 : userTurnCount <= 2 ? 1 : 2;
+  const activeStageIdx = manualStageIdx ?? autoStageIdx;
+  const lastStageIdx = DEBATE_STAGE_KEYS.length - 1;
   const announcement = useTimerAnnouncer({
     phaseKey: String(activeStageIdx),
     phaseLabel: t(DEBATE_STAGE_KEYS[activeStageIdx] ?? DEBATE_STAGE_KEYS[0]),
@@ -148,6 +135,23 @@ export function DebateStagePanel() {
 
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const connectors = getDiscourseConnectors(activeLanguage, activeTargetBand);
+  const stageName = (idx: number) => t(DEBATE_STAGE_KEYS[idx] ?? DEBATE_STAGE_KEYS[0]);
+  const previousStage: PhaseAction | undefined =
+    activeStageIdx > 0
+      ? {
+          label: t('uxDrill.debate.prevStage', { stage: stageName(activeStageIdx - 1) }),
+          onClick: () => setManualStageIdx(activeStageIdx - 1),
+          testId: 'debate-prev-stage-btn',
+        }
+      : undefined;
+  const nextStage: PhaseAction | undefined =
+    activeStageIdx < lastStageIdx
+      ? {
+          label: t('uxDrill.debate.nextStage', { stage: stageName(activeStageIdx + 1) }),
+          onClick: () => setManualStageIdx(activeStageIdx + 1),
+          testId: 'debate-next-stage-btn',
+        }
+      : undefined;
   const activeChip = selectedChipIdx !== null ? connectors[selectedChipIdx] : null;
 
   return (
@@ -191,6 +195,13 @@ export function DebateStagePanel() {
       <div data-testid="debate-round-indicator">
         <PhaseBar
           title={t('uxDrill.debate.stagesLabel')}
+          progress={{
+            label: t('uxDrill.debate.turnLabel'),
+            current: Math.min(userTurnCount + 1, DEBATE_TARGET_TURNS),
+            total: DEBATE_TARGET_TURNS,
+            testId: 'debate-turn-progress',
+          }}
+          secondaryActions={[previousStage, nextStage]}
           steps={DEBATE_STAGE_KEYS.map((stageKey, idx) => ({
             id: stageKey,
             label: `${idx + 1}. ${t(stageKey)}`,

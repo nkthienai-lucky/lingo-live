@@ -279,7 +279,9 @@
   "interpretControls": {
     "title": "Điều khiển Phiên dịch Đồng thời",
     "directionLabel": "Chiều dịch hiện tại",
-    "swapBtn": "Đổi chiều dịch"
+    "swapBtn": "Đổi chiều dịch",
+    "ruleToTarget": "Bạn nói tiếng Việt, AI chỉ dịch sang {{lang}}, không bình luận.",
+    "ruleToSource": "Bạn nói {{lang}}, AI chỉ dịch sang tiếng Việt, không bình luận."
   },
   "debateSetupBar": {
     "title": "Thiết lập Tranh biện (Debate Mode)",

@@ -2,37 +2,7 @@ import { AlertTriangle, Scale } from 'lucide-react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { SelectField } from '../ui/SelectField';
-
-const ADVANCED_DEBATE_BANDS = new Set([
-  'B2',
-  'C1',
-  'C2',
-  'IELTS 7.0',
-  'IELTS 7.5',
-  'IELTS 8.0',
-  '7.0',
-  '7.5',
-  '8.0',
-  'HSK 5',
-  'HSK 6',
-  'N2',
-  'N1',
-  'J2',
-  'J1',
-  'J1+',
-  'TOPIK 4',
-  'TOPIK 5',
-  'TOPIK 6',
-]);
-
-function isRecommendedDebateBand(band: string): boolean {
-  const upper = band.trim().toUpperCase();
-  if (ADVANCED_DEBATE_BANDS.has(upper)) {
-    return true;
-  }
-  const num = Number.parseFloat(upper);
-  return Number.isFinite(num) && num >= 7.0;
-}
+import { isAdvancedDebateBand } from '../m4/debateBands';
 
 /**
  * Lazy-loaded setup panel for `Debate Mode` (`FR-16`) rendered inside `SetupSheet`:
@@ -43,7 +13,7 @@ export default function DebateSetupBar({ disabled }: { disabled?: boolean }) {
   const debateDraft = useAppStore((s) => s.debateDraft);
   const setDebateDraft = useAppStore((s) => s.setDebateDraft);
 
-  const showBandWarning = !isRecommendedDebateBand(targetBand);
+  const showBandWarning = !isAdvancedDebateBand(targetBand);
 
   return (
     <div

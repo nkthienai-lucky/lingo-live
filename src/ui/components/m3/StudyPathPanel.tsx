@@ -454,29 +454,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               </p>
                             </div>
 
-                            <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:shrink-0 md:items-center">
-                              <button
-                                type="button"
-                                aria-pressed={isDone}
-                                onClick={() => void handleToggleCompleted(lesson.id)}
-                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium md:w-auto ${
-                                  isDone
-                                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {isDone ? (
-                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                ) : (
-                                  <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-                                )}
-                                <span>
-                                  {isDone
-                                    ? t('components.studyPath.markUndone')
-                                    : t('components.studyPath.markDone')}
-                                </span>
-                              </button>
-
+                            <div className="grid w-full grid-cols-[1fr_auto] gap-2 md:flex md:w-auto md:shrink-0 md:items-center">
                               <button
                                 type="button"
                                 disabled={launchingId !== null}
@@ -492,6 +470,28 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                                 )}
                                 <span>{t('components.studyPath.startLesson')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={isDone}
+                                onClick={() => void handleToggleCompleted(lesson.id)}
+                                data-testid={`study-lesson-mark-${lesson.id}`}
+                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium md:w-auto ${
+                                  isDone
+                                    ? 'text-[var(--state-success)]'
+                                    : 'text-[var(--text-secondary)] underline decoration-dotted underline-offset-4 hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {isDone ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <Circle className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span>
+                                  {isDone
+                                    ? t('components.studyPath.markUndone')
+                                    : t('components.studyPath.markDone')}
+                                </span>
                               </button>
                             </div>
                           </li>

@@ -116,6 +116,9 @@
     "stageOpening": "Mở bài",
     "stageRebuttal": "Phản biện",
     "stageClosing": "Kết luận",
+    "turnLabel": "Lượt",
+    "prevStage": "Về phần: {{stage}}",
+    "nextStage": "Sang phần: {{stage}}",
     "connectorsLabel": "Từ nối gợi ý ({{band}}) — chạm để xem nghĩa",
     "noAudioNote": "Chỉ hiển thị chữ và nghĩa, không phát âm trong lúc tranh biện."
   },

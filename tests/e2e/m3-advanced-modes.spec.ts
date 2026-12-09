@@ -286,7 +286,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     ws0.sendJson({ setupComplete: {} });
 
     await expect(page.getByTestId('interpret-controls')).toBeVisible();
-    await expect(page.getByTestId('interpret-direction-label')).toHaveText('VI → EN');
+    await expect(page.getByTestId('interpret-direction-label')).toHaveText('VI ➜ EN');
     await expect(page.getByRole('button', { name: /H: Mở gợi ý/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /R: Nói lại chậm hơn/i })).toHaveCount(0);
 
@@ -316,7 +316,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     expect((setup1.setup as Record<string, unknown>).sessionResumption).toEqual({});
     expect(JSON.stringify(setup1.setup)).toContain('vi-VN');
     ws1.sendJson({ setupComplete: {} });
-    await expect(page.getByTestId('interpret-direction-label')).toHaveText('EN → VI');
+    await expect(page.getByTestId('interpret-direction-label')).toHaveText('EN ➜ VI');
 
     // End Interpret session -> Summary-only Debrief with 0 REST evaluator calls
     await endStageSession(page);

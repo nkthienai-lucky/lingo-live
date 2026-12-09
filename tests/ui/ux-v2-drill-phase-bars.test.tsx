@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetAppStoreForTesting } from '../../src/state/appStore';
+import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import type { ReflexRuntimeState } from '../../src/state/sessionTypes';
 import DiaryTimerBar from '../../src/ui/components/m3/DiaryTimerBar';
@@ -10,6 +10,9 @@ import DebateStagePanel from '../../src/ui/components/m4/DebateStagePanel';
 import PronunciationDrillPanel from '../../src/ui/components/m4/PronunciationDrillPanel';
 import ReflexStageBar from '../../src/ui/components/m4/ReflexStageBar';
 import RetellPhaseBar from '../../src/ui/components/m4/RetellPhaseBar';
+import InterpretControls from '../../src/ui/components/m3/InterpretControls';
+import DebateSetupBar from '../../src/ui/components/m3/DebateSetupBar';
+import { isAdvancedDebateBand } from '../../src/ui/components/m4/debateBands';
 import { seriousAxeViolations } from './helpers/axeScan';
 
 beforeEach(() => {
@@ -307,5 +310,57 @@ describe('Debate (UX-MODE-19)', () => {
     expect(speak).not.toHaveBeenCalled();
     expect(screen.getByText(/Mở bài: Theo quan điểm của tôi/)).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it('shows "Lượt n/6" and lets the learner move the stage by hand (UX-MODE-28)', () => {
+    useSessionStore.setState({
+      sessionState: 'Ready',
+      activeMode: 'debate',
+      activeLanguage: 'en',
+      activeTargetBand: 'B1',
+      turns: [],
+    });
+    render(<DebateStagePanel />);
+    expect(screen.getByTestId('debate-turn-progress')).toHaveTextContent('Lượt 1/6');
+    const active = () =>
+      screen.getByTestId('debate-round-indicator').querySelector('[aria-current]');
+    expect(active()).toHaveTextContent('Mở bài');
+    expect(screen.queryByTestId('debate-prev-stage-btn')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('debate-next-stage-btn'));
+    expect(active()).toHaveTextContent('Phản biện');
+    fireEvent.click(screen.getByTestId('debate-next-stage-btn'));
+    expect(active()).toHaveTextContent('Kết luận');
+    expect(screen.queryByTestId('debate-next-stage-btn')).toBeNull();
+    fireEvent.click(screen.getByTestId('debate-prev-stage-btn'));
+    expect(active()).toHaveTextContent('Phản biện');
+  });
+
+  it('shares one advanced-band rule between setup and stage (UX-MODE-34)', () => {
+    expect(isAdvancedDebateBand('IELTS 7.0')).toBe(true);
+    expect(isAdvancedDebateBand('B1')).toBe(false);
+    // A score scale beyond 9 (TOEIC) is not "7.0+".
+    expect(isAdvancedDebateBand('160')).toBe(false);
+    useAppStore.setState({ settings: { ...useAppStore.getState().settings, preferredBand: 'B1' } });
+    render(<DebateSetupBar />);
+    expect(screen.getByTestId('debate-band-advisory')).toBeInTheDocument();
+  });
+});
+
+describe('Interpret rule (UX-MODE-30)', () => {
+  it('states the rule as "VI ➜ EN" and has no Rollover counter', () => {
+    useSessionStore.setState({
+      sessionState: 'Ready',
+      activeMode: 'interpret',
+      activeLanguage: 'en',
+      interpretDirection: 'to_target',
+      interpretRolloverCount: 3,
+    });
+    render(<InterpretControls />);
+    expect(screen.getByTestId('interpret-direction-label')).toHaveTextContent('VI ➜ EN');
+    expect(screen.getByTestId('interpret-rule')).toHaveTextContent(
+      'Bạn nói tiếng Việt, AI chỉ dịch sang EN',
+    );
+    expect(screen.queryByText(/Rollover/)).toBeNull();
   });
 });
