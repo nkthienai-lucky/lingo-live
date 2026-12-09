@@ -248,7 +248,7 @@ export function WordLookupModal({
             (err instanceof LingoAppError && err.code === 'LL-NET-201');
           const formatted =
             err instanceof LingoAppError && err.code === 'LL-EVAL-502'
-              ? 'LL-EVAL-502: Không thể đọc kết quả tra từ từ AI. Hãy bấm Thử lại.'
+              ? t('components.wordLookupModal.parseError')
               : formatUiError(err);
           setErrorMessage(
             isOffline
@@ -401,7 +401,7 @@ export function WordLookupModal({
       ) {
         setErrorMessage(
           err instanceof LingoAppError && err.code === 'LL-EVAL-502'
-            ? 'LL-EVAL-502: Không thể đọc kết quả tra từ từ AI. Hãy bấm Thử lại.'
+            ? t('components.wordLookupModal.parseError')
             : formatUiError(err),
         );
       }

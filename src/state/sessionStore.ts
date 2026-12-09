@@ -220,7 +220,7 @@ function resolveStartMistakes(
   }
   const byId = new Map<string, MistakeEntry>();
   for (const m of mistakes) {
-    if (m.language === language && m.status === 'open' && !m.deletedAt) {
+    if (m.language === language && m.status === 'open' && !m.deletedAt && !m.dismissedAt) {
       byId.set(m.id, m);
     }
   }

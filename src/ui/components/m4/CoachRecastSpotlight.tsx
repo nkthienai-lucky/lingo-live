@@ -127,7 +127,7 @@ export function CoachRecastSpotlight() {
         language: activeLanguage,
         phrase: recastSentence,
         ...(resolvedPhonetics ? { phonetics: resolvedPhonetics } : {}),
-        meaningVi: 'Câu gợi ý tự nhiên (Coach Recast)',
+        meaningVi: t('components.coachRecast.pinnedMeaning'),
         ...(latestRecast.contextSentence ? { contextNote: latestRecast.contextSentence } : {}),
       });
     } catch (err) {
@@ -195,7 +195,9 @@ export function CoachRecastSpotlight() {
           ) : (
             <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          <span>{isPinned ? 'Đã ghim' : 'Ghim'}</span>
+          <span>
+            {isPinned ? t('components.coachRecast.pinned') : t('components.coachRecast.pin')}
+          </span>
         </button>
       </div>
     </section>

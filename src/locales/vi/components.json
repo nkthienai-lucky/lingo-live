@@ -164,7 +164,8 @@
     "previousWord": "Từ trước: {{phrase}}",
     "lookupEach": "Tra từng từ:",
     "retry": "Thử lại",
-    "listenSlowLabel": "Nghe mẫu chậm 0.85x"
+    "listenSlowLabel": "Nghe mẫu chậm 0.85x",
+    "parseError": "LL-EVAL-502: Không thể đọc kết quả tra từ từ AI. Hãy bấm Thử lại."
   },
   "confirmEndExamModal": {
     "title": "Xác nhận nộp bài thi sớm?",
@@ -404,6 +405,9 @@
     "title": "Điểm nhấn sửa câu (Coach)",
     "repeatHint": "Hãy nói lại câu này để ghi nhớ",
     "listenSample": "Nghe mẫu",
-    "regionLabel": "Gợi ý nói tự nhiên hơn (Coach Recast)"
+    "regionLabel": "Gợi ý nói tự nhiên hơn (Coach Recast)",
+    "pinned": "Đã ghim",
+    "pin": "Ghim",
+    "pinnedMeaning": "Câu gợi ý tự nhiên (Coach Recast)"
   }
 }
