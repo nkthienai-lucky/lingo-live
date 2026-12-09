@@ -306,6 +306,8 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     // Verify CatalogBrowser loaded 100 items for A1 (20/page -> Trang 1/5)
     const catalog = page.getByTestId('catalog-browser');
     await expect(catalog).toBeVisible();
+    // WP-2.7: Khám phá opens on the learner's band (default B1), so pick A1 explicitly.
+    await catalog.getByTestId('catalog-level-tab-A1').click();
     await expect(catalog.getByTestId('catalog-level-completion')).toHaveText('0/100');
     await expect(catalog.getByTestId('catalog-pagination-info')).toHaveText(
       'Trang 1/5 · 100 tình huống',
