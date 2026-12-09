@@ -52,7 +52,7 @@ export function KeyVaultModal({ isOpen, onClose }: KeyVaultModalProps) {
             onClick={onClose}
             className="lingo-press lingo-focusable min-h-10 inline-flex w-full shrink-0 items-center justify-center rounded-xl bg-[var(--state-success)] px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 sm:w-auto"
           >
-            Đóng &amp; Bắt đầu
+            Hoàn tất &amp; Bắt đầu
           </button>
         </div>
       )}
