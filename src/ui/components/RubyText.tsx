@@ -11,7 +11,7 @@ export interface RubyTextProps {
 /**
  * XSS-safe Furigana `<ruby>` renderer (`BR-10`, `BR-11`, `TC-24`).
  * Renders `parseJaRuby(text)` AST segments via pure React JSX text nodes (zero `dangerouslySetInnerHTML`)
- * with `<rt className="text-[0.7em]">` (`>= 0.6875em`).
+ * with `<rp>` fallbacks; `<rt>` size comes from tokens.css (`max(0.6875em, 0.6875rem)`).
  */
 export function RubyText({ text, showRuby = true, className, lang }: RubyTextProps) {
   const rendered = showRuby
@@ -19,7 +19,9 @@ export function RubyText({ text, showRuby = true, className, lang }: RubyTextPro
         seg.type === 'ruby' ? (
           <ruby key={`${idx}-${seg.base}`}>
             {seg.base}
-            <rt className="text-[0.7em]">{seg.rt}</rt>
+            <rp>(</rp>
+            <rt>{seg.rt}</rt>
+            <rp>)</rp>
           </ruby>
         ) : (
           <Fragment key={`${idx}-text`}>{seg.text}</Fragment>

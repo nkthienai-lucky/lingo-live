@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `ADR-005` |
-| **Phiên bản** | `v1.1` *(Bổ sung chống clock-skew `server_updated_at`, Single-Tenant fail-closed `503` & PBKDF2 `600_000` E2EE)* |
+| **Phiên bản** | `v1.2` *(Thêm "Ghi chú đính chính (2026-12-09)" về nguồn khóa mã hóa `encryptedKeyVault`; không đổi quyết định; trước đó `v1.1`: chống clock-skew `server_updated_at`, Single-Tenant fail-closed `503` & PBKDF2 `600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [interface-and-protocol-spec.md](../specs/interface-and-protocol-spec.md) |
 
 ---
@@ -37,3 +37,15 @@ Chọn **Phương án 1: Cloudflare Pages Functions + D1 làm lớp Đồng bộ
 ### Hệ quả (Consequences)
 - **Tích cực**: Chạy hoàn toàn trên Cloud 24/7 (không cần bật PC, không VPS, \$0), thoát hoàn toàn rủi ro mất dữ liệu iOS Safari 7 ngày (`R-06`), đồng bộ đa thiết bị chỉ trong vài trăm ms.
 - **Đánh đổi**: Khi cấu hình lần đầu trên Cloudflare Dashboard, người dùng tạo 1 D1 database và đặt 1 biến secret `SYNC_TOKEN` (có thể tự động hóa migration trong `deploy-web.yml`).
+
+---
+
+## 4. Ghi chú đính chính (2026-12-09)
+
+Mục 4 của §3 phía trên (đồng bộ `apiKeys`/`encryptedKeyVault` bằng Sync Passphrase "chỉ giữ trên RAM") **không khớp hoàn toàn với code hiện hành**. Thực tế theo code (đã đọc `functions/api/auth/vault-key.ts`, `functions/_lib/googleAuth.ts`, `src/state/appStore.ts`, `src/adapters/web/CloudSyncAdapter.ts`):
+
+1. **Khóa được dẫn xuất ở server.** `GET /api/auth/vault-key` (cần phiên Google hợp lệ) trả `vaultKey = deriveUserVaultSecret(session.sub, env)`. Hàm này tính HMAC-SHA-256 trên chuỗi `lingo-live-vault-v1:google:<sub>` bằng khóa là SHA-256 của secret chủ (`env.KEY_VAULT_SECRET`, nếu thiếu thì `env.SESSION_SECRET`, nếu thiếu thì `env.GOOGLE_CLIENT_SECRET` kèm hậu tố cố định `:lingo-live-account-vault-v1`), mã hóa base64url. Kết quả **tất định theo user** và không phụ thuộc điều người dùng nhập.
+2. **Client dùng chính chuỗi đó làm "passphrase".** `runCloudSync` lấy `vaultKey` khi đã đăng nhập Google và không có passphrase truyền vào, bật `includeApiKeys`, rồi `CloudSyncAdapter` mã hóa danh sách key bằng `PBKDF2-HMAC-SHA-256` (`600.000` vòng) + `AES-256-GCM` thành `encryptedKeyVault` đẩy lên D1. Primitive mã hóa đúng như §3 mục 4, nhưng **bí mật đầu vào không do người dùng nắm giữ**. Trong các lời gọi UI đã đọc, `runCloudSync()` không được gọi kèm passphrase người dùng nhập (`CloudSyncSettingsPanel.tsx:70`); đường truyền passphrase vẫn tồn tại ở mức API (`runCloudSync(passphrase?)`, `syncDelta({ passphrase })`).
+3. **Hệ quả.** Bên vận hành Pages (giữ secret ở mục 1) cùng khả năng đọc bản ghi D1 **về nguyên tắc có thể suy ra khóa giải mã** `encryptedKeyVault`. Cơ chế hiện tại **không** phải E2EE bằng passphrase của người dùng và không nên được mô tả như vậy trong UI hay tài liệu. Ghi chú này không khẳng định máy chủ đã từng truy cập hay sẽ truy cập nội dung đó.
+4. **Không thay đổi trong đợt UI/UX v2 `UX-1`.** Không thiết kế lại mật mã; tài liệu `BR-35` (`SPEC-FUNC-01`) có ghi chú tương ứng; copy giao diện đồng bộ phải nói đúng cơ chế thật (việc của đợt sau).
+5. **Cần quyết định riêng (`OD-07`, `PLAN-UX-V2` §7 `D-1`).** Đề xuất phương án **passphrase E2EE** (người dùng đặt Sync Passphrase, chỉ giữ trên RAM; PBKDF2 `600.000` + AES-256-GCM như §3 mục 4; máy mới phải nhập passphrase; cần migration giải mã gói cũ bằng `vaultKey` rồi mã hóa lại, và rà soát bảo mật) so với các phương án giữ nguyên-nhưng-nói-thật, bọc khóa lai, hoặc ngừng đồng bộ key. Chưa chọn phương án nào; trạng thái "lệch tài liệu" của mục §3 mục 4 kéo dài cho tới khi có quyết định.

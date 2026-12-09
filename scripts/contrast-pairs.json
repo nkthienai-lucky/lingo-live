@@ -1,0 +1,257 @@
+{
+  "_doc": "WCAG 2.2 contrast pairs checked against src/ui/styles/tokens.css by tests/ui/ContrastTokens.test.tsx (text >= 4.5:1, non-text >= 3:1). Semi-transparent foregrounds are composited over the pair background.",
+  "pairs": [
+    {
+      "kind": "text",
+      "fg": "--text-primary",
+      "bg": "--bg-canvas",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-primary",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-primary",
+      "bg": "--bg-elevated",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-primary",
+      "bg": "--bg-recessed",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-primary",
+      "bg": "--surface-control",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-secondary",
+      "bg": "--bg-canvas",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-secondary",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-secondary",
+      "bg": "--bg-elevated",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-secondary",
+      "bg": "--bg-recessed",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--text-secondary",
+      "bg": "--surface-control",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--accent-text",
+      "bg": "--bg-canvas",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--accent-text",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--accent-text",
+      "bg": "--bg-elevated",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--accent-text",
+      "bg": "--tint-brand-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-ai-speaking",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-ai-speaking",
+      "bg": "--tint-ai-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-recording",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-recording",
+      "bg": "--tint-rec-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-waiting",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-waiting",
+      "bg": "--tint-wait-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-success",
+      "bg": "--bg-surface",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--state-success",
+      "bg": "--tint-success-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-success",
+      "bg": "--state-success-solid",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-success",
+      "bg": "--state-success-solid-hover",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-accent",
+      "bg": "--accent-solid-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-accent",
+      "bg": "--accent-solid-hover",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-danger",
+      "bg": "--state-danger-solid",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-danger",
+      "bg": "--state-danger-solid-hover",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-danger",
+      "bg": "--state-recording-btn",
+      "min": 4.5
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong",
+      "bg": "--bg-canvas",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong",
+      "bg": "--bg-elevated",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong",
+      "bg": "--surface-control",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong-hover",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong-hover",
+      "bg": "--bg-elevated",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--border-control-strong-hover",
+      "bg": "--surface-control",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--ring-focus",
+      "bg": "--bg-canvas",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--ring-focus",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--state-success",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--state-recording",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--accent-text",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--accent-coral",
+      "bg": "--bg-surface",
+      "min": 3.0
+    }
+  ]
+}

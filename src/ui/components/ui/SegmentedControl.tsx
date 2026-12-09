@@ -1,4 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -19,6 +26,11 @@ export interface SegmentedControlProps<T extends string | number> {
   fullWidth?: boolean;
   testId?: string;
   className?: string;
+  /**
+   * `group` (default) keeps the legacy `role="group"` + `aria-pressed` toggle buttons.
+   * `radio` is for mutually exclusive choices: `radiogroup`/`radio`, roving tabindex, arrow keys.
+   */
+  semantics?: 'group' | 'radio';
 }
 
 interface ThumbRect {
@@ -29,8 +41,9 @@ interface ThumbRect {
 }
 
 /**
- * Accessible pill segmented selector (`role="group"` + `aria-pressed`) with GPU-composited
- * sliding active thumb (`transform: translate3d`) and graceful fallback when layout metrics are 0.
+ * Accessible pill segmented selector (`role="group"` + `aria-pressed`, or `semantics="radio"` for
+ * a roving-tabindex radiogroup) with GPU-composited sliding active thumb
+ * (`transform: translate3d`) and graceful fallback when layout metrics are 0.
  */
 export function SegmentedControl<T extends string | number>({
   ariaLabel,
@@ -43,6 +56,7 @@ export function SegmentedControl<T extends string | number>({
   fullWidth = false,
   testId,
   className = '',
+  semantics = 'group',
 }: SegmentedControlProps<T>) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -105,6 +119,48 @@ export function SegmentedControl<T extends string | number>({
     };
   }, [measureThumb, options.length, value]);
 
+  const isRadio = semantics === 'radio';
+  // Roving tabindex: the checked radio is the single tab stop (first enabled one if none checked).
+  const firstEnabledIndex = options.findIndex((option) => !option.disabled);
+  const tabStopIndex =
+    activeIndex >= 0 && !options[activeIndex]?.disabled ? activeIndex : firstEnabledIndex;
+
+  const handleRadioKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    let direction: 1 | -1 | null = null;
+    let target = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      direction = 1;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      direction = -1;
+    } else if (event.key === 'Home') {
+      target = firstEnabledIndex;
+    } else if (event.key === 'End') {
+      for (let i = options.length - 1; i >= 0; i -= 1) {
+        if (!options[i].disabled) {
+          target = i;
+          break;
+        }
+      }
+    } else {
+      return;
+    }
+    event.preventDefault();
+    if (direction !== null) {
+      for (let step = 1; step <= options.length; step += 1) {
+        const candidate =
+          (((index + direction * step) % options.length) + options.length) % options.length;
+        if (!options[candidate].disabled) {
+          target = candidate;
+          break;
+        }
+      }
+    }
+    if (target >= 0 && target !== index) {
+      buttonRefs.current[target]?.focus();
+      onChange(options[target].value);
+    }
+  };
+
   const isEqualGrid = fullWidth && !scrollable;
   const layoutClasses = isEqualGrid
     ? 'grid w-full grid-flow-col auto-cols-fr'
@@ -126,7 +182,7 @@ export function SegmentedControl<T extends string | number>({
   return (
     <div
       ref={containerRef}
-      role="group"
+      role={isRadio ? 'radiogroup' : 'group'}
       aria-label={ariaLabel}
       data-testid={testId}
       onScroll={scrollable ? updateScrollFade : undefined}
@@ -164,7 +220,15 @@ export function SegmentedControl<T extends string | number>({
             data-testid={option.testId}
             disabled={option.disabled}
             aria-label={option.ariaLabel}
-            aria-pressed={active}
+            {...(isRadio
+              ? {
+                  role: 'radio' as const,
+                  'aria-checked': active,
+                  tabIndex: idx === tabStopIndex ? 0 : -1,
+                  onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) =>
+                    handleRadioKeyDown(event, idx),
+                }
+              : { 'aria-pressed': active })}
             onClick={() => onChange(option.value)}
             className={`lingo-press lingo-focusable relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium disabled:cursor-not-allowed disabled:opacity-45 ${isEqualGrid ? 'min-w-0 overflow-hidden text-ellipsis' : fullWidth ? 'min-w-0 flex-1' : 'shrink-0'} ${sizeClasses} ${
               active

@@ -996,11 +996,12 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       act(() => {
         useAppStore.getState().setPwaUpdateReady(async () => undefined);
       });
-      expect(screen.getByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Đã có bản cập nhật mới/i)).toBeInTheDocument();
 
       // Open Gemini API Key modal from empty-key prompt (header Key Vault button removed)
       expect(screen.queryByRole('button', { name: /Key Vault/i })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('empty-key-vault-cta'));
+      // App shows a boot skeleton (UX-NAV-16) until bootstrap resolves, so wait for the CTA.
+      fireEvent.click(await screen.findByTestId('empty-key-vault-cta'));
       expect(await screen.findByRole('dialog')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
@@ -1034,9 +1035,13 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         useAppStore.setState({ lastAppError: createAppError('LL-SYNC-802') });
       });
       expect(document.documentElement.dataset.theme).toBe('light');
-      expect(screen.getByRole('alert')).toHaveTextContent(/LL-SYNC-802/);
-      fireEvent.click(screen.getByRole('button', { name: /Đóng thông báo lỗi/i }));
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      // UX-XC-13/WP-1.4: DEGRADED errors surface as a polite dismissible banner (role=status), not role=alert.
+      const errorSurface = await screen.findByTestId('error-surface');
+      expect(errorSurface).toHaveAttribute('data-surface', 'banner');
+      expect(errorSurface).toHaveAttribute('role', 'status');
+      expect(errorSurface).toHaveTextContent(/LL-SYNC-802/);
+      fireEvent.click(within(errorSurface).getByRole('button', { name: /Đóng thông báo/i }));
+      expect(screen.queryByTestId('error-surface')).not.toBeInTheDocument();
 
       // From Debrief, Evaluating with evaluatingOrigin === 'debrief' MUST stay on 'debrief'
       act(() => {

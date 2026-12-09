@@ -1,1 +1,17 @@
-{}
+{
+  "tabs": {
+    "badgeCount_other": "{{count}} mục"
+  },
+  "phaseBar": {
+    "stepsLabel": "Các bước",
+    "stepDone": "đã xong",
+    "stepSkipped": "đã bỏ qua",
+    "timerLabel": "Thời gian",
+    "paused": "Tạm dừng",
+    "reconnecting": "Đang nối lại — đồng hồ tạm dừng",
+    "progress": "{{label}} {{current}}/{{total}}"
+  },
+  "iconButton": {
+    "missingLabel": "IconButton cần aria-label không rỗng."
+  }
+}

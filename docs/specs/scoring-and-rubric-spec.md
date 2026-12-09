@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.2` *(Cập nhật EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
+| **Phiên bản** | `v1.3` *(UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; trước đó `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
 
 ---
@@ -85,6 +85,11 @@
 
 ### 2.3. Đếm Từ đệm theo Ngữ cảnh (`contextualFillerCount`)
 - Các từ đa nghĩa như `like`, `actually` (`en`), `就是`, `然后` (`zh`), `その`, `あの` (`ja`), `그`, `어` (`ko`) không thể đếm chính xác bằng đếm chuỗi thô; vì vậy danh sách ứng viên (`um/uh/ờm/えーと/那个/음...`) được đưa vào prompt để **Evaluator LLM phân biệt từ đệm thật theo ngữ cảnh câu** và trả về qua trường `contextualFillerCount`.
+
+### 2.4. Mức tin cậy kết quả (`EvaluationTrustLevel`) & cờ `isLocalPlaceholder`
+- `getEvaluationTrustLevel(session)` (`src/state/evaluationHelpers.ts`) suy ra mức hiển thị từ dữ liệu lưu bền: `unscored` (chưa có `evaluation`), `audio` (kết quả Evaluator thật, `evaluationMode !== 'text_fallback'`), `estimated` (chấm bằng transcript hoặc có `decisionCalibration` — hiển thị nhãn "Ước lượng"), `placeholder` (chấm dự phòng cục bộ: `overallBand` chỉ là band mục tiêu, **không** phải điểm thật). `getTrustedBandDisplay()` chỉ trả band cho `audio`/`estimated`.
+- **`placeholder` được nhận diện bằng cờ lưu bền `EvaluationResult.isLocalPlaceholder?: true`** do `buildTextFallbackEvaluation` ghi (cùng `evaluationMode === 'text_fallback'` và không có `decisionCalibration`). So khớp chuỗi ghi chú cũ (`TEXT_FALLBACK_NOTES_VI`) **chỉ còn là fallback** cho bản ghi lưu trước UX-1; đổi câu chữ ghi chú không còn làm hỏng nhận diện. Trường tùy chọn, tương thích ngược (`BR-17`).
+- Lưu ý: `EvaluationResultSchema` cũng nhận cờ này khi parse phản hồi Evaluator; cờ chỉ khiến bản ghi hiển thị là "điểm tạm thời", không có rủi ro bảo mật.
 
 ---
 

@@ -451,7 +451,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(requestSlowRepeat).not.toHaveBeenCalled();
 
       fireEvent.keyDown(window, { key: 'Escape' });
-      const dialog = screen.getByRole('dialog');
+      const dialog = screen.getByRole('alertdialog');
       expect(dialog).toHaveTextContent(/Xác nhận nộp bài thi sớm/i);
       expect(endSession).not.toHaveBeenCalled();
 
@@ -527,7 +527,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       });
 
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.getByRole('dialog')).toHaveTextContent(/Xác nhận nộp bài thi sớm/i);
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(/Xác nhận nộp bài thi sớm/i);
 
       const spaceDuringConfirm = new KeyboardEvent('keydown', {
         code: 'Space',
@@ -546,7 +546,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(cycleTranscriptLevel).not.toHaveBeenCalled();
 
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(endSession).not.toHaveBeenCalled();
     });
 
@@ -1743,7 +1743,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         />,
       );
 
-      const dialog = screen.getByRole('dialog');
+      const dialog = screen.getByRole('alertdialog');
       expect(dialog).toHaveTextContent('3/11');
       fireEvent.click(within(dialog).getByRole('button', { name: /Tiếp tục làm bài/i }));
       expect(onCancel).toHaveBeenCalledTimes(1);
@@ -1860,7 +1860,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         </div>,
       );
 
-      const confirmDialog = screen.getByRole('dialog');
+      const confirmDialog = screen.getByRole('alertdialog');
       expect(confirmDialog.contains(document.activeElement)).toBe(true);
 
       const cancelBtn = within(confirmDialog).getByRole('button', { name: /Tiếp tục làm bài/i });
@@ -2047,7 +2047,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         </div>,
       );
 
-      const dialog = screen.getByRole('dialog');
+      const dialog = screen.getByRole('alertdialog');
       dialog.focus();
       expect(document.activeElement).toBe(dialog);
 

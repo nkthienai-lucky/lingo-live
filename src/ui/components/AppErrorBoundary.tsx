@@ -1,6 +1,9 @@
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
 import { Component, type ReactNode } from 'react';
 import { t } from '../../locales';
+import { useAppStore } from '../../state/appStore';
+import { useSessionStore } from '../../state/sessionStore';
+import { canReloadNow, reloadApp } from '../utils/reloadApp';
 
 export interface AppErrorBoundaryProps {
   children: ReactNode;
@@ -14,6 +17,8 @@ interface AppErrorBoundaryState {
 /**
  * Top-level React ErrorBoundary wrapping lazy-loaded screens (`<Suspense>`)
  * so chunk or render failures surface an accessible recovery CTA without exposing raw error objects.
+ * Reload is offered only when `BR-31` allows it (`Idle`/`Debrief`); inside a live session the only
+ * action is to try rendering the screen again, so a crash never discards the session.
  */
 export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
   override state: AppErrorBoundaryState = { hasError: false };
@@ -31,34 +36,83 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
       this.props.onReload();
       return;
     }
-    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
-      window.location.reload();
+    reloadApp();
+  };
+
+  private readonly handleRetry = () => {
+    this.setState({ hasError: false });
+  };
+
+  private readonly handleHome = () => {
+    const session = useSessionStore.getState();
+    if (session.sessionState !== 'Idle') {
+      session.resetToIdle();
     }
+    useAppStore.getState().setActiveScreen('home');
+    this.setState({ hasError: false });
   };
 
   override render() {
-    if (this.state.hasError) {
-      return (
-        <main className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-4 py-12 text-center">
-          <div
-            role="alert"
-            className="flex w-full flex-col items-center gap-3 rounded-2xl border border-[var(--state-recording)] bg-[var(--bg-surface)] p-6"
-          >
-            <AlertTriangle className="h-8 w-8 text-[var(--state-recording)]" aria-hidden="true" />
-            <p className="text-sm font-medium text-[var(--text-primary)]">{t('errors.generic')}</p>
-            <button
-              type="button"
-              onClick={this.handleReload}
-              className="lingo-press lingo-focusable inline-flex items-center gap-2 rounded-xl bg-[var(--state-recording-btn)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>{t('errors.reloadApp')}</span>
-            </button>
-          </div>
-        </main>
-      );
+    if (!this.state.hasError) {
+      return this.props.children;
     }
 
-    return this.props.children;
+    const canReload = canReloadNow();
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-4 py-12 text-center">
+        <div
+          role="alert"
+          className="flex w-full flex-col items-center gap-3 rounded-2xl border border-[var(--state-recording)] bg-[var(--bg-surface)] p-6"
+        >
+          <AlertTriangle className="h-8 w-8 text-[var(--state-recording)]" aria-hidden="true" />
+          <p className="text-sm font-medium text-[var(--text-primary)]">{t('errors.generic')}</p>
+          {!canReload && (
+            <p className="text-sm text-[var(--text-secondary)]">{t('uxShell.boundary.busyHint')}</p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {canReload ? (
+              <>
+                <button
+                  type="button"
+                  onClick={this.handleReload}
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('errors.reloadApp')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={this.handleHome}
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
+                >
+                  <Home className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('uxShell.boundary.home')}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={this.handleRetry}
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('errors.retry')}</span>
+                </button>
+                {/* Way out when the retry keeps failing: same teardown path as "Về trang chủ". */}
+                <button
+                  type="button"
+                  onClick={this.handleHome}
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
+                >
+                  <Home className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('uxShell.boundary.endSession')}</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   }
 }

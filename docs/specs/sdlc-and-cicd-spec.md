@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-OPS-01` |
-| **Phiên bản** | `v1.3` *(Đồng bộ `ADR-005`, `Gate M1/M2/M3`, `wrangler.toml`/`migrations/`, `.m4a`, `injectRegister: false` & Workbox `runtimeCaching`)* |
+| **Phiên bản** | `v1.4` *(UX-1: cổng `check:locales`, ngân sách chunk `check-bundle`, project Playwright mobile, Lighthouse 3 route, `theme-boot.js` tĩnh, manifest tách icon; trước đó `v1.3`: `ADR-005`, `Gate M1/M2/M3`, `wrangler.toml`/`migrations/`, `.m4a`, `injectRegister: false` & Workbox `runtimeCaching`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-06` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [07-roadmap-and-risk-register.md](../07-roadmap-and-risk-register.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
 
 ---
@@ -56,13 +56,16 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 - **Trigger**: `pull_request` vào `main`, `push` lên `main`.
 - **Pipeline**:
   1. **Docs & Schema Gate**: Kiểm tra markdown links (`Broken links: []`), `Doc ID` headers **chỉ áp dụng trên** `docs/[0-9]*.md`, `docs/specs/*.md`, `docs/adr/*.md`, và validate JSON `ScenarioPack`/`ExamPack` bằng `Zod`.
-  2. **Static Analysis**: `npm ci`, `eslint`, `prettier --check`, `tsc --noEmit`.
+  1b. **Locale Gate (UX-1)**: `npm run check:locales` (`scripts/check-locales.mjs`; cũng chạy trong `deploy-web.yml`): **fail** khi thiếu khóa tĩnh trong `t('…')`, lệch `{{var}}` giữa các locale hoặc lệch khóa với locale khác `vi`; khóa không dùng chỉ là cảnh báo (baseline `60/573` khi đo ở `WP-1.0`, đa số thuộc khối đóng băng, xóa ở `WP-3.5`). Khóa dựng động bằng template literal trong `t(…)` coi cả tiền tố là "đang dùng"; khóa truyền qua biến do TypeScript (`LocaleKey`) kiểm.
+  2. **Static Analysis**: `npm ci`, `eslint`, `prettier --check`, `tsc --noEmit`. ESLint có `no-restricted-syntax` (mức `warn` ở UX-1, nâng `error` ở `WP-3.5`) chặn `JSXText` chứa chữ tiếng Việt trong `src/**/*.tsx` (baseline `246` cảnh báo / `42` file).
   3. **Unit & Contract Tests (`Vitest`)**: Coverage **>= 80%** cho các module lõi trong `src/core/{audio,gemini,scoring,storage}` và `src/adapters/`.
   4. **Build & Bundle Size Gate**:
      - `vite build` (kịch bản & đề thi đặt trong `public/packs/*.json` để `fetch()` theo nhu cầu, không import tĩnh vào bundle).
      - Đo tổng `gzip -9` của mọi `<script src>` + `<link rel="modulepreload">` trong `dist/index.html` **phải `< 180KB`**; kiểm tra từng ảnh trong `public/packs/images/*.webp` **`<= 50KB/file`** (bộ ảnh starter `<= 300KB`) và từng clip HSKK `public/packs/audio/*.m4a` **`<= 40KB/file`**.
+     - **Ngân sách theo chunk (UX-1, `scripts/check-bundle.mjs` → `CHUNK_BUDGET_BYTES`)**: in kích thước từng chunk (gzip-9) và **fail** khi chunk `StageScreen` `> 30 KiB`, CSS `> 20 KiB`, mỗi chunk `*Modal-*` `> 10 KiB`. `public/theme-boot.js` (script pre-paint tĩnh ~`432 B` gzip) được tính là một "entry JS" (CSP `script-src 'self'` cấm script inline nên không dùng `<script>` nội tuyến) — số entry web hiện là `2`. Mục tiêu UX v2 (kế hoạch, **không** do script thực thi): tổng entry web `<= 159.970 B` (`147.682 B` gốc + 12 KiB); ngưỡng cứng của script vẫn `184.320 B`.
   5. **E2E Mock-WS (`Playwright`)**:
      - Chromium dùng `--use-fake-ui-for-media-stream` & `--use-fake-device-for-media-stream`.
+     - **Project mobile (UX-1)**: `mobile-chromium` (Pixel 7, `hasTouch`) và `mobile-webkit` (iPhone 14), chỉ chạy `tests/e2e/ux-v2-*.spec.ts` (gồm smoke axe `ux-v2-a11y-smoke.spec.ts`, ratchet `serious+critical`; skipped ở `chromium`/`webkit` desktop). `mobile-webkit` chưa chạy cục bộ được — lần chạy CI đầu xác nhận baseline axe (có thể lệch Chromium).
      - WebKit Linux dùng `page.addInitScript()` tiêm mock `AudioEngineAdapter` (vì WebKit headless thiếu fake audio flags); `TC-12` mock `window.isSecureContext = false`.
   6. **Security & Secret Scan**: `npm audit --omit=dev --audit-level=high` (runtime deps) và `gitleaks` (`fetch-depth: 0`, kèm `.gitleaks.toml` chỉ allowlist mock key `AIzaSyTEST_MOCK_KEY_*`).
 
@@ -73,7 +76,8 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
   - **CSP Header**: `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
   - **Permissions & Security**: `Permissions-Policy: microphone=(self)`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (Preview thêm `X-Robots-Tag: noindex`).
   - **Cache Control (Bắt buộc cho Rollback & `BR-31`)**: `/`, `/sw.js`, `/index.html`, `/manifest.webmanifest` → `Cache-Control: no-cache, no-store, must-revalidate`; `/worklets/pcm-processor.js`, `/packs/*` → `Cache-Control: no-cache, must-revalidate`; `/assets/*` → `Cache-Control: public, max-age=31536000, immutable`.
-- **Post-Deploy Gate**: Chạy Lighthouse CI kiểm tra `categories.performance >= 90`, `categories.accessibility >= 90` *(lưu ý Lighthouse 12+ đã bỏ category `pwa`)* kết hợp Playwright assert `manifest.webmanifest`, icons (`192`, `512`) và `serviceWorker.controller` active.
+- **Tài sản tĩnh phục vụ `'self'` (UX-1)**: `public/theme-boot.js` (`<script src="/theme-boot.js">`, chặn render, đặt `data-theme` + `theme-color` trước paint từ `localStorage['lingo.theme.v1']`); manifest `vite.config.ts` có `theme_color`/`background_color` = `#090b10` (= `--bg-canvas` dark) và icon `any` + `maskable` **tách riêng** (`192`/`512`), kèm `public/icons/apple-touch-icon-180.png`. Các PNG này do script dev một lần `scripts/dev/make-apple-icon.mjs` (Playwright Chromium vẽ canvas lên nền lấy từ `icon-512.png`) tạo ra — **không** chạy trong CI.
+- **Post-Deploy Gate**: Chạy Lighthouse (`lighthouse@12.8.2`, **median 3 lần/route**) cho **3 route** `/`, `/?screen=library`, `/?screen=settings`, mỗi route phải có `categories.performance >= 90` và `categories.accessibility >= 90` *(lưu ý Lighthouse 12+ đã bỏ category `pwa`)*, kết hợp Playwright assert `manifest.webmanifest`, icons (`192`, `512`) và `serviceWorker.controller` active. *Lưu ý:* app chưa đọc tham số `screen` (chỉ dùng làm `returnTo` OAuth) nên hiện cả 3 route đều đo màn Home; phép đo ba màn chỉ có nghĩa khi điều hướng theo URL được làm (`WP-2.7`).
 
 ### Workflow 3: `release-mobile.yml` — Đóng gói Capacitor Android & iOS (M3)
 - **Trigger**: Push tag `v*-mobile.*` hoặc `v[0-9]*.[0-9]*.[0-9]*` (chỉ chạy job nếu thư mục `android/` hoặc `ios/` đã tồn tại) hoặc `workflow_dispatch`.

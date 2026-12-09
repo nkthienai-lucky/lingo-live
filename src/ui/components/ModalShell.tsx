@@ -1,5 +1,13 @@
 import { X } from 'lucide-react';
-import { useId, useRef, type ReactNode, type RefObject } from 'react';
+import {
+  useId,
+  useRef,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { t } from '../../locales';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 
 export interface ModalShellProps {
@@ -16,13 +24,25 @@ export interface ModalShellProps {
   dialogTestId?: string;
   bodyClassName?: string;
   footer?: ReactNode;
+  /** `alertdialog` for confirmations that interrupt the user (`ConfirmEndExamModal`). */
+  role?: 'dialog' | 'alertdialog';
+  /** Id of the element inside `children` that describes the dialog (`aria-describedby`). */
+  descriptionId?: string;
+  /** Tapping the dim backdrop closes the dialog (default). Disable for destructive confirmations. */
+  closeOnBackdrop?: boolean;
+  /** Hide the header "X" for dialogs whose footer already offers an explicit cancel. */
+  hideCloseButton?: boolean;
+  /** `sheet` anchors the panel to the bottom edge on mobile (used by `ui/Sheet`). */
+  placement?: 'center' | 'sheet';
   children: ReactNode;
 }
 
 /**
  * Shared accessible modal primitive (`SPEC-UX-01` §5):
- * - Backdrop blur + sticky header + scrollable body + optional sticky footer
- * - Focus trapping, Escape close, and focus restoration via `useDialogFocus`
+ * - Rendered in a portal on `document.body`, so ancestor transforms/`inert` never affect it
+ * - Backdrop closes only when both press and release land on it (drag-select safe)
+ * - Focus trapping, top-of-stack Escape, scroll lock and background `inert` via `useDialogFocus`
+ * - Sticky header + scrollable body + optional sticky footer, height in `dvh`
  * - Guaranteed `tabIndex={-1}` and uniform `min-h-11 min-w-11` close target
  */
 export function ModalShell({
@@ -32,17 +52,23 @@ export function ModalShell({
   subtitle,
   icon,
   headerBadge,
-  closeLabel = 'Đóng',
+  closeLabel,
   maxWidthClass = 'max-w-xl',
   initialFocusRef,
   closeButtonRef,
   dialogTestId,
   bodyClassName = 'flex flex-col gap-4',
   footer,
+  role = 'dialog',
+  descriptionId,
+  closeOnBackdrop = true,
+  hideCloseButton = false,
+  placement = 'center',
   children,
 }: ModalShellProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const pressedOnBackdropRef = useRef(false);
 
   useDialogFocus({
     isOpen,
@@ -51,27 +77,41 @@ export function ModalShell({
     onClose,
   });
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
-  return (
+  const handleBackdropPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    pressedOnBackdropRef.current = event.target === event.currentTarget;
+  };
+
+  const isSheet = placement === 'sheet';
+
+  return createPortal(
     <div
+      onPointerDown={handleBackdropPointerDown}
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        const pressedOnBackdrop = pressedOnBackdropRef.current;
+        pressedOnBackdropRef.current = false;
+        if (closeOnBackdrop && pressedOnBackdrop && e.target === e.currentTarget) {
           onClose();
         }
       }}
-      className="lingo-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
+      className={`lingo-backdrop-in fixed inset-0 z-50 flex justify-center bg-[var(--scrim,rgb(2_6_23/0.7))] p-3 backdrop-blur-sm max-sm:backdrop-blur-none sm:p-4 ${
+        isSheet ? 'items-end max-sm:p-0 sm:items-center' : 'items-center'
+      }`}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         data-testid={dialogTestId}
-        className={`lingo-modal-in flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-white/10 shadow-2xl focus:outline-none`}
+        className={`lingo-modal-in flex max-h-[min(90dvh,calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] ring-1 ring-[var(--ring-inset-highlight,rgb(255_255_255/0.1))] shadow-2xl focus:outline-none ${
+          isSheet ? 'max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)]' : ''
+        }`}
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5">
           <div className="flex min-w-0 items-start gap-3">
@@ -96,18 +136,22 @@ export function ModalShell({
             </div>
           </div>
 
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label={closeLabel}
-            onClick={onClose}
-            className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent text-[var(--text-secondary)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          {!hideCloseButton && (
+            <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label={closeLabel ?? t('uxOverlay.modal.close')}
+              onClick={onClose}
+              className="lingo-press lingo-focusable min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent text-[var(--text-secondary)] hover:border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
         </header>
 
-        <div className={`flex-1 overflow-y-auto px-5 py-4 ${bodyClassName}`}>{children}</div>
+        <div className={`flex-1 overflow-y-auto overscroll-contain px-5 py-4 ${bodyClassName}`}>
+          {children}
+        </div>
 
         {footer && (
           <footer className="grid shrink-0 grid-cols-1 gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 max-sm:[&>button]:w-full sm:flex sm:items-center sm:justify-end sm:gap-2.5">
@@ -115,7 +159,8 @@ export function ModalShell({
           </footer>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

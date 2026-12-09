@@ -16,6 +16,11 @@ vi.mock('../../src/ui/components/GeminiApiKeyPanel', () => ({
 import { KeyVaultModal } from '../../src/ui/components/KeyVaultModal';
 
 const TOKENS_CSS = readFileSync(resolve(__dirname, '../../src/ui/styles/tokens.css'), 'utf8');
+const PAIRS = (
+  JSON.parse(readFileSync(resolve(__dirname, '../../scripts/contrast-pairs.json'), 'utf8')) as {
+    pairs: Array<{ kind: 'text' | 'nontext'; fg: string; bg: string; min: number }>;
+  }
+).pairs;
 
 /** Returns the body of the first `{ ... }` block whose selector contains `selectorNeedle`. */
 function blockBody(selectorNeedle: string): string {
@@ -26,23 +31,12 @@ function blockBody(selectorNeedle: string): string {
   return TOKENS_CSS.slice(open + 1, close);
 }
 
-function token(body: string, name: string): string {
-  const match = new RegExp(`${name}\\s*:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(body);
-  if (!match) throw new Error(`token ${name} missing or not a #rrggbb hex`);
-  return match[1];
-}
-
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrastRatio(a: string, b: string): number {
-  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+function declarations(body: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const m of body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    map.set(m[1], m[2].replace(/\s+/g, ' ').trim());
+  }
+  return map;
 }
 
 const THEME_BLOCKS = {
@@ -50,6 +44,83 @@ const THEME_BLOCKS = {
   'light (prefers-color-scheme)': ":root:not([data-theme='dark'])",
   'light (explicit)': "[data-theme='light']",
 } as const;
+
+/** `:root {` with no selector list: theme-independent tokens shared by every theme. */
+const SHARED_BODY = (() => {
+  const idx = TOKENS_CSS.search(/^:root\s*\{/m);
+  if (idx === -1) return '';
+  return TOKENS_CSS.slice(TOKENS_CSS.indexOf('{', idx) + 1, TOKENS_CSS.indexOf('}', idx));
+})();
+
+type ThemeName = keyof typeof THEME_BLOCKS;
+
+/** Resolved cascade for a theme: shared tokens, then dark defaults, then the light overrides. */
+function themeTokens(theme: ThemeName): Map<string, string> {
+  const merged = new Map([
+    ...declarations(SHARED_BODY),
+    ...declarations(blockBody(THEME_BLOCKS.dark)),
+  ]);
+  if (theme !== 'dark') {
+    for (const [k, v] of declarations(blockBody(THEME_BLOCKS[theme]))) merged.set(k, v);
+  }
+  return merged;
+}
+
+function resolveVar(tokens: Map<string, string>, name: string): string {
+  let value = tokens.get(name);
+  if (value === undefined) throw new Error(`token ${name} missing`);
+  for (let i = 0; i < 5; i += 1) {
+    const ref = /^var\((--[\w-]+)\)$/.exec(value);
+    if (!ref) break;
+    value = tokens.get(ref[1]);
+    if (value === undefined) throw new Error(`token ${ref[1]} missing`);
+  }
+  return value;
+}
+
+type Rgba = [number, number, number, number];
+
+function parseColor(value: string): Rgba {
+  const hex = /^#([0-9a-fA-F]{6})$/.exec(value);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
+  }
+  const rgb = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*(?:\/\s*([\d.]+)\s*)?\)$/.exec(value);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), Number(rgb[4] ?? 1)];
+  throw new Error(`unsupported colour literal: ${value}`);
+}
+
+function luminance([r, g, b]: Rgba): number {
+  const [lr, lg, lb] = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function pairRatio(tokens: Map<string, string>, fgName: string, bgName: string): number {
+  const bg = parseColor(resolveVar(tokens, bgName));
+  const fgRaw = parseColor(resolveVar(tokens, fgName));
+  const a = fgRaw[3];
+  const fg: Rgba = [
+    fgRaw[0] * a + bg[0] * (1 - a),
+    fgRaw[1] * a + bg[1] * (1 - a),
+    fgRaw[2] * a + bg[2] * (1 - a),
+    1,
+  ];
+  const [hi, lo] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function relativeLuminance(hex: string): number {
+  return luminance(parseColor(hex));
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 describe('HF-08 success solid tokens meet WCAG AA (UX-DS-01)', () => {
   afterEach(() => {
@@ -62,14 +133,15 @@ describe('HF-08 success solid tokens meet WCAG AA (UX-DS-01)', () => {
     expect(contrastRatio('#ffffff', '#34d399')).toBeCloseTo(1.92, 1);
   });
 
-  for (const [theme, selector] of Object.entries(THEME_BLOCKS)) {
+  for (const theme of Object.keys(THEME_BLOCKS) as ThemeName[]) {
     it(`${theme}: --on-success on --state-success-solid (and hover) >= 4.5:1`, () => {
-      const body = blockBody(selector);
-      const fg = token(body, '--on-success');
-      expect(contrastRatio(fg, token(body, '--state-success-solid'))).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(fg, token(body, '--state-success-solid-hover'))).toBeGreaterThanOrEqual(
+      const tokens = themeTokens(theme);
+      expect(pairRatio(tokens, '--on-success', '--state-success-solid')).toBeGreaterThanOrEqual(
         4.5,
       );
+      expect(
+        pairRatio(tokens, '--on-success', '--state-success-solid-hover'),
+      ).toBeGreaterThanOrEqual(4.5);
     });
   }
 
@@ -83,5 +155,52 @@ describe('HF-08 success solid tokens meet WCAG AA (UX-DS-01)', () => {
     expect(btn.className).toContain('hover:bg-[var(--state-success-solid-hover)]');
     expect(btn.className).not.toMatch(/\btext-white\b/);
     expect(btn.className).not.toContain('bg-[var(--state-success)]');
+  });
+});
+
+describe('UX-DS-23 contrast pairs from scripts/contrast-pairs.json (WCAG 2.2 AA)', () => {
+  it('declares a non-trivial pair list covering text and non-text', () => {
+    expect(PAIRS.filter((p) => p.kind === 'text').length).toBeGreaterThanOrEqual(20);
+    expect(PAIRS.filter((p) => p.kind === 'nontext').length).toBeGreaterThanOrEqual(10);
+  });
+
+  for (const theme of Object.keys(THEME_BLOCKS) as ThemeName[]) {
+    it(`${theme}: every declared pair meets its minimum ratio`, () => {
+      const tokens = themeTokens(theme);
+      const failures = PAIRS.flatMap((p) => {
+        try {
+          const ratio = pairRatio(tokens, p.fg, p.bg);
+          return ratio < p.min ? [`${p.fg} on ${p.bg}: ${ratio.toFixed(2)} < ${p.min}`] : [];
+        } catch (error) {
+          return [`${p.fg} on ${p.bg}: ${(error as Error).message}`];
+        }
+      });
+      expect(failures).toEqual([]);
+    });
+  }
+
+  it('the two light blocks (OS preference and explicit) declare identical tokens', () => {
+    const a = declarations(blockBody(THEME_BLOCKS['light (prefers-color-scheme)']));
+    const b = declarations(blockBody(THEME_BLOCKS['light (explicit)']));
+    expect([...a.entries()]).toEqual([...b.entries()]);
+  });
+
+  it('control borders are at least 3:1 on the input surface (WCAG 1.4.11)', () => {
+    for (const theme of Object.keys(THEME_BLOCKS) as ThemeName[]) {
+      expect(
+        pairRatio(themeTokens(theme), '--border-control-strong', '--surface-control'),
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('theme-independent tokens live in one shared `:root {}` block', () => {
+    const shared = declarations(SHARED_BODY);
+    for (const name of ['--on-success', '--on-accent', '--on-danger', '--state-success-solid']) {
+      expect(shared.has(name), name).toBe(true);
+    }
+  });
+
+  it('unused --accent-amber token (3.19:1 on light) is gone', () => {
+    expect(TOKENS_CSS).not.toContain('--accent-amber');
   });
 });

@@ -20,6 +20,7 @@ import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { WarmupScreen } from '../../src/ui/screens/WarmupScreen';
 import { ModalShell } from '../../src/ui/components/ModalShell';
 import { SegmentedControl } from '../../src/ui/components/ui/SegmentedControl';
+import { t } from '../../src/locales';
 
 function makeManifest(): PackManifest {
   return {
@@ -745,7 +746,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         deleteApiKey: deleteApiKeyMock,
       });
 
-      const { container } = render(<KeyVaultModal isOpen onClose={onClose} />);
+      render(<KeyVaultModal isOpen onClose={onClose} />);
 
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAttribute('aria-modal', 'true');
@@ -769,7 +770,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
 
       // Raw key cleared from input and never exposed in DOM text
       expect(keyInput.value).toBe('');
-      expect(container.textContent).not.toContain(mockTestKey);
+      expect(document.body.textContent).not.toContain(mockTestKey);
       expect(screen.getByText('Key Dự Phòng')).toBeInTheDocument();
       expect(screen.getByText(/Model Gemini tự động:/i)).toBeInTheDocument();
       expect(screen.getByText('gemini-4-live')).toBeInTheDocument();
@@ -803,7 +804,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         addAndTestApiKey: addAndTestMock,
       });
 
-      const { container } = render(<KeyVaultModal isOpen onClose={vi.fn()} />);
+      render(<KeyVaultModal isOpen onClose={vi.fn()} />);
 
       fireEvent.change(screen.getByLabelText(/^Gemini API Key$/i), {
         target: { value: invalidKey },
@@ -815,7 +816,7 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         expect(alert).toHaveTextContent(/LL-AUTH-102/);
       });
       expect(useAppStore.getState().apiKeys).toHaveLength(0);
-      expect(container.textContent).not.toContain(invalidKey);
+      expect(document.body.textContent).not.toContain(invalidKey);
     });
 
     it('resets transient inputs/errors/confirmDeleteId on close and surfaces switchActiveKey/deleteApiKey errors cleanly', async () => {
@@ -1028,9 +1029,16 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
       fireEvent.click(screen.getByTestId('google-sync-now-btn'));
       await waitFor(() => {
         const alert = screen.getByRole('alert');
-        expect(alert.textContent).not.toContain('AIzaSyTEST_MOCK_KEY');
-        expect(alert.textContent).toContain('[REDACTED]');
+        // UX-XC-29: non-AppError failures surface the generic message, never the raw error text.
+        expect(alert).toHaveTextContent(t('errors.generic'));
       });
+      // Scan the whole document (overlays render in portals): no secret may appear anywhere.
+      const pageText = document.body.textContent ?? '';
+      expect(pageText).not.toContain('AIzaSyTEST_MOCK_KEY');
+      expect(pageText).not.toContain('UI_LEAK');
+      expect(pageText).not.toContain('?key=');
+      expect(pageText).not.toContain('Unexpected fetch failure');
+      expect(document.body.innerHTML).not.toContain('AIzaSyTEST_MOCK_KEY');
     });
   });
 
@@ -1072,16 +1080,19 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
 
     it('closes ModalShell on backdrop click while ignoring clicks inside the dialog surface', () => {
       const onClose = vi.fn();
-      const { container } = render(
+      render(
         <ModalShell isOpen={true} onClose={onClose} title="Cửa sổ thử nghiệm">
           <p>Nội dung hộp thoại</p>
         </ModalShell>,
       );
 
+      fireEvent.pointerDown(screen.getByText('Nội dung hộp thoại'));
       fireEvent.click(screen.getByText('Nội dung hộp thoại'));
       expect(onClose).not.toHaveBeenCalled();
 
-      const backdrop = container.firstElementChild as HTMLElement;
+      // ModalShell is portaled to <body>; the backdrop is the dialog's parent (WP-1.2, UX-DS-06).
+      const backdrop = screen.getByRole('dialog').parentElement as HTMLElement;
+      fireEvent.pointerDown(backdrop);
       fireEvent.click(backdrop);
       expect(onClose).toHaveBeenCalledTimes(1);
     });

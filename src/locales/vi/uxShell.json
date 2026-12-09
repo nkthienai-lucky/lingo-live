@@ -1,1 +1,55 @@
-{}
+{
+  "skipToContent": "Bỏ qua tới nội dung chính",
+  "navLabel": "Điều hướng chính",
+  "loadingScreen": "Đang tải màn hình...",
+  "signIn": "Đăng nhập",
+  "signInGoogle": "Đăng nhập Google",
+  "googleAccount": "Tài khoản Google: {{name}}",
+  "themeToLight": "Đang dùng giao diện Tối. Bấm để chuyển sang Sáng",
+  "themeToSystem": "Đang dùng giao diện Sáng. Bấm để theo Hệ thống",
+  "themeToDark": "Đang dùng giao diện Hệ thống. Bấm để chuyển sang Tối",
+  "title": {
+    "home": "Trang chủ",
+    "warmup": "Khởi động",
+    "stage": "Đang luyện nói",
+    "debrief": "Tổng kết",
+    "library": "Thư viện",
+    "settings": "Cài đặt"
+  },
+  "offline": {
+    "pill": "Ngoại tuyến",
+    "banner": "Bạn đang ngoại tuyến. Lịch sử, Sổ lỗi và Thư viện vẫn dùng được; cần mạng để nói với AI."
+  },
+  "error": {
+    "code": "Mã: {{code}}",
+    "copyCode": "Sao chép mã lỗi",
+    "copy": "Sao chép",
+    "copied": "Đã chép",
+    "dismiss": "Đóng thông báo"
+  },
+  "errorCta": {
+    "switchKey": "Đổi API key",
+    "selectModel": "Chọn model khác",
+    "retry": "Thử lại",
+    "configureSync": "Mở cài đặt đồng bộ",
+    "openHttps": "Mở bản HTTPS",
+    "requestMic": "Tôi đã cấp quyền, thử lại",
+    "reloadPwa": "Tải lại ứng dụng",
+    "exportBackup": "Sao lưu ngay"
+  },
+  "boundary": {
+    "home": "Về trang chủ",
+    "close": "Đóng",
+    "endSession": "Kết thúc phiên",
+    "busyHint": "Đang trong phiên luyện nói nên chưa tải lại ứng dụng. Bạn có thể thử hiển thị lại màn hình này."
+  },
+  "chunk": {
+    "unavailable": "Phần này tạm thời chưa tải được. Phiên luyện của bạn vẫn được giữ nguyên.",
+    "reloadPrompt": "Không tải được một phần của ứng dụng, có thể do có bản cập nhật mới hoặc mạng yếu.",
+    "reload": "Tải lại"
+  },
+  "pwa": {
+    "later": "Để sau",
+    "offlineReady": "Ứng dụng đã sẵn sàng dùng ngoại tuyến."
+  }
+}

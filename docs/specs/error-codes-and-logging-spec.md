@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-ERR-01` |
-| **Phiên bản** | `v1.2` *(Bổ sung `CONFIGURE_SYNC`, `LL-SYNC-805`, `503 SYNC_NOT_CONFIGURED` & cập nhật `.m4a`, tổng 50 mã lỗi)* |
+| **Phiên bản** | `v1.3` *(UX-1: `ErrorSurface` theo severity, thông điệp người dùng `err.*` làm nguồn duy nhất, bảng §3.9 mã → bề mặt/CTA toàn cục, `LL-DB-606` fallback khởi tạo adapter; **không đổi mã/severity/retry/`recoveryAction`/`messageKey`**; đính chính tổng 51 mã)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](interface-and-protocol-spec.md) · [functional-spec.md](functional-spec.md) · [sdlc-and-cicd-spec.md](sdlc-and-cicd-spec.md) · [ui-ux-spec.md](ui-ux-spec.md) |
 
 ---
@@ -45,8 +45,8 @@ export interface AppError {
   code: LingoErrorCode;         // vd: 'LL-NET-205'
   severity: ErrorSeverity;
   retryable: boolean;
-  messageKey?: string;          // Key i18n tùy chọn (vd: 'err.net.rate_limit') để hỗ trợ locales/en.json
-  userMessageVi: string;        // Câu thông báo tiếng Việt mặc định
+  messageKey?: string;          // Key i18n (vd: 'err.net.rate_limit') — nguồn chân lý của thông điệp, xem §2.1
+  userMessageVi: string;        // Câu thông báo tiếng Việt mặc định; ERROR_CATALOG đọc từ src/locales/vi/err.json
   recoveryAction: RecoveryAction;
   httpStatus?: number;
   wsCloseCode?: number;
@@ -58,10 +58,22 @@ export interface AppError {
 ### Ánh xạ Mức độ nghiêm trọng (`ErrorSeverity`) → Hành vi UI
 | Severity | Hành vi Giao diện (`SPEC-UX-01`) | Ví dụ |
 | :--- | :--- | :--- |
-| **`FATAL`** | Modal / Màn hình chặn rõ ràng + CTA khắc phục | HTTP không an toàn (`LL-AUD-301`), thiếu core store sau rollback (`LL-DB-607`). |
-| **`RECOVERABLE`** | Banner/Toast nổi có nút hành động 1 chạm | Hết hạn key (`LL-AUTH-102`), rớt WS (`LL-NET-202`), từ chối mic (`LL-AUD-302`). |
-| **`DEGRADED`** | Banner vàng không chặn luồng (app chạy chế độ dự phòng) | Evaluator `429` (`LL-EVAL-503`), Evaluator `503/Timeout/Offline` (`LL-EVAL-506`), rollback version-less thành công (`LL-DB-601`). |
-| **`INFO`** | Pill/Thông báo nhẹ tự ẩn hoặc chú thích nhỏ | Cắt bớt clip WAV vừa `5.5MB` (`LL-EVAL-501`), dọn FIFO audio cũ (`LL-DB-604`). |
+| **`FATAL`** | Khối chặn `ErrorSurface` (`role="alert"`, không nút đóng) + CTA khắc phục | HTTP không an toàn (`LL-AUD-301`), thiếu core store sau rollback (`LL-DB-607`). |
+| **`RECOVERABLE`** | Banner đỏ đóng được, có nút hành động 1 chạm | Hết hạn key (`LL-AUTH-102`), rớt WS (`LL-NET-202`), từ chối mic (`LL-AUD-302`). |
+| **`DEGRADED`** | Banner vàng không chặn luồng (app chạy chế độ dự phòng) | Evaluator `429` (`LL-EVAL-503`), Evaluator `503/Timeout/Offline` (`LL-EVAL-506`). |
+| **`INFO`** | Pill tự ẩn sau 5 giây | Cắt bớt clip WAV vừa `5.5MB` (`LL-EVAL-501`), dọn FIFO audio cũ (`LL-DB-604`). |
+
+Ngoại lệ có chủ đích so với bảng trên: `LL-DB-601` (`DEGRADED`) hiển thị **pill** tự ẩn 5 giây và xóa `lastAppError` (không banner đỏ/vàng, vì mở DB version-less thành công là trạng thái bình thường với người học); `LL-CNT-702` (`FATAL` nhưng `recoveryAction: 'NONE'`) vẫn **đóng được** để UI không bao giờ kẹt.
+
+### 2.1. `ErrorSurface` — bề mặt lỗi toàn cục (`SPEC-UX-01` §5.4)
+
+- **Thông điệp**: lấy từ `src/locales/vi/err.json` theo `messageKey` (`err.<domain>.<name>`), **một nguồn duy nhất** — `ERROR_CATALOG[code].userMessageVi` đọc từ file này, không nhân đôi chuỗi trong bundle. `AppError` có `userMessageVi` ghi đè (khác catalog) giữ nguyên thông điệp ghi đè sau `scrubSecrets`. Lỗi **không** phải `AppError` hiển thị `errors.generic` (không lộ `err.message` thô như "Failed to fetch").
+- **Định dạng**: thông điệp trước, mã sau (`"<thông điệp> (Mã: LL-…)"`); mã `LL-*` hiển thị nhỏ kèm nút **Sao chép**. `formatUiError()` trả chuỗi này; `formatUiErrorParts()` và `resolveErrorMessage()` trả từng phần.
+- **Ngôn ngữ thông điệp** theo UI Glossary (`DOC-00` §4.1): dùng "Sao lưu", "Sổ lỗi", "Tải lại"; **không** dùng `SYNC_TOKEN`, `LWW`, `D1`, `WebSocket`, `TPM`, `SQLite`, `IndexedDB`, `WAV` ở copy chính.
+- **CTA**: ánh xạ 1-1 với `recoveryAction` qua `onAction(action)`; do `App.handleErrorAction` xử lý: `SWITCH_KEY`/`SELECT_MODEL` → mở KeyVault; `EXPORT_BACKUP`/`CONFIGURE_SYNC` → màn Cài đặt (chỉ khi không trong phiên); `OPEN_HTTPS` → chuyển sang `https:` khi `Idle`/`Debrief`; `RELOAD_PWA` → `reloadApp()`; còn lại xóa lỗi. `RELOAD_PWA` **ẩn khi phiên đang chạy** (`BR-31`).
+- **Phát thanh (`aria-live`)**: `assertive` (`role="alert"`) cho `FATAL` và `RECOVERABLE` ngoài phiên; trong phiên (`Connecting`/`SetupPending`/`Ready`/`Reconnecting`) mọi mức trừ `FATAL` là `polite` (`role="status"`) để không át tiếng AI.
+- **Khởi tạo thất bại** (`!bootstrapped && lastAppError`): khối chặn chỉ có CTA *Thử lại* (nạp lại adapter). Sau bootstrap, `FATAL` là thẻ nổi bật phía trên màn (không đóng được) để CTA *Sao lưu ngay* còn tới được Cài đặt; tự biến mất khi `lastAppError` bị xóa.
+- **`vite:preloadError`** (chunk lỗi) **không** phát `AppError` mới: xử lý trong `App` theo `BR-31` (xem `SPEC-UX-01` §5.6).
 
 ---
 
@@ -127,7 +139,7 @@ export interface AppError {
 | `LL-DB-603` | `RECOVERABLE` | `false` | Bộ nhớ trình duyệt đầy (`QuotaExceededError`), cần dọn audio hoặc export | `EXPORT_BACKUP` |
 | `LL-DB-604` | `INFO` | `false` | Đã tự động xóa clip WAV cũ nhất theo FIFO (`> 50MB / 15 phiên`) | `NONE` |
 | `LL-DB-605` | `RECOVERABLE` | `false` | File JSON Import sai `Zod` schema hoặc `schemaVersion` không tương thích | `EXPORT_BACKUP` |
-| `LL-DB-606` | `FATAL` | `true` | Lỗi khởi tạo hoặc mở `@capacitor-community/sqlite` / Filesystem trên Mobile (`M3`) | `RETRY` |
+| `LL-DB-606` | `FATAL` | `true` | Lỗi khởi tạo hoặc mở kho lưu trữ cục bộ: `@capacitor-community/sqlite` / Filesystem trên Mobile (`M3`) **và** là mã fallback khi khởi tạo adapter lỗi trên mọi target (kể cả Web; thông điệp trung tính, không nhắc "SQLite di động") | `RETRY` |
 | `LL-DB-607` | `FATAL` | `false` | Gặp `VersionError` khi rollback nhưng **thiếu core store bắt buộc** → chặn chạy và yêu cầu Export JSON | `EXPORT_BACKUP` |
 
 ### 3.7. `CNT` — Gói Nội dung, Tài nguyên, BYO & PWA (`LL-CNT-7xx`)
@@ -151,6 +163,55 @@ export interface AppError {
 | `LL-SYNC-803` | `INFO` | `false` | Phát hiện xung đột timestamp giữa 2 thiết bị, đã tự hợp nhất theo `LWW` | `NONE` |
 | `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 | `CONFIGURE_SYNC` |
 | `LL-SYNC-805` | `RECOVERABLE` | `false` | Payload sync sai schema, chứa audio/key thô hoặc vượt giới hạn (`400` / `413`) | `NONE` |
+
+### 3.9. Ánh xạ Mã → Bề mặt & CTA toàn cục (UX-1)
+
+Bảng chỉ mô tả **cách `App` hiển thị** (banner toàn cục); không thay đổi mã, severity, `retryable` hay `recoveryAction` ở §3.1–3.8. **Chặn** = khối `FATAL`; **Banner** = banner đỏ/vàng có CTA; **Pill** = tự ẩn 5 giây; **Inline** = gắn field/panel do màn sở hữu dùng `InlineAlert`/`ErrorSurface`. Nhãn CTA: `SWITCH_KEY` *Đổi API key*, `SELECT_MODEL` *Chọn model khác*, `RETRY` *Thử lại*, `CONFIGURE_SYNC` *Mở cài đặt đồng bộ*, `OPEN_HTTPS` *Mở bản HTTPS*, `REQUEST_MIC` *Tôi đã cấp quyền, thử lại*, `RELOAD_PWA` *Tải lại ứng dụng*, `EXPORT_BACKUP` *Sao lưu ngay*.
+
+| Mã | Sev | Bề mặt (toàn cục) | CTA toàn cục | Ghi chú |
+| :--- | :-: | :--- | :--- | :--- |
+| `LL-AUTH-101` / `102` | REC | Banner | Đổi API key | Mở KeyVault |
+| `LL-AUTH-103` | FATAL | Chặn | Sao lưu ngay | Sang Cài đặt; UI khôi phục đầy đủ thuộc gói khác |
+| `LL-AUTH-104` | REC | Banner | Thử lại | |
+| `LL-AUTH-105` | REC | Banner (Inline ở màn nhập mật khẩu) | Thử lại | |
+| `LL-NET-201` | REC | Banner + pill *Ngoại tuyến* ở header | Thử lại | |
+| `LL-NET-202` / `203` | REC | Banner (Stage: bề mặt riêng ở đợt 2) | Thử lại | |
+| `LL-NET-204` / `206` | REC | Banner / Inline | Thử lại | |
+| `LL-NET-205` | DEG | Banner vàng (`polite`) | Đổi API key | |
+| `LL-NET-207` | REC | Banner | Chọn model khác | Mở KeyVault |
+| `LL-AUD-301` | FATAL | Chặn | Mở bản HTTPS | CTA chỉ khi `Idle`/`Debrief` |
+| `LL-AUD-302` / `303` | REC | Banner | Tôi đã cấp quyền, thử lại | Hướng dẫn theo nền tảng: đợt 2 |
+| `LL-AUD-304` / `306` | REC | Banner | Thử lại | Gọi lại capture đồng bộ trong click (đợt 2) |
+| `LL-AUD-305` | FATAL | Chặn | Tải lại ứng dụng | CTA ẩn khi phiên chạy (`BR-31`) |
+| `LL-AUD-307` / `308` | INFO | Pill | — | |
+| `LL-LIVE-401` | REC | Banner | Thử lại | |
+| `LL-LIVE-402` / `403` | INFO | Pill | — | Stage có bề mặt riêng ở đợt 2 |
+| `LL-LIVE-404` | REC | Banner | Đổi API key | |
+| `LL-LIVE-405` / `406` | DEG | **Không hiện** (chỉ ring log) | — | `ErrorSurface` vẫn render nếu bị đẩy vào `lastAppError`; hiện chưa có đường nào làm vậy |
+| `LL-EVAL-501` / `505` | INFO | Pill / trạng thái rỗng Debrief | — | |
+| `LL-EVAL-502` / `506` | DEG | Banner vàng (Debrief: đợt 2) | Thử lại | |
+| `LL-EVAL-503` | DEG | Banner vàng | Đổi API key | Đếm lùi "Chấm lại sau {{s}}s": đợt 2 |
+| `LL-EVAL-504` | REC | Banner | Chọn model khác | |
+| `LL-DB-601` | DEG | **Pill** (không banner đỏ) | — | Tự ẩn 5s, xóa `lastAppError` |
+| `LL-DB-602` | REC | Banner | Thử lại | |
+| `LL-DB-603` | REC | Banner | Sao lưu ngay | |
+| `LL-DB-604` | INFO | Pill | — | |
+| `LL-DB-605` | REC | Banner (Inline ở màn Import) | Sao lưu ngay | |
+| `LL-DB-606` | FATAL | Chặn khi `!bootstrapped` (chỉ *Thử lại*) | Thử lại | Fallback khởi tạo adapter trên mọi target |
+| `LL-DB-607` | FATAL | Chặn | Sao lưu ngay | |
+| `LL-CNT-701` | REC | Banner | Thử lại | |
+| `LL-CNT-702` | FATAL (`NONE`) | Banner **đóng được** (Inline tại thẻ bài) | — | `FATAL` + `NONE` không chặn |
+| `LL-CNT-703` | DEG | Inline vàng | Thử lại | |
+| `LL-CNT-704` | REC | Inline gắn field | — | |
+| `LL-CNT-705` | DEG | **Không hiện** | — | Fallback chữ thô an toàn |
+| `LL-CNT-706` | DEG | Banner vàng (chỉ `Idle`/`Debrief`) | Tải lại ứng dụng | `BR-31` |
+| `LL-CNT-707` | REC | Inline | — | |
+| `LL-SYNC-801` / `804` | REC | Banner (Cài đặt) | Mở cài đặt đồng bộ | |
+| `LL-SYNC-802` | DEG | Banner vàng | Thử lại | Local-First: học bình thường |
+| `LL-SYNC-803` | INFO | Pill | — | |
+| `LL-SYNC-805` | REC | Banner | — | |
+
+Chưa có trong UX-1 (thuộc gói sở hữu màn, đợt 2–3): đếm lùi `429`, "Gửi chẩn đoán", hướng dẫn micro theo nền tảng, UI khôi phục/sao lưu đầy đủ cho `LL-AUTH-103`/`LL-DB-607`, điều hướng `#backup`/`#sync` (app chưa có router theo hash/URL; CTA chỉ mở màn Cài đặt).
 
 ---
 

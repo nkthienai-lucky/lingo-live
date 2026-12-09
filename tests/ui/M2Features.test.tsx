@@ -1,4 +1,6 @@
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppError } from '../../src/core/errors/AppError';
@@ -200,9 +202,25 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       expect(rubyEl).not.toBeNull();
       expect(rtEl).not.toBeNull();
       expect(rtEl).toHaveTextContent('かいぎ');
-      expect(rtEl?.className).toContain('text-[0.7em]');
+      // WP-1.1: `<rt>` size is owned by tokens.css (no inline shrinking class) with a >= 0.6875em floor.
+      expect(rtEl?.getAttribute('class') ?? '').not.toMatch(/text-\[/);
+      const tokensCss = readFileSync(resolve(__dirname, '../../src/ui/styles/tokens.css'), 'utf8');
+      const rtRule = /(?:^|\n)rt\s*\{([^}]*)\}/.exec(tokensCss);
+      expect(rtRule).not.toBeNull();
+      const rtFontSize = /font-size:\s*max\(\s*([\d.]+)em\s*,\s*([\d.]+)rem\s*\)/.exec(rtRule![1]);
+      expect(rtFontSize).not.toBeNull();
+      expect(parseFloat(rtFontSize![1])).toBeGreaterThanOrEqual(0.6875);
+      expect(parseFloat(rtFontSize![2])).toBeGreaterThanOrEqual(0.6875);
+      // `<rp>` fallbacks surround `<rt>` for engines without ruby support; tags stay inert text (no <img>).
+      expect(Array.from(container.querySelectorAll('rp')).map((rp) => rp.textContent)).toEqual([
+        '(',
+        ')',
+      ]);
+      expect(
+        readFileSync(resolve(__dirname, '../../src/ui/components/RubyText.tsx'), 'utf8'),
+      ).not.toMatch(/dangerouslySetInnerHTML\s*=|dangerouslySetInnerHTML:/);
       expect(container.querySelector('img')).toBeNull();
-      expect(container).toHaveTextContent('会議かいぎ<img src=x onerror=alert(1)>');
+      expect(container).toHaveTextContent('会議(かいぎ)<img src=x onerror=alert(1)>');
 
       // showRuby={false} strips annotations cleanly
       rerender(<RubyText text="{会議|かいぎ}です" showRuby={false} />);

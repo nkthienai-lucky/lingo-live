@@ -2,38 +2,55 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="LingoLive" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#090d16" />
+    <!-- Values mirror --bg-canvas (tokens.css); tests/ui/ux-v2-tokens-contract.test.ts keeps them in sync. -->
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090b10" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7fa" />
     <meta
       name="description"
       content="LingoLive — Luyện nói ngoại ngữ thời gian thực với Gemini Live"
     />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
+    <script src="/theme-boot.js"></script>
     <title>LingoLive</title>
     <style>
       :root {
-        --ll-bg: #090d16;
-        --ll-surface: #111827;
-        --ll-border: #233046;
+        --ll-bg: #090b10;
+        --ll-surface: #11141c;
+        --ll-border: rgb(148 163 184 / 0.14);
         --ll-text: #f8fafc;
         --ll-muted: #94a3b8;
         --ll-brand-bg: #172542;
         --ll-brand-fg: #60a5fa;
       }
       @media (prefers-color-scheme: light) {
-        :root {
-          --ll-bg: #f5f7fb;
+        :root:not([data-theme='dark']) {
+          --ll-bg: #f6f7fa;
           --ll-surface: #ffffff;
-          --ll-border: #cbd5e1;
+          --ll-border: rgb(15 23 42 / 0.1);
           --ll-text: #0f172a;
           --ll-muted: #475569;
           --ll-brand-bg: #dbeafe;
           --ll-brand-fg: #1d4ed8;
         }
+      }
+      :root[data-theme='light'] {
+        --ll-bg: #f6f7fa;
+        --ll-surface: #ffffff;
+        --ll-border: rgb(15 23 42 / 0.1);
+        --ll-text: #0f172a;
+        --ll-muted: #475569;
+        --ll-brand-bg: #dbeafe;
+        --ll-brand-fg: #1d4ed8;
       }
       html,
       body {
@@ -50,11 +67,12 @@
       }
       .ll-boot-shell {
         min-height: 100vh;
+        min-height: 100dvh;
       }
       .ll-boot-header {
         border-bottom: 1px solid var(--ll-border);
         background: var(--ll-surface);
-        padding: 0 16px;
+        padding: env(safe-area-inset-top, 0px) 16px 0;
       }
       .ll-boot-header-inner {
         margin: 0 auto;
@@ -125,6 +143,8 @@
         </main>
       </div>
     </div>
+    <!-- Live regions (toasts) live outside #root so a modal's inert mask never silences them. -->
+    <div id="ll-live-root" data-ll-live></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
