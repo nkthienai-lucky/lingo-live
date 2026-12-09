@@ -391,8 +391,9 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     await openTab(page, 'explore');
     await catalog.getByTestId('catalog-status-filter').selectOption('all');
     await catalog.getByTestId('catalog-domain-tech_projects').click();
-    await catalog.getByLabel('Từ khóa gợi ý kịch bản AI').fill('B2B SaaS');
-    await catalog.getByTestId('catalog-ai-expand-btn').click();
+    await catalog.getByTestId('catalog-ai-open-btn').click();
+    await page.getByLabel('Từ khóa gợi ý kịch bản AI').fill('B2B SaaS');
+    await page.getByTestId('catalog-ai-expand-btn').click();
 
     await expect(catalog.getByTestId('catalog-ai-status')).toContainText(
       'Đã thêm 10 tình huống AI',

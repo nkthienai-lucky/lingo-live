@@ -405,6 +405,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
 
       // Expand +10 tình huống AI
+      fireEvent.click(screen.getByTestId('catalog-ai-open-btn'));
       fireEvent.change(screen.getByLabelText('Từ khóa gợi ý kịch bản AI'), {
         target: { value: 'bán hàng B2B' },
       });

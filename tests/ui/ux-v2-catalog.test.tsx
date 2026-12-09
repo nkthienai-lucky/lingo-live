@@ -402,4 +402,51 @@ describe('CatalogBrowser v2 (WP-2.7)', () => {
     expect(startSession).not.toHaveBeenCalled();
     expect(useUiEphemeralStore.getState().pendingSituationId).toBeNull();
   });
+
+  describe('"Tạo thêm bằng AI" sheet (UX-NAV-34)', () => {
+    it('replaces the inline hint field: one button opens a sheet that summarises level and domain', () => {
+      seed(MIXED, 'A1');
+      render(<CatalogBrowser />);
+      expect(screen.queryByLabelText('Từ khóa gợi ý kịch bản AI')).toBeNull();
+      expect(screen.queryByTestId('catalog-ai-expand-btn')).toBeNull();
+      fireEvent.click(screen.getByTestId('catalog-ai-open-btn'));
+      const sheet = screen.getByTestId('catalog-ai-sheet');
+      expect(sheet).toHaveTextContent('Tạo thêm bằng AI');
+      expect(sheet).toHaveTextContent('10 tình huống mới (#101+)');
+    });
+
+    it('generates 10 with the typed hint, closes the sheet and reports the result in the page', async () => {
+      seed(MIXED, 'A1');
+      const generateAiCatalogBatch = vi.fn(async () =>
+        Array.from({ length: 10 }, () => ({}) as never),
+      );
+      useAppStore.setState({ generateAiCatalogBatch });
+      render(<CatalogBrowser />);
+      fireEvent.click(screen.getByTestId('catalog-ai-open-btn'));
+      fireEvent.change(screen.getByTestId('catalog-ai-hint-input'), { target: { value: 'B2B' } });
+      fireEvent.click(screen.getByTestId('catalog-ai-expand-btn'));
+      await waitFor(() =>
+        expect(generateAiCatalogBatch).toHaveBeenCalledWith(
+          expect.objectContaining({ topicHint: 'B2B', count: 10 }),
+        ),
+      );
+      await waitFor(() => expect(screen.queryByTestId('catalog-ai-sheet')).toBeNull());
+      expect(screen.getByTestId('catalog-ai-status')).toHaveTextContent('Đã thêm 10 tình huống AI');
+    });
+
+    it('without an active key it closes the sheet, opens the key vault and generates nothing', async () => {
+      seed(MIXED, 'A1');
+      useAppStore.setState({ apiKeys: [], activeKeyId: null });
+      const generateAiCatalogBatch = vi.fn(async () => []);
+      useAppStore.setState({ generateAiCatalogBatch });
+      const onOpenKeyVault = vi.fn();
+      render(<CatalogBrowser onOpenKeyVault={onOpenKeyVault} />);
+      fireEvent.click(screen.getByTestId('catalog-ai-open-btn'));
+      fireEvent.click(screen.getByTestId('catalog-ai-expand-btn'));
+      expect(onOpenKeyVault).toHaveBeenCalledTimes(1);
+      expect(generateAiCatalogBatch).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('catalog-ai-sheet')).toBeNull();
+      expect(screen.getByTestId('catalog-ai-status')).toHaveTextContent('thêm Gemini API key');
+    });
+  });
 });

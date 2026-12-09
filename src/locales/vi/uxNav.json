@@ -54,7 +54,35 @@
       "action": "Hoàn tác",
       "restored": "Đã khôi phục tình huống {{num}}"
     },
-    "pageInfo": "Trang {{page}}/{{total}} · {{count}} tình huống"
+    "pageInfo": "Trang {{page}}/{{total}} · {{count}} tình huống",
+    "region": "Kho bài luyện nói",
+    "levelsLabel": "Cấp độ luyện nói",
+    "searchLabel": "Tìm kiếm bài luyện nói",
+    "searchPlaceholder": "Tìm tên, vai, mục tiêu hoặc #001...",
+    "clearSearch": "Xóa từ khóa tìm kiếm",
+    "statusLabel": "Lọc trạng thái hoàn thành",
+    "domainsLabel": "Bộ lọc lĩnh vực giao tiếp",
+    "nextPage": "Trang sau",
+    "ai": {
+      "open": "Tạo thêm bằng AI",
+      "title": "Tạo thêm bằng AI",
+      "summary": "Cấp {{level}} · {{domain}} · 10 tình huống mới (#101+)",
+      "hintLabel": "Từ khóa gợi ý kịch bản AI",
+      "hintPlaceholder": "Gợi ý AI (vd: bán hàng B2B)...",
+      "note": "Để trống để AI tự chọn chủ đề phù hợp với cấp và lĩnh vực đang lọc.",
+      "submit": "Tạo 10 tình huống",
+      "generating": "Đang sinh AI...",
+      "cancel": "Hủy",
+      "needKey": "Vui lòng thêm Gemini API key hoạt động trước khi sinh tình huống AI.",
+      "added": "Đã thêm {{count}} tình huống AI mới (#101+) cho cấp độ {{level}}."
+    },
+    "card": {
+      "role": "Vai:",
+      "deleteAi": "Xóa tình huống AI {{num}}",
+      "favorite": "Yêu thích {{num}}",
+      "unfavorite": "Bỏ yêu thích {{num}}",
+      "clearTwist": "Bỏ biến cố {{num}}"
+    }
   },
   "backConfirm": {
     "title": "Rời khỏi buổi nói?",

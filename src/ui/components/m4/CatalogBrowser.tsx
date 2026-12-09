@@ -1,17 +1,4 @@
 import '../../../locales/lazy/nav';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Mic,
-  Search,
-  Shuffle,
-  Sparkles,
-  Star,
-  Trash2,
-  X,
-} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
@@ -33,19 +20,20 @@ import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore'
 import { useSessionStore } from '../../../state/sessionStore';
 import { useUiEphemeralStore, type CatalogStatusFilter } from '../../../state/uiEphemeralStore';
 import { formatUiError } from '../../utils/formatUiError';
-import { formatTrainingModeLabel, isRubyAstLanguage } from '../../utils/languageHelpers';
-import { RubyText } from '../RubyText';
-import { SelectField } from '../ui/SelectField';
+import { isRubyAstLanguage } from '../../utils/languageHelpers';
+import { CatalogAiSheet } from './CatalogAiSheet';
 import {
-  DOMAIN_LABELS_VI,
-  foldForSearch,
-  formatCatalogLevelBadge,
-  pickCardMode,
-  SPEAKING_DOMAINS,
-} from './catalogDisplay';
+  CatalogDomainChips,
+  CatalogLevelTabs,
+  CatalogScopeRow,
+  CatalogSearchRow,
+} from './CatalogFilters';
+import { CatalogPager } from './CatalogPager';
+import { CatalogSituationCard } from './CatalogSituationCard';
+import { CatalogEmpty, CatalogLoadError, CatalogSkeleton } from './CatalogStates';
+import { DOMAIN_LABELS_VI, foldForSearch, pickCardMode } from './catalogDisplay';
 
 const PAGE_SIZE = 20;
-const SKELETON_CARDS = 6;
 const UNDO_WINDOW_MS = 5_000;
 
 function scrollGridIntoView(el: HTMLElement | null): void {
@@ -136,6 +124,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [topicHint, setTopicHint] = useState('');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [aiSheetOpen, setAiSheetOpen] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ kind: 'success' | 'error'; message: string } | null>(
     null,
   );
@@ -287,6 +276,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     }));
   };
 
+  const handleToggleFavorite = (sit: CatalogSituation) => {
+    setFavPopSeqById((prev) => ({ ...prev, [sit.id]: (prev[sit.id] ?? 0) + 1 }));
+    void toggleFavoriteSituation(sit.id);
+  };
+
   const handleClearTwist = (sitId: string) => {
     setTwistByCardId((prev) => ({ ...prev, [sitId]: null }));
   };
@@ -417,12 +411,13 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       return;
     }
     if (!hasActiveKey) {
+      setAiSheetOpen(false);
       if (onOpenKeyVault) {
         onOpenKeyVault();
       }
       setAiStatus({
         kind: 'error',
-        message: 'Vui lòng thêm Gemini API key hoạt động trước khi sinh tình huống AI.',
+        message: t('uxNav.catalog.ai.needKey'),
       });
       return;
     }
@@ -438,9 +433,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         count: 10,
       });
       setTopicHint('');
+      setAiSheetOpen(false);
       setAiStatus({
         kind: 'success',
-        message: `Đã thêm ${created.length} tình huống AI mới (#101+) cho cấp độ ${activeLevelBadge}.`,
+        message: t('uxNav.catalog.ai.added', { count: created.length, level: activeLevelBadge }),
       });
     } catch (err) {
       setAiStatus({
@@ -466,7 +462,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   return (
     <section
       id="catalog-browser"
-      aria-label="Kho bài luyện nói"
+      aria-label={t('uxNav.catalog.region')}
       data-testid="catalog-browser"
       className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)]"
     >
@@ -485,127 +481,27 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="Cấp độ luyện nói"
-        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
-      >
-        {levelSpecs.map((spec) => {
-          const active = selectedLevelKey === spec.key;
-          return (
-            <button
-              key={spec.key}
-              type="button"
-              data-testid={`catalog-level-tab-${spec.key}`}
-              aria-pressed={active}
-              onClick={() => setSelectedLevelKey(spec.key)}
-              className={`lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
-                active
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
-              }`}
-            >
-              {spec.label}
-            </button>
-          );
-        })}
-      </div>
+      <CatalogLevelTabs
+        levelSpecs={levelSpecs}
+        selectedLevelKey={selectedLevelKey}
+        onSelect={setSelectedLevelKey}
+      />
 
-      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[1.15fr_1fr] lg:items-center">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_minmax(148px,auto)] sm:items-center">
-          <div className="relative w-full min-w-0">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Tìm kiếm bài luyện nói"
-              data-testid="catalog-search-input"
-              placeholder="Tìm tên, vai, mục tiêu hoặc #001..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-1.5 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Xóa từ khóa tìm kiếm"
-                onClick={() => setSearchQuery('')}
-                className="lingo-press lingo-focusable absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <SelectField
-            aria-label="Lọc trạng thái hoàn thành"
-            data-testid="catalog-status-filter"
-            value={statusFilter}
-            selectClassName="h-11 min-w-[144px]"
-            onChange={(e) => setStatusFilter(e.target.value as CatalogStatusFilter)}
-          >
-            <option value="all">{t('components.catalogBrowser.filterAll')}</option>
-            <option value="uncompleted">{t('components.catalogBrowser.filterUncompleted')}</option>
-            <option value="completed">{t('components.catalogBrowser.filterCompleted')}</option>
-            <option value="favorite">{t('components.catalogBrowser.filterFavorite')}</option>
-          </SelectField>
-        </div>
-
-        <div className="flex flex-col items-stretch gap-1.5 rounded-xl border border-[var(--state-ai-speaking)]/25 bg-[var(--tint-ai-bg)]/35 p-1 sm:flex-row sm:items-center">
-          <input
-            type="text"
-            aria-label="Từ khóa gợi ý kịch bản AI"
-            placeholder="Gợi ý AI (vd: bán hàng B2B)..."
-            value={topicHint}
-            disabled={isGeneratingAi || isSessionLocked}
-            onChange={(e) => setTopicHint(e.target.value)}
-            className="lingo-field h-9 max-sm:h-11 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-          />
-          <button
-            type="button"
-            data-testid="catalog-ai-expand-btn"
-            disabled={isGeneratingAi || isSessionLocked}
-            onClick={() => {
-              void handleExpandAiCatalog();
-            }}
-            className="lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
-          </button>
-        </div>
-      </div>
+      <CatalogSearchRow
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        isSessionLocked={isSessionLocked}
+        onOpenAi={() => setAiSheetOpen(true)}
+      />
 
       {hasQuery && (
-        <div className="flex flex-wrap items-center gap-2" data-testid="catalog-scope-row">
-          <button
-            type="button"
-            data-testid="catalog-scope-chip"
-            aria-pressed={searchScope === 'level'}
-            aria-label={t(
-              searchScope === 'level'
-                ? 'uxNav.catalog.scopeChipActiveHint'
-                : 'uxNav.catalog.scopeChipHint',
-              { level: activeLevelBadge },
-            )}
-            onClick={() => patchUi({ scope: searchScope === 'level' ? 'all' : 'level', page: 1 })}
-            className={`lingo-press lingo-focusable inline-flex min-h-9 max-sm:min-h-11 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
-              searchScope === 'level'
-                ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span>{t('uxNav.catalog.scopeChip', { level: activeLevelBadge })}</span>
-            {searchScope === 'level' && <X className="h-3.5 w-3.5" aria-hidden="true" />}
-          </button>
-          {searchScope === 'all' && (
-            <span className="text-xs text-[var(--text-secondary)]">
-              {t('uxNav.catalog.searchAllLevelsNote')}
-            </span>
-          )}
-        </div>
+        <CatalogScopeRow
+          searchScope={searchScope}
+          levelBadge={activeLevelBadge}
+          onToggle={() => patchUi({ scope: searchScope === 'level' ? 'all' : 'level', page: 1 })}
+        />
       )}
 
       {aiStatus && (
@@ -631,362 +527,76 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         </p>
       )}
 
-      <div
-        role="group"
-        aria-label="Bộ lọc lĩnh vực giao tiếp"
-        className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
-      >
-        <button
-          type="button"
-          data-testid="catalog-domain-all"
-          aria-pressed={selectedDomain === 'all'}
-          onClick={() => setSelectedDomain('all')}
-          className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
-            selectedDomain === 'all'
-              ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-              : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          {t('components.catalogBrowser.filterAll')}
-        </button>
-        {SPEAKING_DOMAINS.map((domain) => {
-          const active = selectedDomain === domain;
-          return (
-            <button
-              key={domain}
-              type="button"
-              data-testid={`catalog-domain-${domain}`}
-              aria-pressed={active}
-              onClick={() => setSelectedDomain(domain)}
-              className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
-                active
-                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {DOMAIN_LABELS_VI[domain]}
-            </button>
-          );
-        })}
-      </div>
+      <CatalogDomainChips selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
 
       <div ref={gridRef} className="scroll-mt-20" />
       {isLoadingCatalog ? (
-        <div
-          role="status"
-          data-testid="catalog-skeleton"
-          className="grid grid-cols-1 gap-3 md:grid-cols-2"
-        >
-          <span className="sr-only">{t('uxNav.catalog.loading')}</span>
-          {Array.from({ length: SKELETON_CARDS }, (_, index) => (
-            <div
-              key={index}
-              aria-hidden="true"
-              className="lingo-shimmer h-[168px] rounded-2xl border border-[var(--border-subtle)]"
-            />
-          ))}
-        </div>
+        <CatalogSkeleton />
       ) : loadFailed ? (
-        <div
-          role="alert"
-          data-testid="catalog-load-error"
-          className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center"
-        >
-          <AlertTriangle className="h-6 w-6 text-[var(--state-waiting)]" aria-hidden="true" />
-          <p className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('uxNav.catalog.error.title')}
-          </p>
-          <p className="max-w-md text-xs text-[var(--text-secondary)]">
-            {t(
-              typeof navigator !== 'undefined' && navigator.onLine === false
-                ? 'uxNav.catalog.error.offline'
-                : 'uxNav.catalog.error.generic',
-            )}
-          </p>
-          <button
-            type="button"
-            data-testid="catalog-retry-btn"
-            onClick={() => setLoadAttempt((n) => n + 1)}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white"
-          >
-            {t('uxNav.catalog.error.retry')}
-          </button>
-        </div>
+        <CatalogLoadError onRetry={() => setLoadAttempt((n) => n + 1)} />
       ) : pagedSituations.length === 0 ? (
-        <div
-          data-testid="catalog-empty"
-          className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center"
-        >
-          <p className="text-sm text-[var(--text-secondary)]">{t('uxNav.catalog.empty.title')}</p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              data-testid="catalog-empty-clear"
-              onClick={clearFilters}
-              className="lingo-press lingo-focusable min-h-11 inline-flex items-center rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]"
-            >
-              {t('uxNav.catalog.empty.clearFilters')}
-            </button>
-            {hasQuery && searchScope === 'level' && (
-              <button
-                type="button"
-                data-testid="catalog-empty-all-levels"
-                onClick={() => patchUi({ scope: 'all', page: 1 })}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]"
-              >
-                {t('uxNav.catalog.empty.searchAllLevels')}
-              </button>
-            )}
-            {hasQuery && (
-              <button
-                type="button"
-                data-testid="catalog-empty-generate"
-                disabled={isGeneratingAi || isSessionLocked}
-                onClick={generateForQuery}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t('uxNav.catalog.empty.generateAi', { query: searchQuery.trim() })}</span>
-              </button>
-            )}
-          </div>
-        </div>
+        <CatalogEmpty
+          hasQuery={hasQuery}
+          pinnedToLevel={searchScope === 'level'}
+          query={searchQuery.trim()}
+          generateDisabled={isGeneratingAi || isSessionLocked}
+          onClearFilters={clearFilters}
+          onSearchAllLevels={() => patchUi({ scope: 'all', page: 1 })}
+          onGenerate={generateForQuery}
+        />
       ) : (
         <ul className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
-          {pagedSituations.map((sit) => {
-            const twistIdx = twistByCardId[sit.id] ?? null;
-            const spinSeq = twistSpinSeqById[sit.id] ?? 0;
-            const favPopSeq = favPopSeqById[sit.id] ?? 0;
-            const isFav = favoriteSet.has(sit.id);
-            const isDone = completedSet.has(sit.id);
-            const isSelected = selectedScenarioId === sit.id;
-            const isAiSituation = Boolean(sit.isCustomAi || sit.num >= 101);
-            const numLabel = `#${String(sit.num).padStart(3, '0')}`;
-
-            return (
-              <li
-                key={sit.id}
-                data-testid={`catalog-card-${sit.id}`}
-                className={`lingo-card-hover flex h-full flex-col justify-between gap-2.5 rounded-2xl border p-3.5 sm:p-4 ${
-                  isSelected
-                    ? 'border-[var(--accent-text)]/65 bg-gradient-to-b from-[var(--tint-brand-bg)]/35 to-[var(--bg-elevated)]/90 [box-shadow:var(--shadow-control)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 [box-shadow:var(--shadow-control)]'
-                }`}
-              >
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5 text-2xs">
-                      <span className="rounded-md bg-[var(--tint-brand-bg)]/70 px-1.5 py-0.5 font-mono font-semibold text-[var(--accent-text)]">
-                        {numLabel}
-                      </span>
-                      <span className="font-semibold text-[var(--state-ai-speaking)]">
-                        {formatCatalogLevelBadge(sit.language, resolveSituationNativeLevel(sit))}
-                      </span>
-                      <span className="text-[var(--text-secondary)]" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="text-[var(--text-secondary)]">
-                        {DOMAIN_LABELS_VI[sit.domain]}
-                      </span>
-                      {isAiSituation && (
-                        <span className="rounded-md bg-[var(--tint-ai-bg)] px-1.5 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                          AI
-                        </span>
-                      )}
-                      {isDone && (
-                        <span
-                          data-testid={`catalog-done-badge-${sit.id}`}
-                          className="inline-flex items-center gap-1 rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 font-medium text-[var(--state-success)]"
-                        >
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          <span>{t('components.catalogBrowser.spokenBadge')}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {isAiSituation && (
-                        <button
-                          type="button"
-                          aria-label={`Xóa tình huống AI ${numLabel}`}
-                          onClick={() => handleDeleteAi(sit, numLabel)}
-                          className="lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--tint-rec-bg)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        data-testid={`catalog-fav-btn-${sit.id}`}
-                        aria-pressed={isFav}
-                        aria-label={isFav ? `Bỏ yêu thích ${numLabel}` : `Yêu thích ${numLabel}`}
-                        onClick={() => {
-                          setFavPopSeqById((prev) => ({
-                            ...prev,
-                            [sit.id]: (prev[sit.id] ?? 0) + 1,
-                          }));
-                          void toggleFavoriteSituation(sit.id);
-                        }}
-                        className={`lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border bg-[var(--bg-surface)] ${
-                          isFav
-                            ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-                            : 'border-[var(--border-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <Star
-                          key={favPopSeq}
-                          className={isFav && favPopSeq > 0 ? 'h-4 w-4 lingo-pop' : 'h-4 w-4'}
-                          fill={isFav ? 'currentColor' : 'none'}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
-                  </div>
-
-                  <h3
-                    lang={sit.language}
-                    className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
-                  >
-                    {isRubyAstActive ? (
-                      <RubyText text={sit.titleVi} lang={activeLang} />
-                    ) : (
-                      sit.titleVi
-                    )}
-                  </h3>
-
-                  <p className="text-xs font-medium text-[var(--text-secondary)]">
-                    Vai: <span className="text-[var(--text-primary)]">{sit.userRole}</span>
-                  </p>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {sit.goalVi}
-                  </p>
-
-                  {sit.recommendedModes && sit.recommendedModes.length > 0 && (
-                    <div
-                      data-testid={`catalog-modes-${sit.id}`}
-                      className="flex flex-wrap items-center gap-1 pt-0.5"
-                    >
-                      {sit.recommendedModes.slice(0, 3).map((modeId) => (
-                        <span
-                          key={modeId}
-                          className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-medium text-[var(--text-secondary)]"
-                        >
-                          {formatTrainingModeLabel(modeId)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {twistIdx !== null && (
-                    <div
-                      key={`${sit.id}-twist-${twistIdx}`}
-                      data-testid={`catalog-twist-preview-${sit.id}`}
-                      className="lingo-twist-enter mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-waiting)]/35 bg-gradient-to-r from-[var(--tint-wait-bg)] to-[var(--tint-wait-bg)]/60 px-3 py-2 text-xs leading-snug text-[var(--state-waiting)]"
-                    >
-                      <span>
-                        {t('components.catalogBrowser.twist', {
-                          twist: sit.twists[twistIdx] ?? '',
-                        })}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Bỏ biến cố ${numLabel}`}
-                        onClick={() => handleClearTwist(sit.id)}
-                        className="lingo-press lingo-focusable relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-surface)]/75 after:absolute after:-inset-2 after:content-['']"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 border-t border-[var(--border-subtle)]/60 pt-2.5">
-                  <button
-                    type="button"
-                    data-testid={`catalog-twist-btn-${sit.id}`}
-                    onClick={() => handleToggleRandomTwist(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-2xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] lg:px-2.5 lg:text-xs"
-                  >
-                    <Shuffle
-                      key={spinSeq}
-                      className={
-                        spinSeq > 0
-                          ? 'h-3.5 w-3.5 text-[var(--state-waiting)] lingo-spin-once'
-                          : 'h-3.5 w-3.5 text-[var(--state-waiting)]'
-                      }
-                      aria-hidden="true"
-                    />
-                    <span>{t('components.catalogBrowser.changeTwist')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid={`catalog-warmup-btn-${sit.id}`}
-                    disabled={isSessionLocked}
-                    onClick={() => {
-                      void handleWarmup(sit);
-                    }}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-2xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t('components.catalogBrowser.warmup')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid={`catalog-start-btn-${sit.id}`}
-                    disabled={!canStartLive}
-                    title={!hasActiveKey ? t('components.catalogBrowser.needKey') : undefined}
-                    onClick={() => handleStartNow(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-2xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
-                  >
-                    <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t('components.catalogBrowser.speakNow')}</span>
-                    <span
-                      data-testid={`catalog-start-mode-${sit.id}`}
-                      className="rounded bg-[var(--bg-recessed)] px-1 py-px text-2xs font-medium text-[var(--text-secondary)]"
-                    >
-                      {formatTrainingModeLabel(pickCardMode(sit, selectedMode))}
-                    </span>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
+          {pagedSituations.map((sit) => (
+            <CatalogSituationCard
+              key={sit.id}
+              sit={sit}
+              activeLang={activeLang}
+              selectedMode={selectedMode}
+              twistIdx={twistByCardId[sit.id] ?? null}
+              spinSeq={twistSpinSeqById[sit.id] ?? 0}
+              favPopSeq={favPopSeqById[sit.id] ?? 0}
+              isFav={favoriteSet.has(sit.id)}
+              isDone={completedSet.has(sit.id)}
+              isSelected={selectedScenarioId === sit.id}
+              isRubyAst={isRubyAstActive}
+              isSessionLocked={isSessionLocked}
+              canStartLive={canStartLive}
+              hasActiveKey={hasActiveKey}
+              onToggleFavorite={handleToggleFavorite}
+              onDelete={handleDeleteAi}
+              onClearTwist={handleClearTwist}
+              onToggleTwist={handleToggleRandomTwist}
+              onWarmup={handleWarmup}
+              onStart={handleStartNow}
+            />
+          ))}
         </ul>
       )}
 
-      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <span data-testid="catalog-pagination-info" className="tabular-nums">
-          {t('uxNav.catalog.pageInfo', {
-            page: safePage,
-            total: totalPages,
-            count: filteredSituations.length,
-          })}
-        </span>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-          <button
-            type="button"
-            data-testid="catalog-prev-page"
-            disabled={safePage <= 1}
-            onClick={() => goToPage(Math.max(1, safePage - 1))}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full justify-center sm:w-auto items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('components.catalogBrowser.prevPage')}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="catalog-next-page"
-            disabled={safePage >= totalPages}
-            onClick={() => goToPage(Math.min(totalPages, safePage + 1))}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full justify-center sm:w-auto items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
-          >
-            <span>Trang sau</span>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <CatalogPager
+        safePage={safePage}
+        totalPages={totalPages}
+        count={filteredSituations.length}
+        onGoTo={goToPage}
+      />
+
+      <CatalogAiSheet
+        isOpen={aiSheetOpen}
+        onClose={() => setAiSheetOpen(false)}
+        levelLabel={activeLevelBadge}
+        domainLabel={
+          selectedDomain === 'all'
+            ? t('components.catalogBrowser.filterAll')
+            : DOMAIN_LABELS_VI[selectedDomain]
+        }
+        topicHint={topicHint}
+        onTopicHintChange={setTopicHint}
+        isGenerating={isGeneratingAi}
+        disabled={isSessionLocked}
+        onSubmit={() => {
+          void handleExpandAiCatalog();
+        }}
+      />
 
       {undoDelete && (
         <div
