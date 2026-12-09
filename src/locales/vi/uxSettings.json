@@ -2,6 +2,9 @@
   "page": {
     "subtitle": "Kết nối AI, luyện nói, trợ năng, dữ liệu và nội dung của bạn."
   },
+  "nav": {
+    "label": "Đi tới nhóm cài đặt"
+  },
   "groups": {
     "connect": {
       "title": "Kết nối AI",
@@ -100,7 +103,12 @@
     "vadLabel": "Ngưỡng im lặng",
     "vadHint": "Thời gian im lặng trước khi AI coi bạn đã nói xong (chế độ rảnh tay).",
     "vadFast": "Nhanh (1,2 giây)",
-    "vadRelaxed": "Thong thả (2,5 giây)"
+    "vadRelaxed": "Thong thả (2,5 giây)",
+    "correctionLabel": "Sửa lỗi trong lúc nói",
+    "correctionNone": "Không sửa",
+    "correctionLight": "Nhẹ nhàng",
+    "correctionThorough": "Kỹ hơn",
+    "correctionHint": "Áp dụng cho Nhập vai và Huấn luyện. Phần còn lại luôn có trong Debrief sau buổi nói."
   },
   "a11y": {
     "tapToggle": "Chạm một lần để bật/tắt mic",

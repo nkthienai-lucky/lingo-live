@@ -62,6 +62,19 @@ describe('WP-2.4 Settings v2', () => {
       ]);
     });
 
+    it('has a jump list that moves focus to the chosen group heading (UX-NAV-49)', () => {
+      render(<SettingsScreen />);
+      const nav = screen.getByRole('navigation', { name: 'Đi tới nhóm cài đặt' });
+      expect(within(nav).getAllByRole('button')).toHaveLength(8);
+      fireEvent.click(within(nav).getByRole('button', { name: 'Trợ năng' }));
+      expect(within(nav).getByRole('button', { name: 'Trợ năng' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      expect(document.activeElement).toHaveTextContent('Trợ năng');
+      expect(document.activeElement?.tagName).toBe('H2');
+    });
+
     it('has no serious/critical axe violations', async () => {
       useAppStore.setState({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
       const { container } = render(<SettingsScreen />);
@@ -93,6 +106,18 @@ describe('WP-2.4 Settings v2', () => {
       fireEvent.click(within(group).getByRole('radio', { name: /Thong thả/i }));
 
       expect(updateSettings).toHaveBeenCalledWith({ vadSilenceMs: 2500 });
+    });
+
+    it('writes the live correction level from a radio group (UX-BM-03)', () => {
+      const updateSettings = vi.fn(async () => undefined);
+      useAppStore.setState({ updateSettings });
+      render(<SettingsScreen />);
+
+      const group = screen.getByRole('radiogroup', { name: /Sửa lỗi trong lúc nói/i });
+      expect(within(group).getAllByRole('radio')).toHaveLength(3);
+      expect(within(group).getByRole('radio', { name: 'Nhẹ nhàng' })).toBeChecked();
+      fireEvent.click(within(group).getByRole('radio', { name: 'Không sửa' }));
+      expect(updateSettings).toHaveBeenCalledWith({ correctionLevel: 'none' });
     });
 
     it('writes the daily goal from the Speaking group', () => {
