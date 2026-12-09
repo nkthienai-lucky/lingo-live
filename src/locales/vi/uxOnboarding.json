@@ -43,6 +43,7 @@
     "intro": "Nghe câu mẫu, nói theo và nghe lại giọng mình. Mọi thứ chạy trên máy bạn, không gửi gì tới Google hay máy chủ nào.",
     "phraseLabel": "Câu mẫu",
     "listen": "Nghe mẫu",
+    "noVoice": "Thiết bị này chưa có giọng đọc cho ngôn ngữ này nên không phát được câu mẫu. Bạn vẫn có thể đọc theo chữ và thu giọng mình.",
     "record": "Bắt đầu nói",
     "stop": "Dừng",
     "recording": "Đang thu... nói câu mẫu rồi chạm Dừng (tối đa {{seconds}} giây).",

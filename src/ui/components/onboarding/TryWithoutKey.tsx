@@ -48,6 +48,7 @@ export function TryWithoutKey({ isOpen, onClose, onOpenKeyVault }: TryWithoutKey
   const [phase, setPhase] = useState<TrialPhase>('idle');
   const [clip, setClip] = useState<CompletedTurnWav | null>(null);
   const [noAudio, setNoAudio] = useState(false);
+  const [noVoice, setNoVoice] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const recorderRef = useRef<TrialRecorder | null>(null);
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -184,11 +185,20 @@ export function TryWithoutKey({ isOpen, onClose, onOpenKeyVault }: TryWithoutKey
           variant="secondary"
           data-testid="trial-listen-btn"
           disabled={isRecording}
-          onClick={() => speakSampleWithBrowserTts(phrase, bcp47)}
+          onClick={() => setNoVoice(speakSampleWithBrowserTts(phrase, bcp47) !== 'started')}
         >
           <Volume2 className="h-4 w-4" aria-hidden="true" />
           <span>{t('uxOnboarding.trial.listen')}</span>
         </Button>
+        {noVoice && (
+          <p
+            role="status"
+            data-testid="trial-no-voice"
+            className="text-xs text-[var(--state-waiting)] sm:col-span-2"
+          >
+            {t('uxOnboarding.trial.noVoice')}
+          </p>
+        )}
         {isRecording ? (
           <Button
             variant="danger"

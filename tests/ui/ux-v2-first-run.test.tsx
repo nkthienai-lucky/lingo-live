@@ -289,4 +289,33 @@ describe('WP-3.1 "Nói thử không cần key" UI (OD-04, UX-BM-02)', () => {
     expect(onOpenKeyVault).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
+
+  it('tells the learner when the device has no voice for the sample phrase (UX-BM-02)', () => {
+    const speak = vi.fn();
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      writable: true,
+      value: {
+        cancel: vi.fn(),
+        speak,
+        getVoices: () => [{ lang: 'fr-FR' }],
+      },
+    });
+    class Utterance {
+      lang = '';
+      rate = 1;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(public text: string) {}
+    }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: Utterance,
+      configurable: true,
+    });
+    render(<TryWithoutKey isOpen onClose={vi.fn()} onOpenKeyVault={vi.fn()} />);
+    expect(screen.queryByTestId('trial-no-voice')).toBeNull();
+    fireEvent.click(screen.getByTestId('trial-listen-btn'));
+    expect(screen.getByTestId('trial-no-voice')).toHaveTextContent('chưa có giọng đọc');
+    expect(speak).not.toHaveBeenCalled();
+  });
 });
