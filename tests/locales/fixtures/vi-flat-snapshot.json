@@ -354,7 +354,7 @@
   "screens.home.openMistakes": "Lỗi đang mở",
   "screens.home.pinnedPhrases": "Cụm đã ghim",
   "screens.home.statsSummary": "Tổng quan luyện tập",
-  "screens.home.title": "Chọn cấu hình luyện nói",
+  "screens.home.title": "Hôm nay luyện nói gì?",
   "screens.home.totalSessions": "Buổi luyện",
   "screens.library.historyPanel.activeSpeaking": "Active Speaking: {{time}}",
   "screens.library.historyPanel.bandLabel": "Band: {{band}}",

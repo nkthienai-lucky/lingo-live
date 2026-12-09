@@ -299,7 +299,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       .click();
     await page.locator('[data-testid^="catalog-warmup-btn-"]').first().click();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hôm nay luyện nói gì?' })).toBeVisible();
 
     // ErrorFallback recovery for LL-NET-207 (SELECT_MODEL) after automatic Live fallback exhaustion
     // The hero starts today's suggestion; pin the stored default axes (EN · A2 · Roleplay) first.
@@ -315,7 +315,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hôm nay luyện nói gì?' })).toBeVisible();
   });
 
   test('TC-05..07, 10..11, 15..16, 31, 38: Coach live controls, TPM warning, goAway reconnect, barge-in, hint, slow mode, and phrasebook pin', async ({
@@ -1050,6 +1050,6 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(syncPanel.getByRole('alert')).toContainText('LL-SYNC-802');
 
     await page.getByRole('button', { name: 'Nói', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hôm nay luyện nói gì?' })).toBeVisible();
   });
 });

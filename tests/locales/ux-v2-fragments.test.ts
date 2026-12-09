@@ -10,6 +10,7 @@
  * - `err.cnt.ai_generation_schema_mismatch` (WP-1.4, UX-XC-19): the 51-code `err.*` catalog was
  *   rewritten against the UI glossary (audit 06 section 4) to remove jargon; this is the only
  *   pre-existing `err.*` string whose text changed. Mapping to the other 50 codes is additive.
+ * - `screens.home.title` (WP-3.7, UX-NAV-17): the Home `h1` no longer says "Chọn cấu hình luyện nói".
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -67,6 +68,10 @@ const INTENTIONAL_COPY_CHANGES: Record<string, { was: string; reason: string }> 
   'err.cnt.ai_generation_schema_mismatch': {
     was: 'Dữ liệu AI sinh ra không khớp cấu trúc chuẩn. Đã giữ nguyên kho tĩnh an toàn.',
     reason: 'WP-1.4 / UX-XC-19: jargon-free err.* copy',
+  },
+  'screens.home.title': {
+    was: 'Chọn cấu hình luyện nói',
+    reason: 'WP-3.7 / UX-NAV-17: Home v2 has no configuration form; the h1 asks what to practise',
   },
 };
 
