@@ -1,10 +1,14 @@
-import { Clock, History } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Clock, History, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { computeBandDelta, groupSessionsByPeriod } from '../../../core/scoring/progressSeries';
 import type { SessionRecord } from '../../../core/storage/types';
+import '../../../locales/lazy/progress';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { replayWithNewTwist } from '../../../state/debriefActions';
 import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { useSessionStore } from '../../../state/sessionStore';
+import { formatDate, formatNumber } from '../../utils/format';
 import { formatClock } from '../../utils/formatClock';
 import { formatUiError } from '../../utils/formatUiError';
 import {
@@ -15,13 +19,22 @@ import {
 import { RubyText } from '../RubyText';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
+const PAGE_SIZE = 20;
+
+const GROUP_KEY = {
+  today: 'uxProgress.history.groupToday',
+  week: 'uxProgress.history.groupWeek',
+  older: 'uxProgress.history.groupOlder',
+} as const;
+
 export interface LibraryHistoryPanelProps {
   visibleSessions: SessionRecord[];
 }
 
 /**
- * Session History panel inside `LibraryScreen` (`SPEC-UX-01` §4).
- * Supports language filtering, localized training mode labels, and past Debrief inspection.
+ * Session History panel inside `ReviewScreen` (`SPEC-UX-01` §4, `UX-NAV-38`, `UX-DBF-40`):
+ * grouped by Today / This week / Older, filtered by language and mode, 20 sessions per page, a
+ * band delta chip for audio-graded sessions only, and a "Nói lại" shortcut.
  */
 export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProps) {
   const languageRegistry = useAppStore((s) => s.languageRegistry);
@@ -32,15 +45,33 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
   const languageProfiles = languageRegistry.listProfiles();
 
   const [languageFilter, setLanguageFilter] = useState<string>('all');
+  const [modeFilter, setModeFilter] = useState<string>('all');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [languageFilter, modeFilter]);
+
+  const modesPresent = useMemo(
+    () => Array.from(new Set(visibleSessions.map((session) => session.mode))),
+    [visibleSessions],
+  );
 
   const filteredSessions = useMemo(
     () =>
-      languageFilter === 'all'
-        ? visibleSessions
-        : visibleSessions.filter((session) => session.language === languageFilter),
-    [visibleSessions, languageFilter],
+      visibleSessions.filter(
+        (session) =>
+          (languageFilter === 'all' || session.language === languageFilter) &&
+          (modeFilter === 'all' || session.mode === modeFilter),
+      ),
+    [visibleSessions, languageFilter, modeFilter],
   );
+  const pageSessions = useMemo(
+    () => filteredSessions.slice(0, visibleCount),
+    [filteredSessions, visibleCount],
+  );
+  const groups = useMemo(() => groupSessionsByPeriod(pageSessions), [pageSessions]);
 
   const handleViewPastDebrief = async (session: SessionRecord) => {
     setHistoryError(null);
@@ -52,12 +83,29 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
     }
   };
 
+  const handleReplay = async (session: SessionRecord) => {
+    setHistoryError(null);
+    try {
+      const result = await replayWithNewTwist(session);
+      if (result !== 'started') {
+        setHistoryError(t('uxProgress.history.retryFailed'));
+      }
+    } catch (err) {
+      setHistoryError(formatUiError(err));
+    }
+  };
+
   const handleGoHome = () => {
     const sessionState = useSessionStore.getState().sessionState;
     if (sessionState === 'Debrief' || sessionState === 'ErrorFallback') {
       useSessionStore.getState().resetToIdle();
     }
     setActiveScreen('home');
+  };
+
+  const resetFilters = () => {
+    setLanguageFilter('all');
+    setModeFilter('all');
   };
 
   return (
@@ -76,20 +124,39 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
         </div>
 
         {visibleSessions.length > 0 && (
-          <SegmentedControl
-            ariaLabel={t('components.mistakeBankPanel.languageFilterLabel')}
-            scrollable
-            size="sm"
-            value={languageFilter}
-            onChange={setLanguageFilter}
-            options={[
-              { value: 'all', label: t('components.mistakeBankPanel.filterAll') },
-              ...languageProfiles.map((profile) => ({
-                value: profile.code,
-                label: profile.code.toUpperCase(),
-              })),
-            ]}
-          />
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <SegmentedControl
+              ariaLabel={t('components.mistakeBankPanel.languageFilterLabel')}
+              scrollable
+              size="sm"
+              value={languageFilter}
+              onChange={setLanguageFilter}
+              options={[
+                { value: 'all', label: t('components.mistakeBankPanel.filterAll') },
+                ...languageProfiles.map((profile) => ({
+                  value: profile.code,
+                  label: profile.code.toUpperCase(),
+                })),
+              ]}
+            />
+            {modesPresent.length > 1 && (
+              <SegmentedControl
+                testId="history-mode-filter"
+                ariaLabel={t('uxProgress.history.filterMode')}
+                scrollable
+                size="sm"
+                value={modeFilter}
+                onChange={setModeFilter}
+                options={[
+                  { value: 'all', label: t('uxProgress.history.allModes') },
+                  ...modesPresent.map((mode) => ({
+                    value: mode,
+                    label: formatTrainingModeLabel(mode),
+                  })),
+                ]}
+              />
+            )}
+          </div>
         )}
       </div>
 
@@ -112,105 +179,179 @@ export function LibraryHistoryPanel({ visibleSessions }: LibraryHistoryPanelProp
             onClick={handleGoHome}
             className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
           >
-            Về trang chủ để luyện
+            {t('uxProgress.history.goHome')}
           </button>
         </div>
       ) : filteredSessions.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center">
-          <p className="text-sm text-[var(--text-secondary)]">
-            Không có buổi học nào khớp ngôn ngữ đã chọn.
-          </p>
+          <p className="text-sm text-[var(--text-secondary)]">{t('uxProgress.history.noMatch')}</p>
           <button
             type="button"
-            onClick={() => setLanguageFilter('all')}
+            onClick={resetFilters}
             className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
-            Đặt lại bộ lọc
+            {t('uxProgress.history.reset')}
           </button>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {filteredSessions.map((session) => {
-            const trustLevel = getEvaluationTrustLevel(session);
-            const band = session.evaluation?.overallBand;
-            const bandText =
-              trustLevel === 'audio' && band
-                ? t('screens.library.historyPanel.bandLabel', { band })
-                : trustLevel === 'estimated' && band
-                  ? t('debriefTrust.bandEstimated', { band })
-                  : t('debriefTrust.bandUnscored');
-            const isFallback = session.evaluationMode === 'text_fallback';
-            return (
-              <li
-                key={session.id}
-                className="lingo-card-hover flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between"
+        <>
+          {groups.map((group) => (
+            <section
+              key={group.id}
+              data-testid={`history-group-${group.id}`}
+              aria-labelledby={`history-group-${group.id}-title`}
+              className="flex flex-col gap-2"
+            >
+              <h3
+                id={`history-group-${group.id}-title`}
+                className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
               >
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
-                      {session.language}
-                    </span>
-                    <span className="text-[var(--text-secondary)]">
-                      {formatTrackLabel(session.track)} · {formatTrainingModeLabel(session.mode)}
-                    </span>
-                    <span
-                      data-trust={trustLevel}
-                      className={`rounded-md px-2 py-0.5 tabular-nums font-semibold ${
-                        trustLevel === 'audio'
-                          ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                          : 'bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
-                      }`}
+                {t(GROUP_KEY[group.id])}
+              </h3>
+              <ul className="flex flex-col gap-3">
+                {group.items.map((session) => {
+                  const trustLevel = getEvaluationTrustLevel(session);
+                  const band = session.evaluation?.overallBand;
+                  const bandText =
+                    trustLevel === 'audio' && band
+                      ? t('screens.library.historyPanel.bandLabel', { band })
+                      : trustLevel === 'estimated' && band
+                        ? t('debriefTrust.bandEstimated', { band })
+                        : t('debriefTrust.bandUnscored');
+                  const isFallback = session.evaluationMode === 'text_fallback';
+                  const delta = computeBandDelta(session, visibleSessions);
+                  return (
+                    <li
+                      key={session.id}
+                      className="lingo-card-hover flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      {bandText}
-                    </span>
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-medium ${
-                        isFallback
-                          ? 'bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-                          : 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                      }`}
-                    >
-                      {isFallback
-                        ? t('screens.library.historyPanel.modeFallback')
-                        : t('screens.library.historyPanel.modeAudio')}
-                    </span>
-                  </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
+                            {session.language}
+                          </span>
+                          <span className="text-[var(--text-secondary)]">
+                            {formatTrackLabel(session.track)} ·{' '}
+                            {formatTrainingModeLabel(session.mode)}
+                          </span>
+                          <span
+                            data-trust={trustLevel}
+                            className={`rounded-md px-2 py-0.5 tabular-nums font-semibold ${
+                              trustLevel === 'audio'
+                                ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                                : 'bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {bandText}
+                          </span>
+                          {delta !== null && (
+                            <span
+                              data-testid="history-band-delta"
+                              aria-label={t(
+                                delta > 0
+                                  ? 'uxProgress.history.deltaUp'
+                                  : delta < 0
+                                    ? 'uxProgress.history.deltaDown'
+                                    : 'uxProgress.history.deltaSame',
+                                { value: formatNumber(Math.abs(delta)) },
+                              )}
+                              className="rounded-md border border-[var(--border-chip)] px-2 py-0.5 tabular-nums font-semibold text-[var(--text-primary)]"
+                            >
+                              {delta > 0 ? '▲ +' : delta < 0 ? '▼ −' : '= '}
+                              {formatNumber(Math.abs(delta))}
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-medium ${
+                              isFallback
+                                ? 'bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
+                                : 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+                            }`}
+                          >
+                            {isFallback
+                              ? t('screens.library.historyPanel.modeFallback')
+                              : t('screens.library.historyPanel.modeAudio')}
+                          </span>
+                        </div>
 
-                  <h3
-                    lang={session.language}
-                    className="text-sm font-semibold text-[var(--text-primary)]"
-                  >
-                    {isRubyAstLanguage(languageRegistry, session.language) ? (
-                      <RubyText text={session.topicTitle} />
-                    ) : (
-                      session.topicTitle
-                    )}
-                  </h3>
+                        <h4
+                          lang={session.language}
+                          className="text-sm font-semibold text-[var(--text-primary)]"
+                        >
+                          {isRubyAstLanguage(languageRegistry, session.language) ? (
+                            <RubyText text={session.topicTitle} />
+                          ) : (
+                            session.topicTitle
+                          )}
+                        </h4>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
-                    <span>{new Date(session.createdAt).toLocaleString('vi-VN')}</span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t('screens.library.historyPanel.activeSpeaking', {
-                        time: formatClock(session.activeSpeakingSec),
-                      })}
-                    </span>
-                  </div>
-                </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
+                          <span>
+                            {formatDate(session.createdAt, {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })}
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {t('screens.library.historyPanel.activeSpeaking', {
+                              time: formatClock(session.activeSpeakingSec),
+                            })}
+                          </span>
+                        </div>
+                      </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleViewPastDebrief(session);
-                  }}
-                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full shrink-0 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] sm:w-auto"
-                >
-                  {t('screens.library.historyPanel.viewDebrief')}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                      <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void handleViewPastDebrief(session);
+                          }}
+                          className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] sm:w-auto"
+                        >
+                          {t('screens.library.historyPanel.viewDebrief')}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="history-replay-btn"
+                          aria-label={t('uxProgress.history.retryAria', {
+                            topic: session.topicTitle.replace(/[{}|]/g, ''),
+                          })}
+                          onClick={() => {
+                            void handleReplay(session);
+                          }}
+                          className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:w-auto"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t('uxProgress.history.retry')}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+
+          <div className="flex flex-col items-center gap-2">
+            <p role="status" className="text-xs tabular-nums text-[var(--text-secondary)]">
+              {t('uxProgress.history.shown', {
+                shown: pageSessions.length,
+                total: filteredSessions.length,
+              })}
+            </p>
+            {pageSessions.length < filteredSessions.length && (
+              <button
+                type="button"
+                data-testid="history-load-more"
+                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+                className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-control-hover)]"
+              >
+                {t('uxProgress.history.loadMore')}
+              </button>
+            )}
+          </div>
+        </>
       )}
     </section>
   );

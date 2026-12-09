@@ -266,3 +266,74 @@ export function computeSpeakingStreakSummary(
     last7Days,
   };
 }
+
+/** Active days per week the weekly minutes target assumes (forgiving: 2 rest days, `UX-BM-14`). */
+export const WEEKLY_GOAL_ACTIVE_DAYS = 5;
+
+export interface WeeklySpeakingGoal {
+  /** Active speaking minutes since Monday 00:00 (local time). */
+  minutes: number;
+  targetMinutes: number;
+  /** `0..100`, capped; reaching it is never required to keep a streak. */
+  pct: number;
+  /** Calendar days left this week including today (`1..7`). */
+  daysLeft: number;
+  /** Days this week with `>= 60s` of speaking. */
+  activeDays: number;
+}
+
+/**
+ * Forgiving weekly minutes goal (`UX-BM-14`): `dailyGoal * 5` minutes per Monday-based week, so a
+ * learner can rest two days and still finish. It is a progress readout, never a loss mechanic.
+ */
+export function computeWeeklySpeakingGoal(
+  sessions: SessionRecord[],
+  dailyGoalMinutes: number = DEFAULT_DAILY_SPEAKING_GOAL_MINUTES,
+  nowMs: number = Date.now(),
+): WeeklySpeakingGoal {
+  const safeDaily =
+    Number.isFinite(dailyGoalMinutes) && dailyGoalMinutes > 0
+      ? dailyGoalMinutes
+      : DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
+  const dailySec = aggregateDailyActiveSeconds(sessions);
+  const sinceMonday = (new Date(nowMs).getDay() + 6) % 7;
+  let totalSec = 0;
+  let activeDays = 0;
+  for (let back = sinceMonday; back >= 0; back -= 1) {
+    const sec = dailySec.get(getLocalDateKeyWithOffset(nowMs, back)) ?? 0;
+    totalSec += sec;
+    if (sec >= MIN_STREAK_DAY_ACTIVE_SEC) {
+      activeDays += 1;
+    }
+  }
+  const targetMinutes = safeDaily * WEEKLY_GOAL_ACTIVE_DAYS;
+  const minutes = Math.round((totalSec / 60) * 10) / 10;
+  return {
+    minutes,
+    targetMinutes,
+    pct: Math.min(100, Math.round((minutes / targetMinutes) * 100)),
+    daysLeft: 7 - sinceMonday,
+    activeDays,
+  };
+}
+
+export type StreakContext =
+  { kind: 'hidden' } | { kind: 'counted'; day: number } | { kind: 'needMore'; secondsLeft: number };
+
+/**
+ * Context-aware streak chip (`UX-DBF-38`): hidden before the first qualifying day, "counted today"
+ * once `>= 60s` is reached, otherwise how many seconds are still needed. Wording stays neutral —
+ * no loss framing (`UX-AV-01`).
+ */
+export function describeStreakContext(summary: SpeakingStreakSummary): StreakContext {
+  if (summary.streakMetToday) {
+    return { kind: 'counted', day: Math.max(1, summary.streakDays) };
+  }
+  if (summary.longestStreakDays === 0 && summary.todayActiveSec === 0) {
+    return { kind: 'hidden' };
+  }
+  return {
+    kind: 'needMore',
+    secondsLeft: Math.max(0, MIN_STREAK_DAY_ACTIVE_SEC - summary.todayActiveSec),
+  };
+}
