@@ -605,53 +605,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(q5Scratchpad).not.toHaveAttribute('readonly', '');
     await q5Scratchpad.fill('Learned TypeScript refactoring from tech lead');
 
-    // DIAG-TEMP (remove): WebKit CI only — find why the skip click is a no-op.
-    await page.evaluate(() => {
-      const w = window as unknown as { __d: unknown[] };
-      w.__d = [];
-      for (const ev of ['pointerdown', 'mousedown', 'mouseup', 'click']) {
-        document.addEventListener(
-          ev,
-          (e) => {
-            const t = e.target as HTMLElement;
-            const m = e as MouseEvent;
-            w.__d.push([
-              ev,
-              t.tagName,
-              (t.textContent || '').slice(0, 24),
-              Math.round(m.clientX),
-              Math.round(m.clientY),
-              Math.round(performance.now()),
-            ]);
-          },
-          true,
-        );
-      }
-    });
-    const skipBtn = page.getByRole('button', { name: 'Bỏ qua chuẩn bị' });
-    const diagBefore = await skipBtn.boundingBox();
-    await skipBtn.click();
-    try {
-      await expect(page.getByText('Đang trả lời')).toBeVisible({ timeout: 4000 });
-    } catch {
-      const diagAfter = await skipBtn.boundingBox().catch(() => null);
-      const events = await page.evaluate(() => (window as unknown as { __d: unknown[] }).__d);
-      const scroll = await page.evaluate(() =>
-        Array.from(
-          document.querySelectorAll(
-            '[data-testid="stage-scroll-region"], [data-testid="stage-scroll-region"] > div',
-          ),
-        ).map((el) => [
-          el.className.slice(0, 40),
-          (el as HTMLElement).scrollTop,
-          el.clientHeight,
-          el.scrollHeight,
-        ]),
-      );
-      throw new Error(
-        `DIAG ${JSON.stringify({ diagBefore, diagAfter, events, scroll, vp: page.viewportSize() })}`,
-      );
-    }
+    await page.getByRole('button', { name: 'Bỏ qua chuẩn bị' }).click();
     await expect(page.getByText('Đang trả lời')).toBeVisible();
     await expect(q5Scratchpad).toHaveAttribute('readonly', '');
 

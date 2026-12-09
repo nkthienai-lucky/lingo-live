@@ -89,3 +89,9 @@ Nhánh `feat/ux-2-screens`, gốc `b79028b`. Chưa commit, chưa chạy Playwrig
 - **P2-c Toast đổi thiết bị:** nút "Bật lại micro" chỉ có khi `LL-AUD-306`, nên sửa copy `uxMic.deviceChanged` cho đúng sự thật ("kiểm tra tai nghe/micro rồi nói lại"), test khẳng định không nhắc nút. `WebAudioEngine` gộp chuỗi `devicechange` trong 500 ms thành một sự kiện route (fake timers; hủy khi dispose/ngắt).
 - **P2-f haptics:** helper `src/state/haptics.ts` (`vibrateShort`, 10 ms, tôn trọng `hapticsEnabled`, no-op khi không có `navigator.vibrate`). Gọi khi `isPttPressed` đổi (một `subscribe` trong `sessionStore`, phủ chuột/Space/chạm-bật-tắt) và khi chen lời (`bargeInAndSpeak`). Test `ux-v2-haptics.test.ts` + một case trong `sessionStore.test.ts`.
 - Bundle sau sửa: entry `154.349 B`, `StageScreen` `30.620 B`.
+
+## Sửa sau CI WebKit (dock desktop)
+
+- Nguyên nhân: dock mic cao ~240 px ở ≥ lg làm vùng nội dung Stage chỉ còn ~249 px, thẻ thi (cao ~922 px) cuộn trong cột cuộn nằm trong lưới cuộn. Trace CI WebKit: `pointerdown`/`mousedown` trúng nút "Bỏ qua chuẩn bị" nhưng `mouseup` rơi vào đoạn văn Cue Card (nội dung trượt ~87 px), nên không có `click`.
+- Sửa: ở ≥ lg dock là `flex-row flex-wrap` (Turn Pill | mic + slot | nhãn | chế độ micro); banner im lặng và các khối lỗi mic vẫn chiếm cả dòng. Mobile giữ cột dọc.
+- Test: `tests/e2e/ux-v2-stage-desktop-dock.spec.ts` (1280×720: dock ≤ 150 px, vùng cuộn không tràn, log ≥ 160 px). Chunk `StageScreen` 30.719 B (trần 30.720 B).

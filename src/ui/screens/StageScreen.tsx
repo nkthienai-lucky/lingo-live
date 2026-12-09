@@ -638,10 +638,16 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         <div
           ref={micDockRef}
           data-testid="stage-mic-dock"
-          className="-mx-4 flex shrink-0 flex-col items-center gap-2 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
+          className="-mx-4 flex shrink-0 flex-col items-center gap-2 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
         >
-          {!isSpecializedMode && <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />}
-          <TurnPill />
+          {!isSpecializedMode && (
+            <div className="w-full empty:hidden">
+              <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />
+            </div>
+          )}
+          <div className="w-full lg:w-auto lg:shrink-0">
+            <TurnPill />
+          </div>
           <MicPttControl leftSlot={replayDockButton} rightSlot={subtitlesDockButton} />
         </div>
 

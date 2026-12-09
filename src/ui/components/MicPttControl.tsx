@@ -252,9 +252,9 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
   );
 
   return (
-    <div className="flex w-full min-w-0 select-none flex-col items-center gap-1.5">
+    <div className="flex w-full min-w-0 select-none flex-col items-center gap-1.5 lg:flex-1 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 lg:gap-y-2">
       {hasSideSlots ? (
-        <div className="grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 lg:max-w-3xl">
+        <div className="grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 lg:w-auto lg:max-w-none">
           <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">{leftSlot}</div>
           {micOrb}
           <div className="flex min-w-0 items-center justify-start gap-1.5 sm:gap-2">
@@ -262,10 +262,10 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
           </div>
         </div>
       ) : (
-        <div className="flex w-full items-center justify-center">{micOrb}</div>
+        <div className="flex w-full items-center justify-center lg:w-auto">{micOrb}</div>
       )}
 
-      <div className="flex w-full max-w-sm flex-col items-center gap-1">
+      <div className="flex w-full max-w-sm flex-col items-center gap-1 lg:w-56">
         <span className="max-w-full truncate text-center text-xs font-medium leading-tight text-[var(--text-primary)]">
           {controlLabel}
         </span>
@@ -303,7 +303,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         options={micModeOptions}
         value={currentMicModeValue}
         onChange={handleMicModeChange}
-        className="max-w-sm rounded-full [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
+        className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
       />
 
       {isMicLost && (
