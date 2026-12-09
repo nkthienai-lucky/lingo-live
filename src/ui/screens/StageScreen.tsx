@@ -360,7 +360,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       onClick={() => {
         void cycleTranscriptLevel();
       }}
-      aria-label={transcriptShortcutLabel}
+      aria-label={`${t('stageMic.subtitlesBtn')} (${transcriptShortcutLabel})`}
       title={transcriptShortcutLabel}
       className={`${dockButtonClass} lg:hidden`}
     >
