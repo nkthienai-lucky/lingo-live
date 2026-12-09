@@ -641,6 +641,8 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     expect(startSession).toHaveBeenCalledWith({
       language: 'en',
       mode: 'coach',
+      track: useAppStore.getState().settings.preferredTrack,
+      targetBand: useAppStore.getState().settings.preferredBand,
       targetMistakeIds: ['mistake-en-1'],
       targetSentences: ['Yesterday I went to work late.'],
     });

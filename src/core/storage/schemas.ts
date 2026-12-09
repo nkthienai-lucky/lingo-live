@@ -591,6 +591,19 @@ export const DecisionCalibrationSummarySchema: z.ZodType<DecisionCalibrationSumm
     .transform((v) => v ?? undefined),
 });
 
+/**
+ * Optional 1-based transcript index (`[n]` in the Evaluator prompt) of the learner turn an item was
+ * extracted from (`UX-DBF-19`). Old records and malformed model output parse to `undefined`, which
+ * makes the Debrief A/B compare button hide instead of guessing a turn.
+ */
+const EvaluatorTurnIndexSchema = z
+  .number()
+  .int()
+  .positive()
+  .nullish()
+  .catch(undefined)
+  .transform((v) => v ?? undefined);
+
 export const EvaluationResultSchema = z.object({
   overallBand: z.string().min(1),
   cefrEquivalent: z.string().min(1),
@@ -617,6 +630,7 @@ export const EvaluationResultSchema = z.object({
     .transform((v) => v ?? undefined),
   upgradeLadder: z.array(
     z.object({
+      turnIndex: EvaluatorTurnIndexSchema,
       userSaid: z.string(),
       naturalTargetBand: z.string(),
       plusOneBand: z.string(),
@@ -629,6 +643,7 @@ export const EvaluationResultSchema = z.object({
   ),
   extractedMistakes: z.array(
     z.object({
+      turnIndex: EvaluatorTurnIndexSchema,
       category: MistakeCategorySchema,
       patternSummary: z.string(),
       userUtterance: z.string(),
@@ -793,6 +808,10 @@ export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({
   lastSeenAt: z.number(),
   updatedAt: z.number(),
   deletedAt: z.number().nullable().optional(),
+  dismissedAt: z
+    .number()
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export const PhrasebookEntrySchema: z.ZodType<PhrasebookEntry> = z.object({
@@ -821,6 +840,11 @@ export const PhrasebookEntrySchema: z.ZodType<PhrasebookEntry> = z.object({
   lastPracticedAt: z
     .number()
     .nullish()
+    .transform((v) => v ?? undefined),
+  mastery: z
+    .enum(['new', 'practicing', 'usable'])
+    .nullish()
+    .catch(undefined)
     .transform((v) => v ?? undefined),
   createdAt: z.number(),
   updatedAt: z.number(),

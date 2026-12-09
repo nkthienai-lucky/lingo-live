@@ -270,6 +270,31 @@ export interface PronunciationMetrics {
   totalSentences: number;
 }
 
+/** One upgrade-ladder row returned by the Evaluator. */
+export interface UpgradeLadderItem {
+  /**
+   * 1-based transcript index (`[n]` in the Evaluator prompt) of the learner turn quoted in
+   * `userSaid`. Optional: older records and models that omit it make A/B compare hide (`UX-DBF-19`).
+   */
+  turnIndex?: number;
+  userSaid: string;
+  naturalTargetBand: string;
+  plusOneBand: string;
+  meaningVi?: string;
+  whyBetterVi: string;
+}
+
+/** One mistake extracted by the Evaluator. */
+export interface ExtractedMistake {
+  /** 1-based transcript index of the learner turn that contains the mistake (optional, see above). */
+  turnIndex?: number;
+  category: MistakeCategory;
+  patternSummary: string;
+  userUtterance: string;
+  correctedUtterance: string;
+  explanationVi: string;
+}
+
 /** Structured post-session evaluation payload produced by Gemini Flash/Pro Evaluator. */
 export interface EvaluationResult {
   overallBand: string;
@@ -281,20 +306,8 @@ export interface EvaluationResult {
   partialSampleWarning?: boolean;
   inappropriateBanmal?: boolean;
   honorificPenaltyApplied?: boolean;
-  upgradeLadder: Array<{
-    userSaid: string;
-    naturalTargetBand: string;
-    plusOneBand: string;
-    meaningVi?: string;
-    whyBetterVi: string;
-  }>;
-  extractedMistakes: Array<{
-    category: MistakeCategory;
-    patternSummary: string;
-    userUtterance: string;
-    correctedUtterance: string;
-    explanationVi: string;
-  }>;
+  upgradeLadder: UpgradeLadderItem[];
+  extractedMistakes: ExtractedMistake[];
   resolvedMistakeIds: string[];
   matchedPhraseIds?: string[];
   diaryNaturalRewrite?: string;
@@ -414,7 +427,15 @@ export interface MistakeEntry {
   lastSeenAt: number;
   updatedAt: number;
   deletedAt?: number | null;
+  /**
+   * Set when the learner reports "not a mistake" (`UX-DBF-29`): hidden from due lists and never
+   * injected into Live prompts (`BR-18`). Cleared again by Undo.
+   */
+  dismissedAt?: number | null;
 }
+
+/** Learner-set usage status of a phrasebook entry (`UX-BM-13`); never changed by merely browsing. */
+export type PhraseMastery = 'new' | 'practicing' | 'usable';
 
 /** Saved vocabulary phrase pinned from Warm-up or Transcript WordLookup (`phrasebook`). */
 export interface PhrasebookEntry {
@@ -429,6 +450,8 @@ export interface PhrasebookEntry {
   dueAt?: number;
   intervalDays?: number;
   lastPracticedAt?: number;
+  /** Learner-chosen status; absent = derived from `practiceCount` (`UX-BM-13`). */
+  mastery?: PhraseMastery;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null;
