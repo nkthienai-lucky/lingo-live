@@ -311,6 +311,29 @@ describe('Phrasebook status (UX-BM-13, UX-AV-06)', () => {
     );
   });
 
+  it('filters the list by status without changing any entry', () => {
+    useAppStore.setState({
+      phrasebook: [
+        phrase,
+        { ...phrase, id: 'p2', phrase: 'break the ice', mastery: 'usable' },
+        { ...phrase, id: 'p3', phrase: 'call it a day', practiceCount: 3 },
+      ],
+    });
+    render(<PhrasebookPanel />);
+    expect(screen.getAllByTestId(/^phrase-mastery-/)).toHaveLength(3);
+
+    const filter = screen.getByTestId('phrasebook-mastery-filter');
+    fireEvent.click(within(filter).getByRole('radio', { name: 'Dùng được' }));
+    expect(screen.getAllByTestId(/^phrase-mastery-/)).toHaveLength(1);
+    expect(screen.getByTestId('phrase-mastery-p2')).toBeInTheDocument();
+
+    fireEvent.click(within(filter).getByRole('radio', { name: 'Đang luyện' }));
+    expect(screen.getByTestId('phrase-mastery-p3')).toBeInTheDocument();
+    fireEvent.click(within(filter).getByRole('radio', { name: 'Mới' }));
+    expect(screen.getByTestId('phrase-mastery-p1')).toBeInTheDocument();
+    expect(savePhrase).not.toHaveBeenCalled();
+  });
+
   it('shows "Đang luyện" for a phrase that was practiced but never chosen explicitly', () => {
     useAppStore.setState({ phrasebook: [{ ...phrase, practiceCount: 2 }] });
     render(<PhrasebookPanel />);

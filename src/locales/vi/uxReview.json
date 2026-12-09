@@ -106,6 +106,8 @@
       "new": "Mới",
       "practicing": "Đang luyện",
       "usable": "Dùng được"
-    }
+    },
+    "filterLabel": "Lọc theo mức dùng được",
+    "filterAll": "Tất cả"
   }
 }

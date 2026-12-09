@@ -1,7 +1,9 @@
 import { Bookmark, Search, X } from 'lucide-react';
 import type { LanguageProfile } from '../../../core/storage/types';
 import { t } from '../../../locales';
+import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectField } from '../ui/SelectField';
+import type { MasteryFilter } from './filterPhrases';
 
 /** Small presentational pieces of the Phrasebook panel (filters and empty states). */
 
@@ -106,6 +108,35 @@ export function PhrasebookNoMatch({ onReset }: { onReset: () => void }) {
       >
         {t('uxReview.bank.resetFilters')}
       </button>
+    </div>
+  );
+}
+
+/** Status filter "Tất cả / Mới / Đang luyện / Dùng được" (`UX-BM-13`). */
+export function MasteryFilterControl({
+  value,
+  onChange,
+}: {
+  value: MasteryFilter;
+  onChange: (value: MasteryFilter) => void;
+}) {
+  return (
+    <div className="sm:col-span-2">
+      <SegmentedControl
+        semantics="radio"
+        size="sm"
+        scrollable
+        ariaLabel={t('uxReview.phrase.filterLabel')}
+        testId="phrasebook-mastery-filter"
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: 'all', label: t('uxReview.phrase.filterAll') },
+          { value: 'new', label: t('uxReview.phrase.mastery.new') },
+          { value: 'practicing', label: t('uxReview.phrase.mastery.practicing') },
+          { value: 'usable', label: t('uxReview.phrase.mastery.usable') },
+        ]}
+      />
     </div>
   );
 }

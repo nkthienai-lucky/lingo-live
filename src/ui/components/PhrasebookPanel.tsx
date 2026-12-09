@@ -6,11 +6,13 @@ import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import { useKeyGuard } from '../hooks/useKeyGuard';
+import { filterPhrases, type MasteryFilter } from './phrasebook/filterPhrases';
 import { useDuePracticeTarget } from './phrasebook/useDuePracticeTarget';
 import { exportPhrasesAsAnki } from './phrasebook/exportPhrasesAsAnki';
 import { PhraseRow } from './phrasebook/PhraseRow';
 import {
   LanguageFilterSelect,
+  MasteryFilterControl,
   PhraseSearchField,
   PhrasebookEmpty,
   PhrasebookNoMatch,
@@ -43,6 +45,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
   const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [masteryFilter, setMasteryFilter] = useState<MasteryFilter>('all');
   const [isRecallHidden, setIsRecallHidden] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [gradingId, setGradingId] = useState<string | null>(null);
@@ -62,22 +65,15 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
   const duePracticeTarget = useDuePracticeTarget(activePhrases, languageFilter, preferredLanguage);
 
-  const filteredPhrases = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return activePhrases.filter((entry) => {
-      if (languageFilter !== 'all' && entry.language !== languageFilter) {
-        return false;
-      }
-      if (!query) {
-        return true;
-      }
-      return (
-        entry.phrase.toLowerCase().includes(query) ||
-        entry.meaningVi.toLowerCase().includes(query) ||
-        (entry.phonetics?.toLowerCase().includes(query) ?? false)
-      );
-    });
-  }, [activePhrases, languageFilter, searchQuery]);
+  const filteredPhrases = useMemo(
+    () =>
+      filterPhrases(activePhrases, {
+        language: languageFilter,
+        query: searchQuery,
+        mastery: masteryFilter,
+      }),
+    [activePhrases, languageFilter, searchQuery, masteryFilter],
+  );
 
   const handleConfirmDelete = async (id: string) => {
     if (deletingId !== null) {
@@ -117,6 +113,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
   const handleResetFilters = () => {
     setLanguageFilter('all');
     setSearchQuery('');
+    setMasteryFilter('all');
   };
 
   const handleRecallGrade = async (phraseId: string, remembered: boolean) => {
@@ -237,6 +234,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
               profiles={languageProfiles}
               onChange={setLanguageFilter}
             />
+            <MasteryFilterControl value={masteryFilter} onChange={setMasteryFilter} />
           </div>
         )}
       </div>
