@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.3` *(UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; trước đó `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
+| **Phiên bản** | `v1.4` *(UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; **không đổi công thức chấm điểm**; trước đó `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
@@ -90,6 +90,29 @@
 - `getEvaluationTrustLevel(session)` (`src/state/evaluationHelpers.ts`) suy ra mức hiển thị từ dữ liệu lưu bền: `unscored` (chưa có `evaluation`), `audio` (kết quả Evaluator thật, `evaluationMode !== 'text_fallback'`), `estimated` (chấm bằng transcript hoặc có `decisionCalibration` — hiển thị nhãn "Ước lượng"), `placeholder` (chấm dự phòng cục bộ: `overallBand` chỉ là band mục tiêu, **không** phải điểm thật). `getTrustedBandDisplay()` chỉ trả band cho `audio`/`estimated`.
 - **`placeholder` được nhận diện bằng cờ lưu bền `EvaluationResult.isLocalPlaceholder?: true`** do `buildTextFallbackEvaluation` ghi (cùng `evaluationMode === 'text_fallback'` và không có `decisionCalibration`). So khớp chuỗi ghi chú cũ (`TEXT_FALLBACK_NOTES_VI`) **chỉ còn là fallback** cho bản ghi lưu trước UX-1; đổi câu chữ ghi chú không còn làm hỏng nhận diện. Trường tùy chọn, tương thích ngược (`BR-17`).
 - Lưu ý: `EvaluationResultSchema` cũng nhận cờ này khi parse phản hồi Evaluator; cờ chỉ khiến bản ghi hiển thị là "điểm tạm thời", không có rủi ro bảo mật.
+
+### 2.5. Next Best Action sau phiên (`src/core/scoring/NextBestActionPlanner.ts`, UX-2 lượt A)
+`planNextBestAction(input)` là hàm **thuần** (không UI, không I/O) chọn đúng **1 hành động chính** + tối đa **2 phương án phụ** cho Debrief. Duyệt ứng viên theo thứ tự ưu tiên dưới đây; ứng viên đầu tiên là CTA chính, các ứng viên kế tiếp là phương án phụ, ứng viên trùng `kind` bị loại; không còn ứng viên → `rest`. `goalReached = todayMinutes >= goalMinutes`.
+
+| # | `kind` | Điều kiện | CTA / hành vi |
+| :-: | :--- | :--- | :--- |
+| 1 | `regrade_audio` | `evaluationMode === 'text_fallback'` và còn WAV (`BR-17`) | *Chấm lại bằng Audio* (sau `429`: CTA chính thành *Đổi API key* + chờ `60s`, xem `SPEC-UX-01` §4.7) |
+| 2 | `check_mic` | phiên rỗng (`LL-EVAL-505`) | Thử lại với biến cố mới, kèm gợi ý kiểm tra micro (+ `replay_twist` làm phương án phụ nếu phát lại được) |
+| 3 | `retry_drill` | `trustLevel === 'audio'` và có câu sai/nâng câu luyện được | *Luyện lại N câu* (`mode: 'pronunciation'`, tối đa `5` câu — `NBA_MAX_DRILL_SENTENCES`; bổ sung câu *Nâng câu* để đạt tối thiểu `3` — `NBA_MIN_DRILL_SENTENCES` — khi có). Xếp theo `occurrences` giảm dần, ưu tiên lỗi phát âm khi bằng nhau. Truyền `targetMistakeIds` (`BR-19`) |
+| 4 | `review_due` | `dailyPlan.dueMistakesCount > 0` | *Ôn N lỗi đến hạn* |
+| 5 | `replay_twist` | phát lại được và **chưa** đạt mục tiêu phút | *Nói lại với biến cố mới* (hiện số phút còn lại tới mục tiêu) |
+| 6 | `practice_weakest` | `dailyPlan.weakestAxis` | *Luyện kỹ năng yếu nhất* |
+| 7 | `plan_primary` | `dailyPlan.primary` (Study Path hiện chưa nạp ở Debrief nên luôn `null`) | *Bài chính của kế hoạch hôm nay* |
+| 8 | `replay_twist` | đã đạt mục tiêu nhưng điểm chỉ là chấm bằng chữ | *Nói lại* (phương án phụ) |
+| 9 | `rest` | không còn gì | *Hôm nay đủ rồi*, không nút |
+
+- Thuộc UI, không thuộc planner: mọi CTA bắt đầu phiên phải gọi `initOnUserGesture()` đồng bộ; từ chối khi đang chấm nền; thiếu key/không secure context → mở Key Vault (`SPEC-FUNC-01` `UC-06`).
+- `SessionRecord`/`EvaluationResult` **không** thêm trường; planner đọc dữ liệu hiện có.
+
+### 2.6. Giải thích "Cách tính" ở Debrief (UX-2 lượt A)
+- `ScoreExplanation` chỉ **mô tả lại** quy tắc đã có ở §1, không tính lại điểm: IELTS in phép tính trung bình 4 tiêu chí và quy tắc làm tròn thật (§1.1); TOEIC/HSKK/TOPIK/BJT mô tả thang (§1.2–1.4); nêu tiêu chí yếu nhất; luôn ghi *"Ước lượng bởi AI, không phải điểm chính thức"*. Điểm `placeholder`/`unscored` (§2.4) chỉ giải thích vì sao chưa có điểm.
+- Vòng điểm chỉ vẽ khi `trustLevel === 'audio'` và ước được tiến độ; `estimateRingProgressPct` mặc định `null` (không có giá trị mặc định kiểu `70/72%`). Nhãn tiêu chí: **Tốt** `>= 75%`, **Khá** `>= 60%`, còn lại **Cần luyện**.
+- Mức tối thiểu (`UX-DBF-05/08`): chưa có biểu đồ so sánh, chưa có bảng điều kiện đầy đủ, chưa trích dẫn bằng chứng/nút nghe đúng câu (`UX-BM-05`).
 
 ---
 

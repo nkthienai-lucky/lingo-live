@@ -195,6 +195,15 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     }
   }
 
+  /** Drops in-memory watermarks and the pending vault envelope ("Xóa toàn bộ dữ liệu"); storage is wiped by the caller. */
+  resetLocalState(): void {
+    this.lastPushedByEndpoint.clear();
+    this.lastVaultPushedByEndpoint.clear();
+    this.pendingVaultByEndpoint.clear();
+    this.lastSyncedAt = null;
+    this.lastErrorCode = undefined;
+  }
+
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string } {
     return this.lastErrorCode !== undefined
       ? { lastSyncedAt: this.lastSyncedAt, lastErrorCode: this.lastErrorCode }

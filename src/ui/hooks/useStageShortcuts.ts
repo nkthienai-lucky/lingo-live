@@ -3,6 +3,8 @@ import type { GlobalHotkeyAdapter } from '../../core/storage/ports';
 import { selectMicUiState } from '../../state/selectMicUiState';
 import { bargeInAndSpeak, useSessionStore } from '../../state/sessionStore';
 import { DEFAULT_TAURI_PTT_SHORTCUT } from '../../adapters/tauri/TauriHotkeyAdapter';
+import { resolveUxSettings } from '../../core/storage/uxSettingsDefaults';
+import { useAppStore } from '../../state/appStore';
 
 export interface UseStageShortcutsOptions {
   enabled?: boolean;
@@ -28,6 +30,20 @@ function isEditableElement(el: Element | null): boolean {
   return Boolean(el.closest('[contenteditable="true"], [contenteditable=""]'));
 }
 
+/** `:focus-visible` is true for keyboard focus; unsupported selectors fall back to the old, safe answer. */
+function isKeyboardFocused(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * True when Space belongs to a non-mic control the learner reached with the keyboard. A button that
+ * only holds focus after a mouse/touch click (`UX-STG-09`) must not swallow Space: that would make
+ * hold-to-talk silently dead right after tapping "Dịch VI" or "0.85x".
+ */
 function isInteractiveNonMicElement(el: Element | null): boolean {
   if (!el) {
     return false;
@@ -37,7 +53,23 @@ function isInteractiveNonMicElement(el: Element | null): boolean {
     return false;
   }
   const testId = interactive.getAttribute('data-testid');
-  return testId !== 'mic-ptt-button' && testId !== 'shadowing-ptt-button';
+  if (testId === 'mic-ptt-button' || testId === 'shadowing-ptt-button') {
+    return false;
+  }
+  return isKeyboardFocused(el);
+}
+
+/** A letter shortcut: bare key when single-key shortcuts are on, `Alt+<key>` otherwise (WCAG 2.1.4). */
+function resolveLetterShortcut(event: KeyboardEvent, singleKeyEnabled: boolean): string | null {
+  if (event.altKey) {
+    // Alt can change the produced character (macOS), so read the physical key.
+    return /^Key[A-Z]$/.test(event.code) ? event.code.slice(3).toLowerCase() : null;
+  }
+  return singleKeyEnabled ? event.key.toLowerCase() : null;
+}
+
+function hasModalDialogInDom(): boolean {
+  return document.querySelector('[aria-modal="true"]') !== null;
 }
 
 /**
@@ -114,7 +146,9 @@ export function useStageShortcuts({
           closeModal();
           return;
         }
-        if (editableFocused) {
+        // A dialog owned by a child component (e.g. the mic-mode switch) already handled this Esc
+        // through `useDialogFocus`; it must not also end the session.
+        if (editableFocused || event.defaultPrevented || hasModalDialogInDom()) {
           return;
         }
         event.preventDefault();
@@ -122,11 +156,22 @@ export function useStageShortcuts({
         return;
       }
 
-      if (blockingDialogOpen || editableFocused || event.ctrlKey || event.metaKey || event.altKey) {
+      if (
+        blockingDialogOpen ||
+        hasModalDialogInDom() ||
+        editableFocused ||
+        event.ctrlKey ||
+        event.metaKey
+      ) {
         return;
       }
 
-      if (event.code === 'Space' || event.key === ' ') {
+      const isSpace = event.code === 'Space' || event.key === ' ';
+      if (event.altKey && isSpace) {
+        return;
+      }
+
+      if (isSpace) {
         if (isInteractiveNonMicElement(document.activeElement)) {
           return;
         }
@@ -156,7 +201,13 @@ export function useStageShortcuts({
         return;
       }
 
-      const lowerKey = event.key.toLowerCase();
+      const singleKeyEnabled = resolveUxSettings(
+        useAppStore.getState().settings,
+      ).singleKeyShortcuts;
+      const lowerKey = resolveLetterShortcut(event, singleKeyEnabled);
+      if (lowerKey === null) {
+        return;
+      }
       if (lowerKey === 'h') {
         const mode = useSessionStore.getState().activeMode;
         if (

@@ -1,0 +1,291 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiKeyProfile } from '../../src/core/storage/types';
+import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import { resetSessionStoreForTesting } from '../../src/state/sessionStore';
+import { CloudSyncSettingsPanel } from '../../src/ui/components/CloudSyncSettingsPanel';
+import { GeminiApiKeyPanel } from '../../src/ui/components/GeminiApiKeyPanel';
+import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { seriousAxeViolations } from './helpers/axeScan';
+
+const FORBIDDEN_WHEN_SYNCED = /chỉ lưu cục bộ|đầu-cuối|đầu cuối|end-to-end|E2EE/i;
+
+function makeKey(overrides: Partial<ApiKeyProfile> = {}): ApiKeyProfile {
+  return {
+    id: 'key-1',
+    label: 'Key chính',
+    apiKey: '',
+    isActive: true,
+    discoveredLiveModels: ['test-live-a', 'test-live-b'],
+    discoveredEvalModels: ['test-eval-a', 'test-eval-b'],
+    discoveredTranslateModels: ['test-translate-a', 'test-translate-b'],
+    updatedAt: 1_700_000_000_000,
+    ...overrides,
+  };
+}
+
+function signedIn(extra: Record<string, unknown> = {}) {
+  useAppStore.setState({
+    googleAuthStatus: 'signed_in',
+    googleDbReady: true,
+    googleKeySyncActive: true,
+    googleUser: { id: 'g:1', email: 'lan@example.com', name: 'Lan Pham' },
+    ...extra,
+  });
+}
+
+describe('WP-2.4 Settings v2', () => {
+  beforeEach(() => {
+    resetAppStoreForTesting();
+    resetSessionStoreForTesting();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  describe('group order & structure (UX-NAV-46)', () => {
+    it('renders the eight groups in priority order as h2 headings', () => {
+      render(<SettingsScreen />);
+      const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+      expect(h2).toEqual([
+        'Kết nối AI',
+        'Luyện nói',
+        'Trợ năng',
+        'Giao diện',
+        'Dữ liệu & Đồng bộ',
+        'Nội dung của tôi',
+        'Nâng cao',
+        'Vùng nguy hiểm',
+      ]);
+    });
+
+    it('has no serious/critical axe violations', async () => {
+      useAppStore.setState({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
+      const { container } = render(<SettingsScreen />);
+      expect(await seriousAxeViolations(container)).toEqual([]);
+    });
+  });
+
+  describe('speaking & accessibility controls (UX-NAV-44, UX-XC-03/08/15/47, UX-STG-21)', () => {
+    it('writes Tap-to-Toggle PTT from a labelled switch', () => {
+      const updateSettings = vi.fn(async () => undefined);
+      useAppStore.setState({ updateSettings });
+      render(<SettingsScreen />);
+
+      const toggle = screen.getByRole('switch', { name: /Chạm một lần để bật\/tắt mic/i });
+      expect(toggle).not.toBeChecked();
+      fireEvent.click(toggle);
+
+      expect(updateSettings).toHaveBeenCalledWith({ a11yTapToTogglePtt: true });
+    });
+
+    it('writes the VAD silence threshold from a radio group (1.2s / 2.5s)', () => {
+      const updateSettings = vi.fn(async () => undefined);
+      useAppStore.setState({ updateSettings });
+      render(<SettingsScreen />);
+
+      const group = screen.getByRole('radiogroup', { name: /Ngưỡng im lặng/i });
+      expect(within(group).getAllByRole('radio')).toHaveLength(2);
+      expect(within(group).getByRole('radio', { name: /Nhanh/i })).toBeChecked();
+      fireEvent.click(within(group).getByRole('radio', { name: /Thong thả/i }));
+
+      expect(updateSettings).toHaveBeenCalledWith({ vadSilenceMs: 2500 });
+    });
+
+    it('writes the daily goal from the Speaking group', () => {
+      const setDailySpeakingGoal = vi.fn(async () => undefined);
+      useAppStore.setState({ setDailySpeakingGoal });
+      render(<SettingsScreen />);
+
+      const group = screen.getByRole('radiogroup', { name: /Mục tiêu mỗi ngày/i });
+      fireEvent.click(within(group).getByRole('radio', { name: /15 phút/i }));
+
+      expect(setDailySpeakingGoal).toHaveBeenCalledWith(15);
+    });
+
+    it('offers every accessibility option and persists each one', () => {
+      const updateSettings = vi.fn(async () => undefined);
+      useAppStore.setState({ updateSettings });
+      render(<SettingsScreen />);
+      const region = screen.getByRole('region', { name: 'Trợ năng' });
+
+      // Defaults resolve through resolveUxSettings (legacy records have no UX fields).
+      expect(within(region).getByRole('switch', { name: /Phím tắt một phím/i })).toBeChecked();
+      fireEvent.click(within(region).getByRole('switch', { name: /Phím tắt một phím/i }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ singleKeyShortcuts: false });
+
+      fireEvent.click(within(region).getByRole('switch', { name: /Rung phản hồi/i }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ hapticsEnabled: false });
+
+      fireEvent.click(within(region).getByRole('switch', { name: /Xác nhận khi kết thúc phiên/i }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ confirmEndSession: false });
+
+      const motion = within(region).getByRole('radiogroup', { name: /Giảm chuyển động/i });
+      fireEvent.click(within(motion).getByRole('radio', { name: /Luôn giảm/i }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ motionPreference: 'reduce' });
+
+      const fontScale = within(region).getByRole('radiogroup', { name: /Cỡ chữ lời thoại/i });
+      fireEvent.click(within(fontScale).getByRole('radio', { name: /Lớn/i }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ transcriptFontScale: 'lg' });
+
+      const sr = within(region).getByRole('radiogroup', { name: /Thông báo trạng thái lượt/i });
+      fireEvent.click(within(sr).getByRole('radio', { name: /Đầy đủ/i }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ srAnnouncements: 'full' });
+
+      const extra = within(region).getByRole('radiogroup', { name: /Gia hạn thời gian luyện/i });
+      fireEvent.click(within(extra).getByRole('radio', { name: /×2/ }));
+      expect(updateSettings).toHaveBeenLastCalledWith({ drillTimeExtension: 2 });
+      expect(within(region).getByText(/không áp dụng cho Thi thử/i)).toBeInTheDocument();
+      expect(
+        within(region).getByText(/Nhật ký giọng nói và Luyện trôi chảy 4-3-2/),
+      ).toBeInTheDocument();
+    });
+
+    it('shows a persistent error when saving a preference fails', async () => {
+      useAppStore.setState({ updateSettings: vi.fn().mockRejectedValue(new Error('boom')) });
+      render(<SettingsScreen />);
+      fireEvent.click(screen.getByRole('switch', { name: /Rung phản hồi/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+    });
+  });
+
+  describe('honest key & sync copy (UX-NAV-10/11, UX-BM-08, UX-XC-48)', () => {
+    it('says the key is only on this device while signed out', () => {
+      useAppStore.setState({ googleAuthStatus: 'signed_out' });
+      render(<GeminiApiKeyPanel />);
+      expect(screen.getByTestId('key-vault-sync-note')).toHaveTextContent(
+        /Đang lưu: chỉ trên máy này/i,
+      );
+    });
+
+    it('describes the server-issued key accurately and never claims local-only or end-to-end when the key is synced', () => {
+      signedIn({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
+      render(<SettingsScreen />);
+
+      const note = screen.getByTestId('key-vault-sync-note');
+      expect(note).toHaveTextContent(/khóa do máy chủ LingoLive cấp/i);
+      expect(note).toHaveTextContent(/có khả năng giải mã/i);
+      const badge = screen.getByTestId('google-key-sync-badge');
+      expect(badge).toHaveTextContent(/máy chủ LingoLive/i);
+      expect(badge).toHaveTextContent(/có khả năng giải mã/i);
+      expect(note.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
+      expect(badge.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
+      expect(document.body.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
+    });
+
+    it('does not claim sync when signed in but the vault key was not obtained', () => {
+      signedIn({ googleKeySyncActive: false });
+      render(<CloudSyncSettingsPanel />);
+      expect(screen.queryByTestId('google-key-sync-badge')).toHaveTextContent(
+        /chưa đồng bộ được key/i,
+      );
+    });
+
+    it('explains that Google sync is web-only on native builds', () => {
+      useAppStore.setState({
+        googleAuthStatus: 'signed_out',
+        adapters: { target: 'capacitor' } as never,
+      });
+      render(<CloudSyncSettingsPanel />);
+      expect(screen.getByText(/Đồng bộ chỉ khả dụng trên bản Web/i)).toBeInTheDocument();
+      expect(screen.getByTestId('google-signin-btn')).toBeDisabled();
+    });
+
+    it('explains where data goes, with the free-tier caveat and a terms link', () => {
+      render(<SettingsScreen />);
+      const details = screen.getByText('Dữ liệu của bạn đi đâu?').closest('details');
+      expect(details).not.toBeNull();
+      const scope = within(details as HTMLElement);
+      expect(scope.getAllByRole('listitem').length).toBeGreaterThanOrEqual(3);
+      expect(scope.getByText(/đi thẳng từ máy bạn tới Google/i)).toBeInTheDocument();
+      expect(scope.getByText(/gói miễn phí/i)).toBeInTheDocument();
+      const link = scope.getByRole('link', { name: /điều khoản/i });
+      expect(link).toHaveAttribute('href', expect.stringContaining('ai.google.dev'));
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    });
+  });
+
+  describe('last backup stamp (UX-NAV-42)', () => {
+    it('shows when no backup was made on this device', () => {
+      render(<SettingsScreen />);
+      expect(screen.getByText(/Chưa sao lưu lần nào trên máy này/i)).toBeInTheDocument();
+    });
+
+    it('shows the stored timestamp and updates it after a successful export', async () => {
+      localStorage.setItem('lingo_live_last_backup_at', String(Date.UTC(2026, 10, 30, 8, 0)));
+      globalThis.__LINGO_EXPORT_FILE__ = vi.fn();
+      useAppStore.setState({
+        exportBackup: vi.fn(async () => ({ json: '{}', filename: 'b.json', payload: {} as never })),
+      });
+      render(<SettingsScreen />);
+      expect(screen.getByTestId('last-backup-stamp')).toHaveTextContent(/Sao lưu lần cuối/i);
+
+      const before = localStorage.getItem('lingo_live_last_backup_at');
+      fireEvent.click(screen.getByRole('button', { name: /^Xuất bản sao lưu$/i }));
+      await waitFor(() => {
+        expect(localStorage.getItem('lingo_live_last_backup_at')).not.toBe(before);
+      });
+      globalThis.__LINGO_EXPORT_FILE__ = undefined;
+    });
+  });
+
+  describe('discovered models (UX-NAV-43)', () => {
+    it('lets the user pick the discovered Evaluator and Translate models', () => {
+      const updateSettings = vi.fn(async () => undefined);
+      useAppStore.setState({
+        apiKeys: [makeKey()],
+        activeKeyId: 'key-1',
+        settings: {
+          ...useAppStore.getState().settings,
+          liveModelId: 'test-live-a',
+          evaluatorModelId: 'test-eval-a',
+          translateModelId: 'test-translate-a',
+        },
+        updateSettings,
+      });
+      render(<SettingsScreen />);
+
+      fireEvent.change(screen.getByLabelText(/Model chấm điểm \(Evaluator\)/i), {
+        target: { value: 'test-eval-b' },
+      });
+      expect(updateSettings).toHaveBeenLastCalledWith({ evaluatorModelId: 'test-eval-b' });
+
+      fireEvent.change(screen.getByLabelText(/Model dịch \(Translate\)/i), {
+        target: { value: 'test-translate-b' },
+      });
+      expect(updateSettings).toHaveBeenLastCalledWith({ translateModelId: 'test-translate-b' });
+
+      fireEvent.change(screen.getByLabelText(/Model nói trực tiếp \(Live\)/i), {
+        target: { value: 'test-live-b' },
+      });
+      expect(updateSettings).toHaveBeenLastCalledWith({ liveModelId: 'test-live-b' });
+    });
+
+    it('keeps the manual Live Model ID override reachable (BR-01)', () => {
+      useAppStore.setState({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
+      render(<SettingsScreen />);
+      expect(screen.getByLabelText(/Model ID nhập tay/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('key form errors stay in the form (UX-NAV-13)', () => {
+    it('shows the error inline and leaves the global banner untouched', async () => {
+      const addAndTestApiKey = vi.fn(async () => {
+        throw new Error('401');
+      });
+      useAppStore.setState({ addAndTestApiKey });
+      render(<GeminiApiKeyPanel />);
+
+      fireEvent.change(screen.getByLabelText(/^Gemini API Key$/i), {
+        target: { value: 'AIzaSyTEST_MOCK_KEY_FORM_1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra & Lưu Key/i }));
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(useAppStore.getState().lastAppError).toBeNull();
+    });
+  });
+});

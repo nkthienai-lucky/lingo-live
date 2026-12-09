@@ -222,6 +222,72 @@ function collectDistChunks() {
     }));
 }
 
+/** Leaf strings of a JSON locale fragment. */
+function collectLocaleStrings(node, out = []) {
+  for (const value of Object.values(node)) {
+    if (typeof value === 'string') {
+      out.push(value);
+    } else if (value && typeof value === 'object') {
+      collectLocaleStrings(value, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * Lazy locale fragments (`src/locales/lazy/*.ts`) must ship with their screen chunks, not in the
+ * entry: the longest quote-free run of each fragment must be absent from every entry asset and
+ * present in at least one other chunk. Exported for unit tests.
+ */
+export function findLazyLocaleLeaks(lazyFragments, entryTexts, otherTexts) {
+  const problems = [];
+  for (const { name, strings } of lazyFragments) {
+    const marker = strings
+      .flatMap((value) => value.split(/["\\\n{}$`]/))
+      .reduce((best, part) => (part.length > best.length ? part : best), '');
+    if (marker.length < 12) {
+      continue; // empty / reserved fragment
+    }
+    if (entryTexts.some((text) => text.includes(marker))) {
+      problems.push(`lazy locale fragment "${name}" leaked into the entry chunk ("${marker}")`);
+    } else if (!otherTexts.some((text) => text.includes(marker))) {
+      problems.push(
+        `lazy locale fragment "${name}" is missing from every lazy chunk ("${marker}")`,
+      );
+    }
+  }
+  return problems;
+}
+
+function assertLazyLocalesOutOfEntry(entryAbsPaths) {
+  const lazyDir = resolve(REPO_ROOT, 'src/locales/lazy');
+  if (!existsSync(lazyDir)) {
+    return;
+  }
+  const lazyFragments = [];
+  for (const file of readdirSync(lazyDir).filter((name) => name.endsWith('.ts'))) {
+    const source = readFileSync(resolve(lazyDir, file), 'utf8');
+    for (const match of source.matchAll(/from\s+'\.\.\/vi\/([\w.]+\.json)'/g)) {
+      const json = JSON.parse(readFileSync(resolve(REPO_ROOT, 'src/locales/vi', match[1]), 'utf8'));
+      lazyFragments.push({ name: match[1], strings: collectLocaleStrings(json) });
+    }
+  }
+  const entrySet = new Set(entryAbsPaths);
+  const assetsDir = resolve(DIST_DIR, 'assets');
+  const otherTexts = [];
+  for (const name of readdirSync(assetsDir).filter((n) => n.endsWith('.js'))) {
+    const abs = resolve(assetsDir, name);
+    if (!entrySet.has(abs)) {
+      otherTexts.push(readFileSync(abs, 'utf8'));
+    }
+  }
+  const entryTexts = entryAbsPaths.map((abs) => readFileSync(abs, 'utf8'));
+  const problems = findLazyLocaleLeaks(lazyFragments, entryTexts, otherTexts);
+  if (problems.length > 0) {
+    throw new Error(`Lazy locale isolation violation: ${problems.join('; ')}`);
+  }
+}
+
 function assertChunkBudgets() {
   const { violations, summary } = evaluateChunkBudgets(collectDistChunks());
   const largest = [...summary].sort((a, b) => b.gzipBytes - a.gzipBytes).slice(0, 12);
@@ -260,11 +326,13 @@ function checkBundle() {
 
   let totalGzipBytes = 0;
   const assetSummaries = [];
+  const entryAbsPaths = [];
 
   for (const ref of entryRefs) {
     const { absPath, cleanPath } = resolveDistAssetPath(ref);
     const bytes = readFileSync(absPath);
     const text = bytes.toString('utf8');
+    entryAbsPaths.push(absPath);
 
     for (const marker of FORBIDDEN_ENTRY_MARKERS) {
       if (text.includes(marker)) {
@@ -285,6 +353,7 @@ function checkBundle() {
     );
   }
 
+  assertLazyLocalesOutOfEntry(entryAbsPaths);
   assertChunkBudgets();
 
   console.log(

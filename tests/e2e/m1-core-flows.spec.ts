@@ -6,6 +6,7 @@ import {
   seedActiveKeyViaUi,
   setupMockLiveWs,
 } from './helpers/mockGemini';
+import { endStageSession } from './helpers/endStageSession';
 
 const MOCK_KEY_PRIMARY = 'AIzaSyTEST_MOCK_KEY_E2E_PRIMARY_1111';
 const MOCK_KEY_SECOND = 'AIzaSyTEST_MOCK_KEY_E2E_SECOND_2222';
@@ -262,7 +263,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
 
     await expect(dialog.getByText('Key Chinh')).toBeVisible();
-    await expect(dialog.getByText('Đang dùng')).toBeVisible();
+    await expect(dialog.getByText('Đang dùng', { exact: true })).toBeVisible();
     await expect(dialog.getByText(/Model Gemini tự động:/i)).toBeVisible();
 
     // TC-04: Save second key and 1-tap switch back to Key Chinh
@@ -275,7 +276,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(dialog.getByText('Key Phu')).toBeVisible();
     const keyChinhRow = dialog.locator('li', { hasText: 'Key Chinh' });
     await keyChinhRow.getByRole('button', { name: 'Chọn dùng' }).click();
-    await expect(keyChinhRow.getByText('Đang dùng')).toBeVisible();
+    await expect(keyChinhRow.getByText('Đang dùng', { exact: true })).toBeVisible();
 
     // Verify raw API key is never rendered in the DOM
     const bodyText = await page.locator('body').innerText();
@@ -401,6 +402,10 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     const replayBtn = page.getByRole('button', { name: 'Nghe lại câu AI vừa nói' });
     await expect(replayBtn).toBeVisible();
     await expect(page.getByText('AI đang nói...')).toBeHidden();
+    // The "AI đang nói..." label alone no longer marks the end of the AI turn (UX-2: the Turn Pill
+    // shows "AI đang hoàn tất…" until playback drains and the 150ms guard passes). Wait for the
+    // real hand-over, otherwise keyboard shortcuts (R) fire while the AI audio lock is still held.
+    await expect(page.getByTestId('turn-pill')).not.toContainText('AI đang hoàn tất');
     await expect(replayBtn).toBeEnabled();
 
     // TC-15: Hint opens < 50ms locally without REST calls (measured in-browser without Playwright IPC)
@@ -572,7 +577,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect.poll(() => jsResponses.length).toBeGreaterThan(0);
     expect(jsResponses.some((item) => item.hasPinyinCode)).toBe(false);
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByText('Chưa ghi nhận lượt nói nào')).toBeVisible();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
@@ -708,7 +713,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     rest.setEvalScenario('toeic_partial');
 
     // End Q9 early -> verify TOEIC partial-part warning badge in Debrief, then Q11 Opinion
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await page.getByRole('button', { name: 'Xác nhận chấm phần đã làm' }).click();
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByText('Ước lượng theo Part — mẫu nhỏ')).toBeVisible();
@@ -751,7 +756,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     const wsEmpty = await wsMock.waitForSession(0);
     wsEmpty.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByText('Chưa ghi nhận lượt nói nào')).toBeVisible();
     expect(rest.getEvalRequestCount()).toBe(0);
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
@@ -788,28 +793,44 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     });
     await expect(page.getByText('I usually take the bus to work every morning.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
-    await expect(page.getByText(/Chấm nhanh từ transcript \(dự phòng 429\/503\)/)).toBeVisible();
-    const retryBtn = page.getByRole('button', { name: 'Chấm lại bằng Audio' });
-    await expect(retryBtn).toBeEnabled();
+    // UX-XC-31: a 429 asks for a key change first and backs the audio re-grade off for 60s.
+    await page.clock.install();
+    await endStageSession(page);
+    await expect(page.getByText(/key đã hết hạn mức nên mình chấm nhanh bằng chữ/)).toBeVisible();
+    await expect(page.getByTestId('debrief-nba-primary')).toHaveText('Đổi API key');
+    const retryBtn = page.getByRole('button', { name: /Chấm lại bằng Audio|Thử lại sau/ });
+    await expect(retryBtn).toBeDisabled();
+    await page.clock.runFor(61_000);
+    const retryBtnReady = page.getByRole('button', { name: 'Chấm lại bằng Audio' });
+    await expect(retryBtnReady).toBeEnabled();
 
     // Switch Evaluator to 200 OK and click Retry
     rest.setEvalMode('ok');
-    await retryBtn.click();
+    await retryBtnReady.click();
     await expect(page.getByText('Âm cuối rõ ràng và ngữ điệu tự nhiên.')).toBeVisible();
     await expect(page.getByText('7.0').first()).toBeVisible();
-    await expect(page.getByText(/Chấm nhanh từ transcript/)).toBeHidden();
+    await expect(page.getByText(/chấm nhanh bằng chữ/)).toBeHidden();
 
-    // Verify streamlined 3-card Settings without advanced/legacy clutter
-    await page.getByRole('button', { name: 'Mở Sổ lỗi sai' }).click();
+    // WP-2.4: Settings is organised in ordered groups; no legacy sync-token clutter
+    await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    const settingsGroups = [
+      'Kết nối AI',
+      'Luyện nói',
+      'Trợ năng',
+      'Giao diện',
+      'Dữ liệu & Đồng bộ',
+      'Nội dung của tôi',
+      'Nâng cao',
+      'Vùng nguy hiểm',
+    ];
+    await expect(page.locator('section[id^="settings-group-"] > header > h2')).toHaveText(
+      settingsGroups,
+    );
     await expect(
       page.getByRole('region', { name: /Tài khoản Google & Đồng bộ đám mây/i }),
     ).toBeVisible();
     await expect(page.getByRole('region', { name: /Kết nối Gemini API Key/i })).toBeVisible();
-    await expect(
-      page.getByRole('region', { name: /Tùy chọn luyện nói & Giao diện/i }),
-    ).toBeVisible();
     await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
 
     // HF-02: "Dữ liệu & sao lưu" group is present with Backup + Diagnostics exports
@@ -884,7 +905,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('Đã có bản cập nhật mới')).toBeHidden();
 
     // End session -> Debrief reveals PwaUpdateBanner
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByText('Đã có bản cập nhật mới')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tải lại ngay' })).toBeVisible();
   });
@@ -980,6 +1001,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('Đã kết nối Google')).toBeVisible();
     await expect(page.getByText('e2e@example.com')).toBeVisible();
     await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
+    // WP-2.4 / OD-07: `/api/auth/vault-key` is not mocked here, so the copy must NOT claim the key is synced.
+    await expect(page.getByTestId('google-key-sync-badge')).toContainText('chưa đồng bộ được key');
 
     await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();

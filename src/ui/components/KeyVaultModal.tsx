@@ -1,3 +1,4 @@
+import '../../locales/lazy/settings';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';

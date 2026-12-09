@@ -9,6 +9,7 @@ import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { LanguageCode, RetellPassage, ScenarioPack } from '../../core/storage/types';
 import {
   clearTimer,
+  commitAiDraftTurn,
   ensureActiveUserTurn,
   finalizeActiveUserTurn,
   syncMicGate,
@@ -356,6 +357,9 @@ export function startRetellSpeakingOps(deps: SessionRuntimeDeps, rt: SessionRunt
   rt.aiTurnActive = false;
   rt.pendingTurnComplete = false;
   rt.adapters.audio.flushPlayback();
+  // The story may still be streaming when the learner starts retelling (`UX-MODE-17` (a)): commit
+  // the draft now so it counts as a story turn below instead of surfacing later as a Q&A turn.
+  commitAiDraftTurn(deps, rt);
 
   deps.set((prev) => ({
     isMicPaused: false,

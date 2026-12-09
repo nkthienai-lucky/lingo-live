@@ -343,9 +343,23 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       // 4001 UTF-16 chars triggers LL-CNT-704 and blocks submit
       fireEvent.change(textarea, { target: { value: 'a'.repeat(4001) } });
-      expect(screen.getByTestId('byo-char-counter')).toHaveTextContent('4,001 / 4,000');
+      expect(screen.getByTestId('byo-char-counter')).toHaveTextContent('4.001 / 4.000');
       expect(screen.getByRole('alert')).toHaveTextContent(/LL-CNT-704/);
+      expect(screen.getByRole('alert')).toHaveTextContent('4.000');
+      // UX-XC-10: error is bound to the textarea field, not only a floating alert.
+      expect(textarea).toHaveAttribute('aria-invalid', 'true');
+      expect(textarea).toHaveAttribute('aria-describedby', screen.getByRole('alert').id);
       expect(submitBtn).toBeDisabled();
+      fireEvent.submit(textarea.closest('form') as HTMLFormElement);
+      expect(createByoScenario).not.toHaveBeenCalled();
+
+      // Exactly 4,000 UTF-16 chars is still allowed: no LL-CNT-704, submit enabled.
+      fireEvent.change(textarea, { target: { value: 'a'.repeat(4000) } });
+      expect(screen.getByTestId('byo-char-counter')).toHaveTextContent('4.000 / 4.000');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(submitBtn).toBeEnabled();
+      // UX-XC-10: reaching the limit is announced politely (not per keystroke).
+      expect(screen.getByTestId('byo-limit-announcer')).toHaveTextContent(/4\.000/);
     });
 
     it('submits valid BYO content, keeps modal open with byoFallbackNotice on 429 fallback, and closes on user action', async () => {
@@ -1107,12 +1121,31 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       render(<LibraryScreen />);
       expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
+      // WP-2.4: BYO management moved out of Library into Settings "Nội dung của tôi".
+      expect(screen.queryByText('BYO: Họp nhóm')).not.toBeInTheDocument();
       cleanup();
 
       render(<SettingsScreen />);
       expect(screen.getByText('Tài khoản Google & Đồng bộ đám mây')).toBeInTheDocument();
       expect(screen.getByLabelText(/^Gemini API Key$/i)).toBeInTheDocument();
-      expect(screen.queryByText('BYO: Họp nhóm')).not.toBeInTheDocument();
+
+      const myContent = screen.getByRole('region', { name: 'Nội dung của tôi' });
+      expect(within(myContent).getByText('BYO: Họp nhóm')).toBeInTheDocument();
+
+      // Deleting needs an explicit confirmation; "Giữ lại" cancels without deleting.
+      fireEvent.click(within(myContent).getByRole('button', { name: 'Xóa bài BYO: Họp nhóm' }));
+      expect(deleteCustomScenario).not.toHaveBeenCalled();
+      fireEvent.click(within(myContent).getByRole('button', { name: /^Giữ lại$/i }));
+      expect(deleteCustomScenario).not.toHaveBeenCalled();
+      fireEvent.click(within(myContent).getByRole('button', { name: 'Xóa bài BYO: Họp nhóm' }));
+      fireEvent.click(within(myContent).getByRole('button', { name: /^Xác nhận xóa$/i }));
+      await waitFor(() => expect(deleteCustomScenario).toHaveBeenCalledWith('byo-ja-1'));
+
+      // Custom-language manager opens as a dialog from the same section.
+      fireEvent.click(
+        within(myContent).getByRole('button', { name: /Quản lý ngôn ngữ tùy chỉnh/i }),
+      );
+      expect(await screen.findByRole('dialog')).toHaveTextContent(/ngôn ngữ/i);
     });
   });
 });

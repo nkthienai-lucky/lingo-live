@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-05` |
-| **Phiên bản** | `v1.3` *(UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; trước đó `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
+| **Phiên bản** | `v1.4` *(UX-2 lượt A: **không đổi schema lưu bền** — chỉ ghi chú trạng thái runtime và khóa `localStorage` mới, và các trường `AppSettings` đã có nay được Cài đặt/Stage đọc; trước đó `v1.3` UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; trước đó `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
@@ -107,6 +107,19 @@ export interface AppSettings {
 // bản app cũ bỏ qua trường lạ khi parse.
 // Runtime (không lưu IndexedDB): StartSessionParams.examStrictness?: 'strict' | 'practice' và state `examStrictness`
 // (mặc định `params ?? settings.examStrictnessDefault ?? 'practice'`); ở UX-1 CHƯA có hành vi, chỉ truyền qua.
+//
+// UX-2 lượt A (WP-2.1..2.4) — KHÔNG thêm trường lưu bền, không đổi schemaVersion/DB_VERSION:
+// - Cài đặt nay có UI ghi: `a11yTapToTogglePtt`, `vadSilenceMs` (UI chỉ đưa 1200/2500), `singleKeyShortcuts`,
+//   `hapticsEnabled`, `confirmEndSession`, `motionPreference`, `transcriptFontScale`, `srAnnouncements`, `drillTimeExtension`.
+//   Đã có người đọc: `singleKeyShortcuts`, `confirmEndSession`, `srAnnouncements`, `transcriptFontScale`, `a11yTapToTogglePtt`;
+//   CHƯA có người đọc (chỉ lưu): `hapticsEnabled`, `motionPreference`, `drillTimeExtension`.
+// - Runtime-only (store, không lưu): sessionStore `aiFinishing: boolean`, `reconnectAttempt: 1..3`,
+//   `reconnectReason: 'network'|'mic_mode_switch'|'direction_swap'|'tpm_rollover'` (chỉ hiển thị, không vào `shouldMicGateBeOpen`);
+//   `evaluationProgressStore` (pha chấm: chuẩn bị/gửi/chấm/lưu, số đoạn + dung lượng); appStore `googleKeySyncActive: boolean`
+//   (true chỉ khi `fetchGoogleAccountVaultSecret()` trả khóa; quyết định copy `KeySyncNotice`).
+// - `localStorage` mới: `lingo_live_last_backup_at` (dấu "Sao lưu lần cuối"); được xóa bởi "Xóa toàn bộ dữ liệu trên máy này"
+//   cùng `lingo_live_catalog_warmup_v1` và `lingo.wordLookupCache.v1`.
+// - `EvaluationResult`/`SessionRecord` không đổi: Next Best Action (`SPEC-SCORE-01` §2.5) đọc dữ liệu hiện có.
 
 // Store 3: `sessions`
 export interface SessionRecord {

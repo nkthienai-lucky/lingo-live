@@ -778,6 +778,32 @@ export class IndexedDbAdapter implements LocalDbAdapter {
     }
   }
 
+  async eraseAllData(): Promise<void> {
+    const db = await this.ensureDb();
+    const stores = [
+      'settings',
+      'sessions',
+      'audioBlobs',
+      'mistakes',
+      'phrasebook',
+      'customScenarios',
+    ] as const;
+    const tx = db.transaction([...stores], 'readwrite');
+    const txDone = tx.done;
+    txDone.catch(() => undefined);
+    try {
+      await Promise.all(stores.map((name) => tx.objectStore(name).clear()));
+      await txDone;
+    } catch (err) {
+      try {
+        tx.abort();
+      } catch {
+        // Transaction may already be aborted or finished.
+      }
+      mapWriteError(err);
+    }
+  }
+
   async getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]> {
     const db = await this.ensureDb();
     const tx = db.transaction(

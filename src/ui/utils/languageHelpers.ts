@@ -1,6 +1,7 @@
 import type { LanguageRegistry } from '../../core/languages/LanguageRegistry';
 import type { LanguageCode, LanguageProfile, TrainingMode } from '../../core/storage/types';
 import { t } from '../../locales';
+import { useSessionStore } from '../../state/sessionStore';
 
 /** Translates a `LearningTrack` identifier into a localized Vietnamese display label. */
 export function formatTrackLabel(track: string): string {
@@ -78,17 +79,19 @@ export function isRubyAstLanguage(registry: LanguageRegistry, language: Language
   return getLanguagePhoneticsMode(registry, language) === 'ruby_ast';
 }
 
-/** Returns the HTML `lang` attribute appropriate for rendered phonetics (`zh` / `ko`), or `undefined`. */
+/** Returns the HTML `lang` attribute for rendered Latin phonetics (`zh-Latn-pinyin` / `ko-Latn`), or `undefined`. */
 export function getPhoneticsLangAttr(
   registry: LanguageRegistry,
   language: LanguageCode,
 ): string | undefined {
   const mode = getLanguagePhoneticsMode(registry, language);
+  // Latin-script phonetics must not carry the CJK/Hangul language tag (`UX-DS-14`): screen readers
+  // would pronounce pinyin/romaja with a Chinese/Korean voice and the CJK font stack would apply.
   if (mode === 'pinyin_lazy') {
-    return 'zh';
+    return 'zh-Latn-pinyin';
   }
   if (mode === 'hangul_rr') {
-    return 'ko';
+    return 'ko-Latn';
   }
   return undefined;
 }
@@ -103,8 +106,23 @@ export function formatSpeedUnit(
   return unit.toUpperCase() as 'WPM' | 'SPM' | 'CPM';
 }
 
-/** Speaks a short target-language sample phrase via browser `speechSynthesis` when supported. */
-export function speakSampleWithBrowserTts(text: string, bcp47: string): void {
+/** Upper bound for holding the mic closed when the engine never reports `end`/`error`. */
+const SAMPLE_TTS_HOLD_TIMEOUT_MS = 45_000;
+
+/**
+ * Speaks a short target-language sample phrase via browser `speechSynthesis` when supported.
+ *
+ * `speechSynthesis` bypasses `AudioEngine`, so `isPlaying()` is false while it speaks and the
+ * sample would leak into the Turn WAV (`BR-07`, `UX-STG-08`, `UX-MODE-19`). In a `Ready` session
+ * the capture gate is therefore held closed until `end`/`error` (or a safety timeout) through
+ * `suspendMicGate`, which re-syncs the gate to whatever the session state dictates afterwards.
+ * Outside a live session nothing about the mic is touched.
+ */
+export function speakSampleWithBrowserTts(
+  text: string,
+  bcp47: string,
+  options: { rate?: number } = {},
+): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
     return;
   }
@@ -112,12 +130,36 @@ export function speakSampleWithBrowserTts(text: string, bcp47: string): void {
   if (typeof UtteranceCtor !== 'function') {
     return;
   }
+  const session = useSessionStore.getState();
+  const releaseMic = session.sessionState === 'Ready' ? session.suspendMicGate('sample_tts') : null;
+  let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+  let released = false;
+  const release = () => {
+    if (released) {
+      return;
+    }
+    released = true;
+    if (safetyTimer !== null) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    releaseMic?.();
+  };
   try {
     window.speechSynthesis.cancel();
     const utterance = new UtteranceCtor(text);
     utterance.lang = bcp47;
+    if (options.rate !== undefined) {
+      utterance.rate = options.rate;
+    }
+    if (releaseMic) {
+      utterance.onend = release;
+      utterance.onerror = release;
+      safetyTimer = setTimeout(release, SAMPLE_TTS_HOLD_TIMEOUT_MS);
+    }
     window.speechSynthesis.speak(utterance);
   } catch {
     // Gracefully ignore speechSynthesis failures on unsupported environments.
+    release();
   }
 }

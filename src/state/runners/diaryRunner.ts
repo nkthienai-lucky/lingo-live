@@ -5,6 +5,7 @@ import {
   syncMicGate,
   transitionReadySubState,
 } from '../sessionStateOps';
+import { extendDrillSeconds } from '../drillTime';
 import type { SessionRuntime, SessionRuntimeDeps } from '../sessionTypes';
 
 const DIARY_DURATION_SECONDS = 120;
@@ -61,10 +62,11 @@ function startDiaryInterval(deps: SessionRuntimeDeps, rt: SessionRuntime): void 
  */
 export function startDiaryMonologue(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
   clearDiaryTimers(rt);
+  const totalSeconds = extendDrillSeconds(DIARY_DURATION_SECONDS);
   deps.set(() => ({
     diaryState: {
-      totalSeconds: DIARY_DURATION_SECONDS,
-      remainingSec: DIARY_DURATION_SECONDS,
+      totalSeconds,
+      remainingSec: totalSeconds,
       phase: 'monologue',
     },
     isMicPaused: false,

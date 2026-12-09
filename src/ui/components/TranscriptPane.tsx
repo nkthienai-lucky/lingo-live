@@ -1,8 +1,5 @@
-import { ArrowDown, Eye, EyeOff, Languages, Play, Sparkles, Volume2 } from 'lucide-react';
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { segmentSentenceWords } from '../../core/gemini/WordLookup';
-import { parseJaRuby } from '../../core/languages/JaRubyParser';
-import type { LanguageCode } from '../../core/storage/types';
+import { ArrowDown } from 'lucide-react';
+import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -11,113 +8,15 @@ import {
   getPhoneticsLangAttr,
   isRubyAstLanguage,
 } from '../utils/languageHelpers';
-import { RubyText } from './RubyText';
+import { InterimBubble } from './transcript/InterimBubble';
+import { isScaffoldBand } from './transcript/scaffoldBand';
+import { TurnItem } from './transcript/TurnItem';
 import { SegmentedControl } from './ui/SegmentedControl';
 
-const LEVELS: ReadonlyArray<0 | 1 | 2 | 3> = [0, 1, 2, 3];
-const RECAST_REGEX = /\[RECAST:\s*([^\]]+)\]/gi;
-const LEADING_PUNCT_RE =
-  /^([\s.,!?;:'"“”‘’()[\]{}<>«»、。！？；：「」『』（）【】《》—–-]*)(.*?)([\s.,!?;:'"“”‘’()[\]{}<>«»、。！？；：「」『』（）【】《》—–-]*)$/;
+type TranscriptLevel = 0 | 1 | 2 | 3;
 
-function stripIncompleteRecastPrefix(text: string): string {
-  return text
-    .replace(/\[RECAST(?::[^\]]*)?$/i, '')
-    .replace(/\[(?:R(?:E(?:C(?:A(?:S(?:T)?)?)?)?)?)?$/i, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
-function extractRecastSegments(
-  text: string,
-  stripIncomplete = false,
-): { mainText: string; recasts: string[] } {
-  const recasts: string[] = [];
-  let mainText = text
-    .replace(RECAST_REGEX, (_match, sentence: string) => {
-      const cleaned = sentence.trim();
-      if (cleaned.length > 0) {
-        recasts.push(cleaned);
-      }
-      return '';
-    })
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  if (stripIncomplete) {
-    mainText = stripIncompleteRecastPrefix(mainText);
-  }
-  return { mainText, recasts };
-}
-
-function renderCleanWordSegments(
-  language: LanguageCode,
-  plainText: string,
-  contextSentence: string,
-  keyPrefix: string,
-  onWordClick?: (word: string, contextSentence: string) => void,
-): ReactNode[] {
-  const btnClass =
-    'inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] hover:underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]';
-
-  if (
-    (language === 'zh' || language === 'ja' || language === 'ko') &&
-    typeof Intl !== 'undefined' &&
-    typeof Intl.Segmenter === 'function'
-  ) {
-    const segmenter = new Intl.Segmenter(language, { granularity: 'word' });
-    const nodes: ReactNode[] = [];
-    let idx = 0;
-    for (const part of segmenter.segment(plainText)) {
-      const seg = part.segment;
-      if (seg.trim().length > 0 && part.isWordLike !== false) {
-        nodes.push(
-          <button
-            key={`${keyPrefix}-seg-${idx}`}
-            type="button"
-            lang={language}
-            onClick={() => onWordClick?.(seg.trim(), contextSentence)}
-            className={btnClass}
-          >
-            {seg}
-          </button>,
-        );
-      } else {
-        nodes.push(<Fragment key={`${keyPrefix}-txt-${idx}`}>{seg}</Fragment>);
-      }
-      idx += 1;
-    }
-    return nodes;
-  }
-
-  const parts = plainText.split(/(\s+)/);
-  return parts.map((part, idx) => {
-    if (!part || /^\s+$/.test(part)) {
-      return <Fragment key={`${keyPrefix}-ws-${idx}`}>{part}</Fragment>;
-    }
-    const match = part.match(LEADING_PUNCT_RE);
-    const lead = match?.[1] ?? '';
-    const core = match?.[2] ?? part;
-    const trail = match?.[3] ?? '';
-    if (!core) {
-      return <Fragment key={`${keyPrefix}-punct-${idx}`}>{part}</Fragment>;
-    }
-    return (
-      <Fragment key={`${keyPrefix}-word-${idx}`}>
-        {lead}
-        <button
-          type="button"
-          lang={language}
-          onClick={() => onWordClick?.(core, contextSentence)}
-          className={btnClass}
-        >
-          {core}
-        </button>
-        {trail}
-      </Fragment>
-    );
-  });
-}
-
-type RubyLevel3Item = { kind: 'ruby'; base: string; raw: string } | { kind: 'word'; word: string };
+/** Turns older than this many from the end skip paint until scrolled near (`content-visibility`). */
+const RECENT_TURN_WINDOW = 6;
 
 export interface TranscriptPaneProps {
   onWordClick?: (word: string, contextSentence: string) => void;
@@ -125,18 +24,21 @@ export interface TranscriptPaneProps {
 }
 
 /**
- * 4-level live transcript viewer (`SPEC-UX-01` §4, `TC-15`, `TC-23`, `TC-31`):
- * `0: Hidden`, `1: Original`, `2: With lazy phonetics`, `3: Clickable word lookup`.
+ * Live transcript viewer (`SPEC-UX-01` §4, `TC-15`, `TC-23`, `TC-31`): `0: Hidden`, `1: Original`,
+ * `2: With lazy phonetics` (hidden for languages without phonetics), `3: Clickable word lookup`.
+ *
+ * v2: committed turns live in a focusable `role="log"`; streaming text is rendered outside the
+ * accessibility tree by `InterimBubble`; each turn is a memoised single tab stop (`TurnItem`).
  */
-export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProps) {
+function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const activeMode = useSessionStore((s) => s.activeMode);
   const retellState = useSessionStore((s) => s.retellState);
   const turns = useSessionStore((s) => s.turns);
-  const interimUserText = useSessionStore((s) => s.interimUserText);
-  const aiDraftText = useSessionStore((s) => s.aiDraftText);
+  const hasLiveDraft = useSessionStore((s) => Boolean(s.interimUserText || s.aiDraftText));
   const transcriptLevel = useSessionStore((s) => s.transcriptLevel);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
+  const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const canReplayAiTurn = useSessionStore((s) => s.canReplayAiTurn);
   const setTranscriptLevel = useSessionStore((s) => s.setTranscriptLevel);
   const replayLastAiTurn = useSessionStore((s) => s.replayLastAiTurn);
@@ -144,17 +46,27 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
   const translateAiTurn = useSessionStore((s) => s.translateAiTurn);
 
   const languageRegistry = useAppStore((s) => s.languageRegistry);
+  const fontScale = useAppStore((s) => s.settings.transcriptFontScale) ?? 'md';
+  const srAnnouncements = useAppStore((s) => s.settings.srAnnouncements) ?? 'short';
 
   const [phoneticsByKey, setPhoneticsByKey] = useState<Record<string, string>>({});
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [showStoryText, setShowStoryText] = useState(false);
-  const [translatingTurnIds, setTranslatingTurnIds] = useState<Record<string, true>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
+
   const phoneticsMode = getLanguagePhoneticsMode(languageRegistry, activeLanguage);
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, activeLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
   const needsLazyPhonetics = phoneticsMode === 'pinyin_lazy' || phoneticsMode === 'hangul_rr';
+  // `en` has no phonetics, so level 2 would be identical to level 1 (`UX-STG-20`).
+  const hasPhoneticsLevel = phoneticsMode !== 'none';
+  const levelOptions: ReadonlyArray<TranscriptLevel> = hasPhoneticsLevel ? [0, 1, 2, 3] : [0, 1, 3];
+  const shownLevel: TranscriptLevel =
+    !hasPhoneticsLevel && transcriptLevel === 2 ? 1 : transcriptLevel;
+  const itemLevel: 1 | 2 | 3 = shownLevel === 0 ? 1 : shownLevel;
+  const scaffoldVi = isScaffoldBand(activeLanguage, activeTargetBand);
+
   const isRetellListenPhase = activeMode === 'retell' && retellState?.phase === 'listen_story';
   // HF-07 (UX-MODE-17): keep the story masked in every Retell phase (listen_story,
   // user_retell, qa) until the session reaches Debrief / retellState is cleared.
@@ -260,7 +172,28 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
     return null;
   }, [turns]);
 
-  const levelLabel = (lvl: 0 | 1 | 2 | 3): string => {
+  // Position of each turn among turns of the same speaker, for "Phát lại lượt AI 3" labels.
+  const ordinalByTurnId = useMemo(() => {
+    const counts = { ai: 0, user: 0 };
+    const result = new Map<string, number>();
+    for (const turn of turns) {
+      counts[turn.speaker] += 1;
+      result.set(turn.id, counts[turn.speaker]);
+    }
+    return result;
+  }, [turns]);
+
+  // `onWordClick` is usually an inline closure; routing through a ref keeps `TurnItem` memoised.
+  const onWordClickRef = useRef(onWordClick);
+  onWordClickRef.current = onWordClick;
+  const hasWordClick = Boolean(onWordClick);
+  const stableWordClick = useCallback((word: string, contextSentence: string) => {
+    onWordClickRef.current?.(word, contextSentence);
+  }, []);
+  const toggleStory = useCallback(() => setShowStoryText((prev) => !prev), []);
+  const revealStory = useCallback(() => setShowStoryText(true), []);
+
+  const levelLabel = (lvl: TranscriptLevel): string => {
     switch (lvl) {
       case 0:
         return t('components.transcriptPane.levelShort0');
@@ -274,21 +207,22 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
   };
 
   const isDisconnected = sessionState === 'Reconnecting' || sessionState === 'ErrorFallback';
-  const langAttr = activeLanguage;
-  const isCjkTight = activeLanguage === 'ja' || activeLanguage === 'zh';
+
+  const scrollToEnd = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (el && isNearBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, []);
 
   useEffect(() => {
-    if (transcriptLevel === 0) {
+    if (shownLevel === 0) {
       setShowJumpToLatest(false);
       isNearBottomRef.current = true;
       return;
     }
-    const el = scrollContainerRef.current;
-    if (!el || !isNearBottomRef.current) {
-      return;
-    }
-    el.scrollTop = el.scrollHeight;
-  }, [turns.length, interimUserText, aiDraftText, transcriptLevel]);
+    scrollToEnd();
+  }, [turns.length, shownLevel, scrollToEnd]);
 
   const handleScroll = () => {
     const el = scrollContainerRef.current;
@@ -311,6 +245,8 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
     setShowJumpToLatest(false);
   };
 
+  const sessionReady = sessionState === 'Ready';
+
   return (
     <section
       aria-label={t('components.transcriptPane.title')}
@@ -325,15 +261,15 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
         </div>
 
         <SegmentedControl
-          ariaLabel="Transcript"
+          ariaLabel={t('uxStage.transcript.levelAria')}
           size="sm"
           variant="accent"
           fullWidth
-          options={LEVELS.map((lvl) => ({
+          options={levelOptions.map((lvl) => ({
             value: lvl,
             label: levelLabel(lvl),
           }))}
-          value={transcriptLevel}
+          value={shownLevel}
           onChange={(lvl) => {
             void setTranscriptLevel(lvl);
           }}
@@ -347,24 +283,30 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
         </p>
       )}
 
-      {transcriptLevel === 3 && (
+      {shownLevel === 3 && (
         <p className="text-xs text-[var(--text-secondary)]">
           {t('components.transcriptPane.tapWordHint')}
         </p>
       )}
 
-      {transcriptLevel === 0 ? (
+      {shownLevel === 0 ? (
         <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-6 text-center text-sm text-[var(--text-secondary)]">
           {t('components.transcriptPane.hiddenNotice')}
         </div>
       ) : (
-        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="relative flex min-h-0 flex-1 flex-col lg:min-h-40">
           <div
             ref={scrollContainerRef}
+            role="log"
+            tabIndex={0}
+            aria-label={t('uxStage.transcript.logLabel')}
+            aria-live={srAnnouncements === 'off' ? 'off' : 'polite'}
+            aria-relevant="additions"
+            data-font-scale={fontScale}
             onScroll={handleScroll}
-            className="flex flex-1 flex-col gap-3 overflow-y-auto pe-1"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto pe-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
           >
-            {turns.length === 0 && !interimUserText && !aiDraftText && (
+            {turns.length === 0 && !hasLiveDraft && (
               <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
                 {t('components.transcriptPane.empty')}
               </p>
@@ -372,445 +314,65 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
 
             {turns.map((turn, index) => {
               const isAi = turn.speaker === 'ai';
-              const isLatestTurn = index === turns.length - 1;
               const isLatestAiTurn = isAi && turn.id === latestAiTurnId;
-              const { mainText, recasts } = isAi
-                ? extractRecastSegments(turn.text)
-                : { mainText: turn.text, recasts: [] as string[] };
-              const displayText = recasts.length > 0 ? mainText : turn.text;
-              const resolvedPhonetics =
-                turn.phonetics ??
-                phoneticsByKey[`${activeLanguage}:${turn.id}:${turn.text}`] ??
-                undefined;
-              const parsedRuby = isRubyAst ? parseJaRuby(displayText) : null;
-              const hasInlineRuby =
-                parsedRuby !== null && parsedRuby.segments.some((seg) => seg.type === 'ruby');
-              const rubyLevel3Items: RubyLevel3Item[] =
-                transcriptLevel === 3 && parsedRuby
-                  ? parsedRuby.segments.flatMap((seg): RubyLevel3Item[] =>
-                      seg.type === 'ruby'
-                        ? [{ kind: 'ruby', base: seg.base, raw: `{${seg.base}|${seg.rt}}` }]
-                        : segmentSentenceWords(activeLanguage, seg.text).map((word) => ({
-                            kind: 'word',
-                            word,
-                          })),
-                    )
-                  : [];
-              const tokens =
-                transcriptLevel === 3 && !parsedRuby
-                  ? segmentSentenceWords(activeLanguage, displayText)
-                  : [];
-              const showReplayBtn = isLatestAiTurn && canReplayAiTurn;
-              const hasTurnAudio =
-                Boolean(turn.audioCacheTurnId) || (isLatestAiTurn && canReplayAiTurn);
-              const isRetellStoryTurn = retellStoryTurnIds.has(turn.id);
-              const isMaskedStory = isRetellStoryTurn && !showStoryText;
-              const isTranslating = Boolean(translatingTurnIds[turn.id]);
-              const turnTextClass = isLatestTurn
-                ? 'text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]'
-                : 'text-sm sm:text-[15px] leading-relaxed text-[var(--text-primary)]';
-
-              const handleTranslateTurn = async () => {
-                if (isTranslating) {
-                  return;
-                }
-                setTranslatingTurnIds((prev) => ({ ...prev, [turn.id]: true }));
-                try {
-                  await translateAiTurn(turn.id);
-                } catch {
-                  // Translation fallback/error handled without crashing Stage
-                } finally {
-                  setTranslatingTurnIds((prev) => {
-                    const next = { ...prev };
-                    delete next[turn.id];
-                    return next;
-                  });
-                }
-              };
-
               return (
-                <article
+                <TurnItem
                   key={turn.id}
-                  className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 sm:max-w-[85%] transition-opacity duration-200 ${
-                    isLatestTurn
-                      ? 'opacity-100'
-                      : 'opacity-75 hover:opacity-100 focus-within:opacity-100'
-                  } ${
-                    isAi
-                      ? 'self-start rounded-tl-sm border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)]'
-                      : 'self-end rounded-tr-sm border-[var(--accent-text)]/20 bg-[var(--tint-brand-bg)]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      className={`text-xs font-semibold ${
-                        isAi ? 'text-[var(--state-ai-speaking)]' : 'text-[var(--accent-text)]'
-                      }`}
-                    >
-                      {isAi
-                        ? t('components.transcriptPane.aiSpeaker')
-                        : t('components.transcriptPane.userSpeaker')}
-                    </span>
-
-                    {isAi && (
-                      <div
-                        className={`flex flex-wrap items-center gap-1 transition-opacity duration-150 ${
-                          isLatestAiTurn
-                            ? 'opacity-100'
-                            : 'opacity-60 group-hover:opacity-100 group-focus-within:opacity-100'
-                        }`}
-                      >
-                        {isRetellStoryTurn && (
-                          <button
-                            type="button"
-                            data-testid="retell-toggle-story-btn"
-                            onClick={() => setShowStoryText((prev) => !prev)}
-                            className="min-h-9 max-sm:min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                          >
-                            {showStoryText ? (
-                              <>
-                                <EyeOff className="h-3 w-3" aria-hidden="true" />
-                                <span>{t('retellMask.hideText')}</span>
-                              </>
-                            ) : (
-                              <>
-                                <Eye className="h-3 w-3" aria-hidden="true" />
-                                <span>{t('retellMask.showText')}</span>
-                              </>
-                            )}
-                          </button>
-                        )}
-
-                        {!showReplayBtn && (
-                          <button
-                            type="button"
-                            data-testid={`ai-replay-1x-${turn.id}`}
-                            aria-label="Phát lượt AI 1.0x"
-                            disabled={sessionState !== 'Ready' || !hasTurnAudio}
-                            onClick={() => {
-                              if (replayAiTurnById) {
-                                void replayAiTurnById(turn.id, 1);
-                              } else if (turn.id === latestAiTurnId) {
-                                replayLastAiTurn();
-                              }
-                            }}
-                            className="min-h-9 max-sm:min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                          >
-                            <Play className="h-3 w-3" aria-hidden="true" />
-                            <span>1.0x</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          data-testid={`ai-replay-slow-${turn.id}`}
-                          aria-label="Phát chậm lượt AI 0.85x"
-                          disabled={sessionState !== 'Ready' || !hasTurnAudio}
-                          onClick={() => {
-                            if (replayAiTurnById) {
-                              void replayAiTurnById(turn.id, 0.85);
-                            } else if (turn.id === latestAiTurnId) {
-                              replayLastAiTurn();
-                            }
-                          }}
-                          className="min-h-9 max-sm:min-h-10 inline-flex items-center rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                        >
-                          0.85x
-                        </button>
-
-                        <button
-                          type="button"
-                          data-testid={`ai-translate-vi-${turn.id}`}
-                          aria-label="Dịch lượt AI sang tiếng Việt"
-                          disabled={isTranslating}
-                          onClick={() => {
-                            void handleTranslateTurn();
-                          }}
-                          className="min-h-9 max-sm:min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                        >
-                          <Languages className="h-3 w-3" aria-hidden="true" />
-                          <span>{isTranslating ? 'Đang dịch...' : 'Dịch VI'}</span>
-                        </button>
-
-                        {showReplayBtn && (
-                          <button
-                            type="button"
-                            disabled={sessionState !== 'Ready'}
-                            onClick={() => replayLastAiTurn()}
-                            className="min-h-9 max-sm:min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{t('components.transcriptPane.replayAiTurn')}</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {isMaskedStory ? (
-                    <div
-                      data-testid={`retell-masked-story-${turn.id}`}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--border-control)] bg-[var(--bg-recessed)] px-3 py-2 text-xs text-[var(--text-secondary)]"
-                    >
-                      <span className="flex flex-col gap-0.5">
-                        <span>{t('retellMask.maskedNotice')}</span>
-                        <span className="font-medium text-[var(--text-primary)]">
-                          {t('retellMask.revealWarning')}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        data-testid="retell-reveal-story-btn"
-                        onClick={() => setShowStoryText(true)}
-                        className="min-h-9 max-sm:min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                      >
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t('retellMask.showText')}</span>
-                      </button>
-                    </div>
-                  ) : transcriptLevel === 3 && (rubyLevel3Items.length > 0 || tokens.length > 0) ? (
-                    <div
-                      lang={langAttr}
-                      className={`flex flex-wrap ${turnTextClass} ${
-                        isCjkTight ? 'gap-x-0.5 gap-y-1' : 'gap-1'
-                      }`}
-                    >
-                      {parsedRuby
-                        ? rubyLevel3Items.map((item, idx) =>
-                            item.kind === 'ruby' ? (
-                              <button
-                                key={`${turn.id}-ruby-${idx}`}
-                                type="button"
-                                onClick={() => onWordClick?.(item.base, displayText)}
-                                className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                              >
-                                <RubyText text={item.raw} lang={activeLanguage} />
-                              </button>
-                            ) : (
-                              <button
-                                key={`${turn.id}-tok-${idx}`}
-                                type="button"
-                                onClick={() => onWordClick?.(item.word, displayText)}
-                                className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                              >
-                                {item.word}
-                              </button>
-                            ),
-                          )
-                        : tokens.map((token, idx) => (
-                            <button
-                              key={`${turn.id}-tok-${idx}`}
-                              type="button"
-                              onClick={() => onWordClick?.(token, displayText)}
-                              className="rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                            >
-                              {token}
-                            </button>
-                          ))}
-                    </div>
-                  ) : onWordClick ? (
-                    <p lang={langAttr} className={turnTextClass}>
-                      {parsedRuby
-                        ? parsedRuby.segments.map((seg, idx) =>
-                            seg.type === 'ruby' ? (
-                              <button
-                                key={`${turn.id}-clean-ruby-${idx}`}
-                                type="button"
-                                lang={langAttr}
-                                onClick={() => onWordClick(seg.base, displayText)}
-                                className="inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] hover:underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-                              >
-                                <RubyText
-                                  text={`{${seg.base}|${seg.rt}}`}
-                                  showRuby={transcriptLevel >= 2}
-                                />
-                              </button>
-                            ) : (
-                              <Fragment key={`${turn.id}-clean-txt-${idx}`}>
-                                {renderCleanWordSegments(
-                                  activeLanguage,
-                                  seg.text,
-                                  displayText,
-                                  `${turn.id}-${idx}`,
-                                  onWordClick,
-                                )}
-                              </Fragment>
-                            ),
-                          )
-                        : renderCleanWordSegments(
-                            activeLanguage,
-                            displayText,
-                            displayText,
-                            turn.id,
-                            onWordClick,
-                          )}
-                    </p>
-                  ) : (
-                    <p lang={langAttr} className={turnTextClass}>
-                      {isRubyAst ? (
-                        <RubyText
-                          text={displayText}
-                          showRuby={transcriptLevel >= 2}
-                          lang={activeLanguage}
-                        />
-                      ) : (
-                        displayText
-                      )}
-                    </p>
-                  )}
-
-                  {!isMaskedStory &&
-                    recasts.map((recastSentence, recastIdx) => (
-                      <div
-                        key={`${turn.id}-recast-${recastIdx}`}
-                        data-testid={`transcript-recast-${turn.id}`}
-                        className="mt-0.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-2 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
-                      >
-                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--state-success)]/15">
-                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        </span>
-                        <span>Gợi ý nói tự nhiên hơn:</span>
-                        <span lang={langAttr} className="font-semibold text-[var(--text-primary)]">
-                          {isRubyAst ? (
-                            <RubyText
-                              text={recastSentence}
-                              showRuby={transcriptLevel >= 2}
-                              lang={activeLanguage}
-                            />
-                          ) : (
-                            recastSentence
-                          )}
-                        </span>
-                      </div>
-                    ))}
-
-                  {!isMaskedStory &&
-                    transcriptLevel >= 2 &&
-                    resolvedPhonetics &&
-                    !hasInlineRuby && (
-                      <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">
-                        {resolvedPhonetics}
-                      </p>
-                    )}
-
-                  {!isMaskedStory && isAi && turn.translationVi && (
-                    <p
-                      data-testid={`transcript-translation-${turn.id}`}
-                      className="border-t border-[var(--border-subtle)]/70 pt-1.5 text-xs text-[var(--text-secondary)]"
-                    >
-                      {turn.translationVi}
-                    </p>
-                  )}
-                </article>
+                  turn={turn}
+                  ordinal={ordinalByTurnId.get(turn.id) ?? index + 1}
+                  level={itemLevel}
+                  language={activeLanguage}
+                  isRubyAst={isRubyAst}
+                  phonetics={
+                    turn.phonetics ?? phoneticsByKey[`${activeLanguage}:${turn.id}:${turn.text}`]
+                  }
+                  phoneticsLangAttr={phoneticsLangAttr}
+                  fontScale={fontScale}
+                  isLatestTurn={index === turns.length - 1}
+                  isLatestAiTurn={isLatestAiTurn}
+                  canReplayLatest={isLatestAiTurn && canReplayAiTurn}
+                  sessionReady={sessionReady}
+                  deferPaint={index < turns.length - RECENT_TURN_WINDOW}
+                  isStoryTurn={retellStoryTurnIds.has(turn.id)}
+                  storyRevealed={showStoryText}
+                  scaffoldVi={scaffoldVi}
+                  onWordClick={hasWordClick ? stableWordClick : undefined}
+                  onToggleStory={toggleStory}
+                  onRevealStory={revealStory}
+                  replayLastAiTurn={replayLastAiTurn}
+                  replayAiTurnById={replayAiTurnById}
+                  translateAiTurn={translateAiTurn}
+                />
               );
             })}
 
-            {aiDraftText &&
-              (() => {
-                if (isRetellListenPhase && !showStoryText) {
-                  return (
-                    <div
-                      data-testid="retell-masked-draft"
-                      className="flex max-w-[92%] flex-col gap-1.5 self-start rounded-2xl rounded-tl-sm border border-[var(--state-ai-speaking)]/35 bg-[var(--tint-ai-bg)]/75 p-3.5 sm:max-w-[85%]"
-                    >
-                      <span className="text-xs font-semibold text-[var(--state-ai-speaking)]">
-                        {t('components.transcriptPane.aiSpeaker')}
-                      </span>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {t('retellMask.draftPlaying')}
-                        <span
-                          aria-hidden="true"
-                          className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"
-                        />
-                      </p>
-                    </div>
-                  );
-                }
-                const { mainText: draftMain, recasts: draftRecasts } = extractRecastSegments(
-                  aiDraftText,
-                  true,
-                );
-                if (!draftMain && draftRecasts.length === 0) {
-                  return null;
-                }
-                return (
-                  <div className="flex max-w-[92%] flex-col gap-1.5 self-start rounded-2xl rounded-tl-sm border border-[var(--state-ai-speaking)]/35 bg-[var(--tint-ai-bg)]/75 p-3.5 sm:max-w-[85%]">
-                    <span className="text-xs font-semibold text-[var(--state-ai-speaking)]">
-                      {t('components.transcriptPane.aiSpeaker')}
-                    </span>
-                    {draftMain && (
-                      <p
-                        lang={langAttr}
-                        className="text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]"
-                      >
-                        {isRubyAst ? (
-                          <RubyText
-                            text={draftMain}
-                            showRuby={transcriptLevel >= 2}
-                            lang={activeLanguage}
-                          />
-                        ) : (
-                          draftMain
-                        )}
-                        <span
-                          aria-hidden="true"
-                          className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"
-                        />
-                      </p>
-                    )}
-                    {draftRecasts.map((recastSentence, idx) => (
-                      <div
-                        key={`draft-recast-${idx}`}
-                        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)]/85 px-3 py-2 text-xs font-medium text-[var(--state-success)] [box-shadow:var(--shadow-control)]"
-                      >
-                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--state-success)]/15">
-                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        </span>
-                        <span>Gợi ý nói tự nhiên hơn:</span>
-                        <span lang={langAttr} className="font-semibold text-[var(--text-primary)]">
-                          {isRubyAst ? (
-                            <RubyText
-                              text={recastSentence}
-                              showRuby={transcriptLevel >= 2}
-                              lang={activeLanguage}
-                            />
-                          ) : (
-                            recastSentence
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-
-            {interimUserText && (
-              <div className="flex max-w-[92%] flex-col gap-1 self-end rounded-2xl rounded-tr-sm border border-[var(--accent-text)]/25 bg-[var(--tint-brand-bg)]/60 p-3.5 sm:max-w-[85%]">
-                <span className="text-xs font-semibold text-[var(--accent-text)]">
-                  {t('components.transcriptPane.userSpeaker')}
-                </span>
-                <p
-                  lang={langAttr}
-                  className="text-[15px] sm:text-base leading-relaxed text-[var(--text-primary)]/90"
-                >
-                  {interimUserText}
-                  <span
-                    aria-hidden="true"
-                    className="lingo-cursor-blink ms-1 inline-block h-4 w-1.5 rounded-sm bg-[var(--accent-text)] align-middle"
-                  />
-                </p>
-              </div>
-            )}
+            <InterimBubble
+              speaker="ai"
+              language={activeLanguage}
+              level={itemLevel}
+              isRubyAst={isRubyAst}
+              fontScale={fontScale}
+              maskDraft={isRetellListenPhase && !showStoryText}
+              onGrow={scrollToEnd}
+            />
+            <InterimBubble
+              speaker="user"
+              language={activeLanguage}
+              level={itemLevel}
+              isRubyAst={isRubyAst}
+              fontScale={fontScale}
+              onGrow={scrollToEnd}
+            />
           </div>
 
           {showJumpToLatest && (
             <button
               type="button"
               onClick={scrollToLatest}
-              className="min-h-9 absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-card)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="absolute bottom-2 right-2 inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-card)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:min-h-9"
             >
               <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Mới nhất</span>
+              <span>{t('uxStage.transcript.jumpLatest')}</span>
             </button>
           )}
         </div>
@@ -818,3 +380,6 @@ export function TranscriptPane({ onWordClick, headerAction }: TranscriptPaneProp
     </section>
   );
 }
+
+/** Memoised: `StageScreen` re-renders (clock, mic level) must not re-render the transcript. */
+export const TranscriptPane = memo(TranscriptPaneImpl);

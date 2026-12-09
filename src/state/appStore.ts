@@ -188,6 +188,8 @@ export interface AppStoreState {
   googleAuthStatus: GoogleAuthStatus;
   googleUser: GoogleAuthUser | null;
   googleDbReady: boolean;
+  /** `true` once the account vault key was fetched, i.e. API keys are being synced (`UX-NAV-11`). */
+  googleKeySyncActive: boolean;
   googleAuthError: string | null;
   lastAppError: LingoAppError | null;
 
@@ -253,6 +255,8 @@ export interface AppStoreState {
   refreshGoogleAuth: () => Promise<void>;
   signInWithGoogle: (returnTo?: string) => void;
   signOutGoogle: () => Promise<void>;
+  /** Wipes all local data + keys; resolves `false` (no-op) unless `SessionState ∈ {Idle, Debrief}` (`BR-31`). */
+  eraseAllLocalData: () => Promise<boolean>;
   clearGoogleAuthError: () => void;
   testCloudSync: () => Promise<{ ok: boolean; serverTime?: number; errorCode?: LingoErrorCode }>;
   runCloudSync: (passphrase?: string) => Promise<CloudSyncResult>;
@@ -1009,6 +1013,7 @@ function buildInitialDataState() {
     googleAuthStatus: 'unknown' as GoogleAuthStatus,
     googleUser: null as GoogleAuthUser | null,
     googleDbReady: false,
+    googleKeySyncActive: false,
     googleAuthError: null as string | null,
     lastAppError: null as LingoAppError | null,
 
@@ -1708,10 +1713,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   async addAndTestApiKey(label, rawKey, customLiveModelId) {
     const adapters = requireAdapters(get());
     const trimmedKey = rawKey.trim();
+    // Key-form errors are shown inline by `GeminiApiKeyPanel`; they must not reach the global banner (UX-NAV-13).
     if (!trimmedKey) {
-      const err = createAppError('LL-AUTH-101');
-      set({ lastAppError: err });
-      throw err;
+      throw createAppError('LL-AUTH-101');
     }
 
     const customModel = customLiveModelId?.trim();
@@ -1722,9 +1726,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         customModel ? { customLiveModelId: customModel } : undefined,
       );
     } catch (err) {
-      const appErr = toAppError(err, 'LL-AUTH-102');
-      set({ lastAppError: appErr });
-      throw appErr;
+      throw toAppError(err, 'LL-AUTH-102');
     }
 
     const profile: ApiKeyProfile = {
@@ -1781,9 +1783,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
       return { profile: savedRecord, discovered };
     } catch (err) {
-      const appErr = toAppError(err, 'LL-AUTH-103');
-      set({ lastAppError: appErr });
-      throw appErr;
+      throw toAppError(err, 'LL-AUTH-103');
     }
   },
 
@@ -1847,9 +1847,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         scheduleAutoGoogleSync(get);
       }
     } catch (err) {
-      const appErr = toAppError(err, 'LL-AUTH-101');
-      set({ lastAppError: appErr });
-      throw appErr;
+      throw toAppError(err, 'LL-AUTH-101');
     }
   },
 
@@ -1864,9 +1862,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         scheduleAutoGoogleSync(get);
       }
     } catch (err) {
-      const appErr = toAppError(err, 'LL-AUTH-103');
-      set({ lastAppError: appErr });
-      throw appErr;
+      throw toAppError(err, 'LL-AUTH-103');
     }
   },
 
@@ -2502,13 +2498,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       if (!authenticated) {
         googleAccountVaultSecret = null;
         googleAccountVaultSecretChecked = false;
+        set({ googleKeySyncActive: false });
       }
 
       if (authenticated && dbReady && get().adapters && !get().syncBusy) {
         if (googleAccountVaultSecret === null) {
           googleAccountVaultSecretChecked = false;
         }
-        await fetchGoogleAccountVaultSecret();
+        set({ googleKeySyncActive: (await fetchGoogleAccountVaultSecret()) !== null });
         void get()
           .runCloudSync()
           .catch(() => undefined);
@@ -2545,6 +2542,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set({
       googleAuthStatus: 'signed_out',
       googleUser: null,
+      googleKeySyncActive: false,
       googleAuthError: null,
       syncLastResult: null,
     });
@@ -2554,6 +2552,26 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         .updateSettings({ syncCursor: null, lastSyncedAt: null })
         .catch(() => undefined);
     }
+  },
+
+  async eraseAllLocalData() {
+    const adapters = requireAdapters(get());
+    const { useSessionStore } = await import('./sessionStore');
+    const session = useSessionStore.getState();
+    if (session.sessionState !== 'Idle' && session.sessionState !== 'Debrief') {
+      return false;
+    }
+    // Sign out first so the surviving session cookie cannot pull the cloud copy straight back in.
+    if (get().googleAuthStatus === 'signed_in') {
+      await get().signOutGoogle();
+    }
+    const { wipeLocalData } = await import('./eraseLocalData');
+    await wipeLocalData(adapters);
+    if (session.sessionState !== 'Idle') {
+      session.resetToIdle();
+    }
+    await get().bootstrap(adapters);
+    return true;
   },
 
   async testCloudSync() {

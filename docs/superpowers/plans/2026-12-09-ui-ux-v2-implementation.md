@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `PLAN-UX-V2` |
-| **Phiên bản** | `v1.0` |
+| **Phiên bản** | `v1.1` *(thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A; nội dung gói không đổi)* |
 | **Trạng thái** | `DRAFT` — sẵn sàng giao cho agent thực thi theo đợt |
 | **Ngày** | `2026-12-09` |
 | **Commit gốc** | `293818e` (`main`, đã gồm `UX-0` = `HF-01..08` tại `4381c29`) |
@@ -50,6 +50,8 @@
 | (e) | `StudyPathPanel.tsx:412` chữ trắng trên `--state-success` (1,92:1 dark) | đọc trực tiếp dòng 412 | `WP-1.1` |
 | (f) | Mọi mục còn lại trong audit | §3 Bảng phủ | toàn kế hoạch |
 
+**Trạng thái sau `UX-2` lượt A (2026-12-09):** (a) **sửa một phần** — trường hợp bấm *Bắt đầu kể lại* khi truyện còn stream đã sửa (`TC-70`), chunk đến muộn *sau* `finishRetellSpeakingOps` vẫn thành lượt Q&A (§0.5 #12); (b) **xong ở `UX-1`**; (d) **xong ở `WP-2.4`** (Tap-to-Toggle ở nhóm *Trợ năng*, ngưỡng im lặng ở *Luyện nói*, BYO + `CustomLanguageModal` ở *Nội dung của tôi*); (c), (e), (f) không đổi.
+
 ### 0.4. Giả định (ghi rõ, agent kiểm lại ở bước TDD đầu tiên)
 
 1. **Bundle gốc:** entry JS web `147.682 B` gzip-9 (số đo trong commit `4381c29`; ≈144,2 KiB), trần cứng `184.320 B` (`scripts/check-bundle.mjs:15`). Trần UI v2 = gốc + 12 KiB = **`159.970 B`**. `App.tsx` import tĩnh `HomeScreen`, `appStore`, `sessionStore`, `PwaUpdateBanner`, `AppErrorBoundary`, `locales` (`App.tsx:1-28`) → mọi thứ các file này import sẽ vào entry; các màn còn lại đã `lazy()`.
@@ -58,6 +60,31 @@
 4. Nút đăng nhập Google trên native **đã bị vô hiệu** (`CloudSyncSettingsPanel.tsx:223`, `isNonWebTarget`) → `UX-XC-48` chỉ còn phần copy giải thích.
 5. Không có thư viện xử lý ảnh trong `node_modules` (không `sharp`/`jimp`). Icon 180px (`UX-DS-30`) tạo bằng Playwright Chromium (vẽ `icon-512.png` lên canvas rồi chụp) qua script dev một lần; nếu môi trường không chạy được Chromium thì ghi vào delta và để lại cho người.
 6. Playwright Chromium chạy được (commit `293818e` báo `20/20` PASS).
+
+### 0.5. Tồn đọng chuyển đợt sau (ghi nhận sau `UX-2` lượt A, từ delta `WP-2.1..2.4` và đọc code)
+
+Mục dưới đây **chưa làm hoặc chỉ làm mức tối thiểu**; không mục nào đổi hành vi bất biến của `AGENTS.md` §2. Nguồn: delta (`ux-v2-deltas/WP-2.x.md`) và kiểm lại bằng code khi nêu "đọc code".
+
+| # | Mục (ID audit) | Hiện trạng | Nhận ở |
+| :-: | :--- | :--- | :--- |
+| 1 | `UX-STG-26` sóng AI theo âm lượng thật; phần native của `UX-STG-11` (*Mở cài đặt*, `devicechange` native) | Chưa làm; `WebAudioEngine.ts`/`ports.ts` không sửa ở `WP-2.1` | `WP-3.4` |
+| 2 | Toast đổi thiết bị âm thanh (`UX-XC-28` phần web) | **Chưa nối dây trên web**: toast chỉ chạy với adapter phát `onRouteChange`; adapter web chưa phát sự kiện này từ `devicechange` | `WP-3.4` |
+| 3 | `UX-STG-25` `aria-label` cố định "Micro" | Không làm: `aria-label` vẫn là nhãn trạng thái vì `M4SpeakingModes.test.tsx`, `M2Features` và nhãn E2E dựa vào nó. Đã bỏ `aria-pressed` ở Hands-Free, thêm `aria-describedby` và `Enter` PTT | `WP-2.6` (sửa test) rồi đổi nhãn |
+| 4 | `UX-STG-20` pinyin dạng `<ruby>` theo từ; chạm-giữ/double-tap tra từ ở mức 1–2; thu header pane còn 1 dòng `32px`, đưa mức transcript vào menu `⋯` (`UX-STG-21` phần bố cục) | Chưa làm; mức 1–3 vẫn token hóa từng từ; chỉ ẩn mức *Phiên âm* chết ở EN | `WP-3.5` / đợt sau |
+| 5 | `UX-BM-12` **mức transcript mặc định theo band** | Chưa làm (nằm ở `sessionStore`/`appStore`, ngoài file sở hữu của `WP-2.2`); mới có bản dịch VI gập theo band | Chưa gán (đề xuất `WP-2.8`) |
+| 6 | `UX-XC-01` "chỉ đọc khi AI audio không phát" | Chưa làm: lượt AI chốt tại `turnComplete` (có thể còn phát nốt) nên `role="log"` vẫn `polite`; người dùng SR có `srAnnouncements = off` | `WP-2.1` (thêm cờ nếu cần) |
+| 7 | `StageContextRail` (`UX-STG-29`) và dọn `<CoachRecastSpotlight />` render hai lần trong `StageScreen` | Component có, **chưa gắn**; lỗi render đôi có từ trước | `WP-2.5` |
+| 8 | `UX-DBF-05`, `UX-DBF-08` (*Cách tính*, gom cảnh báo) | Mức tối thiểu: không biểu đồ so sánh, không bảng điều kiện đầy đủ; chip thứ 2+ hạ vào *Cách tính* | `WP-3.3` |
+| 9 | `UX-BM-05` trích dẫn bằng chứng + nút ▶ nghe đúng câu | Chưa làm | Đề xuất `WP-3.3` |
+| 10 | `plan_primary` của Next Best Action | Study Path chưa nạp ở Debrief nên luôn `null`; retry drill cố định `mode: 'pronunciation'` | Đề xuất `WP-3.3` |
+| 11 | **Race `Evaluating` ↔ phiên mới** | `sessionStore` chưa chặn `startSession`/`viewPastSession`/`resetToIdle` khi `Evaluating`: Home mở được lúc chấm nền, bấm *Bắt đầu* ở Home tăng `activeRuntimeSeq` và vứt kết quả chấm. Mới chặn ở CTA của Debrief (`canStartDebriefSession`). Library/Settings vẫn khóa khi `Evaluating` | `sessionStore` thuộc `WP-2.1`; người tích hợp quyết định nhận ở cổng 2 |
+| 12 | Tồn đọng (a) phần còn lại | Chunk transcript đến muộn **sau** `finishRetellSpeakingOps` (pha `qa`) vẫn thành lượt Q&A; cần cờ runtime ở `sessionTypes` (file thuộc `WP-2.1`) | Chưa gán |
+| 13 | `UX-NAV-49` bố cục trang con, sidebar nhóm, ô lọc khi `> 25` mục; `UX-NAV-11` công tắc opt-in đồng bộ key | Chưa làm (Cài đặt hiện là 1 trang cuộn có 8 nhóm); `UX-NAV-11` chờ `D-2` (§7) | `WP-3.5` / `D-2` |
+| 14 | `hapticsEnabled`, `motionPreference`, `drillTimeExtension` | **Có UI và lưu trữ nhưng chưa có người đọc** (đọc code: `grep` ngoài `settings/`, `BackupCrypto`, schema = 0): rung PTT (`useHoldPttPointer`) luôn bật, `motionPreference` chưa áp CSS, Drill chưa nhân hệ số thời gian | Chưa gán (đề xuất `WP-2.6` cho `drillTimeExtension`; rung/chuyển động `WP-3.4`/`WP-3.5`) |
+| 15 | Test đỏ do hành vi mới, thuộc chủ sở hữu khác (delta ghi nhận, không nới assertion) | `StageScreen.test.tsx` *HintRescueSheet mobile drawer classes* (`WP-2.2`→`WP-2.1`); `HomeAndVault`/`DebriefAndLibrary` (đăng xuất Google nay cần `google-signout-confirm-btn`); `M2Features` (bộ đếm `4.001 / 4.000` thay `4,001 / 4,000`; tiêu đề BYO nay ở *Nội dung của tôi*) và `m2-full-flows.spec.ts:~722`; rà lại assertion vắng nhãn "VAD"/"Tap-to-Toggle" ở `DebriefAndLibrary`. **Tình trạng hiện tại do người tích hợp xác nhận qua CI** | người tích hợp cổng 2A |
+| 16 | Dọn khóa locale và chuỗi cứng | Khóa cũ không dùng: `stageMic.aiSpeakingMicClosed/aiSpeakingSub`, `shortcuts.escape`, `screens.stage.activeClock`, `components.debriefScoreCard.textFallbackBanner` (xóa ở `WP-3.5`); còn 13 cảnh báo `no-restricted-syntax` ở mã Debrief có từ trước (`DebriefCoachingSection`, `DebriefDiagnosticsGrid`, `DebriefModeSummary`) và 4 chuỗi cứng ở `WordLookupModal` | `WP-3.5` |
+| 17 | E2E mobile mới **chưa chạy** | `ux-v2-stage-mic`, `ux-v2-debrief`, `ux-v2-settings` và 3 spec cũ sửa (`m1-core-flows`, `m4-decision-engine`, `m2-full-flows`), cùng 14 chỗ *Kết thúc phiên* qua `endStageSession.ts` | Cổng 2A (người tích hợp) |
+| 18 | Cần xác minh trên thiết bị thật | `SPEC-QA-01` §3 mục *UX-2 lượt A* | Trước khi đóng `Gate UX-2.A` |
 
 ---
 

@@ -41,8 +41,12 @@ function flatten(node, prefix, out) {
   }
 }
 
-/** Loads `src/locales/<locale>/<namespace>.json` fragments into `Map<locale, Map<key, string>>`. */
-function loadLocales(repoRoot) {
+/**
+ * Loads `src/locales/<locale>/<namespace>[.<part>].json` fragments into `Map<locale, Map<key, string>>`.
+ * `<namespace>.entry.json` carries the entry-chunk part of a namespace whose rest is a lazy fragment;
+ * a key defined by two fragments is reported in `duplicateKeys` (the union must be the full dictionary).
+ */
+function loadLocales(repoRoot, duplicateKeys = []) {
   const localesDir = resolve(repoRoot, 'src/locales');
   const locales = new Map();
   if (!existsSync(localesDir)) {
@@ -52,11 +56,22 @@ function loadLocales(repoRoot) {
     if (!entry.isDirectory()) {
       continue;
     }
-    const flat = new Map();
     const dir = resolve(localesDir, entry.name);
-    for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-      const namespace = file.replace(/\.json$/, '');
-      flatten(JSON.parse(readFileSync(resolve(dir, file), 'utf8')), namespace, flat);
+    const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+    if (files.length === 0) {
+      continue; // `lazy/` holds register modules, not a locale
+    }
+    const flat = new Map();
+    for (const file of files) {
+      const namespace = file.split('.')[0];
+      const part = new Map();
+      flatten(JSON.parse(readFileSync(resolve(dir, file), 'utf8')), namespace, part);
+      for (const [key, value] of part) {
+        if (flat.has(key)) {
+          duplicateKeys.push({ locale: entry.name, key, file });
+        }
+        flat.set(key, value);
+      }
     }
     locales.set(entry.name, flat);
   }
@@ -153,11 +168,13 @@ const STRING_LITERAL_RE = /(['"`])([A-Za-z][\w-]*(?:\.[\w-]+)+)\1/g;
  * Validates the Vietnamese UI dictionary against `t()` call sites (`UX-XC-18`):
  * - `missing`: static keys used in `t('…')` that do not exist in `vi` (error).
  * - `placeholderMismatches`: `{{var}}` set differs from the call's object literal (error).
+ * - `duplicateKeys`: the same key defined by two fragments of one locale (error).
  * - `localeMismatches`: another `src/locales/<code>/` lacks a `vi` key or drifts placeholders (error).
  * - `unused`: `vi` keys never referenced as a string literal or dynamic prefix (warning only).
  */
 export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
-  const locales = loadLocales(repoRoot);
+  const duplicateKeys = [];
+  const locales = loadLocales(repoRoot, duplicateKeys);
   const base = locales.get(BASE_LOCALE) ?? new Map();
   const sourceFiles = walkFiles(resolve(repoRoot, 'src'), (name) => /\.(ts|tsx)$/.test(name));
 
@@ -242,6 +259,7 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
 
   return {
     keyCount: base.size,
+    duplicateKeys,
     missing,
     placeholderMismatches,
     localeMismatches,
@@ -259,10 +277,11 @@ function runCli() {
   if (
     result.missing.length > 0 ||
     result.placeholderMismatches.length > 0 ||
-    result.localeMismatches.length > 0
+    result.localeMismatches.length > 0 ||
+    result.duplicateKeys.length > 0
   ) {
     console.error(
-      `[check-locales] FAILED: missing=${JSON.stringify(result.missing)}; placeholderMismatches=${JSON.stringify(result.placeholderMismatches)}; localeMismatches=${JSON.stringify(result.localeMismatches)}`,
+      `[check-locales] FAILED: missing=${JSON.stringify(result.missing)}; placeholderMismatches=${JSON.stringify(result.placeholderMismatches)}; localeMismatches=${JSON.stringify(result.localeMismatches)}; duplicateKeys=${JSON.stringify(result.duplicateKeys)}`,
     );
     process.exit(1);
   }

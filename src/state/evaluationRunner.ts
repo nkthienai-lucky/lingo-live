@@ -28,6 +28,13 @@ import {
   buildTextFallbackEvaluation,
   mergePronunciationResultsIntoMetrics,
 } from './evaluationHelpers';
+import {
+  beginEvaluation,
+  endEvaluation,
+  setEvaluationPhase,
+  useEvaluationProgressStore,
+  type EvaluationRunHandle,
+} from './evaluationProgressStore';
 import { toSessionAppError } from './sessionHelpers';
 import { recordDiagnostic, transitionSessionState } from './sessionStateOps';
 import type { StoreGet, StoreSet } from './sessionTypes';
@@ -52,8 +59,25 @@ export interface RunEvaluatorParams {
  * Evaluates user speech (Multimodal Audio -> Text-only fallback on 429/503/offline),
  * persists session + WAV blobs + mistakes, and transitions to `Debrief`.
  * Guards every async continuation against `seqAtStart !== getActiveSeq()`.
+ * Publishes real progress phases and an abort handle through `evaluationProgressStore` (`UX-DBF-16`).
  */
 export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promise<void> {
+  if (params.baseSession.mode === 'interpret') {
+    await runEvaluation(params, null);
+    return;
+  }
+  const run = beginEvaluation();
+  try {
+    await runEvaluation(params, run);
+  } finally {
+    endEvaluation(run.token);
+  }
+}
+
+async function runEvaluation(
+  params: RunEvaluatorParams,
+  run: EvaluationRunHandle | null,
+): Promise<void> {
   const {
     set,
     get,
@@ -122,6 +146,11 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     });
   }
 
+  setEvaluationPhase('preparing', {
+    clipCount: clips.length,
+    clipBytes: clips.reduce((sum, clip) => sum + Math.floor((clip.wavBase64.length * 3) / 4), 0),
+  });
+
   const appState = useAppStore.getState();
   const activeKeyData = await adapters.keyStorage.getActiveKey();
   if (isStale()) {
@@ -140,6 +169,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
   let evaluationNotice: 'multimodal_audio' | 'text_only_success' | 'text_fallback';
   let maxRawScore: number | undefined;
   let evalError: LingoAppError | null = null;
+  let userRequestedQuickView = false;
 
   const evalProfile = appState.languageRegistry.getProfile(baseSession.language);
   const curState = get();
@@ -207,21 +237,30 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       textOnlyFallback: clips.length === 0,
     });
 
+    setEvaluationPhase('sending');
     const [{ result: rawEval }, decisionOutput] = await Promise.all([
-      runWithEvalModelFallback(evalCandidates, (candidateModelId) =>
-        restClient.evaluateJson<unknown>({
+      runWithEvalModelFallback(evalCandidates, (candidateModelId) => {
+        if (run?.signal.aborted) {
+          // The learner asked for the quick view: never try another model after an abort.
+          throw createAppError('LL-EVAL-506', {
+            safeContext: { operation: 'evaluateJson', reason: 'aborted' },
+          });
+        }
+        return restClient.evaluateJson<unknown>({
           apiKey: activeKeyData.rawApiKey,
           modelId: candidateModelId,
           promptText: req.promptText,
           responseSchema: req.responseSchema,
           clips: req.clips,
-        }),
-      ),
+          ...(run ? { signal: run.signal } : {}),
+        });
+      }),
       decisionPromise,
     ]);
     if (isStale()) {
       return;
     }
+    setEvaluationPhase('scoring');
 
     const validated = parseWithSchema(EvaluationResultSchema, rawEval, 'LL-EVAL-502');
     const mergedDecision = applyDecisionToPrimaryEvaluation(validated, decisionOutput);
@@ -240,7 +279,9 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
       return;
     }
     evalError = toSessionAppError(err, 'LL-EVAL-506');
-    const decisionOutput = await decisionPromise.catch(() => null);
+    userRequestedQuickView = useEvaluationProgressStore.getState().quickViewRequested;
+    // A user-requested quick view must not wait for the optional Decision call (`BR-17`).
+    const decisionOutput = userRequestedQuickView ? null : await decisionPromise.catch(() => null);
     if (isStale()) {
       return;
     }
@@ -275,6 +316,7 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     return;
   }
 
+  setEvaluationPhase('saving');
   const updatedAt = nowFn();
   const mergedPronunciationMetrics =
     baseSession.mode === 'pronunciation' && baseSession.pronunciationMetrics
@@ -385,7 +427,8 @@ export async function runEvaluatorAndPersist(params: RunEvaluatorParams): Promis
     'Debrief',
     {
       activeSessionRecord: finalSession,
-      error: evalError,
+      // A learner-chosen quick view is not a failure: no error banner, WAVs stay for a re-grade.
+      error: userRequestedQuickView ? null : evalError,
       evaluatingOrigin: null,
       evaluationNotice,
     },

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
+import { KeySyncNotice } from './settings/KeySyncNotice';
 
 export interface GeminiApiKeyPanelProps {
   /** Incrementing this counter resets transient form inputs, errors, and delete confirmations. */
@@ -31,7 +32,8 @@ function formatErrorBanner(err: unknown): string {
 
 /**
  * Clean Gemini API Key manager shared between Settings (inline) and `KeyVaultModal` (when
- * opened from Home/Warmup/Stage missing-key prompts). Automatically picks the optimal Gemini
+ * opened from Home/Warmup/Stage missing-key prompts). Form errors are shown here only: the store no
+ * longer mirrors them into the global banner (`UX-NAV-13`). Automatically picks the optimal Gemini
  * model via discovery, and exposes a manual Live Model ID override (BR-01) that the
  * `SELECT_MODEL` recovery path (KeyVaultModal / Settings) lands on.
  */
@@ -43,8 +45,6 @@ export function GeminiApiKeyPanel({
   const apiKeys = useAppStore((s) => s.apiKeys);
   const activeKeyId = useAppStore((s) => s.activeKeyId);
   const settings = useAppStore((s) => s.settings);
-  const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
-  const googleDbReady = useAppStore((s) => s.googleDbReady);
   const addAndTestApiKey = useAppStore((s) => s.addAndTestApiKey);
   const switchActiveKey = useAppStore((s) => s.switchActiveKey);
   const deleteApiKey = useAppStore((s) => s.deleteApiKey);
@@ -194,10 +194,8 @@ export function GeminiApiKeyPanel({
             aria-hidden="true"
           />
           <div className="flex flex-col gap-0.5">
-            <span className="font-semibold">Chỉ cần 1 Gemini API Key</span>
-            <span className="text-[var(--text-secondary)]">
-              App tự chọn model Gemini tối ưu và chỉ lưu key cục bộ trên thiết bị của bạn.
-            </span>
+            <span className="font-semibold">{t('uxSettings.key.bannerTitle')}</span>
+            <span className="text-[var(--text-secondary)]">{t('uxSettings.key.bannerBody')}</span>
           </div>
         </div>
       )}
@@ -220,7 +218,7 @@ export function GeminiApiKeyPanel({
               />
               <button
                 type="button"
-                aria-label={showRawKey ? 'Ẩn API Key' : 'Hiện API Key'}
+                aria-label={showRawKey ? t('uxSettings.key.hide') : t('uxSettings.key.show')}
                 aria-pressed={showRawKey}
                 onClick={() => setShowRawKey((prev) => !prev)}
                 className="lingo-press lingo-focusable absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
@@ -237,7 +235,9 @@ export function GeminiApiKeyPanel({
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium text-[var(--text-secondary)]">
               {t('components.keyVaultModal.labelField')}{' '}
-              <span className="font-normal text-[var(--text-secondary)]/80">(tùy chọn)</span>
+              <span className="font-normal text-[var(--text-secondary)]/80">
+                {t('uxSettings.key.optional')}
+              </span>
             </span>
             <input
               type="text"
@@ -252,14 +252,14 @@ export function GeminiApiKeyPanel({
 
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Chưa có key?{' '}
+            {t('uxSettings.key.noKeyYet')}{' '}
             <a
               href="https://aistudio.google.com/apikey"
               target="_blank"
               rel="noopener noreferrer"
               className="lingo-focusable rounded font-medium text-[var(--accent-text)] underline underline-offset-2 hover:opacity-85"
             >
-              Lấy key miễn phí tại Google AI Studio
+              {t('uxSettings.key.getKey')}
             </a>
             .
           </p>
@@ -374,24 +374,11 @@ export function GeminiApiKeyPanel({
         )}
       </div>
 
-      {(googleAuthStatus === 'signed_in' && googleDbReady) || googleAuthStatus === 'signed_out' ? (
-        <p
-          data-testid="key-vault-sync-note"
-          className={`text-xs ${
-            googleAuthStatus === 'signed_in' && googleDbReady
-              ? 'font-medium text-[var(--state-success)]'
-              : 'text-[var(--text-secondary)]'
-          }`}
-        >
-          {googleAuthStatus === 'signed_in' && googleDbReady
-            ? 'Key được mã hóa và tự động lưu theo tài khoản Google — đăng nhập ở máy khác là dùng ngay.'
-            : 'Key hiện lưu trên trình duyệt này. Đăng nhập Google ở Cài đặt để tự đồng bộ sang thiết bị khác.'}
-        </p>
-      ) : null}
+      <KeySyncNotice testId="key-vault-sync-note" />
 
       {activeKey && settings.liveModelId && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-          <span>Model Gemini tự động:</span>
+          <span>{t('uxSettings.key.autoModel')}</span>
           <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
             {settings.liveModelId}
           </span>

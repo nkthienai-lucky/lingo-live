@@ -998,8 +998,22 @@ describe('Task 4 UI: Home, QuickSetupBar, Warmup, KeyVault, PwaBanner, CloudSync
         expect(alert).toHaveTextContent(/vẫn được lưu an toàn trên máy|học bình thường/i);
       });
 
+      // UX-NAV-47: sign-out is confirmed first and says the local key/data are kept.
       fireEvent.click(screen.getByTestId('google-signout-btn'));
+      expect(signOutMock).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent(/Key và dữ liệu trên máy này vẫn được giữ/i);
+
+      // Cancelling ("Ở lại") never signs out.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(signOutMock).not.toHaveBeenCalled();
+
+      // Confirming signs out exactly once.
+      fireEvent.click(screen.getByTestId('google-signout-btn'));
+      fireEvent.click(await screen.findByTestId('google-signout-confirm-btn'));
       expect(signOutMock).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     });
 
     it('scrubs raw secrets from unexpected sync UI errors and surfaces googleAuthError cleanly', async () => {

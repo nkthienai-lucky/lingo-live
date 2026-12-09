@@ -20,6 +20,7 @@ export {
 } from './examRunner';
 export {
   handleAttemptReconnect,
+  handleCaptureChunk,
   handleLiveWsEvent,
   resetTransportCleanly,
   scheduleDrainTransition,

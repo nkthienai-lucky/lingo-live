@@ -314,6 +314,45 @@ describe('WebCloudSyncAdapter', () => {
     dbB.close();
   });
 
+  it('resetLocalState forgets in-memory push watermarks so a fresh account re-pushes everything (erase-all)', async () => {
+    const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await db.open();
+    const vault = new WebCryptoKeyVault(db);
+    await vault.saveLocalSecret('sync_token', 'sync-token-reset');
+    await db.saveSettings(makeSettings({ updatedAt: 100 }));
+    await db.savePhrase(makePhrase('p-1', 1000));
+
+    const upsertCounts: number[] = [];
+    const mockFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const req = JSON.parse(String(init?.body)) as SyncDeltaRequest;
+      upsertCounts.push(req.upserts.length);
+      const response: SyncDeltaResponse = {
+        serverTime: 5000,
+        changes: [],
+        conflicts: [],
+        appliedCount: req.upserts.length,
+        nextCursor: '5000:phrasebook:p-1',
+        hasMore: false,
+      };
+      return new Response(JSON.stringify(response), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const adapter = new WebCloudSyncAdapter({ localDb: db, keyVault: vault, fetchImpl: mockFetch });
+
+    await adapter.syncDelta(); // pushes settings + phrase, watermark advances, cursor is stored
+    await adapter.syncDelta();
+    expect(upsertCounts).toEqual([2, 0]);
+
+    // Erase-all wipes the persisted watermark; the adapter must not keep its in-memory copy.
+    globalThis.localStorage.removeItem('lingo_live_last_pushed_at');
+    adapter.resetLocalState();
+    await adapter.syncDelta();
+    expect(upsertCounts).toEqual([2, 0, 2]);
+    db.close();
+  });
+
   it('chunks >100 outgoing upserts and drains paginated hasMore cursors cleanly', async () => {
     const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
     await db.open();

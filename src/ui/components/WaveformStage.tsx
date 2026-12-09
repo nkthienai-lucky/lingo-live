@@ -1,6 +1,10 @@
 import { AlertTriangle, Home, KeyRound, Lock, MicOff, Radio, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { MIN_SPEECH_THRESHOLD } from '../../core/scoring/ActiveSpeakingCalculator';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
+import { selectMicUiState } from '../../state/selectMicUiState';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 
@@ -8,6 +12,9 @@ const BAR_WEIGHTS = [0.45, 0.72, 0.95, 1.0, 0.88, 0.65, 0.42];
 const AI_WAVE_DELAYS_MS = [0, 120, 240, 160, 280, 100, 40];
 const AI_WAVE_HEIGHTS = ['h-6', 'h-8', 'h-10', 'h-11', 'h-10', 'h-8', 'h-6'];
 const WAITING_DOT_DELAYS_MS = [0, 180, 360];
+const QUIET_WARNING_AFTER_MS = 2_000;
+const QUIET_POLL_MS = 250;
+const MIN_BAR_SCALE = 0.22;
 
 export interface WaveformStageProps {
   onOpenKeyVault?: () => void;
@@ -15,14 +22,16 @@ export interface WaveformStageProps {
 
 /**
  * Minimalist accessible audio/connection stage indicator (`SPEC-UX-01` §4).
- * Driven purely by `sessionStore` state and `rmsEnergy` with WCAG AA semantic tokens.
+ * Mic/turn state comes from `selectMicUiState` (`UX-STG-02`). The input level is read through a ref and
+ * `requestAnimationFrame` (never React state) so the 10 Hz `rmsEnergy` stream does not re-render the
+ * Stage (`UX-STG-15`, `UX-STG-33`). On mobile the orb is hidden: the Turn Pill in the dock replaces it.
  */
 export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
-  const micMode = useSessionStore((s) => s.micMode);
-  const isMicPaused = useSessionStore((s) => s.isMicPaused);
-  const rmsEnergy = useSessionStore((s) => s.rmsEnergy);
+  const micUi = useSessionStore(useShallow((s) => selectMicUiState(s)));
+  const reconnectAttempt = useSessionStore((s) => s.reconnectAttempt);
+  const reconnectReason = useSessionStore((s) => s.reconnectReason);
   const resumptionHandle = useSessionStore((s) => s.resumptionHandle);
   const error = useSessionStore((s) => s.error);
   const reconnectSession = useSessionStore((s) => s.reconnectSession);
@@ -33,27 +42,86 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   const isReconnecting = sessionState === 'Reconnecting';
   const isEvaluating = sessionState === 'Evaluating';
   const isError = sessionState === 'ErrorFallback';
+  const isHandsFreePaused = sessionState === 'Ready' && micUi.kind === 'paused';
   const isUserSpeaking =
     sessionState === 'Ready' &&
+    !isHandsFreePaused &&
     (readySubState === 'UserSpeaking' || readySubState === 'ShadowingUser');
   const isAiSpeaking =
     sessionState === 'Ready' &&
     (readySubState === 'AiSpeaking' ||
       readySubState === 'ShadowingModel' ||
       readySubState === 'ShadowingCompare');
-  const isHandsFreePaused =
-    sessionState === 'Ready' &&
-    micMode === 'hands_free' &&
-    isMicPaused &&
-    readySubState === 'Listening';
+  const isAiFinishing = sessionState === 'Ready' && micUi.kind === 'ai_finishing';
   const isExamLocked =
     sessionState === 'Ready' && (readySubState === 'ReadingPrompt' || readySubState === 'ExamPrep');
   const isWaitingAi =
     sessionState === 'Ready' && (readySubState === 'WaitingAI' || readySubState === 'SilenceNudge');
 
-  const normalizedEnergy = Math.min(1, Math.max(0.12, rmsEnergy * 3.5));
+  const barRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const signalRef = useRef<HTMLSpanElement | null>(null);
+  const [isTooQuiet, setIsTooQuiet] = useState(false);
+
+  useEffect(() => {
+    if (!isUserSpeaking) {
+      setIsTooQuiet(false);
+      return;
+    }
+    let level = 0;
+    let target = useSessionStore.getState().rmsEnergy;
+    let rafId = 0;
+    const unsubscribe = useSessionStore.subscribe((state) => {
+      target = state.rmsEnergy;
+    });
+    const paint = () => {
+      // Ease towards the latest 100 ms frame so the bars glide instead of stepping.
+      level += (target - level) * 0.35;
+      const normalized = Math.min(1, Math.max(0.12, level * 3.5));
+      BAR_WEIGHTS.forEach((weight, idx) => {
+        const bar = barRefs.current[idx];
+        if (bar) {
+          const scale = Math.max(MIN_BAR_SCALE, Math.min(1, weight * normalized));
+          bar.style.transform = `scaleY(${scale.toFixed(3)})`;
+        }
+      });
+      const signal = signalRef.current;
+      if (signal) {
+        const next =
+          target > MIN_SPEECH_THRESHOLD
+            ? t('uxMic.waveform.signalClear')
+            : t('uxMic.waveform.recording');
+        if (signal.textContent !== next) {
+          signal.textContent = next;
+        }
+      }
+      rafId = requestAnimationFrame(paint);
+    };
+    rafId = requestAnimationFrame(paint);
+
+    let quietSince: number | null = Date.now();
+    const quietTimer = setInterval(() => {
+      const now = Date.now();
+      if (target >= MIN_SPEECH_THRESHOLD) {
+        quietSince = now;
+        setIsTooQuiet(false);
+        return;
+      }
+      if (quietSince !== null && now - quietSince >= QUIET_WARNING_AFTER_MS) {
+        setIsTooQuiet(true);
+      }
+    }, QUIET_POLL_MS);
+
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(rafId);
+      clearInterval(quietTimer);
+    };
+  }, [isUserSpeaking]);
 
   const getStatusText = (): string => {
+    if (isReconnecting && reconnectReason === 'mic_mode_switch') {
+      return t('uxMic.reconnect.micSwitch');
+    }
     if (isConnecting) {
       return t('components.waveformStage.connecting');
     }
@@ -78,7 +146,9 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
       case 'UserSpeaking':
         return t('components.waveformStage.userSpeaking');
       case 'AiSpeaking':
-        return t('components.waveformStage.aiSpeaking');
+        return isAiFinishing
+          ? t('uxMic.waveform.finishing')
+          : t('components.waveformStage.aiSpeaking');
       case 'ReadingPrompt':
         return t('components.waveformStage.readingPrompt');
       case 'ExamPrep':
@@ -234,21 +304,19 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
             : 'border-[var(--state-success)]/55 bg-[var(--tint-success-bg)]/80';
 
   const orbMicroStatus = isUserSpeaking
-    ? rmsEnergy > 0.02
-      ? 'Tín hiệu giọng nói rõ'
-      : 'Đang thu micro'
+    ? t('uxMic.waveform.recording')
     : isAiSpeaking
-      ? 'Phản hồi trực tiếp'
+      ? t('uxMic.waveform.aiLive')
       : isConnecting
-        ? 'Thiết lập kênh âm thanh'
+        ? t('uxMic.waveform.setupChannel')
         : isEvaluating
-          ? 'Đang tổng hợp đánh giá'
+          ? t('uxMic.waveform.evaluating')
           : null;
 
   return (
     <section
-      aria-label={getStatusText()}
-      className={`flex min-h-[144px] sm:min-h-[164px] flex-col items-center justify-center gap-3 rounded-2xl border px-5 py-5 transition-[border-color,background-color] duration-300 ease-out ${stateSurfaceClass}`}
+      aria-label={t('uxMic.waveform.regionLabel')}
+      className={`flex min-h-[144px] max-lg:hidden sm:min-h-[164px] flex-col items-center justify-center gap-3 rounded-2xl border px-5 py-5 transition-[border-color,background-color] duration-300 ease-out ${stateSurfaceClass}`}
     >
       <div
         className="relative flex h-[104px] w-[104px] items-center justify-center"
@@ -275,19 +343,19 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
 
           {isUserSpeaking ? (
             <div className="relative flex h-12 items-center justify-center gap-1.5">
-              {BAR_WEIGHTS.map((weight, idx) => {
-                const scale = Number(
-                  Math.max(0.22, Math.min(1, weight * normalizedEnergy)).toFixed(3),
-                );
-                return (
-                  <span
-                    key={idx}
-                    data-testid="waveform-bar"
-                    style={{ transform: `scaleY(${scale})` }}
-                    className="h-11 w-1.5 origin-center rounded-full bg-[var(--state-recording)] transition-transform duration-75 motion-reduce:transition-none"
-                  />
-                );
-              })}
+              {BAR_WEIGHTS.map((weight, idx) => (
+                <span
+                  key={idx}
+                  ref={(node) => {
+                    barRefs.current[idx] = node;
+                  }}
+                  data-testid="waveform-bar"
+                  style={{
+                    transform: `scaleY(${Math.max(MIN_BAR_SCALE, weight * 0.3).toFixed(3)})`,
+                  }}
+                  className="h-11 w-1.5 origin-center rounded-full bg-[var(--state-recording)]"
+                />
+              ))}
             </div>
           ) : isAiSpeaking ? (
             <div className="relative flex h-12 items-center justify-center gap-1.5">
@@ -296,7 +364,11 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
                   key={idx}
                   data-testid="waveform-bar"
                   style={{ animationDelay: `${delayMs}ms` }}
-                  className={`${AI_WAVE_HEIGHTS[idx] ?? 'h-8'} w-1.5 origin-center rounded-full bg-[var(--state-ai-speaking)] animate-[lingo-wave_1.1s_ease-in-out_infinite] motion-reduce:animate-none`}
+                  className={`${AI_WAVE_HEIGHTS[idx] ?? 'h-8'} w-1.5 origin-center rounded-full bg-[var(--state-ai-speaking)] ${
+                    isAiFinishing
+                      ? 'scale-y-50 opacity-60'
+                      : 'animate-[lingo-wave_1.1s_ease-in-out_infinite] motion-reduce:animate-none'
+                  }`}
                 />
               ))}
             </div>
@@ -332,7 +404,6 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
 
       <div className="flex flex-col items-center gap-1 text-center">
         <p
-          aria-live="polite"
           className={`text-sm font-semibold tracking-tight ${
             isUserSpeaking
               ? 'text-[var(--state-recording)]'
@@ -347,14 +418,29 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
         </p>
 
         {orbMicroStatus && (
-          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+          <span
+            ref={isUserSpeaking ? signalRef : undefined}
+            className="text-[11px] font-medium text-[var(--text-secondary)]"
+          >
             {orbMicroStatus}
+          </span>
+        )}
+
+        {isUserSpeaking && isTooQuiet && (
+          <span className="text-[11px] font-semibold text-[var(--state-waiting)]">
+            {t('uxMic.waveform.tooQuiet')}
+          </span>
+        )}
+
+        {isReconnecting && reconnectReason !== 'mic_mode_switch' && reconnectAttempt > 0 && (
+          <span className="rounded-full bg-[var(--tint-wait-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
+            {t('uxMic.reconnect.counter', { attempt: reconnectAttempt })}
           </span>
         )}
 
         {isReconnecting && resumptionHandle && (
           <span className="rounded-full bg-[var(--tint-wait-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
-            Giữ nguyên hội thoại
+            {t('uxMic.waveform.keepContext')}
           </span>
         )}
       </div>

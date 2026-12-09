@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-API-01` |
-| **Phiên bản** | `v1.3` *(UX-1: trường tùy chọn mới của backup/sync (`AppSettings` ×12, `EvaluationResult.isLocalPlaceholder`); trước đó `v1.2`: WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
+| **Phiên bản** | `v1.4` *(UX-2 lượt A: `LocalDbAdapter.eraseAllData?()` (tùy chọn), `AbortSignal` cho `generateContent` của Evaluator (hủy chấm → bản nhanh từ chữ); **không đổi giao thức WebSocket/REST/`/api/sync`**; trước đó `v1.3` UX-1: trường tùy chọn mới của backup/sync (`AppSettings` ×12, `EvaluationResult.isLocalPlaceholder`); trước đó `v1.2`: WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [error-codes-and-logging-spec.md](error-codes-and-logging-spec.md) · [ADR-002](../adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-005](../adr/ADR-005-optional-cloud-sync-d1.md) |
@@ -123,6 +123,7 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
   - WAV 16kHz 16-bit mono = `32,000 bytes/s` → Base64 (+33.33%) = **`~42,667 bytes/s` (~2.56 MB/phút)**.
   - Thuật toán `selectAndTrimEvaluatorClips()`: mặc định `1 <= clips.length <= 5` (riêng chế độ `pronunciation` mở trần lên **`MAX_EVAL_CLIPS = 8`** clip, ưu tiên giữ bản thu mới nhất của từng câu mục tiêu qua `partId: "sentence-<i>"`), với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5_500_000` Base64 bytes (~`4_125_000` bytes WAV thô = `4_124_956` bytes PCM 16kHz), tự động chia làm **3 cửa sổ bằng nhau (đầu / giữa / cuối)** tổng `4_124_956` bytes (căn chẵn 2 bytes theo mẫu Int16) + 44-byte RIFF header (`LL-EVAL-501`) thay vì fail toàn batch. Ở các kỳ thi nhiều phần (`IELTS`, `HSKK`), phân tầng chọn tối thiểu 1 clip mỗi phần.
   - `generationConfig.responseMimeType`: `"application/json"` + `responseSchema` chuẩn theo `DOC-05`.
+- **Hủy bởi người dùng (UX-2 lượt A)**: client truyền `AbortSignal` xuống lời gọi `generateContent` của Evaluator. Hủy → `LL-EVAL-506` với `reason: 'aborted'` (hành động của người dùng, không phải lỗi hiển thị), **không** retry `503` và **không** rơi sang model-fallback; Debrief chấm bằng transcript (`text_fallback`) và giữ WAV (`BR-17`). Chỉ là phía client: không đổi URL, header, payload hay phản hồi.
 
 ### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — `functions/api/sync.ts` + `wrangler.toml` + `migrations/`)
 - **URL**: `POST /api/sync` (cùng origin `/api/sync` trên Web khớp `connect-src 'self'` CSP; hoặc `AppSettings.syncEndpointUrl` trên Capacitor/Tauri với `DEFAULT_NATIVE_ORIGINS` = `capacitor://localhost`, `https://localhost`, `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost` được bật **mặc định** cùng `OPTIONS` preflight, trừ khi `ALLOWED_NATIVE_ORIGINS` đặt `'false'`/`'0'`), **Timeout**: `10,000ms`. Hàm xử lý thuần `handleSyncRequest(request, env)` được export để Vitest kiểm thử trực tiếp với mock D1.
@@ -190,6 +191,7 @@ export interface LocalDbAdapter {
     phrasebook: PhrasebookEntry[];
     customScenarios: CustomScenarioRecord[];
   }): Promise<void>;
+  eraseAllData?(): Promise<void>; // UX-2.A: "Xóa toàn bộ dữ liệu trên máy này" (xem ghi chú bên dưới). Tùy chọn để mock cũ vẫn biên dịch
 }
 
 export interface CloudSyncAdapter {
@@ -203,6 +205,8 @@ export interface CloudSyncAdapter {
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
 }
 ```
+*(Ghi chú `eraseAllData?()` — UX-2 lượt A: xóa mọi session, WAV, lỗi, cụm từ, kịch bản tùy chỉnh, cài đặt và con trỏ đồng bộ; **không** xóa API key (do `SecureKeyStorageAdapter.deleteKey`/`deleteLocalSecret('sync_token')` làm) và không gọi mạng. Web (IndexedDB): xóa `settings, sessions, audioBlobs, mistakes, phrasebook, customScenarios` trong **một** transaction. Capacitor (SQLite): `DELETE` `7` bảng trong transaction + xóa file `.wav` + reset cache `sync_meta`. Người gọi (`appStore.eraseAllLocalData`) phải đã kiểm `SessionState ∈ {Idle, Debrief}` (`BR-31`); nếu adapter không có hàm này, `wipeLocalData` ném `erase_all_unsupported` — **sau** bước xóa key (hai adapter thật, IndexedDB và SQLite, đều có hàm).)*
+
 *(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` với tên file sanitize từ `${sessionId}:${turnId}` và giữ metadata + `filePath` trong `@capacitor-community/sqlite`, xóa vật lý file `.wav` khi `enforceAudioFifo()`.)*
 
 ### 4.2. `LingoAudioPlugin` & `AudioEngineAdapter` (`M2+M3` Parity)

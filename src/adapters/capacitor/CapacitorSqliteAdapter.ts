@@ -110,6 +110,16 @@ export interface SqliteDbDriver {
   close(): Promise<void>;
 }
 
+const ERASABLE_TABLES = [
+  'settings',
+  'sessions',
+  'audio_blobs',
+  'mistakes',
+  'phrasebook',
+  'custom_scenarios',
+  'sync_meta',
+] as const;
+
 export interface AudioFilesystemDriver {
   ensureAudioDir(): Promise<void>;
   writeBase64File(fileName: string, base64Data: string): Promise<void>;
@@ -789,6 +799,19 @@ export class CapacitorSqliteAdapter implements LocalDbAdapter {
         await this.upsertCustomScenarioRow(scenario);
       }
     });
+  }
+
+  async eraseAllData(): Promise<void> {
+    await this.ensureOpened();
+    await this.runInTransaction(async () => {
+      for (const table of ERASABLE_TABLES) {
+        await this.driver.run(`DELETE FROM ${table}`);
+      }
+    });
+    this.syncMetaCache.clear();
+    for (const file of await this.fsDriver.listFiles()) {
+      await this.fsDriver.deleteFile(file);
+    }
   }
 
   async getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]> {

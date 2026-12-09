@@ -65,6 +65,18 @@ describe('UX-DS-12/17/19/21 token scales (theme-independent :root block)', () =>
     }
   });
 
+  it("mirrors the reduced-motion rules under :root[data-motion='reduce'] (Settings override)", () => {
+    const block = /:root\[data-motion='reduce'\]\s*\{([^}]*)\}/.exec(CSS)?.[1];
+    expect(block).toBeDefined();
+    for (const name of ['--dur-instant', '--dur-fast', '--dur-base', '--dur-slow']) {
+      expect(block, name).toMatch(new RegExp(`${name}\\s*:\\s*0ms`));
+    }
+    expect(CSS).toMatch(/:root\[data-motion='reduce'\] \.lingo-modal-in/);
+    expect(CSS).toMatch(
+      /:root\[data-motion='reduce'\] \*,[\s\S]*?animation-duration:\s*0\.01ms !important/,
+    );
+  });
+
   it('defines safe-area, hit-target and focus tokens', () => {
     expect(sharedRoot.get('--hit-min')).toBe('44px');
     for (const side of ['top', 'right', 'bottom', 'left']) {

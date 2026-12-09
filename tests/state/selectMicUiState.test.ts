@@ -185,7 +185,7 @@ describe('selectMicUiState (UX-STG-01..03 single source of truth)', () => {
       name: 'hands-free while AI speaks shows neutral closed state (not "đang bật")',
       input: baseInput({ readySubState: 'AiSpeaking' }),
       kind: 'ai_speaking',
-      labelKey: 'stageMic.aiSpeakingMicClosed',
+      labelKey: 'uxMic.aiSpeakingBargeIn',
       control: 'hands_free',
     },
     {
@@ -368,5 +368,88 @@ describe('selectMicUiState (UX-STG-01..03 single source of truth)', () => {
     expect(ui.isRecording).toBe(false);
     expect(ui.subLabelKey).not.toBe('components.micPttControl.handsFreeActive');
     expect(ui.canTapToSpeak).toBe(false);
+  });
+});
+
+describe('turn owner, icon and display-only states (WP-2.1, UX-BM-01, UX-STG-01)', () => {
+  it('WaitingAI is a display-only waiting_ai state owned by the AI that never changes the gate', () => {
+    const waiting = selectMicUiState(baseInput({ readySubState: 'WaitingAI' }));
+    const listening = selectMicUiState(baseInput());
+    expect(waiting.kind).toBe('waiting_ai');
+    expect(waiting.turnOwner).toBe('ai');
+    expect(waiting.micGateOpen).toBe(listening.micGateOpen);
+    expect(waiting.interactive).toBe(listening.interactive);
+    expect(waiting.canTapToSpeak).toBe(listening.canTapToSpeak);
+    expect(waiting.pillKey).toBe('uxMic.pill.waitingAi');
+  });
+
+  it('SilenceNudge is shown as waiting_ai too', () => {
+    expect(selectMicUiState(baseInput({ readySubState: 'SilenceNudge' })).kind).toBe('waiting_ai');
+  });
+
+  it('AiSpeaking whose audio already drained but whose turn is not complete is ai_finishing', () => {
+    const ui = selectMicUiState(baseInput({ readySubState: 'AiSpeaking', aiFinishing: true }));
+    expect(ui.kind).toBe('ai_finishing');
+    expect(ui.turnOwner).toBe('ai');
+    expect(ui.micGateOpen).toBe(false);
+    expect(ui.pillKey).toBe('uxMic.pill.aiFinishing');
+  });
+
+  it('a stale aiFinishing flag is ignored outside AiSpeaking', () => {
+    const ui = selectMicUiState(baseInput({ readySubState: 'Listening', aiFinishing: true }));
+    expect(ui.kind).toBe('listening');
+  });
+
+  it('hands-free AiSpeaking can be barged in on; PTT, exam and paused states cannot', () => {
+    expect(selectMicUiState(baseInput({ readySubState: 'AiSpeaking' })).canBargeIn).toBe(true);
+    expect(
+      selectMicUiState(baseInput({ readySubState: 'AiSpeaking', aiFinishing: true })).canBargeIn,
+    ).toBe(true);
+    expect(selectMicUiState(baseInput({ micMode: 'push_to_talk' })).canBargeIn).toBe(false);
+    expect(
+      selectMicUiState(baseInput({ readySubState: 'AiSpeaking', isMicPaused: true })).canBargeIn,
+    ).toBe(false);
+    expect(selectMicUiState(baseInput()).canBargeIn).toBe(false);
+  });
+
+  it.each([
+    ['listening', baseInput(), 'user', 'mic'],
+    ['user speaking', baseInput({ readySubState: 'UserSpeaking' }), 'user', 'mic'],
+    ['AI speaking', baseInput({ readySubState: 'AiSpeaking' }), 'ai', 'mic_off'],
+    ['paused', baseInput({ isMicPaused: true }), 'system', 'mic_off'],
+    ['PTT idle', baseInput({ micMode: 'push_to_talk' }), 'user', 'mic'],
+    ['connecting', baseInput({ sessionState: 'Connecting' }), 'system', 'link'],
+    ['reconnecting', baseInput({ sessionState: 'Reconnecting' }), 'system', 'link'],
+    ['error', baseInput({ sessionState: 'ErrorFallback' }), 'system', 'lock'],
+  ] as const)(
+    '%s exposes turnOwner and a shape icon (not colour only)',
+    (_n, input, owner, icon) => {
+      const ui = selectMicUiState(input);
+      expect(ui.turnOwner).toBe(owner);
+      expect(ui.icon).toBe(icon);
+      expect(ui.pillKey).toMatch(/^uxMic\.pill\./);
+    },
+  );
+
+  it('every pill key resolves to real Vietnamese copy', async () => {
+    const { t } = await import('../../src/locales');
+    const kinds = [
+      baseInput(),
+      baseInput({ readySubState: 'UserSpeaking' }),
+      baseInput({ readySubState: 'AiSpeaking' }),
+      baseInput({ readySubState: 'WaitingAI' }),
+      baseInput({ isMicPaused: true }),
+      baseInput({ micMode: 'push_to_talk' }),
+      baseInput({ sessionState: 'Connecting' }),
+      baseInput({ sessionState: 'ErrorFallback' }),
+      baseInput({ sessionState: 'Idle' }),
+      baseInput({ activeMode: 'exam_sim', examState: makeExamState('prep') }),
+      baseInput({ activeMode: 'exam_sim', examState: makeExamState('speak') }),
+      baseInput({ activeMode: 'shadowing', shadowingPhase: 'ShadowingModel' }),
+    ];
+    for (const input of kinds) {
+      const ui = selectMicUiState(input);
+      expect(t(ui.pillKey), ui.pillKey).not.toBe(ui.pillKey);
+    }
   });
 });

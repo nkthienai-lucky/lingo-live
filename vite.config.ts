@@ -39,6 +39,21 @@ export default defineConfig(({ mode }) => {
   const isNativeTarget = target === 'capacitor' || target === 'tauri';
 
   return {
+    build: {
+      rollupOptions: {
+        output: {
+          // Stage-only locale fragments (`src/locales/lazy/stage.ts`) get their own chunk so the
+          // StageScreen chunk budget (`scripts/check-bundle.mjs`) keeps measuring Stage code.
+          manualChunks(id) {
+            return /\/src\/locales\/vi\/(?:retellMask|shortcuts|stageMic|uxMic|uxStage)\.json$/.test(
+              id,
+            )
+              ? 'locale-stage'
+              : undefined;
+          },
+        },
+      },
+    },
     define: {
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version ?? '0.3.0'),
       'import.meta.env.VITE_TARGET': JSON.stringify(target),

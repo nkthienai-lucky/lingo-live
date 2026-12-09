@@ -17,6 +17,8 @@ import { createAppError, LingoAppError } from '../../core/errors/AppError';
 const WORKLET_PROCESSOR_NAME = 'pcm-processor';
 const WORKLET_MODULE_PATH = '/worklets/pcm-processor.js';
 const PLAYBACK_SAMPLE_RATE = 24000;
+/** Coalesces bursts of `devicechange` (one headset plug fires several) into a single route event. */
+const DEVICE_CHANGE_DEBOUNCE_MS = 500;
 const PLAYBACK_PREROLL_SEC = 0.02;
 
 const CAPTURE_MEDIA_CONSTRAINTS: MediaStreamConstraints = {
@@ -124,6 +126,8 @@ export class WebAudioEngine implements AudioEngineAdapter {
   private readonly errorListeners = new Set<(err: LingoAppError) => void>();
 
   private visibilityHandler: (() => void) | null = null;
+  private deviceChangeHandler: (() => void) | null = null;
+  private deviceChangeTimer: ReturnType<typeof setTimeout> | null = null;
 
   async requestPermission(): Promise<boolean> {
     if (!window.isSecureContext) {
@@ -1012,8 +1016,12 @@ export class WebAudioEngine implements AudioEngineAdapter {
 
   onRouteChange(cb: (route: AudioRoute) => void): () => void {
     this.routeChangeListeners.add(cb);
+    this.attachDeviceChangeListener();
     return () => {
       this.routeChangeListeners.delete(cb);
+      if (this.routeChangeListeners.size === 0) {
+        this.detachDeviceChangeListener();
+      }
     };
   }
 
@@ -1046,6 +1054,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
     this.playbackDrainedListeners.clear();
     this.interruptionListeners.clear();
     this.routeChangeListeners.clear();
+    this.detachDeviceChangeListener();
     this.errorListeners.clear();
   }
 
@@ -1106,6 +1115,40 @@ export class WebAudioEngine implements AudioEngineAdapter {
       };
       document.addEventListener('visibilitychange', this.visibilityHandler);
     }
+  }
+
+  /** `devicechange` => generic route event (no device labels, `UX-STG-11`); never touches AudioContext. */
+  private attachDeviceChangeListener(): void {
+    const devices = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
+    if (this.deviceChangeHandler || !devices?.addEventListener) {
+      return;
+    }
+    // Plugging a headset fires several `devicechange` events in a row: report one route change.
+    this.deviceChangeHandler = () => {
+      if (this.deviceChangeTimer !== null) {
+        clearTimeout(this.deviceChangeTimer);
+      }
+      this.deviceChangeTimer = setTimeout(() => {
+        this.deviceChangeTimer = null;
+        for (const cb of [...this.routeChangeListeners]) {
+          cb('unknown');
+        }
+      }, DEVICE_CHANGE_DEBOUNCE_MS);
+    };
+    devices.addEventListener('devicechange', this.deviceChangeHandler);
+  }
+
+  private detachDeviceChangeListener(): void {
+    if (this.deviceChangeTimer !== null) {
+      clearTimeout(this.deviceChangeTimer);
+      this.deviceChangeTimer = null;
+    }
+    if (!this.deviceChangeHandler) {
+      return;
+    }
+    const devices = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
+    devices?.removeEventListener?.('devicechange', this.deviceChangeHandler);
+    this.deviceChangeHandler = null;
   }
 
   private teardownVisibilityListener(): void {

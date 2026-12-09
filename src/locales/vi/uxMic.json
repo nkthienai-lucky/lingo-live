@@ -1,1 +1,107 @@
-{}
+{
+  "pill": {
+    "idle": "Micro đang tắt",
+    "connecting": "Đang kết nối",
+    "reconnecting": "Đang nối lại",
+    "error": "Mất kết nối",
+    "examLocked": "Mic khóa — pha đề thi",
+    "examRecording": "Đang thu bài thi",
+    "locked": "Mic tạm khóa",
+    "aiModel": "Đang phát câu mẫu",
+    "betweenRounds": "Nghỉ giữa các vòng",
+    "aiSpeaking": "AI đang trả lời",
+    "aiFinishing": "AI đang hoàn tất…",
+    "waitingAi": "AI đang suy nghĩ",
+    "paused": "Mic tạm dừng",
+    "listening": "Lượt của bạn",
+    "userSpeaking": "Đang thu giọng bạn",
+    "pttIdle": "Giữ để nói"
+  },
+  "aiSpeakingBargeIn": "AI đang nói — chạm để chen lời",
+  "aiSpeakingBargeInSub": "Micro tạm đóng khi AI nói",
+  "clockLabel": "Thời gian nói: {{time}}",
+  "announce": {
+    "user": "Đến lượt bạn",
+    "ai": "Đến lượt AI"
+  },
+  "connect": {
+    "stepsLabel": "Tiến trình kết nối",
+    "stepOpen": "Mở kết nối",
+    "stepSetup": "Cấu hình phiên",
+    "timeout": "{{sec}}/10 giây"
+  },
+  "reconnect": {
+    "attempt": "Đang nối lại ({{attempt}}/3)",
+    "generic": "Đang nối lại phiên",
+    "micSwitch": "Đang đổi chế độ micro — nối lại kết nối (~1 giây)",
+    "directionSwap": "Đang đổi chiều dịch — nối lại kết nối",
+    "tpmRollover": "Đang làm mới phiên để giữ mạch hội thoại",
+    "endNow": "Kết thúc & chấm phần đã nói",
+    "counter": "Lần thử {{attempt}}/3"
+  },
+  "waveform": {
+    "regionLabel": "Trạng thái lượt nói",
+    "finishing": "AI đang hoàn tất…",
+    "tooQuiet": "Tiếng quá nhỏ — hãy nói gần micro hơn",
+    "signalClear": "Tín hiệu giọng nói rõ",
+    "recording": "Đang thu micro",
+    "aiLive": "Phản hồi trực tiếp",
+    "setupChannel": "Thiết lập kênh âm thanh",
+    "evaluating": "Đang tổng hợp đánh giá",
+    "keepContext": "Giữ nguyên hội thoại"
+  },
+  "endConfirm": {
+    "title": "Kết thúc & chấm điểm?",
+    "body": "Phiên sẽ được chấm bằng phần bạn đã nói. Nhấn Enter để kết thúc, Esc để ở lại.",
+    "confirm": "Kết thúc & chấm",
+    "cancel": "Ở lại luyện tiếp"
+  },
+  "nudge": {
+    "stuck": "Đang bí ý? Xem gợi ý [{{key}}] hoặc tra nhanh Tiếng Việt → Ngoại ngữ.",
+    "openHint": "Mở gợi ý [{{key}}]"
+  },
+  "modeSwitch": {
+    "title": "Đổi chế độ micro?",
+    "body": "Đổi chế độ sẽ nối lại kết nối (~1 giây). Micro tạm đóng trong lúc này.",
+    "confirm": "Đổi chế độ",
+    "cancel": "Giữ nguyên"
+  },
+  "micModes": {
+    "label": "Chế độ micro",
+    "handsFree": "Rảnh tay",
+    "pttHold": "Nhấn giữ",
+    "pttToggle": "Chạm bật-tắt"
+  },
+  "micLost": {
+    "message": "Micro đã ngắt (rút tai nghe hoặc đổi thiết bị). Bật lại để tiếp tục nói.",
+    "restart": "Bật lại micro"
+  },
+  "permission": {
+    "deniedIntro": "Trình duyệt đang chặn micro nên không thể hỏi lại. Hãy bật thủ công:",
+    "ios": "Cài đặt › LingoLive › Micro (hoặc Cài đặt › Safari › Micro nếu dùng trình duyệt), bật rồi quay lại ứng dụng.",
+    "android": "Thông tin ứng dụng › Quyền › Micro › Cho phép, rồi quay lại ứng dụng.",
+    "safari": "Safari › Cài đặt cho trang web › Micro › Cho phép với trang này.",
+    "chrome": "Bấm biểu tượng ổ khóa cạnh thanh địa chỉ › Micro › Cho phép, rồi tải lại nếu được hỏi.",
+    "retry": "Tôi đã cấp quyền, thử lại"
+  },
+  "bargeInHoldHint": "Giữ nút micro khoảng 0,3 giây để chen lời AI.",
+  "flushTurn": "Gửi AI ngay",
+  "tpm": {
+    "ringLabel": "Lưu lượng phiên đã dùng {{pct}}%",
+    "endAndGrade": "Kết thúc & chấm",
+    "continue": "Tiếp tục"
+  },
+  "shortcuts": {
+    "escape": "Esc: Đóng / Kết thúc phiên",
+    "hintAlt": "Alt+H: Mở gợi ý",
+    "replayAlt": "Alt+R: Nói lại chậm hơn",
+    "transcriptAlt": "Alt+T: Đổi mức hiển thị chữ"
+  },
+  "stage": {
+    "expand": "Mở rộng",
+    "collapse": "Thu gọn",
+    "twistActive": "Biến cố bất ngờ đã kích hoạt",
+    "twistHidden": "Biến cố ẩn (Chờ lượt 2)",
+    "twistTrigger": "Tung biến cố!"
+  }
+}

@@ -6,6 +6,7 @@ import {
   seedActiveKeyViaUi,
   setupMockLiveWs,
 } from './helpers/mockGemini';
+import { endStageSession } from './helpers/endStageSession';
 
 const MOCK_KEY_DEC = 'AIzaSyTEST_MOCK_KEY_DECISION_E2E_1111';
 
@@ -184,12 +185,17 @@ test.describe('Phase 4 Gemini Decision 1 E2E Integration', () => {
     );
     await expect(page.getByTestId('pronunciation-passed-badge')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Kết thúc phiên' }).click();
+    await endStageSession(page);
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
 
+    // UX-DBF-07: the calibration is a collapsed "Chi tiết kỹ thuật" <details> nested inside the
+    // collapsed criteria accordion; open the outer one, then the inner one, to read it.
+    const criteria = page.getByTestId('debrief-criteria-accordion');
+    await criteria.locator(':scope > summary').click();
     const debriefCalib = page.getByTestId('debrief-decision-calibration');
     await expect(debriefCalib).toBeVisible();
-    await expect(debriefCalib).toContainText('Hiệu chuẩn bởi Gemini Decision 1');
+    await debriefCalib.getByText('Chi tiết kỹ thuật').click();
+    await expect(debriefCalib).toContainText('Chi tiết kỹ thuật');
     await expect(debriefCalib).toContainText('CEFR B2');
     await expect(debriefCalib).toContainText('0 output tokens');
 

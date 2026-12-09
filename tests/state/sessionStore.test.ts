@@ -30,7 +30,11 @@ import type {
 import { ExamScorerRegistry } from '../../src/core/scoring/ExamScorer';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { toSessionAppError } from '../../src/state/sessionHelpers';
-import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+import {
+  bargeInAndSpeak,
+  resetSessionStoreForTesting,
+  useSessionStore,
+} from '../../src/state/sessionStore';
 
 class FakeLiveWs implements LiveWsLike {
   binaryType = 'arraybuffer';
@@ -751,6 +755,37 @@ describe('sessionStore', () => {
     expect(useSessionStore.getState().readySubState).toBe('Listening');
     expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     expect(useSessionStore.getState().canReplayAiTurn).toBe(true);
+  });
+
+  it('gives one short haptic pulse when the learner barges in on the AI (hapticsEnabled)', async () => {
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    try {
+      const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+      await useSessionStore.getState().startSession({
+        wsFactory: h.wsFactory,
+        restClient: h.restClient,
+      });
+      const ws = h.sockets[0];
+      ws.open();
+      ws.emitServerJson({ setupComplete: {} });
+      await flushMicrotasks();
+      h.audio.setPlaying(true);
+      const aiPcm = pcm16ToBase64(new Int16Array(2400).fill(1000));
+      ws.emitServerJson({
+        serverContent: {
+          modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: aiPcm } }] },
+          outputTranscription: { text: 'Hello there' },
+        },
+      });
+      expect(useSessionStore.getState().readySubState).toBe('AiSpeaking');
+
+      bargeInAndSpeak();
+      expect(useSessionStore.getState().readySubState).toBe('Listening');
+      expect(vibrate).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(navigator, 'vibrate');
+    }
   });
 
   it('prevents AI echo in TurnWavRecorder & ActiveSpeaking (TC-14) and replays cached AI turn with 0 tokens (TC-15)', async () => {
@@ -3651,6 +3686,51 @@ describe('sessionStore', () => {
     expect(saved?.mode).toBe('diary');
     expect(saved?.turns.some((t) => t.speaker === 'user')).toBe(true);
   });
+
+  it.each([
+    ['diary', 1.5, 180],
+    ['diary', 2, 240],
+    ['drill_432', 1.5, 270],
+  ] as const)(
+    'drillTimeExtension scales the %s countdown by x%s to %ss',
+    async (mode, factor, expectedTotal) => {
+      await import(
+        mode === 'diary'
+          ? '../../src/state/runners/diaryRunner'
+          : '../../src/state/runners/drill432Runner'
+      );
+      vi.useFakeTimers();
+      const h = setupTestHarness({
+        settings: { micMode: 'hands_free', drillTimeExtension: factor },
+      });
+      await useSessionStore.getState().startSession({
+        language: 'en',
+        track: 'everyday',
+        mode,
+        targetBand: 'B1',
+        wsFactory: h.wsFactory,
+        restClient: h.restClient,
+      });
+      const ws = h.sockets[0]!;
+      ws.open();
+      ws.emitServerJson({ setupComplete: {} });
+      for (let i = 0; i < 12; i += 1) {
+        await Promise.resolve();
+      }
+      const state = useSessionStore.getState();
+      if (mode === 'diary') {
+        expect(state.diaryState).toMatchObject({
+          totalSeconds: expectedTotal,
+          remainingSec: expectedTotal,
+        });
+      } else {
+        expect(state.drill432State).toMatchObject({
+          roundSeconds: expectedTotal,
+          remainingSec: expectedTotal,
+        });
+      }
+    },
+  );
 
   it('runs 4-3-2 Fluency Drill across 180s -> 120s -> 90s rounds, skips 429 inter-round tip silently, and stores Debate config (TC-47)', async () => {
     await import('../../src/state/runners/drill432Runner');

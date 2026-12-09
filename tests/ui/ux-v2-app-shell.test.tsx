@@ -207,6 +207,31 @@ describe('App shell (WP-1.4)', () => {
     });
   });
 
+  it('applies Settings > motion preference as data-motion on <html> (P2-f)', () => {
+    const root = document.documentElement;
+    useAppStore.setState({
+      bootstrapped: true,
+      settings: { ...useAppStore.getState().settings, motionPreference: 'reduce' },
+    });
+    const { unmount } = render(<App />);
+    expect(root.dataset.motion).toBe('reduce');
+
+    act(() => {
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, motionPreference: 'system' },
+      });
+    });
+    expect(root.dataset.motion).toBeUndefined();
+
+    act(() => {
+      useAppStore.setState({
+        settings: { ...useAppStore.getState().settings, motionPreference: undefined },
+      });
+    });
+    expect(root.dataset.motion).toBeUndefined();
+    unmount();
+  });
+
   it('follows the OS color scheme while theme=system and mirrors the theme to localStorage (UX-DS-10)', () => {
     const listeners: Array<() => void> = [];
     let dark = true;

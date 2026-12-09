@@ -1,4 +1,4 @@
-import { Award, ChevronDown, Pause, Play, Volume2 } from 'lucide-react';
+import { Award, ChevronDown, Pause, Play } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type {
   LanguageCode,
@@ -6,11 +6,12 @@ import type {
   TurnAudioBlob,
   TurnRecord,
 } from '../../../core/storage/types';
-import { t } from '../../../locales';
+import { t, type LocaleKey } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { formatClock } from '../../utils/formatClock';
 import { RubyText } from '../RubyText';
+import { splitFirstSentence } from './useDebriefViewModel';
 
 const WAVEFORM_BAR_COUNT = 32;
 const FALLBACK_WAVEFORM_BARS: ReadonlyArray<number> = Array.from(
@@ -446,7 +447,191 @@ function DebriefTurnPlaybackItem({
   );
 }
 
-export interface DebriefDiagnosticsGridProps {
+function ratioLevelKey(ratio: number): LocaleKey {
+  if (ratio >= 0.75) {
+    return 'uxDebrief.criteria.levelGood';
+  }
+  return ratio >= 0.6 ? 'uxDebrief.criteria.levelFair' : 'uxDebrief.criteria.levelLow';
+}
+
+function AccordionSummary({ title }: { title: string }) {
+  return (
+    <summary className="lingo-focusable flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
+      <span>{title}</span>
+      <ChevronDown
+        aria-hidden="true"
+        className="h-4 w-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+      />
+    </summary>
+  );
+}
+
+const ACCORDION_CLASS =
+  'group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-1 [box-shadow:var(--shadow-card)]';
+
+export interface DebriefCriteriaAccordionProps {
+  session: SessionRecord;
+  isRubyAst: boolean;
+}
+
+/**
+ * Per-criterion scores with a text level (never colour alone, `UX-AV-05`), the rest of the audio
+ * notes, and the Decision calibration folded into "Chi tiết kỹ thuật" (`UX-DBF-07`).
+ */
+export function DebriefCriteriaAccordion({ session, isRubyAst }: DebriefCriteriaAccordionProps) {
+  const evaluation = session.evaluation;
+  if (session.mode === 'interpret') {
+    return null;
+  }
+  const trustLevel = getEvaluationTrustLevel(session);
+  const isPlaceholderScore = trustLevel === 'placeholder';
+  const dimensions = !isPlaceholderScore ? (evaluation?.dimensions ?? []) : [];
+  const notes = evaluation?.audioPronunciationNotesVi ?? '';
+  // The hero already shows the first sentence of audio notes; only the remainder belongs here.
+  const notesText = trustLevel === 'audio' ? splitFirstSentence(notes).rest : notes;
+  const calibration = evaluation?.decisionCalibration;
+
+  return (
+    <details data-testid="debrief-criteria-accordion" className={ACCORDION_CLASS}>
+      <AccordionSummary title={t('uxDebrief.criteria.title', { count: dimensions.length })} />
+      <div className="flex flex-col gap-4 pb-4">
+        {isPlaceholderScore && (
+          <p
+            data-testid="debrief-criteria-placeholder"
+            className="text-sm text-[var(--text-secondary)]"
+          >
+            {t('debriefTrust.criteriaPlaceholder')}
+          </p>
+        )}
+
+        {dimensions.length > 0 && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {dimensions.map((dim) => {
+              const ratio = dim.maxScore > 0 ? Math.min(1, dim.score / dim.maxScore) : 0;
+              return (
+                <div
+                  key={dim.key}
+                  className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[var(--text-secondary)]">{dim.labelVi}</span>
+                    <span className="tabular-nums font-bold text-[var(--text-primary)]">
+                      {dim.score}/{dim.maxScore}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                      style={{ width: `${Math.round(ratio * 100)}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    {t(ratioLevelKey(ratio))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {notesText && (
+          <section className="flex flex-col gap-1.5">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('uxDebrief.criteria.notesTitle')}
+            </h3>
+            <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+              {isRubyAst ? <RubyText text={notesText} lang={session.language} /> : notesText}
+            </p>
+          </section>
+        )}
+
+        {calibration && (
+          <details
+            data-testid="debrief-decision-calibration"
+            className="group/tech rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-1 text-xs"
+          >
+            <summary className="lingo-focusable flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
+              <span className="inline-flex flex-wrap items-center gap-x-2">
+                <Award className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+                <span>{t('uxDebrief.tech.title')}</span>
+                <span className="tabular-nums text-[var(--text-secondary)]">
+                  {t('uxDebrief.tech.calibration', {
+                    cefr: calibration.calibratedCefr,
+                    pct: Math.round(calibration.cefrConfidence * 100),
+                  })}
+                </span>
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open/tech:rotate-180"
+              />
+            </summary>
+            <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] py-3">
+              <span className="tabular-nums text-[11px] text-[var(--text-secondary)]">
+                {t('uxDebrief.tech.forCurious')} · 0 output tokens
+                {calibration.latencyMs !== undefined ? ` · ${calibration.latencyMs}ms` : ''}
+              </span>
+              {Object.keys(calibration.cefrProbabilities).length > 0 && (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {(['A0', 'A1', 'A2', 'B1', 'B2', 'C1'] as const).map((lvl) => {
+                    const pct = Math.round((calibration.cefrProbabilities[lvl] ?? 0) * 100);
+                    const isCalibrated = calibration.calibratedCefr === lvl;
+                    return (
+                      <div
+                        key={lvl}
+                        className={`flex flex-col gap-1 rounded-lg border p-2 ${
+                          isCalibrated
+                            ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-medium">
+                          <span
+                            className={
+                              isCalibrated
+                                ? 'font-bold text-[var(--state-ai-speaking)]'
+                                : 'text-[var(--text-primary)]'
+                            }
+                          >
+                            {lvl}
+                          </span>
+                          <span className="tabular-nums text-[var(--text-secondary)]">{pct}%</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
+                          <div
+                            className="h-full rounded-full bg-[var(--state-ai-speaking)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {calibration.rubricScores.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {calibration.rubricScores.map((rs) => (
+                    <div
+                      key={rs.key}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"
+                    >
+                      <span className="font-medium text-[var(--text-secondary)]">{rs.labelVi}</span>
+                      <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                        {rs.score}/{rs.maxScore} · {Math.round(rs.confidence * 100)}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </details>
+        )}
+      </div>
+    </details>
+  );
+}
+
+export interface DebriefPlaybackAccordionProps {
   session: SessionRecord;
   userTurns: TurnRecord[];
   turnAudioBlobsById: Record<string, TurnAudioBlob>;
@@ -454,229 +639,39 @@ export interface DebriefDiagnosticsGridProps {
   phoneticsLangAttr?: string;
 }
 
-/**
- * 12-column Diagnostics Grid:
- * Left (`lg:col-span-7`): rubric dimensions + Decision 1 calibration strip
- * Right (`lg:col-span-5`): highlighted pronunciation notes + WAV turn self-playback
- */
-export function DebriefDiagnosticsGrid({
+/** Self-playback of every user turn, collapsed at the bottom of the page (`UX-DBF-11`). */
+export function DebriefPlaybackAccordion({
   session,
   userTurns,
   turnAudioBlobsById,
   isRubyAst,
   phoneticsLangAttr,
-}: DebriefDiagnosticsGridProps) {
-  const evaluation = session.evaluation;
-  const showEvalDiagnostics = session.mode !== 'interpret';
-  const isPlaceholderScore = getEvaluationTrustLevel(session) === 'placeholder';
-
+}: DebriefPlaybackAccordionProps) {
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {showEvalDiagnostics && (
-        <div className="flex flex-col gap-5 lg:col-span-7">
-          {isPlaceholderScore && (
-            <section
-              data-testid="debrief-criteria-placeholder"
-              className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
-            >
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                {t('components.debriefScoreCard.criteriaTitle')}
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)]">
-                {t('debriefTrust.criteriaPlaceholder')}
-              </p>
-            </section>
-          )}
-
-          {!isPlaceholderScore && evaluation && evaluation.dimensions.length > 0 && (
-            <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                {t('components.debriefScoreCard.criteriaTitle')}
-              </h3>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {evaluation.dimensions.map((dim) => {
-                  const ratioPct =
-                    dim.maxScore > 0
-                      ? Math.min(100, Math.round((dim.score / dim.maxScore) * 100))
-                      : 0;
-                  return (
-                    <div
-                      key={dim.key}
-                      className="flex flex-col gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-[var(--text-secondary)]">
-                          {dim.labelVi}
-                        </span>
-                        <span className="tabular-nums font-bold text-[var(--text-primary)]">
-                          {dim.score}/{dim.maxScore}
-                        </span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                          style={{ width: `${ratioPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {evaluation?.decisionCalibration && (
-            <section
-              data-testid="debrief-decision-calibration"
-              className="flex flex-col gap-3 rounded-2xl border border-[var(--state-ai-speaking)]/35 bg-[var(--bg-surface)] p-5 text-xs [box-shadow:var(--shadow-card)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Award className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                    Hiệu chuẩn bởi Gemini Decision 1
-                  </h3>
-                </div>
-                <span className="rounded-md bg-[var(--tint-ai-bg)] px-2 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                  CEFR {evaluation.decisionCalibration.calibratedCefr} ·{' '}
-                  {Math.round(evaluation.decisionCalibration.cefrConfidence * 100)}% tin cậy
-                </span>
-              </div>
-
-              <details className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-2">
-                <summary className="lingo-focusable flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>Chi tiết kỹ thuật AI</span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 transition-transform duration-150 group-open:rotate-180"
-                    />
-                  </span>
-                  <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-[11px] text-[var(--text-secondary)]">
-                    0 output tokens
-                    {evaluation.decisionCalibration.latencyMs !== undefined
-                      ? ` · ${evaluation.decisionCalibration.latencyMs}ms`
-                      : ''}
-                  </span>
-                </summary>
-
-                <div className="mt-3 flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3">
-                  {Object.keys(evaluation.decisionCalibration.cefrProbabilities).length > 0 && (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                      {(['A0', 'A1', 'A2', 'B1', 'B2', 'C1'] as const).map((lvl) => {
-                        const prob = evaluation.decisionCalibration!.cefrProbabilities[lvl] ?? 0;
-                        const pct = Math.round(prob * 100);
-                        const isCalibrated = evaluation.decisionCalibration!.calibratedCefr === lvl;
-                        return (
-                          <div
-                            key={lvl}
-                            className={`flex flex-col gap-1 rounded-lg border p-2 transition-colors ${
-                              isCalibrated
-                                ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)]'
-                                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between font-medium">
-                              <span
-                                className={
-                                  isCalibrated
-                                    ? 'font-bold text-[var(--state-ai-speaking)]'
-                                    : 'text-[var(--text-primary)]'
-                                }
-                              >
-                                {lvl}
-                              </span>
-                              <span className="tabular-nums text-[var(--text-secondary)]">
-                                {pct}%
-                              </span>
-                            </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
-                              <div
-                                className="h-full rounded-full bg-[var(--state-ai-speaking)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {evaluation.decisionCalibration.rubricScores.length > 0 && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {evaluation.decisionCalibration.rubricScores.map((rs) => (
-                        <div
-                          key={rs.key}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"
-                        >
-                          <span className="font-medium text-[var(--text-secondary)]">
-                            {rs.labelVi}
-                          </span>
-                          <span className="tabular-nums font-semibold text-[var(--text-primary)]">
-                            {rs.score}/{rs.maxScore} · {Math.round(rs.confidence * 100)}%
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </details>
-            </section>
-          )}
-        </div>
-      )}
-
-      <div
-        className={`flex flex-col gap-5 ${showEvalDiagnostics ? 'lg:col-span-5' : 'lg:col-span-12'}`}
-      >
-        {showEvalDiagnostics && (
-          <section className="flex flex-col gap-2.5 rounded-2xl border border-[var(--state-ai-speaking)]/25 bg-[linear-gradient(135deg,var(--tint-ai-bg)_0%,var(--bg-surface)_100%)] p-5 [box-shadow:var(--shadow-card)]">
-            <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              {t('components.debriefScoreCard.audioNotesTitle')}
-            </h3>
-            <p className="text-sm leading-relaxed text-[var(--text-primary)]">
-              {evaluation?.audioPronunciationNotesVi ? (
-                isRubyAst ? (
-                  <RubyText text={evaluation.audioPronunciationNotesVi} lang={session.language} />
-                ) : (
-                  evaluation.audioPronunciationNotesVi
-                )
-              ) : (
-                t('components.debriefScoreCard.noAudioNotes')
-              )}
-            </p>
-          </section>
+    <details data-testid="debrief-playback-accordion" className={ACCORDION_CLASS}>
+      <AccordionSummary title={t('uxDebrief.playback.title', { count: userTurns.length })} />
+      <div className="pb-4">
+        {userTurns.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            {t('components.debriefScoreCard.noUserTurns')}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {userTurns.map((turn, idx) => (
+              <DebriefTurnPlaybackItem
+                key={`${session.id}:${turn.id}`}
+                sessionId={session.id}
+                turn={turn}
+                turnNumber={idx + 1}
+                language={session.language}
+                isRubyAst={isRubyAst}
+                phoneticsLangAttr={phoneticsLangAttr}
+                storeBlob={turnAudioBlobsById[turn.id]?.blob ?? null}
+              />
+            ))}
+          </ul>
         )}
-
-        <section className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
-          <div className="flex items-center gap-2">
-            <Volume2 className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
-            <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              {t('components.debriefScoreCard.selfPlaybackTitle')}
-            </h3>
-          </div>
-          {userTurns.length === 0 ? (
-            <p className="text-sm text-[var(--text-secondary)]">
-              {t('components.debriefScoreCard.noUserTurns')}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {userTurns.map((turn, idx) => (
-                <DebriefTurnPlaybackItem
-                  key={`${session.id}:${turn.id}`}
-                  sessionId={session.id}
-                  turn={turn}
-                  turnNumber={idx + 1}
-                  language={session.language}
-                  isRubyAst={isRubyAst}
-                  phoneticsLangAttr={phoneticsLangAttr}
-                  storeBlob={turnAudioBlobsById[turn.id]?.blob ?? null}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
-    </div>
+    </details>
   );
 }

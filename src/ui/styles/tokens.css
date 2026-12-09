@@ -912,3 +912,39 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Settings > "Giảm chuyển động: Luôn giảm" (`motionPreference: 'reduce'`) mirrors the OS rules above. */
+:root[data-motion='reduce'] {
+  --dur-instant: 0ms;
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-slow: 0ms;
+  scroll-behavior: auto !important;
+}
+
+:root[data-motion='reduce'] .lingo-modal-in,
+:root[data-motion='reduce'] .lingo-backdrop-in,
+:root[data-motion='reduce'] .lingo-screen-in,
+:root[data-motion='reduce'] .lingo-panel-in,
+:root[data-motion='reduce'] .lingo-twist-enter,
+:root[data-motion='reduce'] .lingo-spin-once,
+:root[data-motion='reduce'] .lingo-shimmer,
+:root[data-motion='reduce'] .lingo-popover-in,
+:root[data-motion='reduce'] .lingo-orb-halo,
+:root[data-motion='reduce'] .lingo-cursor-blink,
+:root[data-motion='reduce'] .lingo-pop {
+  animation: none !important;
+}
+
+:root[data-motion='reduce'] .lingo-press:active:not(:disabled),
+:root[data-motion='reduce'] .lingo-card-hover:hover {
+  transform: none !important;
+}
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

@@ -8,7 +8,8 @@ export interface AudioCaptureChunk {
 }
 
 /** Supported physical audio output routes across Web, iOS, Android, and Desktop. */
-export type AudioRoute = 'speaker' | 'earpiece' | 'bluetooth' | 'wired';
+/** `'unknown'`: the platform signalled a device change without naming the new route (web `devicechange`). */
+export type AudioRoute = 'speaker' | 'earpiece' | 'bluetooth' | 'wired' | 'unknown';
 
 /** System audio interruption lifecycle events (calls, Siri/Assistant, focus loss). */
 export type AudioInterruptionType = 'began' | 'ended';

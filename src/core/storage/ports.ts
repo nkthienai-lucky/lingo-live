@@ -57,6 +57,12 @@ export interface LocalDbAdapter {
       'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios'
     >,
   ): Promise<void>;
+  /**
+   * Deletes every locally stored session, WAV, mistake, phrase, custom scenario, setting and sync
+   * cursor ("Xóa toàn bộ dữ liệu" Danger Zone, `UX-NAV-47`). API keys are removed via
+   * `SecureKeyStorageAdapter`. Callers must have verified `SessionState ∈ {Idle, Debrief}` (`BR-31`).
+   */
+  eraseAllData?(): Promise<void>;
   getChangesSince(sinceUpdatedAt: number): Promise<SyncEntityEnvelope[]>;
   applySyncBatch(
     envelopes: SyncEntityEnvelope[],
@@ -82,6 +88,8 @@ export interface CloudSyncAdapter {
     serverTime?: number;
   }>;
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
+  /** Forgets in-memory push watermarks / pending vault envelope after "erase all local data". */
+  resetLocalState?(): void;
 }
 
 /**

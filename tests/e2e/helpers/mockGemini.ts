@@ -320,7 +320,7 @@ export async function seedActiveKeyViaUi(
     await dialog.getByLabel('Tên gợi nhớ').fill(label);
     await dialog.getByRole('textbox', { name: 'Gemini API Key', exact: true }).fill(rawKey);
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
-    await expect(dialog.getByText('Đang dùng')).toBeVisible();
+    await expect(dialog.getByText('Đang dùng', { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Đóng' }).click();
     await expect(dialog).toBeHidden();
     return;
@@ -330,6 +330,6 @@ export async function seedActiveKeyViaUi(
   await page.getByLabel('Tên gợi nhớ').fill(label);
   await page.getByRole('textbox', { name: 'Gemini API Key', exact: true }).fill(rawKey);
   await page.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
-  await expect(page.getByText('Đang dùng')).toBeVisible();
+  await expect(page.getByText('Đang dùng', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Trang chủ' }).click();
 }
