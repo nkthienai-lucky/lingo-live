@@ -9,6 +9,8 @@ import { MistakeBankPanel } from '../components/MistakeBankPanel';
 import { PhrasebookPanel } from '../components/PhrasebookPanel';
 import { Tabs, type TabItem } from '../components/ui/Tabs';
 import { LibraryHistoryPanel } from '../components/library/LibraryHistoryPanel';
+import { ProgressLanguageFilter } from '../components/m4/ProgressLanguageFilter';
+import '../../locales/lazy/progress';
 import { useRememberedScroll } from '../nav/useRememberedScroll';
 import { formatUiError } from '../utils/formatUiError';
 
@@ -57,6 +59,9 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
   const activeTab = useAppStore((s) => s.activeLibraryTab);
   const setActiveTab = useAppStore((s) => s.setActiveLibraryTab);
   const [progressSubTab, setProgressSubTab] = useState<'charts' | 'study_path'>('charts');
+  const [progressLanguage, setProgressLanguage] = useState<string>(
+    () => settings.preferredLanguage || 'all',
+  );
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
   const hasMountedScrollRef = useRef(false);
   useRememberedScroll('review');
@@ -246,9 +251,10 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
             >
               {progressSubTab === 'charts' ? (
                 <div key="charts" className="lingo-panel-in flex flex-col gap-5">
-                  <SpeakingProgressChart />
+                  <ProgressLanguageFilter value={progressLanguage} onChange={setProgressLanguage} />
+                  <SpeakingProgressChart languageFilter={progressLanguage} />
                   <WeaknessRadarSvg
-                    language={settings.preferredLanguage}
+                    language={progressLanguage}
                     onOpenKeyVault={handleOpenKeyVault}
                   />
                 </div>

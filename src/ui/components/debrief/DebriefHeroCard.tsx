@@ -1,4 +1,21 @@
-import { AlertCircle, Award, Bookmark, Clock, Flame, Gauge, TrendingUp } from 'lucide-react';
+import {
+  AlertCircle,
+  Award,
+  Bookmark,
+  Clock,
+  Flame,
+  Gauge,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
+import { useMemo } from 'react';
+import { pickDebriefCelebration } from '../../../core/scoring/progressSeries';
+import {
+  computeSpeakingStreakSummary,
+  describeStreakContext,
+  toLocalDateKey,
+} from '../../../core/scoring/SpeakingStreakCalculator';
+import '../../../locales/lazy/progress';
 import {
   classifyPaceAgainstBenchmark,
   getCefrPaceBenchmark,
@@ -334,6 +351,32 @@ export function DebriefHeroDetails({
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
 
   const { trustLevel, today, mistakeProgress, deltas } = viewModel;
+  const sessions = useAppStore((s) => s.sessions);
+  const celebrationsEnabled = useAppStore((s) => s.settings.celebrationsEnabled);
+  const streakContext = useMemo(() => {
+    const withCurrent = sessions.some((item) => item.id === session.id)
+      ? sessions
+      : [...sessions, session];
+    return describeStreakContext(computeSpeakingStreakSummary(withCurrent, today.goalMinutes));
+  }, [sessions, session, today.goalMinutes]);
+  const celebration = useMemo(
+    () =>
+      celebrationsEnabled === false || isUpdating
+        ? null
+        : pickDebriefCelebration({
+            session,
+            sessions,
+            masteredMistakes: mistakeProgress.mastered,
+            // Daily-goal wording is only true for a session that ended today.
+            todayMinutes:
+              toLocalDateKey(session.endedAt ?? session.createdAt) === toLocalDateKey(Date.now())
+                ? today.todayMinutes
+                : 0,
+            sessionMinutes: today.sessionDeltaMin,
+            goalMinutes: today.goalMinutes,
+          }),
+    [celebrationsEnabled, isUpdating, session, sessions, mistakeProgress.mastered, today],
+  );
   const warnings = selectScoreWarnings(session);
   const paceBenchmark = getCefrPaceBenchmark(session.language, session.targetBand);
   const paceClass = classifyPaceAgainstBenchmark(session.speedMetric, paceBenchmark);
@@ -441,6 +484,24 @@ export function DebriefHeroDetails({
         className="flex flex-col gap-2 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-recessed)] px-3 py-2.5 text-xs"
       >
         <h3 className="sr-only">{t('uxDebrief.hero.todayTitle')}</h3>
+        {celebration && (
+          <p
+            role="status"
+            data-testid="debrief-celebration"
+            data-kind={celebration.kind}
+            className="lingo-panel-in inline-flex items-center gap-1.5 font-semibold text-[var(--state-success)]"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {celebration.kind === 'personalBest'
+              ? t('uxProgress.celebrate.personalBest', {
+                  value: celebration.value,
+                  unit: celebration.unit,
+                })
+              : celebration.kind === 'mistakeMastered'
+                ? t('uxProgress.celebrate.mistakeMastered', { count: celebration.count })
+                : t('uxProgress.celebrate.goalMet', { minutes: celebration.goalMinutes })}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-[var(--text-primary)]">
           <span className="inline-flex items-center gap-1 font-semibold">
             <Clock className="h-3 w-3 text-[var(--accent-text)]" aria-hidden="true" />
@@ -450,10 +511,17 @@ export function DebriefHeroDetails({
               goal: today.goalMinutes,
             })}
           </span>
-          <span className="inline-flex items-center gap-1 font-semibold">
-            <Flame className="h-3 w-3 text-[var(--state-waiting)]" aria-hidden="true" />
-            {t('uxDebrief.hero.streak', { days: today.streakDays })}
-          </span>
+          {streakContext.kind !== 'hidden' && (
+            <span
+              data-testid="debrief-streak-chip"
+              className="inline-flex items-center gap-1 font-semibold"
+            >
+              <Flame className="h-3 w-3 text-[var(--state-waiting)]" aria-hidden="true" />
+              {streakContext.kind === 'counted'
+                ? t('uxProgress.streak.counted', { day: streakContext.day })
+                : t('uxProgress.streak.needMore', { seconds: streakContext.secondsLeft })}
+            </span>
+          )}
           {mistakeProgress.progressed > 0 && (
             <span className="font-semibold">
               {mistakeProgress.single

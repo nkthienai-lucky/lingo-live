@@ -13,6 +13,7 @@ import { HomeHero, type HeroView } from '../home/HomeHero';
 import { launchPlanItem, lessonToPlanItem, startCurrentSetup } from '../home/launchPlanItem';
 import { MoreSuggestions } from '../home/MoreSuggestions';
 import { QuickReviewCard } from '../home/QuickReviewCard';
+import { WeeklyGoalLine } from '../home/WeeklyGoalLine';
 import { StartBlockedSheet, type BlockedKind } from '../home/StartBlockedSheet';
 import { getStartBlock, unlockAudioOnGesture } from '../home/startGuard';
 import { useHomePlan } from '../home/useHomePlan';
@@ -174,7 +175,10 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
       {isFirstSession ? (
         <FirstSessionCard hasKey={view.hasActiveKey} />
       ) : (
-        <DailyProgress showStreak />
+        <>
+          <DailyProgress showStreak />
+          <WeeklyGoalLine />
+        </>
       )}
 
       {hasReview && (
