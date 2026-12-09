@@ -194,6 +194,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
 
       <div
         lang={activeLanguage}
+        data-testid="exam-prompt"
         className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-recessed)] p-3 text-base leading-relaxed text-[var(--text-primary)]"
       >
         {isHskkAudioMaskedPart && !showHskkPromptText ? (
