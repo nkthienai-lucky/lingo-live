@@ -3,6 +3,7 @@ import { Component, type ReactNode } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
+import { resetFailedLazyScreens } from '../utils/lazyWithRetry';
 import { canReloadNow, reloadApp } from '../utils/reloadApp';
 
 export interface AppErrorBoundaryProps {
@@ -40,6 +41,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   };
 
   private readonly handleRetry = () => {
+    resetFailedLazyScreens();
     this.setState({ hasError: false });
   };
 

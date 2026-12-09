@@ -19,6 +19,7 @@ import { InlineAlert } from './ui/components/ui/InlineAlert';
 import { ToastRegion } from './ui/components/ui/ToastRegion';
 import { useToastStore } from './state/toastStore';
 import { useDocumentTitle } from './ui/hooks/useDocumentTitle';
+import { lazyWithRetry } from './ui/utils/lazyWithRetry';
 import { goToTab } from './ui/nav/goToTab';
 import { canonicalScreen } from './ui/nav/navScreens';
 import { useOnlineStatus } from './ui/hooks/useOnlineStatus';
@@ -39,17 +40,20 @@ declare global {
   var __LINGO_TEST_ADAPTERS__: Partial<PlatformAdapters> | undefined;
 }
 
-const StageScreen = lazy(() => loadStage().then((mod) => ({ default: mod.StageScreen })));
-const WarmupScreen = lazy(() => loadWarmup().then((mod) => ({ default: mod.WarmupScreen })));
-const DebriefScreen = lazy(() => import('./ui/screens/DebriefScreen'));
-const ExploreScreen = lazy(loadExplore);
-const ReviewScreen = lazy(loadReview);
+// Screens go through `lazyWithRetry`: the error boundary's "Thử lại" must be able to re-fetch a chunk.
+const StageScreen = lazyWithRetry(() => loadStage().then((mod) => ({ default: mod.StageScreen })));
+const WarmupScreen = lazyWithRetry(() =>
+  loadWarmup().then((mod) => ({ default: mod.WarmupScreen })),
+);
+const DebriefScreen = lazyWithRetry(() => import('./ui/screens/DebriefScreen'));
+const ExploreScreen = lazyWithRetry(loadExplore);
+const ReviewScreen = lazyWithRetry(loadReview);
 const NavLayer = lazy(() => import('./ui/nav/NavLayer'));
 /** PWA install card is a browser concept; native shells never show it (`UX-XC-45`). */
 const isNativeTarget =
   import.meta.env.VITE_TARGET === 'capacitor' || import.meta.env.VITE_TARGET === 'tauri';
 const InstallPrompt = lazy(() => import('./ui/components/pwa/InstallPrompt'));
-const SettingsScreen = lazy(loadSettings);
+const SettingsScreen = lazyWithRetry(loadSettings);
 
 /** Bottom bar / rail order: Nói · Khám phá · Ôn tập · Cài đặt (`OD-05`). */
 const NAV_ITEMS = [

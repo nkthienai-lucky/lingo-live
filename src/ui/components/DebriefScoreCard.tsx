@@ -162,6 +162,10 @@ function DebriefBody({
   };
 
   const handleOpenLibrary = (tab: 'mistakes') => {
+    // Leaving now would drop the re-graded result that is still being written (`§0.5 #11`).
+    if (sessionState === 'Evaluating') {
+      return;
+    }
     resetToIdle();
     setActiveLibraryTab(tab);
     setActiveScreen('library');
