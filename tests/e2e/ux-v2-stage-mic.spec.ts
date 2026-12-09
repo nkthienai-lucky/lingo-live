@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { seedActiveKeyViaUi, setupMockLiveWs } from './helpers/mockGemini';
+import { stubMicrophoneOnWebkit } from './helpers/stubMicrophone';
 
 /**
  * WP-2.1 acceptance (mobile, 360x640): the Turn Pill and the mic button are inside the first screen,
@@ -36,6 +37,7 @@ async function mockModelsList(page: Page): Promise<void> {
 
 async function openStage(page: Page, mode: 'coach' | 'roleplay') {
   await mockModelsList(page);
+  await stubMicrophoneOnWebkit(page);
   const wsMock = await setupMockLiveWs(page);
   await page.goto('/');
   await seedActiveKeyViaUi(page, 'Key Stage', MOCK_KEY);
