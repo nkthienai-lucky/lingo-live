@@ -1,31 +1,52 @@
-import { Clock, Flame, Play, SkipForward, Target } from 'lucide-react';
+import '../../../locales/lazy/drill';
+import { Target } from 'lucide-react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
-import { formatClock } from '../../utils/formatClock';
 import { formatSpeedUnit } from '../../utils/languageHelpers';
+import { useTimerAnnouncer } from '../../hooks/useTimerAnnouncer';
+import { PhaseAnnouncer } from '../mode/PhaseAnnouncer';
+import { PhaseBar, type PhaseAction, type PhaseStep } from '../mode/PhaseBar';
 
 /**
- * Lazy-loaded control panel for `4-3-2 Fluency Drill` (`180s -> 120s -> 90s`, `FR-16`, `TC-47`):
- * tracks round countdown, displays `<= 2` concise inter-round tips, and triggers Round 2/3 start.
+ * Lazy-loaded control panel for `4-3-2 Fluency Drill` (`180s -> 120s -> 90s`, `FR-16`, `TC-47`) on
+ * the shared `PhaseBar` (`UX-MODE-20/21/27/29`): `ready` before round 1, one primary action per
+ * phase, 30/10/0s announcements, `<= 2` inter-round tips.
  */
 export default function Drill432Panel() {
   const drill432State = useSessionStore((s) => s.drill432State);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
+  const isMicPaused = useSessionStore((s) => s.isMicPaused);
+  const topic = useSessionStore((s) => s.activeScenario?.titleVi);
   const completeDrill432Round = useSessionStore((s) => s.completeDrill432Round);
   const startNextDrill432Round = useSessionStore((s) => s.startNextDrill432Round);
+  const startDrillSpeaking = useSessionStore((s) => s.startDrillSpeaking);
+  const toggleHandsFreePause = useSessionStore((s) => s.toggleHandsFreePause);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
+
+  const announcement = useTimerAnnouncer({
+    phaseKey: `${drill432State?.roundIndex ?? 0}:${drill432State?.phase ?? ''}`,
+    phaseLabel: drill432State
+      ? drill432State.phase === 'speaking'
+        ? t('uxDrill.drill432.announceRound', {
+            round: drill432State.roundIndex,
+            seconds: drill432State.roundSeconds,
+          })
+        : drill432State.phase === 'ready'
+          ? t('uxDrill.common.announceReady')
+          : drill432State.phase === 'ready_next'
+            ? t('uxDrill.drill432.announceTips')
+            : ''
+      : '',
+    remainingSec: drill432State?.remainingSec ?? 0,
+    enabled: drill432State?.phase === 'speaking' || drill432State?.phase === 'ready_next',
+  });
 
   if (!drill432State) {
     return null;
   }
 
-  const roundTotalSec = Math.max(1, drill432State.roundSeconds);
-  const progressPct = Math.max(
-    0,
-    Math.min(100, Math.round((drill432State.remainingSec / roundTotalSec) * 100)),
-  );
-
+  const phase = drill432State.phase;
   const priorRoundsWithSpeed = drill432State.rounds.filter(
     (r) =>
       r.roundIndex < drill432State.roundIndex &&
@@ -50,87 +71,92 @@ export default function Drill432Panel() {
         }
       : null;
 
+  const steps: PhaseStep[] = ([1, 2, 3] as const).map((round) => ({
+    id: `round-${round}`,
+    label: t('uxDrill.drill432.roundBadge', {
+      round,
+      seconds:
+        round === drill432State.roundIndex
+          ? drill432State.roundSeconds
+          : [180, 120, 90][round - 1]!,
+    }),
+    state:
+      round < drill432State.roundIndex
+        ? 'done'
+        : round === drill432State.roundIndex
+          ? phase === 'ready_next' || phase === 'inter_round_tip'
+            ? 'done'
+            : 'active'
+          : 'todo',
+  }));
+
+  const primaryAction: PhaseAction | undefined =
+    phase === 'ready'
+      ? {
+          label: t('uxDrill.common.startSpeaking'),
+          onClick: () => startDrillSpeaking(),
+          testId: 'drill432-start-btn',
+        }
+      : phase === 'speaking'
+        ? {
+            label: t('uxDrill.drill432.finishRound'),
+            onClick: () => {
+              void completeDrill432Round();
+            },
+            testId: 'drill432-complete-round-btn',
+          }
+        : phase === 'ready_next'
+          ? {
+              label: t('uxDrill.drill432.startNext', { nextRound: drill432State.roundIndex + 1 }),
+              onClick: () => startNextDrill432Round(),
+              testId: 'drill432-next-round-btn',
+            }
+          : undefined;
+
   return (
     <section
-      aria-label={t('components.drill432Panel.title')}
+      aria-label={t('uxDrill.drill432.title')}
       data-testid="drill432-panel"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end">
-          <Flame className="h-5 w-5 text-[var(--state-waiting)]" aria-hidden="true" />
-          <div className="flex flex-col">
-            <span
-              data-testid="drill432-round-badge"
-              className="tabular-nums text-sm font-bold text-[var(--text-primary)]"
-            >
-              {t('components.drill432Panel.roundHeading', {
-                round: drill432State.roundIndex,
-                seconds: drill432State.roundSeconds,
-              })}
-            </span>
-            <span className="text-xs text-[var(--text-secondary)]">
-              {drill432State.phase === 'inter_round_tip'
-                ? t('components.drill432Panel.tipLoading')
-                : drill432State.phase === 'ready_next'
-                  ? t('components.drill432Panel.readyNextNote', {
-                      nextRound: drill432State.roundIndex + 1,
-                    })
-                  : t('components.drill432Panel.speakingNote')}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end">
-          <span
-            data-testid="drill432-clock"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 tabular-nums text-sm font-bold text-[var(--text-primary)]"
-          >
-            <Clock className="h-4 w-4 text-[var(--state-waiting)]" aria-hidden="true" />
-            {formatClock(drill432State.remainingSec)}
-          </span>
-
-          {drill432State.phase === 'speaking' && (
-            <button
-              type="button"
-              data-testid="drill432-complete-round-btn"
-              onClick={() => {
-                void completeDrill432Round();
-              }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-            >
-              <SkipForward className="h-4 w-4" aria-hidden="true" />
-              <span>{t('components.drill432Panel.finishRoundBtn')}</span>
-            </button>
-          )}
-
-          {drill432State.phase === 'ready_next' && (
-            <button
-              type="button"
-              data-testid="drill432-next-round-btn"
-              onClick={() => startNextDrill432Round()}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
-            >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {t('components.drill432Panel.startNextBtn', {
-                  nextRound: drill432State.roundIndex + 1,
-                })}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
-      >
-        <div
-          style={{ width: `${progressPct}%` }}
-          className="h-full rounded-full bg-[var(--state-waiting)] transition-all duration-300"
-        />
-      </div>
+      <PhaseAnnouncer message={announcement} />
+      <PhaseBar
+        title={t('uxDrill.drill432.title')}
+        {...(topic ? { topic } : {})}
+        steps={steps}
+        timer={{ kind: 'down', seconds: drill432State.remainingSec }}
+        status={
+          phase === 'ready' ? 'ready' : phase === 'speaking' && isMicPaused ? 'paused' : 'running'
+        }
+        {...(primaryAction ? { primaryAction } : {})}
+        {...(phase === 'speaking' && isMicPaused
+          ? {
+              secondaryActions: [
+                {
+                  label: t('uxDrill.common.resume'),
+                  onClick: () => toggleHandsFreePause(),
+                  testId: 'drill432-resume-btn',
+                },
+              ] as const,
+            }
+          : {})}
+      />
+      <p className="text-xs text-[var(--text-secondary)]">
+        <span data-testid="drill432-round-badge" className="tabular-nums font-semibold">
+          {t('uxDrill.drill432.roundBadge', {
+            round: drill432State.roundIndex,
+            seconds: drill432State.roundSeconds,
+          })}
+        </span>
+        {' · '}
+        {phase === 'ready'
+          ? t('uxDrill.drill432.readyRule')
+          : phase === 'inter_round_tip'
+            ? t('uxDrill.drill432.tipLoading')
+            : phase === 'ready_next'
+              ? t('uxDrill.drill432.readyNextNote', { nextRound: drill432State.roundIndex + 1 })
+              : t('uxDrill.drill432.speakingNote')}
+      </p>
 
       {targetSpeedToBeat && (
         <div
@@ -139,14 +165,18 @@ export default function Drill432Panel() {
         >
           <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="tabular-nums">
-            Mục tiêu vượt Vòng {targetSpeedToBeat.fromRound}: &gt; {targetSpeedToBeat.value}{' '}
-            {targetSpeedToBeat.unit}
+            {t('uxDrill.drill432.targetToBeat', {
+              fromRound: targetSpeedToBeat.fromRound,
+              value: targetSpeedToBeat.value,
+              unit: targetSpeedToBeat.unit,
+            })}
           </span>
         </div>
       )}
 
       {drill432State.currentTips.length > 0 && (
         <ul
+          aria-label={t('uxDrill.drill432.tipsLabel')}
           data-testid="drill432-tips"
           className="flex flex-col gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-primary)]"
         >

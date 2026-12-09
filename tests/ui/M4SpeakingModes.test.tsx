@@ -276,10 +276,16 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
       'Cần nhấn rõ âm cuối của clarify.',
     );
 
-    fireEvent.click(screen.getByTestId('pronunciation-play-1x-btn'));
+    // UX-MODE-25: one play button + a speed toggle instead of two play buttons.
+    fireEvent.click(screen.getByTestId('pronunciation-play-btn'));
     expect(playPronunciationModel).toHaveBeenCalledWith(0, 1.0);
 
-    fireEvent.click(screen.getByTestId('pronunciation-play-slow-btn'));
+    fireEvent.click(screen.getByTestId('pronunciation-speed-toggle'));
+    expect(screen.getByTestId('pronunciation-speed-toggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByTestId('pronunciation-play-btn'));
     expect(playPronunciationModel).toHaveBeenCalledWith(0, 0.85);
 
     fireEvent.click(screen.getByTestId('pronunciation-retry-btn'));

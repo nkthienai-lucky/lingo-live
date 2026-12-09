@@ -882,6 +882,9 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     expect(setupInstruction).not.toContain('Non-target frequent 1');
     expect(setupInstruction).toContain('I walked home yesterday.');
     expect(setupInstruction).toContain('Correction Intensity (strict)');
+    // UX-BM-03: the store forwards the (default `light`) correction level; Coach = elicitation.
+    expect(setupInstruction).toContain('[Correction Policy]');
+    expect(setupInstruction).toMatch(/retry it ONCE/i);
     expect(setupInstruction).toContain('Speaking Pace (slow_clear)');
     expect(setupInstruction).toContain('Partner Mood (skeptical)');
 
@@ -1243,6 +1246,9 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
       await flushMicrotasks();
 
       const st = () => useSessionStore.getState();
+      // UX-MODE-20: the drill waits in `ready` (gate closed) until the learner taps "Bắt đầu nói".
+      expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+      st().startDrillSpeaking();
       expect(st().micMode).toBe('push_to_talk');
       expect(st().isMicPaused).toBe(false);
       expect(h.audio.adapter.isMicGateOpen()).toBe(true);
@@ -1297,5 +1303,44 @@ describe('M4 Runners, [CRIT-1] VAD/PTT Gating, [CRIT-4] Retry Drill & [HIGH-3] M
     useSessionStore.getState().startRetellSpeaking();
     expect(useSessionStore.getState().retellState?.phase).toBe('user_retell');
     expect(useSessionStore.getState().retellState?.storyTurnCount).toBe(2);
+  });
+  it('keeps a story chunk that arrives after finishRetellSpeaking masked, and the first real Q&A question visible (§0.5 #12)', async () => {
+    await import('../../src/state/runners/retellRunner');
+    vi.useFakeTimers();
+    const h = setupHarness({ settings: { micMode: 'hands_free' } });
+
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'retell',
+      targetBand: 'B1',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0]!;
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // Story still streaming when the learner starts and quickly finishes retelling.
+    ws.emitServerJson({ serverContent: { outputTranscription: { text: 'Minh woke up late.' } } });
+    useSessionStore.getState().startRetellSpeaking();
+    useSessionStore.getState().finishRetellSpeaking();
+    expect(useSessionStore.getState().retellState?.phase).toBe('qa');
+    expect(useSessionStore.getState().retellState?.storyTurnCount).toBe(1);
+
+    // Late story tail + its turnComplete land in the `qa` phase.
+    ws.emitServerJson({ serverContent: { outputTranscription: { text: 'He took a bus.' } } });
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await flushMicrotasks();
+    expect(useSessionStore.getState().retellState?.storyTurnCount).toBe(2);
+
+    // The real question arrives afterwards: it is not a story turn.
+    ws.emitServerJson({ serverContent: { outputTranscription: { text: 'Why was he late?' } } });
+    ws.emitServerJson({ serverContent: { turnComplete: true } });
+    await flushMicrotasks();
+    const state = useSessionStore.getState();
+    expect(state.retellState?.storyTurnCount).toBe(2);
+    expect(state.turns.filter((turn) => turn.speaker === 'ai')).toHaveLength(3);
   });
 });

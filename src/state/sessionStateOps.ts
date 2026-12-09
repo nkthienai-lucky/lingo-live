@@ -455,9 +455,24 @@ export function commitAiDraftTurn(deps: SessionRuntimeDeps, rt: SessionRuntime):
     timestampMs: now,
   };
 
+  // A story transcript chunk that lands after the learner left `listen_story` is still a story turn
+  // (`§0.5 #12`): count it so the Retell mask does not mistake it for a Q&A question.
+  const lateStoryTurn =
+    rt.retellStoryTurnOpen &&
+    state.retellState !== null &&
+    state.retellState.phase !== 'listen_story' &&
+    typeof state.retellState.storyTurnCount === 'number';
   deps.set((prev) => ({
     turns: [...prev.turns, record],
     aiDraftText: '',
+    ...(lateStoryTurn && prev.retellState
+      ? {
+          retellState: {
+            ...prev.retellState,
+            storyTurnCount: (prev.retellState.storyTurnCount ?? 0) + 1,
+          },
+        }
+      : {}),
   }));
 
   scheduleTurnPhoneticsPatch(deps, rt, turnId, text, state.activeLanguage);

@@ -175,7 +175,10 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     wsDiary.sendJson({ setupComplete: {} });
 
     await expect(page.getByTestId('diary-timer-bar')).toBeVisible();
-    await expect(page.getByTestId('diary-remaining-clock')).toContainText('02:00');
+    // UX-MODE-20: the clock waits in `ready` until the learner taps "Bắt đầu nói".
+    await expect(page.getByTestId('diary-timer-bar').getByRole('timer')).toContainText('02:00');
+    await page.getByTestId('diary-start-btn').click();
+    await expect(page.getByTestId('diary-finish-early-btn')).toBeVisible();
     await expect(page.getByRole('button', { name: /H: Mở gợi ý/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /R: Nói lại chậm hơn/i })).toHaveCount(0);
 
@@ -209,7 +212,8 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     wsDrill.sendJson({ setupComplete: {} });
 
     await expect(page.getByTestId('drill432-panel')).toBeVisible();
-    await expect(page.getByTestId('drill432-clock')).toHaveText('03:00');
+    await expect(page.getByTestId('drill432-panel').getByRole('timer')).toHaveText('03:00');
+    await page.getByTestId('drill432-start-btn').click();
 
     wsDrill.sendJson({
       serverContent: { inputTranscription: { text: 'Round one explanation of daily routine' } },
@@ -218,14 +222,14 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await expect(page.getByTestId('drill432-tips')).toContainText('Nói liền mạch cụm 4-5 từ');
 
     await page.getByTestId('drill432-next-round-btn').click();
-    await expect(page.getByTestId('drill432-clock')).toHaveText('02:00');
+    await expect(page.getByTestId('drill432-panel').getByRole('timer')).toHaveText('02:00');
     wsDrill.sendJson({
       serverContent: { inputTranscription: { text: 'Round two faster explanation' } },
     });
     await page.getByTestId('drill432-complete-round-btn').click();
 
     await page.getByTestId('drill432-next-round-btn').click();
-    await expect(page.getByTestId('drill432-clock')).toHaveText('01:30');
+    await expect(page.getByTestId('drill432-panel').getByRole('timer')).toHaveText('01:30');
     wsDrill.sendJson({
       serverContent: { inputTranscription: { text: 'Round three crisp summary' } },
     });

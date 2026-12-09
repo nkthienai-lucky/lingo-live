@@ -2,6 +2,7 @@ import { selectTopInjectedMistakes } from '../scoring/MistakeBankManager';
 import type {
   AiPaceStyle,
   CorrectionIntensity,
+  CorrectionLevel,
   DebateSessionConfig,
   ExamPack,
   LanguageCode,
@@ -30,6 +31,8 @@ export interface CompileLiveSystemInstructionParams {
   targetPhrases?: string[];
   targetSentences?: string[];
   correctionIntensity?: CorrectionIntensity;
+  /** Per-mode correction knob (`UX-BM-03`): only Roleplay and Coach correct live; Exam never does. */
+  correctionLevel?: CorrectionLevel;
   aiPaceStyle?: AiPaceStyle;
   personaMood?: PersonaMood;
   customPersona?: string;
@@ -303,6 +306,24 @@ function describeBandCalibration(track: TrackId, targetBand: string): string {
   return 'Speak at a moderate, clear conversational pace with connected everyday sentences.';
 }
 
+/** `UX-BM-03`: Roleplay = implicit recast + Debrief, Coach = elicitation (one retry); none = no live correction. */
+const CORRECTION_POLICY_NOTES: Partial<Record<TrainingMode, Record<CorrectionLevel, string>>> = {
+  roleplay: {
+    none: 'Do NOT correct or recast the learner during the conversation; every language point is left to the post-session Debrief.',
+    light:
+      'Recast implicitly: when the learner makes a clear error, restate the correct form naturally inside your next reply without naming the error, and never interrupt or ask the learner to repeat. All other errors are left to the post-session Debrief.',
+    thorough:
+      'Recast implicitly every notable error inside your next reply (at most 2 per turn) without naming it, and never interrupt or ask the learner to repeat. All remaining errors are left to the post-session Debrief.',
+  },
+  coach: {
+    none: 'Do NOT correct or recast the learner during the session; every language point is left to the post-session Debrief.',
+    light:
+      'Use elicitation: for the single most important error per turn, say the corrected sentence once and ask the learner to retry it ONCE, then move on whether or not the retry is perfect.',
+    thorough:
+      'Use elicitation: correct up to 2 errors per turn, say each corrected sentence once and ask the learner to retry each ONCE, then move on.',
+  },
+};
+
 const CORRECTION_INTENSITY_NOTES: Record<CorrectionIntensity, string> = {
   gentle:
     'Correction Intensity (gentle): Be warm and encouraging; only correct major breakdowns in meaning and praise communication effort.',
@@ -407,17 +428,23 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
 
   const block2 = `[2. Band Calibration]\nTarget Band: ${params.targetBand} (Track: ${params.track}). ${describeBandCalibration(params.track, params.targetBand)}`;
 
-  const block3 = `[3. Mode Behavior]\n${MODE_BEHAVIOR_INSTRUCTIONS[params.mode]}`;
-
   const isBeginnerA0 = params.track === 'beginner' || params.targetBand.toUpperCase() === 'A0';
+  // `OD-06`, `BR-08`: A0 pronunciation audio never carries the Vietnamese tip (UI text only).
+  const modeBehavior =
+    params.mode === 'pronunciation' && isBeginnerA0
+      ? `Mode Pronunciation & Rhythm: Read target sentences inside <read_aloud>...</read_aloud> clearly when asked; after the learner repeats, give brief ${langName} praise and point out 1 focused pronunciation or intonation fix, entirely in ${langName}.`
+      : MODE_BEHAVIOR_INSTRUCTIONS[params.mode];
+  const block3 = `[3. Mode Behavior]\n${modeBehavior}`;
   const block4 =
     params.mode === 'interpret'
       ? '[4. Audio Stream Rule]\nKeep translations concise and natural in the target output language.'
-      : params.mode === 'pronunciation'
-        ? `[4. Pronunciation Audio & Tip Rule]\nRead model sentences in PURE ${langName}. After the learner repeats, give brief ${langName} praise and 1 focused fix; in pronunciation mode only, add 1 ultra-short Vietnamese tip in parentheses naming the exact sound/tone to adjust.`
-        : isBeginnerA0
-          ? `[4. Beginner A0 Anti-Accent-Bleed]\nCRITICAL AUDIO RULE: Output PURE ${langName} only on the AI audio stream. NEVER speak Vietnamese or mix Vietnamese words/explanations into audio (Vietnamese scaffolding is shown on UI text only).`
-          : `[4. Audio Language Lock]\nMaintain PURE ${langName} pronunciation on the AI audio stream without switching to Vietnamese.`;
+      : params.mode === 'pronunciation' && isBeginnerA0
+        ? `[4. Beginner A0 Anti-Accent-Bleed]\nCRITICAL AUDIO RULE: Output PURE ${langName} only on the AI audio stream. NEVER speak Vietnamese or mix Vietnamese words/explanations into audio; any Vietnamese pronunciation tip is shown as UI text only.`
+        : params.mode === 'pronunciation'
+          ? `[4. Pronunciation Audio & Tip Rule]\nRead model sentences in PURE ${langName}. After the learner repeats, give brief ${langName} praise and 1 focused fix; in pronunciation mode only, add 1 ultra-short Vietnamese tip in parentheses naming the exact sound/tone to adjust.`
+          : isBeginnerA0
+            ? `[4. Beginner A0 Anti-Accent-Bleed]\nCRITICAL AUDIO RULE: Output PURE ${langName} only on the AI audio stream. NEVER speak Vietnamese or mix Vietnamese words/explanations into audio (Vietnamese scaffolding is shown on UI text only).`
+            : `[4. Audio Language Lock]\nMaintain PURE ${langName} pronunciation on the AI audio stream without switching to Vietnamese.`;
 
   const blocks = [block1, block2, block3, block4];
 
@@ -433,7 +460,20 @@ export function compileLiveSystemInstruction(params: CompileLiveSystemInstructio
     const partnerLines: string[] = [];
     const allowsLiveCorrection =
       params.mode !== 'diary' && params.mode !== 'drill_432' && params.mode !== 'retell';
-    if (params.correctionIntensity && allowsLiveCorrection) {
+    const policyNote =
+      params.correctionLevel && allowsLiveCorrection
+        ? CORRECTION_POLICY_NOTES[params.mode]?.[params.correctionLevel]
+        : undefined;
+    if (policyNote) {
+      blocks.push(
+        `[Correction Policy]\n${policyNote} This policy overrides any conflicting correction instruction below.`,
+      );
+    }
+    if (
+      params.correctionIntensity &&
+      allowsLiveCorrection &&
+      !(policyNote && params.correctionLevel === 'none')
+    ) {
       partnerLines.push(CORRECTION_INTENSITY_NOTES[params.correctionIntensity]);
     }
     if (params.aiPaceStyle) {

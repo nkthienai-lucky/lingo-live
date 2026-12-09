@@ -23,6 +23,7 @@ import type {
   TrainingMode,
   TurnAudioBlob,
 } from '../core/storage/types';
+import { resolveUxSettings } from '../core/storage/uxSettingsDefaults';
 import { t } from '../locales';
 import { useAppStore } from './appStore';
 import { useToastStore } from './toastStore';
@@ -629,6 +630,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
       .slice(0, 8);
     const correctionIntensity =
       params.aiPartnerOverrides?.correctionIntensity ?? appState.settings.correctionIntensity;
+    // `UX-BM-03`: the prompt applies it to Roleplay/Coach only; Exam Sim ignores it (`BR-05`).
+    const correctionLevel = resolveUxSettings(appState.settings).correctionLevel;
     const aiPaceStyle = params.aiPartnerOverrides?.aiPaceStyle ?? appState.settings.aiPaceStyle;
     const personaMood = params.aiPartnerOverrides?.personaMood ?? appState.settings.personaMood;
     const situationId = params.situationId ?? activeScenario?.catalogMeta?.id;
@@ -930,6 +933,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         ...(phraseStrings.length > 0 ? { targetPhrases: phraseStrings } : {}),
         ...(targetSentences.length > 0 ? { targetSentences } : {}),
         ...(correctionIntensity ? { correctionIntensity } : {}),
+        correctionLevel,
         ...(aiPaceStyle ? { aiPaceStyle } : {}),
         ...(personaMood ? { personaMood } : {}),
         ...(params.customPersona ? { customPersona: params.customPersona } : {}),
@@ -1034,6 +1038,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         reflexActiveFrameStreak: 0,
         awaitingPronunciationModel: false,
         awaitingRetellStory: false,
+        retellStoryTurnOpen: false,
         retellStoryCacheTurnId: null,
         objectiveDecisionInFlight: false,
         ...(situationId ? { situationId } : {}),
@@ -1536,6 +1541,26 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         m.startNextDrill432RoundOps(createDeps(set, get), rt);
       }
     });
+  },
+
+  startDrillSpeaking() {
+    const rt = runtime;
+    const state = get();
+    const phase =
+      state.activeMode === 'diary'
+        ? state.diaryState?.phase
+        : state.activeMode === 'drill_432'
+          ? state.drill432State?.phase
+          : undefined;
+    // Synchronous on purpose: the gate opens inside the click; `activityStart` stays gated by
+    // `setupComplete` (a reconnect leaves `sessionState !== 'Ready'`).
+    if (!rt || phase !== 'ready' || state.sessionState !== 'Ready' || !rt.drillSpeakStarter) {
+      return;
+    }
+    if (!rt.wsClient.isSetupComplete() && !rt.diaryOfflineMode) {
+      return;
+    }
+    rt.drillSpeakStarter(createDeps(set, get), rt);
   },
 
   setReflexTimeLimit(sec) {
