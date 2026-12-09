@@ -166,6 +166,28 @@ describe('WP-2.8 SetupSheet (UX-NAV-17/25, UX-MODE-06)', () => {
     expect(state.selectedMode).toBe('roleplay');
   });
 
+  it('gives the debate motion back when the sheet closes without applying (UX-NAV-25)', async () => {
+    seedSetup();
+    useAppStore.setState({ debateDraft: { motion: 'Old motion', userStance: 'pro' } });
+    const { unmount } = render(
+      <SetupSheet isOpen onClose={vi.fn()} onChangeLesson={vi.fn()} onOpenAiExam={vi.fn()} />,
+    );
+    useAppStore.getState().setDebateDraft({ motion: 'Edited in the sheet', userStance: 'con' });
+    unmount();
+    expect(useAppStore.getState().debateDraft).toEqual({ motion: 'Old motion', userStance: 'pro' });
+  });
+
+  it('keeps the debate edits once the sheet was applied', async () => {
+    seedSetup();
+    useAppStore.setState({ debateDraft: { motion: 'Old motion', userStance: 'pro' } });
+    const props = renderSheet();
+    useAppStore.getState().setDebateDraft({ motion: 'New motion' });
+    fireEvent.click(screen.getByTestId('setup-apply-btn'));
+    await waitFor(() => expect(props.onApplied).toHaveBeenCalled());
+    cleanup();
+    expect(useAppStore.getState().debateDraft.motion).toBe('New motion');
+  });
+
   it('keeps the draft valid when the language changes (track and band follow the new language)', async () => {
     const { selectSetupAxis } = seedSetup();
     renderSheet();

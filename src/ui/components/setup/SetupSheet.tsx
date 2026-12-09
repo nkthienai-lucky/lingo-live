@@ -1,5 +1,5 @@
 import { Sparkles } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../locales/lazy/home';
 import type { AppSettings, ExamStrictness } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -81,6 +81,18 @@ export function SetupSheet({
   const [strictness, setStrictness] = useState<ExamStrictness>(
     settings.examStrictnessDefault ?? 'practice',
   );
+  // The debate motion/stance edit the store directly; "Hủy" (or closing) must give them back, so the
+  // sheet behaves like one draft (`UX-NAV-25`).
+  const debateAtOpenRef = useRef(useAppStore.getState().debateDraft);
+  const appliedRef = useRef(false);
+  useEffect(() => {
+    const atOpen = debateAtOpenRef.current;
+    return () => {
+      if (!appliedRef.current) {
+        useAppStore.getState().setDebateDraft(atOpen);
+      }
+    };
+  }, []);
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
 
@@ -125,6 +137,7 @@ export function SetupSheet({
       if (Object.keys(settingsPatch).length > 0) {
         await updateSettings(settingsPatch);
       }
+      appliedRef.current = true;
       onApplied?.();
       onClose();
     } catch (err) {
