@@ -109,7 +109,13 @@
     "cardOf": "Thẻ {{current}} / {{total}}",
     "strategyTitle": "Chiến lược giao tiếp ({{level}})",
     "pin": "Ghim vào Phrasebook",
-    "pinnedLabel": "Đã ghim"
+    "pinnedLabel": "Đã ghim",
+    "lookupHint": "Chạm để tra nghĩa",
+    "viewModeLabel": "Chế độ xem cụm từ khởi động",
+    "viewList": "Tất cả",
+    "viewDeck": "Từng thẻ",
+    "next": "Sau",
+    "defaultUserRole": "Bạn"
   },
   "home": {
     "firstRunTitle": "Bắt đầu nói trong 5 chạm",

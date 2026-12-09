@@ -61,7 +61,8 @@
       "diagnosticsDesc": "Xuất sự kiện trạng thái đã cắt lọc 100% API key, token, transcript và audio.",
       "exportDiagnosticsBtn": "Xuất gói chẩn đoán",
       "diagnosticsSuccess": "Đã xuất gói chẩn đoán {{filename}}."
-    }
+    },
+    "progressSubtabs": "Phân mục Tiến độ"
   },
   "settings": {
     "title": "Cài đặt"

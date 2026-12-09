@@ -139,7 +139,7 @@ export function CoachRecastSpotlight() {
 
   return (
     <section
-      aria-label="Gợi ý nói tự nhiên hơn (Coach Recast)"
+      aria-label={t('components.coachRecast.regionLabel')}
       data-testid="coach-recast-spotlight"
       className="flex flex-col gap-2.5 rounded-2xl border border-[var(--state-success)] bg-[var(--tint-success-bg)] p-4 [box-shadow:var(--shadow-card)]"
     >

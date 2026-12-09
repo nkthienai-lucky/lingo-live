@@ -558,7 +558,7 @@ export function WordLookupModal({
               <button
                 type="button"
                 data-testid="word-lookup-slow-tts-btn"
-                aria-label={`${t('components.warmupCard.listenSample')} chậm 0.85x`}
+                aria-label={t('components.wordLookupModal.listenSlowLabel')}
                 onClick={() => speakSampleWithBrowserTts(spokenPhrase, bcp47, { rate: 0.85 })}
                 className="min-h-11 inline-flex items-center rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] lingo-focusable"
               >

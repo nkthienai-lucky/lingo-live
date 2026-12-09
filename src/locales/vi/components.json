@@ -163,7 +163,8 @@
     "back": "Quay lại",
     "previousWord": "Từ trước: {{phrase}}",
     "lookupEach": "Tra từng từ:",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "listenSlowLabel": "Nghe mẫu chậm 0.85x"
   },
   "confirmEndExamModal": {
     "title": "Xác nhận nộp bài thi sớm?",
@@ -402,6 +403,7 @@
   "coachRecast": {
     "title": "Điểm nhấn sửa câu (Coach)",
     "repeatHint": "Hãy nói lại câu này để ghi nhớ",
-    "listenSample": "Nghe mẫu"
+    "listenSample": "Nghe mẫu",
+    "regionLabel": "Gợi ý nói tự nhiên hơn (Coach Recast)"
   }
 }

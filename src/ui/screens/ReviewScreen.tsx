@@ -204,7 +204,7 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
           >
             <div
               role="group"
-              aria-label="Phân mục Tiến độ"
+              aria-label={t('screens.library.progressSubtabs')}
               className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto sm:grid-cols-2"
             >
               <button
