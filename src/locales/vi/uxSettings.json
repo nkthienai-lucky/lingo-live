@@ -2,6 +2,14 @@
   "page": {
     "subtitle": "Kết nối AI, luyện nói, trợ năng, dữ liệu và nội dung của bạn."
   },
+  "cost": {
+    "title": "Một buổi nói tốn khoảng bao nhiêu token?",
+    "minutes": "Thời gian bạn nói",
+    "tokens": "Token ước tính",
+    "row": "{{minutes}} phút",
+    "approx": "≈ {{tokens}}",
+    "note": "Ước tính theo {{rate}} token mỗi giây âm thanh bạn nói; chưa tính phần AI trả lời và bước chấm điểm. Dùng để so với hạn mức của key, không phải hóa đơn."
+  },
   "nav": {
     "label": "Đi tới nhóm cài đặt"
   },

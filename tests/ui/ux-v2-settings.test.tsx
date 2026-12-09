@@ -62,6 +62,15 @@ describe('WP-2.4 Settings v2', () => {
       ]);
     });
 
+    it('shows a "minutes of speaking to tokens" table next to the key (UX-BM-07)', () => {
+      render(<SettingsScreen />);
+      const table = within(screen.getByTestId('settings-token-table')).getByRole('table');
+      expect(within(table).getAllByRole('row')).toHaveLength(4);
+      expect(table).toHaveTextContent('10 phút');
+      expect(table).toHaveTextContent('≈ 15.000');
+      expect(screen.getByTestId('settings-token-table')).toHaveTextContent('chưa tính phần AI');
+    });
+
     it('has a jump list that moves focus to the chosen group heading (UX-NAV-49)', () => {
       render(<SettingsScreen />);
       const nav = screen.getByRole('navigation', { name: 'Đi tới nhóm cài đặt' });
