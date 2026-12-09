@@ -8,10 +8,8 @@ import {
   Compass,
   Eye,
   EyeOff,
-  Home,
   KeyRound,
   Mic,
-  SkipForward,
   Volume2,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -38,7 +36,11 @@ import {
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
+import '../../locales/lazy/onboarding';
+import { useOnboardingStore } from '../../state/onboardingStore';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { useMicCheck } from './warmup/useMicCheck';
+import { WarmupCtaBar } from './warmup/WarmupCtaBar';
 
 const LazyWordLookupModal = lazy(() => import('./WordLookupModal'));
 
@@ -48,7 +50,6 @@ export interface WarmupCardProps {
   scenario?: ScenarioPack | null;
   language?: LanguageCode;
   onStartLive?: () => void;
-  onSkip?: () => void;
   onGoHome?: () => void;
   onOpenKeyVault?: () => void;
 }
@@ -61,7 +62,6 @@ export function WarmupCard({
   scenario,
   language,
   onStartLive,
-  onSkip,
   onGoHome,
   onOpenKeyVault,
 }: WarmupCardProps) {
@@ -81,6 +81,10 @@ export function WarmupCard({
   const pinPhrase = useAppStore((s) => s.pinPhrase);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const adapters = useAppStore((s) => s.adapters);
+  const micCheck = useMicCheck(adapters?.audio);
+  const micCheckStatus = micCheck.status;
+  const micCheckRms = micCheck.rms;
+  const micCheckMessage = micCheck.message;
 
   const startSession = useSessionStore((s) => s.startSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
@@ -101,18 +105,8 @@ export function WarmupCard({
     phrase: string;
     contextSentence: string;
   } | null>(null);
-  const [micCheckStatus, setMicCheckStatus] = useState<
-    'idle' | 'checking' | 'ready' | 'quiet' | 'denied' | 'error'
-  >('idle');
-  const [micCheckRms, setMicCheckRms] = useState(0);
-  const [micCheckMessage, setMicCheckMessage] = useState<string | null>(null);
   const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const micCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const micCheckRunIdRef = useRef(0);
-  const micCheckActiveRef = useRef(false);
-  const micCheckPeakRmsRef = useRef(0);
-  const micCheckChunkCountRef = useRef(0);
 
   const resolvedLanguage = language ?? settings.preferredLanguage;
   const resolvedScenario = useMemo(() => {
@@ -178,7 +172,6 @@ export function WarmupCard({
   const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
   const activeKeyIdentifier = activeKey?.id ?? null;
   const hasActiveKey = activeKey !== null;
-  const canStartLive = isSecureContext && hasActiveKey;
 
   const hydratedWarmup = matchedCatalogSituation
     ? catalogWarmupById[matchedCatalogSituation.id]
@@ -320,132 +313,8 @@ export function WarmupCard({
       if (speechTimerRef.current) {
         clearTimeout(speechTimerRef.current);
       }
-      if (micCheckTimerRef.current) {
-        clearTimeout(micCheckTimerRef.current);
-        micCheckTimerRef.current = null;
-      }
-      micCheckRunIdRef.current += 1;
-      if (micCheckActiveRef.current) {
-        micCheckActiveRef.current = false;
-        void adapters?.audio?.stopCapture?.().catch(() => undefined);
-      }
     };
-  }, [adapters]);
-
-  const finishMicCaptureCheck = (runId: number) => {
-    if (micCheckRunIdRef.current !== runId) {
-      return;
-    }
-    if (micCheckTimerRef.current) {
-      clearTimeout(micCheckTimerRef.current);
-      micCheckTimerRef.current = null;
-    }
-    micCheckActiveRef.current = false;
-    try {
-      adapters?.audio?.setMicGate?.(false);
-    } catch {
-      // Ignore optional mic gate cleanup errors in stubbed test environments
-    }
-    void adapters?.audio?.stopCapture?.().catch(() => undefined);
-
-    if (micCheckChunkCountRef.current > 0 && micCheckPeakRmsRef.current < 0.008) {
-      setMicCheckStatus('quiet');
-      setMicCheckMessage('Đã nhận micro nhưng tín hiệu hơi nhỏ — hãy nói gần micro hơn.');
-    } else {
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Micro sẵn sàng thu âm.');
-    }
-  };
-
-  const handleMicCheck = async () => {
-    if (micCheckStatus === 'checking') {
-      finishMicCaptureCheck(micCheckRunIdRef.current);
-      return;
-    }
-
-    const runId = micCheckRunIdRef.current + 1;
-    micCheckRunIdRef.current = runId;
-    micCheckPeakRmsRef.current = 0;
-    micCheckChunkCountRef.current = 0;
-    setMicCheckRms(0);
-    setMicCheckStatus('checking');
-    setMicCheckMessage('Đang kiểm tra micro trong 3 giây...');
-
-    const audioAdapter = adapters?.audio;
-    if (!audioAdapter?.requestPermission) {
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Chưa có trình thu trực tiếp — kiểm tra quyền khi vào nói.');
-      return;
-    }
-
-    let granted = false;
-    try {
-      granted = await audioAdapter.requestPermission();
-    } catch {
-      if (micCheckRunIdRef.current !== runId) {
-        return;
-      }
-      setMicCheckStatus('error');
-      setMicCheckMessage('Không thể kiểm tra quyền Micro trên trình duyệt này.');
-      return;
-    }
-
-    if (micCheckRunIdRef.current !== runId) {
-      return;
-    }
-
-    if (!granted) {
-      setMicCheckStatus('denied');
-      setMicCheckMessage('Chưa được cấp quyền Micro — hãy cho phép truy cập trong trình duyệt.');
-      return;
-    }
-
-    if (typeof audioAdapter.startCapture !== 'function') {
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Đã cấp quyền Micro — sẵn sàng thu âm.');
-      return;
-    }
-
-    try {
-      await audioAdapter.initOnUserGesture?.();
-    } catch {
-      // Ignore AudioContext init failure in non-gesture test stubs
-    }
-
-    try {
-      audioAdapter.setMicGate?.(true);
-      micCheckActiveRef.current = true;
-      await audioAdapter.startCapture((chunk) => {
-        if (micCheckRunIdRef.current !== runId) {
-          return;
-        }
-        micCheckChunkCountRef.current += 1;
-        const energy = Number.isFinite(chunk.rmsEnergy) ? Math.max(0, chunk.rmsEnergy) : 0;
-        if (energy > micCheckPeakRmsRef.current) {
-          micCheckPeakRmsRef.current = energy;
-        }
-        setMicCheckRms(energy);
-      });
-    } catch {
-      micCheckActiveRef.current = false;
-      if (micCheckRunIdRef.current !== runId) {
-        return;
-      }
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Đã cấp quyền Micro (chưa đo được mức âm thanh thử nghiệm).');
-      return;
-    }
-
-    if (micCheckRunIdRef.current !== runId) {
-      micCheckActiveRef.current = false;
-      void audioAdapter.stopCapture?.().catch(() => undefined);
-      return;
-    }
-
-    micCheckTimerRef.current = setTimeout(() => {
-      finishMicCaptureCheck(runId);
-    }, 3000);
-  };
+  }, []);
 
   const handleListenPhrase = (phraseKey: string, spokenPlain: string) => {
     setListenedMap((prev) => (prev[phraseKey] ? prev : { ...prev, [phraseKey]: true }));
@@ -491,15 +360,33 @@ export function WarmupCard({
     : (resolvedScenario?.openingPrompt ?? null);
 
   const handleStartLive = () => {
-    if (!canStartLive) {
+    if (!isSecureContext) {
       return;
     }
-    if (onStartLive) {
-      onStartLive();
+    // Hand the mic and speakers to the live session in this same click (`UX-STG-31`): stop the
+    // sample voice and the mic check synchronously, before `startSession` unlocks AudioContext.
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    micCheck.cancelNow();
+    const startLive = () => {
+      if (onStartLive) {
+        onStartLive();
+        return;
+      }
+      void startSession();
+      setActiveScreen('stage');
+    };
+    if (!hasActiveKey) {
+      // Warm-up works without a key; only this step needs one (`UX-NAV-37`).
+      useOnboardingStore.getState().setPendingIntent({
+        label: resolvedScenario?.titleVi ?? t('uxOnboarding.warmup.startLive'),
+        run: startLive,
+      });
+      onOpenKeyVault?.();
       return;
     }
-    void startSession();
-    setActiveScreen('stage');
+    startLive();
   };
 
   const handlePinPhrase = async (item: WarmupPhrase) => {
@@ -516,17 +403,6 @@ export function WarmupCard({
     } catch (err) {
       setErrorMessage(formatUiError(err));
     }
-  };
-
-  const handleSkip = () => {
-    if (!canStartLive) {
-      return;
-    }
-    if (onSkip) {
-      onSkip();
-      return;
-    }
-    handleStartLive();
   };
 
   const handleGoHome = () => {
@@ -797,7 +673,7 @@ export function WarmupCard({
               type="button"
               data-testid="warmup-mic-check-btn"
               onClick={() => {
-                void handleMicCheck();
+                void micCheck.toggle();
               }}
               className={`lingo-press lingo-focusable relative min-h-10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                 micCheckStatus === 'checking'
@@ -813,7 +689,9 @@ export function WarmupCard({
                 <Mic className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <span>
-                {micCheckStatus === 'checking' ? 'Đang kiểm tra micro (3s)...' : 'Kiểm tra micro'}
+                {micCheckStatus === 'checking'
+                  ? t('uxOnboarding.warmup.micCheck.buttonChecking')
+                  : t('uxOnboarding.warmup.micCheck.button')}
               </span>
             </button>
           </div>
@@ -1061,45 +939,11 @@ export function WarmupCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe md:flex md:items-center md:justify-between md:gap-3">
-        <div className="contents md:flex md:items-center md:gap-2.5">
-          <button
-            type="button"
-            onClick={handleGoHome}
-            className="lingo-press lingo-focusable order-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] md:order-none md:w-auto"
-          >
-            <Home className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('components.warmupCard.backHomeCta')}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!canStartLive}
-            onClick={handleSkip}
-            className="lingo-press lingo-focusable order-3 min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 md:order-none md:w-auto"
-          >
-            <SkipForward className="h-4 w-4" aria-hidden="true" />
-            <span>{t('components.warmupCard.skipCta')}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          disabled={!canStartLive}
-          title={
-            !isSecureContext
-              ? t('errors.httpsRequired')
-              : !hasActiveKey
-                ? t('components.quickSetupBar.addKeyPrompt')
-                : undefined
-          }
-          onClick={handleStartLive}
-          className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:order-none md:col-span-1 md:w-auto"
-        >
-          <Mic className="h-4 w-4" aria-hidden="true" />
-          <span>{t('components.warmupCard.startLiveCta')}</span>
-        </button>
-      </div>
+      <WarmupCtaBar
+        isSecureContext={isSecureContext}
+        onStart={handleStartLive}
+        onGoHome={handleGoHome}
+      />
 
       <Suspense fallback={null}>
         {lookupTarget && (

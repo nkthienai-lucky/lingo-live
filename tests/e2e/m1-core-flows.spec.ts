@@ -317,10 +317,10 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await seedActiveKeyViaUi(page, 'Key Live', MOCK_KEY_PRIMARY);
 
-    // Select Coach mode (TC-38) and enter Stage via Warm-up "Bỏ qua"
+    // Select Coach mode (TC-38) and enter Stage via Warm-up "Vào nói" (WP-3.1: the single primary CTA replaced "Bỏ qua")
     await page.getByLabel('Chế độ').selectOption('coach');
     await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-    await page.getByRole('button', { name: 'Bỏ qua' }).click();
+    await page.getByRole('button', { name: 'Vào nói', exact: true }).click();
     await expect(page.getByText('R: Nói lại chậm hơn')).toBeVisible();
 
     const ws1 = await wsMock.waitForSession(0);

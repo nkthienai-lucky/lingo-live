@@ -1,5 +1,7 @@
+import '../../locales/lazy/onboarding';
 import { AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { tokensToSpeakingMinutes } from '../../core/config/speakingCost';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 
@@ -25,6 +27,9 @@ export function TpmGuardMeter() {
   const pct = Math.min(100, Math.round(ratio * 100));
   const isExceeded = tpmTokens >= safeLimit;
   const isWarning = tpmWarning || ratio >= 0.75;
+  // `UX-BM-07`: cost in speaking minutes, from the sourced constants in `speakingCost.ts`.
+  const minutesLeft = tokensToSpeakingMinutes(Math.max(0, tpmLimit - tpmTokens));
+  const minutesText = String(minutesLeft).replace('.', ',');
 
   useEffect(() => {
     if (!isWarning) {
@@ -57,7 +62,7 @@ export function TpmGuardMeter() {
         data-testid="tpm-ring"
         data-level={level}
         role="img"
-        aria-label={t('uxMic.tpm.ringLabel', { pct })}
+        aria-label={`${t('uxMic.tpm.ringLabel', { pct })}. ${t('uxOnboarding.tpm.minutesLeftLabel', { minutes: minutesText })}`}
         viewBox="0 0 20 20"
         className={`h-5 w-5 shrink-0 -rotate-90 sm:hidden ${ringColorClass}`}
       >
@@ -117,6 +122,13 @@ export function TpmGuardMeter() {
             className={`h-full rounded-full transition-all duration-200 ${barColorClass}`}
           />
         </div>
+        <span
+          data-testid="tpm-minutes-left"
+          title={t('uxOnboarding.tpm.minutesLeftLabel', { minutes: minutesText })}
+          className="tabular-nums text-[11px] leading-tight text-[var(--text-secondary)]"
+        >
+          {t('uxOnboarding.tpm.minutesLeft', { minutes: minutesText })}
+        </span>
       </div>
 
       {isWarning && !warningDismissed && (

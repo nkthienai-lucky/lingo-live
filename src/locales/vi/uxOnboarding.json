@@ -1,1 +1,108 @@
-{}
+{
+  "wizard": {
+    "title": "Thiết lập nhanh",
+    "step": "Bước {{current}}/{{total}}",
+    "skip": "Bỏ qua",
+    "language": {
+      "title": "Bạn muốn luyện nói ngôn ngữ nào?",
+      "hint": "Chạm một ngôn ngữ để đi tiếp. Đổi lại được bất cứ lúc nào.",
+      "en": "Tiếng Anh",
+      "zh": "Tiếng Trung",
+      "ja": "Tiếng Nhật",
+      "ko": "Tiếng Hàn"
+    },
+    "key": {
+      "title": "Kết nối Gemini key của bạn",
+      "body": "LingoLive dùng key của riêng bạn để gọi Gemini. Tạo key miễn phí ở Google AI Studio (không tính vào 5 chạm), rồi dán vào đây.",
+      "openStudio": "Mở Google AI Studio",
+      "paste": "Dán từ clipboard",
+      "pasteFailed": "Không đọc được clipboard. Hãy dán thủ công vào ô bên dưới.",
+      "formatOk": "Định dạng key hợp lệ.",
+      "formatBad": "Key Gemini thường bắt đầu bằng “AIza” và dài 39 ký tự.",
+      "tryInstead": "Chưa có key? Nói thử trước"
+    },
+    "level": {
+      "title": "Trình độ hiện tại của bạn?",
+      "hint": "Chọn gần đúng là đủ. Bạn có thể làm bài kiểm tra 3 phút sau.",
+      "a0": "Mới bắt đầu",
+      "a2": "Giao tiếp đơn giản",
+      "b1": "Trao đổi được chủ đề quen thuộc",
+      "b2": "Khá trôi chảy",
+      "placement": "Kiểm tra trình độ 3 phút"
+    },
+    "ready": {
+      "title": "Sẵn sàng nói",
+      "summary": "{{language}} · {{band}}",
+      "body": "Chạm “Nói ngay” để cho phép micro và bắt đầu. Nói sai cũng không sao.",
+      "cta": "Nói ngay",
+      "noKey": "Bạn chưa kết nối key nên chưa nói với AI được. Hãy quay lại bước key, hoặc nói thử trước."
+    }
+  },
+  "trial": {
+    "title": "Nói thử (không cần key)",
+    "intro": "Nghe câu mẫu, nói theo và nghe lại giọng mình. Mọi thứ chạy trên máy bạn, không gửi gì tới Google hay máy chủ nào.",
+    "phraseLabel": "Câu mẫu",
+    "listen": "Nghe mẫu",
+    "record": "Bắt đầu nói",
+    "stop": "Dừng",
+    "recording": "Đang thu... nói câu mẫu rồi chạm Dừng (tối đa {{seconds}} giây).",
+    "playback": "Nghe lại giọng của bạn",
+    "playing": "Đang phát...",
+    "again": "Thử lại",
+    "result": "Bạn đã nói {{seconds}} giây. Nghe lại và so với bản mẫu nhé.",
+    "noAudio": "Chưa thu được âm thanh. Hãy nói gần micro hơn rồi thử lại.",
+    "denied": "Chưa được cấp quyền micro. Hãy cho phép micro trong trình duyệt rồi thử lại.",
+    "error": "Không thể bật micro trên thiết bị này.",
+    "ctaKey": "Thêm Gemini key để nói với AI",
+    "close": "Đóng"
+  },
+  "checklist": {
+    "title": "3 bước để bắt đầu",
+    "stepKey": "Kết nối key Gemini",
+    "stepLevel": "Kiểm tra trình độ",
+    "stepSpeak": "Nói 60 giây đầu tiên",
+    "done": "xong",
+    "current": "đang làm",
+    "todo": "chưa làm"
+  },
+  "keyVault": {
+    "saved": "Đã lưu key.",
+    "continue": "Tiếp tục: {{label}}",
+    "continueHint": "Chạm một lần nữa để bắt đầu nói (trình duyệt cần một chạm mới để bật micro).",
+    "done": "Xong",
+    "costLine": "Chi phí ước tính: 1 phiên 10 phút nói ≈ {{tokens}} token."
+  },
+  "data": {
+    "title": "Dữ liệu của bạn đi đâu?",
+    "local": "Lịch sử, lỗi sai, cụm từ và ghi âm (WAV) nằm trên máy bạn; LingoLive không tải ghi âm lên máy chủ.",
+    "google": "Khi nói với AI, giọng nói và lời thoại đi thẳng từ máy bạn tới Google (Gemini API) bằng key của bạn, không qua máy chủ LingoLive.",
+    "freeTier": "Với key miễn phí, Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt; key trả phí thì không (EEA, Thụy Sĩ, Anh áp dụng như trả phí). Đây là bản tóm tắt, hãy đọc điều khoản của Google.",
+    "termsLink": "Điều khoản dịch vụ của Gemini API"
+  },
+  "tpm": {
+    "minutesLeft": "≈ {{minutes}} phút nói",
+    "minutesLeftLabel": "Còn khoảng {{minutes}} phút nói trong hạn mức phút này"
+  },
+  "warmup": {
+    "micCheck": {
+      "button": "Kiểm tra micro",
+      "buttonChecking": "Đang kiểm tra micro (3s)...",
+      "checking": "Đang kiểm tra micro trong 3 giây...",
+      "ready": "Micro sẵn sàng thu âm.",
+      "quiet": "Đã nhận micro nhưng tín hiệu hơi nhỏ, hãy nói gần micro hơn.",
+      "noCapture": "Chưa có trình thu trực tiếp, sẽ kiểm tra quyền khi vào nói.",
+      "permissionError": "Không thể kiểm tra quyền micro trên trình duyệt này.",
+      "denied": "Chưa được cấp quyền micro, hãy cho phép truy cập trong trình duyệt.",
+      "granted": "Đã cấp quyền micro, sẵn sàng thu âm.",
+      "noMeter": "Đã cấp quyền micro (chưa đo được mức âm thanh thử nghiệm)."
+    },
+    "startLive": "Vào nói"
+  },
+  "home": {
+    "firstRunTitle": "Bắt đầu nói trong 5 chạm",
+    "firstRunBody": "Chọn ngôn ngữ, dán Gemini key và nói câu đầu tiên. Chưa có key? Bạn vẫn nói thử được ngay, giọng của bạn không rời khỏi máy.",
+    "wizardCta": "Thiết lập nhanh",
+    "tryCta": "Nói thử không cần key",
+    "later": "Để sau"
+  }
+}

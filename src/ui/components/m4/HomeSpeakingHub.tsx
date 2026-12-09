@@ -3,12 +3,14 @@ import '../../../locales/lazy/home';
 import type { DailyPlanItem } from '../../../core/scoring/DailySpeakingPlanner';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
+import { useOnboardingStore } from '../../../state/onboardingStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { canReloadNow } from '../../utils/reloadApp';
 import { formatUiError } from '../../utils/formatUiError';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { DailyProgress } from '../home/DailyProgress';
 import { FirstSessionCard } from '../home/FirstSessionCard';
+import { FIRST_SESSION_MIN_SPEAKING_SEC } from '../onboarding/OnboardingChecklist';
 import { HomeHero, type HeroView } from '../home/HomeHero';
 import { launchPlanItem, lessonToPlanItem, startCurrentSetup } from '../home/launchPlanItem';
 import { MoreSuggestions } from '../home/MoreSuggestions';
@@ -49,6 +51,15 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
   const [launchError, setLaunchError] = useState<string | null>(null);
 
   const isFirstSession = useMemo(() => sessions.every((session) => session.deletedAt), [sessions]);
+  // The onboarding checklist stays until a session with >= 60s of speaking exists (`UX-NAV-09`).
+  const showChecklist = useMemo(
+    () =>
+      sessions.every(
+        (session) =>
+          session.deletedAt || session.activeSpeakingSec < FIRST_SESSION_MIN_SPEAKING_SEC,
+      ),
+    [sessions],
+  );
   const isGrading = sessionState === 'Evaluating';
 
   const heroPlanItem = heroSource === 'plan' ? plan.primary : null;
@@ -88,7 +99,7 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
   }, [heroPlanItem, minutesFor, view]);
 
   /** Shared guard for every start button: audio unlock first, then explain or fix instead of disabling. */
-  const guardedStart = (run: () => void, checkSetup: boolean) => {
+  const guardedStart = (run: () => void, checkSetup: boolean, label: string = hero.title) => {
     unlockAudioOnGesture();
     const block = getStartBlock(checkSetup ? view.invalidReason : null);
     if (block === null) {
@@ -99,6 +110,11 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
       // The store refuses and explains with a toast; stay on Home so the grade keeps running.
       void useSessionStore.getState().startSession();
     } else if (block.kind === 'no_key') {
+      // `UX-NAV-08`: remember what the learner asked for; the key vault offers "Tiếp tục" after saving
+      // and a NEW tap runs it (never auto-start after an await, `ADR-002`).
+      useOnboardingStore
+        .getState()
+        .setPendingIntent({ label, run: () => guardedStart(run, false, label) });
       onOpenKeyVault?.();
     } else {
       setBlocked(block);
@@ -157,11 +173,8 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
         </p>
       )}
 
-      {isFirstSession ? (
-        <FirstSessionCard hasKey={view.hasActiveKey} />
-      ) : (
-        <DailyProgress showStreak />
-      )}
+      {showChecklist && <FirstSessionCard />}
+      {!isFirstSession && <DailyProgress showStreak />}
 
       {hasReview && (
         <QuickReviewCard

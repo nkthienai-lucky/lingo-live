@@ -20,7 +20,7 @@
  * uxNav                                lazy/nav.ts      Nav layer, Explore, Review
  * uxHome.entry                         eager (Home shell: connect-key card, hub skeleton)
  * uxMode                               eager while empty (reserved; move to lazy/ once chunk-only)
- * uxOnboarding uxReview uxProgress      (same)
+ * uxReview uxProgress                  (same)
  * uxPlatform
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
  * uxStage uxMic
@@ -28,6 +28,7 @@
  * debriefTrust                          lazy/debriefTrust.ts  DebriefScreen, LibraryScreen, progress chart
  * uxSettings settingsRecovery           lazy/settings.ts SettingsScreen, KeyVaultModal, BYO/language modals
  * uxHome                                lazy/home.ts     Home hub, SetupSheet, AI exam modal
+ * uxOnboarding                          lazy/onboarding.ts home key cards, wizard, trial, checklist, key vault, Warm-up, TPM
  */
 import app from './vi/app.json';
 import nav from './vi/nav.json';
@@ -43,7 +44,6 @@ import uxDebriefEntry from './vi/uxDebrief.entry.json';
 import uxMicEntry from './vi/uxMic.entry.json';
 import uxMode from './vi/uxMode.json';
 import uxHomeEntry from './vi/uxHome.entry.json';
-import uxOnboarding from './vi/uxOnboarding.json';
 import uxReview from './vi/uxReview.json';
 import uxProgress from './vi/uxProgress.json';
 import uxPlatform from './vi/uxPlatform.json';
@@ -60,6 +60,7 @@ import type uxDebrief from './vi/uxDebrief.json';
 import type uxSettings from './vi/uxSettings.json';
 import type uxNav from './vi/uxNav.json';
 import type uxHome from './vi/uxHome.json';
+import type uxOnboarding from './vi/uxOnboarding.json';
 
 /** Full key space (eager + lazy); drives `LocaleKey` so lazy keys stay type-checked. */
 type ViDictionary = {
@@ -166,7 +167,6 @@ registerLocaleFragment({
   uxMic: uxMicEntry,
   uxMode,
   uxHome: uxHomeEntry,
-  uxOnboarding,
   uxReview,
   uxProgress,
   uxPlatform,

@@ -1,10 +1,10 @@
-import { Bookmark, Compass, FilePlus2, Flame, KeyRound, MessageSquare } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Bookmark, Compass, FilePlus2, Flame, MessageSquare } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
 import type { LibraryTabId } from '../../core/storage/types';
 import { useAppStore } from '../../state/appStore';
+import { useOnboardingStore } from '../../state/onboardingStore';
 import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
 import { prefetchNow, prefetchOnIdle } from '../utils/prefetch';
 
 const loadSetupSheet = () => import('../components/setup/SetupSheet');
@@ -17,6 +17,9 @@ const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
 const ByoContentModal = lazy(loadByoModal);
 const QuickPlacementModal = lazy(loadPlacementModal);
 const HomeSpeakingHub = lazy(loadHub);
+const HomeKeyCards = lazy(() => import('../components/onboarding/HomeKeyCards'));
+const FirstRunWizard = lazy(() => import('../components/onboarding/FirstRunWizard'));
+const TryWithoutKey = lazy(() => import('../components/onboarding/TryWithoutKey'));
 const SetupSheet = lazy(loadSetupSheet);
 const AiExamGeneratorModal = lazy(loadAiExamModal);
 
@@ -58,10 +61,20 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
   const [isPlacementOpen, setIsPlacementOpen] = useState(false);
   const [isAiExamOpen, setIsAiExamOpen] = useState(false);
   const [setupRequest, setSetupRequest] = useState<SetupRequest | null>(null);
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [isTrialOpen, setIsTrialOpen] = useState(false);
+  const firstRunDismissed = useOnboardingStore((s) => s.firstRunDismissed);
+  const dismissFirstRun = useOnboardingStore((s) => s.dismissFirstRun);
+  const keyVaultRequest = useOnboardingStore((s) => s.keyVaultRequest);
+  const placementRequest = useOnboardingStore((s) => s.placementRequest);
+  const preferredBand = useAppStore((s) => s.settings.preferredBand);
+  const bandAtPlacementOpenRef = useRef<string | null>(null);
 
   useEffect(() => prefetchOnIdle([loadSetupSheet, loadByoModal, loadPlacementModal]), []);
 
   const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
+  const hasLiveSession = sessions.some((s) => !s.deletedAt);
+  const showFirstRun = !hasActiveKey && !hasLiveSession && !firstRunDismissed;
   const stats: StatTile[] = [
     {
       testId: 'home-stat-sessions',
@@ -100,11 +113,41 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
     setLocalVaultOpen(true);
   };
 
+  // Checklist steps ask Home (owner of the modals) to open them (`UX-NAV-09`).
+  const seenRequestsRef = useRef({ key: keyVaultRequest, placement: placementRequest });
+  useEffect(() => {
+    if (keyVaultRequest !== seenRequestsRef.current.key) {
+      seenRequestsRef.current.key = keyVaultRequest;
+      handleOpenKeyVault();
+    }
+    if (placementRequest !== seenRequestsRef.current.placement) {
+      seenRequestsRef.current.placement = placementRequest;
+      openPlacement();
+    }
+  });
+
+  const openPlacement = () => {
+    bandAtPlacementOpenRef.current = preferredBand;
+    setIsPlacementOpen(true);
+  };
+  const closePlacement = () => {
+    setIsPlacementOpen(false);
+    if (
+      bandAtPlacementOpenRef.current !== null &&
+      bandAtPlacementOpenRef.current !== preferredBand
+    ) {
+      useOnboardingStore.getState().confirmLevel();
+    }
+    bandAtPlacementOpenRef.current = null;
+  };
+
   const isLocalModalBlocking =
     (!onOpenKeyVault && localVaultOpen) ||
     isByoOpen ||
     isPlacementOpen ||
     isAiExamOpen ||
+    isWizardOpen ||
+    isTrialOpen ||
     setupRequest !== null;
 
   return (
@@ -123,34 +166,15 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         </h1>
 
         {!hasActiveKey && (
-          <Card
-            as="section"
-            aria-label={t('uxHome.connectKey.title')}
-            className="flex flex-col gap-2.5 p-4"
-          >
-            <div className="flex items-start gap-2.5">
-              <KeyRound
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-text)]"
-                aria-hidden="true"
-              />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                  {t('uxHome.connectKey.title')}
-                </h2>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {t('uxHome.connectKey.body')}
-                </p>
-              </div>
-            </div>
-            <Button
-              variant="secondary"
-              data-testid="empty-key-vault-cta"
-              onClick={handleOpenKeyVault}
-              className="w-full sm:w-auto sm:self-start"
-            >
-              {t('uxHome.connectKey.cta')}
-            </Button>
-          </Card>
+          <Suspense fallback={null}>
+            <HomeKeyCards
+              showFirstRun={showFirstRun}
+              onOpenWizard={() => setIsWizardOpen(true)}
+              onOpenTrial={() => setIsTrialOpen(true)}
+              onOpenKeyVault={handleOpenKeyVault}
+              onDismissFirstRun={dismissFirstRun}
+            />
+          </Suspense>
         )}
 
         <Suspense
@@ -208,7 +232,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           <Button
             variant="ghost"
             className="justify-start"
-            onClick={() => setIsPlacementOpen(true)}
+            onClick={openPlacement}
             onPointerEnter={() => prefetchNow(loadPlacementModal)}
             onFocus={() => prefetchNow(loadPlacementModal)}
           >
@@ -237,10 +261,25 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         )}
         {isByoOpen && <ByoContentModal isOpen={isByoOpen} onClose={() => setIsByoOpen(false)} />}
         {isPlacementOpen && (
-          <QuickPlacementModal isOpen={isPlacementOpen} onClose={() => setIsPlacementOpen(false)} />
+          <QuickPlacementModal isOpen={isPlacementOpen} onClose={closePlacement} />
         )}
         {isAiExamOpen && (
           <AiExamGeneratorModal isOpen={isAiExamOpen} onClose={() => setIsAiExamOpen(false)} />
+        )}
+        {isWizardOpen && (
+          <FirstRunWizard
+            isOpen
+            onClose={() => setIsWizardOpen(false)}
+            onOpenPlacement={openPlacement}
+            onTry={() => setIsTrialOpen(true)}
+          />
+        )}
+        {isTrialOpen && (
+          <TryWithoutKey
+            isOpen
+            onClose={() => setIsTrialOpen(false)}
+            onOpenKeyVault={handleOpenKeyVault}
+          />
         )}
         {setupRequest && (
           <SetupSheet
