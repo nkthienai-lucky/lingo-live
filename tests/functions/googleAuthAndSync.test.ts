@@ -8,9 +8,11 @@ import {
   type AuthEnv,
 } from '../../functions/_lib/googleAuth';
 import { handleAuthMeRequest } from '../../functions/api/auth/me';
+import { handleAuthVaultKeyRequest } from '../../functions/api/auth/vault-key';
 import { handleGoogleStartRequest } from '../../functions/api/auth/google/start';
 import { handleGoogleCallbackRequest } from '../../functions/api/auth/google/callback';
 import { handleLogoutRequest } from '../../functions/api/auth/logout';
+import { decryptVaultPayload, encryptVaultPayload } from '../../src/core/storage/BackupCrypto';
 import {
   handleSyncRequest,
   type D1DatabaseLike,
@@ -419,5 +421,153 @@ describe('Google OAuth 2.0 & Multi-User Cloudflare D1 Sync', () => {
     expect(bobPull.status).toBe(200);
     const bobBody = (await bobPull.json()) as SyncDeltaResponse;
     expect(bobBody.changes).toHaveLength(0);
+  });
+
+  it('derives deterministic per-user vaultKey on GET /api/auth/vault-key and enables 2-device encrypted Gemini key sync without storing raw keys in D1', async () => {
+    const db = new MultiTenantMockD1();
+    const env: SyncEnv = { ...TEST_ENV, DB: db };
+    const nowSec = Math.floor(Date.now() / 1000);
+    const aliceToken = await signCookiePayload(
+      {
+        sub: 'alice-vault-1',
+        email: 'alice@example.com',
+        name: 'Alice',
+        iat: nowSec,
+        exp: nowSec + 3600,
+      },
+      TEST_ENV,
+    );
+    const bobToken = await signCookiePayload(
+      {
+        sub: 'bob-vault-2',
+        email: 'bob@example.com',
+        name: 'Bob',
+        iat: nowSec,
+        exp: nowSec + 3600,
+      },
+      TEST_ENV,
+    );
+
+    const postRes = await handleAuthVaultKeyRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/auth/vault-key', { method: 'POST' }),
+      env,
+    );
+    expect(postRes.status).toBe(405);
+    expect(postRes.headers.get('Allow')).toBe('GET');
+
+    const unauthRes = await handleAuthVaultKeyRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/auth/vault-key'),
+      env,
+    );
+    expect(unauthRes.status).toBe(401);
+    expect(unauthRes.headers.get('Cache-Control')).toContain('no-store');
+
+    const aliceKeyRes1 = await handleAuthVaultKeyRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/auth/vault-key', {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(aliceToken!)}` },
+      }),
+      env,
+    );
+    expect(aliceKeyRes1.status).toBe(200);
+    expect(aliceKeyRes1.headers.get('Cache-Control')).toBe('no-store, private');
+    const aliceVaultKey1 = ((await aliceKeyRes1.json()) as { vaultKey: string }).vaultKey;
+    expect(aliceVaultKey1.length).toBeGreaterThanOrEqual(32);
+
+    const aliceKeyRes2 = await handleAuthVaultKeyRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/auth/vault-key', {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(aliceToken!)}` },
+      }),
+      env,
+    );
+    expect(((await aliceKeyRes2.json()) as { vaultKey: string }).vaultKey).toBe(aliceVaultKey1);
+
+    const bobKeyRes = await handleAuthVaultKeyRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/auth/vault-key', {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(bobToken!)}` },
+      }),
+      env,
+    );
+    const bobVaultKey = ((await bobKeyRes.json()) as { vaultKey: string }).vaultKey;
+    expect(bobVaultKey).not.toBe(aliceVaultKey1);
+
+    const overrideKeyRes = await handleAuthVaultKeyRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/auth/vault-key', {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(aliceToken!)}` },
+      }),
+      { ...env, KEY_VAULT_SECRET: 'custom-explicit-key-vault-secret' },
+    );
+    expect(((await overrideKeyRes.json()) as { vaultKey: string }).vaultKey).not.toBe(
+      aliceVaultKey1,
+    );
+
+    // Device A encrypts Alice's Gemini API key and uploads to /api/sync
+    const rawKeyValue = 'AIzaSyTEST_ACCOUNT_SYNC_KEY_001';
+    const encrypted = await encryptVaultPayload(
+      [
+        {
+          id: 'k-acc-1',
+          label: 'Google Account Key',
+          apiKey: rawKeyValue,
+          isActive: true,
+          discoveredLiveModels: ['gemini-4-live'],
+          discoveredEvalModels: ['gemini-4-hydrogen'],
+          updatedAt: 5000,
+        },
+      ],
+      aliceVaultKey1,
+    );
+    const pushRes = await handleSyncRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/sync', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://lingo-live-ea1.pages.dev',
+          Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(aliceToken!)}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          cursor: null,
+          upserts: [
+            {
+              entityType: 'encryptedKeyVault',
+              entityId: 'default',
+              payloadJson: JSON.stringify(encrypted),
+              updatedAt: 5000,
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(pushRes.status).toBe(200);
+
+    // Ensure D1 stores only ciphertext (never raw AIza key)
+    for (const row of db.rows.values()) {
+      expect(row.payload_json).not.toContain('AIzaSy');
+    }
+
+    // Device B (fresh sign-in as Alice) pulls encryptedKeyVault and decrypts cleanly
+    const pullRes = await handleSyncRequest(
+      new Request('https://lingo-live-ea1.pages.dev/api/sync', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://lingo-live-ea1.pages.dev',
+          Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(aliceToken!)}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ cursor: null, upserts: [] }),
+      }),
+      env,
+    );
+    const pullBody = (await pullRes.json()) as SyncDeltaResponse;
+    const vaultRow = pullBody.changes.find((c) => c.entityType === 'encryptedKeyVault');
+    expect(vaultRow).toBeDefined();
+
+    const decrypted = await decryptVaultPayload(JSON.parse(vaultRow!.payloadJson), aliceVaultKey1);
+    expect(decrypted).toHaveLength(1);
+    expect(decrypted[0]?.apiKey).toBe(rawKeyValue);
+
+    await expect(
+      decryptVaultPayload(JSON.parse(vaultRow!.payloadJson), bobVaultKey, 'LL-SYNC-804'),
+    ).rejects.toThrow();
   });
 });

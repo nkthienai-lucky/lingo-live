@@ -10,6 +10,7 @@ export interface AuthEnv {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
+  KEY_VAULT_SECRET?: string;
 }
 
 export interface PagesAuthContextLike {
@@ -265,4 +266,38 @@ export async function getAuthenticatedGoogleSession(
     return null;
   }
   return payload;
+}
+
+/**
+ * Derives a deterministic 256-bit per-user passphrase for encrypting/decrypting the user's
+ * Gemini API Key Vault client-side when signed in with Google (`KEY_VAULT_SECRET` -> `SESSION_SECRET` -> `GOOGLE_CLIENT_SECRET`).
+ */
+export async function deriveUserVaultSecret(userSub: string, env: AuthEnv): Promise<string | null> {
+  const normalizedSub = userSub.trim();
+  if (!normalizedSub) {
+    return null;
+  }
+  const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
+  const masterSecret =
+    env.KEY_VAULT_SECRET?.trim() ||
+    env.SESSION_SECRET?.trim() ||
+    (clientSecret ? `${clientSecret}:lingo-live-account-vault-v1` : null);
+  if (!masterSecret) {
+    return null;
+  }
+
+  const keyMaterial = await crypto.subtle.digest('SHA-256', textEncoder.encode(masterSecret));
+  const hmacKey = await crypto.subtle.importKey(
+    'raw',
+    keyMaterial,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sigBuf = await crypto.subtle.sign(
+    'HMAC',
+    hmacKey,
+    textEncoder.encode(`lingo-live-vault-v1:google:${normalizedSub}`),
+  );
+  return base64UrlEncodeBytes(new Uint8Array(sigBuf));
 }

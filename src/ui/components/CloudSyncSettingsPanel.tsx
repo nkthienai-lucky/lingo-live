@@ -92,7 +92,8 @@ export function CloudSyncSettingsPanel() {
               Tài khoản Google &amp; Đồng bộ đám mây
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Tự động lưu lịch sử, tiến độ, sổ lỗi và sổ cụm từ qua tài khoản Google.
+              Tự động lưu lịch sử, tiến độ, sổ lỗi, sổ cụm từ và Gemini API Key (mã hóa) qua tài
+              khoản Google.
             </p>
           </div>
         </div>
@@ -184,6 +185,15 @@ export function CloudSyncSettingsPanel() {
               </button>
             </div>
           </div>
+
+          {googleDbReady && (
+            <p
+              data-testid="google-key-sync-badge"
+              className="text-xs font-medium text-[var(--state-success)]"
+            >
+              Gemini API Key được mã hóa AES-GCM và tự động đồng bộ theo tài khoản Google.
+            </p>
+          )}
 
           {syncBusy && (
             <div

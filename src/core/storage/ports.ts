@@ -67,7 +67,11 @@ export interface LocalDbAdapter {
  * Optional Cloudflare D1 delta-JSON sync port (`SPEC-API-01` §4.1, `ADR-005`).
  */
 export interface CloudSyncAdapter {
-  syncDelta(options?: { passphrase?: string; useSessionCookie?: boolean }): Promise<{
+  syncDelta(options?: {
+    passphrase?: string;
+    useSessionCookie?: boolean;
+    includeApiKeys?: boolean;
+  }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;

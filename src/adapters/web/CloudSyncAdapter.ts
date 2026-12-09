@@ -366,7 +366,11 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     };
   }
 
-  async syncDelta(options?: { passphrase?: string; useSessionCookie?: boolean }): Promise<{
+  async syncDelta(options?: {
+    passphrase?: string;
+    useSessionCookie?: boolean;
+    includeApiKeys?: boolean;
+  }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
@@ -383,14 +387,16 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
 
     const endpointUrl = this.resolveEndpoint(settings);
     const hasPriorSync = settings.syncCursor != null || settings.lastSyncedAt != null;
-    if (
+    if (!hasPriorSync) {
+      this.lastPushedByEndpoint.set(endpointUrl, 0);
+      this.lastVaultPushedByEndpoint.set(endpointUrl, 0);
+      this.pendingVaultByEndpoint.set(endpointUrl, undefined);
+    } else if (
       !this.lastPushedByEndpoint.has(endpointUrl) ||
       !this.lastVaultPushedByEndpoint.has(endpointUrl) ||
       !this.pendingVaultByEndpoint.has(endpointUrl)
     ) {
-      const persisted = hasPriorSync
-        ? this.readPersistedWatermark(endpointUrl)
-        : { lastPushedClientAt: 0, lastVaultPushedAt: 0 };
+      const persisted = this.readPersistedWatermark(endpointUrl);
       if (!this.lastPushedByEndpoint.has(endpointUrl)) {
         this.lastPushedByEndpoint.set(endpointUrl, persisted.lastPushedClientAt);
       }
@@ -412,7 +418,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     let pushedVaultUpdatedAt: number | null = null;
     let pushedVaultPayloadJson: string | undefined;
 
-    if (settings.syncIncludeApiKeys && passphrase) {
+    if (passphrase && (settings.syncIncludeApiKeys || options?.includeApiKeys)) {
       const [rawKeys, vaultRevision] = await Promise.all([
         this.keyVault.exportRawKeys(),
         this.keyVault.getVaultRevision ? this.keyVault.getVaultRevision() : Promise.resolve(0),
@@ -423,7 +429,7 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       const effectiveVaultRevision = Math.max(vaultRevision, maxKeyUpdatedAt);
       const vaultChanged =
         effectiveVaultRevision > currentVaultWatermark ||
-        (rawKeys.length > 0 && currentVaultWatermark === 0 && settings.updatedAt > 0);
+        (rawKeys.length > 0 && currentVaultWatermark === 0);
 
       if (vaultChanged) {
         const envelopeUpdatedAt = Math.max(effectiveVaultRevision, 1);

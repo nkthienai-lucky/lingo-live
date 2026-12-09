@@ -1046,4 +1046,79 @@ describe('WebCloudSyncAdapter', () => {
     const countChunks = chunkEnvelopes(manySmall, 100, 750_000);
     expect(countChunks.map((c) => c.length)).toEqual([100, 5]);
   });
+
+  it('syncs encryptedKeyVault when includeApiKeys:true even if settings.syncIncludeApiKeys is false, and resets watermarks on fresh sign-in', async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'account-key-sync-token' };
+    const fetchViaHandler: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      return handleSyncRequest(
+        new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+        env,
+      );
+    };
+
+    const dbA = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await dbA.open();
+    const vaultA = new WebCryptoKeyVault(dbA);
+    await vaultA.saveLocalSecret('sync_token', 'account-key-sync-token');
+    await vaultA.saveKey({
+      id: 'k-auto-1',
+      label: 'Auto Account Key',
+      apiKey: 'AIzaSyTEST_MOCK_AUTO_SYNC_9876543',
+      isActive: true,
+      discoveredLiveModels: ['gemini-4-live'],
+      discoveredEvalModels: ['gemini-4-hydrogen'],
+      updatedAt: 3000,
+    });
+    // Explicitly keep settings.updatedAt = 0 and syncIncludeApiKeys = false
+    await dbA.saveSettings(makeSettings({ syncIncludeApiKeys: false, updatedAt: 0 }));
+
+    const syncA = new WebCloudSyncAdapter({
+      localDb: dbA,
+      keyVault: vaultA,
+      fetchImpl: fetchViaHandler,
+    });
+
+    const pushRes = await syncA.syncDelta({
+      passphrase: 'derived-google-vault-secret-1234',
+      includeApiKeys: true,
+    });
+    expect(pushRes.pushed).toBe(1);
+
+    // Simulate a second device/account state where syncCursor & lastSyncedAt were reset on sign-out
+    const dbB = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+    await dbB.open();
+    const vaultB = new WebCryptoKeyVault(dbB);
+    await vaultB.saveLocalSecret('sync_token', 'account-key-sync-token');
+    await dbB.saveSettings(makeSettings({ syncCursor: null, lastSyncedAt: null, updatedAt: 0 }));
+
+    const syncB = new WebCloudSyncAdapter({
+      localDb: dbB,
+      keyVault: vaultB,
+      fetchImpl: fetchViaHandler,
+    });
+    const pullRes = await syncB.syncDelta({
+      passphrase: 'derived-google-vault-secret-1234',
+      includeApiKeys: true,
+    });
+    expect(pullRes.pulled).toBe(1);
+
+    const imported = await vaultB.getActiveKey();
+    expect(imported?.rawApiKey).toBe('AIzaSyTEST_MOCK_AUTO_SYNC_9876543');
+
+    // Simulate sign-out clearing syncCursor/lastSyncedAt then re-signing in on same adapter instance
+    const refreshedB = await dbB.getSettings();
+    await dbB.saveSettings({ ...refreshedB, syncCursor: null, lastSyncedAt: null });
+    await vaultB.deleteKey('k-auto-1');
+
+    const resyncB = await syncB.syncDelta({
+      passphrase: 'derived-google-vault-secret-1234',
+      includeApiKeys: true,
+    });
+    expect(resyncB.pushed).toBeGreaterThanOrEqual(1);
+
+    dbA.close();
+    dbB.close();
+  });
 });

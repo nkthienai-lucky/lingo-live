@@ -37,6 +37,8 @@ export function GeminiApiKeyPanel({
   const apiKeys = useAppStore((s) => s.apiKeys);
   const activeKeyId = useAppStore((s) => s.activeKeyId);
   const settings = useAppStore((s) => s.settings);
+  const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
+  const googleDbReady = useAppStore((s) => s.googleDbReady);
   const addAndTestApiKey = useAppStore((s) => s.addAndTestApiKey);
   const switchActiveKey = useAppStore((s) => s.switchActiveKey);
   const deleteApiKey = useAppStore((s) => s.deleteApiKey);
@@ -299,6 +301,21 @@ export function GeminiApiKeyPanel({
           </ul>
         )}
       </div>
+
+      {(googleAuthStatus === 'signed_in' && googleDbReady) || googleAuthStatus === 'signed_out' ? (
+        <p
+          data-testid="key-vault-sync-note"
+          className={`text-xs ${
+            googleAuthStatus === 'signed_in' && googleDbReady
+              ? 'font-medium text-[var(--state-success)]'
+              : 'text-[var(--text-secondary)]'
+          }`}
+        >
+          {googleAuthStatus === 'signed_in' && googleDbReady
+            ? 'Key được mã hóa và tự động lưu theo tài khoản Google — đăng nhập ở máy khác là dùng ngay.'
+            : 'Key hiện lưu trên trình duyệt này. Đăng nhập Google ở Cài đặt để tự đồng bộ sang thiết bị khác.'}
+        </p>
+      ) : null}
 
       {activeKey && settings.liveModelId && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">

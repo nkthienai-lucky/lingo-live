@@ -256,6 +256,34 @@ const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
 const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
+let googleAccountVaultSecret: string | null = null;
+
+async function fetchGoogleAccountVaultSecret(): Promise<string | null> {
+  if (googleAccountVaultSecret) {
+    return googleAccountVaultSecret;
+  }
+  if (typeof globalThis.fetch !== 'function') {
+    return null;
+  }
+  try {
+    const res = await globalThis.fetch('/api/auth/vault-key', {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const data = (await res.json()) as { vaultKey?: unknown };
+    if (typeof data.vaultKey === 'string' && data.vaultKey.trim().length >= 16) {
+      googleAccountVaultSecret = data.vaultKey.trim();
+      return googleAccountVaultSecret;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function mapAuthErrorMessage(code: string): string {
   switch (code) {
@@ -1661,6 +1689,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         settings: nextSettings,
         lastAppError: null,
       });
+      scheduleAutoGoogleSync(get);
       return { profile: savedRecord, discovered };
     } catch (err) {
       const appErr = toAppError(err, 'LL-AUTH-103');
@@ -1725,6 +1754,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       set({ apiKeys: keys, activeKeyId: activeId, settings: nextSettings, lastAppError: null });
+      scheduleAutoGoogleSync(get);
     } catch (err) {
       const appErr = toAppError(err, 'LL-AUTH-101');
       set({ lastAppError: appErr });
@@ -1739,6 +1769,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const keys = await adapters.keyStorage.listKeys();
       const activeId = keys.find((k) => k.isActive)?.id ?? null;
       set({ apiKeys: keys, activeKeyId: activeId, lastAppError: null });
+      scheduleAutoGoogleSync(get);
     } catch (err) {
       const appErr = toAppError(err, 'LL-AUTH-103');
       set({ lastAppError: appErr });
@@ -2369,7 +2400,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         googleDbReady: dbReady,
       });
 
+      if (!authenticated) {
+        googleAccountVaultSecret = null;
+      }
+
       if (authenticated && dbReady && get().adapters && !get().syncBusy) {
+        await fetchGoogleAccountVaultSecret();
         void get()
           .runCloudSync()
           .catch(() => undefined);
@@ -2387,6 +2423,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   async signOutGoogle() {
+    googleAccountVaultSecret = null;
     if (autoSyncTimerId !== null) {
       clearTimeout(autoSyncTimerId);
       autoSyncTimerId = null;
@@ -2448,10 +2485,18 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const useSessionCookie = get().googleAuthStatus === 'signed_in';
     set({ syncBusy: true, lastAppError: null });
     try {
+      const accountSecret =
+        passphrase === undefined && useSessionCookie
+          ? (googleAccountVaultSecret ?? (await fetchGoogleAccountVaultSecret()) ?? undefined)
+          : undefined;
+      const effectivePassphrase = passphrase ?? accountSecret;
       const syncOpts =
-        passphrase !== undefined || useSessionCookie
+        effectivePassphrase !== undefined || useSessionCookie
           ? {
-              ...(passphrase !== undefined ? { passphrase } : {}),
+              ...(effectivePassphrase !== undefined ? { passphrase: effectivePassphrase } : {}),
+              ...(accountSecret !== undefined && passphrase === undefined
+                ? { includeApiKeys: true }
+                : {}),
               ...(useSessionCookie ? { useSessionCookie: true } : {}),
             }
           : undefined;
@@ -2496,6 +2541,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
 /** Resets `useAppStore` back to clean initial defaults between test runs. */
 export function resetAppStoreForTesting(): void {
+  googleAccountVaultSecret = null;
   if (autoSyncTimerId !== null) {
     clearTimeout(autoSyncTimerId);
     autoSyncTimerId = null;
