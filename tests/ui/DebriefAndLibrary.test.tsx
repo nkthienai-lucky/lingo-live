@@ -21,6 +21,8 @@ import { MistakeBankPanel } from '../../src/ui/components/MistakeBankPanel';
 import { PhrasebookPanel } from '../../src/ui/components/PhrasebookPanel';
 import { DebriefScreen } from '../../src/ui/screens/DebriefScreen';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
+import { StudyPathPanel } from '../../src/ui/components/m3/StudyPathPanel';
+import { useUiEphemeralStore } from '../../src/state/uiEphemeralStore';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 
 function makeDefaultSettings(overrides: Partial<AppSettings> = {}): AppSettings {
@@ -1213,7 +1215,15 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         expect(screen.getByRole('table', { name: /Bảng điểm Radar kỹ năng/i })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Lộ trình 15 bài/i }));
+      // The 15-lesson path moved to Khám phá (UX-NAV-40): Tiến độ only links to it.
+      expect(screen.queryByRole('button', { name: /^Lộ trình 15 bài$/i })).toBeNull();
+      fireEvent.click(screen.getByTestId('review-open-study-path-btn'));
+      expect(useUiEphemeralStore.getState().exploreTab).toBe('path');
+      expect(setScreenSpy).toHaveBeenCalledWith('explore');
+      setScreenSpy.mockClear();
+
+      cleanup();
+      render(<StudyPathPanel language="en" />);
       await waitFor(() => {
         expect(screen.getByTestId('study-path-panel')).toBeInTheDocument();
         expect(screen.getByTestId('study-lesson-en-sp-15')).toBeInTheDocument();

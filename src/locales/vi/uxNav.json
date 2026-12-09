@@ -24,10 +24,7 @@
   "review": {
     "title": "Ôn tập",
     "subtitle": "Sổ lỗi, cụm câu, lịch sử và tiến độ của bạn.",
-    "subTab": {
-      "charts": "Biểu đồ & Radar",
-      "path": "Lộ trình 15 bài"
-    }
+    "openStudyPath": "Xem Lộ trình 15 bài ở Khám phá"
   },
   "catalog": {
     "loading": "Đang tải kho tình huống...",

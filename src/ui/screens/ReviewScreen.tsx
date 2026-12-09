@@ -11,11 +11,11 @@ import { Tabs, type TabItem } from '../components/ui/Tabs';
 import { LibraryHistoryPanel } from '../components/library/LibraryHistoryPanel';
 import { ProgressLanguageFilter } from '../components/m4/ProgressLanguageFilter';
 import '../../locales/lazy/progress';
+import { useUiEphemeralStore } from '../../state/uiEphemeralStore';
 import { useRememberedScroll } from '../nav/useRememberedScroll';
 import { formatUiError } from '../utils/formatUiError';
 
 const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
-const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
 const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
 const SpeakingProgressChart = lazy(() => import('../components/m4/SpeakingProgressChart'));
 
@@ -58,7 +58,6 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
 
   const activeTab = useAppStore((s) => s.activeLibraryTab);
   const setActiveTab = useAppStore((s) => s.setActiveLibraryTab);
-  const [progressSubTab, setProgressSubTab] = useState<'charts' | 'study_path'>('charts');
   const [progressLanguage, setProgressLanguage] = useState<string>(
     () => settings.preferredLanguage || 'all',
   );
@@ -72,7 +71,7 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
       return;
     }
     scrollToTopRespectingMotion();
-  }, [activeTab, progressSubTab]);
+  }, [activeTab]);
 
   const visibleSessions = useMemo(
     () =>
@@ -91,6 +90,12 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
     () => phrasebook.filter((p) => p.deletedAt == null).length,
     [phrasebook],
   );
+
+  // The 15-lesson path lives in Khám phá (`UX-NAV-40`); this is the one link back to it.
+  const openStudyPath = () => {
+    useUiEphemeralStore.getState().setExploreTab('path');
+    useAppStore.getState().setActiveScreen('explore');
+  };
 
   const handleOpenKeyVault = () => {
     if (onOpenKeyVault) {
@@ -202,36 +207,15 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
             aria-labelledby="library-tab-progress"
             className="lingo-panel-in flex flex-col gap-5"
           >
-            <div
-              role="group"
-              aria-label={t('screens.library.progressSubtabs')}
-              className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto sm:grid-cols-2"
+            <button
+              type="button"
+              data-testid="review-open-study-path-btn"
+              onClick={openStudyPath}
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 self-start rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] sm:w-auto"
             >
-              <button
-                type="button"
-                aria-pressed={progressSubTab === 'charts'}
-                onClick={() => setProgressSubTab('charts')}
-                className={`lingo-press lingo-focusable min-h-11 sm:min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                  progressSubTab === 'charts'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {t('uxNav.review.subTab.charts')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={progressSubTab === 'study_path'}
-                onClick={() => setProgressSubTab('study_path')}
-                className={`lingo-press lingo-focusable min-h-11 sm:min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                  progressSubTab === 'study_path'
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {t('uxNav.review.subTab.path')}
-              </button>
-            </div>
+              <Compass className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              {t('uxNav.review.openStudyPath')}
+            </button>
 
             <Suspense
               fallback={
@@ -249,23 +233,11 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
                 </div>
               }
             >
-              {progressSubTab === 'charts' ? (
-                <div key="charts" className="lingo-panel-in flex flex-col gap-5">
-                  <ProgressLanguageFilter value={progressLanguage} onChange={setProgressLanguage} />
-                  <SpeakingProgressChart languageFilter={progressLanguage} />
-                  <WeaknessRadarSvg
-                    language={progressLanguage}
-                    onOpenKeyVault={handleOpenKeyVault}
-                  />
-                </div>
-              ) : (
-                <div key="study_path" className="lingo-panel-in">
-                  <StudyPathPanel
-                    language={settings.preferredLanguage}
-                    onOpenKeyVault={handleOpenKeyVault}
-                  />
-                </div>
-              )}
+              <div key="charts" className="lingo-panel-in flex flex-col gap-5">
+                <ProgressLanguageFilter value={progressLanguage} onChange={setProgressLanguage} />
+                <SpeakingProgressChart languageFilter={progressLanguage} />
+                <WeaknessRadarSvg language={progressLanguage} onOpenKeyVault={handleOpenKeyVault} />
+              </div>
             </Suspense>
           </div>
         )}
