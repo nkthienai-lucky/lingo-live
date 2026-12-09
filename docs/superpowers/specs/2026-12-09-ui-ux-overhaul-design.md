@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-V2` |
-| **Phiên bản** | `v0.1` |
+| **Phiên bản** | `v0.2` *(ghi quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
 | **Trạng thái** | `DRAFT` — chờ chủ sản phẩm duyệt §9 (Quyết định cần chốt) trước khi mở milestone |
 | **Ngày** | `2026-12-09` |
 | **Commit tham chiếu** | `c9dbda5` (`main`) |
@@ -196,6 +196,10 @@ Nói thử không key, chi phí theo phút nói, SRS đến hạn, biểu đồ 
 | `OD-06` | Mode Pronunciation với người A0: giữ mẹo tiếng Việt **trong audio** hay chuyển sang **chỉ hiển thị chữ**? | Chuyển sang chữ trên UI để khớp `BR-08` | `PromptBuilder`, `SPEC-FUNC-01`, `AGENTS.md` §2.4 |
 | `OD-07` | Mở **track bảo mật** cho `S-1` (Sync key) trước khi viết copy riêng tư/sync mới? | **Có**, chạy song song `UX-0` | `ADR-005`, `BR-35`, copy `KeyVaultModal`/`CloudSyncSettingsPanel` |
 | `OD-08` | Đưa `UX-0` vào **bản vá `0.3.x`** ngay, hay gộp vào milestone `M5`? | Bản vá riêng: toàn bộ là sửa lỗi/ngõ cụt | Lịch phát hành, `CHANGELOG.md` (`fix:`) |
+
+**Kết quả (cập nhật 2026-12-09, theo `PLAN-UX-V2` §0.1 và `PROJECT_STATE.md` §5):** `OD-04` **Có** (nói thử không key); `OD-05` **Có** (IA 4 tab); `OD-06` mẹo tiếng Việt chỉ hiển thị chữ trên UI (khớp `BR-08`); `OD-07` **vẫn mở** — không thiết kế lại mật mã trong đợt này, chỉ copy trung thực và ghi chú đính chính `ADR-005`/`BR-35`, phương án passphrase E2EE chờ chủ sản phẩm quyết định (`PLAN-UX-V2` §7 `D-1`); `OD-08` **đã xong** (`UX-0` đã merge, PR `nkthienai-lucky/lingo-live#1`).
+
+**Tiến độ:** `UX-1` Nền tảng (`WP-1.0..1.4`) đã triển khai trên nhánh `feat/ux-1-foundations`, chờ review/CI; `UX-2`/`UX-3` chưa bắt đầu.
 
 ---
 

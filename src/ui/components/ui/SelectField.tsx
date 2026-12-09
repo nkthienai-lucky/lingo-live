@@ -8,11 +8,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
+import { t } from '../../../locales';
 
 export interface SelectFieldProps extends Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
@@ -126,6 +128,7 @@ export function SelectField({
   onMouseDown,
   onKeyDown,
   onBlur,
+  onFocus,
   ...selectProps
 }: SelectFieldProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -135,6 +138,9 @@ export function SelectField({
   const [openUpward, setOpenUpward] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const typeaheadRef = useRef({ text: '', at: 0 });
+  const [focusVisible, setFocusVisible] = useState(false);
+  const lastInputWasKeyboardRef = useRef(false);
 
   const entries = useMemo(() => parseSelectChildren(children), [children]);
   const options = useMemo(
@@ -154,6 +160,8 @@ export function SelectField({
     options.find((opt) => !opt.disabled) ??
     options[0];
   const displayLabel = selectedOption?.label ?? resolvedValue;
+
+  const optionId = (optionIndex: number) => `${listboxId}-opt-${optionIndex}`;
 
   const openPopover = () => {
     if (disabled || options.length === 0) {
@@ -185,6 +193,9 @@ export function SelectField({
     };
     const handleGlobalKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Esc dismisses only the popover; an enclosing ModalShell / Stage must not also react.
+        event.stopPropagation();
+        event.preventDefault();
         setIsOpen(false);
       }
     };
@@ -221,7 +232,19 @@ export function SelectField({
     setIsOpen(false);
   };
 
+  const handleSelectFocus = (event: ReactFocusEvent<HTMLSelectElement>) => {
+    onFocus?.(event);
+    let visible = lastInputWasKeyboardRef.current;
+    try {
+      visible = event.currentTarget.matches(':focus-visible') || visible;
+    } catch {
+      // Older WebViews without `:focus-visible`: fall back to the keyboard heuristic.
+    }
+    setFocusVisible(visible);
+  };
+
   const handleSelectMouseDown = (event: ReactMouseEvent<HTMLSelectElement>) => {
+    lastInputWasKeyboardRef.current = false;
     onMouseDown?.(event);
     if (event.defaultPrevented || disabled || event.button !== 0) {
       return;
@@ -236,6 +259,7 @@ export function SelectField({
   };
 
   const handleSelectKeyDown = (event: ReactKeyboardEvent<HTMLSelectElement>) => {
+    lastInputWasKeyboardRef.current = true;
     onKeyDown?.(event);
     if (event.defaultPrevented || disabled) {
       return;
@@ -284,6 +308,23 @@ export function SelectField({
       }
     } else if (event.key === 'Tab') {
       setIsOpen(false);
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // Typeahead: stop the real <select> from changing its own value behind the popover, buffer
+      // keystrokes for ~500ms and move the highlight to the first enabled label that starts with them.
+      event.preventDefault();
+      const now = Date.now();
+      const buffer = typeaheadRef.current;
+      buffer.text = now - buffer.at > 500 ? event.key : buffer.text + event.key;
+      buffer.at = now;
+      const needle = buffer.text.toLowerCase();
+      const start = needle.length === 1 ? highlightedIndex + 1 : Math.max(highlightedIndex, 0);
+      for (let step = 0; step < options.length; step += 1) {
+        const idx = (start + step + options.length) % options.length;
+        if (!options[idx].disabled && options[idx].label.toLowerCase().startsWith(needle)) {
+          setHighlightedIndex(idx);
+          break;
+        }
+      }
     }
   };
 
@@ -293,6 +334,7 @@ export function SelectField({
   return (
     <div
       ref={wrapperRef}
+      data-focus-visible={focusVisible ? 'true' : undefined}
       className={`group relative flex w-full min-w-0 items-center ${isOpen ? 'z-50' : ''} ${wrapperClassName}`.trim()}
     >
       {/* Visual themed control face (no native OS triangle) */}
@@ -302,7 +344,7 @@ export function SelectField({
           isOpen
             ? 'border-[var(--accent-text)] bg-[var(--surface-control-hover)] ring-2 ring-[var(--ring-soft)]'
             : 'border-[var(--border-control)] group-hover:border-[var(--border-control-hover)] group-hover:bg-[var(--surface-control-hover)]'
-        } ${disabled ? 'opacity-55' : ''} ${paddingClass} ${selectClassName}`.trim()}
+        } group-data-[focus-visible=true]:border-[var(--accent-text)] group-data-[focus-visible=true]:ring-2 group-data-[focus-visible=true]:ring-[var(--ring-focus,var(--ring-soft))] ${disabled ? 'opacity-55' : ''} ${paddingClass} ${selectClassName}`.trim()}
       >
         {icon && (
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]">
@@ -324,10 +366,17 @@ export function SelectField({
         value={value}
         defaultValue={value === undefined ? defaultValue : undefined}
         disabled={disabled}
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-activedescendant={
+          isOpen && highlightedIndex >= 0 ? optionId(highlightedIndex) : undefined
+        }
         onMouseDown={handleSelectMouseDown}
         onKeyDown={handleSelectKeyDown}
+        onFocus={handleSelectFocus}
         onBlur={(event) => {
           onBlur?.(event);
+          setFocusVisible(false);
           const nextTarget = event.relatedTarget as Node | null;
           if (!nextTarget || !wrapperRef.current?.contains(nextTarget)) {
             setIsOpen(false);
@@ -347,13 +396,10 @@ export function SelectField({
               event.preventDefault();
               setIsOpen(false);
             }}
-            className="hidden max-sm:fixed max-sm:inset-0 max-sm:z-[55] max-sm:block max-sm:bg-black/55"
+            className="hidden max-sm:fixed max-sm:inset-0 max-sm:z-[55] max-sm:block max-sm:bg-[var(--scrim,rgb(2_6_23/0.55))]"
           />
           <div
-            id={listboxId}
-            role="listbox"
-            aria-label={selectProps['aria-label'] ?? 'Tùy chọn'}
-            className={`lingo-popover-in z-50 overflow-y-auto rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-1.5 [box-shadow:var(--shadow-popover)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[max(4.75rem,env(safe-area-inset-bottom))] max-sm:top-auto max-sm:z-[60] max-sm:max-h-[54vh] max-sm:min-w-0 max-sm:rounded-2xl max-sm:p-2 sm:absolute sm:max-h-64 sm:min-w-[220px] ${
+            className={`lingo-popover-in z-50 overflow-y-auto rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-1.5 [box-shadow:var(--shadow-popover)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[max(4.75rem,env(safe-area-inset-bottom))] max-sm:top-auto max-sm:z-[60] max-sm:max-h-[54dvh] max-sm:min-w-0 max-sm:rounded-2xl max-sm:p-2 sm:absolute sm:max-h-64 sm:min-w-[220px] ${
               alignRight ? 'sm:left-auto sm:right-0' : 'sm:left-0 sm:right-0'
             } ${openUpward ? 'sm:bottom-[calc(100%+6px)]' : 'sm:top-[calc(100%+6px)]'}`}
           >
@@ -364,74 +410,82 @@ export function SelectField({
                 </span>
                 <button
                   type="button"
-                  aria-label="Đóng danh sách"
+                  aria-label={t('uxOverlay.select.closeList')}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setIsOpen(false)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             )}
-            {entries.map((entry, idx) => {
-              if (entry.kind === 'group') {
+            <div
+              id={listboxId}
+              role="listbox"
+              aria-label={selectProps['aria-label'] ?? t('uxOverlay.select.options')}
+            >
+              {entries.map((entry, idx) => {
+                if (entry.kind === 'group') {
+                  return (
+                    <div
+                      key={`grp-${idx}-${entry.label}`}
+                      role="presentation"
+                      className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+                    >
+                      {entry.label}
+                    </div>
+                  );
+                }
+                optionCursor += 1;
+                const currentOptionIndex = optionCursor;
+                const isSelected = entry.value === resolvedValue;
+                const isHighlighted = currentOptionIndex === highlightedIndex;
+                const hint = optionDescriptions?.[entry.value];
                 return (
-                  <div
-                    key={`grp-${idx}-${entry.label}`}
-                    className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+                  <button
+                    key={`opt-${entry.value}-${idx}`}
+                    id={optionId(currentOptionIndex)}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    disabled={entry.disabled}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => {
+                      if (!entry.disabled) {
+                        setHighlightedIndex(currentOptionIndex);
+                      }
+                    }}
+                    onClick={() => {
+                      if (!entry.disabled) {
+                        commitValue(entry.value);
+                      }
+                    }}
+                    className={`flex w-full items-start justify-between gap-2 min-h-11 rounded-lg px-2.5 py-2 text-left text-sm transition-colors sm:min-h-0 disabled:cursor-not-allowed disabled:opacity-45 ${
+                      isSelected
+                        ? 'bg-[var(--tint-brand-bg)] text-[var(--text-primary)] font-semibold'
+                        : isHighlighted
+                          ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                    }`}
                   >
-                    {entry.label}
-                  </div>
-                );
-              }
-              optionCursor += 1;
-              const currentOptionIndex = optionCursor;
-              const isSelected = entry.value === resolvedValue;
-              const isHighlighted = currentOptionIndex === highlightedIndex;
-              const hint = optionDescriptions?.[entry.value];
-              return (
-                <button
-                  key={`opt-${entry.value}-${idx}`}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  disabled={entry.disabled}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => {
-                    if (!entry.disabled) {
-                      setHighlightedIndex(currentOptionIndex);
-                    }
-                  }}
-                  onClick={() => {
-                    if (!entry.disabled) {
-                      commitValue(entry.value);
-                    }
-                  }}
-                  className={`flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                    isSelected
-                      ? 'bg-[var(--tint-brand-bg)] text-[var(--text-primary)] font-semibold'
-                      : isHighlighted
-                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
-                  }`}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words leading-snug">{entry.label}</span>
-                    {hint && (
-                      <span className="mt-0.5 block text-xs font-normal leading-snug text-[var(--text-secondary)]">
-                        {hint}
-                      </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words leading-snug">{entry.label}</span>
+                      {hint && (
+                        <span className="mt-0.5 block text-xs font-normal leading-snug text-[var(--text-secondary)]">
+                          {hint}
+                        </span>
+                      )}
+                    </span>
+                    {isSelected && (
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-text)]"
+                        aria-hidden="true"
+                      />
                     )}
-                  </span>
-                  {isSelected && (
-                    <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-text)]"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </>
       )}

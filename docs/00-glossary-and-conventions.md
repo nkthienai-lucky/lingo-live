@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-00` |
-| **Phiên bản** | `v1.2` *(Đồng bộ `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
+| **Phiên bản** | `v1.3` *(UX-1: UI Glossary §4.1, ma trận truy vết `TC-59..65`, dải `TC` đến `TC-65`; trước đó `v1.2`: `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [PROJECT_STATE.md](PROJECT_STATE.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
 
 ---
@@ -45,7 +45,7 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `STATE-01` | Tài liệu Trạng thái & Tiến độ Dự án | `docs/PROJECT_STATE.md` |
 | `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503`, `LL-SYNC-802` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-005` |
-| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-50` |
+| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-65` |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |
 | `LanguageCode` | Mã ngôn ngữ chuẩn ISO 639-1 (lowercase) | `'en' \| 'zh' \| 'ja' \| 'ko' \| string` |
 | `TrackId` | Mã Lộ trình học (snake/lowercase) | `'beginner' \| 'everyday' \| 'workplace' \| 'exam' \| 'byo'` |
@@ -74,6 +74,27 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | **Ephemeral Token** | Token ngắn hạn cấp bởi backend (dành cho kịch bản mở rộng SaaS sau này qua Cloudflare Worker), giúp không lộ API key chính trên trình duyệt công cộng. |
 | **ITP Eviction** | Chính sách của Apple WebKit/Safari xóa dữ liệu `IndexedDB` của trang web nếu người dùng không mở lại trong 7 ngày liên tiếp (khắc phục bằng PWA Home Screen, Export JSON, hoặc Capacitor app). |
 
+### 4.1. UI Glossary — thuật ngữ hiển thị cho người học (`UX-XC-21`)
+
+Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ dùng các từ dưới đây; thuật ngữ kỹ thuật ở cột phải **không** xuất hiện trong copy chính (có thể có trong tooltip "Chi tiết kỹ thuật" hoặc tài liệu).
+
+| Thuật ngữ hiển thị | Thay cho (không dùng ở copy chính) |
+| :--- | :--- |
+| **Sao lưu** / **Khôi phục** | `Export`/`Import JSON`, `Backup payload` |
+| **Sổ lỗi** | `Mistake Bank` |
+| **Sổ cụm từ** | `Phrasebook` |
+| **Tổng kết** | `Debrief` |
+| **Tải lại** / **Tải lại ứng dụng** | `Reload PWA`, `skipWaiting` |
+| **Micro**, **Rảnh tay** | `Mic`, `Hands-Free`/`VAD` |
+| **Máy chủ chấm điểm đang bận**, **chấm theo lời thoại** | `HTTP 503`, `text_fallback`, `Evaluator` |
+| **Hạn mức** / **giới hạn lượt gọi** | `TPM`, `429`, `RESOURCE_EXHAUSTED` |
+| **Dữ liệu trên máy** | `IndexedDB`, `SQLite` |
+| **Bản ghi âm** | `WAV`, `Turn WAV` |
+| **Mất kết nối với AI** | `WebSocket`, `1006` |
+| **Đồng bộ** | `D1`, `LWW`, `SYNC_TOKEN` |
+
+*(Từ điển còn được mở rộng ở các đợt UX-2/UX-3; nguồn chân lý là `src/locales/vi/*.json`, được kiểm bởi `npm run check:locales`.)*
+
 ---
 
 ## 5. Ma trận Truy vết Đầu–Cuối (End-to-End Traceability Matrix)
@@ -100,3 +121,4 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 | `FR-18` Native Mobile & Desktop Apps | `UC-01`, `UC-08`, `UC-11` | `BR-07`, `BR-24`, `BR-33` | `ADR-001`, `ADR-002` | `TC-43` → `TC-46` | `M3` |
 | `FR-19` Optional Cloud Sync (Cloudflare D1) | `UC-09` | `BR-35` | `ADR-005` | `TC-41`, `TC-42`, `TC-44` | `M1`/`M3` |
 | `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40`, `TC-50` | `M1`–`M3` |
+| `SPEC-UX-V2` đợt `UX-1` Nền tảng UI/UX v2 *(chưa gắn `FR-xx`; xem `STATE-01`)* | — | `BR-07`, `BR-17`, `BR-31` | `ADR-001`, `ADR-002` | `TC-59` → `TC-65` | — *(không thuộc `M0..M4`)* |

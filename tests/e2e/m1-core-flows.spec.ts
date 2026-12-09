@@ -239,19 +239,26 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(page.locator('[inert]')).toHaveCount(1);
+    // Background is inert (portal modal masks #root; App's own wrapper may also be inert) and
+    // the dialog itself is never inside an inert subtree.
+    await expect(page.locator('#root')).toHaveAttribute('inert', '');
+    await expect(page.locator('[inert] [role="dialog"]')).toHaveCount(0);
     await expect(dialog.getByLabel(/Custom Model ID/i)).toHaveCount(0);
 
     // TC-02: Invalid 401 key displays error and is not saved
     await dialog.getByLabel('Tên gợi nhớ').fill('Bad Key');
-    await dialog.getByLabel('Gemini API Key').fill(MOCK_KEY_INVALID);
+    await dialog
+      .getByRole('textbox', { name: 'Gemini API Key', exact: true })
+      .fill(MOCK_KEY_INVALID);
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
     await expect(dialog.getByRole('alert')).toContainText('LL-AUTH-102');
     await expect(dialog.getByText('Chưa có API key nào được lưu.')).toBeVisible();
 
     // TC-01: Add valid key and verify automatic model selection read-only
     await dialog.getByLabel('Tên gợi nhớ').fill('Key Chinh');
-    await dialog.getByLabel('Gemini API Key').fill(MOCK_KEY_PRIMARY);
+    await dialog
+      .getByRole('textbox', { name: 'Gemini API Key', exact: true })
+      .fill(MOCK_KEY_PRIMARY);
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
 
     await expect(dialog.getByText('Key Chinh')).toBeVisible();
@@ -260,7 +267,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // TC-04: Save second key and 1-tap switch back to Key Chinh
     await dialog.getByLabel('Tên gợi nhớ').fill('Key Phu');
-    await dialog.getByLabel('Gemini API Key').fill(MOCK_KEY_SECOND);
+    await dialog
+      .getByRole('textbox', { name: 'Gemini API Key', exact: true })
+      .fill(MOCK_KEY_SECOND);
     await dialog.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
 
     await expect(dialog.getByText('Key Phu')).toBeVisible();

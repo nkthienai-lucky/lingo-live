@@ -1,10 +1,11 @@
 import { AlertTriangle, Bookmark, Compass, History, ShieldAlert, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { LibraryTabId } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { MistakeBankPanel } from '../components/MistakeBankPanel';
 import { PhrasebookPanel } from '../components/PhrasebookPanel';
+import { Tabs, type TabItem } from '../components/ui/Tabs';
 import { LibraryHistoryPanel } from '../components/library/LibraryHistoryPanel';
 import { formatUiError } from '../utils/formatUiError';
 
@@ -55,12 +56,6 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
   const [progressSubTab, setProgressSubTab] = useState<'charts' | 'study_path'>('charts');
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
   const hasMountedScrollRef = useRef(false);
-  const tabRefs = useRef<Record<LibraryTabId, HTMLButtonElement | null>>({
-    mistakes: null,
-    phrasebook: null,
-    progress: null,
-    history: null,
-  });
 
   useEffect(() => {
     if (!hasMountedScrollRef.current) {
@@ -96,12 +91,7 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     setLocalVaultOpen(true);
   };
 
-  const tabs: Array<{
-    id: LibraryTabId;
-    label: string;
-    icon: typeof ShieldAlert;
-    badgeCount?: number;
-  }> = [
+  const tabs: Array<TabItem<LibraryTabId>> = [
     {
       id: 'mistakes',
       label: t('screens.library.tabs.mistakes'),
@@ -117,28 +107,6 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
     { id: 'progress', label: t('screens.library.tabs.progress'), icon: Compass },
     { id: 'history', label: t('screens.library.tabs.history'), icon: History },
   ];
-
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
-    let nextIndex: number | null = null;
-    if (event.key === 'ArrowRight') {
-      nextIndex = (currentIndex + 1) % tabs.length;
-    } else if (event.key === 'ArrowLeft') {
-      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = tabs.length - 1;
-    }
-    if (nextIndex === null) {
-      return;
-    }
-    event.preventDefault();
-    const targetTab = tabs[nextIndex];
-    if (targetTab) {
-      setActiveTab(targetTab.id);
-      tabRefs.current[targetTab.id]?.focus();
-    }
-  };
 
   const isLocalModalBlocking = !onOpenKeyVault && localVaultOpen;
 
@@ -184,52 +152,14 @@ export function LibraryScreen({ onOpenKeyVault }: LibraryScreenProps) {
           </div>
         )}
 
-        <div
-          role="tablist"
-          aria-label={t('screens.library.title')}
-          className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 sm:grid-cols-4"
-        >
-          {tabs.map((tab, index) => {
-            const Icon = tab.icon;
-            const isSelected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                ref={(el) => {
-                  tabRefs.current[tab.id] = el;
-                }}
-                id={`library-tab-${tab.id}`}
-                role="tab"
-                type="button"
-                tabIndex={isSelected ? 0 : -1}
-                aria-selected={isSelected}
-                aria-controls={`library-panel-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(e) => handleTabKeyDown(e, index)}
-                className={`lingo-press lingo-focusable min-h-11 min-w-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-xs font-medium md:gap-2 md:px-3.5 md:text-sm ${
-                  isSelected
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/50 hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{tab.label}</span>
-                {typeof tab.badgeCount === 'number' && tab.badgeCount > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className={`shrink-0 tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
-                      isSelected
-                        ? 'bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {tab.badgeCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          idPrefix="library"
+          ariaLabel={t('screens.library.title')}
+          tabs={tabs}
+          value={activeTab}
+          onChange={setActiveTab}
+          className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+        />
 
         {activeTab === 'mistakes' && (
           <div

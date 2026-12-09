@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-05` |
-| **Phiên bản** | `v1.2` *(Bổ sung Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & E2EE `PBKDF2 600_000`)* |
+| **Phiên bản** | `v1.3` *(UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; trước đó `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
 
 Tài liệu này định nghĩa chính xác các cấu trúc dữ liệu TypeScript, schema & index lưu trữ cục bộ `IndexedDB`, định dạng JSON cho `ScenarioPack` / `ExamPack` và bộ khuôn Prompt (`systemInstruction` + Structured Output JSON Schema).
@@ -86,8 +86,27 @@ export interface AppSettings {
   syncCursor?: string | null;   // Composite cursor đồng bộ delta gần nhất
   lastSyncedAt?: number | null;
   studyPathProgress?: Record<string, { completedLessonIds: string[]; updatedAt: number }>; // M3
+  // --- UX v2 (UX-1 / WP-1.0): tất cả TÙY CHỌN; bản ghi cũ không có trường => đọc qua resolveUxSettings() ---
+  singleKeyShortcuts?: boolean;             // Mặc định true: bật phím tắt đơn (Space/H/R/T)
+  transcriptFontScale?: 'sm' | 'md' | 'lg'; // Mặc định 'md'
+  hapticsEnabled?: boolean;                 // Mặc định true
+  motionPreference?: 'system' | 'reduce';   // Mặc định 'system'
+  drillTimeExtension?: 1 | 1.5 | 2;         // Mặc định 1: hệ số kéo dài thời gian drill (a11y)
+  srAnnouncements?: 'off' | 'short' | 'full'; // Mặc định 'short': độ chi tiết thông báo cho trình đọc màn hình
+  confirmEndSession?: boolean;              // Mặc định true: hỏi xác nhận trước khi kết thúc phiên
+  examStrictnessDefault?: 'strict' | 'practice'; // Mặc định 'practice'
+  correctionLevel?: 'none' | 'light' | 'thorough'; // Mặc định 'light'
+  celebrationsEnabled?: boolean;            // Mặc định true
+  weeklyGoalMinutes?: number;               // Không có mặc định; số nguyên 1..10080 (kiểu do triển khai chọn, kế hoạch không nêu)
+  onboarding?: { completedAt?: number; skippedAt?: number; trialDoneAt?: number }; // epoch ms
   updatedAt: number;
 }
+// Mặc định nằm ở src/core/storage/uxSettingsDefaults.ts (UX_V2_SETTINGS_DEFAULTS, không phụ thuộc zod để appStore
+// không kéo schema vào entry). Các trường trên có trong zod, đi qua BackupCrypto.sanitizeSettingsForBackup và Cloud
+// Sync (null từ D1 => undefined). Không đổi DB_VERSION IndexedDB và không đổi BackupExportPayload.schemaVersion (=1);
+// bản app cũ bỏ qua trường lạ khi parse.
+// Runtime (không lưu IndexedDB): StartSessionParams.examStrictness?: 'strict' | 'practice' và state `examStrictness`
+// (mặc định `params ?? settings.examStrictnessDefault ?? 'practice'`); ở UX-1 CHƯA có hành vi, chỉ truyền qua.
 
 // Store 3: `sessions`
 export interface SessionRecord {
@@ -158,6 +177,10 @@ export interface EvaluationResult {
     explanationVi: string;
   }>;
   resolvedMistakeIds: string[];
+  /** Cờ lưu bền, TÙY CHỌN: chỉ buildTextFallbackEvaluation (chấm dự phòng cục bộ) đặt `true`; overallBand lúc này chỉ là
+   *  band mục tiêu, KHÔNG phải điểm thật. getEvaluationTrustLevel() coi là `placeholder` khi có cờ (hoặc chuỗi ghi chú cũ
+   *  của bản ghi trước UX-1) và không có `decisionCalibration`. Bản ghi cũ vẫn hợp lệ. */
+  isLocalPlaceholder?: true;
 }
 
 // Store 4: `audioBlobs`

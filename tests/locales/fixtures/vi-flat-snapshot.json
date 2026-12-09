@@ -423,7 +423,7 @@
   "debriefTrust.placeholderDesc": "Chưa có điểm thật: hệ thống mới chỉ đọc transcript nên chưa tính band hay tiêu chí. Hãy chấm lại bằng audio (nếu còn ghi âm) để nhận điểm và lỗi phát âm.",
   "debriefTrust.unscoredDesc": "Phiên này chưa có kết quả chấm điểm.",
   "debriefTrust.unscoredTitle": "Chưa chấm",
-  "err.cnt.ai_generation_schema_mismatch": "Dữ liệu AI sinh ra không khớp cấu trúc chuẩn. Đã giữ nguyên kho tĩnh an toàn.",
+  "err.cnt.ai_generation_schema_mismatch": "AI tạo nội dung chưa hợp lệ nên đã giữ kho bài có sẵn. Bạn có thể tạo lại.",
   "errors.exportBackup": "Xuất bản sao lưu",
   "errors.generic": "Đã xảy ra sự cố. Vui lòng thử lại.",
   "errors.httpsRequired": "Cần kết nối HTTPS an toàn để sử dụng Micro.",

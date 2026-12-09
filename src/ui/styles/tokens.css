@@ -1,5 +1,41 @@
 @import 'tailwindcss';
 
+/*
+  Design tokens v2 (WP-1.1). Three tiers: theme-independent tokens (`:root` below), per-theme
+  semantic tokens (dark default + one light palette), then Tailwind `@theme inline` aliases.
+  Every solid fill has an `--on-*` text token; pairs are checked by tests/ui/ContrastTokens.test.tsx
+  against scripts/contrast-pairs.json (text >= 4.5:1, non-text >= 3:1). No light-dark(), no webfonts.
+*/
+:root {
+  /* Solid fills + their text (AA): #fff on #2563eb 5.17, #047857 5.48, #b91c1c 6.47 */
+  --on-accent: #ffffff;
+  --on-success: #ffffff;
+  --on-danger: #ffffff;
+  --state-success-solid: #047857;
+  --state-success-solid-hover: #065f46;
+  --state-danger-solid: #b91c1c;
+  --state-danger-solid-hover: #991b1b;
+  --ring-focus: var(--state-ai-speaking);
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --hit-min: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --layer-sticky: 30;
+  --layer-nav: 40;
+  --layer-modal: 50;
+  --layer-popover: 60;
+  --layer-toast: 70;
+  --dur-instant: 100ms;
+  --dur-fast: 140ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 :root,
 [data-theme='dark'] {
   --bg-canvas: #090b10;
@@ -18,17 +54,17 @@
   --accent-solid-hover: #1d4ed8;
   --accent-text: #60a5fa;
   --accent-coral: #fb7185;
-  --accent-amber: #f59e0b;
   --state-waiting: #fbbf24;
   --state-success: #34d399;
-  /* HF-08 (UX-DS-01): solid success CTA; #fff on #047857 = 5.48:1, hover #065f46 = 7.68:1 */
-  --state-success-solid: #047857;
-  --state-success-solid-hover: #065f46;
-  --on-success: #ffffff;
   --border-subtle: rgb(148 163 184 / 0.14);
   --border-chip: rgb(148 163 184 / 0.16);
   --border-control: rgb(148 163 184 / 0.24);
   --border-control-hover: rgb(148 163 184 / 0.42);
+  /* Interactive control outlines (WCAG 1.4.11): 3.25:1 or better on every surface */
+  --border-control-strong: rgb(148 163 184 / 0.6);
+  --border-control-strong-hover: rgb(148 163 184 / 0.78);
+  --scrim: rgb(2 6 23 / 0.7);
+  --ring-inset-highlight: rgb(255 255 255 / 0.1);
   --tint-brand-bg: #172542;
   --tint-ai-bg: #122d42;
   --tint-wait-bg: #2b2113;
@@ -40,12 +76,13 @@
   --shadow-pill-active: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 2px 6px rgb(0 0 0 / 0.28);
   --shadow-popover: 0 14px 32px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-cta: 0 4px 14px rgb(37 99 235 / 0.32);
-  --ring-focus: var(--state-ai-speaking);
   --ring-soft: rgb(56 189 248 / 0.18);
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
 
+/* Light palette. Declared twice (OS preference vs explicit choice) because a media query cannot be
+   OR-ed with a selector without light-dark(); tests/ui/ContrastTokens.test.tsx asserts both copies
+   are identical. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     --bg-canvas: #f6f7fa;
@@ -64,17 +101,16 @@
     --accent-solid-hover: #1e40af;
     --accent-text: #1d4ed8;
     --accent-coral: #e11d48;
-    --accent-amber: #d97706;
     --state-waiting: #92400e;
     --state-success: #046c4e;
-    /* HF-08 (UX-DS-01): solid success CTA; #fff on #047857 = 5.48:1, hover #065f46 = 7.68:1 */
-    --state-success-solid: #047857;
-    --state-success-solid-hover: #065f46;
-    --on-success: #ffffff;
     --border-subtle: rgb(15 23 42 / 0.1);
     --border-chip: rgb(15 23 42 / 0.11);
     --border-control: rgb(15 23 42 / 0.18);
     --border-control-hover: rgb(15 23 42 / 0.32);
+    --border-control-strong: rgb(15 23 42 / 0.5);
+    --border-control-strong-hover: rgb(15 23 42 / 0.7);
+    --scrim: rgb(15 23 42 / 0.45);
+    --ring-inset-highlight: rgb(15 23 42 / 0.08);
     --tint-brand-bg: #dbeafe;
     --tint-ai-bg: #e0f2fe;
     --tint-wait-bg: #fef3c7;
@@ -90,7 +126,6 @@
     --shadow-pill-active: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 1px rgb(15 23 42 / 0.06);
     --shadow-popover: 0 12px 28px rgb(15 23 42 / 0.14), 0 2px 6px rgb(15 23 42 / 0.06);
     --shadow-cta: 0 4px 14px rgb(29 78 216 / 0.24);
-    --ring-focus: var(--state-ai-speaking);
     --ring-soft: rgb(3 105 161 / 0.14);
     color-scheme: light;
   }
@@ -113,17 +148,16 @@
   --accent-solid-hover: #1e40af;
   --accent-text: #1d4ed8;
   --accent-coral: #e11d48;
-  --accent-amber: #d97706;
   --state-waiting: #92400e;
   --state-success: #046c4e;
-  /* HF-08 (UX-DS-01): solid success CTA; #fff on #047857 = 5.48:1, hover #065f46 = 7.68:1 */
-  --state-success-solid: #047857;
-  --state-success-solid-hover: #065f46;
-  --on-success: #ffffff;
   --border-subtle: rgb(15 23 42 / 0.1);
   --border-chip: rgb(15 23 42 / 0.11);
   --border-control: rgb(15 23 42 / 0.18);
   --border-control-hover: rgb(15 23 42 / 0.32);
+  --border-control-strong: rgb(15 23 42 / 0.5);
+  --border-control-strong-hover: rgb(15 23 42 / 0.7);
+  --scrim: rgb(15 23 42 / 0.45);
+  --ring-inset-highlight: rgb(15 23 42 / 0.08);
   --tint-brand-bg: #dbeafe;
   --tint-ai-bg: #e0f2fe;
   --tint-wait-bg: #fef3c7;
@@ -139,12 +173,45 @@
   --shadow-pill-active: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 1px rgb(15 23 42 / 0.06);
   --shadow-popover: 0 12px 28px rgb(15 23 42 / 0.14), 0 2px 6px rgb(15 23 42 / 0.06);
   --shadow-cta: 0 4px 14px rgb(29 78 216 / 0.24);
-  --ring-focus: var(--state-ai-speaking);
   --ring-soft: rgb(3 105 161 / 0.14);
   color-scheme: light;
 }
 
+/* Short utilities that replace ~2.700 arbitrary `text-[var(--...)]` classes (migration is incremental). */
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-recessed: var(--bg-recessed);
+  --color-fg: var(--text-primary);
+  --color-fg-muted: var(--text-secondary);
+  --color-accent: var(--accent-text);
+  --color-accent-solid: var(--accent-solid-bg);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--state-success);
+  --color-success-solid: var(--state-success-solid);
+  --color-on-success: var(--on-success);
+  --color-danger-solid: var(--state-danger-solid);
+  --color-on-danger: var(--on-danger);
+  --color-control-strong: var(--border-control-strong);
+  --text-2xs: 0.75rem; /* 12px floor; replaces text-[10px]/text-[11px] */
+  --text-2xs--line-height: 1.1rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --z-index-sticky: var(--layer-sticky);
+  --z-index-nav: var(--layer-nav);
+  --z-index-modal: var(--layer-modal);
+  --z-index-popover: var(--layer-popover);
+  --z-index-toast: var(--layer-toast);
+}
+
 @layer base {
+  html {
+    font-size: 100%;
+    scroll-padding-top: calc(4rem + var(--safe-top));
+    scroll-padding-bottom: calc(4.5rem + var(--safe-bottom));
+  }
+
   html,
   body {
     background-color: var(--bg-canvas);
@@ -155,7 +222,6 @@
       'Segoe UI',
       Roboto,
       sans-serif;
-    font-size: 16px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
@@ -172,33 +238,49 @@
   }
 }
 
-[lang='zh'] {
-  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  line-height: 1.85;
-}
-
-[lang='ja'] {
+/* CJK: :lang() also matches zh-TW / zh-Hant / ja-JP and custom languages. System fonts only (ADR-004). */
+:lang(zh) {
   font-family:
-    'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', sans-serif;
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC',
+    'Source Han Sans SC', sans-serif;
+  line-height: 1.75;
+  font-synthesis: none;
 }
 
-[lang='ja'] ruby,
-[data-phonetics-mode='ruby_ast'] ruby {
+:lang(zh-TW),
+:lang(zh-HK),
+:lang(zh-Hant) {
+  font-family:
+    'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', 'Source Han Sans TC',
+    sans-serif;
+}
+
+:lang(ja) {
+  font-family:
+    'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans JP', 'Noto Sans CJK JP',
+    sans-serif;
+  line-height: 1.8;
+  font-synthesis: none;
+}
+
+:lang(ko) {
+  font-family:
+    'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
+  line-height: 1.75;
+  font-synthesis: none;
+}
+
+:lang(ja) ruby {
   ruby-position: over;
   line-height: 2.1;
 }
 
-[lang='ja'] rt,
-[data-phonetics-mode='ruby_ast'] rt {
-  font-size: max(0.7em, 11px);
+/* Annotation floor 11px in rem (spec 0.6875em) so it still scales with the user's font size. */
+rt {
+  font-size: max(0.6875em, 0.6875rem);
   color: var(--text-secondary);
   font-weight: 400;
   user-select: none;
-}
-
-[lang='ko'] {
-  font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
-  line-height: 1.75;
 }
 
 .tabular-nums {
@@ -206,39 +288,304 @@
 }
 
 .thumb-zone-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(1rem, var(--safe-bottom));
+}
+
+/* dvh with a vh fallback: stays correct while mobile browser chrome collapses/expands. */
+.min-h-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.h-app {
+  height: 100vh;
+  height: 100dvh;
 }
 
 /* Modality-aware inputs & buttons: crisp keyboard ring without harsh cyan box on mouse click */
-.lingo-field {
+.lingo-field,
+.ll-input {
+  border-color: var(--border-control-strong);
   transition:
-    border-color 150ms ease,
-    background-color 150ms ease,
-    box-shadow 150ms ease;
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
 }
 
-.lingo-field:hover:not(:disabled) {
-  border-color: var(--border-control-hover);
+.lingo-field:hover:not(:disabled),
+.ll-input:hover:not(:disabled) {
+  border-color: var(--border-control-strong-hover);
   background-color: var(--surface-control-hover);
 }
 
-.lingo-field:focus {
-  outline: none;
+.lingo-field:focus,
+.ll-input:focus {
+  outline: var(--focus-width) solid transparent;
   border-color: var(--accent-text);
   box-shadow: 0 0 0 3px var(--ring-soft);
 }
 
-.lingo-focusable:focus-visible {
-  outline: none;
+.lingo-focusable:focus-visible,
+.ll-btn:focus-visible,
+.ll-icon-btn:focus-visible,
+.ll-card--interactive:focus-visible {
+  outline: var(--focus-width) solid transparent;
+  outline-offset: var(--focus-offset);
 }
 
 html[data-modality='keyboard'] .lingo-field:focus-visible,
 html[data-modality='keyboard'] .lingo-focusable:focus-visible,
-html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
-  outline: none;
+html:not([data-modality='pointer']) .lingo-focusable:focus-visible,
+html[data-modality='keyboard'] .ll-btn:focus-visible,
+html[data-modality='keyboard'] .ll-icon-btn:focus-visible,
+html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
   box-shadow:
     0 0 0 2px var(--bg-surface),
     0 0 0 4px var(--ring-focus);
+}
+
+/* Forced Colors drops box-shadow; the transparent outline above becomes a real system-colour ring. */
+@media (forced-colors: active) {
+  .lingo-focusable:focus-visible,
+  .lingo-field:focus,
+  .lingo-field:focus-visible,
+  .ll-btn:focus-visible,
+  .ll-icon-btn:focus-visible,
+  .ll-input:focus,
+  .ll-card--interactive:focus-visible {
+    outline: var(--focus-width) solid CanvasText;
+  }
+}
+
+/* Component classes: contract for WP-1.3 primitives. Utilities (layer above) can still override. */
+@layer components {
+  /* Visual size stays small; the tappable area grows to --hit-min (WCAG 2.5.8 / HIG). */
+  .lingo-hit {
+    position: relative;
+  }
+
+  .lingo-hit::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit-min));
+    height: max(100%, var(--hit-min));
+    transform: translate(-50%, -50%);
+  }
+
+  .ll-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      transform var(--dur-fast) var(--ease-spring);
+  }
+
+  .ll-btn:disabled,
+  .ll-btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .ll-btn:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  .ll-btn--primary {
+    background-color: var(--accent-solid-bg);
+    color: var(--on-accent);
+  }
+
+  .ll-btn--primary:hover:not(:disabled) {
+    background-color: var(--accent-solid-hover);
+  }
+
+  .ll-btn--secondary {
+    border-color: var(--border-control-strong);
+    background-color: var(--surface-control);
+    color: var(--text-primary);
+  }
+
+  .ll-btn--secondary:hover:not(:disabled) {
+    border-color: var(--border-control-strong-hover);
+    background-color: var(--surface-control-hover);
+  }
+
+  .ll-btn--ghost {
+    background-color: transparent;
+    color: var(--text-primary);
+  }
+
+  .ll-btn--ghost:hover:not(:disabled) {
+    background-color: var(--surface-control-hover);
+  }
+
+  .ll-btn--danger {
+    background-color: var(--state-danger-solid);
+    color: var(--on-danger);
+  }
+
+  .ll-btn--danger:hover:not(:disabled) {
+    background-color: var(--state-danger-solid-hover);
+  }
+
+  .ll-btn--success {
+    background-color: var(--state-success-solid);
+    color: var(--on-success);
+  }
+
+  .ll-btn--success:hover:not(:disabled) {
+    background-color: var(--state-success-solid-hover);
+  }
+
+  .ll-btn--sm {
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .ll-btn--md {
+    min-height: 2.5rem;
+  }
+
+  .ll-btn--lg {
+    min-height: 3rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .ll-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease;
+  }
+
+  .ll-icon-btn:hover:not(:disabled) {
+    background-color: var(--surface-control-hover);
+    color: var(--text-primary);
+  }
+
+  .ll-input {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border-control-strong);
+    border-radius: var(--radius-control);
+    background-color: var(--surface-control);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .ll-input::placeholder {
+    color: var(--text-secondary);
+  }
+
+  .ll-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--border-chip);
+    border-radius: 9999px;
+    background-color: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1rem;
+  }
+
+  .ll-badge--neutral {
+    background-color: var(--bg-elevated);
+    color: var(--text-secondary);
+  }
+
+  .ll-badge--info {
+    background-color: var(--tint-ai-bg);
+    color: var(--state-ai-speaking);
+  }
+
+  .ll-badge--success {
+    background-color: var(--tint-success-bg);
+    color: var(--state-success);
+  }
+
+  .ll-badge--warning {
+    background-color: var(--tint-wait-bg);
+    color: var(--state-waiting);
+  }
+
+  .ll-badge--danger {
+    background-color: var(--tint-rec-bg);
+    color: var(--state-recording);
+  }
+
+  .ll-card {
+    padding: 1rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    background-color: var(--bg-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .ll-card--interactive {
+    cursor: pointer;
+    transition:
+      border-color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
+  }
+
+  @media (hover: hover) {
+    .ll-card--interactive:hover {
+      border-color: var(--border-control-hover);
+      box-shadow: var(--shadow-card-hover);
+    }
+  }
+
+  /* Touch / phone: 44px targets and 16px text so iOS does not zoom on focus. */
+  @media (max-width: 639.98px), (pointer: coarse) {
+    .ll-btn,
+    .ll-icon-btn {
+      min-height: var(--hit-min);
+    }
+
+    .ll-icon-btn {
+      min-width: var(--hit-min);
+    }
+
+    .ll-btn--lg {
+      min-height: 3rem;
+    }
+
+    .ll-input {
+      min-height: var(--hit-min);
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+  }
 }
 
 /* Studio micro-interactions & animations (pure CSS, GPU-composited) */
@@ -395,7 +742,7 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 }
 
 .lingo-popover-in {
-  animation: lingo-popover-in 140ms var(--ease-spring) backwards;
+  animation: lingo-popover-in var(--dur-fast) var(--ease-spring) backwards;
 }
 
 .lingo-orb-halo {
@@ -411,11 +758,11 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 }
 
 .lingo-modal-in {
-  animation: lingo-modal-in 180ms var(--ease-spring) backwards;
+  animation: lingo-modal-in var(--dur-base) var(--ease-spring) backwards;
 }
 
 .lingo-backdrop-in {
-  animation: lingo-backdrop-in 140ms ease-out backwards;
+  animation: lingo-backdrop-in var(--dur-fast) ease-out backwards;
 }
 
 .lingo-screen-in {
@@ -423,7 +770,7 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 }
 
 .lingo-panel-in {
-  animation: lingo-panel-in 180ms var(--ease-spring) backwards;
+  animation: lingo-panel-in var(--dur-base) var(--ease-spring) backwards;
 }
 
 .lingo-twist-enter {
@@ -527,6 +874,13 @@ html:not([data-modality='pointer']) .lingo-focusable:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0ms;
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+
   html {
     scroll-behavior: auto !important;
   }

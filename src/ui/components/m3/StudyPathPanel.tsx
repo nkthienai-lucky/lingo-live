@@ -409,7 +409,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               aria-hidden="true"
                               className={`absolute -left-6 top-4 flex h-5 w-5 items-center justify-center rounded-full sm:-left-7 sm:h-6 sm:w-6 ${
                                 isDone
-                                  ? 'bg-[var(--state-success)] text-white shadow-sm'
+                                  ? 'bg-[var(--state-success-solid)] text-[var(--on-success)] shadow-sm'
                                   : isNext
                                     ? 'border-2 border-[var(--accent-solid-bg)] bg-[var(--bg-surface)] ring-4 ring-[var(--accent-solid-bg)]/20'
                                     : 'border-2 border-[var(--border-control)] bg-[var(--bg-surface)]'

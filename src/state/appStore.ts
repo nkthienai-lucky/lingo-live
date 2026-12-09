@@ -2433,8 +2433,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         const authParam = currentUrl.searchParams.get('auth');
         const authErrorParam = currentUrl.searchParams.get('auth_error');
         const screenParam = currentUrl.searchParams.get('screen');
-        if (authParam || authErrorParam || screenParam === 'settings') {
-          if (authParam === 'connected' || screenParam === 'settings') {
+        // Deep links (`/?screen=settings` after OAuth, `/?screen=library` for the Lighthouse route).
+        const deepLinkScreen =
+          screenParam === 'settings' || screenParam === 'library' ? screenParam : null;
+        if (authParam || authErrorParam || deepLinkScreen) {
+          if (deepLinkScreen) {
+            set({ activeScreen: deepLinkScreen });
+          }
+          if (authParam === 'connected') {
             set({ activeScreen: 'settings' });
           }
           if (authErrorParam) {

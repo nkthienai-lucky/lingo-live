@@ -1,1 +1,9 @@
-{}
+{
+  "modal": {
+    "close": "Đóng"
+  },
+  "select": {
+    "closeList": "Đóng danh sách",
+    "options": "Tùy chọn"
+  }
+}

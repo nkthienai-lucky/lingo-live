@@ -1440,3 +1440,33 @@ describe('appStore', () => {
     }
   }, 15_000);
 });
+
+describe('refreshGoogleAuth deep links (?screen=...)', () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    window.history.replaceState({}, '', '/');
+    resetAppStoreForTesting();
+  });
+
+  it.each(['settings', 'library'] as const)(
+    'opens the %s screen from ?screen= and strips the param',
+    async (screen) => {
+      resetAppStoreForTesting();
+      globalThis.fetch = vi.fn(async () => new Response('{}', { status: 404 })) as typeof fetch;
+      window.history.replaceState({}, '', `/?screen=${screen}&keep=1`);
+      expect(useAppStore.getState().activeScreen).toBe('home');
+      await useAppStore.getState().refreshGoogleAuth();
+      expect(useAppStore.getState().activeScreen).toBe(screen);
+      expect(window.location.search).toBe('?keep=1');
+    },
+  );
+
+  it('ignores unknown ?screen= values', async () => {
+    resetAppStoreForTesting();
+    globalThis.fetch = vi.fn(async () => new Response('{}', { status: 404 })) as typeof fetch;
+    window.history.replaceState({}, '', '/?screen=nope');
+    await useAppStore.getState().refreshGoogleAuth();
+    expect(useAppStore.getState().activeScreen).toBe('home');
+  });
+});

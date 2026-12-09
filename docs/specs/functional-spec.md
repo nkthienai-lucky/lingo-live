@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-FUNC-01` |
-| **Phiên bản** | `v1.2` *(Bổ sung 35 BRs, 11 UCs incl. `UC-09` D1 Sync & `UC-10..11` M3 + `BR-31` Idle/Debrief)* |
+| **Phiên bản** | `v1.3` *(UX-1: ghi chú bổ sung `BR-07` (`suspendMicGate`), `BR-31` (`vite:preloadError`, `AppErrorBoundary`) và **ghi chú đính chính `BR-35`** về cơ chế khóa mã hóa key; trước đó `v1.2`: 35 BRs, 11 UCs)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [01-product-prd.md](../01-product-prd.md) · [scoring-and-rubric-spec.md](scoring-and-rubric-spec.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
 
 ---
@@ -49,6 +49,21 @@
 | **BR-33** | Chế độ `Push-to-Talk` luôn đặt `automaticActivityDetection.disabled = true`, phát `activityStart` khi nhấn giữ (hoặc chạm bật ở A11y Toggle) và `activityEnd` khi thả/tắt; chế độ `Slow Mode` chỉnh `playbackRate` (`0.85x / 1.0x`) ổn định ở Audio Playback. | Kiểm soát chính xác lượt nói và tốc độ nghe A0. |
 | **BR-34** | Người dùng có thể chạm bất kỳ từ/cụm nào trên Transcript để tra nghĩa (ưu tiên từ vựng bài trước, thiếu mới gọi REST) và lưu vào `Phrasebook` (`IndexedDB`). | Gắn kết trực tiếp thực hành nói với tích lũy từ vựng. |
 | **BR-35** | Cloud Sync (`POST /api/sync` + Cloudflare D1) luôn là **tùy chọn Local-First**: app phải chạy bình thường khi tắt Sync hoặc offline (`LL-SYNC-802`); chỉ đồng bộ JSON metadata (`LWW + deletedAt`), **không** upload `audioBlobs` WAV, **không** route Live Audio qua Cloudflare, và **bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn đồng bộ API key. | Giữ độ trễ audio tối thiểu, chi phí D1 gần 0 và bảo vệ key. |
+
+
+### Ghi chú bổ sung UX-1 (2026-12-09) — không đổi nội dung các `BR`
+
+- **`BR-07` — `suspendMicGate(reason): () => void`**: cơ chế **chỉ đóng** cho lớp phủ (Hint sheet, modal...) tạm khóa mic an toàn. Runtime giữ `micSuspensions: string[]` (đếm tham chiếu); `shouldMicGateBeOpen` trả `false` khi còn hold, đặt **sau** các kiểm tra `aiAudioLock`/`replayingAi`/`isPlaying()` nên **không bao giờ mở** gate. Hàm gỡ hold idempotent và đồng bộ lại gate; nếu runtime đã bị thay thì chỉ gỡ hold, không đụng audio adapter dùng chung. Không chạm `TurnWavRecorder`. `selectMicUiState` chưa phản ánh hold (đợt 2). `StartSessionParams.examStrictness?` chỉ được truyền qua, chưa có hành vi.
+- **`BR-31` — phạm vi áp dụng**: ngoài `PwaUpdateBanner`, việc nạp lại trang do **`vite:preloadError`** (chunk lỗi) và nút *Tải lại ứng dụng* của **`AppErrorBoundary`**/`ErrorSurface` (`RELOAD_PWA`) cũng chỉ được thực hiện khi `SessionState` là `Idle` hoặc `Debrief` và **chỉ sau khi người dùng bấm**; trong phiên chỉ báo phần này tạm chưa tải được hoặc cho *Thử lại* (render lại). Điểm kiểm tập trung: `canReloadNow()`/`reloadApp()` ở `src/ui/utils/reloadApp.ts`.
+
+### Ghi chú đính chính `BR-35` (2026-12-09)
+
+Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn đồng bộ API key" ở `BR-35` mô tả quy trình mã hóa (PBKDF2 `600.000` vòng + AES-256-GCM, `BackupCrypto`) đúng với code, nhưng **không** nên đọc là "khóa do người dùng nắm giữ". Theo code đã đọc:
+
+- Khi đăng nhập Google, client gọi `GET /api/auth/vault-key` (`functions/api/auth/vault-key.ts`); server trả `vaultKey = deriveUserVaultSecret(session.sub, env)` (`functions/_lib/googleAuth.ts`) — một chuỗi **tất định theo user**, dẫn xuất ở server bằng HMAC-SHA-256 từ secret của máy chủ (`KEY_VAULT_SECRET`, nếu không có thì `SESSION_SECRET`, nếu không có thì `GOOGLE_CLIENT_SECRET` kèm hậu tố cố định) và `session.sub`.
+- Client dùng `vaultKey` đó làm "passphrase" để mã hóa `encryptedKeyVault` rồi đẩy lên D1 (`runCloudSync` trong `appStore.ts`; `CloudSyncAdapter`). Trong các lời gọi UI đã đọc, `runCloudSync()` được gọi **không** kèm passphrase do người dùng nhập (`CloudSyncSettingsPanel.tsx:70`).
+- Hệ quả: bên giữ secret của máy chủ và đọc được bản ghi D1 **về nguyên tắc có khả năng suy ra khóa giải mã** `encryptedKeyVault`. Đây **không** phải E2EE bằng passphrase của người dùng. Tài liệu này không khẳng định máy chủ đã hay sẽ làm vậy.
+- Phương án passphrase E2EE (đúng nghĩa `ADR-005`) là mục cần quyết định riêng (`OD-07`, kế hoạch `PLAN-UX-V2` §7 `D-1`); trong UX-1 **không** thay đổi mật mã. Xem ghi chú đính chính tương ứng trong `ADR-005`.
 
 ---
 

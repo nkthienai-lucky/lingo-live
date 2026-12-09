@@ -1,5 +1,69 @@
 {
+  "auth": {
+    "no_active_key": "Bạn chưa thêm Gemini API key. Thêm key miễn phí để bắt đầu luyện nói.",
+    "invalid_key": "API key không hợp lệ hoặc đã bị thu hồi. Hãy kiểm tra hoặc đổi sang key khác.",
+    "webcrypto_failed": "Trình duyệt không giải mã được key đã lưu. Hãy sao lưu dữ liệu học tập rồi nhập lại key.",
+    "native_keystore_failed": "Không đọc được kho khóa bảo mật của thiết bị. Hãy thử lại hoặc nhập lại key.",
+    "wrong_backup_passphrase": "Mật khẩu sao lưu không đúng. Hãy nhập lại."
+  },
+  "net": {
+    "offline": "Bạn đang ngoại tuyến. Lịch sử và thư viện vẫn dùng được; hãy kiểm tra kết nối rồi thử lại.",
+    "ws_disconnected": "Mất kết nối với AI. Lời thoại của bạn đã được giữ lại.",
+    "goaway_timeout": "Nối lại phiên mất quá lâu. Lời thoại của bạn đã được giữ lại.",
+    "rest_timeout": "Máy chủ phản hồi chậm. Hãy thử lại.",
+    "rate_limit": "Key đang chạm giới hạn lượt gọi (429). Hãy đợi khoảng 1 phút hoặc đổi sang key khác.",
+    "server_overloaded": "Máy chủ Google đang quá tải tạm thời. Hãy thử lại sau ít phút.",
+    "model_not_found": "Model AI đã chọn không còn khả dụng. Hãy chọn model khác."
+  },
+  "aud": {
+    "insecure_context": "Micro chỉ hoạt động qua kết nối an toàn (HTTPS). Hãy mở bản HTTPS của ứng dụng.",
+    "mic_denied": "LingoLive chưa được dùng micro. Hãy cấp quyền micro rồi thử lại.",
+    "mic_not_found": "Không tìm thấy micro. Hãy cắm tai nghe có micro hoặc kiểm tra thiết bị.",
+    "context_interrupted": "Âm thanh đang bị tạm dừng. Chạm để tiếp tục.",
+    "worklet_load_failed": "Không tải được bộ xử lý âm thanh. Hãy tải lại ứng dụng.",
+    "system_interruption": "Âm thanh bị gián đoạn bởi cuộc gọi hoặc ứng dụng khác. Hãy tiếp tục phiên.",
+    "empty_turn": "Chưa nghe rõ tiếng bạn, hãy nói gần micro hơn.",
+    "turn_max_duration": "Lượt nói dài quá 3 phút nên đã được tự chốt."
+  },
+  "live": {
+    "setup_timeout": "AI chưa sẵn sàng sau 10 giây. Hãy thử lại hoặc chọn model khác.",
+    "proactive_silence": "AI chưa phản hồi sau khi bạn ngừng nói. Bạn có thể nói tiếp hoặc nhắc AI trả lời.",
+    "tpm_warning": "Phiên đã dùng 75% hạn mức. Nên kết thúc trong vài phút để giữ kết quả chấm.",
+    "tpm_exceeded": "Đã hết hạn mức của phiên này. Hãy kết thúc để chấm điểm hoặc đổi sang key khác.",
+    "resumption_not_resumable": "Phiên tạm thời chưa thể nối lại tự động; trạng thái hiện tại được giữ nguyên.",
+    "malformed_server_frame": "Có một gói dữ liệu từ máy chủ không đọc được và đã được bỏ qua an toàn."
+  },
+  "eval": {
+    "audio_trimmed": "Một số đoạn ghi âm dài đã được rút gọn khi chấm.",
+    "schema_mismatch": "Kết quả chấm âm thanh bị lỗi định dạng, đã chấm theo lời thoại. Bạn có thể chấm lại.",
+    "rate_limited_fallback": "Key đang bị giới hạn lượt gọi nên đã chấm theo lời thoại. Bản ghi âm vẫn được giữ.",
+    "audio_unsupported": "Model chấm điểm không nhận âm thanh. Hãy chọn model Flash.",
+    "no_valid_turns": "Phiên chưa có lượt nói nào để chấm điểm.",
+    "unavailable_fallback": "Máy chủ chấm điểm đang bận nên đã chấm theo lời thoại. Bản ghi âm vẫn được giữ."
+  },
+  "db": {
+    "versionless_rollback": "Đã mở dữ liệu ở chế độ tương thích.",
+    "blocked": "LingoLive đang mở ở tab khác. Hãy đóng tab đó rồi thử lại.",
+    "quota_exceeded": "Bộ nhớ thiết bị đã đầy. Hãy dọn bớt bản ghi âm cũ hoặc sao lưu dữ liệu.",
+    "fifo_cleaned": "Đã dọn bớt bản ghi âm cũ để tiết kiệm dung lượng.",
+    "invalid_import_schema": "Tệp sao lưu không hợp lệ hoặc từ phiên bản không tương thích. Hãy chọn tệp khác.",
+    "sqlite_init_failed": "Không mở được dữ liệu trên máy. Hãy thử lại.",
+    "missing_core_stores": "Dữ liệu cục bộ thiếu thành phần quan trọng. Hãy sao lưu trước khi tiếp tục."
+  },
   "cnt": {
-    "ai_generation_schema_mismatch": "Dữ liệu AI sinh ra không khớp cấu trúc chuẩn. Đã giữ nguyên kho tĩnh an toàn."
+    "pack_fetch_failed": "Không tải được bài luyện. Hãy kiểm tra mạng rồi thử lại.",
+    "pack_schema_invalid": "Bài luyện này bị lỗi dữ liệu. Hãy chọn bài khác.",
+    "asset_missing": "Thiếu ảnh hoặc âm thanh của đề. Bạn có thể tải lại tài nguyên hoặc tiếp tục không có.",
+    "byo_limit_exceeded": "Nội dung tự nhập dài quá 4.000 ký tự. Hãy rút gọn lại.",
+    "furigana_parse_fallback": "Chuỗi chú âm không đúng cú pháp nên được hiển thị dưới dạng chữ thường.",
+    "pwa_sw_failed": "Không cập nhật được ứng dụng. Hãy tải lại trang khi không đang luyện nói.",
+    "ai_generation_schema_mismatch": "AI tạo nội dung chưa hợp lệ nên đã giữ kho bài có sẵn. Bạn có thể tạo lại."
+  },
+  "sync": {
+    "unauthorized": "Phiên đăng nhập đồng bộ đã hết hạn. Hãy đăng nhập lại Google.",
+    "unavailable_local_first": "Chưa đồng bộ được. Dữ liệu vẫn được lưu an toàn trên máy.",
+    "lww_merged": "Đã hợp nhất thay đổi từ thiết bị khác.",
+    "wrong_passphrase": "Mật khẩu đồng bộ không đúng. Hãy nhập lại.",
+    "invalid_payload": "Dữ liệu đồng bộ không hợp lệ nên đã bỏ qua lần này."
   }
 }

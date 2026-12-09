@@ -1,7 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { t } from './locales';
 import { useAppStore } from './state/appStore';
+import { useToastStore } from './state/toastStore';
 import './ui/styles/tokens.css';
 
 interface PwaNeedRefreshDetail {
@@ -44,6 +46,12 @@ if (!isNativeTarget && typeof window !== 'undefined') {
       .then(({ registerSW }) => {
         const updateSW = registerSW({
           immediate: false,
+          onOfflineReady() {
+            // `UX-XC-45`: one polite toast the first time the app shell is cached for offline use.
+            useToastStore
+              .getState()
+              .push({ tone: 'success', message: t('uxShell.pwa.offlineReady') });
+          },
           onNeedRefresh() {
             // BR-31: Never auto-call updateSW(true) during active sessions; defer to PwaUpdateBanner.
             useAppStore.getState().setPwaUpdateReady(() => updateSW(true));

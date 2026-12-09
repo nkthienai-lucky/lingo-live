@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-API-01` |
-| **Phiên bản** | `v1.2` *(Bổ sung WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
+| **Phiên bản** | `v1.3` *(UX-1: trường tùy chọn mới của backup/sync (`AppSettings` ×12, `EvaluationResult.isLocalPlaceholder`); trước đó `v1.2`: WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [error-codes-and-logging-spec.md](error-codes-and-logging-spec.md) · [ADR-002](../adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-005](../adr/ADR-005-optional-cloud-sync-d1.md) |
 
 ---
@@ -129,6 +129,7 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
 - **Headers**: `Authorization: Bearer <SYNC_TOKEN>`, `Content-Type: application/json`.
 - **Giới hạn Payload & Chống Lạm dụng**: Max HTTP body **`1_048_576` bytes (`413`)**, tối đa **`100` `upserts`/request**, mỗi `payloadJson <= 262_144` bytes (`400`), pull `limit <= 200` bản ghi/lần qua composite cursor `(serverUpdatedAt, entityType, entityId)`.
 - **Request Body (`SyncDeltaRequest`)**: `{ cursor: string | null, limit?: number, upserts: SyncEntityEnvelope[] }` (xem schema `DOC-05`).
+- **Trường tùy chọn mới của UX-1 (backup & sync)**: `AppSettings` có thêm 12 trường tùy chọn (`singleKeyShortcuts`, `transcriptFontScale`, `hapticsEnabled`, `motionPreference`, `drillTimeExtension`, `srAnnouncements`, `confirmEndSession`, `examStrictnessDefault`, `correctionLevel`, `celebrationsEnabled`, `weeklyGoalMinutes`, `onboarding`) và `EvaluationResult.isLocalPlaceholder?: true` (`DOC-05`). Các trường nằm trong schema Zod nên đi qua Backup/Import và Sync (giá trị `null` từ D1 → `undefined`). **Không đổi** `BackupExportPayload.schemaVersion` (=`1`) hay `DB_VERSION`; bản app cũ bỏ qua trường lạ khi parse, bản ghi cũ thiếu trường được đọc qua mặc định `resolveUxSettings()`.
 - **Response (`200 OK`, `SyncDeltaResponse`)**: `{ serverTime: number, changes: SyncEntityEnvelope[], conflicts: [...], appliedCount: number, nextCursor: string | null, hasMore: boolean }`.
 - **Xử lý lỗi (`LL-SYNC-801..805`)**: `401` → `LL-SYNC-801`; `503 SYNC_NOT_CONFIGURED` / `500` / Timeout `10s` / Network → `LL-SYNC-802` (`DEGRADED`, giữ 100% Local-First); LWW merge conflicts → `LL-SYNC-803` (`INFO`); sai Sync Passphrase giải mã `encryptedKeyVault` → `LL-SYNC-804`; payload sai định dạng / `400` / `413` → `LL-SYNC-805`.
 - **Bảo mật Fail-Closed**: Nếu `!env.SYNC_TOKEN?.trim()` trả `503 SYNC_NOT_CONFIGURED`; xác thực token bằng cách băm `SHA-256` cả hai chuỗi thành `32 bytes` rồi gọi `crypto.subtle.timingSafeEqual`; từ chối `400` mọi `entityType` ngoài allowlist, mọi payload chứa `data:audio/` / nhị phân WAV, chuỗi API key thô `AIza[0-9A-Za-z\-_]{20,}` hoặc `AQ\.[0-9A-Za-z\-_.]{20,}`, hoặc `encryptedKeyVault` sai schema `PBKDF2-AES-GCM`.

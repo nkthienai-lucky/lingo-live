@@ -32,15 +32,15 @@ Nhánh `feat/ux-1-foundations`, gốc `293818e`. Chưa commit. Người tích h�
 
 ## 4. TC mới (đề xuất ID cho `SPEC-QA-01`, đánh số tiếp sau TC-50)
 
-| Đề xuất | Test | Nội dung |
-| :-- | :-- | :-- |
-| `TC-51` | `tests/locales/ux-v2-fragments.test.ts` | Tách fragment giữ đúng 573 cặp key→value, fragment rỗng, plural, fallback `vi`, `loadLocale` |
-| `TC-52` | `tests/scripts/ux-v2-check-locales.test.ts` | `check-locales` bắt thiếu khóa, lệch placeholder, lệch locale; 0 lỗi trên repo |
-| `TC-53` | `tests/state/ux-v2-mic-suspension.test.ts` | `suspendMicGate` chỉ đóng, đếm tham chiếu, runtime cũ, `examStrictness` truyền qua |
-| `TC-54` | `tests/core/ux-v2-settings-contract.test.ts` | Backup cũ/mới, round-trip, sync merge, `null` từ D1, mặc định |
-| `TC-55` | `tests/state/evaluationTrust.test.ts` (mở rộng) | Cờ `isLocalPlaceholder`, bản ghi cũ, `decisionCalibration` |
-| `TC-56` | `tests/scripts/ux-v2-check-bundle.test.ts`, `ux-v2-eslint-i18n.test.ts` | Ngưỡng chunk; rule ESLint JSX tiếng Việt |
-| `TC-57` | `tests/e2e/ux-v2-a11y-smoke.spec.ts` | axe WCAG 2.2 AA trên Home/Library/Settings (mobile), ratchet `serious+critical` |
+| Đề xuất | Test                                                                    | Nội dung                                                                                     |
+| :------ | :---------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
+| `TC-51` | `tests/locales/ux-v2-fragments.test.ts`                                 | Tách fragment giữ đúng 573 cặp key→value, fragment rỗng, plural, fallback `vi`, `loadLocale` |
+| `TC-52` | `tests/scripts/ux-v2-check-locales.test.ts`                             | `check-locales` bắt thiếu khóa, lệch placeholder, lệch locale; 0 lỗi trên repo               |
+| `TC-53` | `tests/state/ux-v2-mic-suspension.test.ts`                              | `suspendMicGate` chỉ đóng, đếm tham chiếu, runtime cũ, `examStrictness` truyền qua           |
+| `TC-54` | `tests/core/ux-v2-settings-contract.test.ts`                            | Backup cũ/mới, round-trip, sync merge, `null` từ D1, mặc định                                |
+| `TC-55` | `tests/state/evaluationTrust.test.ts` (mở rộng)                         | Cờ `isLocalPlaceholder`, bản ghi cũ, `decisionCalibration`                                   |
+| `TC-56` | `tests/scripts/ux-v2-check-bundle.test.ts`, `ux-v2-eslint-i18n.test.ts` | Ngưỡng chunk; rule ESLint JSX tiếng Việt                                                     |
+| `TC-57` | `tests/e2e/ux-v2-a11y-smoke.spec.ts`                                    | axe WCAG 2.2 AA trên Home/Library/Settings (mobile), ratchet `serious+critical`              |
 
 ## 5. Số đo
 
@@ -67,3 +67,7 @@ Nhánh `feat/ux-1-foundations`, gốc `293818e`. Chưa commit. Người tích h�
 - `mobile-webkit` (iPhone 14) chạy `ux-v2-a11y-smoke` trên CI và so baseline axe với Chromium.
 - Lighthouse 3 route trên bản deploy thật (hiện đo cùng một trang, xem §6).
 - Hành vi `suspendMicGate` với `AudioWorklet`/gate thật trên iOS Safari khi lớp phủ mở lúc đang bắt âm (chưa có consumer; kiểm khi `WP-2.1`/`WP-2.2` gắn vào).
+
+## 8. Sửa sau review
+
+- **Lighthouse `?screen=library`:** `refreshGoogleAuth` (`appStore.ts`) trước đây chỉ nhận `?screen=settings`, nên route library đo trùng Home. Đã cho đọc thêm `?screen=library` (cùng cách xử lý: mở màn hình rồi xóa tham số); `?screen=progress` không thêm vì chưa có màn `progress` riêng (tab Tiến độ nằm trong Library). `?screen=settings` đã hoạt động từ trước. Chọn sửa app thay vì đổi workflow vì rủi ro thấp (hai giá trị cố định, giá trị lạ bị bỏ qua) và giữ nguyên 3 route đo. Test: `tests/state/appStore.test.ts` ("deep links"). Ghi chú "đo cùng một trang" ở §6/§7 không còn đúng.

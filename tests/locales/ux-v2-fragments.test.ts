@@ -1,3 +1,15 @@
+/**
+ * Locale fragment contract (WP-1.0, UX-XC-20).
+ *
+ * `fixtures/vi-flat-snapshot.json` is the frozen 573-string baseline of the pre-split `vi.json`.
+ * Work packages may ADD keys to their own fragments, but must never lose a baseline key or silently
+ * change its value. The only values rewritten on purpose are listed in `INTENTIONAL_COPY_CHANGES`
+ * (the snapshot already carries the new value; the old text is kept here for the audit trail):
+ *
+ * - `err.cnt.ai_generation_schema_mismatch` (WP-1.4, UX-XC-19): the 51-code `err.*` catalog was
+ *   rewritten against the UI glossary (audit 06 section 4) to remove jargon; this is the only
+ *   pre-existing `err.*` string whose text changed. Mapping to the other 50 codes is additive.
+ */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -30,7 +42,7 @@ const EXISTING_NAMESPACES = [
   'err',
 ];
 
-/** Empty fragments reserved for the UI/UX v2 work packages (`PLAN-UX-V2` §1.4). */
+/** Fragments reserved for the UI/UX v2 work packages (`PLAN-UX-V2` section 1.4); owners add keys over time. */
 const RESERVED_NAMESPACES = [
   'uxOverlay',
   'uxPrimitives',
@@ -48,6 +60,18 @@ const RESERVED_NAMESPACES = [
   'uxProgress',
   'uxPlatform',
 ];
+
+/** Baseline keys whose copy was rewritten on purpose; the snapshot holds the NEW value. */
+const INTENTIONAL_COPY_CHANGES: Record<string, { was: string; reason: string }> = {
+  'err.cnt.ai_generation_schema_mismatch': {
+    was: 'Dữ liệu AI sinh ra không khớp cấu trúc chuẩn. Đã giữ nguyên kho tĩnh an toàn.',
+    reason: 'WP-1.4 / UX-XC-19: jargon-free err.* copy',
+  },
+};
+
+function readFragment(ns: string): unknown {
+  return JSON.parse(readFileSync(resolve(FRAGMENT_DIR, `${ns}.json`), 'utf8'));
+}
 
 function flatten(node: unknown, prefix = '', out: Record<string, string> = {}) {
   for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
@@ -75,18 +99,39 @@ describe('vi locale fragments (WP-1.0, UX-XC-20)', () => {
     expect(files).toEqual([...EXISTING_NAMESPACES, ...RESERVED_NAMESPACES].sort());
   });
 
-  it('keeps every reserved fragment empty so work packages can add keys without conflicts', () => {
+  it('keeps every reserved fragment present as a valid JSON object and never lets one fragment override another', () => {
     for (const ns of RESERVED_NAMESPACES) {
-      const raw = JSON.parse(readFileSync(resolve(FRAGMENT_DIR, `${ns}.json`), 'utf8'));
-      expect(raw, ns).toEqual({});
+      const raw = readFragment(ns);
+      expect(raw, ns).toBeTypeOf('object');
+      expect(raw, ns).not.toBeNull();
+      expect(Array.isArray(raw), ns).toBe(false);
     }
+
+    const owner = new Map<string, string>();
+    for (const ns of [...EXISTING_NAMESPACES, ...RESERVED_NAMESPACES]) {
+      for (const key of Object.keys(flatten({ [ns]: readFragment(ns) }))) {
+        expect(owner.has(key), `${key} is defined by both ${owner.get(key)} and ${ns}`).toBe(false);
+        owner.set(key, ns);
+        // A fragment may only contribute keys under its own namespace.
+        expect(key.startsWith(`${ns}.`), `${key} escapes namespace ${ns}`).toBe(true);
+      }
+    }
+    // The merged dictionary is exactly the union of fragments: nothing shadowed or dropped.
+    expect(Object.keys(flatten(viDictionary)).sort()).toEqual([...owner.keys()].sort());
   });
 
-  it('preserves every key -> value pair of the original vi.json (573 strings)', () => {
+  it('keeps every key of the original vi.json (573 strings) and only intentional copy changes differ', () => {
     expect(Object.keys(snapshot)).toHaveLength(573);
-    expect(flatten(viDictionary)).toEqual(snapshot);
+    const current = flatten(viDictionary);
     for (const [key, value] of Object.entries(snapshot)) {
+      expect(current, `baseline key lost: ${key}`).toHaveProperty([key]);
+      expect(current[key], key).toBe(value);
       expect(t(key as LocaleKey)).toBe(value);
+    }
+    // The audit-trail list must stay honest: each entry is a baseline key whose text really changed.
+    for (const [key, { was }] of Object.entries(INTENTIONAL_COPY_CHANGES)) {
+      expect(snapshot, key).toHaveProperty([key]);
+      expect(snapshot[key], `${key} snapshot must carry the NEW copy`).not.toBe(was);
     }
   });
 
