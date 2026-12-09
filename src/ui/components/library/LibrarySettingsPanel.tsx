@@ -15,7 +15,7 @@ import { SpeakingSection } from '../settings/SpeakingSection';
  * Kết nối AI → Luyện nói → Trợ năng → Giao diện → Dữ liệu & Đồng bộ → Nội dung của tôi → Nâng cao →
  * Vùng nguy hiểm. Required setup comes first and the optional Google sync no longer outranks the key.
  *
- * Error recovery CTAs (`EXPORT_BACKUP`, `SELECT_MODEL`) land here via `settingsFocusSection`,
+ * Error recovery CTAs (`EXPORT_BACKUP`, `SELECT_MODEL`, `CONFIGURE_SYNC`) land here via `settingsFocusSection`,
  * which scrolls/focuses the matching control once.
  */
 export function LibrarySettingsPanel() {
@@ -28,10 +28,15 @@ export function LibrarySettingsPanel() {
     if (!settingsFocusSection) {
       return;
     }
+    // `sync` lands on the "Dữ liệu & Đồng bộ" heading (sign-in / passphrase live right below it).
+    const syncHeading = document.getElementById('settings-group-data-title');
+    syncHeading?.setAttribute('tabindex', '-1');
     const target =
       settingsFocusSection === 'backup'
         ? exportBackupBtnRef.current
-        : document.getElementById('settings-model-override');
+        : settingsFocusSection === 'sync'
+          ? syncHeading
+          : document.getElementById('settings-model-override');
     if (target) {
       target.scrollIntoView?.({ block: 'center' });
       target.focus({ preventScroll: true });

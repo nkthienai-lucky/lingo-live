@@ -123,7 +123,7 @@ export const EXAM_TYPE_OPTIONS: ReadonlyArray<ExamTypeOption> = [
   { examType: 'bjt', language: 'ja', labelVi: 'BJT Business Japanese (Tiếng Nhật)' },
 ];
 
-/** Band an exam pack is practiced at (same table `AiExamGeneratorModal` keeps privately). */
+/** Band an exam pack is practiced at (shared by Explore, Home and the AI exam generator). */
 export const DEFAULT_BAND_BY_EXAM_TYPE: Record<ExamPack['examType'], string> = {
   toeic_speaking: 'TOEIC 140+',
   ielts_speaking: 'IELTS 6.5',

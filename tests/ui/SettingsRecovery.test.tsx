@@ -217,6 +217,15 @@ describe('HF-02/HF-03 Settings recovery entry points', () => {
       expect(useAppStore.getState().settingsFocusSection).toBe('model');
     });
 
+    it('focuses the Data & Sync group when Settings is opened from a CONFIGURE_SYNC CTA (UX-XC-34)', async () => {
+      useAppStore.setState({ settingsFocusSection: 'sync', activeScreen: 'settings' });
+      render(<SettingsScreen />);
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { level: 2, name: 'Dữ liệu & Đồng bộ' })).toHaveFocus();
+      });
+      expect(useAppStore.getState().settingsFocusSection).toBeNull();
+    });
+
     it('does not focus the model section when Settings is opened via normal nav while a SELECT_MODEL error persists', async () => {
       useAppStore.getState().setActiveScreen('stage');
       await new Promise((resolve) => setTimeout(resolve, 0));

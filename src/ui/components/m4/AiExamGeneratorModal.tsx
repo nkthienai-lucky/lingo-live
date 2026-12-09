@@ -10,19 +10,9 @@ import { ModalShell } from '../ModalShell';
 import { Button } from '../ui/Button';
 import { InlineAlert } from '../ui/InlineAlert';
 import { SelectField } from '../ui/SelectField';
-import { EXAM_TYPE_OPTIONS } from './catalogDisplay';
+import { DEFAULT_BAND_BY_EXAM_TYPE, EXAM_TYPE_OPTIONS } from './catalogDisplay';
 
 const MAX_CUSTOM_EXAMS = 8;
-
-const DEFAULT_BAND_BY_EXAM_TYPE: Record<ExamPack['examType'], string> = {
-  toeic_speaking: 'TOEIC 140+',
-  ielts_speaking: 'IELTS 6.5',
-  hskk_basic: 'HSK 1',
-  hskk_inter: 'HSK 3',
-  hskk_adv: 'HSK 5',
-  topik_speaking: 'TOPIK 2',
-  bjt: 'J3',
-};
 
 export interface AiExamGeneratorModalProps {
   isOpen: boolean;

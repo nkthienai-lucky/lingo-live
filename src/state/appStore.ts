@@ -1035,13 +1035,14 @@ function buildInitialDataState() {
  * Root application, Key Vault, Library, Pack, PWA, and Cloud Sync Zustand store (`SPEC-P1-M1`).
  * Receives platform adapters via `bootstrap()` and depends strictly on `src/core/`.
  */
-export type SettingsFocusSection = 'backup' | 'model';
+export type SettingsFocusSection = 'backup' | 'model' | 'sync';
 
 function recoveryActionToSettingsSection(
   action: RecoveryAction | undefined,
 ): SettingsFocusSection | null {
   if (action === 'EXPORT_BACKUP') return 'backup';
   if (action === 'SELECT_MODEL') return 'model';
+  if (action === 'CONFIGURE_SYNC') return 'sync';
   return null;
 }
 

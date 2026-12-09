@@ -427,6 +427,10 @@ export function App() {
       case 'CONFIGURE_SYNC':
         clearLastError();
         goToTab('settings');
+        // Land on the control the error is about instead of the top of the page (`UX-XC-34`).
+        useAppStore.setState({
+          settingsFocusSection: action === 'EXPORT_BACKUP' ? 'backup' : 'sync',
+        });
         break;
       case 'OPEN_HTTPS':
         window.location.assign(window.location.href.replace(/^http:/, 'https:'));
