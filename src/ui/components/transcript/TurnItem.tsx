@@ -1,13 +1,19 @@
 import { Eye, EyeOff, Languages, MoreHorizontal, Play, Sparkles, Volume2 } from 'lucide-react';
-import { type KeyboardEvent, memo, useCallback, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../../core/errors/AppError';
 import { parseJaRuby } from '../../../core/languages/JaRubyParser';
-import type { LanguageCode, TranscriptFontScale, TurnRecord } from '../../../core/storage/types';
+import type {
+  LanguageCode,
+  PhrasebookEntry,
+  TranscriptFontScale,
+  TurnRecord,
+} from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useSessionStore } from '../../../state/sessionStore';
 import { RubyText } from '../RubyText';
 import { getTranscriptTextClass } from './fontScale';
 import { extractRecastSegments } from './recast';
+import { findPhraseMarks, PHRASE_MARK_TONE } from './phraseMarks';
 import { TurnBody, type WordClickHandler } from './TurnBody';
 
 const ACTION_BTN =
@@ -35,6 +41,8 @@ export interface TurnItemProps {
   /** A0–A2 learners see the Vietnamese translation by default; B1+ taps to reveal it. */
   scaffoldVi: boolean;
   onWordClick: WordClickHandler | undefined;
+  /** Phrasebook entries picked as this session's targets; user turns that say one get a status chip. */
+  targetPhrases: ReadonlyArray<PhrasebookEntry>;
   onToggleStory: () => void;
   onRevealStory: () => void;
   replayLastAiTurn: () => void;
@@ -65,6 +73,7 @@ function TurnItemImpl({
   storyRevealed,
   scaffoldVi,
   onWordClick,
+  targetPhrases,
   onToggleStory,
   onRevealStory,
   replayLastAiTurn,
@@ -84,6 +93,10 @@ function TurnItemImpl({
     : { mainText: turn.text, recasts: [] as string[] };
   const displayText = recasts.length > 0 ? mainText : turn.text;
   const isMaskedStory = isStoryTurn && !storyRevealed;
+  const phraseMarks = useMemo(
+    () => (isAi ? [] : findPhraseMarks(turn.text, targetPhrases)),
+    [isAi, turn.text, targetPhrases],
+  );
   // Inline `{kanji|kana}` readings replace the separate phonetics line.
   const hasInlineRuby =
     isRubyAst && parseJaRuby(displayText).segments.some((seg) => seg.type === 'ruby');
@@ -381,6 +394,28 @@ function TurnItemImpl({
             </span>
           </div>
         ))}
+
+      {phraseMarks.length > 0 && (
+        <ul
+          aria-label={t('uxStage.transcript.phraseMark.group')}
+          data-testid={`transcript-phrase-marks-${turn.id}`}
+          className="flex flex-wrap items-center gap-1"
+        >
+          {phraseMarks.map((mark) => (
+            <li
+              key={mark.id}
+              data-mastery={mark.mastery}
+              lang={language}
+              className={`rounded-md border px-1.5 py-0.5 text-2xs font-medium ${PHRASE_MARK_TONE[mark.mastery]}`}
+            >
+              {t('uxStage.transcript.phraseMark.item', {
+                phrase: mark.phrase,
+                status: t(`uxStage.transcript.phraseMark.${mark.mastery}`),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {!isMaskedStory && level >= 2 && phonetics && !hasInlineRuby && (
         <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">

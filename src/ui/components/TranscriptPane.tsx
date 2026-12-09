@@ -36,6 +36,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
   const retellState = useSessionStore((s) => s.retellState);
   const turns = useSessionStore((s) => s.turns);
   const hasLiveDraft = useSessionStore((s) => Boolean(s.interimUserText || s.aiDraftText));
+  const activeTargetPhrases = useSessionStore((s) => s.activeTargetPhrases);
   const transcriptLevel = useSessionStore((s) => s.transcriptLevel);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
@@ -337,6 +338,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
                   storyRevealed={showStoryText}
                   scaffoldVi={scaffoldVi}
                   onWordClick={hasWordClick ? stableWordClick : undefined}
+                  targetPhrases={activeTargetPhrases}
                   onToggleStory={toggleStory}
                   onRevealStory={revealStory}
                   replayLastAiTurn={replayLastAiTurn}

@@ -19,7 +19,14 @@
     "moreActionsLabel": "Thêm hành động cho lượt AI {{n}}",
     "showTranslation": "Hiện bản dịch",
     "recastLead": "Gợi ý nói tự nhiên hơn:",
-    "jumpLatest": "Mới nhất"
+    "jumpLatest": "Mới nhất",
+    "phraseMark": {
+      "group": "Cụm câu đích bạn đã dùng",
+      "item": "{{phrase}} · {{status}}",
+      "new": "Mới",
+      "practicing": "Đang luyện",
+      "usable": "Dùng được"
+    }
   },
   "hint": {
     "sheetTitle": "Gợi ý hội thoại",
