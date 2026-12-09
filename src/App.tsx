@@ -110,6 +110,8 @@ const SCREEN_TITLE_KEY = {
   debrief: 'uxShell.title.debrief',
   library: 'uxShell.title.library',
   settings: 'uxShell.title.settings',
+  explore: 'uxShell.title.explore',
+  review: 'uxShell.title.review',
 } as const;
 
 /** Rebuilds a failed boot error as a retry-only fatal block: nothing else works before bootstrap. */
