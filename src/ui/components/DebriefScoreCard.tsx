@@ -341,6 +341,7 @@ function DebriefBody({
 
       <DebriefCoachingSection
         part="ladder"
+        compact={compact}
         session={session}
         mistakes={mistakes}
         isRubyAst={isRubyAst}

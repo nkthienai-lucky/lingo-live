@@ -98,49 +98,57 @@ export function DebriefCoachingSection({
 
   if (part === 'ladder') {
     return (
-      <details
-        data-testid="debrief-ladder-accordion"
-        className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-1 [box-shadow:var(--shadow-card)]"
-      >
-        <summary className="lingo-focusable flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
-          <span className="inline-flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-            {t('uxDebrief.ladder.title', { count: upgradeLadder.length })}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="h-4 w-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
-          />
-        </summary>
-        <div className="flex flex-col gap-3 pb-4">
-          {upgradeLadder.length === 0 && !isAudioEvaluation ? (
-            <div
-              className={`${BOX} border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]`}
-            >
-              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('debriefTrust.noUpgradeData')}</span>
-            </div>
-          ) : upgradeLadder.length === 0 ? (
-            <div
-              className={`${BOX} border-[var(--border-subtle)] bg-[var(--tint-success-bg)] text-[var(--state-success)]`}
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('components.debriefScoreCard.noUpgradeLadder')}</span>
-            </div>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {upgradeLadder.map((item, idx) => (
-                <CoachingLadderItem
-                  key={`${idx}-${item.userSaid.slice(0, 24)}`}
-                  ctx={ctx}
-                  idx={idx}
-                  item={item}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-      </details>
+      <>
+        <details
+          data-testid="debrief-ladder-accordion"
+          className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-1 [box-shadow:var(--shadow-card)]"
+        >
+          <summary className="lingo-focusable flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-base font-semibold text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
+            <span className="inline-flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              {t('uxDebrief.ladder.title', { count: upgradeLadder.length })}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+            />
+          </summary>
+          <div className="flex flex-col gap-3 pb-4">
+            {upgradeLadder.length === 0 && !isAudioEvaluation ? (
+              <div
+                className={`${BOX} border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]`}
+              >
+                <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('debriefTrust.noUpgradeData')}</span>
+              </div>
+            ) : upgradeLadder.length === 0 ? (
+              <div
+                className={`${BOX} border-[var(--border-subtle)] bg-[var(--tint-success-bg)] text-[var(--state-success)]`}
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('components.debriefScoreCard.noUpgradeLadder')}</span>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {upgradeLadder.map((item, idx) => (
+                  <CoachingLadderItem
+                    key={`${idx}-${item.userSaid.slice(0, 24)}`}
+                    ctx={ctx}
+                    idx={idx}
+                    item={item}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+        {compact && extractedMistakes.length > 0 && (
+          <div className="flex flex-col gap-2 px-1">
+            <SrsLegend />
+            <GlossaryHint />
+          </div>
+        )}
+      </>
     );
   }
 
@@ -217,8 +225,12 @@ export function DebriefCoachingSection({
               <ul className="flex flex-col gap-3 pt-2">{moreOrder.map(renderItem)}</ul>
             </details>
           )}
-          <SrsLegend />
-          <GlossaryHint />
+          {!compact && (
+            <>
+              <SrsLegend />
+              <GlossaryHint />
+            </>
+          )}
         </>
       )}
     </section>
