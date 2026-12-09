@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-05` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: **không đổi schema lưu bền** — chỉ ghi chú trạng thái runtime và khóa `localStorage` mới, và các trường `AppSettings` đã có nay được Cài đặt/Stage đọc; trước đó `v1.3` UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; trước đó `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
+| **Phiên bản** | `v1.5` *(UX-2 lượt B + UX-3: thêm trường **tùy chọn** `SessionRecord.reconnectPausedSec`, `ExamQuestionItem.imageAltVi`, `MistakeEntry.dismissedAt`, `PhrasebookEntry.mastery`, `turnIndex` của `upgradeLadder[]`/`extractedMistakes[]`; prompt Pronunciation A0 + `[Correction Policy]` + *Turn Index Rule*; khóa `localStorage` mới; người đọc mới của `hapticsEnabled`/`motionPreference`/`drillTimeExtension`; không đổi `DB_VERSION`/`schemaVersion`; trước đó `v1.4` — UX-2 lượt A: **không đổi schema lưu bền** — chỉ ghi chú trạng thái runtime và khóa `localStorage` mới, và các trường `AppSettings` đã có nay được Cài đặt/Stage đọc; trước đó `v1.3` UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; trước đó `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
@@ -106,20 +106,37 @@ export interface AppSettings {
 // Sync (null từ D1 => undefined). Không đổi DB_VERSION IndexedDB và không đổi BackupExportPayload.schemaVersion (=1);
 // bản app cũ bỏ qua trường lạ khi parse.
 // Runtime (không lưu IndexedDB): StartSessionParams.examStrictness?: 'strict' | 'practice' và state `examStrictness`
-// (mặc định `params ?? settings.examStrictnessDefault ?? 'practice'`); ở UX-1 CHƯA có hành vi, chỉ truyền qua.
+// (mặc định `params ?? settings.examStrictnessDefault ?? 'practice'`); UX-2 lượt B: có hành vi (`strict` ẩn Hint/Transcript/đồng hồ nói; track `beginner` luôn `practice`), chọn ở SetupSheet.
 //
 // UX-2 lượt A (WP-2.1..2.4) — KHÔNG thêm trường lưu bền, không đổi schemaVersion/DB_VERSION:
 // - Cài đặt nay có UI ghi: `a11yTapToTogglePtt`, `vadSilenceMs` (UI chỉ đưa 1200/2500), `singleKeyShortcuts`,
 //   `hapticsEnabled`, `confirmEndSession`, `motionPreference`, `transcriptFontScale`, `srAnnouncements`, `drillTimeExtension`.
 //   Đã có người đọc: `singleKeyShortcuts`, `confirmEndSession`, `srAnnouncements`, `transcriptFontScale`, `a11yTapToTogglePtt`;
-//   CHƯA có người đọc (chỉ lưu): `hapticsEnabled`, `motionPreference`, `drillTimeExtension`.
+//   (Cập nhật UX-2 lượt B/UX-3: `hapticsEnabled` nay được đọc bởi `lightImpact`/`useHoldPttPointer`/`vibrateShort`; `motionPreference` đặt `data-motion="reduce"` trên `<html>` (`tokens.css` phản chiếu `prefers-reduced-motion`); `drillTimeExtension` nhân đồng hồ Nhật ký (120s) và 4-3-2 (180/120/90s) qua `src/state/drillTime.ts` + ngưỡng Retell 60/90s, KHÔNG áp Exam (BR-05).
+//    Còn CHƯA có người đọc/điều khiển: `weeklyGoalMinutes` (mục tiêu tuần luôn = mục tiêu ngày × 5), `onboarding` (chỉ đi qua Backup; trạng thái onboarding thật nằm ở localStorage), và không có điều khiển UI cho `correctionLevel`/`celebrationsEnabled`.)
 // - Runtime-only (store, không lưu): sessionStore `aiFinishing: boolean`, `reconnectAttempt: 1..3`,
 //   `reconnectReason: 'network'|'mic_mode_switch'|'direction_swap'|'tpm_rollover'` (chỉ hiển thị, không vào `shouldMicGateBeOpen`);
 //   `evaluationProgressStore` (pha chấm: chuẩn bị/gửi/chấm/lưu, số đoạn + dung lượng); appStore `googleKeySyncActive: boolean`
 //   (true chỉ khi `fetchGoogleAccountVaultSecret()` trả khóa; quyết định copy `KeySyncNotice`).
 // - `localStorage` mới: `lingo_live_last_backup_at` (dấu "Sao lưu lần cuối"); được xóa bởi "Xóa toàn bộ dữ liệu trên máy này"
 //   cùng `lingo_live_catalog_warmup_v1` và `lingo.wordLookupCache.v1`.
-// - `EvaluationResult`/`SessionRecord` không đổi: Next Best Action (`SPEC-SCORE-01` §2.5) đọc dữ liệu hiện có.
+// - `EvaluationResult`/`SessionRecord` không đổi ở UX-2 lượt A: Next Best Action (`SPEC-SCORE-01` §2.5) đọc dữ liệu hiện có.
+//
+// UX-2 lượt B & UX-3 (WP-2.5..3.4) — chỉ thêm trường TÙY CHỌN (bản ghi cũ hợp lệ; Zod phải khai báo vì lược bỏ khóa lạ):
+// - `SessionRecord.reconnectPausedSec?: number` (int >= 0): tổng giây đồng hồ Exam bị dừng vì `Reconnecting`
+//   (`getExamReconnectPausedSec()`); schema có, NHƯNG `sessionStore` CHƯA gán khi dựng bản ghi exam => hiện chưa được lưu.
+// - `ExamQuestionItem.imageAltVi?: string` (1–240 ký tự): `alt` tiếng Việt cho ảnh đề; chưa pack nào có.
+// - `MistakeEntry.dismissedAt?: number | null`: người dùng báo "Không phải lỗi" (ẩn, không chèn BR-18, không mở lại khi merge; không xóa vật lý).
+// - `PhrasebookEntry.mastery?: 'new' | 'practicing' | 'usable'`: nhãn mặc định suy từ `practiceCount`; CHỈ đổi khi người dùng chạm.
+// - `EvaluationResult.upgradeLadder[].turnIndex?` / `extractedMistakes[].turnIndex?`: số nguyên >= 1, chỉ số 1-based `[n]` của dòng USER
+//   trong transcript gửi Evaluator (xem 3.2); Zod `.nullish().catch(undefined)`; không thuộc `required`.
+// - Runtime-only (không lưu): `uiEphemeralStore` (bộ lọc/trang Kho, `exploreTab`, `scrollY`), `onboardingStore` (`pendingIntent`,
+//   `levelConfirmed`), `toastStore`, `evaluationProgressStore`, `examState.phase = 'ready'` cho Diary/4-3-2 (`diaryState.phase`/`drill432State.phase`),
+//   `retellState.elapsedSec`, `rt.retellStoryTurnOpen`.
+// - `localStorage` mới (không đồng bộ, KHÔNG nằm trong Backup): `lingo.theme.v1` (UX-1, giữ khi xóa dữ liệu), `lingo.pwaUpdatePostponed.v1`
+//   (sessionStorage), `lingo_live_onboarding_dismissed_v1`, `lingo_live_onboarding_level_v1`, `lingo.completedSessions.v1`,
+//   `lingo.installPrompt.snoozedAt.v1`. Xóa toàn bộ dữ liệu cục bộ còn xóa `lingo_live_last_pushed_at` (watermark + `pendingVaultEnvelope`).
+// - Tài nguyên tĩnh: `public/audio/exam-beep.wav` (880 Hz, 150 ms, 4,8 KB; chưa precache), `public/theme-boot.js`.
 
 // Store 3: `sessions`
 export interface SessionRecord {
@@ -154,6 +171,7 @@ export interface TurnRecord {
   speaker: 'user' | 'ai';
   text: string;
   phonetics?: string;           // Pinyin / Romanization / {kanji|kana}
+  reconnectPausedSec?: number;  // UX-2.B: tổng giây đồng hồ Exam dừng vì Reconnecting (int >= 0; chưa được sessionStore ghi)
   durationSec: number;
   hasAudioClip: boolean;        // Trỏ sang `audioBlobs` qua `${sessionId}_${id}`
   examQuestionNum?: number;     // TOEIC Q1–Q11, IELTS/TOPIK/HSKK question index
@@ -181,6 +199,7 @@ export interface EvaluationResult {
     naturalTargetBand: string;
     plusOneBand: string;
     whyBetterVi: string;
+    turnIndex?: number;         // UX-3: 1-based `[n]` của dòng USER chứa `userSaid`; thiếu/không khớp => Debrief ẩn A/B
   }>;
   extractedMistakes: Array<{
     category: MistakeCategory;
@@ -188,6 +207,7 @@ export interface EvaluationResult {
     userUtterance: string;
     correctedUtterance: string;
     explanationVi: string;
+    turnIndex?: number;         // UX-3: như trên, theo `userUtterance`
   }>;
   resolvedMistakeIds: string[];
   /** Cờ lưu bền, TÙY CHỌN: chỉ buildTextFallbackEvaluation (chấm dự phòng cục bộ) đặt `true`; overallBand lúc này chỉ là
@@ -224,6 +244,7 @@ export interface MistakeEntry {
   lastSeenAt: number;
   updatedAt: number;
   deletedAt?: number | null;
+  dismissedAt?: number | null;  // UX-3: "Không phải lỗi (báo sai)"; ẩn + không chèn BR-18 + không mở lại; bump updatedAt để Sync nhận
 }
 
 // Store 6: `phrasebook`
@@ -235,6 +256,7 @@ export interface PhrasebookEntry {
   meaningVi: string;
   targetBand: string;
   contextNote?: string;
+  mastery?: 'new' | 'practicing' | 'usable'; // UX-3: người dùng chạm mới đổi; mặc định suy từ practiceCount
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null;
@@ -389,6 +411,7 @@ export interface ExamQuestionItem {
   cueCardBullets?: string[];    // IELTS Part 2 Cue Card
   promptText: string;
   imageAssetPath?: string;      // Đường dẫn file .webp <= 50KB
+  imageAltVi?: string;          // UX-2.B: `alt` tiếng Việt (1–240 ký tự) cho ảnh đề; vắng => dùng nhãn mặc định
   audioAssetPath?: string;      // Đường dẫn file .m4a <= 40KB cho HSKK Nghe-nhắc-lại (lazy-load)
   infoCard?: {
     title: string;
@@ -421,11 +444,14 @@ Mỗi phiên WebSocket ghép từ 5 khối rõ ràng:
    - `Coach`: Nghe 1 câu của user → chỉ ra tối đa 1–2 lỗi quan trọng nhất → đọc mẫu lại → mời user nói lại câu đó.
    - `Exam Sim`: Đóng vai giám khảo nghiêm túc; đọc đúng câu hỏi theo kịch bản; **tuyệt đối không khen, không sửa lỗi, không gợi ý** giữa bài thi.
    - `Shadowing`: Đọc nguyên văn từng câu mẫu được gửi qua `clientContent`; không chuyển sang hội thoại tự do.
-   - `Beginner A0 Anti-Accent-Bleed`: **Chỉ phát âm thuần ngôn ngữ đích** (tuyệt đối không nói xen tiếng Việt gây lơ lớ; phần giải thích tiếng Việt hiển thị qua UI text).
+   - `Beginner A0 Anti-Accent-Bleed`: **Chỉ phát âm thuần ngôn ngữ đích** (tuyệt đối không nói xen tiếng Việt gây lơ lớ; phần giải thích tiếng Việt hiển thị qua UI text). *Áp cho cả `pronunciation`* (`OD-06`, `BR-08`): với `mode = 'pronunciation'` và `track = 'beginner'` hoặc band `A0`, khối 3 **không** còn chỉ thị *"add 1 ultra-short Vietnamese tip"*; khối 4 là `[4. Beginner A0 Anti-Accent-Bleed]` ... *"any Vietnamese pronunciation tip is shown as UI text only"*. `B1` trở lên giữ nguyên.
+   - `[Correction Policy]` (UX-2.B, `AppSettings.correctionLevel` = `none | light | thorough`, mặc định `light`): chỉ chèn cho **Roleplay** (recast ngầm, không ngắt, dồn về Debrief; `none` = không sửa) và **Coach** (elicitation, nói lại **một** lần; `thorough` tối đa 2 lỗi/lượt, mỗi lỗi một lần). **Exam Sim không có khối này** bất kể cài đặt. Khi cả `correctionIntensity` (thanh đối tác) lẫn policy cùng có, policy ghi *"overrides any conflicting correction instruction"*; `none` bỏ hẳn dòng intensity. Tham số: `CompileLiveSystemInstructionParams.correctionLevel` (store luôn truyền `resolveUxSettings().correctionLevel`).
 4. **Spaced Mistake Injection (Tối đa 2 lỗi mở từ Mistake Bank)**:
    > *"Subtly steer 1–2 turns in this conversation to give the learner opportunities to practice past weak points: [1] past tense -ed endings, [2] polite deadline excuses. Do NOT lecture them unless in Coach mode."*
 
 ### 3.2. Prompt & JSON Schema cho Multimodal Evaluator (`generateContent`)
+
+> **UX-3 — `turnIndex`**: `upgradeLadder[]` và `extractedMistakes[]` có thêm `turnIndex: { "type": "INTEGER" }` (tùy chọn, **không** trong `required`). Prompt có *Turn Index Rule*: dùng số `[n]` của dòng USER chứa câu trích, bỏ trống khi không chắc. Không đổi số clip hay cấu trúc request.
 - Gửi kèm **tối đa 3–5 clip WAV (`<= 5.5 MB` Base64)** + **Full Transcript** + **Rubric** của Track/Kỳ thi + `injectedMistakeIds`.
 - Yêu cầu riêng cho tiếng Nhật (`ja`): Mọi câu ví dụ trong `upgradeLadder` và `extractedMistakes` **bắt buộc** bọc Kanji theo định dạng `{kanji|kana}`.
 - Yêu cầu `generationConfig.responseMimeType = "application/json"` và `responseSchema`:
@@ -460,7 +486,8 @@ Mỗi phiên WebSocket ghép từ 5 khối rõ ràng:
           "userSaid": { "type": "STRING" },
           "naturalTargetBand": { "type": "STRING" },
           "plusOneBand": { "type": "STRING" },
-          "whyBetterVi": { "type": "STRING" }
+          "whyBetterVi": { "type": "STRING" },
+          "turnIndex": { "type": "INTEGER" }
         },
         "required": ["userSaid", "naturalTargetBand", "plusOneBand", "whyBetterVi"]
       }
@@ -486,7 +513,8 @@ Mỗi phiên WebSocket ghép từ 5 khối rõ ràng:
           "patternSummary": { "type": "STRING" },
           "userUtterance": { "type": "STRING" },
           "correctedUtterance": { "type": "STRING" },
-          "explanationVi": { "type": "STRING" }
+          "explanationVi": { "type": "STRING" },
+          "turnIndex": { "type": "INTEGER" }
         },
         "required": ["category", "patternSummary", "userUtterance", "correctedUtterance", "explanationVi"]
       }

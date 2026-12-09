@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; **không đổi công thức chấm điểm**; trước đó `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
+| **Phiên bản** | `v1.5` *(UX-3: §2.7 xu hướng band & tiến độ **chỉ từ phiên audio**, mục tiêu tuần, celebration có điều kiện; §2.8 `turnIndex` tùy chọn trong phản hồi Evaluator; `practice_weakest` chỉ khi có drill đúng trục; **không đổi công thức chấm điểm**; trước đó `v1.4` — UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; **không đổi công thức chấm điểm**; trước đó `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
@@ -101,7 +101,7 @@
 | 3 | `retry_drill` | `trustLevel === 'audio'` và có câu sai/nâng câu luyện được | *Luyện lại N câu* (`mode: 'pronunciation'`, tối đa `5` câu — `NBA_MAX_DRILL_SENTENCES`; bổ sung câu *Nâng câu* để đạt tối thiểu `3` — `NBA_MIN_DRILL_SENTENCES` — khi có). Xếp theo `occurrences` giảm dần, ưu tiên lỗi phát âm khi bằng nhau. Truyền `targetMistakeIds` (`BR-19`) |
 | 4 | `review_due` | `dailyPlan.dueMistakesCount > 0` | *Ôn N lỗi đến hạn* |
 | 5 | `replay_twist` | phát lại được và **chưa** đạt mục tiêu phút | *Nói lại với biến cố mới* (hiện số phút còn lại tới mục tiêu) |
-| 6 | `practice_weakest` | `dailyPlan.weakestAxis` | *Luyện kỹ năng yếu nhất* |
+| 6 | `practice_weakest` | `dailyPlan.weakestAxis` **và** `quickDrills` có mục đúng trục `plan-drill-weakness-<axis>` (không nhặt nhầm `upgrade-transfer`; nếu không có thì rơi xuống `plan_primary`/`rest`) | *Luyện kỹ năng yếu nhất* |
 | 7 | `plan_primary` | `dailyPlan.primary` (Study Path hiện chưa nạp ở Debrief nên luôn `null`) | *Bài chính của kế hoạch hôm nay* |
 | 8 | `replay_twist` | đã đạt mục tiêu nhưng điểm chỉ là chấm bằng chữ | *Nói lại* (phương án phụ) |
 | 9 | `rest` | không còn gì | *Hôm nay đủ rồi*, không nút |
@@ -113,6 +113,20 @@
 - `ScoreExplanation` chỉ **mô tả lại** quy tắc đã có ở §1, không tính lại điểm: IELTS in phép tính trung bình 4 tiêu chí và quy tắc làm tròn thật (§1.1); TOEIC/HSKK/TOPIK/BJT mô tả thang (§1.2–1.4); nêu tiêu chí yếu nhất; luôn ghi *"Ước lượng bởi AI, không phải điểm chính thức"*. Điểm `placeholder`/`unscored` (§2.4) chỉ giải thích vì sao chưa có điểm.
 - Vòng điểm chỉ vẽ khi `trustLevel === 'audio'` và ước được tiến độ; `estimateRingProgressPct` mặc định `null` (không có giá trị mặc định kiểu `70/72%`). Nhãn tiêu chí: **Tốt** `>= 75%`, **Khá** `>= 60%`, còn lại **Cần luyện**.
 - Mức tối thiểu (`UX-DBF-05/08`): chưa có biểu đồ so sánh, chưa có bảng điều kiện đầy đủ, chưa trích dẫn bằng chứng/nút nghe đúng câu (`UX-BM-05`).
+
+### 2.7. Xu hướng band & tiến độ (`src/core/scoring/progressSeries.ts`, `SpeakingStreakCalculator.ts`, UX-3)
+Các hàm thuần, không đổi công thức §1–§2.3:
+- `buildBandSeries` chỉ gán `band` cho phiên có `getEvaluationTrustLevel(session) === 'audio'` (§2.4); phiên `estimated`/`placeholder`/`unscored` trả điểm rỗng (`band: null`) và `fillerCount: null` — UI vẽ chấm rỗng `○` nét đứt và hiển thị `—`; `averageFiller` bỏ qua các phiên này. **Không bao giờ vẽ điểm placeholder như điểm thật.**
+- `computeBandDelta` so với phiên **audio** liền trước cùng `language + track`; `null` nếu phiên hiện tại không phải audio (chip Δ ở Lịch sử chỉ hiện khi có tiền nhiệm audio). `computeProgressKpis` so 14 ngày gần nhất với 14 ngày trước (phút nói, ngày đạt mục tiêu, số phiên). `groupSessionsByPeriod`: *Hôm nay / 7 ngày gần nhất / Cũ hơn*.
+- `computeWeeklySpeakingGoal`: tuần bắt đầu **thứ Hai**, mục tiêu tuần = mục tiêu ngày × `5` (nghỉ `2` ngày vẫn đạt); `describeStreakContext` trả `hidden | counted | needMore` (không dùng ngôn từ mất mát). Streak vẫn tính theo `SPEC-P4-M4` (`>= 60s` active speaking/ngày).
+- `pickDebriefCelebration` (ưu tiên): lỗi lên `3/3` (`BR-19`) → đạt mục tiêu ngày do chính phiên này vượt (chỉ phiên kết thúc hôm nay) → kỷ lục tốc độ (cần `>= 3` phiên trước cùng ngôn ngữ + đơn vị); không có gì thì `null`. `AppSettings.celebrationsEnabled === false` tắt hẳn. Không confetti, không đếm ngược, không league, không bán streak freeze (`UX-AV-01/02`).
+- Chia sẻ tóm tắt (`buildShareSummaryText`): band chỉ khi `audio`/`estimated`; placeholder **không** thành điểm; không transcript và không câu của người học mặc định.
+
+### 2.8. `turnIndex` tùy chọn trong phản hồi Evaluator (UX-3)
+- `upgradeLadder[]` và `extractedMistakes[]` có thể mang `turnIndex?: integer >= 1` — chỉ số **1-based** của dòng `[n]` (lượt `user`) trong transcript `formatTranscript` gửi cho Evaluator. **Không** nằm trong `required` của `responseSchema`; prompt có *Turn Index Rule* (*"dùng số `[n]` của dòng USER chứa câu trích, bỏ trống nếu không chắc"*). Zod: `.nullish().catch(undefined)` — giá trị sai (`0`, âm, số lẻ, chuỗi, `null`) bị bỏ chứ **không** làm hỏng cả kết quả.
+- Debrief dùng `turnIndex` làm nguồn chọn clip của A/B và chip lỗi trên đúng lượt: tin cậy khi trỏ vào lượt `user` và văn bản lượt đó giống câu trích `>= 0,3`; nếu không thì so khớp mờ (Dice bigram, bỏ `{kanji|kana}` và dấu câu) ngưỡng `0,6`; khác → **ẩn A/B** (không đoán lượt cuối). Độ chính xác nhãn `turnIndex` của Gemini **chưa được đo**.
+- Không đổi số clip, `MAX_AUDIO_BASE64_BYTES` hay cấu trúc request (`ADR-003`).
+
 
 ---
 

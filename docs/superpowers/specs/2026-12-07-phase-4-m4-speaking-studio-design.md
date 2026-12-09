@@ -1,12 +1,19 @@
-# Phase 4 / M4 — Speaking Studio: Kho 2,400+ Tình huống & Nâng tầm Hiệu quả Nói Spec
+# Phase 4 / M4 — Speaking Studio: Kho 2.900 Tình huống (2,400+ lúc thiết kế) & Nâng tầm Hiệu quả Nói Spec
 
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-P4-M4` |
-| **Phiên bản** | `v1.1` *(Post-Audit: Web Bundle `< 180 KiB` Lazy Split, `disableAutoVad` PTT/Activity bracketing cho `pronunciation`/`retell`, `BackupCrypto` + D1 Merge Parity, `Retry Drill` `targetMistakeIds` bypass, `MAX_EVAL_CLIPS = 8` cho `pronunciation`)* |
+| **Phiên bản** | `v1.2` *(UX v2: Home không còn form 4 trục/`h1` "Chọn cấu hình luyện nói" làm trung tâm, kho chuyển sang tab *Khám phá*, số tình huống `2.900` theo `validate:packs`, thứ tự Hub mới — xem "Đính chính UX v2" bên dưới; trước đó `v1.1` Post-Audit: Web Bundle `< 180 KiB` Lazy Split, `disableAutoVad` PTT/Activity bracketing cho `pronunciation`/`retell`, `BackupCrypto` + D1 Merge Parity, `Retry Drill` `targetMistakeIds` bypass, `MAX_EVAL_CLIPS = 8` cho `pronunciation`)* |
 | **Trạng thái** | `Approved — Đã chốt` |
-| **Cập nhật lần cuối** | `2026-12-07` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [2026-12-04-lingo-live-design.md](2026-12-04-lingo-live-design.md) · [2026-12-04-phase-3-m3-native-mobile-advanced-design.md](2026-12-04-phase-3-m3-native-mobile-advanced-design.md) · [PROJECT_STATE.md](../../PROJECT_STATE.md) · [functional-spec.md](../../specs/functional-spec.md) · [scoring-and-rubric-spec.md](../../specs/scoring-and-rubric-spec.md) · [ui-ux-spec.md](../../specs/ui-ux-spec.md) · [interface-and-protocol-spec.md](../../specs/interface-and-protocol-spec.md) · [error-codes-and-logging-spec.md](../../specs/error-codes-and-logging-spec.md) · [qa-and-test-spec.md](../../specs/qa-and-test-spec.md) |
+
+
+> **Đính chính UX v2 (2026-12-09) — không đổi phạm vi `M4` đã `COMPLETED`; các mục dưới thay thế phần tương ứng của `§1.2`, `§3.2`, `§5.3` khi có mâu thuẫn:**
+> 1. **Số tình huống là `2.900`, không phải `2,400`.** `npm run validate:packs` đếm `4` catalog = **`2900`** tình huống (`en 700`, `zh 800`, `ja 700`, `ko 700`; cấp `A0..C2` — `en`/`ja` có `C2`, `zh` có `C2` và `200` ở `B1`, `ko` có `200` ở `B1` và không có `C2`), commit `becee61`. Mọi chỗ ghi `2,400` bên dưới là **số liệu lịch sử lúc đóng `M4`** (`6` cấp × `100` × `4` ngôn ngữ); copy giao diện không được ghi cứng số (chuỗi *"2.900+"* đã bỏ, số lấy từ dữ liệu đã tải — `UX-NAV-35`).
+> 2. **Điều hướng 4 tab** `Nói · Khám phá · Ôn tập · Cài đặt` thay cho `[Trang chủ Speaking] [Kho Tình huống] [Thư viện & Tiến độ] [Keys]` (`OD-05`, `SPEC-UX-01` §4.11). **Kho tình huống** (`CatalogBrowser`) nằm ở tab *Khám phá* (cấp mặc định theo band, tìm mọi cấp không dấu); **Home không còn render `CatalogBrowser`**, không còn ô chọn tình huống `~100` mục và không còn form 4 trục `Ngôn ngữ × Cấp độ × Chế độ`.
+> 3. **Home (`WP-2.8`) = Hero một CTA *Nói ngay*** (bài từ `buildDailySpeakingPlan.primary`) + chip cấu hình mở `SetupSheet` (*Tùy chỉnh buổi nói*; tính cách AI/sửa lỗi/giọng nằm trong `SpeakingPartnerBar` trong sheet) + *Đổi bài* → *Khám phá* + một thẻ *Ôn nhanh* + *Gợi ý khác* + mục tiêu ngày/tuần. **`h1` "Chọn cấu hình luyện nói"** (`screens.home.title`) **còn trong mã** (chưa đổi vì `m1-core-flows.spec.ts` kiểm tra) nhưng không còn là trọng tâm. **`data-testid` `home-stat-*` giữ nguyên** (đặt dưới Hub); các `data-testid` bị bỏ: `jump-to-catalog-btn`, `invalid-combo-notice`, `empty-byo-notice`, `quicksetup-*`, `daily-plan-level-match-btn`, `daily-plan-primary-btn`, `home-daily-plan-strip`.
+> 4. Streak/mục tiêu ngày không đổi; thêm mục tiêu tuần (mục tiêu ngày × `5`, `SPEC-SCORE-01` §2.7). Mức `Retry Drill` giữ `track`/`targetBand`.
 
 ---
 
@@ -139,7 +146,7 @@ Khung kỹ thuật Live Audio, lưu trữ local-first, đồng bộ D1 và đón
 
 ```text
 +-----------------------------------------------------------------------------+
-| [Trang chủ Speaking]  [Kho Tình huống 2,400+]  [Thư viện & Tiến độ]  [Keys] |
+| [Trang chủ Speaking]  [Kho Tình huống 2,400+]  [Thư viện & Tiến độ]  [Keys] |  <- thiết kế M4; UX v2: [Nói] [Khám phá] [Ôn tập] [Cài đặt]
 +-----------------------------------------------------------------------------+
 | Speaking Daily Hub:                                                         |
 |  ( 7/10 phút hôm nay )  |  Streak: 5 ngày  |  Bài lộ trình tiếp theo:       |

@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-01` |
-| **Phiên bản** | `v1.1` |
+| **Phiên bản** | `v1.2` *(UX v2: viết lại câu "100% riêng tư" cho trung thực (`UX-AV-07`); thêm `FR-22..25` UI/UX v2; trước đó `v1.1`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
+| **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [functional-spec.md](specs/functional-spec.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) |
 
 - **Sản phẩm**: LingoLive — Multi-Language AI Speaking Trainer
@@ -26,7 +26,7 @@
 | **Chống AI cắt lời khi nghĩ từ** | Hay cướp lời khi dừng 1–2s | Hay cắt ngang | Nút bấm đọc từng câu | **Push-to-Talk (`Space`/chạm) + Hands-Free chỉnh độ trễ + Exam Lock** |
 | **Hỗ trợ đa ngôn ngữ & CJK** | Không có Pinyin/Furigana | Chủ yếu tiếng Anh / vài ngôn ngữ | Chỉ tiếng Anh | **EN / ZH (`pinyin-pro`) / JA (Furigana + Keigo) / KO (Romanization + kính ngữ)** |
 | **Hỗ trợ Mất gốc (A0) & Luyện thi** | Không có khung bài/đồng hồ thi | Lộ trình cố định, dễ nhàm | Luyện âm rời rạc | **Đủ 5 Track**: Mất gốc A0, Giao tiếp, Văn phòng, Exam (TOEIC/IELTS/HSKK/TOPIK), BYO |
-| **Độ nhẹ & Quyền riêng tư** | App nặng, dữ liệu lên cloud | Avatar 3D nặng máy | App nặng | **Web < 180KB gzipped, APK ~6–12MB, dữ liệu 100% trên máy** |
+| **Độ nhẹ & Quyền riêng tư** | App nặng, dữ liệu lên cloud | Avatar 3D nặng máy | App nặng | **Web < 180KB gzipped, APK ~6–12MB; lịch sử, sổ lỗi, ghi âm và key lưu trên máy bạn (Cloud Sync là tùy chọn, không gửi bản ghi âm); khi luyện nói, giọng nói và lời thoại đi thẳng tới Google bằng key của bạn, không qua máy chủ LingoLive** |
 
 ---
 
@@ -73,6 +73,12 @@
 | **FR-17** | **Live Interpret (`Translate` model)** | Luyện dịch phản xạ nhanh Việt ↔ Ngôn ngữ đích dùng `Gemini 4 Live Translate` / `TranslationConfig`. | `P2 / M3` | Dùng đúng cấu hình `translationConfig` và quản lý riêng ngưỡng `20K TPM`. |
 | **FR-18** | **Native Mobile & Desktop Packaging** | Đóng gói Capacitor (Android/iOS) với `LingoAudioPlugin` (AEC phần cứng, Bluetooth HFP, Keystore/Keychain) và tùy chọn Tauri v2 Desktop. | `P2 / M3` | Chạy mượt với tai nghe Bluetooth trên Android/iOS; lưu dữ liệu bền vững trong SQLite. |
 | **FR-19** | **Optional Cloud Sync (Cloudflare D1)** | Đồng bộ tự động metadata học tập (`sessions`, `mistakes`, `phrasebook`, `settings`, `customScenarios`) giữa PC ↔ Điện thoại qua `functions/api/sync.ts` + Cloudflare D1 (`ADR-005`). | `P1 / M1` | Bật/tắt tùy ý (vẫn chạy 100% Local-First nếu tắt hoặc offline); không đồng bộ WAV thô; Live Audio không đi vòng qua server; hỗ trợ E2EE API key bằng Sync Passphrase. |
+| **FR-20** | **Kho 2.900 Tình huống `A0..C2`, 14 Đề & Speaking-First Home** | Kho tình huống tĩnh (đếm bởi `validate:packs`: `en 700`, `zh 800`, `ja 700`, `ko 700`), 14 đề thi, `AI Forge +10`; từ UX v2 kho nằm ở tab *Khám phá*, Home là hero một CTA (`FR-24`). | `M4` / `M5` | `validate:packs` đếm `2.900` tình huống; Home không còn form 4 trục (`TC-51..54`, `TC-82`). |
+| **FR-21** | **Chế độ Speaking Sâu** | `reflex`, `pronunciation`, `retell`, Retry Drill, Partner Controls. | `M4` | `TC-55..58`. |
+| **FR-22** | **Design System & A11y (UX v2)** | Token v2, primitive, overlay, `ErrorSurface`, WCAG 2.2 AA, tương phản/viền control, locale theo namespace. | `M5` (`UX-1`) | `TC-59..65`, `TC-90`; axe `serious+critical` không vượt baseline. |
+| **FR-23** | **Stage & chế độ v2 (UX v2)** | Mic/lượt (Turn Pill), transcript `role="log"`, Exam Focus (`strict`/`practice`), thanh pha Drill, wake lock/haptics/sóng AI. | `M5` (`UX-2`/`UX-3`) | `TC-66..70`, `TC-75..78`, `TC-88`, `TC-89`. |
+| **FR-24** | **IA 4 tab, Home v2, Onboarding & Cài đặt (UX v2)** | Nói · Khám phá · Ôn tập · Cài đặt, Back an toàn, first-run ≤ 5 chạm, nói thử không cần key, Cài đặt 8 nhóm. | `M5` (`UX-2`/`UX-3`) | `TC-73`, `TC-74`, `TC-79..84`; first-run `<= 5` chạm. |
+| **FR-25** | **Ôn tập, Debrief & Tiến độ (UX v2)** | Debrief thứ bậc + Next Best Action, Sổ lỗi theo lịch, A/B đúng lượt, xu hướng band chỉ từ phiên audio, mục tiêu tuần. | `M5` (`UX-2`/`UX-3`) | `TC-71`, `TC-72`, `TC-85..87`. |
 
 ---
 
@@ -88,7 +94,10 @@
 - **Tương thích nền tảng**:
   - Web/PWA: Chrome/Edge Desktop & Android, Safari iOS 16.4+ (chạy qua HTTPS).
   - Native App: Android 10+ (API 29+), iOS 15+.
-- **An toàn & Quyền riêng tư (BYOK)**:
+- **An toàn & Quyền riêng tư (BYOK)** *(câu chữ trung thực theo `UX-AV-07`; bản 3 dòng trong ứng dụng chờ duyệt `D-4`)*:
+  - Lịch sử, sổ lỗi, bản ghi âm từng lượt (WAV) và key nằm trên máy; ứng dụng **không** tải bản ghi âm lên máy chủ LingoLive (Cloud Sync tùy chọn chỉ đồng bộ metadata văn bản). **Không còn tuyên bố "100% riêng tư".**
+  - Khi nói/chấm điểm, âm thanh và lời thoại được gửi **trực tiếp tới Google** (Gemini API) bằng key của người dùng; ở free tier Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt, bản trả phí thì không (EEA/CH/UK áp như bản trả phí) — xem Điều khoản Gemini API.
+  - Đồng bộ API key qua tài khoản Google (nếu đăng nhập) dùng khóa do máy chủ cấp theo tài khoản, **không** phải mã hóa đầu-cuối bằng mật khẩu của bạn (`ADR-005` §4.1, `OD-07`).
   - Zero telemetry mặc định; API key chỉ gửi trực tiếp tới domain chính thức của Google (`generativelanguage.googleapis.com`).
   - Export JSON mặc định **loại bỏ `apiKey`** trừ khi người dùng chủ động bật xác nhận xuất kèm key.
 
