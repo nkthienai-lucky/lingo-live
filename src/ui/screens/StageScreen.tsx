@@ -1,3 +1,4 @@
+import '../../locales/lazy/platform';
 import '../../locales/lazy/stage';
 import {
   AlertCircle,
@@ -31,7 +32,10 @@ import { TpmGuardMeter } from '../components/TpmGuardMeter';
 import { TranscriptPane } from '../components/TranscriptPane';
 import { WaveformStage } from '../components/WaveformStage';
 import { WordLookupModal } from '../components/WordLookupModal';
+import { InlineAlert } from '../components/ui/InlineAlert';
+import { useBluetoothInputWarning } from '../hooks/useBluetoothInputWarning';
 import { useStageShortcuts } from '../hooks/useStageShortcuts';
+import { useWakeLock } from '../hooks/useWakeLock';
 import { formatTrackLabel, formatTrainingModeLabel } from '../utils/languageHelpers';
 import { formatUiError } from '../utils/formatUiError';
 
@@ -97,6 +101,11 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const isStrictExam =
     isExamLayout && resolveExamStrictness({ examStrictness, activeTrack }) === 'strict';
 
+  useWakeLock(sessionState);
+  const [isBluetoothHintDismissed, setIsBluetoothHintDismissed] = useState(false);
+  const bluetoothInput = useBluetoothInputWarning(
+    sessionState === 'Ready' && !isBluetoothHintDismissed && !isStrictExam,
+  );
   const [isHintOpen, setIsHintOpen] = useState(false);
   const [isConfirmEndOpen, setIsConfirmEndOpen] = useState(false);
   const [isEndSessionConfirmOpen, setIsEndSessionConfirmOpen] = useState(false);
@@ -713,6 +722,19 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           data-testid="stage-mic-dock"
           className="-mx-4 flex shrink-0 flex-col items-center gap-2 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
         >
+          {bluetoothInput.likely && (
+            <InlineAlert
+              tone="info"
+              data-testid="bluetooth-input-warning"
+              className="w-full"
+              onDismiss={() => setIsBluetoothHintDismissed(true)}
+            >
+              <p className="font-semibold">{t('uxPlatform.bluetooth.title')}</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                {t('uxPlatform.bluetooth.body')}
+              </p>
+            </InlineAlert>
+          )}
           {!isSpecializedMode && (
             <div className="w-full empty:hidden">
               <SilenceNudgeBanner onOpenHint={() => setIsHintOpen(true)} />
@@ -745,6 +767,12 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           <span>{transcriptShortcutLabel}</span>
           <span>·</span>
           <span>{t('uxMic.shortcuts.escape')}</span>
+          {import.meta.env.VITE_TARGET === 'tauri' && (
+            <>
+              <span>·</span>
+              <span data-testid="stage-global-hotkey-hint">{t('uxPlatform.hotkey.footer')}</span>
+            </>
+          )}
         </footer>
       </main>
 

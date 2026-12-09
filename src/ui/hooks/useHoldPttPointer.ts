@@ -5,11 +5,13 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { lightImpact } from '../../adapters/shared/haptics';
+import { resolveUxSettings } from '../../core/storage/uxSettingsDefaults';
+import { useAppStore } from '../../state/appStore';
 
-function vibrateLightly(): void {
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    navigator.vibrate(15);
-  }
+/** Haptic cue per platform, gated by the "Rung phản hồi" setting (`UX-XC-44`). */
+function hapticTap(target: Element | null): void {
+  lightImpact(resolveUxSettings(useAppStore.getState().settings).hapticsEnabled, target);
 }
 
 export interface UseHoldPttPointerOptions {
@@ -25,7 +27,7 @@ export interface UseHoldPttPointerOptions {
 /**
  * Shared accessible PTT pointer/click controller (`SPEC-UX-01` §4, `TC-09`, `TC-35`).
  * Manages pointer capture (`setPointerCapture` / `lostpointercapture`), `pointercancel`,
- * `window.blur` and unmount safety release, and tactile `navigator.vibrate(15)` feedback.
+ * `window.blur` and unmount safety release, and platform haptic feedback (`lightImpact`).
  */
 export function useHoldPttPointer({
   isEnabled,
@@ -87,7 +89,7 @@ export function useHoldPttPointer({
           // Ignore synthetic pointerId capture failures in test/unsupported environments.
         }
       }
-      vibrateLightly();
+      hapticTap(event.currentTarget);
       onSetPttPressed(true);
     },
     [isEnabled, isHoldMode, onSetPttPressed],
@@ -125,17 +127,20 @@ export function useHoldPttPointer({
     [releaseHeldPointerPtt],
   );
 
-  const handleClick = useCallback(() => {
-    if (!isEnabled || isHoldMode) {
-      return;
-    }
-    vibrateLightly();
-    if (isToggleMode) {
-      onTogglePtt();
-      return;
-    }
-    onHandsFreeToggle?.();
-  }, [isEnabled, isHoldMode, isToggleMode, onTogglePtt, onHandsFreeToggle]);
+  const handleClick = useCallback(
+    (event?: ReactMouseEvent<HTMLButtonElement>) => {
+      if (!isEnabled || isHoldMode) {
+        return;
+      }
+      hapticTap(event?.currentTarget ?? null);
+      if (isToggleMode) {
+        onTogglePtt();
+        return;
+      }
+      onHandsFreeToggle?.();
+    },
+    [isEnabled, isHoldMode, isToggleMode, onTogglePtt, onHandsFreeToggle],
+  );
 
   return {
     handlePointerDown,

@@ -1,6 +1,7 @@
 import AVFoundation
 import Capacitor
 import Foundation
+import UIKit
 
 @objc(LingoAudioPlugin)
 public class LingoAudioPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -16,6 +17,7 @@ public class LingoAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "enqueuePlaybackPcm", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playAudioAsset", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "flushPlayback", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openAppSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "dispose", returnType: CAPPluginReturnPromise),
     ]
 
@@ -224,6 +226,16 @@ public class LingoAudioPlugin: CAPPlugin, CAPBridgedPlugin {
         audioQueue.async { [weak self] in
             self?.flushPlaybackInternal(generation: generation)
             call.resolve()
+        }
+    }
+
+    @objc func openAppSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                call.reject("open_settings_failed")
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { _ in call.resolve() }
         }
     }
 
