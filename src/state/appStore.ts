@@ -58,7 +58,15 @@ import type {
   TrainingMode,
 } from '../core/storage/types';
 
-export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings';
+export type AppScreen =
+  | 'home'
+  | 'warmup'
+  | 'stage'
+  | 'debrief'
+  | 'library'
+  | 'settings'
+  | 'explore'
+  | 'review';
 export type AppTheme = 'system' | 'dark' | 'light';
 export type M1PracticeMode = Exclude<TrainingMode, 'placement'>;
 
