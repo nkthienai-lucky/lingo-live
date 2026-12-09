@@ -16,7 +16,8 @@
  * components uxShell uxOverlay          eager (QuickSetupBar, PWA banner, ErrorSurface, SelectField)
  * uxPrimitives                          eager (shared primitives; Home will use them)
  * uxDebrief.entry uxMic.entry           eager (background-grading toast/labels, mic device toast)
- * uxMode uxDrill uxNav uxHome           eager while empty (reserved; move to lazy/ once chunk-only)
+ * uxDrill                              lazy/drill.ts    Drill panels (m3/, m4/, Shadowing, Placement)
+ * uxMode uxNav uxHome                   eager while empty (reserved; move to lazy/ once chunk-only)
  * uxOnboarding uxReview uxProgress      (same)
  * uxPlatform
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
@@ -38,7 +39,6 @@ import uxShell from './vi/uxShell.json';
 import uxDebriefEntry from './vi/uxDebrief.entry.json';
 import uxMicEntry from './vi/uxMic.entry.json';
 import uxMode from './vi/uxMode.json';
-import uxDrill from './vi/uxDrill.json';
 import uxNav from './vi/uxNav.json';
 import uxHome from './vi/uxHome.json';
 import uxOnboarding from './vi/uxOnboarding.json';
@@ -51,6 +51,7 @@ import type retellMask from './vi/retellMask.json';
 import type stageMic from './vi/stageMic.json';
 import type shortcuts from './vi/shortcuts.json';
 import type debriefTrust from './vi/debriefTrust.json';
+import type uxDrill from './vi/uxDrill.json';
 import type uxMic from './vi/uxMic.json';
 import type uxStage from './vi/uxStage.json';
 import type uxDebrief from './vi/uxDebrief.json';
@@ -160,7 +161,6 @@ registerLocaleFragment({
   uxDebrief: uxDebriefEntry,
   uxMic: uxMicEntry,
   uxMode,
-  uxDrill,
   uxNav,
   uxHome,
   uxOnboarding,

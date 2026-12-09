@@ -3630,12 +3630,30 @@ describe('sessionStore', () => {
     }
 
     expect(useSessionStore.getState().sessionState).toBe('Ready');
+    // UX-MODE-20: `ready` first — frozen clock, closed gate, no activityStart until the learner taps.
     expect(useSessionStore.getState().diaryState).toMatchObject({
       totalSeconds: 120,
       remainingSec: 120,
+      phase: 'ready',
+    });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    const hasActivityStart = () =>
+      ws.sentPayloads.some(
+        (p) =>
+          typeof p.realtimeInput === 'object' &&
+          p.realtimeInput !== null &&
+          'activityStart' in (p.realtimeInput as Record<string, unknown>),
+      );
+    expect(hasActivityStart()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(useSessionStore.getState().diaryState?.remainingSec).toBe(120);
+
+    useSessionStore.getState().startDrillSpeaking();
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(useSessionStore.getState().diaryState).toMatchObject({
+      remainingSec: 120,
       phase: 'monologue',
     });
-    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     expect(
       ws.sentPayloads.some(
         (p) =>
@@ -3688,6 +3706,27 @@ describe('sessionStore', () => {
     const saved = useSessionStore.getState().activeSessionRecord;
     expect(saved?.mode).toBe('diary');
     expect(saved?.turns.some((t) => t.speaker === 'user')).toBe(true);
+  });
+
+  it('startDrillSpeaking before setupComplete is a no-op: nothing is sent and the gate stays closed (UX-MODE-20, TC-05)', async () => {
+    await import('../../src/state/runners/diaryRunner');
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'diary',
+      targetBand: 'B2',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0]!;
+    ws.open();
+
+    useSessionStore.getState().startDrillSpeaking();
+
+    expect(useSessionStore.getState().diaryState).toBeNull();
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    expect(ws.sentPayloads.some((p) => 'realtimeInput' in p)).toBe(false);
   });
 
   it.each([
@@ -3760,13 +3799,21 @@ describe('sessionStore', () => {
       await Promise.resolve();
     }
 
-    // Round 1 (180s)
+    // Round 1 (180s): waits in `ready` until the learner taps "Bắt đầu nói" (UX-MODE-20)
     expect(useSessionStore.getState().drill432State).toMatchObject({
       roundIndex: 1,
       roundSeconds: 180,
       remainingSec: 180,
+      phase: 'ready',
+    });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    useSessionStore.getState().startDrillSpeaking();
+    expect(useSessionStore.getState().drill432State).toMatchObject({
+      roundIndex: 1,
+      remainingSec: 180,
       phase: 'speaking',
     });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     h.audio.emitCaptureChunk({
       pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(400)),
       pcm16k: new Int16Array(1600).fill(400),
@@ -3893,6 +3940,9 @@ describe('sessionStore', () => {
       await Promise.resolve();
     }
 
+    expect(useSessionStore.getState().diaryState?.phase).toBe('ready');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    useSessionStore.getState().startDrillSpeaking();
     expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     useSessionStore.getState().setPttPressed(true);
     useSessionStore.getState().setPttPressed(false);

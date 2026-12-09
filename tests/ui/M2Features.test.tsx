@@ -453,7 +453,8 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       // RubyText rendered, PTT and A/B disabled during ShadowingModel (no user audio yet), while Play Model remains clickable when !isShadowingPlaying
       expect(container.querySelector('ruby')).not.toBeNull();
-      expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
+      // UX-MODE-24: no second record button, the main Mic control records.
+      expect(screen.queryByTestId('shadowing-ptt-button')).toBeNull();
       expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeDisabled();
       expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeEnabled();
       fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
@@ -483,15 +484,10 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       });
       rerender(<ShadowingStage />);
 
-      const pttBtn = screen.getByTestId('shadowing-ptt-button');
-      expect(pttBtn).toBeEnabled();
-      fireEvent.pointerDown(pttBtn);
-      expect(setPttPressed).toHaveBeenCalledWith(true);
-      fireEvent.blur(window);
-      expect(setPttPressed).toHaveBeenCalledWith(false);
-      fireEvent.pointerDown(pttBtn);
-      fireEvent.pointerUp(pttBtn);
-      expect(setPttPressed).toHaveBeenCalledWith(false);
+      expect(screen.queryByTestId('shadowing-ptt-button')).toBeNull();
+      expect(screen.getByText(/Dùng nút Micro chính/i)).toBeInTheDocument();
+      // Sentence 2 already has a user clip: it carries a check for screen readers too.
+      expect(screen.getByRole('button', { name: /Câu 2.*đã nhại/i })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
       expect(playShadowingModel).toHaveBeenCalledWith('m-2', 0.85);
@@ -514,7 +510,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       rerender(<ShadowingStage />);
       expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeEnabled();
       expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeEnabled();
-      expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
+      expect(screen.queryByText(/Dùng nút Micro chính/i)).toBeNull();
 
       act(() => {
         useSessionStore.setState({ isShadowingPlaying: true });
@@ -623,7 +619,9 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         expect(useSessionStore.getState().placementState?.language).toBe('ja');
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Bỏ qua — Xếp A0/i }));
+      // UX-NAV-15: "Hoàn tất" needs >= 1 clip, and the skip action is a secondary link.
+      expect(screen.getByTestId('placement-finish-btn')).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: /Tôi mới bắt đầu \(xếp A0\)/i }));
 
       await waitFor(() => {
         expect(skipPlacement).toHaveBeenCalledTimes(1);
@@ -638,6 +636,14 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       // Reopen and test finishPlacement
       rerender(<QuickPlacementModal isOpen={true} onClose={onClose} />);
+      fireEvent.click(screen.getByRole('button', { name: /Bắt đầu nói nấc này/i }));
+      await waitFor(() => {
+        expect(startPlacementTurnRecording).toHaveBeenCalledTimes(2);
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Lưu lượt nói/i }));
+      await waitFor(() => {
+        expect(screen.getByTestId('placement-finish-btn')).toBeEnabled();
+      });
       fireEvent.click(screen.getByRole('button', { name: /Hoàn tất đánh giá/i }));
       await waitFor(() => {
         expect(finishPlacement).toHaveBeenCalledTimes(1);

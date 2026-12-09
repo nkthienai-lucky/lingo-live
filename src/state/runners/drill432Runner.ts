@@ -98,7 +98,26 @@ function beginRoundInternal(
   startDrill432Interval(deps, rt);
 }
 
-/** Starts Round 1 (`180s`) when a `drill_432` session enters `Ready`. */
+/** Enters the `ready` phase of Round 1 (`UX-MODE-20`): frozen clock, closed gate, no activityStart. */
+export function initDrill432Ready(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  clearDrill432Timers(rt);
+  const roundSeconds = extendDrillSeconds(DRILL_ROUND_SECONDS[1]);
+  deps.set(() => ({
+    drill432State: {
+      roundIndex: 1,
+      roundSeconds,
+      remainingSec: roundSeconds,
+      phase: 'ready',
+      rounds: [],
+      currentTips: [],
+    },
+    isMicPaused: false,
+  }));
+  transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');
+  syncMicGate(deps.get, rt);
+}
+
+/** Starts Round 1 (`180s`) once the learner taps "Bắt đầu nói" (or from the offline fallback). */
 export function startInitialDrill432Round(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
   beginRoundInternal(deps, rt, 1, []);
 }
