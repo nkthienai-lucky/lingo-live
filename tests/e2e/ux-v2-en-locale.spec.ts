@@ -22,7 +22,7 @@ async function visibleChromeText(page: Page, selector: string): Promise<string> 
 /** The language selector shows each language in its own language on purpose. */
 const SELF_NAMES = [/Tiếng Việt/g];
 /** Learning content (study-path lesson titles from `public/packs`) is data and stays Vietnamese. */
-const PACK_CONTENT = [/Bài \d+:[^\n]*/g];
+const PACK_CONTENT = [/(?:Bài|Lesson) \d+:[^\n]*/g];
 
 async function expectEnglishOnly(
   page: Page,

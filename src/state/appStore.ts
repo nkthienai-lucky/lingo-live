@@ -18,6 +18,7 @@ import {
   type DiscoveredModels,
 } from '../core/gemini/modelFallback';
 import { markReturningVisitor } from './returningVisitor';
+import { t } from '../locales';
 import { applyUiLanguage } from '../locales/uiLanguage';
 import { createLazyRestClient } from '../core/gemini/lazyRestClient';
 import type { GeminiRestClient } from '../core/gemini/RestClient';
@@ -337,19 +338,20 @@ async function fetchLegacyAccountVaultSecret(): Promise<string | null> {
   }
 }
 
-function mapAuthErrorMessage(code: string): string {
+/** Maps the `?auth_error=` code of the Google OAuth redirect to a sentence in the active UI locale. */
+export function mapAuthErrorMessage(code: string): string {
   switch (code) {
     case 'not_configured':
-      return 'Máy chủ chưa gắn biến môi trường Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).';
+      return t('err.oauth.not_configured');
     case 'oauth_cancelled':
-      return 'Bạn đã hủy đăng nhập Google.';
+      return t('err.oauth.cancelled');
     case 'oauth_state_mismatch':
-      return 'Phiên xác thực Google đã hết hạn, vui lòng bấm đăng nhập lại.';
+      return t('err.oauth.state_mismatch');
     case 'oauth_token_exchange_failed':
     case 'oauth_userinfo_failed':
-      return 'Không thể xác minh tài khoản Google từ máy chủ, vui lòng thử lại.';
+      return t('err.oauth.verify_failed');
     default:
-      return 'Đăng nhập Google chưa hoàn tất, vui lòng thử lại.';
+      return t('err.oauth.incomplete');
   }
 }
 

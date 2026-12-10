@@ -1,4 +1,5 @@
 import { createAppError } from '../core/errors/AppError';
+import errCopy from '../locales/vi/err.json';
 import type { PlatformAdapters, PlatformTarget } from '../core/storage/ports';
 
 function resolveDefaultTarget(): PlatformTarget {
@@ -63,7 +64,8 @@ export async function createPlatformAdapters(target?: PlatformTarget): Promise<P
   }
 
   throw createAppError('LL-DB-606', {
-    userMessageVi: 'Unsupported platform target.',
+    messageKey: 'err.platform.unsupported_target',
+    userMessageVi: errCopy.platform.unsupported_target,
     safeContext: { target: String(resolvedTarget) },
   });
 }

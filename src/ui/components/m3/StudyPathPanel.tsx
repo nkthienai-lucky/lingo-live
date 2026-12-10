@@ -136,7 +136,11 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       const containsNext = slice.some((lesson) => lesson.id === nextLessonId);
       groups.push({
         stageIndex,
-        title: `Chặng ${stageIndex} · Bài ${firstOrder}–${lastOrder}`,
+        title: t('components.studyPath.stage_title', {
+          stage: stageIndex,
+          first: firstOrder,
+          last: lastOrder,
+        }),
         startOrder: firstOrder,
         lessons: slice,
         doneCount,
@@ -186,16 +190,12 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       lesson.mode === 'placement',
     );
     if (launchesDirectStage && !hasActiveKey) {
-      setLoadError(
-        'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi bắt đầu bài học.',
-      );
+      setLoadError(t('components.studyPath.error_no_key'));
       onOpenKeyVault?.();
       return;
     }
     if (launchesDirectStage && !isSecureContext) {
-      setLoadError(
-        'Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Cần HTTPS hoặc localhost để bật Micro.',
-      );
+      setLoadError(t('components.quickSetupBar.insecureContextBanner'));
       return;
     }
 

@@ -230,6 +230,15 @@
     "created": "Đã tạo: {{title}}",
     "saved": "Đề thi AI đã lưu",
     "empty": "Chưa có đề thi AI nào.",
-    "deleteLabel": "Xóa đề {{title}}"
+    "deleteLabel": "Xóa đề {{title}}",
+    "exam_type": {
+      "toeic_speaking": "TOEIC Speaking (Tiếng Anh)",
+      "ielts_speaking": "IELTS Speaking (Tiếng Anh)",
+      "hskk_basic": "HSKK Sơ cấp (Tiếng Trung)",
+      "hskk_inter": "HSKK Trung cấp (Tiếng Trung)",
+      "hskk_adv": "HSKK Cao cấp (Tiếng Trung)",
+      "topik_speaking": "TOPIK Speaking (Tiếng Hàn)",
+      "bjt": "BJT Business Japanese (Tiếng Nhật)"
+    }
   }
 }

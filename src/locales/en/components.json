@@ -3,7 +3,11 @@
     "title": "Warm-up phrases",
     "listenSample": "Listen to the sample",
     "backHomeCta": "Back to home",
-    "emptyNotice": "There are no warm-up phrases for this situation yet. You can jump straight into the live conversation."
+    "emptyNotice": "There are no warm-up phrases for this situation yet. You can jump straight into the live conversation.",
+    "sample_sentence": "Sample sentence {{n}}",
+    "starter_opening": "Suggested opening line",
+    "starter_exchange": "Main exchange line",
+    "starter_confirm": "Confirm / clarify line"
   },
   "waveformStage": {
     "idle": "Ready to connect",
@@ -303,7 +307,9 @@
     "markUndone": "Done",
     "minutes": "{{min}} min",
     "lessonOrder": "Lesson {{order}}",
-    "nextUp": "Up next"
+    "nextUp": "Up next",
+    "stage_title": "Stage {{stage}} · Lessons {{first}}–{{last}}",
+    "error_no_key": "Add a working Gemini API key in Key Vault before starting the lesson."
   },
   "weaknessRadar": {
     "title": "4-axis skills radar",
@@ -347,5 +353,22 @@
     "pinned": "Pinned",
     "pin": "Pin",
     "pinnedMeaning": "Natural suggested sentence (Coach recast)"
+  },
+  "catalogDisplay": {
+    "level_a0_zh": "A0 (Beginner)",
+    "domain": {
+      "daily_life": "Daily life & home",
+      "food_shopping": "Food & shopping",
+      "travel_transport": "Travel & transport",
+      "health_emergency": "Health & emergencies",
+      "social_friends": "Friends & hobbies",
+      "study_campus": "School & studying",
+      "workplace_meetings": "Workplace & meetings",
+      "job_interview": "Interviews & skills",
+      "business_negotiation": "Negotiation & contracts",
+      "tech_projects": "Technology & engineering",
+      "culture_media": "Culture & media",
+      "society_debate": "Society & debate"
+    }
   }
 }

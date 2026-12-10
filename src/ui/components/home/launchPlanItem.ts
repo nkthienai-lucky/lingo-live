@@ -1,4 +1,5 @@
 import type { DailyPlanItem } from '../../../core/scoring/DailySpeakingPlanner';
+import { t } from '../../../locales';
 import type { StudyPathLesson } from '../../../core/storage/types';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
@@ -8,7 +9,7 @@ export function lessonToPlanItem(lesson: StudyPathLesson, language: string): Dai
   return {
     id: `plan-lesson-${lesson.id}`,
     kind: 'study_lesson',
-    titleVi: `Bài ${lesson.order}: ${lesson.titleVi}`,
+    titleVi: t('uxHome.plan.lesson', { order: lesson.order, title: lesson.titleVi }),
     subtitleVi: lesson.goalVi,
     mode: lesson.mode,
     language,

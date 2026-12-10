@@ -1,7 +1,7 @@
 import type { LanguageCode, LanguageProfile, TrackId } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import type { M1PracticeMode } from '../../../state/appStore';
-import { formatTrainingModeLabel } from '../../utils/languageHelpers';
+import { formatLanguageName, formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { SelectField } from '../ui/SelectField';
 import { SETUP_MODES, type DraftOptions, type SetupDraft } from './useSetupAxes';
 
@@ -57,7 +57,7 @@ export function LanguageTrackBandPicker({
         >
           {profiles.map((profile) => (
             <option key={profile.code} value={profile.code}>
-              {profile.code.toUpperCase()} — {profile.nameVi}
+              {profile.code.toUpperCase()} — {formatLanguageName(profile)}
             </option>
           ))}
         </SelectField>

@@ -1,4 +1,12 @@
 {
   "name": "LingoLive",
-  "versionLabel": "Version {{version}}"
+  "versionLabel": "Version {{version}}",
+  "debate": {
+    "stance_pro": "In favor (PRO)",
+    "stance_con": "Against (CON)",
+    "objective_stance": "State your {{stance}} position and opening argument on: \"{{motion}}\"",
+    "objective_evidence": "Give at least 1 piece of evidence or real-world example that backs your view",
+    "objective_rebut": "Directly rebut the AI's opposing argument and sum up your conclusion",
+    "title": "Debate: {{motion}}"
+  }
 }
