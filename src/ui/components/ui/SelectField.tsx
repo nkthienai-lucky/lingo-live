@@ -344,7 +344,7 @@ export function SelectField({
           isOpen
             ? 'border-[var(--accent-text)] bg-[var(--surface-control-hover)] ring-2 ring-[var(--ring-soft)]'
             : 'border-[var(--border-control)] group-hover:border-[var(--border-control-hover)] group-hover:bg-[var(--surface-control-hover)]'
-        } group-data-[focus-visible=true]:border-[var(--accent-text)] group-data-[focus-visible=true]:ring-2 group-data-[focus-visible=true]:ring-[var(--ring-focus,var(--ring-soft))] ${disabled ? 'opacity-55' : ''} ${paddingClass} ${selectClassName}`.trim()}
+        } group-data-[focus-visible=true]:border-[var(--accent-text)] group-data-[focus-visible=true]:ring-2 group-data-[focus-visible=true]:ring-[var(--ring-focus)] ${disabled ? 'opacity-55' : ''} ${paddingClass} ${selectClassName}`.trim()}
       >
         {icon && (
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]">
@@ -396,7 +396,7 @@ export function SelectField({
               event.preventDefault();
               setIsOpen(false);
             }}
-            className="hidden max-sm:fixed max-sm:inset-0 max-sm:z-[55] max-sm:block max-sm:bg-[var(--scrim,rgb(2_6_23/0.55))]"
+            className="hidden max-sm:fixed max-sm:inset-0 max-sm:z-[55] max-sm:block max-sm:bg-[var(--scrim)]"
           />
           <div
             className={`lingo-popover-in z-50 overflow-y-auto rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] p-1.5 [box-shadow:var(--shadow-popover)] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[max(4.75rem,env(safe-area-inset-bottom))] max-sm:top-auto max-sm:z-[60] max-sm:max-h-[54dvh] max-sm:min-w-0 max-sm:rounded-2xl max-sm:p-2 sm:absolute sm:max-h-64 sm:min-w-[220px] ${
@@ -430,7 +430,7 @@ export function SelectField({
                     <div
                       key={`grp-${idx}-${entry.label}`}
                       role="presentation"
-                      className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+                      className="px-2.5 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
                     >
                       {entry.label}
                     </div>

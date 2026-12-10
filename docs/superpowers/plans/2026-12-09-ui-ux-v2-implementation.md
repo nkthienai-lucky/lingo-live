@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `PLAN-UX-V2` |
-| **Phiên bản** | `v1.1` *(thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A; nội dung gói không đổi)* |
+| **Phiên bản** | `v1.2` *(đã gộp delta `WP-1.0..3.4` vào tài liệu chính ở cả 3 cổng; mọi mục còn tồn đọng (§0.5, §6, §7 và phần "Hoãn" của các delta) được phân loại A/B/C trong `ux-v2-deltas/OPEN-ITEMS.md` — đầu vào của `WP-3.5`; trước đó `v1.1`: thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A; nội dung gói không đổi)* |
 | **Trạng thái** | `DRAFT` — sẵn sàng giao cho agent thực thi theo đợt |
 | **Ngày** | `2026-12-09` |
 | **Commit gốc** | `293818e` (`main`, đã gồm `UX-0` = `HF-01..08` tại `4381c29`) |

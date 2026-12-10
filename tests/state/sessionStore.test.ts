@@ -1258,11 +1258,18 @@ describe('sessionStore', () => {
     ws.emitServerJson({ serverContent: { turnComplete: true, interactionStatus: 'IDLE' } });
     await vi.advanceTimersByTimeAsync(150);
     useSessionStore.getState().skipExamPrep();
+    await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+
+    // The clock stands still for 3 offline seconds; the record keeps that figure (`UX-MODE-07`).
+    useSessionStore.setState({ sessionState: 'Reconnecting' });
+    await vi.advanceTimersByTimeAsync(3000);
+    useSessionStore.setState({ sessionState: 'Ready' });
 
     await useSessionStore.getState().submitExamEarly();
     const examSession = useSessionStore.getState().activeSessionRecord;
     expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(examSession?.reconnectPausedSec).toBe(3);
     expect(examSession?.evaluation?.scaledNumericScore).toBe(160);
     expect(examSession?.evaluation?.overallBand).toBe('160 (Level 7)');
     expect(examSession?.maxRawScore).toBe(35);
@@ -1565,6 +1572,7 @@ describe('sessionStore', () => {
     h.audio.triggerDrained();
     await vi.advanceTimersByTimeAsync(150);
     useSessionStore.getState().skipExamPrep();
+    await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
 
     // End session with failing eval -> text_fallback, then retryAudioEvaluation -> must match partial exam maxRawScore (35)
@@ -2174,6 +2182,39 @@ describe('sessionStore', () => {
     expect(wsExam.sentPayloads.length).toBe(sentCountBeforeStaleImg);
   });
 
+  it('keeps the words the learner is saying visible while the turn is still open (no vanishing transcript)', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // The learner holds the button and speaks: a user turn is open (no AI reply yet).
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: 'I go to work' } } });
+    expect(useSessionStore.getState().interimUserText).toBe('I go to work');
+
+    // A later chunk must extend what is shown instead of clearing it until the turn ends.
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: ' by bus yesterday.' } } });
+    expect(useSessionStore.getState().interimUserText).toBe('I go to work by bus yesterday.');
+
+    // Releasing the button commits the turn and the live line is replaced by the committed turn.
+    useSessionStore.getState().setPttPressed(false);
+    await flushMicrotasks();
+    const state = useSessionStore.getState();
+    expect(state.interimUserText).toBe('');
+    expect(
+      state.turns.some((turn) => turn.speaker === 'user' && /by bus yesterday/.test(turn.text)),
+    ).toBe(true);
+  });
+
   it('I1, I2, I3, I4, I5 & Minor 2/3: Connecting cancel, delayed input_transcript patching, shared scratchpad, translationConfig, DB LL-DB-603, and slow repeat fallback', async () => {
     vi.useFakeTimers();
     const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
@@ -2520,6 +2561,7 @@ describe('sessionStore', () => {
     // Skip prep -> enters 120s speak; finish Q2 via completeFlexibleExamTurn? No, Q2 is locked_timer; let's verify timer advances to Q3
     useSessionStore.getState().skipExamPrep();
     expect(useSessionStore.getState().examState?.phase).toBe('speak');
+    await flushMicrotasks(); // the speak cue opens the mic gate a microtask later (UX-MODE-02)
     expect(h.adapters.audio.isMicGateOpen()).toBe(true);
     h.audio.emitCaptureChunk(makeSpeechChunk());
 
@@ -3627,12 +3669,30 @@ describe('sessionStore', () => {
     }
 
     expect(useSessionStore.getState().sessionState).toBe('Ready');
+    // UX-MODE-20: `ready` first — frozen clock, closed gate, no activityStart until the learner taps.
     expect(useSessionStore.getState().diaryState).toMatchObject({
       totalSeconds: 120,
       remainingSec: 120,
+      phase: 'ready',
+    });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    const hasActivityStart = () =>
+      ws.sentPayloads.some(
+        (p) =>
+          typeof p.realtimeInput === 'object' &&
+          p.realtimeInput !== null &&
+          'activityStart' in (p.realtimeInput as Record<string, unknown>),
+      );
+    expect(hasActivityStart()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(useSessionStore.getState().diaryState?.remainingSec).toBe(120);
+
+    useSessionStore.getState().startDrillSpeaking();
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
+    expect(useSessionStore.getState().diaryState).toMatchObject({
+      remainingSec: 120,
       phase: 'monologue',
     });
-    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     expect(
       ws.sentPayloads.some(
         (p) =>
@@ -3685,6 +3745,27 @@ describe('sessionStore', () => {
     const saved = useSessionStore.getState().activeSessionRecord;
     expect(saved?.mode).toBe('diary');
     expect(saved?.turns.some((t) => t.speaker === 'user')).toBe(true);
+  });
+
+  it('startDrillSpeaking before setupComplete is a no-op: nothing is sent and the gate stays closed (UX-MODE-20, TC-05)', async () => {
+    await import('../../src/state/runners/diaryRunner');
+    const h = setupTestHarness({ settings: { micMode: 'hands_free' } });
+    await useSessionStore.getState().startSession({
+      language: 'en',
+      track: 'everyday',
+      mode: 'diary',
+      targetBand: 'B2',
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0]!;
+    ws.open();
+
+    useSessionStore.getState().startDrillSpeaking();
+
+    expect(useSessionStore.getState().diaryState).toBeNull();
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    expect(ws.sentPayloads.some((p) => 'realtimeInput' in p)).toBe(false);
   });
 
   it.each([
@@ -3757,13 +3838,21 @@ describe('sessionStore', () => {
       await Promise.resolve();
     }
 
-    // Round 1 (180s)
+    // Round 1 (180s): waits in `ready` until the learner taps "Bắt đầu nói" (UX-MODE-20)
     expect(useSessionStore.getState().drill432State).toMatchObject({
       roundIndex: 1,
       roundSeconds: 180,
       remainingSec: 180,
+      phase: 'ready',
+    });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    useSessionStore.getState().startDrillSpeaking();
+    expect(useSessionStore.getState().drill432State).toMatchObject({
+      roundIndex: 1,
+      remainingSec: 180,
       phase: 'speaking',
     });
+    expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     h.audio.emitCaptureChunk({
       pcm16kBase64: pcm16ToBase64(new Int16Array(1600).fill(400)),
       pcm16k: new Int16Array(1600).fill(400),
@@ -3890,6 +3979,9 @@ describe('sessionStore', () => {
       await Promise.resolve();
     }
 
+    expect(useSessionStore.getState().diaryState?.phase).toBe('ready');
+    expect(h.audio.adapter.isMicGateOpen()).toBe(false);
+    useSessionStore.getState().startDrillSpeaking();
     expect(h.audio.adapter.isMicGateOpen()).toBe(true);
     useSessionStore.getState().setPttPressed(true);
     useSessionStore.getState().setPttPressed(false);

@@ -1,23 +1,8 @@
-import {
-  AlertTriangle,
-  Bookmark,
-  Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  Eye,
-  EyeOff,
-  Home,
-  KeyRound,
-  Mic,
-  SkipForward,
-  Volume2,
-} from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import '../../locales/lazy/components';
+import { Eye, EyeOff } from 'lucide-react';
+import { FALLBACK_SPEECH_BCP47 } from '../utils/format';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { SituationWarmupData } from '../../core/gemini/CatalogAiGenerator';
-import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
-import { romanizeKoreanWithRules } from '../../core/languages/KoRomanizer';
 import {
   buildStaticLevelHints,
   compileCatalogSituationToScenario,
@@ -38,7 +23,16 @@ import {
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
 import { RubyText } from './RubyText';
+import '../../locales/lazy/onboarding';
+import { useOnboardingStore } from '../../state/onboardingStore';
 import { SegmentedControl } from './ui/SegmentedControl';
+import { useMicCheck } from './warmup/useMicCheck';
+import { WarmupCtaBar } from './warmup/WarmupCtaBar';
+import { WarmupDeckNav } from './warmup/WarmupDeckNav';
+import { WarmupMicCheckBar } from './warmup/WarmupMicCheckBar';
+import { WarmupMissionBrief } from './warmup/WarmupMissionBrief';
+import { WarmupNotices } from './warmup/WarmupNotices';
+import { WarmupPhraseCard } from './warmup/WarmupPhraseCard';
 
 const LazyWordLookupModal = lazy(() => import('./WordLookupModal'));
 
@@ -48,7 +42,6 @@ export interface WarmupCardProps {
   scenario?: ScenarioPack | null;
   language?: LanguageCode;
   onStartLive?: () => void;
-  onSkip?: () => void;
   onGoHome?: () => void;
   onOpenKeyVault?: () => void;
 }
@@ -61,7 +54,6 @@ export function WarmupCard({
   scenario,
   language,
   onStartLive,
-  onSkip,
   onGoHome,
   onOpenKeyVault,
 }: WarmupCardProps) {
@@ -81,6 +73,10 @@ export function WarmupCard({
   const pinPhrase = useAppStore((s) => s.pinPhrase);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const adapters = useAppStore((s) => s.adapters);
+  const micCheck = useMicCheck(adapters?.audio);
+  const micCheckStatus = micCheck.status;
+  const micCheckRms = micCheck.rms;
+  const micCheckMessage = micCheck.message;
 
   const startSession = useSessionStore((s) => s.startSession);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
@@ -101,18 +97,8 @@ export function WarmupCard({
     phrase: string;
     contextSentence: string;
   } | null>(null);
-  const [micCheckStatus, setMicCheckStatus] = useState<
-    'idle' | 'checking' | 'ready' | 'quiet' | 'denied' | 'error'
-  >('idle');
-  const [micCheckRms, setMicCheckRms] = useState(0);
-  const [micCheckMessage, setMicCheckMessage] = useState<string | null>(null);
   const attemptedHydrateIdsRef = useRef<Set<string>>(new Set());
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const micCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const micCheckRunIdRef = useRef(0);
-  const micCheckActiveRef = useRef(false);
-  const micCheckPeakRmsRef = useRef(0);
-  const micCheckChunkCountRef = useRef(0);
 
   const resolvedLanguage = language ?? settings.preferredLanguage;
   const resolvedScenario = useMemo(() => {
@@ -178,7 +164,6 @@ export function WarmupCard({
   const activeKey = apiKeys.find((item) => item.id === activeKeyId || item.isActive) ?? null;
   const activeKeyIdentifier = activeKey?.id ?? null;
   const hasActiveKey = activeKey !== null;
-  const canStartLive = isSecureContext && hasActiveKey;
 
   const hydratedWarmup = matchedCatalogSituation
     ? catalogWarmupById[matchedCatalogSituation.id]
@@ -244,7 +229,7 @@ export function WarmupCard({
     };
   }, [matchedCatalogSituationId, activeKeyIdentifier, hydrateCatalogWarmup]);
 
-  const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? 'en-US';
+  const bcp47 = languageRegistry.getProfile(resolvedLanguage)?.bcp47 ?? FALLBACK_SPEECH_BCP47;
   const phoneticsLangAttr = getPhoneticsLangAttr(languageRegistry, resolvedLanguage);
   const isRubyAst = isRubyAstLanguage(languageRegistry, resolvedLanguage);
   const phrases: WarmupPhrase[] = useMemo(() => {
@@ -320,132 +305,8 @@ export function WarmupCard({
       if (speechTimerRef.current) {
         clearTimeout(speechTimerRef.current);
       }
-      if (micCheckTimerRef.current) {
-        clearTimeout(micCheckTimerRef.current);
-        micCheckTimerRef.current = null;
-      }
-      micCheckRunIdRef.current += 1;
-      if (micCheckActiveRef.current) {
-        micCheckActiveRef.current = false;
-        void adapters?.audio?.stopCapture?.().catch(() => undefined);
-      }
     };
-  }, [adapters]);
-
-  const finishMicCaptureCheck = (runId: number) => {
-    if (micCheckRunIdRef.current !== runId) {
-      return;
-    }
-    if (micCheckTimerRef.current) {
-      clearTimeout(micCheckTimerRef.current);
-      micCheckTimerRef.current = null;
-    }
-    micCheckActiveRef.current = false;
-    try {
-      adapters?.audio?.setMicGate?.(false);
-    } catch {
-      // Ignore optional mic gate cleanup errors in stubbed test environments
-    }
-    void adapters?.audio?.stopCapture?.().catch(() => undefined);
-
-    if (micCheckChunkCountRef.current > 0 && micCheckPeakRmsRef.current < 0.008) {
-      setMicCheckStatus('quiet');
-      setMicCheckMessage('Đã nhận micro nhưng tín hiệu hơi nhỏ — hãy nói gần micro hơn.');
-    } else {
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Micro sẵn sàng thu âm.');
-    }
-  };
-
-  const handleMicCheck = async () => {
-    if (micCheckStatus === 'checking') {
-      finishMicCaptureCheck(micCheckRunIdRef.current);
-      return;
-    }
-
-    const runId = micCheckRunIdRef.current + 1;
-    micCheckRunIdRef.current = runId;
-    micCheckPeakRmsRef.current = 0;
-    micCheckChunkCountRef.current = 0;
-    setMicCheckRms(0);
-    setMicCheckStatus('checking');
-    setMicCheckMessage('Đang kiểm tra micro trong 3 giây...');
-
-    const audioAdapter = adapters?.audio;
-    if (!audioAdapter?.requestPermission) {
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Chưa có trình thu trực tiếp — kiểm tra quyền khi vào nói.');
-      return;
-    }
-
-    let granted = false;
-    try {
-      granted = await audioAdapter.requestPermission();
-    } catch {
-      if (micCheckRunIdRef.current !== runId) {
-        return;
-      }
-      setMicCheckStatus('error');
-      setMicCheckMessage('Không thể kiểm tra quyền Micro trên trình duyệt này.');
-      return;
-    }
-
-    if (micCheckRunIdRef.current !== runId) {
-      return;
-    }
-
-    if (!granted) {
-      setMicCheckStatus('denied');
-      setMicCheckMessage('Chưa được cấp quyền Micro — hãy cho phép truy cập trong trình duyệt.');
-      return;
-    }
-
-    if (typeof audioAdapter.startCapture !== 'function') {
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Đã cấp quyền Micro — sẵn sàng thu âm.');
-      return;
-    }
-
-    try {
-      await audioAdapter.initOnUserGesture?.();
-    } catch {
-      // Ignore AudioContext init failure in non-gesture test stubs
-    }
-
-    try {
-      audioAdapter.setMicGate?.(true);
-      micCheckActiveRef.current = true;
-      await audioAdapter.startCapture((chunk) => {
-        if (micCheckRunIdRef.current !== runId) {
-          return;
-        }
-        micCheckChunkCountRef.current += 1;
-        const energy = Number.isFinite(chunk.rmsEnergy) ? Math.max(0, chunk.rmsEnergy) : 0;
-        if (energy > micCheckPeakRmsRef.current) {
-          micCheckPeakRmsRef.current = energy;
-        }
-        setMicCheckRms(energy);
-      });
-    } catch {
-      micCheckActiveRef.current = false;
-      if (micCheckRunIdRef.current !== runId) {
-        return;
-      }
-      setMicCheckStatus('ready');
-      setMicCheckMessage('Đã cấp quyền Micro (chưa đo được mức âm thanh thử nghiệm).');
-      return;
-    }
-
-    if (micCheckRunIdRef.current !== runId) {
-      micCheckActiveRef.current = false;
-      void audioAdapter.stopCapture?.().catch(() => undefined);
-      return;
-    }
-
-    micCheckTimerRef.current = setTimeout(() => {
-      finishMicCaptureCheck(runId);
-    }, 3000);
-  };
+  }, []);
 
   const handleListenPhrase = (phraseKey: string, spokenPlain: string) => {
     setListenedMap((prev) => (prev[phraseKey] ? prev : { ...prev, [phraseKey]: true }));
@@ -468,7 +329,8 @@ export function WarmupCard({
   );
   const listenedPct = phrases.length > 0 ? Math.round((listenedCount / phrases.length) * 100) : 0;
 
-  const userRoleLabel = matchedCatalogSituation?.userRole ?? 'Bạn';
+  const userRoleLabel =
+    matchedCatalogSituation?.userRole ?? t('uxOnboarding.warmup.defaultUserRole');
   const aiRoleLabel = matchedCatalogSituation?.aiRole ?? resolvedScenario?.aiPersona ?? '';
   const missionBandLabel = matchedCatalogSituation
     ? matchedCatalogSituation.level
@@ -491,15 +353,33 @@ export function WarmupCard({
     : (resolvedScenario?.openingPrompt ?? null);
 
   const handleStartLive = () => {
-    if (!canStartLive) {
+    if (!isSecureContext) {
       return;
     }
-    if (onStartLive) {
-      onStartLive();
+    // Hand the mic and speakers to the live session in this same click (`UX-STG-31`): stop the
+    // sample voice and the mic check synchronously, before `startSession` unlocks AudioContext.
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    micCheck.cancelNow();
+    const startLive = () => {
+      if (onStartLive) {
+        onStartLive();
+        return;
+      }
+      void startSession();
+      setActiveScreen('stage');
+    };
+    if (!hasActiveKey) {
+      // Warm-up works without a key; only this step needs one (`UX-NAV-37`).
+      useOnboardingStore.getState().setPendingIntent({
+        label: resolvedScenario?.titleVi ?? t('uxOnboarding.warmup.startLive'),
+        run: startLive,
+      });
+      onOpenKeyVault?.();
       return;
     }
-    void startSession();
-    setActiveScreen('stage');
+    startLive();
   };
 
   const handlePinPhrase = async (item: WarmupPhrase) => {
@@ -518,17 +398,6 @@ export function WarmupCard({
     }
   };
 
-  const handleSkip = () => {
-    if (!canStartLive) {
-      return;
-    }
-    if (onSkip) {
-      onSkip();
-      return;
-    }
-    handleStartLive();
-  };
-
   const handleGoHome = () => {
     if (onGoHome) {
       onGoHome();
@@ -540,149 +409,26 @@ export function WarmupCard({
 
   const safeDeckIndex = phrases.length > 0 ? Math.min(deckIndex, phrases.length - 1) : 0;
   const activeDeckPhrase = phrases[safeDeckIndex] ?? null;
-  const micHaloScale = Number((1 + Math.min(0.28, micCheckRms * 1.4)).toFixed(3));
-  const micHaloOpacity = Number((0.35 + Math.min(0.55, micCheckRms * 2.5)).toFixed(3));
 
-  const renderPhraseContent = (phraseText: string): ReactNode => {
-    if (isRubyAst) {
-      return <RubyText text={phraseText} lang={resolvedLanguage} />;
-    }
-    return phraseText;
-  };
-
-  const renderPhraseCard = (item: WarmupPhrase) => {
-    const isPinned = pinnedPhraseSet.has(item.phrase.trim().toLowerCase());
-    const isActiveSpoken = activeSpokenPhrase === item.phrase;
-    const spokenPlain = isRubyAst ? stripJaRubyAnnotations(item.phrase) : item.phrase;
-    const koPhonology = resolvedLanguage === 'ko' ? romanizeKoreanWithRules(item.phrase) : null;
-    const resolvedPhonetics =
-      item.phonetics ??
-      autoPhoneticsByPhrase[item.phrase] ??
-      (koPhonology && koPhonology.romanized !== item.phrase ? koPhonology.romanized : undefined);
-    const koRules = koPhonology?.rules ?? [];
-    const isMasked = activeRecallMode && !revealedByPhrase[item.phrase];
-
-    return (
-      <li
-        key={item.phrase}
-        className={`lingo-card-hover flex h-full flex-col justify-between gap-3.5 rounded-2xl border p-4 sm:p-4.5 ${
-          isActiveSpoken
-            ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] ring-2 ring-[var(--ring-soft)] [box-shadow:var(--shadow-card)]'
-            : 'border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)]/85'
-        }`}
-      >
-        <div className="flex flex-col gap-1.5">
-          {isMasked ? (
-            <span
-              lang={resolvedLanguage}
-              aria-hidden="true"
-              className="select-none text-base font-semibold leading-snug text-[var(--text-primary)] opacity-60 blur-sm transition-[filter,opacity] duration-200"
-            >
-              {isRubyAst ? <RubyText text={item.phrase} lang={resolvedLanguage} /> : item.phrase}
-            </span>
-          ) : (
-            <button
-              type="button"
-              lang={resolvedLanguage}
-              title="Chạm để tra nghĩa"
-              onClick={() => setLookupTarget({ phrase: spokenPlain, contextSentence: spokenPlain })}
-              className="lingo-focusable inline cursor-pointer self-start rounded text-left text-base font-semibold leading-snug text-[var(--text-primary)] decoration-dotted underline-offset-4 hover:text-[var(--accent-text)] hover:underline"
-            >
-              {renderPhraseContent(item.phrase)}
-            </button>
-          )}
-          {resolvedPhonetics && (
-            <span
-              lang={phoneticsLangAttr}
-              aria-hidden={isMasked || undefined}
-              className={`text-xs text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
-                isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
-              }`}
-            >
-              {resolvedPhonetics}
-            </span>
-          )}
-          {koRules.length > 0 && (
-            <div
-              data-testid="warmup-ko-rules"
-              aria-hidden={isMasked || undefined}
-              className={`flex flex-wrap gap-1 pt-0.5 transition-[filter,opacity] duration-200 ${
-                isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
-              }`}
-            >
-              {koRules.map((note) => (
-                <span
-                  key={note.rule}
-                  className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-text)]"
-                >
-                  {note.labelVi}
-                </span>
-              ))}
-            </div>
-          )}
-          <p className="text-sm font-medium text-[var(--state-success)]">{item.meaningVi}</p>
-          {item.example && (
-            <p
-              lang={resolvedLanguage}
-              aria-hidden={isMasked || undefined}
-              className={`text-xs italic text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
-                isMasked ? 'blur-sm opacity-60 select-none' : 'opacity-100'
-              }`}
-            >
-              {isRubyAst ? <RubyText text={item.example} lang={resolvedLanguage} /> : item.example}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-auto grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
-            onClick={() => handleListenPhrase(item.phrase, spokenPlain)}
-            className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
-              isActiveSpoken
-                ? 'border-[var(--accent-text)] bg-[var(--bg-surface)] text-[var(--accent-text)]'
-                : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
-            }`}
-          >
-            <Volume2
-              className={`h-3.5 w-3.5 shrink-0 ${isActiveSpoken ? 'animate-pulse motion-reduce:animate-none' : ''}`}
-              aria-hidden="true"
-            />
-            <span>{t('components.warmupCard.listenSample')}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isPinned}
-            aria-label={isPinned ? 'Đã ghim' : 'Ghim vào Phrasebook'}
-            onClick={() => {
-              void handlePinPhrase(item);
-            }}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)]"
-          >
-            {isPinned ? (
-              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span>{isPinned ? 'Đã ghim' : 'Ghim sổ tay'}</span>
-          </button>
-
-          {isMasked && (
-            <button
-              type="button"
-              onClick={() => setRevealedByPhrase((prev) => ({ ...prev, [item.phrase]: true }))}
-              className="lingo-press lingo-focusable col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Hiện câu</span>
-            </button>
-          )}
-        </div>
-      </li>
-    );
-  };
+  const renderPhraseCard = (item: WarmupPhrase) => (
+    <WarmupPhraseCard
+      key={item.phrase}
+      item={item}
+      language={resolvedLanguage}
+      isRubyAst={isRubyAst}
+      phoneticsLangAttr={phoneticsLangAttr}
+      autoPhonetics={autoPhoneticsByPhrase[item.phrase]}
+      isPinned={pinnedPhraseSet.has(item.phrase.trim().toLowerCase())}
+      isActiveSpoken={activeSpokenPhrase === item.phrase}
+      isMasked={activeRecallMode && !revealedByPhrase[item.phrase]}
+      onLookup={(phrase) => setLookupTarget({ phrase, contextSentence: phrase })}
+      onListen={handleListenPhrase}
+      onPin={(entry) => {
+        void handlePinPhrase(entry);
+      }}
+      onReveal={(phraseKey) => setRevealedByPhrase((prev) => ({ ...prev, [phraseKey]: true }))}
+    />
+  );
 
   return (
     <section
@@ -701,7 +447,10 @@ export function WarmupCard({
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
               >
                 <span>
-                  Đã nghe {listenedCount}/{phrases.length} cụm
+                  {t('uxOnboarding.warmup.listened', {
+                    done: listenedCount,
+                    total: phrases.length,
+                  })}
                 </span>
                 <span
                   aria-hidden="true"
@@ -731,14 +480,14 @@ export function WarmupCard({
           <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center sm:justify-between">
             {phrases.length > 1 && (
               <SegmentedControl
-                ariaLabel="Chế độ xem cụm từ khởi động"
+                ariaLabel={t('uxOnboarding.warmup.viewModeLabel')}
                 testId="warmup-view-mode-toggle"
                 size="sm"
                 variant="surface"
                 fullWidth
                 options={[
-                  { value: 'list', label: 'Tất cả' },
-                  { value: 'deck', label: 'Từng thẻ' },
+                  { value: 'list', label: t('uxOnboarding.warmup.viewList') },
+                  { value: 'deck', label: t('uxOnboarding.warmup.viewDeck') },
                 ]}
                 value={viewMode}
                 onChange={(nextMode) => setViewMode(nextMode)}
@@ -754,7 +503,7 @@ export function WarmupCard({
                 setActiveRecallMode((prev) => !prev);
                 setRevealedByPhrase({});
               }}
-              className={`lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium sm:w-auto ${
+              className={`lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium sm:w-auto ${
                 activeRecallMode
                   ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                   : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -765,223 +514,44 @@ export function WarmupCard({
               ) : (
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>Tự nhớ L2</span>
+              <span>{t('uxOnboarding.warmup.recallL2')}</span>
             </button>
           </div>
         )}
       </div>
 
-      <div
-        data-testid="warmup-mic-check-bar"
-        className={`relative flex flex-col gap-2 overflow-hidden rounded-2xl border px-3.5 py-2 transition-[border-color,background-color] duration-200 sm:flex-row sm:items-center sm:justify-between ${
-          micCheckStatus === 'checking'
-            ? 'border-[var(--state-recording)]/55 bg-[var(--tint-rec-bg)]/55'
-            : micCheckStatus === 'ready'
-              ? 'border-[var(--state-success)]/45 bg-[var(--tint-success-bg)]/45'
-              : 'border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)]/85'
-        }`}
-      >
-        <div className="relative z-10 flex flex-wrap items-center gap-2.5">
-          <div className="relative inline-flex items-center justify-center">
-            {micCheckStatus === 'checking' && (
-              <span
-                aria-hidden="true"
-                style={{
-                  transform: `scale(${micHaloScale})`,
-                  opacity: micHaloOpacity,
-                }}
-                className="pointer-events-none absolute -inset-1.5 rounded-full border border-[var(--state-recording)]/60 bg-[var(--state-recording)]/15 transition-transform duration-100 motion-reduce:hidden"
-              />
-            )}
-            <button
-              type="button"
-              data-testid="warmup-mic-check-btn"
-              onClick={() => {
-                void handleMicCheck();
-              }}
-              className={`lingo-press lingo-focusable relative min-h-10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-                micCheckStatus === 'checking'
-                  ? 'border-[var(--state-recording)] bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
-                  : micCheckStatus === 'ready'
-                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
-              }`}
-            >
-              {micCheckStatus === 'ready' ? (
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>
-                {micCheckStatus === 'checking' ? 'Đang kiểm tra micro (3s)...' : 'Kiểm tra micro'}
-              </span>
-            </button>
-          </div>
-
-          {micCheckMessage && (
-            <span
-              role="status"
-              data-testid="warmup-mic-check-status"
-              className={`text-xs font-medium ${
-                micCheckStatus === 'denied' || micCheckStatus === 'error'
-                  ? 'text-[var(--state-recording)]'
-                  : micCheckStatus === 'quiet'
-                    ? 'text-[var(--state-waiting)]'
-                    : micCheckStatus === 'ready'
-                      ? 'text-[var(--state-success)]'
-                      : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {micCheckMessage}
-            </span>
-          )}
-        </div>
-
-        {micCheckStatus === 'checking' && (
-          <div
-            aria-hidden="true"
-            className="relative z-10 h-2 w-24 overflow-hidden rounded-full bg-[var(--bg-recessed)]"
-          >
-            <div
-              style={{
-                transform: `scaleX(${Math.min(1, Math.max(0.08, Math.round(micCheckRms * 300) / 100))})`,
-              }}
-              className="h-full w-full origin-left rounded-full bg-[var(--state-success)] transition-transform duration-150 ease-out"
-            />
-          </div>
-        )}
-      </div>
+      <WarmupMicCheckBar
+        status={micCheckStatus}
+        rms={micCheckRms}
+        message={micCheckMessage}
+        onToggle={() => {
+          void micCheck.toggle();
+        }}
+      />
 
       {resolvedScenario && (
-        <div
-          data-testid="warmup-mission-brief"
-          className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)]/75 bg-[linear-gradient(135deg,var(--tint-brand-bg)_0%,var(--bg-surface)_100%)] p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
-              <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {isRubyAst ? (
-                  <RubyText text={userRoleLabel} lang={resolvedLanguage} />
-                ) : (
-                  userRoleLabel
-                )}{' '}
-                ↔{' '}
-                {isRubyAst ? <RubyText text={aiRoleLabel} lang={resolvedLanguage} /> : aiRoleLabel}
-              </span>
-            </div>
-            {missionBandLabel && (
-              <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent-text)]">
-                {missionBandLabel}
-              </span>
-            )}
-          </div>
-
-          {missionGoal && (
-            <p className="text-xs leading-relaxed text-[var(--text-primary)]">
-              <span className="font-semibold">Mục tiêu: </span>
-              {isRubyAst ? <RubyText text={missionGoal} lang={resolvedLanguage} /> : missionGoal}
-            </p>
-          )}
-
-          {missionStarter && (
-            <div className="rounded-xl bg-[var(--bg-surface)]/85 px-3 py-2 text-xs">
-              <span className="font-medium text-[var(--text-secondary)]">Câu mở đầu: </span>
-              <span lang={resolvedLanguage} className="font-medium text-[var(--text-primary)]">
-                {isRubyAst ? (
-                  <RubyText text={missionStarter} lang={resolvedLanguage} />
-                ) : (
-                  missionStarter
-                )}
-              </span>
-            </div>
-          )}
-        </div>
+        <WarmupMissionBrief
+          language={resolvedLanguage}
+          isRubyAst={isRubyAst}
+          userRoleLabel={userRoleLabel}
+          aiRoleLabel={aiRoleLabel}
+          bandLabel={missionBandLabel}
+          goal={missionGoal}
+          starter={missionStarter}
+        />
       )}
 
-      {!isSecureContext && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-sm text-[var(--state-recording)]"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="font-medium">{t('components.quickSetupBar.insecureContextBanner')}</p>
-        </div>
-      )}
-
-      {!hasActiveKey && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3.5">
-          <div className="flex items-center gap-2.5 text-sm text-[var(--state-waiting)]">
-            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('components.quickSetupBar.addKeyPrompt')}</span>
-          </div>
-          {onOpenKeyVault && (
-            <button
-              type="button"
-              data-testid="warmup-empty-key-vault-cta"
-              onClick={onOpenKeyVault}
-              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
-            >
-              {t('components.quickSetupBar.openKeyVault')}
-            </button>
-          )}
-        </div>
-      )}
-
-      {errorMessage && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] p-3 text-sm text-[var(--state-recording)]"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {matchedCatalogSituation && selectedSituationTwistIndex !== null && (
-        <div
-          data-testid="warmup-twist-badge"
-          className="rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-3 py-2 text-xs font-medium text-[var(--state-waiting)]"
-        >
-          Biến cố: {matchedCatalogSituation.twists[selectedSituationTwistIndex]}
-        </div>
-      )}
-
-      {isHydratingWarmup && (
-        <div className="flex flex-col gap-3" aria-live="polite">
-          <p className="text-xs text-[var(--text-secondary)]">
-            Đang tạo cụm từ khởi động riêng cho tình huống...
-          </p>
-          {phrases.length === 0 && (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
-              {[0, 1, 2, 3].map((idx) => (
-                <div
-                  key={idx}
-                  className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)] p-4"
-                >
-                  <div className="h-5 w-2/3 rounded lingo-shimmer" />
-                  <div className="h-3 w-1/3 rounded lingo-shimmer" />
-                  <div className="h-4 w-1/2 rounded lingo-shimmer" />
-                  <div className="mt-1 flex gap-2">
-                    <div className="h-10 w-24 rounded-lg lingo-shimmer" />
-                    <div className="h-10 w-28 rounded-lg lingo-shimmer" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {fallbackWarmup && (
-        <p
-          data-testid="warmup-static-fallback-notice"
-          className="rounded-xl border border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-secondary)]"
-        >
-          Đang dùng câu mở đầu & chiến lược mẫu cấp độ {matchedCatalogSituation?.level} (ngoại tuyến
-          hoặc giới hạn API). Bạn có thể vào nói trực tiếp ngay.
-        </p>
-      )}
+      <WarmupNotices
+        isSecureContext={isSecureContext}
+        hasActiveKey={hasActiveKey}
+        onOpenKeyVault={onOpenKeyVault}
+        errorMessage={errorMessage}
+        matchedCatalogSituation={matchedCatalogSituation}
+        selectedSituationTwistIndex={selectedSituationTwistIndex}
+        isHydratingWarmup={isHydratingWarmup}
+        phraseCount={phrases.length}
+        hasFallbackWarmup={Boolean(fallbackWarmup)}
+      />
 
       {phrases.length === 0 && !isHydratingWarmup ? (
         <p className="rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)] p-4 text-sm text-[var(--text-secondary)]">
@@ -991,49 +561,12 @@ export function WarmupCard({
         <div data-testid="warmup-focus-deck" className="flex flex-col gap-3">
           <ul className="mx-auto w-full max-w-xl">{renderPhraseCard(activeDeckPhrase)}</ul>
 
-          <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-2">
-            <button
-              type="button"
-              data-testid="warmup-deck-prev"
-              disabled={safeDeckIndex === 0}
-              onClick={() => setDeckIndex((prev) => Math.max(0, prev - 1))}
-              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Trước</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <span className="tabular-nums text-xs font-semibold text-[var(--text-secondary)]">
-                Thẻ {safeDeckIndex + 1} / {phrases.length}
-              </span>
-              <div className="hidden items-center gap-1 sm:flex" aria-hidden="true">
-                {phrases.map((item, idx) => (
-                  <span
-                    key={item.phrase}
-                    className={`h-1.5 rounded-full transition-all duration-200 ${
-                      idx === safeDeckIndex
-                        ? 'w-4 bg-[var(--accent-text)]'
-                        : listenedMap[item.phrase]
-                          ? 'w-1.5 bg-[var(--state-success)]'
-                          : 'w-1.5 bg-[var(--border-control)]'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              data-testid="warmup-deck-next"
-              disabled={safeDeckIndex >= phrases.length - 1}
-              onClick={() => setDeckIndex((prev) => Math.min(phrases.length - 1, prev + 1))}
-              className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <span>Sau</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+          <WarmupDeckNav
+            phrases={phrases}
+            index={safeDeckIndex}
+            listenedMap={listenedMap}
+            onIndexChange={setDeckIndex}
+          />
         </div>
       ) : phrases.length > 0 ? (
         <ul
@@ -1051,7 +584,9 @@ export function WarmupCard({
           className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-subtle)]/75 bg-[var(--bg-elevated)]/80 p-3.5"
         >
           <p className="text-xs font-semibold text-[var(--text-secondary)]">
-            Chiến lược giao tiếp ({matchedCatalogSituation?.level})
+            {t('uxOnboarding.warmup.strategyTitle', {
+              level: matchedCatalogSituation?.level ?? '',
+            })}
           </p>
           <ul className="list-disc space-y-1 pl-4 text-xs text-[var(--text-primary)]">
             {catalogStaticHints.map((hint) => (
@@ -1061,45 +596,11 @@ export function WarmupCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe md:flex md:items-center md:justify-between md:gap-3">
-        <div className="contents md:flex md:items-center md:gap-2.5">
-          <button
-            type="button"
-            onClick={handleGoHome}
-            className="lingo-press lingo-focusable order-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] md:order-none md:w-auto"
-          >
-            <Home className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('components.warmupCard.backHomeCta')}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!canStartLive}
-            onClick={handleSkip}
-            className="lingo-press lingo-focusable order-3 min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 md:order-none md:w-auto"
-          >
-            <SkipForward className="h-4 w-4" aria-hidden="true" />
-            <span>{t('components.warmupCard.skipCta')}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          disabled={!canStartLive}
-          title={
-            !isSecureContext
-              ? t('errors.httpsRequired')
-              : !hasActiveKey
-                ? t('components.quickSetupBar.addKeyPrompt')
-                : undefined
-          }
-          onClick={handleStartLive}
-          className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:order-none md:col-span-1 md:w-auto"
-        >
-          <Mic className="h-4 w-4" aria-hidden="true" />
-          <span>{t('components.warmupCard.startLiveCta')}</span>
-        </button>
-      </div>
+      <WarmupCtaBar
+        isSecureContext={isSecureContext}
+        onStart={handleStartLive}
+        onGoHome={handleGoHome}
+      />
 
       <Suspense fallback={null}>
         {lookupTarget && (

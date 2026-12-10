@@ -1,4 +1,7 @@
+import '../../../locales/lazy/components';
 import { Gauge, Mic, Subtitles } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
+import { resolveUxSettings } from '../../../core/storage/uxSettingsDefaults';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -16,6 +19,7 @@ export function SpeakingSection() {
   const settings = useAppStore((s) => s.settings);
   const setDailySpeakingGoal = useAppStore((s) => s.setDailySpeakingGoal);
   const { apply, error } = usePreferenceUpdate();
+  const ux = resolveUxSettings(settings);
   const goal = settings.dailySpeakingGoalMinutes ?? 10;
   const vadValue = settings.vadSilenceMs === 2500 ? 2500 : 1200;
 
@@ -27,9 +31,9 @@ export function SpeakingSection() {
     >
       <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
         {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {error}
-          </p>
+          </InlineAlert>
         )}
 
         <div className="flex flex-col gap-1.5 text-sm">
@@ -118,6 +122,27 @@ export function SpeakingSection() {
               <option value={3}>{t('components.transcriptPane.levelShort3')}</option>
             </SelectField>
           </label>
+
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span className={LABEL_CLASS}>{t('uxSettings.speaking.correctionLabel')}</span>
+            <SegmentedControl
+              semantics="radio"
+              fullWidth
+              ariaLabel={t('uxSettings.speaking.correctionLabel')}
+              value={ux.correctionLevel}
+              onChange={(level) => {
+                void apply({ correctionLevel: level });
+              }}
+              options={[
+                { value: 'none', label: t('uxSettings.speaking.correctionNone') },
+                { value: 'light', label: t('uxSettings.speaking.correctionLight') },
+                { value: 'thorough', label: t('uxSettings.speaking.correctionThorough') },
+              ]}
+            />
+            <span className="text-xs text-[var(--text-secondary)]">
+              {t('uxSettings.speaking.correctionHint')}
+            </span>
+          </div>
 
           <div className="flex flex-col gap-1.5 text-sm">
             <span className={LABEL_CLASS}>{t('uxSettings.speaking.vadLabel')}</span>

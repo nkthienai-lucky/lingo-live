@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { attachAxeSummary, scanAxe } from './helpers/axe';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 /**
  * WP-2.4 — Settings v2 on the phone viewport projects: ordered groups, accessibility switches that
@@ -43,6 +44,7 @@ async function openSettings(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByTestId('home-stat-sessions')).toBeVisible();
   await page.getByRole('button', { name: 'Cài đặt' }).click();
+  await openAllSettingsGroups(page);
   await expect(page.getByRole('textbox', { name: 'Gemini API Key', exact: true })).toBeVisible();
 }
 
@@ -83,6 +85,7 @@ test.describe('Settings v2 (mobile)', () => {
 
     await page.reload();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     await expect(page.getByRole('switch', { name: 'Chạm một lần để bật/tắt mic' })).toHaveAttribute(
       'aria-checked',
       'true',

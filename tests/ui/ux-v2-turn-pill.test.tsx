@@ -231,7 +231,12 @@ describe('WaveformStage live semantics and reasons (UX-XC-15, UX-STG-12, UX-STG-
   });
 
   it('reads the finishing state from the shared selector', () => {
-    useSessionStore.setState({ readySubState: 'AiSpeaking', aiFinishing: true });
+    // "AI đang hoàn tất" belongs to hands-free; push-to-talk keeps its own hold/idle labels.
+    useSessionStore.setState({
+      micMode: 'hands_free',
+      readySubState: 'AiSpeaking',
+      aiFinishing: true,
+    });
     render(<WaveformStage />);
     expect(screen.getByText('AI đang hoàn tất…')).toBeInTheDocument();
   });

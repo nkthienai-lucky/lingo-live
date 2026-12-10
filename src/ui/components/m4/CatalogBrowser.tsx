@@ -1,16 +1,6 @@
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Mic,
-  Search,
-  Shuffle,
-  Sparkles,
-  Star,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import '../../../locales/lazy/components';
+import '../../../locales/lazy/nav';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
   deriveTrackFromCatalog,
@@ -21,18 +11,41 @@ import {
 } from '../../../core/languages/LanguageRegistry';
 import { compileCatalogSituationToScenario } from '../../../core/packs/CatalogCompiler';
 import { BUILTIN_LANGUAGE_CODES } from '../../../core/storage/constants';
-import type { CatalogSituation, SpeakingDomainId } from '../../../core/storage/types';
+import type {
+  CatalogSituation,
+  CustomScenarioRecord,
+  SpeakingDomainId,
+} from '../../../core/storage/types';
+import { t } from '../../../locales';
 import { selectAiCatalogSituations, useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
+import { useUiEphemeralStore, type CatalogStatusFilter } from '../../../state/uiEphemeralStore';
 import { formatUiError } from '../../utils/formatUiError';
-import { formatTrainingModeLabel, isRubyAstLanguage } from '../../utils/languageHelpers';
-import { RubyText } from '../RubyText';
-import { SelectField } from '../ui/SelectField';
-import { DOMAIN_LABELS_VI, formatCatalogLevelBadge, SPEAKING_DOMAINS } from './catalogDisplay';
+import { isRubyAstLanguage } from '../../utils/languageHelpers';
+import { CatalogAiSheet } from './CatalogAiSheet';
+import {
+  CatalogDomainChips,
+  CatalogLevelTabs,
+  CatalogScopeRow,
+  CatalogSearchRow,
+} from './CatalogFilters';
+import { CatalogPager } from './CatalogPager';
+import { CatalogSituationCard } from './CatalogSituationCard';
+import { CatalogEmpty, CatalogLoadError, CatalogSkeleton } from './CatalogStates';
+import { DOMAIN_LABELS_VI, foldForSearch, pickCardMode } from './catalogDisplay';
 
 const PAGE_SIZE = 20;
+const UNDO_WINDOW_MS = 5_000;
 
-type CatalogStatusFilter = 'all' | 'uncompleted' | 'completed' | 'favorite';
+function scrollGridIntoView(el: HTMLElement | null): void {
+  if (!el || typeof el.scrollIntoView !== 'function') {
+    return;
+  }
+  const reduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+}
 
 export interface CatalogBrowserProps {
   onOpenKeyVault?: () => void;
@@ -55,6 +68,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   const selectCatalogSituation = useAppStore((s) => s.selectCatalogSituation);
   const generateAiCatalogBatch = useAppStore((s) => s.generateAiCatalogBatch);
   const deleteCustomScenario = useAppStore((s) => s.deleteCustomScenario);
+  const restoreCustomScenario = useAppStore((s) => s.restoreCustomScenario);
   const toggleFavoriteSituation = useAppStore((s) => s.toggleFavoriteSituation);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
 
@@ -64,50 +78,67 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
 
   const activeLang = settings.preferredLanguage;
   const levelSpecs = useMemo(() => getCatalogLevelsForLanguage(activeLang), [activeLang]);
-  const [selectedLevelKey, setSelectedLevelKey] = useState<string>(() => {
-    const specs = getCatalogLevelsForLanguage(activeLang);
-    return specs.find((spec) => spec.cefr === 'A1')?.key ?? specs[0]?.key ?? 'A1';
-  });
-  const prevBandRef = useRef(settings.preferredBand);
-  const [selectedDomain, setSelectedDomain] = useState<SpeakingDomainId | 'all'>('all');
-  const [statusFilter, setStatusFilter] = useState<CatalogStatusFilter>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
+
+  // View state lives in the session-only UI store so filters, page and level survive Stage/Debrief
+  // round trips (`UX-NAV-07`). The level defaults to the learner's band on the very first render
+  // (`UX-NAV-26`) and again whenever language or band change.
+  const ui = useUiEphemeralStore((s) => s.catalog);
+  const patchUi = useUiEphemeralStore((s) => s.patchCatalog);
+  const levelCtx = `${activeLang}|${settings.preferredBand}`;
+  const bandLevelKey = useMemo(() => {
+    const mapped = mapBandToCatalogLevel(activeLang, settings.preferredBand);
+    if (levelSpecs.some((spec) => spec.key === mapped)) {
+      return mapped;
+    }
+    return levelSpecs.find((spec) => spec.cefr === 'A1')?.key ?? levelSpecs[0]?.key ?? 'A1';
+  }, [activeLang, settings.preferredBand, levelSpecs]);
+  const storedLevelValid =
+    ui.levelCtx === levelCtx &&
+    ui.levelKey !== null &&
+    levelSpecs.some((spec) => spec.key === ui.levelKey);
+  const selectedLevelKey = storedLevelValid ? (ui.levelKey as string) : bandLevelKey;
+  const selectedDomain = ui.domain;
+  const statusFilter = ui.status;
+  const searchQuery = ui.query;
+  const searchScope = ui.scope;
+  const page = ui.page;
+  const setSelectedLevelKey = (key: string) => patchUi({ levelKey: key, levelCtx, page: 1 });
+  const setSelectedDomain = (domain: SpeakingDomainId | 'all') => patchUi({ domain, page: 1 });
+  const setStatusFilter = (status: CatalogStatusFilter) => patchUi({ status, page: 1 });
+  const setSearchQuery = (query: string) => patchUi({ query, page: 1 });
   const [twistByCardId, setTwistByCardId] = useState<Record<string, number | null>>({});
   const [twistSpinSeqById, setTwistSpinSeqById] = useState<Record<string, number>>({});
   const [favPopSeqById, setFavPopSeqById] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    if (prevBandRef.current !== settings.preferredBand) {
-      prevBandRef.current = settings.preferredBand;
-      setSelectedLevelKey(mapBandToCatalogLevel(activeLang, settings.preferredBand));
-      setPage(1);
-      return;
-    }
-    if (!levelSpecs.some((spec) => spec.key === selectedLevelKey)) {
-      const a1Fallback = levelSpecs.find((spec) => spec.cefr === 'A1')?.key;
-      setSelectedLevelKey(a1Fallback ?? levelSpecs[0]?.key ?? 'A0');
-      setPage(1);
-    }
-  }, [activeLang, settings.preferredBand, levelSpecs, selectedLevelKey]);
+  const gridRef = useRef<HTMLDivElement | null>(null);
 
   const activeLevelSpec = levelSpecs.find((spec) => spec.key === selectedLevelKey) ?? levelSpecs[0];
   const activeLevelBadge = activeLevelSpec?.label ?? selectedLevelKey;
 
-  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [topicHint, setTopicHint] = useState('');
-  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
-  const [aiStatus, setAiStatus] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
-
   const hasBuiltinCatalog = BUILTIN_LANGUAGE_CODES.has(activeLang.toLowerCase());
   const staticCatalog = catalogsByLanguage[activeLang];
 
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(
+    () => hasBuiltinCatalog && !staticCatalog,
+  );
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [topicHint, setTopicHint] = useState('');
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [aiSheetOpen, setAiSheetOpen] = useState(false);
+  const [aiStatus, setAiStatus] = useState<{ kind: 'success' | 'error'; message: string } | null>(
+    null,
+  );
+  const [undoDelete, setUndoDelete] = useState<{
+    record: CustomScenarioRecord;
+    num: string;
+  } | null>(null);
+
+  // Load the catalog only now (the Explore tab or the Home card that mounts this component), never
+  // at boot (`UX-NAV-31`); a failure keeps a retry affordance instead of a bare red line (`UX-NAV-29`).
   useEffect(() => {
-    setPage(1);
     setCatalogError(null);
+    setLoadFailed(false);
     const existingCatalog = useAppStore.getState().catalogsByLanguage[activeLang];
     if (!hasBuiltinCatalog || existingCatalog) {
       setIsLoadingCatalog(false);
@@ -116,9 +147,9 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     let cancelled = false;
     setIsLoadingCatalog(true);
     void loadCatalogForLanguage(activeLang)
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
-          setCatalogError(formatUiError(err));
+          setLoadFailed(true);
         }
       })
       .finally(() => {
@@ -129,7 +160,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeLang, hasBuiltinCatalog, loadCatalogForLanguage]);
+  }, [activeLang, hasBuiltinCatalog, loadCatalogForLanguage, loadAttempt]);
 
   const completedSet = useMemo(
     () => new Set(settings.completedSituationIds ?? []),
@@ -161,12 +192,27 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
   );
 
   const isRubyAstActive = isRubyAstLanguage(languageRegistry, activeLang);
+  const hasQuery = searchQuery.trim().length > 0;
+  const searchAllLevels = hasQuery && searchScope === 'all';
+
+  // A keyword searches every level unless the learner pins it to the selected one (`UX-NAV-27`).
+  const searchPool = useMemo(() => {
+    if (!searchAllLevels) {
+      return levelSituations;
+    }
+    const levelOrder = new Map(levelSpecs.map((spec, index) => [spec.key, index]));
+    return [...(staticCatalog ?? []), ...aiSituationsForLang].sort(
+      (a, b) =>
+        (levelOrder.get(resolveSituationNativeLevel(a)) ?? 0) -
+          (levelOrder.get(resolveSituationNativeLevel(b)) ?? 0) || a.num - b.num,
+    );
+  }, [searchAllLevels, levelSituations, levelSpecs, staticCatalog, aiSituationsForLang]);
 
   const filteredSituations = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = foldForSearch(searchQuery.trim());
     const numQuery = query.startsWith('#') ? query.slice(1) : query;
 
-    return levelSituations.filter((sit) => {
+    return searchPool.filter((sit) => {
       if (selectedDomain !== 'all' && sit.domain !== selectedDomain) {
         return false;
       }
@@ -191,11 +237,10 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         return true;
       }
       const plainTitle = isRubyAstActive ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi;
-      const haystack = `${plainTitle} ${sit.userRole} ${sit.goalVi}`.toLowerCase();
-      return haystack.includes(query);
+      return foldForSearch(`${plainTitle} ${sit.userRole} ${sit.goalVi}`).includes(query);
     });
   }, [
-    levelSituations,
+    searchPool,
     selectedDomain,
     statusFilter,
     searchQuery,
@@ -232,6 +277,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     }));
   };
 
+  const handleToggleFavorite = (sit: CatalogSituation) => {
+    setFavPopSeqById((prev) => ({ ...prev, [sit.id]: (prev[sit.id] ?? 0) + 1 }));
+    void toggleFavoriteSituation(sit.id);
+  };
+
   const handleClearTwist = (sitId: string) => {
     setTwistByCardId((prev) => ({ ...prev, [sitId]: null }));
   };
@@ -247,7 +297,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       twistIndex: twistIdx,
       personaMood: settings.personaMood,
     });
-    const modeToUse = selectedMode === 'exam_sim' ? 'roleplay' : selectedMode;
+    const modeToUse = pickCardMode(sit, selectedMode);
 
     // Must invoke startSession synchronously inside click handler to preserve iOS Safari audio gesture.
     void startSession({
@@ -277,17 +327,98 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     }
   };
 
-  const handleExpandAiCatalog = async () => {
+  // `?situation=<id>` deep link: select (never start) the situation once its catalog is loaded.
+  const pendingSituationId = useUiEphemeralStore((s) => s.pendingSituationId);
+  useEffect(() => {
+    if (!pendingSituationId || !staticCatalog) {
+      return;
+    }
+    const target = [...staticCatalog, ...aiSituationsForLang].find(
+      (sit) => sit.id === pendingSituationId,
+    );
+    useUiEphemeralStore.getState().setPendingSituation(null);
+    if (!target) {
+      return;
+    }
+    patchUi({
+      levelKey: resolveSituationNativeLevel(target),
+      levelCtx,
+      query: '',
+      domain: 'all',
+      status: 'all',
+      scope: 'all',
+      page: 1,
+    });
+    void selectCatalogSituation(target.id, null).catch(() => undefined);
+  }, [
+    pendingSituationId,
+    staticCatalog,
+    aiSituationsForLang,
+    patchUi,
+    levelCtx,
+    selectCatalogSituation,
+  ]);
+
+  const handleDeleteAi = (sit: CatalogSituation, numLabel: string) => {
+    const record = useAppStore.getState().customScenarios.find((entry) => entry.id === sit.id);
+    void deleteCustomScenario(sit.id);
+    if (record) {
+      setUndoDelete({ record, num: numLabel });
+    }
+  };
+
+  const handleUndoDelete = () => {
+    if (!undoDelete) {
+      return;
+    }
+    const { record, num } = undoDelete;
+    setUndoDelete(null);
+    void restoreCustomScenario(record).then(() =>
+      setAiStatus({ kind: 'success', message: t('uxNav.catalog.undo.restored', { num }) }),
+    );
+  };
+
+  useEffect(() => {
+    if (!undoDelete) {
+      return;
+    }
+    const timer = window.setTimeout(() => setUndoDelete(null), UNDO_WINDOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [undoDelete]);
+
+  const goToPage = useCallback(
+    (next: number) => {
+      patchUi({ page: next });
+      // After the new page renders, bring the top of the grid into view (`UX-NAV-32`).
+      window.requestAnimationFrame(() => scrollGridIntoView(gridRef.current));
+    },
+    [patchUi],
+  );
+
+  const clearFilters = () =>
+    patchUi({ query: '', domain: 'all', status: 'all', scope: 'all', page: 1 });
+
+  const generateForQuery = () => {
+    const topic = searchQuery.trim();
+    if (!topic) {
+      return;
+    }
+    setTopicHint(topic);
+    void handleExpandAiCatalog(topic);
+  };
+
+  const handleExpandAiCatalog = async (topicOverride?: string) => {
     if (isGeneratingAi || isSessionLocked) {
       return;
     }
     if (!hasActiveKey) {
+      setAiSheetOpen(false);
       if (onOpenKeyVault) {
         onOpenKeyVault();
       }
       setAiStatus({
         kind: 'error',
-        message: 'Vui lòng thêm Gemini API key hoạt động trước khi sinh tình huống AI.',
+        message: t('uxNav.catalog.ai.needKey'),
       });
       return;
     }
@@ -299,13 +430,14 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         level: activeLevelSpec?.cefr ?? 'B1',
         nativeLevel: activeLevelSpec?.key,
         domain: selectedDomain === 'all' ? undefined : selectedDomain,
-        topicHint: topicHint.trim() || undefined,
+        topicHint: (topicOverride ?? topicHint).trim() || undefined,
         count: 10,
       });
       setTopicHint('');
+      setAiSheetOpen(false);
       setAiStatus({
         kind: 'success',
-        message: `Đã thêm ${created.length} tình huống AI mới (#101+) cho cấp độ ${activeLevelBadge}.`,
+        message: t('uxNav.catalog.ai.added', { count: created.length, level: activeLevelBadge }),
       });
     } catch (err) {
       setAiStatus({
@@ -317,17 +449,21 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     }
   };
 
-  const activeModeLabel = formatTrainingModeLabel(
-    selectedMode === 'exam_sim' ? 'roleplay' : selectedMode,
-  );
   const firstLevelLabel = levelSpecs[0]?.label ?? 'A0';
   const lastLevelLabel = levelSpecs[levelSpecs.length - 1]?.label ?? 'C2';
-  const totalCatalogCountLabel = staticCatalog?.length ? String(staticCatalog.length) : '2.900+';
+  // The count comes from the loaded data, never a hardcoded "2.900+" (`UX-NAV-35`).
+  const catalogSubtitle = staticCatalog?.length
+    ? t('uxNav.catalog.subtitle', {
+        count: staticCatalog.length,
+        first: firstLevelLabel,
+        last: lastLevelLabel,
+      })
+    : t('uxNav.catalog.subtitleNoCount', { first: firstLevelLabel, last: lastLevelLabel });
 
   return (
     <section
       id="catalog-browser"
-      aria-label="Kho bài luyện nói"
+      aria-label={t('uxNav.catalog.region')}
       data-testid="catalog-browser"
       className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)]"
     >
@@ -335,130 +471,39 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
-              Kho Tình huống Nói ({activeLevelBadge} ·{' '}
+              {t('components.catalogBrowser.heading', { level: activeLevelBadge })}{' '}
               <span data-testid="catalog-level-completion">
                 {levelCompletedCount}/{levelSituations.length}
               </span>{' '}
-              đã nói)
+              {t('components.catalogBrowser.headingSpoken')}
             </h2>
-            <span
-              data-testid="catalog-active-mode-badge"
-              className="inline-flex items-center rounded-full border border-[var(--accent-text)]/30 bg-[var(--tint-brand-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]"
-            >
-              Chế độ: {activeModeLabel}
-            </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {totalCatalogCountLabel} tình huống chuẩn hóa theo cấp độ {firstLevelLabel}–
-            {lastLevelLabel} kèm Twist ngẫu nhiên và mở rộng vô hạn #101+.
-          </p>
+          <p className="text-xs text-[var(--text-secondary)]">{catalogSubtitle}</p>
         </div>
       </div>
 
-      <div
-        role="group"
-        aria-label="Cấp độ luyện nói"
-        className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
-      >
-        {levelSpecs.map((spec) => {
-          const active = selectedLevelKey === spec.key;
-          return (
-            <button
-              key={spec.key}
-              type="button"
-              data-testid={`catalog-level-tab-${spec.key}`}
-              aria-pressed={active}
-              onClick={() => {
-                setSelectedLevelKey(spec.key);
-                setPage(1);
-              }}
-              className={`lingo-press lingo-focusable h-9 max-sm:h-10 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
-                active
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
-              }`}
-            >
-              {spec.label}
-            </button>
-          );
-        })}
-      </div>
+      <CatalogLevelTabs
+        levelSpecs={levelSpecs}
+        selectedLevelKey={selectedLevelKey}
+        onSelect={setSelectedLevelKey}
+      />
 
-      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[1.15fr_1fr] lg:items-center">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_minmax(148px,auto)] sm:items-center">
-          <div className="relative w-full min-w-0">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Tìm kiếm bài luyện nói"
-              data-testid="catalog-search-input"
-              placeholder="Tìm tên, vai, mục tiêu hoặc #001..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              className="lingo-field h-11 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] py-1.5 pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)] [&::-webkit-search-cancel-button]:hidden"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="Xóa từ khóa tìm kiếm"
-                onClick={() => {
-                  setSearchQuery('');
-                  setPage(1);
-                }}
-                className="lingo-press lingo-focusable absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+      <CatalogSearchRow
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        isSessionLocked={isSessionLocked}
+        onOpenAi={() => setAiSheetOpen(true)}
+      />
 
-          <SelectField
-            aria-label="Lọc trạng thái hoàn thành"
-            data-testid="catalog-status-filter"
-            value={statusFilter}
-            selectClassName="h-11 min-w-[144px]"
-            onChange={(e) => {
-              setStatusFilter(e.target.value as CatalogStatusFilter);
-              setPage(1);
-            }}
-          >
-            <option value="all">Tất cả</option>
-            <option value="uncompleted">Chưa nói</option>
-            <option value="completed">Đã xong</option>
-            <option value="favorite">Yêu thích</option>
-          </SelectField>
-        </div>
-
-        <div className="flex flex-col items-stretch gap-1.5 rounded-xl border border-[var(--state-ai-speaking)]/25 bg-[var(--tint-ai-bg)]/35 p-1 sm:flex-row sm:items-center">
-          <input
-            type="text"
-            aria-label="Từ khóa gợi ý kịch bản AI"
-            placeholder="Gợi ý AI (vd: bán hàng B2B)..."
-            value={topicHint}
-            disabled={isGeneratingAi || isSessionLocked}
-            onChange={(e) => setTopicHint(e.target.value)}
-            className="lingo-field h-9 w-full min-w-0 flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-          />
-          <button
-            type="button"
-            data-testid="catalog-ai-expand-btn"
-            disabled={isGeneratingAi || isSessionLocked}
-            onClick={() => {
-              void handleExpandAiCatalog();
-            }}
-            className="lingo-press lingo-focusable h-9 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
-          </button>
-        </div>
-      </div>
+      {hasQuery && (
+        <CatalogScopeRow
+          searchScope={searchScope}
+          levelBadge={activeLevelBadge}
+          onToggle={() => patchUi({ scope: searchScope === 'level' ? 'all' : 'level', page: 1 })}
+        />
+      )}
 
       {aiStatus && (
         <p
@@ -483,283 +528,94 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         </p>
       )}
 
-      <div
-        role="group"
-        aria-label="Bộ lọc lĩnh vực giao tiếp"
-        className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
-      >
-        <button
-          type="button"
-          data-testid="catalog-domain-all"
-          aria-pressed={selectedDomain === 'all'}
-          onClick={() => {
-            setSelectedDomain('all');
-            setPage(1);
-          }}
-          className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
-            selectedDomain === 'all'
-              ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-              : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          Tất cả
-        </button>
-        {SPEAKING_DOMAINS.map((domain) => {
-          const active = selectedDomain === domain;
-          return (
-            <button
-              key={domain}
-              type="button"
-              data-testid={`catalog-domain-${domain}`}
-              aria-pressed={active}
-              onClick={() => {
-                setSelectedDomain(domain);
-                setPage(1);
-              }}
-              className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
-                active
-                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {DOMAIN_LABELS_VI[domain]}
-            </button>
-          );
-        })}
-      </div>
+      <CatalogDomainChips selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
 
+      <div ref={gridRef} className="scroll-mt-20" />
       {isLoadingCatalog ? (
-        <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
-          Đang tải kho tình huống...
-        </p>
+        <CatalogSkeleton />
+      ) : loadFailed ? (
+        <CatalogLoadError onRetry={() => setLoadAttempt((n) => n + 1)} />
       ) : pagedSituations.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
-          Không tìm thấy tình huống nào khớp bộ lọc hiện tại.
-        </p>
+        <CatalogEmpty
+          hasQuery={hasQuery}
+          pinnedToLevel={searchScope === 'level'}
+          query={searchQuery.trim()}
+          generateDisabled={isGeneratingAi || isSessionLocked}
+          onClearFilters={clearFilters}
+          onSearchAllLevels={() => patchUi({ scope: 'all', page: 1 })}
+          onGenerate={generateForQuery}
+        />
       ) : (
         <ul className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
-          {pagedSituations.map((sit) => {
-            const twistIdx = twistByCardId[sit.id] ?? null;
-            const spinSeq = twistSpinSeqById[sit.id] ?? 0;
-            const favPopSeq = favPopSeqById[sit.id] ?? 0;
-            const isFav = favoriteSet.has(sit.id);
-            const isDone = completedSet.has(sit.id);
-            const isSelected = selectedScenarioId === sit.id;
-            const isAiSituation = Boolean(sit.isCustomAi || sit.num >= 101);
-            const numLabel = `#${String(sit.num).padStart(3, '0')}`;
-
-            return (
-              <li
-                key={sit.id}
-                data-testid={`catalog-card-${sit.id}`}
-                className={`lingo-card-hover flex h-full flex-col justify-between gap-2.5 rounded-2xl border p-3.5 sm:p-4 ${
-                  isSelected
-                    ? 'border-[var(--accent-text)]/65 bg-gradient-to-b from-[var(--tint-brand-bg)]/35 to-[var(--bg-elevated)]/90 [box-shadow:var(--shadow-control)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 [box-shadow:var(--shadow-control)]'
-                }`}
-              >
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="rounded-md bg-[var(--tint-brand-bg)]/70 px-1.5 py-0.5 font-mono font-semibold text-[var(--accent-text)]">
-                        {numLabel}
-                      </span>
-                      <span className="font-semibold text-[var(--state-ai-speaking)]">
-                        {formatCatalogLevelBadge(sit.language, resolveSituationNativeLevel(sit))}
-                      </span>
-                      <span className="text-[var(--text-secondary)]" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="text-[var(--text-secondary)]">
-                        {DOMAIN_LABELS_VI[sit.domain]}
-                      </span>
-                      {isAiSituation && (
-                        <span className="rounded-md bg-[var(--tint-ai-bg)] px-1.5 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                          AI
-                        </span>
-                      )}
-                      {isDone && (
-                        <span
-                          data-testid={`catalog-done-badge-${sit.id}`}
-                          className="inline-flex items-center gap-1 rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 font-medium text-[var(--state-success)]"
-                        >
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          <span>Đã nói</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {isAiSituation && (
-                        <button
-                          type="button"
-                          aria-label={`Xóa tình huống AI ${numLabel}`}
-                          onClick={() => {
-                            void deleteCustomScenario(sit.id);
-                          }}
-                          className="lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--tint-rec-bg)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        data-testid={`catalog-fav-btn-${sit.id}`}
-                        aria-pressed={isFav}
-                        aria-label={isFav ? `Bỏ yêu thích ${numLabel}` : `Yêu thích ${numLabel}`}
-                        onClick={() => {
-                          setFavPopSeqById((prev) => ({
-                            ...prev,
-                            [sit.id]: (prev[sit.id] ?? 0) + 1,
-                          }));
-                          void toggleFavoriteSituation(sit.id);
-                        }}
-                        className={`lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border bg-[var(--bg-surface)] ${
-                          isFav
-                            ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-                            : 'border-[var(--border-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        <Star
-                          key={favPopSeq}
-                          className={isFav && favPopSeq > 0 ? 'h-4 w-4 lingo-pop' : 'h-4 w-4'}
-                          fill={isFav ? 'currentColor' : 'none'}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
-                  </div>
-
-                  <h3
-                    lang={sit.language}
-                    className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
-                  >
-                    {isRubyAstActive ? (
-                      <RubyText text={sit.titleVi} lang={activeLang} />
-                    ) : (
-                      sit.titleVi
-                    )}
-                  </h3>
-
-                  <p className="text-xs font-medium text-[var(--text-secondary)]">
-                    Vai: <span className="text-[var(--text-primary)]">{sit.userRole}</span>
-                  </p>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    {sit.goalVi}
-                  </p>
-
-                  {sit.recommendedModes && sit.recommendedModes.length > 0 && (
-                    <div
-                      data-testid={`catalog-modes-${sit.id}`}
-                      className="flex flex-wrap items-center gap-1 pt-0.5"
-                    >
-                      {sit.recommendedModes.slice(0, 3).map((modeId) => (
-                        <span
-                          key={modeId}
-                          className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]"
-                        >
-                          {formatTrainingModeLabel(modeId)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {twistIdx !== null && (
-                    <div
-                      key={`${sit.id}-twist-${twistIdx}`}
-                      data-testid={`catalog-twist-preview-${sit.id}`}
-                      className="lingo-twist-enter mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--state-waiting)]/35 bg-gradient-to-r from-[var(--tint-wait-bg)] to-[var(--tint-wait-bg)]/60 px-3 py-2 text-xs leading-snug text-[var(--state-waiting)]"
-                    >
-                      <span>Biến cố: {sit.twists[twistIdx]}</span>
-                      <button
-                        type="button"
-                        aria-label={`Bỏ biến cố ${numLabel}`}
-                        onClick={() => handleClearTwist(sit.id)}
-                        className="lingo-press lingo-focusable relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--bg-surface)]/75 after:absolute after:-inset-2 after:content-['']"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 border-t border-[var(--border-subtle)]/60 pt-2.5">
-                  <button
-                    type="button"
-                    data-testid={`catalog-twist-btn-${sit.id}`}
-                    onClick={() => handleToggleRandomTwist(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] lg:px-2.5 lg:text-xs"
-                  >
-                    <Shuffle
-                      key={spinSeq}
-                      className={
-                        spinSeq > 0
-                          ? 'h-3.5 w-3.5 text-[var(--state-waiting)] lingo-spin-once'
-                          : 'h-3.5 w-3.5 text-[var(--state-waiting)]'
-                      }
-                      aria-hidden="true"
-                    />
-                    <span>Đổi Twist</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid={`catalog-warmup-btn-${sit.id}`}
-                    disabled={isSessionLocked}
-                    onClick={() => {
-                      void handleWarmup(sit);
-                    }}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Khởi động</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid={`catalog-start-btn-${sit.id}`}
-                    disabled={!canStartLive}
-                    title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
-                    onClick={() => handleStartNow(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
-                  >
-                    <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Nói ngay</span>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
+          {pagedSituations.map((sit) => (
+            <CatalogSituationCard
+              key={sit.id}
+              sit={sit}
+              activeLang={activeLang}
+              selectedMode={selectedMode}
+              twistIdx={twistByCardId[sit.id] ?? null}
+              spinSeq={twistSpinSeqById[sit.id] ?? 0}
+              favPopSeq={favPopSeqById[sit.id] ?? 0}
+              isFav={favoriteSet.has(sit.id)}
+              isDone={completedSet.has(sit.id)}
+              isSelected={selectedScenarioId === sit.id}
+              isRubyAst={isRubyAstActive}
+              isSessionLocked={isSessionLocked}
+              canStartLive={canStartLive}
+              hasActiveKey={hasActiveKey}
+              onToggleFavorite={handleToggleFavorite}
+              onDelete={handleDeleteAi}
+              onClearTwist={handleClearTwist}
+              onToggleTwist={handleToggleRandomTwist}
+              onWarmup={handleWarmup}
+              onStart={handleStartNow}
+            />
+          ))}
         </ul>
       )}
 
-      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <span data-testid="catalog-pagination-info" className="tabular-nums">
-          Trang {safePage}/{totalPages} · {filteredSituations.length} tình huống
-        </span>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+      <CatalogPager
+        safePage={safePage}
+        totalPages={totalPages}
+        count={filteredSituations.length}
+        onGoTo={goToPage}
+      />
+
+      <CatalogAiSheet
+        isOpen={aiSheetOpen}
+        onClose={() => setAiSheetOpen(false)}
+        levelLabel={activeLevelBadge}
+        domainLabel={
+          selectedDomain === 'all'
+            ? t('components.catalogBrowser.filterAll')
+            : DOMAIN_LABELS_VI[selectedDomain]
+        }
+        topicHint={topicHint}
+        onTopicHintChange={setTopicHint}
+        isGenerating={isGeneratingAi}
+        disabled={isSessionLocked}
+        onSubmit={() => {
+          void handleExpandAiCatalog();
+        }}
+      />
+
+      {undoDelete && (
+        <div
+          role="status"
+          data-testid="catalog-undo-snackbar"
+          className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-sm text-[var(--text-primary)] [box-shadow:var(--shadow-card)] lg:bottom-6"
+        >
+          <span>{t('uxNav.catalog.undo.deleted', { num: undoDelete.num })}</span>
           <button
             type="button"
-            data-testid="catalog-prev-page"
-            disabled={safePage <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full justify-center sm:w-auto items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
+            data-testid="catalog-undo-btn"
+            onClick={handleUndoDelete}
+            className="lingo-press lingo-focusable min-h-11 rounded-lg px-3 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-surface)]"
           >
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Trang trước</span>
-          </button>
-          <button
-            type="button"
-            data-testid="catalog-next-page"
-            disabled={safePage >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full justify-center sm:w-auto items-center gap-1 rounded-lg border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
-          >
-            <span>Trang sau</span>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('uxNav.catalog.undo.action')}
           </button>
         </div>
-      </div>
+      )}
     </section>
   );
 }

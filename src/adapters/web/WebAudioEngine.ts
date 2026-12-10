@@ -106,6 +106,9 @@ export class WebAudioEngine implements AudioEngineAdapter {
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private workletNode: AudioWorkletNode | null = null;
   private silentGainNode: GainNode | null = null;
+  private outputAnalyser: AnalyserNode | null = null;
+  private outputAnalyserCtx: AudioContext | null = null;
+  private outputLevelBuffer: Uint8Array<ArrayBuffer> | null = null;
 
   private micGateOpen = true;
   private capturing = false;
@@ -860,7 +863,7 @@ export class WebAudioEngine implements AudioEngineAdapter {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
-    source.connect(ctx.destination);
+    source.connect(this.resolvePlaybackSink(ctx));
 
     const now = ctx.currentTime;
     const startTime =
@@ -1000,6 +1003,43 @@ export class WebAudioEngine implements AudioEngineAdapter {
     return this.activeSources.size > 0 || this.activeAudioEntries.size > 0;
   }
 
+  /** RMS of the AI audio being played through Web Audio (`UX-STG-26`); `null` when unmeasurable. */
+  getOutputLevel(): number | null {
+    const analyser = this.outputAnalyser;
+    const buffer = this.outputLevelBuffer;
+    if (!analyser || !buffer || this.activeSources.size === 0 || this.activeAudioEntries.size > 0) {
+      return null;
+    }
+    analyser.getByteTimeDomainData(buffer);
+    let sum = 0;
+    for (const byte of buffer) {
+      const centered = (byte - 128) / 128;
+      sum += centered * centered;
+    }
+    return Math.min(1, Math.sqrt(sum / buffer.length));
+  }
+
+  /** Playback goes through one analyser (when the context has one) so the UI can read its level. */
+  private resolvePlaybackSink(ctx: AudioContext): AudioNode {
+    if (this.outputAnalyser && this.outputAnalyserCtx === ctx) {
+      return this.outputAnalyser;
+    }
+    if (typeof ctx.createAnalyser !== 'function') {
+      return ctx.destination;
+    }
+    try {
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.connect(ctx.destination);
+      this.outputAnalyser = analyser;
+      this.outputAnalyserCtx = ctx;
+      this.outputLevelBuffer = new Uint8Array(analyser.fftSize);
+      return analyser;
+    } catch {
+      return ctx.destination;
+    }
+  }
+
   onPlaybackDrained(cb: () => void): () => void {
     this.playbackDrainedListeners.add(cb);
     return () => {
@@ -1040,6 +1080,9 @@ export class WebAudioEngine implements AudioEngineAdapter {
     if (this.audioContext) {
       const ctx = this.audioContext;
       this.audioContext = null;
+      this.outputAnalyser = null;
+      this.outputAnalyserCtx = null;
+      this.outputLevelBuffer = null;
       ctx.onstatechange = null;
       if (ctx.state !== 'closed') {
         try {

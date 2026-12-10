@@ -1,12 +1,17 @@
+import '../../locales/lazy/components';
 import { AlertTriangle } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { t } from '../../locales';
+import { formatClock } from '../utils/formatClock';
 import { ModalShell } from './ModalShell';
 
 export interface ConfirmEndExamModalProps {
   isOpen: boolean;
   completedCount: number;
   totalCount: number;
+  /** Strict exam: the clock keeps running behind the dialog, so show what is left (`UX-MODE-08`). */
+  strict?: boolean;
+  remainingSec?: number;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -20,6 +25,8 @@ export function ConfirmEndExamModal({
   isOpen,
   completedCount,
   totalCount,
+  strict = false,
+  remainingSec = 0,
   onCancel,
   onConfirm,
 }: ConfirmEndExamModalProps) {
@@ -59,12 +66,23 @@ export function ConfirmEndExamModal({
         </>
       }
     >
-      <p id={descriptionId} className="text-sm leading-relaxed text-[var(--text-secondary)]">
-        {t('components.confirmEndExamModal.incompleteWarning', {
-          completed: completedCount,
-          total: totalCount,
-        })}
-      </p>
+      <div id={descriptionId} className="flex flex-col gap-2">
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+          {t('uxMode.exam.confirm.body', {
+            completed: completedCount,
+            total: totalCount,
+            current: Math.min(completedCount + 1, Math.max(1, totalCount)),
+          })}
+        </p>
+        <p
+          data-testid="exam-confirm-clock-note"
+          className="text-sm font-semibold text-[var(--text-primary)]"
+        >
+          {strict
+            ? t('uxMode.exam.confirm.strictClock', { time: formatClock(remainingSec) })
+            : t('uxMode.exam.confirm.practiceClock')}
+        </p>
+      </div>
     </ModalShell>
   );
 }

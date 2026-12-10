@@ -1,10 +1,24 @@
+import '../../../locales/lazy/components';
 import { Play, Radar } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useMemo, useState } from 'react';
-import { computeWeaknessRadar, type WeaknessAxisId } from '../../../core/scoring/WeaknessRadarCalc';
-import type { TrainingMode } from '../../../core/storage/types';
+import {
+  computeEarlierWeaknessRadar,
+  computeWeaknessRadar,
+  RADAR_COMPARE_SKIP_SESSIONS,
+  type WeaknessAxisId,
+} from '../../../core/scoring/WeaknessRadarCalc';
+import type {
+  AppSettings,
+  SessionRecord,
+  TrackId,
+  TrainingMode,
+} from '../../../core/storage/types';
+import '../../../locales/lazy/progress';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
+import { formatTrainingModeLabel } from '../../utils/languageHelpers';
 
 export interface WeaknessRadarSvgProps {
   language?: string;
@@ -52,16 +66,47 @@ function mapWeakestAxisToMode(axis: WeaknessAxisId): TrainingMode {
 }
 
 /**
+ * Track and band for a retry drill (`UX-DBF-25`): the latest session of that language wins; the
+ * saved preference is used only when it belongs to the same language, otherwise the defaults of
+ * `startSession` apply (never a band from another language).
+ */
+export function resolveRetryTarget(
+  sessions: ReadonlyArray<SessionRecord>,
+  language: string,
+  settings: Pick<AppSettings, 'preferredLanguage' | 'preferredTrack' | 'preferredBand'>,
+): { track?: TrackId; targetBand?: string } {
+  let latest: SessionRecord | null = null;
+  for (const s of sessions) {
+    if (
+      s.deletedAt == null &&
+      s.language === language &&
+      (!latest || s.createdAt > latest.createdAt)
+    ) {
+      latest = s;
+    }
+  }
+  if (latest) {
+    return { track: latest.track, targetBand: latest.targetBand };
+  }
+  if (settings.preferredLanguage === language) {
+    return { track: settings.preferredTrack, targetBand: settings.preferredBand };
+  }
+  return {};
+}
+
+/**
  * Lightweight inline 4-axis Weakness Radar SVG + accessible numeric table (`FR-16`, `TC-49`).
  */
 export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgProps) {
   const sessions = useAppStore((s) => s.sessions);
   const apiKeys = useAppStore((s) => s.apiKeys);
   const activeKeyId = useAppStore((s) => s.activeKeyId);
-  const preferredLanguage = useAppStore((s) => s.settings.preferredLanguage);
+  const settings = useAppStore((s) => s.settings);
+  const preferredLanguage = settings.preferredLanguage;
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const [guardError, setGuardError] = useState<string | null>(null);
-  const activeLang = language ?? preferredLanguage;
+  const activeLang = language && language !== 'all' ? language : preferredLanguage;
+  const isAllFilter = language === 'all';
   const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
 
   const summary = useMemo(() => computeWeaknessRadar(sessions, activeLang), [sessions, activeLang]);
@@ -81,17 +126,69 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
     return map;
   }, [summary.axes]);
 
-  const polygonPoints = useMemo(() => {
-    return (['fluency', 'lexical', 'grammar', 'pronunciation'] as const)
+  // The radar before the latest 5 sessions: a faded outline to see what moved (`UX-DBF-32`).
+  const earlierScoreMap = useMemo(() => {
+    if (!summary.eligible) {
+      return null;
+    }
+    const earlier = computeEarlierWeaknessRadar(sessions, activeLang);
+    if (!earlier) {
+      return null;
+    }
+    const map = {} as Record<WeaknessAxisId, { score: number; hasData: boolean }>;
+    for (const item of earlier.axes) {
+      map[item.axis] = { score: item.scorePercent, hasData: item.sampleCount > 0 };
+    }
+    return map;
+  }, [sessions, activeLang, summary.eligible]);
+
+  const toPolygon = (scores: Record<WeaknessAxisId, number>) =>
+    (['fluency', 'lexical', 'grammar', 'pronunciation'] as const)
       .map((axis) => {
         const vec = AXIS_VECTORS[axis];
-        const ratio = Math.max(0.08, axisScoreMap[axis] / 100);
+        const ratio = Math.max(0.08, scores[axis] / 100);
         const x = (CENTER_X + vec.dx * MAX_RADIUS * ratio).toFixed(1);
         const y = (CENTER_Y + vec.dy * MAX_RADIUS * ratio).toFixed(1);
         return `${x},${y}`;
       })
       .join(' ');
-  }, [axisScoreMap]);
+  const polygonPoints = useMemo(() => toPolygon(axisScoreMap), [axisScoreMap]);
+  const earlierPoints = useMemo(
+    () =>
+      earlierScoreMap
+        ? toPolygon({
+            fluency: earlierScoreMap.fluency.score,
+            lexical: earlierScoreMap.lexical.score,
+            grammar: earlierScoreMap.grammar.score,
+            pronunciation: earlierScoreMap.pronunciation.score,
+          })
+        : null,
+    [earlierScoreMap],
+  );
+
+  const renderDelta = (axis: WeaknessAxisId, score: number | null) => {
+    const earlier = earlierScoreMap?.[axis];
+    if (score === null || !earlier || !earlier.hasData) {
+      return '—';
+    }
+    const delta = score - earlier.score;
+    return (
+      <span
+        data-testid={`weakness-radar-delta-${axis}`}
+        aria-label={t(
+          delta > 0
+            ? 'uxProgress.radar.deltaUp'
+            : delta < 0
+              ? 'uxProgress.radar.deltaDown'
+              : 'uxProgress.radar.deltaSame',
+          { value: Math.abs(delta) },
+        )}
+      >
+        {delta > 0 ? '▲ +' : delta < 0 ? '▼ −' : '= '}
+        {Math.abs(delta)}
+      </span>
+    );
+  };
 
   const emptyProgressPct =
     summary.minRequired > 0
@@ -119,7 +216,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 data-testid="weakness-radar-provisional-badge"
                 className="rounded-lg border border-[var(--state-waiting)]/40 bg-[var(--tint-wait-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-waiting)]"
               >
-                Sơ bộ — cần thêm 1–2 buổi để ổn định
+                {t('uxProgress.radar.provisional')}
               </span>
             )}
             <span className="rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
@@ -130,8 +227,14 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
       </div>
 
       {guardError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {guardError}
+        </InlineAlert>
+      )}
+
+      {isAllFilter && (
+        <p data-testid="weakness-radar-all-note" className="text-xs text-[var(--text-secondary)]">
+          {t('uxProgress.filter.radarNote', { lang: activeLang.toUpperCase() })}
         </p>
       )}
 
@@ -238,9 +341,12 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
           </p>
           <div className="flex w-full max-w-xs flex-col gap-1.5">
             <div className="flex justify-between text-xs font-medium text-[var(--text-secondary)]">
-              <span>Tiến độ mở khóa Radar</span>
+              <span>{t('uxProgress.radar.unlockProgress')}</span>
               <span className="tabular-nums">
-                {summary.sessionCount}/{summary.minRequired} buổi
+                {t('uxProgress.radar.unlockCount', {
+                  count: summary.sessionCount,
+                  required: summary.minRequired,
+                })}
               </span>
             </div>
             <div
@@ -261,7 +367,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
             onClick={() => useAppStore.getState().setActiveScreen('home')}
             className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
-            Về trang chủ để luyện
+            {t('uxProgress.radar.goHome')}
           </button>
         </div>
       ) : (
@@ -310,6 +416,18 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 stroke="var(--border-subtle)"
                 strokeWidth={1}
               />
+
+              {earlierPoints && (
+                <polygon
+                  data-testid="weakness-radar-earlier"
+                  points={earlierPoints}
+                  fill="none"
+                  stroke="var(--text-secondary)"
+                  strokeOpacity={0.55}
+                  strokeWidth={1.5}
+                  strokeDasharray="4 3"
+                />
+              )}
 
               <polygon
                 points={polygonPoints}
@@ -361,6 +479,14 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                 );
               })}
             </svg>
+            {earlierPoints && (
+              <p
+                data-testid="weakness-radar-earlier-legend"
+                className="text-2xs text-[var(--text-secondary)]"
+              >
+                {t('uxProgress.radar.earlierLegend', { count: RADAR_COMPARE_SKIP_SESSIONS })}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -374,6 +500,11 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                   <th className="py-2 text-right font-medium">
                     {t('components.weaknessRadar.scoreColumn')}
                   </th>
+                  {earlierScoreMap && (
+                    <th className="py-2 pl-2 text-right font-medium">
+                      {t('uxProgress.radar.deltaColumn', { count: RADAR_COMPARE_SKIP_SESSIONS })}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -405,6 +536,11 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                         </span>
                       </div>
                     </td>
+                    {earlierScoreMap && (
+                      <td className="py-2.5 pl-2 text-right text-2xs tabular-nums text-[var(--text-secondary)]">
+                        {renderDelta(item.axis, item.sampleCount > 0 ? item.scorePercent : null)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -430,7 +566,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
             </div>
 
             {summary.textOnlyPronunciation && (
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className="text-2xs text-[var(--text-secondary)]">
                 {t('components.weaknessRadar.textFallbackNote')}
               </p>
             )}
@@ -442,9 +578,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                   data-testid="weakness-practice-weakest-btn"
                   onClick={() => {
                     if (!hasActiveKey) {
-                      setGuardError(
-                        'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện kỹ năng yếu nhất.',
-                      );
+                      setGuardError(t('uxProgress.radar.needKey'));
                       onOpenKeyVault?.();
                       return;
                     }
@@ -457,13 +591,19 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                     void useSessionStore.getState().startSession({
                       language: activeLang,
                       mode: targetMode,
+                      ...resolveRetryTarget(sessions, activeLang, settings),
                     });
                     setActiveScreen('stage');
                   }}
                   className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] sm:w-auto"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Luyện kỹ năng yếu nhất ({getAxisLabel(summary.weakestAxis)})</span>
+                  <span>
+                    {t('uxProgress.radar.practiceWeakest', {
+                      skill: getAxisLabel(summary.weakestAxis),
+                      mode: formatTrainingModeLabel(mapWeakestAxisToMode(summary.weakestAxis)),
+                    })}
+                  </span>
                 </button>
               </div>
             )}

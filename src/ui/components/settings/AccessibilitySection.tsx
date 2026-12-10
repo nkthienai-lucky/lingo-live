@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { resolveUxSettings } from '../../../core/storage/uxSettingsDefaults';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
@@ -42,9 +43,9 @@ export function AccessibilitySection() {
     >
       <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
         {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {error}
-          </p>
+          </InlineAlert>
         )}
 
         <SwitchRow
@@ -64,6 +65,12 @@ export function AccessibilitySection() {
           hint={t('uxSettings.a11y.hapticsHint')}
           checked={ux.hapticsEnabled}
           onChange={(next) => void apply({ hapticsEnabled: next })}
+        />
+        <SwitchRow
+          label={t('uxSettings.a11y.celebrations')}
+          hint={t('uxSettings.a11y.celebrationsHint')}
+          checked={ux.celebrationsEnabled}
+          onChange={(next) => void apply({ celebrationsEnabled: next })}
         />
         <SwitchRow
           label={t('uxSettings.a11y.confirmEnd')}

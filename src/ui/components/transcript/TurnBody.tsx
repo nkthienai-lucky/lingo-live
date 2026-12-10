@@ -7,9 +7,9 @@ import { splitWordParts, tokenizeWords, type WordPart } from './wordSegmenter';
 export type WordClickHandler = (word: string, contextSentence: string) => void;
 
 const CLEAN_WORD_CLASS =
-  'inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] hover:underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]';
+  'inline cursor-pointer rounded text-start transition-colors hover:text-[var(--accent-text)] hover:underline decoration-dotted underline-offset-4 lingo-focusable';
 const TOKEN_WORD_CLASS =
-  'rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]';
+  'rounded px-1 py-0.5 text-start underline decoration-[var(--border-control)] underline-offset-4 hover:bg-[var(--bg-surface)] hover:text-[var(--accent-text)] lingo-focusable';
 
 export interface TurnBodyProps {
   turnId: string;

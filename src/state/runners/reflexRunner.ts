@@ -224,6 +224,16 @@ export function setReflexTimeLimitOps(
   if (state.activeMode !== 'reflex' || !state.reflexState) {
     return;
   }
+  // `UX-MODE-26`: the limit can only change between turns; changing it while the clock runs would
+  // silently reset the countdown.
+  if (
+    rt.reflexTimer !== null &&
+    !rt.reflexTurnMeasured &&
+    !rt.reflexTurnExpired &&
+    state.reflexState.remainingSec > 0
+  ) {
+    return;
+  }
   const shouldRestartCountdown =
     state.sessionState === 'Ready' &&
     !rt.reflexTurnMeasured &&

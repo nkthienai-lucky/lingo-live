@@ -1,1 +1,113 @@
-{}
+{
+  "playback": {
+    "seekValue": "{{current}} / {{total}}",
+    "speedGroup": "Tốc độ phát lượt #{{index}}",
+    "play": "Phát lượt nói #{{index}}",
+    "pause": "Tạm dừng lượt nói #{{index}}",
+    "seek": "Thanh tua sóng âm lượt nói #{{index}}",
+    "feedbackChips": "Góp ý cho lượt này",
+    "chipMistake": "Lỗi: {{category}}",
+    "upgradeChip": "Có cách nói hay hơn",
+    "aiAsked": "AI hỏi:",
+    "youAnswered": "Bạn trả lời:",
+    "questionNumber": "Câu #{{index}}",
+    "onlyFeedback": "Chỉ lượt có góp ý ({{count}})"
+  },
+  "ab": {
+    "route": "A: Lượt #{{turn}} của bạn → B: Mẫu",
+    "playA": "A · Nghe bạn nói",
+    "playB": "B · Nghe mẫu",
+    "playBoth": "Phát A→B",
+    "comparing": "Đang so sánh...",
+    "stop": "Dừng phát",
+    "noVoice": "Thiết bị chưa có giọng đọc cho {{language}}. Bạn vẫn nghe lại được lượt nói của mình (A).",
+    "clipMissing": "Không đọc được bản ghi của lượt này trên máy."
+  },
+  "errors": {
+    "keyRequired": "Hãy thêm Gemini API key đang dùng trong Key Vault trước khi luyện nói.",
+    "busy": "Phiên chấm điểm đang chạy. Chờ chấm xong rồi hãy bắt đầu buổi mới.",
+    "insecure": "Cần mở app qua HTTPS để dùng micro.",
+    "noSentence": "Chưa có câu mẫu để luyện."
+  },
+  "coaching": {
+    "listenSample": "Nghe mẫu",
+    "listenSlow": "Nghe chậm 0.85x",
+    "listenGroup": "Nghe mẫu và tốc độ chậm",
+    "pin": "Ghim",
+    "pinned": "Đã ghim",
+    "retry": "Luyện nói lại câu này",
+    "savedNote": "Đã tự động lưu vào Sổ lỗi sai. Ở các buổi sau, AI sẽ nhắc lại một cách tự nhiên để bạn luyện."
+  },
+  "glossary": {
+    "title": "Thuật ngữ trên trang này",
+    "band": {
+      "term": "Band",
+      "desc": "mức điểm ước lượng (ví dụ B1 hoặc 6.0) so với mục tiêu của bạn."
+    },
+    "cefr": {
+      "term": "CEFR",
+      "desc": "thang trình độ A0 đến C2 của châu Âu."
+    },
+    "wpm": {
+      "term": "WPM / SPM / CPM",
+      "desc": "tốc độ nói: từ, âm tiết hoặc chữ trên phút."
+    },
+    "srs": {
+      "term": "SRS",
+      "desc": "lịch ôn lặp lại: lỗi quay lại sau 1, 3, 7 rồi 21 ngày."
+    }
+  },
+  "srs": {
+    "legend": "Sửa đúng 3 buổi khác nhau để hoàn thành · lịch ôn {{schedule}} ngày"
+  },
+  "modes": {
+    "reflexTitle": "Phản xạ nhanh",
+    "reflexStats": "Đúng nhịp: {{onTime}}/{{total}} · TB {{ms}} ms (giới hạn {{limit}}s)",
+    "retellTitle": "Ý chính Nghe & Kể lại",
+    "retellCovered": "{{covered}} / {{total}} ý chính",
+    "retellMissed": "• Chưa nêu đủ: {{point}}",
+    "pronTitle": "Kết quả từng câu Phát âm & Nhịp",
+    "pronPassed": "{{passed}}/{{total}} câu đạt",
+    "pronOk": "Đạt",
+    "pronRetry": "Cần luyện ({{attempts}} lượt)"
+  },
+  "bank": {
+    "drilled": "Đã luyện {{count}} lần",
+    "dismissedBadge": "Đã báo sai",
+    "dueBadge": "Đến hạn ôn",
+    "dueIn": "Ôn lại sau {{days}} ngày",
+    "restore": "Khôi phục vào Sổ lỗi",
+    "retry": "Luyện nói sửa lỗi này",
+    "notAMistake": "Không phải lỗi (báo sai)",
+    "dueBar": "{{count}} lỗi đến hạn hôm nay",
+    "reviewNow": "Ôn ngay (~{{minutes}} phút)",
+    "filterDue": "Đến hạn ôn",
+    "filterDismissed": "Đã báo sai ({{count}})",
+    "languageOption": "Ngôn ngữ: {{code}}",
+    "categoryFilter": "Lọc theo nhóm lỗi",
+    "allCategories": "Tất cả nhóm lỗi",
+    "dismissedToast": "Đã ẩn lỗi này và sẽ không nhắc lại trong buổi nói.",
+    "undo": "Hoàn tác",
+    "emptyTitle": "Sổ lỗi sẽ tự điền sau buổi nói đầu tiên",
+    "emptyBody": "Bạn không cần ghi chép gì: lỗi được lưu tự động và xếp lịch ôn cho bạn.",
+    "resetFilters": "Đặt lại bộ lọc"
+  },
+  "phrase": {
+    "recallToggle": "Tự nhớ L2",
+    "practiceDue": "Luyện nói cụm đến hạn",
+    "clearSearch": "Xóa từ khóa tìm kiếm",
+    "emptyTitle": "Sổ cụm câu sẽ đầy dần khi bạn ghim",
+    "practiced": "Đã luyện {{count}} lần",
+    "reveal": "Chạm để hiện L2",
+    "forgot": "Quên",
+    "remembered": "Nhớ",
+    "masteryLabel": "Mức dùng được của cụm này",
+    "mastery": {
+      "new": "Mới",
+      "practicing": "Đang luyện",
+      "usable": "Dùng được"
+    },
+    "filterLabel": "Lọc theo mức dùng được",
+    "filterAll": "Tất cả"
+  }
+}

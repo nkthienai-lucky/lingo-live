@@ -1,4 +1,5 @@
 import { Globe, Play, Plus, Trash2 } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '../../../locales';
 import { selectAiCatalogScenarios, selectByoScenarios, useAppStore } from '../../../state/appStore';
@@ -54,9 +55,9 @@ export function MyContentSection() {
     >
       <div className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
         {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {error}
-          </p>
+          </InlineAlert>
         )}
 
         <div className="flex flex-col gap-2">

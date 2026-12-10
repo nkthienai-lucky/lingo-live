@@ -159,5 +159,15 @@ describe('check-locales (WP-1.0, UX-XC-18)', () => {
     expect(result.missing).toEqual([]);
     expect(result.placeholderMismatches).toEqual([]);
     expect(result.localeMismatches).toEqual([]);
+    expect(result.unused).toEqual([]);
+  });
+
+  it('counts casted template keys (`ns.group.${x}` as ...) as dynamic usage', async () => {
+    const checkLocales = await loadCheckLocales();
+    const root = createTempRepo({
+      ...BASE_FILES,
+      'src/ui/C.tsx': "const l = t(`exam.group.${part}` as 'exam.group.a');",
+    });
+    expect(checkLocales(root).unused).not.toContain('exam.group.a');
   });
 });

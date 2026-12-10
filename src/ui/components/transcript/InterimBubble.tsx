@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Sparkles } from 'lucide-react';
 import { useEffect } from 'react';
 import type { LanguageCode, TranscriptFontScale } from '../../../core/storage/types';

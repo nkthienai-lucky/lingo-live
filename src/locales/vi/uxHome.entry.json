@@ -1,0 +1,15 @@
+{
+  "connectKey": {
+    "title": "Kết nối key Gemini để bắt đầu nói",
+    "body": "LingoLive dùng key Gemini của bạn để nói chuyện với AI. Key được lưu trên máy này.",
+    "cta": "Kết nối key Gemini"
+  },
+  "hubLoading": "Đang tải gợi ý hôm nay",
+  "firstRun": {
+    "title": "Bắt đầu nói trong 5 chạm",
+    "body": "Chọn ngôn ngữ, dán Gemini key và nói câu đầu tiên. Chưa có key? Bạn vẫn nói thử được ngay, giọng của bạn không rời khỏi máy.",
+    "wizardCta": "Thiết lập nhanh",
+    "tryCta": "Nói thử không cần key",
+    "later": "Để sau"
+  }
+}

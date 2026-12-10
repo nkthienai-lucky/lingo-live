@@ -1,7 +1,9 @@
+import '../../../locales/lazy/components';
 import { ChevronDown } from 'lucide-react';
 import type { SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import type { EvaluationTrustLevel } from '../../../state/evaluationHelpers';
+import { ScoreEvidence } from './ScoreEvidence';
 
 export type ScoreWarningKind = 'partial_sample' | 'divergence' | 'penalty';
 
@@ -118,6 +120,13 @@ export function ScoreExplanation({ session, trustLevel, demotedWarnings }: Score
                   max: weakest.maxScore,
                 })}
               </p>
+            )}
+            {weakest && (
+              <ScoreEvidence
+                session={session}
+                dimensionKey={weakest.key}
+                dimensionLabel={weakest.labelVi}
+              />
             )}
             <p className="font-medium text-[var(--text-primary)]">
               {t('uxDebrief.explain.disclaimer')}

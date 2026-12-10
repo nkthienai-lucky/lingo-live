@@ -22,7 +22,7 @@ import { ExamControlHeader } from '../../src/ui/components/ExamControlHeader';
 import { GuidedTemplatesBar } from '../../src/ui/components/GuidedTemplatesBar';
 import { HintRescueSheet } from '../../src/ui/components/HintRescueSheet';
 import { QuickPlacementModal } from '../../src/ui/components/QuickPlacementModal';
-import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
+import { SetupSheet } from '../../src/ui/components/setup/SetupSheet';
 import { RubyText } from '../../src/ui/components/RubyText';
 import { ShadowingStage } from '../../src/ui/components/ShadowingStage';
 import { TranscriptPane } from '../../src/ui/components/TranscriptPane';
@@ -32,6 +32,12 @@ import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 import { StageScreen } from '../../src/ui/screens/StageScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 function makeFullM2Manifest(): PackManifest {
   return {
@@ -453,7 +459,8 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       // RubyText rendered, PTT and A/B disabled during ShadowingModel (no user audio yet), while Play Model remains clickable when !isShadowingPlaying
       expect(container.querySelector('ruby')).not.toBeNull();
-      expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
+      // UX-MODE-24: no second record button, the main Mic control records.
+      expect(screen.queryByTestId('shadowing-ptt-button')).toBeNull();
       expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeDisabled();
       expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeEnabled();
       fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
@@ -483,15 +490,10 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       });
       rerender(<ShadowingStage />);
 
-      const pttBtn = screen.getByTestId('shadowing-ptt-button');
-      expect(pttBtn).toBeEnabled();
-      fireEvent.pointerDown(pttBtn);
-      expect(setPttPressed).toHaveBeenCalledWith(true);
-      fireEvent.blur(window);
-      expect(setPttPressed).toHaveBeenCalledWith(false);
-      fireEvent.pointerDown(pttBtn);
-      fireEvent.pointerUp(pttBtn);
-      expect(setPttPressed).toHaveBeenCalledWith(false);
+      expect(screen.queryByTestId('shadowing-ptt-button')).toBeNull();
+      expect(screen.getByText(/Dùng nút Micro chính/i)).toBeInTheDocument();
+      // Sentence 2 already has a user clip: it carries a check for screen readers too.
+      expect(screen.getByRole('button', { name: /Câu 2.*đã nhại/i })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /Nghe mẫu/i }));
       expect(playShadowingModel).toHaveBeenCalledWith('m-2', 0.85);
@@ -514,7 +516,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       rerender(<ShadowingStage />);
       expect(screen.getByRole('button', { name: /So sánh A\/B/i })).toBeEnabled();
       expect(screen.getByRole('button', { name: /Nghe mẫu/i })).toBeEnabled();
-      expect(screen.getByTestId('shadowing-ptt-button')).toBeDisabled();
+      expect(screen.queryByText(/Dùng nút Micro chính/i)).toBeNull();
 
       act(() => {
         useSessionStore.setState({ isShadowingPlaying: true });
@@ -623,7 +625,9 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         expect(useSessionStore.getState().placementState?.language).toBe('ja');
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Bỏ qua — Xếp A0/i }));
+      // UX-NAV-15: "Hoàn tất" needs >= 1 clip, and the skip action is a secondary link.
+      expect(screen.getByTestId('placement-finish-btn')).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: /Tôi mới bắt đầu \(xếp A0\)/i }));
 
       await waitFor(() => {
         expect(skipPlacement).toHaveBeenCalledTimes(1);
@@ -638,6 +642,14 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
 
       // Reopen and test finishPlacement
       rerender(<QuickPlacementModal isOpen={true} onClose={onClose} />);
+      fireEvent.click(screen.getByRole('button', { name: /Bắt đầu nói nấc này/i }));
+      await waitFor(() => {
+        expect(startPlacementTurnRecording).toHaveBeenCalledTimes(2);
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Lưu lượt nói/i }));
+      await waitFor(() => {
+        expect(screen.getByTestId('placement-finish-btn')).toBeEnabled();
+      });
       fireEvent.click(screen.getByRole('button', { name: /Hoàn tất đánh giá/i }));
       await waitFor(() => {
         expect(finishPlacement).toHaveBeenCalledTimes(1);
@@ -746,7 +758,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
     });
   });
 
-  describe('QuickSetupBar, ExamControlHeader, DebriefScoreCard & LibraryScreen (M2 Full Coverage)', () => {
+  describe('SetupSheet, ExamControlHeader, DebriefScoreCard & LibraryScreen (M2 Full Coverage)', () => {
     it('renders all 4 built-in + custom languages, 5 tracks, 7 exams, shadowing mode, and lazy modal triggers', async () => {
       const registry = new LanguageRegistry();
       const frProfile: LanguageProfile = {
@@ -772,7 +784,9 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         selectedExamId: 'hskk-basic-01',
       });
 
-      render(<QuickSetupBar />);
+      render(
+        <SetupSheet isOpen onClose={vi.fn()} onChangeLesson={vi.fn()} onOpenAiExam={vi.fn()} />,
+      );
 
       const langSelect = screen.getByLabelText(/Ngôn ngữ/i);
       expect(within(langSelect).getByRole('option', { name: /EN/i })).toBeInTheDocument();
@@ -794,29 +808,16 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       ).toBeInTheDocument();
       expect(within(examSelect).getByRole('option', { name: /HSKK Cao cấp/i })).toBeInTheDocument();
 
-      // Lazy modal trigger opens QuickPlacementModal
-      fireEvent.click(screen.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }));
+      // BYO track stays selectable for every language (incl. custom 'fr'); the lazy placement
+      // modal is opened from the Home screen (UX-NAV-17).
+      cleanup();
+      render(<HomeScreen />);
+      fireEvent.click(await screen.findByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }));
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toHaveTextContent(/Kiểm tra trình độ nhanh/i);
       });
+      cleanup();
 
-      // Empty BYO track renders byoEmptyCta instead of invalid-combo-notice and disables start
-      act(() => {
-        useAppStore.setState({
-          settings: {
-            ...useAppStore.getState().settings,
-            preferredLanguage: 'en',
-            preferredTrack: 'byo',
-            preferredBand: 'A2',
-          },
-          customScenarios: [],
-        });
-      });
-      expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
-      expect(screen.getByTestId('quicksetup-byo-empty-cta')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeDisabled();
-
-      // Custom LanguageProfile ('fr') universally allows 'byo' and starts free conversation on 'everyday' without starter packs
       act(() => {
         useAppStore.setState({
           apiKeys: [
@@ -839,10 +840,11 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
           },
         });
       });
+      render(
+        <SetupSheet isOpen onClose={vi.fn()} onChangeLesson={vi.fn()} onOpenAiExam={vi.fn()} />,
+      );
       const frTrackSelect = screen.getByLabelText(/Chủ đề/i);
       expect(within(frTrackSelect).getByRole('option', { name: /Tự nhập \(BYO\)/i })).toBeEnabled();
-      expect(screen.queryByTestId('invalid-combo-notice')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Bắt đầu ngay/i })).toBeEnabled();
     });
 
     it('masks HomeScreen <main> with inert when opening M2 modals via HomeScreen (SPEC-UX-01)', async () => {
@@ -917,12 +919,15 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
       fireEvent.click(screen.getByRole('button', { name: /Xong câu trả lời/i }));
       expect(completeFlexibleExamTurn).toHaveBeenCalledTimes(1);
 
-      // Enabling a11yTapToTogglePtt reveals the inline accessible toggle
+      // UX-MODE-14: even with a11yTapToTogglePtt the header never adds a second speaking control;
+      // the main mic button already switches to tap-to-toggle.
       act(() => {
         useSessionStore.setState({ a11yTapToTogglePtt: true });
       });
       rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
-      expect(screen.getByRole('button', { name: /Chạm để bật \/ tắt Micro/i })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Chạm để bật \/ tắt Micro/i }),
+      ).not.toBeInTheDocument();
 
       // Part 2 cueCardBullets
       act(() => {
@@ -963,7 +968,7 @@ describe('Phase 2 (M2) Task 5 UI Components & Screens', () => {
         });
       });
       rerender(<ExamControlHeader onRequestEndExam={vi.fn()} />);
-      expect(screen.getByTestId('exam-static-audio-badge')).toHaveTextContent(/Micro đã khóa/i);
+      expect(screen.getByTestId('exam-static-audio-badge')).toHaveTextContent(/Đang phát đề nghe/i);
 
       // BJT Japanese RubyText in ExamControlHeader
       act(() => {

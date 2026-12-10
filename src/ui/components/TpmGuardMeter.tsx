@@ -1,5 +1,9 @@
+import '../../locales/lazy/components';
+import '../../locales/lazy/onboarding';
+import { formatNumber } from '../utils/format';
 import { AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { tokensToSpeakingMinutes } from '../../core/config/speakingCost';
 import { t } from '../../locales';
 import { useSessionStore } from '../../state/sessionStore';
 
@@ -25,6 +29,9 @@ export function TpmGuardMeter() {
   const pct = Math.min(100, Math.round(ratio * 100));
   const isExceeded = tpmTokens >= safeLimit;
   const isWarning = tpmWarning || ratio >= 0.75;
+  // `UX-BM-07`: cost in speaking minutes, from the sourced constants in `speakingCost.ts`.
+  const minutesLeft = tokensToSpeakingMinutes(Math.max(0, tpmLimit - tpmTokens));
+  const minutesText = String(minutesLeft).replace('.', ',');
 
   useEffect(() => {
     if (!isWarning) {
@@ -57,7 +64,7 @@ export function TpmGuardMeter() {
         data-testid="tpm-ring"
         data-level={level}
         role="img"
-        aria-label={t('uxMic.tpm.ringLabel', { pct })}
+        aria-label={`${t('uxMic.tpm.ringLabel', { pct })}. ${t('uxOnboarding.tpm.minutesLeftLabel', { minutes: minutesText })}`}
         viewBox="0 0 20 20"
         className={`h-5 w-5 shrink-0 -rotate-90 sm:hidden ${ringColorClass}`}
       >
@@ -84,7 +91,7 @@ export function TpmGuardMeter() {
       </svg>
 
       <div className="flex flex-col gap-1 max-sm:hidden">
-        <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
+        <div className="flex items-center justify-between gap-2 text-2xs leading-tight">
           <span className="text-[var(--text-secondary)]">
             {t('components.tpmGuardMeter.title')}
           </span>
@@ -98,8 +105,8 @@ export function TpmGuardMeter() {
             }`}
           >
             {t('components.tpmGuardMeter.usageLabel', {
-              used: tpmTokens.toLocaleString(),
-              limit: tpmLimit.toLocaleString(),
+              used: formatNumber(tpmTokens),
+              limit: formatNumber(tpmLimit),
             })}
           </span>
         </div>
@@ -117,11 +124,18 @@ export function TpmGuardMeter() {
             className={`h-full rounded-full transition-all duration-200 ${barColorClass}`}
           />
         </div>
+        <span
+          data-testid="tpm-minutes-left"
+          title={t('uxOnboarding.tpm.minutesLeftLabel', { minutes: minutesText })}
+          className="tabular-nums text-2xs leading-tight text-[var(--text-secondary)]"
+        >
+          {t('uxOnboarding.tpm.minutesLeft', { minutes: minutesText })}
+        </span>
       </div>
 
       {isWarning && !warningDismissed && (
         <div className="flex flex-col gap-1.5">
-          <p className="flex items-center gap-1 text-[11px] font-medium text-[var(--state-waiting)]">
+          <p className="flex items-center gap-1 text-2xs font-medium text-[var(--state-waiting)]">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>
               {isExceeded

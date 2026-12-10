@@ -260,6 +260,38 @@ describe('MicPttControl turn actions (WP-2.1: UX-STG-01/35/25/12, UX-BM-09)', ()
       expect(setLiveMicMode).toHaveBeenCalledWith({ micMode: 'push_to_talk', tapToToggle: true });
     });
 
+    it('modeSwitch="menu" hides the inline switch and hands the choices to the dock menu', () => {
+      const setLiveMicMode = vi.fn();
+      useSessionStore.setState({
+        readySubState: 'Listening',
+        micMode: 'push_to_talk',
+        a11yTapToTogglePtt: false,
+        setLiveMicMode,
+      });
+      const seen: Array<{ testId: string; checked: boolean; label: string }> = [];
+      let select: (() => void) | undefined;
+      render(
+        <MicPttControl
+          modeSwitch="menu"
+          rightSlot={(items) => {
+            seen.splice(0, seen.length, ...items);
+            select = items.find((i) => i.testId === 'mic-mode-ptt-toggle')?.onSelect;
+            return <span data-testid="slot" />;
+          }}
+        />,
+      );
+      expect(screen.queryByTestId('mic-mode-pill-group')).toBeNull();
+      expect(seen.map((i) => i.testId)).toEqual([
+        'mic-mode-hands-free',
+        'mic-mode-ptt-hold',
+        'mic-mode-ptt-toggle',
+      ]);
+      expect(seen.find((i) => i.checked)?.testId).toBe('mic-mode-ptt-hold');
+      expect(seen[0]!.label).toBe('Mic: Rảnh tay');
+      select?.();
+      expect(setLiveMicMode).toHaveBeenCalledWith({ micMode: 'push_to_talk', tapToToggle: true });
+    });
+
     it('has touch targets of at least 44px', () => {
       useSessionStore.setState({ readySubState: 'Listening' });
       render(<MicPttControl />);

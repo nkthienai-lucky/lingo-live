@@ -1,17 +1,24 @@
+import '../../../locales/lazy/components';
 import { Eye, EyeOff, Languages, MoreHorizontal, Play, Sparkles, Volume2 } from 'lucide-react';
-import { type KeyboardEvent, memo, useCallback, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../../core/errors/AppError';
 import { parseJaRuby } from '../../../core/languages/JaRubyParser';
-import type { LanguageCode, TranscriptFontScale, TurnRecord } from '../../../core/storage/types';
+import type {
+  LanguageCode,
+  PhrasebookEntry,
+  TranscriptFontScale,
+  TurnRecord,
+} from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useSessionStore } from '../../../state/sessionStore';
 import { RubyText } from '../RubyText';
 import { getTranscriptTextClass } from './fontScale';
 import { extractRecastSegments } from './recast';
+import { findPhraseMarks, PHRASE_MARK_TONE } from './phraseMarks';
 import { TurnBody, type WordClickHandler } from './TurnBody';
 
 const ACTION_BTN =
-  'inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 sm:min-h-9';
+  'inline-flex min-h-11 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50 sm:min-h-9';
 
 export interface TurnItemProps {
   turn: TurnRecord;
@@ -35,6 +42,8 @@ export interface TurnItemProps {
   /** A0–A2 learners see the Vietnamese translation by default; B1+ taps to reveal it. */
   scaffoldVi: boolean;
   onWordClick: WordClickHandler | undefined;
+  /** Phrasebook entries picked as this session's targets; user turns that say one get a status chip. */
+  targetPhrases: ReadonlyArray<PhrasebookEntry>;
   onToggleStory: () => void;
   onRevealStory: () => void;
   replayLastAiTurn: () => void;
@@ -65,6 +74,7 @@ function TurnItemImpl({
   storyRevealed,
   scaffoldVi,
   onWordClick,
+  targetPhrases,
   onToggleStory,
   onRevealStory,
   replayLastAiTurn,
@@ -84,6 +94,10 @@ function TurnItemImpl({
     : { mainText: turn.text, recasts: [] as string[] };
   const displayText = recasts.length > 0 ? mainText : turn.text;
   const isMaskedStory = isStoryTurn && !storyRevealed;
+  const phraseMarks = useMemo(
+    () => (isAi ? [] : findPhraseMarks(turn.text, targetPhrases)),
+    [isAi, turn.text, targetPhrases],
+  );
   // Inline `{kanji|kana}` readings replace the separate phonetics line.
   const hasInlineRuby =
     isRubyAst && parseJaRuby(displayText).segments.some((seg) => seg.type === 'ruby');
@@ -172,7 +186,7 @@ function TurnItemImpl({
       aria-label={t(isAi ? 'uxStage.transcript.turnAi' : 'uxStage.transcript.turnUser', { n })}
       data-turn-id={turn.id}
       onKeyDown={onArticleKeyDown}
-      className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:max-w-[85%] ${borderClass} ${
+      className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 lingo-focusable sm:max-w-[85%] ${borderClass} ${
         isAi
           ? 'self-start rounded-tl-sm bg-[var(--bg-elevated)]'
           : 'self-end rounded-tr-sm bg-[var(--tint-brand-bg)]'
@@ -204,7 +218,7 @@ function TurnItemImpl({
                 type="button"
                 data-testid="retell-toggle-story-btn"
                 onClick={onToggleStory}
-                className={`${ACTION_BTN} text-[11px]`}
+                className={`${ACTION_BTN} text-2xs`}
               >
                 {storyRevealed ? (
                   <>
@@ -238,7 +252,7 @@ function TurnItemImpl({
                 aria-label={t('uxStage.transcript.replay1xLabel', { n })}
                 disabled={!sessionReady || !hasTurnAudio}
                 onClick={() => handleReplay(1)}
-                className={`${ACTION_BTN} text-[11px]`}
+                className={`${ACTION_BTN} text-2xs`}
               >
                 <Play className="h-3 w-3" aria-hidden="true" />
                 <span>1.0x</span>
@@ -381,6 +395,28 @@ function TurnItemImpl({
             </span>
           </div>
         ))}
+
+      {phraseMarks.length > 0 && (
+        <ul
+          aria-label={t('uxStage.transcript.phraseMark.group')}
+          data-testid={`transcript-phrase-marks-${turn.id}`}
+          className="flex flex-wrap items-center gap-1"
+        >
+          {phraseMarks.map((mark) => (
+            <li
+              key={mark.id}
+              data-mastery={mark.mastery}
+              lang={language}
+              className={`rounded-md border px-1.5 py-0.5 text-2xs font-medium ${PHRASE_MARK_TONE[mark.mastery]}`}
+            >
+              {t('uxStage.transcript.phraseMark.item', {
+                phrase: mark.phrase,
+                status: t(`uxStage.transcript.phraseMark.${mark.mastery}`),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {!isMaskedStory && level >= 2 && phonetics && !hasInlineRuby && (
         <p lang={phoneticsLangAttr} className="text-xs text-[var(--text-secondary)]">

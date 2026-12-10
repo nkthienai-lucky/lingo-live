@@ -2,10 +2,12 @@ import { createAppError, type LingoAppError } from '../core/errors/AppError';
 import { buildEvaluatorRequest } from '../core/gemini/PromptBuilder';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
-  type GeminiRestClient,
   resolveModelFallbackCandidates,
   runWithEvalModelFallback,
+} from '../core/gemini/modelFallback';
+import {
   selectAndTrimEvaluatorClips,
+  type GeminiRestClient,
   type TurnAudioInput,
 } from '../core/gemini/RestClient';
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';

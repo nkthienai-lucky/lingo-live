@@ -117,14 +117,14 @@ export interface ExamRuntimeState {
 export interface DiaryRuntimeState {
   totalSeconds: number;
   remainingSec: number;
-  phase: 'monologue' | 'draining';
+  phase: 'ready' | 'monologue' | 'draining';
 }
 
 export interface Drill432RuntimeState {
   roundIndex: 1 | 2 | 3;
   roundSeconds: number;
   remainingSec: number;
-  phase: 'speaking' | 'inter_round_tip' | 'ready_next';
+  phase: 'ready' | 'speaking' | 'inter_round_tip' | 'ready_next';
   rounds: Drill432RoundMetric[];
   currentTips: string[];
 }
@@ -173,6 +173,8 @@ export interface RetellRuntimeState {
   fallbackUsed: boolean;
   /** AI turns recorded when the story ended (entering `user_retell`); masks exactly these turns. */
   storyTurnCount?: number;
+  /** Seconds spent retelling (`user_retell`); ticked by the runner so remounts never reset it. */
+  elapsedSec?: number;
 }
 
 export interface StartSessionParams {
@@ -323,6 +325,8 @@ export interface SessionStoreState {
   finishDiaryEarly: () => Promise<void>;
   completeDrill432Round: () => Promise<void>;
   startNextDrill432Round: () => void;
+  /** Diary / 4-3-2 `ready` -> speaking. Must be called synchronously from a click (`ADR-002`). */
+  startDrillSpeaking: () => void;
   setReflexTimeLimit: (sec: 8 | 12 | 20) => void;
   playPronunciationModel: (sentenceIndex?: number, rate?: 0.85 | 1.0) => void;
   nextPronunciationSentence: () => void;
@@ -420,6 +424,10 @@ export interface SessionRuntime {
   reflexActiveFrameStreak: number;
   awaitingPronunciationModel: boolean;
   awaitingRetellStory: boolean;
+  /** True from the Retell story prompt until its `turnComplete`/`interrupted` (`§0.5 #12`). */
+  retellStoryTurnOpen: boolean;
+  /** Set once the Diary/4-3-2 runner loads; `startDrillSpeaking` calls it inside the click (`UX-MODE-20`). */
+  drillSpeakStarter?: (deps: SessionRuntimeDeps, rt: SessionRuntime) => void;
   retellStoryCacheTurnId: string | null;
   objectiveDecisionInFlight?: boolean;
   situationId?: string;
@@ -469,7 +477,7 @@ export function buildInitialSessionState() {
     tpmWarning: false,
     isMicPaused: false,
     isPttPressed: false,
-    micMode: 'hands_free' as 'hands_free' | 'push_to_talk',
+    micMode: 'push_to_talk' as 'hands_free' | 'push_to_talk',
     a11yTapToTogglePtt: false,
     aiFinishing: false,
     reconnectAttempt: 0,

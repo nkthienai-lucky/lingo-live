@@ -13,22 +13,28 @@
  * Fragment                              Loaded with
  * ------------------------------------  ---------------------------------------------------------
  * app nav err errors exam screens       eager (App shell, Home, error surfaces, session helpers)
- * components uxShell uxOverlay          eager (QuickSetupBar, PWA banner, ErrorSurface, SelectField)
+ * components.entry uxShell uxOverlay    eager (Home, SetupSheet, PWA banner, ErrorSurface, SelectField)
  * uxPrimitives                          eager (shared primitives; Home will use them)
  * uxDebrief.entry uxMic.entry           eager (background-grading toast/labels, mic device toast)
- * uxMode uxDrill uxNav uxHome           eager while empty (reserved; move to lazy/ once chunk-only)
- * uxOnboarding uxReview uxProgress      (same)
- * uxPlatform
+ * uxDrill                              lazy/drill.ts    Drill panels (m3/, m4/, Shadowing, Placement)
+ * uxNav                                lazy/nav.ts      Nav layer, Explore, Review
+ * uxHome.entry                         eager (Home shell: connect-key card, hub skeleton)
+ * uxMode                               lazy/stage.ts    StageScreen exam/mode panels
+ * uxOnboarding uxReview uxProgress      lazy (see lazy/*.ts)
+ * uxPlatform                            lazy/platform.ts StageScreen, PWA install card
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
  * uxStage uxMic
  * uxDebrief                             lazy/debrief.ts  DebriefScreen
  * debriefTrust                          lazy/debriefTrust.ts  DebriefScreen, LibraryScreen, progress chart
+ * uxProgress                           lazy/progress.ts ReviewScreen charts/history, Debrief hero
  * uxSettings settingsRecovery           lazy/settings.ts SettingsScreen, KeyVaultModal, BYO/language modals
+ * uxHome                                lazy/home.ts     Home hub, SetupSheet, AI exam modal
+ * uxOnboarding                          lazy/onboarding.ts home key cards, wizard, trial, checklist, key vault, Warm-up, TPM
  */
 import app from './vi/app.json';
 import nav from './vi/nav.json';
 import screens from './vi/screens.json';
-import components from './vi/components.json';
+import componentsEntry from './vi/components.entry.json';
 import exam from './vi/exam.json';
 import errors from './vi/errors.json';
 import err from './vi/err.json';
@@ -37,24 +43,26 @@ import uxPrimitives from './vi/uxPrimitives.json';
 import uxShell from './vi/uxShell.json';
 import uxDebriefEntry from './vi/uxDebrief.entry.json';
 import uxMicEntry from './vi/uxMic.entry.json';
-import uxMode from './vi/uxMode.json';
-import uxDrill from './vi/uxDrill.json';
-import uxNav from './vi/uxNav.json';
-import uxHome from './vi/uxHome.json';
-import uxOnboarding from './vi/uxOnboarding.json';
-import uxReview from './vi/uxReview.json';
-import uxProgress from './vi/uxProgress.json';
-import uxPlatform from './vi/uxPlatform.json';
+import uxHomeEntry from './vi/uxHome.entry.json';
 // Lazy fragments: types only here (erased at build); values live in `./lazy/*`.
 import type settingsRecovery from './vi/settingsRecovery.json';
 import type retellMask from './vi/retellMask.json';
 import type stageMic from './vi/stageMic.json';
 import type shortcuts from './vi/shortcuts.json';
 import type debriefTrust from './vi/debriefTrust.json';
+import type uxDrill from './vi/uxDrill.json';
 import type uxMic from './vi/uxMic.json';
 import type uxStage from './vi/uxStage.json';
 import type uxDebrief from './vi/uxDebrief.json';
 import type uxSettings from './vi/uxSettings.json';
+import type uxPlatform from './vi/uxPlatform.json';
+import type uxNav from './vi/uxNav.json';
+import type components from './vi/components.json';
+import type uxMode from './vi/uxMode.json';
+import type uxHome from './vi/uxHome.json';
+import type uxOnboarding from './vi/uxOnboarding.json';
+import type uxReview from './vi/uxReview.json';
+import type uxProgress from './vi/uxProgress.json';
 
 /** Full key space (eager + lazy); drives `LocaleKey` so lazy keys stay type-checked. */
 type ViDictionary = {
@@ -63,7 +71,7 @@ type ViDictionary = {
   app: typeof app;
   nav: typeof nav;
   screens: typeof screens;
-  components: typeof components;
+  components: typeof components & typeof componentsEntry;
   stageMic: typeof stageMic;
   shortcuts: typeof shortcuts;
   exam: typeof exam;
@@ -80,7 +88,7 @@ type ViDictionary = {
   uxMode: typeof uxMode;
   uxDrill: typeof uxDrill;
   uxNav: typeof uxNav;
-  uxHome: typeof uxHome;
+  uxHome: typeof uxHome & typeof uxHomeEntry;
   uxOnboarding: typeof uxOnboarding;
   uxReview: typeof uxReview;
   uxProgress: typeof uxProgress;
@@ -150,7 +158,7 @@ registerLocaleFragment({
   app,
   nav,
   screens,
-  components,
+  components: componentsEntry,
   exam,
   errors,
   err,
@@ -159,14 +167,7 @@ registerLocaleFragment({
   uxShell,
   uxDebrief: uxDebriefEntry,
   uxMic: uxMicEntry,
-  uxMode,
-  uxDrill,
-  uxNav,
-  uxHome,
-  uxOnboarding,
-  uxReview,
-  uxProgress,
-  uxPlatform,
+  uxHome: uxHomeEntry,
 });
 
 const DEFAULT_LOCALE = 'vi';

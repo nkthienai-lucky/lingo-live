@@ -2,6 +2,17 @@
   "page": {
     "subtitle": "Kết nối AI, luyện nói, trợ năng, dữ liệu và nội dung của bạn."
   },
+  "cost": {
+    "title": "Một buổi nói tốn khoảng bao nhiêu token?",
+    "minutes": "Thời gian bạn nói",
+    "tokens": "Token ước tính",
+    "row": "{{minutes}} phút",
+    "approx": "≈ {{tokens}}",
+    "note": "Ước tính theo {{rate}} token mỗi giây âm thanh bạn nói; chưa tính phần AI trả lời và bước chấm điểm. Dùng để so với hạn mức của key, không phải hóa đơn."
+  },
+  "nav": {
+    "label": "Đi tới nhóm cài đặt"
+  },
   "groups": {
     "connect": {
       "title": "Kết nối AI",
@@ -42,7 +53,7 @@
     "quota": "Key miễn phí có hạn mức: khi hết, Gemini báo lỗi 429. Hãy chờ một lúc hoặc dùng key khác.",
     "local": "Lịch sử, lỗi sai, cụm từ, cài đặt và ghi âm (WAV) nằm trên máy của bạn. Ghi âm không bao giờ được tải lên máy chủ LingoLive.",
     "google": "Khi luyện nói, giọng nói và lời thoại đi thẳng từ máy bạn tới Google (Gemini API), không qua máy chủ LingoLive.",
-    "freeTier": "Với gói miễn phí của Gemini API, Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt; gói trả phí thì không (EEA, Thụy Sĩ và Anh áp dụng điều khoản như gói trả phí). Hãy đọc điều khoản của Google để chắc chắn.",
+    "freeTier": "Với gói miễn phí của Gemini API (chưa bật thanh toán), Google có thể dùng nội dung để cải thiện sản phẩm và người duyệt có thể đọc; đừng nói thông tin nhạy cảm hay cá nhân. Khi bật thanh toán thì không bị dùng như vậy. Ở EEA, Thụy Sĩ và Anh, điều khoản dữ liệu của gói trả phí áp dụng cho cả gói miễn phí. Đây chỉ là bản tóm tắt, hãy đọc điều khoản của Google.",
     "termsLink": "Điều khoản dịch vụ của Gemini API"
   },
   "key": {
@@ -100,7 +111,12 @@
     "vadLabel": "Ngưỡng im lặng",
     "vadHint": "Thời gian im lặng trước khi AI coi bạn đã nói xong (chế độ rảnh tay).",
     "vadFast": "Nhanh (1,2 giây)",
-    "vadRelaxed": "Thong thả (2,5 giây)"
+    "vadRelaxed": "Thong thả (2,5 giây)",
+    "correctionLabel": "Sửa lỗi trong lúc nói",
+    "correctionNone": "Không sửa",
+    "correctionLight": "Nhẹ nhàng",
+    "correctionThorough": "Kỹ hơn",
+    "correctionHint": "Áp dụng cho Nhập vai và Huấn luyện. Phần còn lại luôn có trong Debrief sau buổi nói."
   },
   "a11y": {
     "tapToggle": "Chạm một lần để bật/tắt mic",
@@ -126,7 +142,9 @@
     "timeExtensionHint": "Áp dụng cho Nhật ký giọng nói và Luyện trôi chảy 4-3-2. Không áp dụng cho Thi thử.",
     "timeNormal": "Bình thường",
     "timeX15": "×1,5",
-    "timeX2": "×2"
+    "timeX2": "×2",
+    "celebrations": "Ghi nhận khi có tiến bộ",
+    "celebrationsHint": "Hiện lời chúc ngắn trên màn kết quả khi bạn đạt mốc mới (chuỗi ngày, lỗi đã vững)."
   },
   "advanced": {
     "summary": "Model đã khám phá",

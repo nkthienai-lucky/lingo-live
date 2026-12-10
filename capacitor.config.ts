@@ -7,6 +7,11 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
   },
+  android: {
+    // targetSdk 35 forces edge-to-edge: let Capacitor inset the WebView so the header and the
+    // bottom bar never sit under the status/navigation bars (`UX-XC-42`).
+    adjustMarginsForEdgeToEdge: 'auto',
+  },
   ios: {
     scheme: 'capacitor',
   },

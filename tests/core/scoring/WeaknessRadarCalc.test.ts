@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeEarlierWeaknessRadar,
   computeWeaknessRadar,
   mapDimensionKeyToWeaknessAxis,
 } from '../../../src/core/scoring/WeaknessRadarCalc';
@@ -273,5 +274,37 @@ describe('WeaknessRadarCalc (FR-16, TC-49)', () => {
       'ja',
     );
     expect(jaBjtRadar.axes.find((a) => a.axis === 'lexical')?.scorePercent).toBe(70);
+  });
+});
+
+describe('computeEarlierWeaknessRadar (UX-DBF-32)', () => {
+  const withScores = (id: string, createdAt: number, grammar: number): SessionRecord => {
+    const base = makeSession(id, { createdAt });
+    return {
+      ...base,
+      evaluation: {
+        ...base.evaluation!,
+        dimensions: base.evaluation!.dimensions.map((d) =>
+          d.key === 'grammar' ? { ...d, score: grammar } : d,
+        ),
+      },
+    };
+  };
+
+  it('leaves out the latest 5 sessions and needs 3 older ones as a baseline', () => {
+    const older = [1, 2, 3].map((n) => withScores(`old-${n}`, n * 1000, 4));
+    const recent = [4, 5, 6, 7, 8].map((n) => withScores(`new-${n}`, n * 1000, 9));
+    const earlier = computeEarlierWeaknessRadar([...older, ...recent], 'en');
+    expect(earlier?.sessionCount).toBe(3);
+    expect(earlier?.axes.find((a) => a.axis === 'grammar')?.scorePercent).toBe(40);
+    expect(
+      computeWeaknessRadar([...older, ...recent], 'en').axes.find((a) => a.axis === 'grammar')
+        ?.scorePercent,
+    ).toBeGreaterThan(40);
+  });
+
+  it('is null when fewer than 3 sessions remain after skipping', () => {
+    const sessions = [1, 2, 3, 4, 5, 6, 7].map((n) => withScores(`s-${n}`, n * 1000, 5));
+    expect(computeEarlierWeaknessRadar(sessions, 'en')).toBeNull();
   });
 });

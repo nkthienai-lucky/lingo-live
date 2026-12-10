@@ -1,9 +1,6 @@
 {
-  "home": "Trang chủ",
-  "speak": "Luyện nói",
-  "library": "Thư viện",
   "settings": "Cài đặt",
-  "libraryAndSettings": "Thư viện & Cài đặt",
-  "keyVault": "API Key",
-  "closeError": "Đóng thông báo lỗi"
+  "speakTab": "Nói",
+  "explore": "Khám phá",
+  "review": "Ôn tập"
 }

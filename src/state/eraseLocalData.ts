@@ -19,13 +19,14 @@ const LOCAL_STORAGE_KEYS = [
  */
 export async function wipeLocalData(adapters: PlatformAdapters): Promise<void> {
   const { keyStorage, localDb } = adapters;
+  if (!localDb.eraseAllData) {
+    // Checked first: nothing may be deleted when the wipe cannot complete.
+    throw new Error('erase_all_unsupported');
+  }
   for (const key of await keyStorage.listKeys()) {
     await keyStorage.deleteKey(key.id);
   }
   await keyStorage.deleteLocalSecret('sync_token');
-  if (!localDb.eraseAllData) {
-    throw new Error('erase_all_unsupported');
-  }
   await localDb.eraseAllData();
   adapters.cloudSync.resetLocalState?.();
   for (const key of LOCAL_STORAGE_KEYS) {

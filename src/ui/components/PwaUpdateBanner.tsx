@@ -2,7 +2,7 @@ import { RefreshCw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
-import { useSessionStore } from '../../state/sessionStore';
+import { useSessionPhase } from '../../state/sessionPhase';
 import { formatUiError } from '../utils/formatUiError';
 
 const POSTPONE_KEY = 'lingo.pwaUpdatePostponed.v1';
@@ -23,7 +23,7 @@ function readPostponed(): boolean {
 export function PwaUpdateBanner() {
   const pwaUpdateAvailable = useAppStore((s) => s.pwaUpdateAvailable);
   const triggerPwaUpdate = useAppStore((s) => s.triggerPwaUpdate);
-  const sessionState = useSessionStore((s) => s.sessionState);
+  const sessionState = useSessionPhase((s) => s.sessionState);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [postponed, setPostponed] = useState(readPostponed);
 

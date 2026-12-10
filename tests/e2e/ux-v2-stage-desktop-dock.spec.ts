@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { seedActiveKeyViaUi, setupMockLiveWs } from './helpers/mockGemini';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
 
 /**
  * Desktop 1280x720 (a common laptop): the mic dock is one compact row, so the Stage content area
@@ -34,9 +35,8 @@ async function openCoachStage(page: Page): Promise<void> {
   const wsMock = await setupMockLiveWs(page);
   await page.goto('/');
   await seedActiveKeyViaUi(page, 'Key Desktop Dock', MOCK_KEY);
-  await page.getByLabel('Chế độ').selectOption('coach');
-  await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-  await page.getByRole('button', { name: 'Bỏ qua' }).click();
+  await setHomeAxes(page, { mode: 'coach' });
+  await homeStartButton(page).click();
   const ws = await wsMock.waitForSession(0);
   ws.sendJson({ setupComplete: {} });
   await expect(page.getByTestId('turn-pill')).toContainText('Lượt của bạn');
@@ -62,8 +62,8 @@ test('desktop 1280x720: the mic dock is a compact row and the content area does 
   const log = await page.getByRole('log').boundingBox();
   expect(log!.height).toBeGreaterThanOrEqual(160);
 
-  // The mic, its label and the mode switch stay inside the viewport.
-  for (const id of ['mic-ptt-button', 'mic-mode-pill-group']) {
+  // The mic, its label and the `⋯` menu (mic mode lives there) stay inside the viewport.
+  for (const id of ['mic-ptt-button', 'stage-dock-more-btn']) {
     const box = await page.getByTestId(id).boundingBox();
     expect(box!.y + box!.height, `${id} must be inside the viewport`).toBeLessThanOrEqual(720);
   }

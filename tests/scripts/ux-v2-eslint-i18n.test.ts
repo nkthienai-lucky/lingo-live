@@ -8,13 +8,13 @@ async function lint(code: string, filePath: string) {
 }
 
 describe('eslint hardcoded Vietnamese JSX text rule (UX-XC-18, WP-1.0)', () => {
-  it('warns (not errors) on JSXText containing Vietnamese diacritics in src components', async () => {
+  it('errors on JSXText containing Vietnamese diacritics in src components', async () => {
     const messages = await lint(
       'export const A = () => <button>Bắt đầu ngay</button>;\n',
       'src/ui/components/Example.tsx',
     );
     expect(messages).toHaveLength(1);
-    expect(messages[0].severity).toBe(1);
+    expect(messages[0].severity).toBe(2);
     expect(messages[0].message).toContain('t(');
   });
 

@@ -53,6 +53,8 @@ export interface LingoAudioPluginInterface {
   playAudioAsset(options: { url: string; rate: 0.85 | 1.0; generation: number }): Promise<void>;
   flushPlayback(options: { generation: number }): Promise<void>;
   dispose(): Promise<void>;
+  /** Opens this app's OS settings page (mic permission recovery, `UX-XC-28`). */
+  openAppSettings?(): Promise<void>;
   addListener(
     eventName: 'onPcmChunk',
     listenerFunc: (event: LingoAudioPcmChunkEvent) => void,

@@ -1,8 +1,8 @@
-import { useSessionStore } from '../../state/sessionStore';
+import { useSessionPhase } from '../../state/sessionPhase';
 
 /** `BR-31`: the PWA may only be (re)loaded while no live session is in progress. */
 export function canReloadNow(): boolean {
-  const state = useSessionStore.getState().sessionState;
+  const state = useSessionPhase.getState().sessionState;
   return state === 'Idle' || state === 'Debrief';
 }
 

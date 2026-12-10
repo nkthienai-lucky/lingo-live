@@ -4,6 +4,7 @@ import { App } from './App';
 import { t } from './locales';
 import { useAppStore } from './state/appStore';
 import { useToastStore } from './state/toastStore';
+import { captureInstallEvent } from './ui/components/pwa/installEvent';
 import './ui/styles/tokens.css';
 
 interface PwaNeedRefreshDetail {
@@ -34,6 +35,9 @@ if (typeof document !== 'undefined') {
 }
 
 if (!isNativeTarget && typeof window !== 'undefined') {
+  // `UX-XC-45`: keep the browser's install event for the lazy install card (shown after 2 sessions).
+  captureInstallEvent();
+
   // Optional hook for Playwright E2E BR-31 verification without modifying SW internals.
   window.addEventListener('lingo:pwa-need-refresh', (event) => {
     const customEvent = event as CustomEvent<PwaNeedRefreshDetail>;

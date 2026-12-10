@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { attachAxeSummary, scanAxe, type AxeScanSummary } from './helpers/axe';
+import { homeStartButton } from './helpers/homeSetup';
 
 /**
  * UX v2 accessibility smoke (`UX-XC-50`, `WP-1.0`): scans Home, Library and Settings on a phone
@@ -7,8 +8,8 @@ import { attachAxeSummary, scanAxe, type AxeScanSummary } from './helpers/axe';
  * The baseline is measured, not aspirational: later work packages may only lower it.
  */
 const SERIOUS_OR_CRITICAL_BASELINE: Record<string, number> = {
-  // Home: `label-content-name-mismatch` on the 5 daily-goal buttons (aria-label hides visible text).
-  home: 1,
+  // All three are 0 since WP-3.5; `ux-v2-a11y.spec.ts` gates every other screen and dialog.
+  home: 0,
   library: 0,
   settings: 0,
 };
@@ -22,7 +23,7 @@ function skipOutsideMobileProjects(testInfo: TestInfo): void {
 
 async function goHome(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
   // Bootstrap finished once the Home stat tiles render; scanning earlier misses lazy content.
   await expect(page.getByTestId('home-stat-sessions')).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -53,7 +54,7 @@ test.describe('UX v2 axe smoke (mobile)', () => {
   test('Library has a measured axe baseline', async ({ page }, testInfo) => {
     skipOutsideMobileProjects(testInfo);
     await goHome(page);
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await expect(page.getByRole('tablist').first()).toBeVisible();
     await scanAndRecord(page, testInfo, 'library');
   });

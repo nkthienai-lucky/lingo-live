@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-V2` |
-| **Phiên bản** | `v0.3` *(ghi tiến độ `UX-2` lượt A và tồn đọng chuyển đợt sau — xem `PLAN-UX-V2` §0.5; trước đó `v0.2`: quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
+| **Phiên bản** | `v0.4` *(ghi tiến độ: `UX-0..UX-3` đã triển khai (`UX-2` lượt B và `UX-3` trên nhánh tích hợp) và qua cổng tự động, `M5` = `GATE_REVIEW` ở `PROJECT_STATE`; còn `WP-3.5` (quét cuối), WebKit và thiết bị thật — xem `ux-v2-deltas/OPEN-ITEMS.md`; trước đó `v0.3`: ghi tiến độ `UX-2` lượt A và tồn đọng chuyển đợt sau — xem `PLAN-UX-V2` §0.5; trước đó `v0.2`: quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
 | **Trạng thái** | `DRAFT` — chờ chủ sản phẩm duyệt §9 (Quyết định cần chốt) trước khi mở milestone |
 | **Ngày** | `2026-12-09` |
 | **Commit tham chiếu** | `c9dbda5` (`main`) |

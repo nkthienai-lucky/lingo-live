@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import {
   Bookmark,
   Check,
@@ -11,6 +12,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { InlineAlert } from './ui/InlineAlert';
 import { type FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
@@ -217,7 +219,7 @@ export function HintRescueSheet({
                   type="button"
                   title={entry.meaningVi}
                   onClick={() => speakSampleWithBrowserTts(spoken, bcp47)}
-                  className="lingo-press lingo-focusable min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90"
+                  className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--state-success)]/40 bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs text-[var(--text-primary)] hover:opacity-90"
                 >
                   <Volume2
                     className="h-3.5 w-3.5 shrink-0 text-[var(--state-success)]"
@@ -230,9 +232,7 @@ export function HintRescueSheet({
                       entry.phrase
                     )}
                   </span>
-                  <span className="text-[11px] text-[var(--text-secondary)]">
-                    · {entry.meaningVi}
-                  </span>
+                  <span className="text-2xs text-[var(--text-secondary)]">· {entry.meaningVi}</span>
                 </button>
               );
             })}
@@ -252,7 +252,7 @@ export function HintRescueSheet({
           {viFocused && micCanPause && (
             <span
               role="status"
-              className="inline-flex items-center rounded-full border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--state-waiting)]"
+              className="inline-flex items-center rounded-full border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] px-2 py-0.5 text-2xs font-medium text-[var(--state-waiting)]"
             >
               {t('uxStage.hint.typingPaused')}
             </span>
@@ -281,7 +281,7 @@ export function HintRescueSheet({
             type="submit"
             data-testid="hint-vi-rescue-submit"
             disabled={rescueLoading || !viQuery.trim()}
-            className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
+            className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
           >
             {rescueLoading ? (
               <Loader2
@@ -298,9 +298,9 @@ export function HintRescueSheet({
         </form>
 
         {rescueError && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {rescueError}
-          </p>
+          </InlineAlert>
         )}
 
         {rescueResult && (
@@ -321,7 +321,7 @@ export function HintRescueSheet({
                   )}
                 </p>
                 {rescueResult.phonetics && (
-                  <p lang={phoneticsLangAttr} className="text-[11px] text-[var(--text-secondary)]">
+                  <p lang={phoneticsLangAttr} className="text-2xs text-[var(--text-secondary)]">
                     {rescueResult.phonetics}
                   </p>
                 )}
@@ -335,7 +335,7 @@ export function HintRescueSheet({
                       : rescueResult.phraseL2;
                     speakSampleWithBrowserTts(spoken, bcp47);
                   }}
-                  className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
+                  className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
                 >
                   <Volume2 className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>{t('uxStage.hint.listenSample')}</span>
@@ -346,7 +346,7 @@ export function HintRescueSheet({
                   onClick={() => {
                     void handlePinRescue();
                   }}
-                  className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] sm:w-auto"
+                  className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:border-[var(--state-success)] disabled:bg-[var(--tint-success-bg)] disabled:text-[var(--state-success)] sm:w-auto"
                 >
                   {isRescuePinned ? (
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />

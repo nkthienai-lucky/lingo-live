@@ -162,6 +162,7 @@ function parseObjectLiteralKeys(source, start) {
 }
 
 const T_CALL_RE = /(?<![\w.$])t\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*([,)])/g;
+const TEMPLATE_PREFIX_RE = /`([A-Za-z][\w-]*(?:\.[\w-]+)*\.)\$\{/g;
 const STRING_LITERAL_RE = /(['"`])([A-Za-z][\w-]*(?:\.[\w-]+)+)\1/g;
 
 /**
@@ -189,6 +190,10 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
 
     for (const match of source.matchAll(STRING_LITERAL_RE)) {
       usedKeys.add(match[2]);
+    }
+    // Keys built as `ns.group.${x}` (also through `as 'ns.group.y'` casts) count as usage of the prefix.
+    for (const match of source.matchAll(TEMPLATE_PREFIX_RE)) {
+      dynamicPrefixes.add(match[1]);
     }
 
     T_CALL_RE.lastIndex = 0;
@@ -268,13 +273,16 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
 }
 
 function runCli() {
+  const strict = process.argv.includes('--strict');
   const result = checkLocales(DEFAULT_REPO_ROOT);
   if (result.unused.length > 0) {
-    console.warn(
-      `[check-locales] WARN: ${result.unused.length} unused key(s) (frozen legacy keys are removed in WP-3.5):\n  ${result.unused.join('\n  ')}`,
+    const log = strict ? console.error : console.warn;
+    log(
+      `[check-locales] ${strict ? 'FAILED' : 'WARN'}: ${result.unused.length} unused key(s):\n  ${result.unused.join('\n  ')}`,
     );
   }
   if (
+    (strict && result.unused.length > 0) ||
     result.missing.length > 0 ||
     result.placeholderMismatches.length > 0 ||
     result.localeMismatches.length > 0 ||
@@ -286,7 +294,7 @@ function runCli() {
     process.exit(1);
   }
   console.log(
-    `[check-locales] OK: ${result.keyCount} keys, 0 missing, 0 placeholder mismatches, ${result.unused.length} unused (warning only).`,
+    `[check-locales] OK: ${result.keyCount} keys, 0 missing, 0 placeholder mismatches, ${result.unused.length} unused.`,
   );
 }
 

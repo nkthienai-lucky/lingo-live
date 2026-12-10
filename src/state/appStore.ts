@@ -12,12 +12,14 @@ import type {
 } from '../core/gemini/CatalogAiGenerator';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
-  GeminiRestClient,
   isFallbackEligibleModelError,
   isGemini4Model,
   resolveModelFallbackCandidates,
   type DiscoveredModels,
-} from '../core/gemini/RestClient';
+} from '../core/gemini/modelFallback';
+import { markReturningVisitor } from './returningVisitor';
+import { createLazyRestClient } from '../core/gemini/lazyRestClient';
+import type { GeminiRestClient } from '../core/gemini/RestClient';
 import {
   deriveTrackFromCatalog,
   getAllowedBandsForTrack,
@@ -26,7 +28,7 @@ import {
   resolveSituationNativeLevel,
 } from '../core/languages/LanguageRegistry';
 import type { PackLoader } from '../core/packs/PackLoader';
-import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/MistakeBankManager';
+import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/phraseSrs';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
@@ -58,7 +60,8 @@ import type {
   TrainingMode,
 } from '../core/storage/types';
 
-export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings';
+export type AppScreen =
+  'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings' | 'explore' | 'review';
 export type AppTheme = 'system' | 'dark' | 'light';
 export type M1PracticeMode = Exclude<TrainingMode, 'placement'>;
 
@@ -240,6 +243,8 @@ export interface AppStoreState {
     options?: CreateByoScenarioOptions,
   ) => Promise<CreateByoScenarioResult>;
   deleteCustomScenario: (id: string) => Promise<void>;
+  /** Undo of `deleteCustomScenario` (soft delete): clears the tombstone of a record taken before it. */
+  restoreCustomScenario: (record: CustomScenarioRecord) => Promise<void>;
   clearByoFallbackNotice: () => void;
   setDebateDraft: (patch: Partial<DebateSessionConfig>) => void;
   setActiveStudyPathLesson: (lessonId: string | null) => void;
@@ -336,6 +341,11 @@ function scheduleAutoGoogleSync(get: () => AppStoreState): void {
       void latest.runCloudSync().catch(() => undefined);
     }
   }, AUTO_SYNC_DEBOUNCE_MS);
+}
+
+/** For state modules outside the store (phrase status, dismissed mistakes): debounce a cloud sync. */
+export function requestAutoGoogleSync(): void {
+  scheduleAutoGoogleSync(useAppStore.getState);
 }
 
 /** Returns active BYO scenarios (`!c.pack.catalogMeta`), isolated from `#101+` AI Catalog situations. */
@@ -514,7 +524,7 @@ function createDefaultSettings(): AppSettings {
     preferredLanguage: 'en',
     preferredTrack: 'everyday',
     preferredBand: 'B1',
-    micMode: 'hands_free',
+    micMode: 'push_to_talk',
     a11yTapToTogglePtt: false,
     vadSilenceMs: 1200,
     slowModeRate: 1.0,
@@ -1018,7 +1028,7 @@ function buildInitialDataState() {
     lastAppError: null as LingoAppError | null,
 
     packLoader: createLazyPackLoader(),
-    restClient: new GeminiRestClient(),
+    restClient: createLazyRestClient(),
     languageRegistry: new LanguageRegistry(),
   };
 }
@@ -1027,13 +1037,14 @@ function buildInitialDataState() {
  * Root application, Key Vault, Library, Pack, PWA, and Cloud Sync Zustand store (`SPEC-P1-M1`).
  * Receives platform adapters via `bootstrap()` and depends strictly on `src/core/`.
  */
-export type SettingsFocusSection = 'backup' | 'model';
+export type SettingsFocusSection = 'backup' | 'model' | 'sync';
 
 function recoveryActionToSettingsSection(
   action: RecoveryAction | undefined,
 ): SettingsFocusSection | null {
   if (action === 'EXPORT_BACKUP') return 'backup';
   if (action === 'SELECT_MODEL') return 'model';
+  if (action === 'CONFIGURE_SYNC') return 'sync';
   return null;
 }
 
@@ -1057,38 +1068,41 @@ function clearPendingRecoverySection(): void {
 let recoveryIntentSubscribed = false;
 
 /**
- * Lazily subscribes to session errors. Deferred to runtime (bootstrap / first navigation) because
- * `sessionStore` statically imports this module; importing it at module load breaks the cycle.
+ * Subscribes to session errors so a recovery CTA can deep-link Settings. `sessionStore` calls this once
+ * when it loads (it imports this module, so the reverse static import would be a cycle); until then no
+ * session exists, hence nothing to observe — and the large store stays off the first-paint path.
  */
-function ensureRecoveryIntentSubscription(): void {
+export function attachRecoveryIntentSubscription(store: {
+  subscribe(
+    listener: (
+      state: { error: { recoveryAction?: unknown } | null },
+      prev: { error: { recoveryAction?: unknown } | null },
+    ) => void,
+  ): () => void;
+}): void {
   if (recoveryIntentSubscribed) return;
   recoveryIntentSubscribed = true;
-  void import('./sessionStore')
-    .then(({ useSessionStore }) => {
-      useSessionStore.subscribe((state, prev) => {
-        if (state.error && state.error !== prev.error) {
-          clearPendingRecoverySection();
-          activeErrorSection = recoveryActionToSettingsSection(state.error.recoveryAction);
-        } else if (!state.error && prev.error) {
-          clearPendingRecoverySection();
-          if (activeErrorSection) {
-            pendingRecoverySection = activeErrorSection;
-            pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
-          }
-          activeErrorSection = null;
-        }
-      });
-    })
-    .catch(() => {
-      recoveryIntentSubscribed = false;
-    });
+  store.subscribe((state, prev) => {
+    if (state.error && state.error !== prev.error) {
+      clearPendingRecoverySection();
+      activeErrorSection = recoveryActionToSettingsSection(
+        state.error.recoveryAction as Parameters<typeof recoveryActionToSettingsSection>[0],
+      );
+    } else if (!state.error && prev.error) {
+      clearPendingRecoverySection();
+      if (activeErrorSection) {
+        pendingRecoverySection = activeErrorSection;
+        pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
+      }
+      activeErrorSection = null;
+    }
+  });
 }
 
 export const useAppStore = create<AppStoreState>()((set, get) => ({
   ...buildInitialDataState(),
 
   async bootstrap(adapters, options = {}) {
-    ensureRecoveryIntentSubscription();
     const packLoader = options.packLoader ?? get().packLoader;
     const restClient = options.restClient ?? get().restClient;
     const languageRegistry = options.languageRegistry ?? get().languageRegistry;
@@ -1096,9 +1110,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       options.isSecureContext ?? (adapters.target === 'capacitor' ? true : detectIsSecureContext());
     const appVersion = options.appVersion ?? get().appVersion;
 
+    // The manifest fetch does not depend on the database: start it now so the network round trip
+    // overlaps the DB open + snapshot read instead of following them (first paint waits for both).
+    const manifestRequest = packLoader.loadManifest().then(
+      (loaded) => ({ loaded, error: null as unknown }),
+      (error: unknown) => ({ loaded: null, error }),
+    );
     const { mode } = await adapters.localDb.open();
     try {
-      await globalThis.navigator?.storage?.persist?.();
+      // A hint only: never hold the first render for it (it can wait on a browser prompt).
+      void Promise.resolve(globalThis.navigator?.storage?.persist?.()).catch(() => undefined);
     } catch {
       // Optional persistent storage hint; safe to ignore when unavailable.
     }
@@ -1108,10 +1129,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     let lastAppError: LingoAppError | null =
       mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
 
-    try {
-      manifest = await packLoader.loadManifest();
-    } catch (err) {
-      lastAppError = toAppError(err, 'LL-CNT-701');
+    const manifestResult = await manifestRequest;
+    if (manifestResult.loaded) {
+      manifest = manifestResult.loaded;
+    } else {
+      lastAppError = toAppError(manifestResult.error, 'LL-CNT-701');
     }
 
     const reconciled = await reconcileSnapshotState({
@@ -1153,13 +1175,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       lastAppError,
     });
 
+    markReturningVisitor();
+
     if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__?.cloudSync) {
       void get().refreshGoogleAuth();
     }
   },
 
   setActiveScreen(screen) {
-    ensureRecoveryIntentSubscription();
     if (screen !== 'settings') {
       clearPendingRecoverySection();
       set({ activeScreen: screen, settingsFocusSection: null });
@@ -1179,7 +1202,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   openLibraryTab(tab) {
-    set({ activeLibraryTab: tab, activeScreen: 'library' });
+    set({ activeLibraryTab: tab, activeScreen: 'review' });
   },
 
   setTheme(theme) {
@@ -2176,6 +2199,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     scheduleAutoGoogleSync(get);
   },
 
+  async restoreCustomScenario(record) {
+    const adapters = requireAdapters(get());
+    const restored: CustomScenarioRecord = { ...record, deletedAt: null, updatedAt: Date.now() };
+    await adapters.localDb.saveCustomScenario(restored);
+    set((state) => ({
+      customScenarios: [
+        ...state.customScenarios.filter((entry) => entry.id !== record.id),
+        restored,
+      ],
+    }));
+    scheduleAutoGoogleSync(get);
+  },
+
   clearByoFallbackNotice() {
     set({ byoFallbackNotice: null });
   },
@@ -2428,14 +2464,24 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         const currentUrl = new URL(window.location.href);
         const authParam = currentUrl.searchParams.get('auth');
         const authErrorParam = currentUrl.searchParams.get('auth_error');
-        const screenParam = currentUrl.searchParams.get('screen');
-        // Deep links (`/?screen=settings` after OAuth, `/?screen=library` for the Lighthouse route).
-        const deepLinkScreen =
-          screenParam === 'settings' || screenParam === 'library' ? screenParam : null;
+        // Loaded on demand so the entry chunk does not carry the link parser (`ADR-001`).
+        const { DEEP_LINK_PARAMS, applyDeepLinkToCatalogUi, parseDeepLink } =
+          await import('../ui/nav/deepLinks');
+        const link = parseDeepLink(currentUrl.search);
+        // Deep links (`/?screen=settings` after OAuth, `?tab=explore&level=B1&q=...`, `?situation=<id>`)
+        // only pre-select state; they never start a session (`ADR-002`).
+        const deepLinkScreen = link.screen;
         if (authParam || authErrorParam || deepLinkScreen) {
           if (deepLinkScreen) {
             set({ activeScreen: deepLinkScreen });
           }
+          if (link.libraryTab) {
+            set({ activeLibraryTab: link.libraryTab });
+          }
+          applyDeepLinkToCatalogUi(
+            link,
+            `${get().settings.preferredLanguage}|${get().settings.preferredBand}`,
+          );
           if (authParam === 'connected') {
             set({ activeScreen: 'settings' });
           }
@@ -2444,10 +2490,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           }
           currentUrl.searchParams.delete('auth');
           currentUrl.searchParams.delete('auth_error');
-          currentUrl.searchParams.delete('screen');
+          for (const name of DEEP_LINK_PARAMS) {
+            currentUrl.searchParams.delete(name);
+          }
           const nextSearch = currentUrl.searchParams.toString();
           const cleanPath = `${currentUrl.pathname}${nextSearch ? `?${nextSearch}` : ''}${currentUrl.hash}`;
-          window.history.replaceState({}, '', cleanPath);
+          window.history.replaceState(window.history.state ?? {}, '', cleanPath);
         }
       } catch {
         // Ignore URL cleanup failures in restricted webviews
@@ -2566,6 +2614,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       await get().signOutGoogle();
     }
     const { wipeLocalData } = await import('./eraseLocalData');
+    // The awaits above leave a window in which a session could have started: re-check (`BR-31`).
+    const latest = useSessionStore.getState().sessionState;
+    if (latest !== 'Idle' && latest !== 'Debrief') {
+      return false;
+    }
     await wipeLocalData(adapters);
     if (session.sessionState !== 'Idle') {
       session.resetToIdle();

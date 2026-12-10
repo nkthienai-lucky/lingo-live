@@ -1,13 +1,11 @@
 import { vibrateShort } from './haptics';
 import { create } from 'zustand';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
+import { registerSessionStore } from './sessionPhase';
 import { createAppError } from '../core/errors/AppError';
 import type { LiveSetupOptions, LiveWsLike } from '../core/gemini/LiveWsClient';
-import {
-  resolveModelFallbackCandidates,
-  type GeminiRestClient,
-  type TurnAudioInput,
-} from '../core/gemini/RestClient';
+import { resolveModelFallbackCandidates } from '../core/gemini/modelFallback';
+import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack } from '../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
 import { BUILTIN_LANGUAGE_CODES } from '../core/storage/constants';
@@ -23,8 +21,9 @@ import type {
   TrainingMode,
   TurnAudioBlob,
 } from '../core/storage/types';
+import { resolveUxSettings } from '../core/storage/uxSettingsDefaults';
 import { t } from '../locales';
-import { useAppStore } from './appStore';
+import { attachRecoveryIntentSubscription, useAppStore } from './appStore';
 import { useToastStore } from './toastStore';
 import {
   getExamScratchpadKey,
@@ -219,7 +218,7 @@ function resolveStartMistakes(
   }
   const byId = new Map<string, MistakeEntry>();
   for (const m of mistakes) {
-    if (m.language === language && m.status === 'open' && !m.deletedAt) {
+    if (m.language === language && m.status === 'open' && !m.deletedAt && !m.dismissedAt) {
       byId.set(m.id, m);
     }
   }
@@ -629,6 +628,8 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
       .slice(0, 8);
     const correctionIntensity =
       params.aiPartnerOverrides?.correctionIntensity ?? appState.settings.correctionIntensity;
+    // `UX-BM-03`: the prompt applies it to Roleplay/Coach only; Exam Sim ignores it (`BR-05`).
+    const correctionLevel = resolveUxSettings(appState.settings).correctionLevel;
     const aiPaceStyle = params.aiPartnerOverrides?.aiPaceStyle ?? appState.settings.aiPaceStyle;
     const personaMood = params.aiPartnerOverrides?.personaMood ?? appState.settings.personaMood;
     const situationId = params.situationId ?? activeScenario?.catalogMeta?.id;
@@ -930,6 +931,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         ...(phraseStrings.length > 0 ? { targetPhrases: phraseStrings } : {}),
         ...(targetSentences.length > 0 ? { targetSentences } : {}),
         ...(correctionIntensity ? { correctionIntensity } : {}),
+        correctionLevel,
         ...(aiPaceStyle ? { aiPaceStyle } : {}),
         ...(personaMood ? { personaMood } : {}),
         ...(params.customPersona ? { customPersona: params.customPersona } : {}),
@@ -1034,6 +1036,7 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         reflexActiveFrameStreak: 0,
         awaitingPronunciationModel: false,
         awaitingRetellStory: false,
+        retellStoryTurnOpen: false,
         retellStoryCacheTurnId: null,
         objectiveDecisionInFlight: false,
         ...(situationId ? { situationId } : {}),
@@ -1317,7 +1320,12 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
     const latest = get();
     const hasValidTurns = hasValidUserContent(latest.turns, latest.pendingTurnClips.length);
     const activeProfile = useAppStore.getState().languageRegistry.getProfile(latest.activeLanguage);
-    const baseSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
+    const builtSession = buildBaseSessionRecord(rt, latest, activeProfile?.speedUnit);
+    // Seconds the Exam clock stood still while offline (`UX-MODE-07`); the runner module is lazy.
+    const baseSession =
+      latest.activeMode === 'exam_sim' && runtimeBundleCache
+        ? { ...builtSession, reconnectPausedSec: runtimeBundleCache.getExamReconnectPausedSec() }
+        : builtSession;
     const evalAdapters = rt.adapters;
     const evalRestClient = rt.restClient;
     const evalScorerRegistry = rt.examScorerRegistry;
@@ -1536,6 +1544,26 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
         m.startNextDrill432RoundOps(createDeps(set, get), rt);
       }
     });
+  },
+
+  startDrillSpeaking() {
+    const rt = runtime;
+    const state = get();
+    const phase =
+      state.activeMode === 'diary'
+        ? state.diaryState?.phase
+        : state.activeMode === 'drill_432'
+          ? state.drill432State?.phase
+          : undefined;
+    // Synchronous on purpose: the gate opens inside the click; `activityStart` stays gated by
+    // `setupComplete` (a reconnect leaves `sessionState !== 'Ready'`).
+    if (!rt || phase !== 'ready' || state.sessionState !== 'Ready' || !rt.drillSpeakStarter) {
+      return;
+    }
+    if (!rt.wsClient.isSetupComplete() && !rt.diaryOfflineMode) {
+      return;
+    }
+    rt.drillSpeakStarter(createDeps(set, get), rt);
   },
 
   setReflexTimeLimit(sec) {
@@ -2720,14 +2748,10 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
   },
 })) as import('zustand').StateCreator<SessionStoreState>);
 
-// The mic button / Space / A11y toggle all end in `isPttPressed`, so one subscription covers them.
-useSessionStore.subscribe((state, prev) => {
-  if (state.isPttPressed !== prev.isPttPressed) {
-    vibrateShort();
-  }
-});
-
 /** Triggers immediate hands-free barge-in during AI speech, flushing playback and opening the mic gate. */
+registerSessionStore(useSessionStore);
+attachRecoveryIntentSubscription(useSessionStore);
+
 export function bargeInAndSpeak(): void {
   (
     useSessionStore.getState() as SessionStoreState & { bargeInAndSpeak?: () => void }

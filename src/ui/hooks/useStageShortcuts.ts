@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { GlobalHotkeyAdapter } from '../../core/storage/ports';
 import { selectMicUiState } from '../../state/selectMicUiState';
 import { bargeInAndSpeak, useSessionStore } from '../../state/sessionStore';
-import { DEFAULT_TAURI_PTT_SHORTCUT } from '../../adapters/tauri/TauriHotkeyAdapter';
+import {
+  DEFAULT_TAURI_PTT_SHORTCUT,
+  notifyHotkeyUnavailable,
+} from '../../adapters/tauri/TauriHotkeyAdapter';
 import { resolveUxSettings } from '../../core/storage/uxSettingsDefaults';
 import { useAppStore } from '../../state/appStore';
 
@@ -352,7 +355,7 @@ export function useStageShortcuts({
           unregister = unsub;
         }
       })
-      .catch(() => undefined);
+      .catch(() => notifyHotkeyUnavailable(DEFAULT_TAURI_PTT_SHORTCUT));
 
     return () => {
       cancelled = true;

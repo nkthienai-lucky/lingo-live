@@ -2,7 +2,7 @@ import type { AudioCaptureChunk } from '../core/audio/AudioEngineAdapter';
 import { createAppError, type LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import type { LiveClientEvent } from '../core/gemini/LiveWsClient';
 import type { InterpretDirection } from '../core/gemini/ModeStrategy';
-import { isFallbackEligibleModelError } from '../core/gemini/RestClient';
+import { isFallbackEligibleModelError } from '../core/gemini/modelFallback';
 import type { TurnRecord } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {
@@ -812,15 +812,19 @@ export function handleLiveWsEvent(
               }
             });
           } else if (deps.get().activeMode === 'diary') {
+            // `UX-MODE-20`: wait in `ready`; the store's `startDrillSpeaking` (a click) runs the starter
+            // synchronously so the mic gate opens inside the user gesture.
             void import('./runners/diaryRunner').then((m) => {
               if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
-                m.startDiaryMonologue(deps, rt);
+                rt.drillSpeakStarter = m.startDiaryMonologue;
+                m.initDiaryReady(deps, rt);
               }
             });
           } else if (deps.get().activeMode === 'drill_432') {
             void import('./runners/drill432Runner').then((m) => {
               if (rt.seq === deps.getActiveSeq() && !rt.isEnding && !rt.intentionalDisconnect) {
-                m.startInitialDrill432Round(deps, rt);
+                rt.drillSpeakStarter = m.startInitialDrill432Round;
+                m.initDrill432Ready(deps, rt);
               }
             });
           } else if (deps.get().activeMode === 'reflex') {
@@ -961,7 +965,11 @@ export function handleLiveWsEvent(
           ev.text,
           state.activeLanguage,
         );
-        deps.set(() => ({ interimUserText: '' }));
+        // The open turn is not in `turns` yet. Show what it has so far as the live line instead of
+        // clearing it: clearing made the learner's own words vanish while they were still speaking
+        // and only reappear once the turn ended. Committing the turn clears the live line.
+        const liveText = rt.activeUserTurn.text;
+        deps.set(() => ({ interimUserText: liveText }));
         return;
       }
 
@@ -1054,6 +1062,7 @@ export function handleLiveWsEvent(
       rt.activeAiCacheTurnSeq = null;
       rt.lastCompletedAiCacheTurnSeq = null;
       commitAiDraftTurn(deps, rt);
+      rt.retellStoryTurnOpen = false;
 
       const state = deps.get();
       if (state.sessionState === 'Ready') {
@@ -1125,6 +1134,7 @@ export function handleLiveWsEvent(
       rt.activeAiCacheTurnSeq = null;
       const canReplay = Boolean(rt.aiCache.getLastCompletedTurnChunks()?.length);
       commitAiDraftTurn(deps, rt);
+      rt.retellStoryTurnOpen = false;
 
       const latestAfterCommit = deps.get();
       const userTurnsCount = latestAfterCommit.turns.filter((t) => t.speaker === 'user').length;

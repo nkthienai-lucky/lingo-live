@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { AppError, RecoveryAction } from '../../../core/errors/AppError';
 import { LingoAppError } from '../../../core/errors/AppError';
 import { t, type LocaleKey } from '../../../locales';
-import { useSessionStore, type SessionState } from '../../../state/sessionStore';
+import { useSessionPhase } from '../../../state/sessionPhase';
+import type { SessionState } from '../../../state/sessionTypes';
 import { resolveErrorMessage } from '../../utils/formatUiError';
 import { canReloadNow } from '../../utils/reloadApp';
 import { InlineAlert, type AlertTone } from './InlineAlert';
@@ -41,7 +42,7 @@ export function isRecoveryActionAvailable(action: RecoveryAction): boolean {
       return window.location.protocol === 'http:' && canReloadNow();
     case 'EXPORT_BACKUP':
     case 'CONFIGURE_SYNC':
-      return !BUSY_SESSION_STATES.has(useSessionStore.getState().sessionState);
+      return !BUSY_SESSION_STATES.has(useSessionPhase.getState().sessionState);
     default:
       return true;
   }
@@ -124,7 +125,7 @@ function CopyCode({ code }: { code: string }) {
  * over the AI voice. CTAs that cannot run now (`RELOAD_PWA`, `OPEN_HTTPS`, `EXPORT_BACKUP`, `CONFIGURE_SYNC` during a session, `BR-31`) are hidden.
  */
 export function ErrorSurface({ error, onAction, onDismiss, className = '' }: ErrorSurfaceProps) {
-  const sessionState = useSessionStore((s) => s.sessionState);
+  const sessionState = useSessionPhase((s) => s.sessionState);
   const [hidden, setHidden] = useState(false);
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
