@@ -165,18 +165,11 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
           {t('screens.home.title')}
         </h1>
 
-        {!hasActiveKey && (
-          <Suspense fallback={null}>
-            <HomeKeyCards
-              showFirstRun={showFirstRun}
-              onOpenWizard={() => setIsWizardOpen(true)}
-              onOpenTrial={() => setIsTrialOpen(true)}
-              onOpenKeyVault={handleOpenKeyVault}
-              onDismissFirstRun={dismissFirstRun}
-            />
-          </Suspense>
-        )}
-
+        {/*
+          One Suspense boundary for the key cards and the hub: two separate boundaries reveal one after
+          the other (React throttles consecutive reveals by ~300 ms), which pushed the first-run card -
+          the largest paint of a new visitor - to ~760 ms instead of ~460 ms.
+        */}
         <Suspense
           fallback={
             <div
@@ -190,6 +183,15 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             </div>
           }
         >
+          {!hasActiveKey && (
+            <HomeKeyCards
+              showFirstRun={showFirstRun}
+              onOpenWizard={() => setIsWizardOpen(true)}
+              onOpenTrial={() => setIsTrialOpen(true)}
+              onOpenKeyVault={handleOpenKeyVault}
+              onDismissFirstRun={dismissFirstRun}
+            />
+          )}
           <HomeSpeakingHub
             onOpenKeyVault={handleOpenKeyVault}
             onOpenSetup={(opts) => setSetupRequest(opts ?? {})}

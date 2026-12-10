@@ -965,7 +965,11 @@ export function handleLiveWsEvent(
           ev.text,
           state.activeLanguage,
         );
-        deps.set(() => ({ interimUserText: '' }));
+        // The open turn is not in `turns` yet. Show what it has so far as the live line instead of
+        // clearing it: clearing made the learner's own words vanish while they were still speaking
+        // and only reappear once the turn ended. Committing the turn clears the live line.
+        const liveText = rt.activeUserTurn.text;
+        deps.set(() => ({ interimUserText: liveText }));
         return;
       }
 

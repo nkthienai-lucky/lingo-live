@@ -2182,6 +2182,39 @@ describe('sessionStore', () => {
     expect(wsExam.sentPayloads.length).toBe(sentCountBeforeStaleImg);
   });
 
+  it('keeps the words the learner is saying visible while the turn is still open (no vanishing transcript)', async () => {
+    vi.useFakeTimers();
+    const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
+    await useSessionStore.getState().startSession({
+      wsFactory: h.wsFactory,
+      restClient: h.restClient,
+    });
+    const ws = h.sockets[0];
+    ws.open();
+    ws.emitServerJson({ setupComplete: {} });
+    await flushMicrotasks();
+
+    // The learner holds the button and speaks: a user turn is open (no AI reply yet).
+    useSessionStore.getState().setPttPressed(true);
+    h.audio.emitCaptureChunk(makeSpeechChunk(7000, 0.25, 3200));
+
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: 'I go to work' } } });
+    expect(useSessionStore.getState().interimUserText).toBe('I go to work');
+
+    // A later chunk must extend what is shown instead of clearing it until the turn ends.
+    ws.emitServerJson({ serverContent: { inputTranscription: { text: ' by bus yesterday.' } } });
+    expect(useSessionStore.getState().interimUserText).toBe('I go to work by bus yesterday.');
+
+    // Releasing the button commits the turn and the live line is replaced by the committed turn.
+    useSessionStore.getState().setPttPressed(false);
+    await flushMicrotasks();
+    const state = useSessionStore.getState();
+    expect(state.interimUserText).toBe('');
+    expect(
+      state.turns.some((turn) => turn.speaker === 'user' && /by bus yesterday/.test(turn.text)),
+    ).toBe(true);
+  });
+
   it('I1, I2, I3, I4, I5 & Minor 2/3: Connecting cancel, delayed input_transcript patching, shared scratchpad, translationConfig, DB LL-DB-603, and slow repeat fallback', async () => {
     vi.useFakeTimers();
     const h = setupTestHarness({ settings: { micMode: 'push_to_talk' } });
