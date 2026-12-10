@@ -20,8 +20,10 @@ function stubAdapters() {
   } as never;
 }
 
-function headings(): Array<string | null> {
-  return screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+function headings(): Array<string | null | undefined> {
+  return screen
+    .getAllByRole('heading', { level: 2 })
+    .map((h) => h.querySelector('[id$="-name"]')?.textContent);
 }
 
 /** UI language switch (`WP-3.9`): the Settings selector, persistence, `<html lang>` and restore. */

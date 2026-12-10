@@ -1,4 +1,4 @@
-import { Globe, Play, Plus, Trash2 } from 'lucide-react';
+import { Globe, Library, Play, Plus, Trash2 } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '../../../locales';
@@ -50,10 +50,16 @@ export function MyContentSection() {
   return (
     <SettingsGroup
       id="content"
+      icon={Library}
+      summary={
+        byo.length + aiCount === 0
+          ? t('uxSettings.summary.contentEmpty')
+          : t('uxSettings.summary.content', { byo: byo.length, ai: aiCount })
+      }
       title={t('uxSettings.groups.content.title')}
       description={t('uxSettings.groups.content.desc')}
     >
-      <div className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <div className="flex flex-col gap-5">
         {error && (
           <InlineAlert tone="danger" className="text-xs">
             {error}

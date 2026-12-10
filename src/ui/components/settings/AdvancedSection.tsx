@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from 'lucide-react';
 import { t } from '../../../locales';
 import { InlineAlert } from '../ui/InlineAlert';
 import { useAppStore } from '../../../state/appStore';
@@ -41,10 +42,16 @@ export function AdvancedSection() {
   return (
     <SettingsGroup
       id="advanced"
+      icon={SlidersHorizontal}
+      summary={t(
+        settings.liveModelId || settings.evaluatorModelId || settings.translateModelId
+          ? 'uxSettings.summary.advancedCustom'
+          : 'uxSettings.summary.advancedAuto',
+      )}
       title={t('uxSettings.groups.advanced.title')}
       description={t('uxSettings.groups.advanced.desc')}
     >
-      <details className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <details>
         <summary className="lingo-focusable min-h-11 cursor-pointer rounded-lg py-2 text-sm font-semibold text-[var(--text-primary)]">
           {t('uxSettings.advanced.summary')}
         </summary>

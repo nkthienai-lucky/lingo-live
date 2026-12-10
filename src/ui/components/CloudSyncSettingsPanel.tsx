@@ -86,10 +86,7 @@ export function CloudSyncSettingsPanel() {
   const avatarLetter = (googleUser?.name?.trim()[0] || googleUser?.email?.[0] || 'G').toUpperCase();
 
   return (
-    <section
-      aria-label={t('uxSettings.sync.region')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
-    >
+    <section aria-label={t('uxSettings.sync.region')} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-/** Settings groups that are open on first visit: only the one the learner needs to start speaking. */
+/** Settings groups open on a first visit to a learner who has no API key yet (the one step needed to start). */
 export const DEFAULT_OPEN_GROUPS: readonly string[] = ['connect'];
 
 interface SettingsGroupsState {
@@ -14,7 +14,7 @@ interface SettingsGroupsState {
   toggle: (id: string) => void;
   openGroup: (id: string) => void;
   /** First visit of the Settings page: collapse everything except `DEFAULT_OPEN_GROUPS`. */
-  initCollapsed: (ids: readonly string[]) => void;
+  initCollapsed: (ids: readonly string[], keepOpen?: readonly string[]) => void;
 }
 
 export const useSettingsGroupsStore = create<SettingsGroupsState>()((set, get) => ({
@@ -23,7 +23,7 @@ export const useSettingsGroupsStore = create<SettingsGroupsState>()((set, get) =
   isOpen: (id) => get().open[id] ?? true,
   toggle: (id) => set((s) => ({ open: { ...s.open, [id]: !(s.open[id] ?? true) } })),
   openGroup: (id) => set((s) => (s.open[id] === true ? s : { open: { ...s.open, [id]: true } })),
-  initCollapsed: (ids) =>
+  initCollapsed: (ids, keepOpen = DEFAULT_OPEN_GROUPS) =>
     set((s) =>
       s.initialized
         ? s
@@ -31,7 +31,7 @@ export const useSettingsGroupsStore = create<SettingsGroupsState>()((set, get) =
             initialized: true,
             open: {
               ...s.open,
-              ...Object.fromEntries(ids.map((id) => [id, DEFAULT_OPEN_GROUPS.includes(id)])),
+              ...Object.fromEntries(ids.map((id) => [id, keepOpen.includes(id)])),
             },
           },
     ),

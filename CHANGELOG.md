@@ -3,6 +3,12 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Cài đặt gọn hơn, một bề mặt (`UX-NAV-46`)
+
+- `feat:` **Cài đặt là một danh sách trong một thẻ**: bỏ thẻ tiêu đề tách rời thẻ nội dung và thanh chip điều hướng; mỗi hàng có icon, tên nhóm và **dòng tóm tắt giá trị hiện tại** (*Rảnh tay · 10 phút/ngày*, *Theo hệ thống · Tiếng Việt*, *Chỉ trên máy này*…), mở ra ngay trong hàng đó. Đóng hết, 8 hàng cao khoảng một màn hình điện thoại.
+- `feat:` Chỉ mở sẵn *Kết nối AI* khi **chưa có API key**; người đã có key thấy danh sách đóng toàn bộ. Bỏ tiêu đề lặp *Kết nối Gemini API Key* và viền thẻ riêng của từng mục.
+- `test:` Test mới cho tóm tắt từng hàng và bỏ test thanh nhảy nhóm; ảnh baseline Cài đặt cập nhật.
+
 ### Sửa sau rà soát bảo mật đồng bộ key (`BR-35`, `ADR-005` §4.2.1)
 
 - `fix:` **Chế độ nhập cụm mật khẩu không còn ghi đè gói trên máy chủ trước khi chứng minh passphrase đúng**; key chỉ có ở máy này được hợp nhất vào gói thay vì bị mất.

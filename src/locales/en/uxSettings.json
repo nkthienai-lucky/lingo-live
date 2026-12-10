@@ -10,9 +10,6 @@
     "approx": "≈ {{tokens}}",
     "note": "Estimated at {{rate}} tokens per second of audio you speak; it doesn't include the AI's replies or the grading step. Use it to compare against your key's quota, not as a bill."
   },
-  "nav": {
-    "label": "Go to a settings group"
-  },
   "groups": {
     "connect": {
       "title": "Connect AI",
@@ -57,7 +54,6 @@
     "termsLink": "Gemini API terms of service"
   },
   "key": {
-    "sectionDesc": "Connect directly to Google Gemini. Where your key is stored is shown on the “Stored” line below.",
     "bannerTitle": "You only need 1 Gemini API key",
     "bannerBody": "The app picks the best Gemini models for you. Where your key is stored is shown on the “Stored” line below.",
     "show": "Show API key",
@@ -234,5 +230,24 @@
     "languageEn": "English",
     "languageLoading": "Loading translation…",
     "languageLoadFailed": "Couldn't load the translation. Keeping the current language."
+  },
+  "summary": {
+    "noKey": "No key yet",
+    "micHandsFree": "Hands-free",
+    "micPushToTalk": "Push-to-talk",
+    "speaking": "{{mic}} · {{minutes}} min/day",
+    "a11yDefault": "Default",
+    "a11yChanged_one": "{{count}} change",
+    "a11yChanged_other": "{{count}} changes",
+    "themeSystem": "System",
+    "themeDark": "Dark",
+    "themeLight": "Light",
+    "appearance": "{{theme}} · {{language}}",
+    "dataLocal": "This device only",
+    "dataSignedIn": "Signed in with Google",
+    "contentEmpty": "Nothing yet",
+    "content": "{{byo}} custom lessons · {{ai}} AI-made",
+    "advancedAuto": "Automatic models",
+    "advancedCustom": "Custom models"
   }
 }

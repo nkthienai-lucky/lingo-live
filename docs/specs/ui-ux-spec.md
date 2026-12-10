@@ -223,6 +223,8 @@ Không nhúng file font CJK (5–15MB); dùng system font stack (chỉ thêm **t
 
 ### 4.8. Cài đặt v2 (`WP-2.4`)
 
+**Bố cục (2026-12-10, gọn hơn):** Cài đặt là **một danh sách trong MỘT bề mặt** (`SettingsGroupList`, thẻ `ll-card` bo tròn, các hàng ngăn bằng đường kẻ mảnh), không còn thẻ tiêu đề tách rời thẻ nội dung và không còn thanh chip điều hướng (`UX-NAV-49` bị thay thế: 8 hàng đóng chỉ cao ~`8 × 60px`, không cần nhảy nhóm). Mỗi hàng (`SettingsGroup`) là một nút mở/đóng `h2 > button[aria-expanded]` gồm **icon trong ô tô màu**, **tên nhóm** và **dòng tóm tắt giá trị hiện tại** (`data-testid="settings-group-summary-<id>"`, ví dụ *Rảnh tay · 10 phút/ngày*, *Theo hệ thống · Tiếng Việt*, *Chỉ trên máy này*, *Model tự động*); mở ra thì nội dung nằm ngay bên dưới **trong cùng hàng/bề mặt** (nội dung vẫn mount khi đóng). Các mục không còn thẻ riêng; *Trợ năng* tóm tắt bằng *Mặc định* hoặc *N tuỳ chỉnh*. Chỉ nhóm *Kết nối AI* mở sẵn và **chỉ khi chưa có API key**; người đã có key thấy danh sách đóng toàn bộ. Tiêu đề lặp trong nhóm *Kết nối AI* (icon + *Kết nối Gemini API Key* + mô tả) đã bỏ. `region` của nhóm có tên = tên nhóm (không kèm tóm tắt); `h2` có tên kèm tóm tắt cho trình đọc màn hình.
+
 Màn Cài đặt gồm **8 nhóm** theo thứ tự, mỗi nhóm `<section id="settings-group-<id>" aria-labelledby>` + `<h2>` (`src/ui/components/settings/*`, ghép ở `LibrarySettingsPanel`):
 
 | # | Nhóm | Nội dung |

@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
@@ -51,6 +51,7 @@ export function DangerZoneSection() {
   return (
     <SettingsGroup
       id="danger"
+      icon={TriangleAlert}
       tone="danger"
       title={t('uxSettings.groups.danger.title')}
       description={t('uxSettings.groups.danger.desc')}

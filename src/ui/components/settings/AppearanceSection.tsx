@@ -1,4 +1,4 @@
-import { Languages, SunMoon } from 'lucide-react';
+import { Languages, Palette, SunMoon } from 'lucide-react';
 import { useState } from 'react';
 import { getLocale, t } from '../../../locales';
 import { useAppStore, type AppTheme } from '../../../state/appStore';
@@ -39,10 +39,25 @@ export function AppearanceSection() {
   return (
     <SettingsGroup
       id="appearance"
+      icon={Palette}
+      summary={t('uxSettings.summary.appearance', {
+        theme: t(
+          theme === 'dark'
+            ? 'uxSettings.summary.themeDark'
+            : theme === 'light'
+              ? 'uxSettings.summary.themeLight'
+              : 'uxSettings.summary.themeSystem',
+        ),
+        language: t(
+          language === 'en'
+            ? 'uxSettings.appearance.languageEn'
+            : 'uxSettings.appearance.languageVi',
+        ),
+      })}
       title={t('uxSettings.groups.appearance.title')}
       description={t('uxSettings.groups.appearance.desc')}
     >
-      <div className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <div className="flex flex-col gap-5">
         <div className="flex max-w-sm flex-col gap-1.5 text-sm">
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
             <Languages className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
