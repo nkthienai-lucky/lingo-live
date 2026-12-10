@@ -234,6 +234,14 @@ test('TC-UX-EXAM-05: the Part card shows between Parts without leaving the first
   const card = page.getByTestId('exam-part-interstitial');
   await expect(card).toBeVisible();
   await expect(card).toContainText('Chuyển sang Part 2');
+  // "First screen" means the unscrolled page. Playwright scrolls a few pixels to click the previous
+  // button, and the amount depends on the runner's fonts (-9px on CI), so measure from the top.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.querySelectorAll<HTMLElement>('[data-testid="stage-scroll-region"]').forEach((el) => {
+      el.scrollTop = 0;
+    });
+  });
   await expectFirstScreen(page, ['exam-part-interstitial', 'exam-phase-bar']);
   await expect(card).toBeHidden({ timeout: 5_000 });
 });
