@@ -330,7 +330,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     await expect(catalog.getByTestId('catalog-card-en-a1-021')).toBeVisible();
 
     // Search #025
-    await catalog.getByTestId('catalog-search-input').fill('#025');
+    await catalog.getByTestId('catalog-search-input').pressSequentially('#025', { delay: 15 });
     await expect(catalog.getByTestId('catalog-card-en-a1-025')).toBeVisible();
     await expect(catalog.getByTestId('catalog-card-en-a1-021')).toBeHidden();
 
@@ -340,7 +340,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
       'aria-pressed',
       'true',
     );
-    await catalog.getByTestId('catalog-search-input').fill('');
+    await catalog.getByTestId('catalog-search-input').clear();
     await catalog.getByTestId('catalog-status-filter').selectOption('favorite');
     await expect(catalog.getByTestId('catalog-card-en-a1-025')).toBeVisible();
 

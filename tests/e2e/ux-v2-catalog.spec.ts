@@ -41,7 +41,7 @@ test.describe('Explore catalog (mobile)', () => {
   }, testInfo) => {
     skipOutsideMobileProjects(testInfo);
     await openExplore(page);
-    await page.getByTestId('catalog-search-input').fill('phong van');
+    await page.getByTestId('catalog-search-input').pressSequentially('phong van', { delay: 15 });
     await expect(page.getByTestId('catalog-scope-chip')).toContainText('Chỉ cấp');
     await expect(page.getByTestId('catalog-pagination-info')).not.toHaveText(
       /(^|[^\d])0 tình huống/,
@@ -56,7 +56,7 @@ test.describe('Explore catalog (mobile)', () => {
   test('an empty search offers clear, all-levels and AI actions', async ({ page }, testInfo) => {
     skipOutsideMobileProjects(testInfo);
     await openExplore(page);
-    await page.getByTestId('catalog-search-input').fill('zzzzqqqq');
+    await page.getByTestId('catalog-search-input').pressSequentially('zzzzqqqq', { delay: 15 });
     await expect(page.getByTestId('catalog-empty')).toBeVisible();
     await expect(page.getByTestId('catalog-empty-generate')).toContainText('zzzzqqqq');
     await page.getByTestId('catalog-empty-clear').click();
@@ -66,7 +66,7 @@ test.describe('Explore catalog (mobile)', () => {
   test('keeps the query and page after visiting another tab', async ({ page }, testInfo) => {
     skipOutsideMobileProjects(testInfo);
     await openExplore(page);
-    await page.getByTestId('catalog-search-input').fill('phong van');
+    await page.getByTestId('catalog-search-input').pressSequentially('phong van', { delay: 15 });
     const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
     await nav.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Ôn tập' })).toBeVisible();

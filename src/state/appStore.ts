@@ -1105,9 +1105,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       options.isSecureContext ?? (adapters.target === 'capacitor' ? true : detectIsSecureContext());
     const appVersion = options.appVersion ?? get().appVersion;
 
+    // The manifest fetch does not depend on the database: start it now so the network round trip
+    // overlaps the DB open + snapshot read instead of following them (first paint waits for both).
+    const manifestRequest = packLoader.loadManifest().then(
+      (loaded) => ({ loaded, error: null as unknown }),
+      (error: unknown) => ({ loaded: null, error }),
+    );
     const { mode } = await adapters.localDb.open();
     try {
-      await globalThis.navigator?.storage?.persist?.();
+      // A hint only: never hold the first render for it (it can wait on a browser prompt).
+      void Promise.resolve(globalThis.navigator?.storage?.persist?.()).catch(() => undefined);
     } catch {
       // Optional persistent storage hint; safe to ignore when unavailable.
     }
@@ -1117,10 +1124,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     let lastAppError: LingoAppError | null =
       mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
 
-    try {
-      manifest = await packLoader.loadManifest();
-    } catch (err) {
-      lastAppError = toAppError(err, 'LL-CNT-701');
+    const manifestResult = await manifestRequest;
+    if (manifestResult.loaded) {
+      manifest = manifestResult.loaded;
+    } else {
+      lastAppError = toAppError(manifestResult.error, 'LL-CNT-701');
     }
 
     const reconciled = await reconcileSnapshotState({

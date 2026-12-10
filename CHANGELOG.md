@@ -5,6 +5,8 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 ## [Unreleased]
 ### Hiệu năng trang chủ (`M5`)
 - `perf:` **Lighthouse `/` về 0,91** (local, median 7 lần; trước đó 0,70 trên CI): thẻ "Bắt đầu nói trong 5 chạm" — phần tử LCP của khách mới — render ngay từ entry thay vì chờ chunk lazy của hero (hiện lúc ~450 ms thay vì ~176 ms như `main`); chuỗi của thẻ nằm trong mảnh locale eager `uxHome.entry` nên không phá quy tắc cách ly locale lazy. Entry web `143.551 B`. Không đổi ngưỡng Lighthouse nào (`/` >= 0,90, route lazy >= 0,80).
+- `perf:` `bootstrap` tải manifest song song với việc mở DB/đọc snapshot (trước đó nối tiếp) và không còn chờ `storage.persist()` (chỉ là gợi ý) trước lần render đầu; LCP quan sát `289 -> 258 ms`, Lighthouse `/` local `0,91–0,92` ở 9/9 lần đo.
+- `test:` Test catalog gõ phím thật (`pressSequentially`) thay vì `fill()`: trên WebKit `fill()` đôi khi không đến được ô nhập do React (khoảng 5–10% lần chạy, 0/60 khi gõ phím thật).
 
 
 ### `D-3` Nghe thử giọng AI (`UX-STG-34`, `WP-3.8`)
