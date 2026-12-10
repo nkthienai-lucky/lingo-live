@@ -28,7 +28,7 @@
     },
     "appearance": {
       "title": "Giao diện",
-      "desc": "Chủ đề sáng hoặc tối."
+      "desc": "Ngôn ngữ giao diện và chủ đề sáng hoặc tối."
     },
     "data": {
       "title": "Dữ liệu & Đồng bộ",
@@ -199,6 +199,12 @@
   "appearance": {
     "systemDesc": "Tự động theo giao diện Sáng/Tối của thiết bị.",
     "darkDesc": "Nền tối dịu mắt khi luyện tập thiếu sáng.",
-    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày."
+    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày.",
+    "languageLabel": "Ngôn ngữ giao diện",
+    "languageHint": "Chỉ đổi chữ trên giao diện. Nội dung bài học và ngôn ngữ bạn luyện nói không đổi.",
+    "languageVi": "Tiếng Việt",
+    "languageEn": "English",
+    "languageLoading": "Đang tải bản dịch…",
+    "languageLoadFailed": "Không tải được bản dịch. Giữ nguyên ngôn ngữ hiện tại."
   }
 }

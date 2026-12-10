@@ -3,6 +3,13 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Bản dịch giao diện tiếng Anh (`D-5`, `UX-XC-20`, `WP-3.9`)
+- `feat:` **Giao diện tiếng Anh chọn được lúc chạy**: *Cài đặt › Giao diện › Ngôn ngữ giao diện* (*Tiếng Việt* / *English*, `radiogroup` có điều hướng phím mũi tên, giữ focus sau khi đổi); `<html lang>` theo ngôn ngữ đang bật; lưu ở `AppSettings.uiLanguage?` (tùy chọn, thiếu = `vi`; zod lenient; có trong sao lưu và đồng bộ `settings`, **không đổi** `schemaVersion`/`DB_VERSION`/`/api/sync`). Mặc định và mọi spec hiện có vẫn tiếng Việt.
+- `feat:` `src/locales/en/*.json`: **1.754 khóa** phản chiếu đủ 1.728 khóa `vi` (cùng khóa, `{{var}}`, thêm dạng số nhiều `_one`), gồm toàn bộ `err.*` của `AppError`. Không dịch nội dung gói bài (`public/packs`), nhãn nghĩa `*Vi` trong code, prompt gửi AI hay chữ AI sinh.
+- `perf:` `en` chỉ tải khi cần: `LOCALE_LOADERS.en` (`5,5 KB` gzip) + `LOCALE_LAZY_LOADERS.en` (`26 KB` gzip) qua `import()` động, **0 chuỗi `en` trong entry**; khởi động với `en` đã lưu chờ phần eager (tối đa `3 s`) trước lần vẽ đầu, thiếu khóa thì `t()` rơi về `vi` rồi tự vẽ lại (`subscribeLocale`). Entry `111.803 → 112.513 B` gzip (+710 B; trần `184.320 B`).
+- `ci:` `scripts/check-locales.mjs` thêm kiểm khóa dư (`extra`) của locale khác `vi`; `scripts/check-bundle.mjs` kiểm `en.ts`/`en-lazy.ts` không lọt vào entry.
+- `test:` `tests/locales/en-locale.test.ts`, `tests/ui/ui-language-switch.test.tsx`, `tests/core/ui-language-settings.test.ts`, `tests/e2e/ux-v2-en-locale.spec.ts` (`chromium` + `mobile-chromium`).
+
 ### Cài đặt gọn hơn và CI nhanh hơn (`M5`)
 - `feat:` **Cài đặt thu gọn**: tám nhóm thành các hàng bấm để mở/đóng (`aria-expanded`), chỉ *Kết nối AI* mở sẵn; thanh chip nhảy và liên kết khôi phục lỗi tự mở nhóm tương ứng; bảng token thu vào mục bấm để xem; khoảng cách giữa các nhóm gọn hơn. Trang cao `5.506 px -> 2.570 px` trên điện thoại (nhóm đóng hết còn ~1.200 px).
 - `ci:` WebKit chia thành các nhóm file cân bằng theo thời gian đo (`webkit` 4 nhóm, `mobile-webkit` 4 nhóm; trước đó nhóm chậm nhất mất `10 phút 52 giây`) kèm `scripts/check-ci-e2e-groups.mjs` chặn việc quên đưa spec mới vào nhóm.

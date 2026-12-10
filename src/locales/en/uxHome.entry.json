@@ -1,0 +1,15 @@
+{
+  "connectKey": {
+    "title": "Connect your Gemini key to start speaking",
+    "body": "LingoLive uses your Gemini key to talk with the AI. The key is stored on this device.",
+    "cta": "Connect Gemini key"
+  },
+  "hubLoading": "Loading today's suggestions",
+  "firstRun": {
+    "title": "Start speaking in 5 taps",
+    "body": "Pick a language, paste your Gemini key and say your first sentence. No key yet? You can still try speaking right away — your voice never leaves your device.",
+    "wizardCta": "Quick setup",
+    "tryCta": "Try speaking without a key",
+    "later": "Later"
+  }
+}
