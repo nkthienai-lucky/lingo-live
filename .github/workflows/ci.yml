@@ -150,7 +150,15 @@ jobs:
           key: pw-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright browser (${{ matrix.browser }})
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          # apt mirrors on shared runners occasionally fail (exit 100); retry before failing the job.
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+            echo "playwright install attempt $attempt failed; retrying"
+            sudo apt-get update >/dev/null 2>&1 || true
+            sleep 10
+          done
+          exit 1
 
       - name: Playwright ${{ matrix.name }}
         run: npx playwright test --project=${{ matrix.project }} ${{ matrix.args }}

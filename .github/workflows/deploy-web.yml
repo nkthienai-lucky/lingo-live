@@ -155,7 +155,15 @@ jobs:
 
       - name: Install Playwright Chromium for Post-Deploy Smoke
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
-        run: npx playwright install --with-deps chromium
+        run: |
+          # apt mirrors on shared runners occasionally fail (exit 100); retry before failing the job.
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "playwright install attempt $attempt failed; retrying"
+            sudo apt-get update >/dev/null 2>&1 || true
+            sleep 10
+          done
+          exit 1
 
       - name: Post-Deploy Playwright Live PWA Smoke Check
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
