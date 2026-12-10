@@ -230,6 +230,11 @@ jobs:
               for (let i = 1; i <= 5; i += 1) {
                 const report = JSON.parse(fs.readFileSync(`/tmp/lighthouse-report-${r}-${i}.json`, "utf8"));
                 perfs.push(report.categories?.performance?.score ?? 0);
+                const au = report.audits ?? {};
+                const num = (k) => Math.round(au[k]?.numericValue ?? -1);
+                console.log(
+                  `  ${route} run${i}: FCP=${num("first-contentful-paint")} LCP=${num("largest-contentful-paint")} TBT=${num("total-blocking-time")} CLS=${(au["cumulative-layout-shift"]?.numericValue ?? -1).toFixed(3)} SI=${num("speed-index")} reqs=${au["network-requests"]?.details?.items?.length ?? -1} bytes=${num("total-byte-weight")}`,
+                );
                 a11ys.push(report.categories?.accessibility?.score ?? 0);
               }
               const medPerf = median(perfs);
