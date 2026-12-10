@@ -12,12 +12,13 @@ import type {
 } from '../core/gemini/CatalogAiGenerator';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
-  GeminiRestClient,
   isFallbackEligibleModelError,
   isGemini4Model,
   resolveModelFallbackCandidates,
   type DiscoveredModels,
-} from '../core/gemini/RestClient';
+} from '../core/gemini/modelFallback';
+import { createLazyRestClient } from '../core/gemini/lazyRestClient';
+import type { GeminiRestClient } from '../core/gemini/RestClient';
 import {
   deriveTrackFromCatalog,
   getAllowedBandsForTrack,
@@ -1026,7 +1027,7 @@ function buildInitialDataState() {
     lastAppError: null as LingoAppError | null,
 
     packLoader: createLazyPackLoader(),
-    restClient: new GeminiRestClient(),
+    restClient: createLazyRestClient(),
     languageRegistry: new LanguageRegistry(),
   };
 }

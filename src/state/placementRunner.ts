@@ -5,9 +5,8 @@ import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   resolveModelFallbackCandidates,
   runWithEvalModelFallback,
-  selectAndTrimEvaluatorClips,
-  type GeminiRestClient,
-} from '../core/gemini/RestClient';
+} from '../core/gemini/modelFallback';
+import { selectAndTrimEvaluatorClips, type GeminiRestClient } from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { mapCefrToTargetBand } from '../core/languages/LanguageRegistry';
 import { PLACEMENT_RUNGS, type PlacementOutcome } from '../core/scoring/PlacementEvaluator';

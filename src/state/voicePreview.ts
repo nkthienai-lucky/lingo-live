@@ -5,7 +5,7 @@ import {
   type LiveWsLike,
   type WebSocketFactory,
 } from '../core/gemini/LiveWsClient';
-import { resolveModelFallbackCandidates } from '../core/gemini/RestClient';
+import { resolveModelFallbackCandidates } from '../core/gemini/modelFallback';
 import { useAppStore } from './appStore';
 import { useSessionStore } from './sessionStore';
 

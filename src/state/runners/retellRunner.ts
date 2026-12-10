@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
-  type GeminiRestClient,
   resolveModelFallbackCandidates,
   runWithEvalModelFallback,
-} from '../../core/gemini/RestClient';
+} from '../../core/gemini/modelFallback';
+import type { GeminiRestClient } from '../../core/gemini/RestClient';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { LanguageCode, RetellPassage, ScenarioPack } from '../../core/storage/types';
 import {

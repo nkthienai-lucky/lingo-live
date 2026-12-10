@@ -3,11 +3,8 @@ import { create } from 'zustand';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
 import { createAppError } from '../core/errors/AppError';
 import type { LiveSetupOptions, LiveWsLike } from '../core/gemini/LiveWsClient';
-import {
-  resolveModelFallbackCandidates,
-  type GeminiRestClient,
-  type TurnAudioInput,
-} from '../core/gemini/RestClient';
+import { resolveModelFallbackCandidates } from '../core/gemini/modelFallback';
+import type { GeminiRestClient, TurnAudioInput } from '../core/gemini/RestClient';
 import { getAllowedBandsForTrack } from '../core/languages/LanguageRegistry';
 import { selectTopInjectedMistakes } from '../core/scoring/MistakeBankManager';
 import { BUILTIN_LANGUAGE_CODES } from '../core/storage/constants';

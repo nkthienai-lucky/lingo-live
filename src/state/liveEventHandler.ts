@@ -2,7 +2,7 @@ import type { AudioCaptureChunk } from '../core/audio/AudioEngineAdapter';
 import { createAppError, type LingoAppError, type LingoErrorCode } from '../core/errors/AppError';
 import type { LiveClientEvent } from '../core/gemini/LiveWsClient';
 import type { InterpretDirection } from '../core/gemini/ModeStrategy';
-import { isFallbackEligibleModelError } from '../core/gemini/RestClient';
+import { isFallbackEligibleModelError } from '../core/gemini/modelFallback';
 import type { TurnRecord } from '../core/storage/types';
 import { useAppStore } from './appStore';
 import {

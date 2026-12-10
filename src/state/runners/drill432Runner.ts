@@ -3,7 +3,7 @@ import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   resolveModelFallbackCandidates,
   runWithEvalModelFallback,
-} from '../../core/gemini/RestClient';
+} from '../../core/gemini/modelFallback';
 import { calculateSpeedMetric } from '../../core/scoring/WpmSpmCpmCalculator';
 import type { Drill432RoundMetric } from '../../core/storage/types';
 import { useAppStore } from '../appStore';
