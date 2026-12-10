@@ -63,7 +63,7 @@
     "unauthorized": "Your sync sign-in has expired. Sign in with Google again.",
     "unavailable_local_first": "Couldn't sync yet. Your data is still safely stored on this device.",
     "lww_merged": "Merged changes from another device.",
-    "wrong_passphrase": "The sync passphrase is incorrect. Please enter it again.",
+    "wrong_passphrase": "That sync passphrase is not correct. Please try again.",
     "invalid_payload": "The sync data was invalid, so it was skipped this time."
   }
 }

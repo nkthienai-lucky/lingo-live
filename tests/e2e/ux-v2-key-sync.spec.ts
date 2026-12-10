@@ -39,6 +39,9 @@ async function mockGoogleAndSync(page: Page) {
   return upserts;
 }
 
+// After a reload the installed service worker can answer `/api/*` itself, bypassing `page.route` (WebKit).
+test.use({ serviceWorkers: 'block' });
+
 test.describe('Opt-in E2EE API-key sync (BR-35, ADR-005 §4.2)', () => {
   test("is off by default, turns on with the learner's own passphrase, and never sends the key or the passphrase in clear", async ({
     page,
