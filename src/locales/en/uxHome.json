@@ -233,6 +233,15 @@
     "created": "Created: {{title}}",
     "saved": "Saved AI exams",
     "empty": "No AI exams yet.",
-    "deleteLabel": "Delete exam {{title}}"
+    "deleteLabel": "Delete exam {{title}}",
+    "exam_type": {
+      "toeic_speaking": "TOEIC Speaking (English)",
+      "ielts_speaking": "IELTS Speaking (English)",
+      "hskk_basic": "HSKK Basic (Chinese)",
+      "hskk_inter": "HSKK Intermediate (Chinese)",
+      "hskk_adv": "HSKK Advanced (Chinese)",
+      "topik_speaking": "TOPIK Speaking (Korean)",
+      "bjt": "BJT Business Japanese (Japanese)"
+    }
   }
 }

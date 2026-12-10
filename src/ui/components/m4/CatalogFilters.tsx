@@ -5,7 +5,8 @@ import type { SpeakingDomainId } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import type { CatalogStatusFilter } from '../../../state/uiEphemeralStore';
 import { SelectField } from '../ui/SelectField';
-import { DOMAIN_LABELS_VI, SPEAKING_DOMAINS } from './catalogDisplay';
+import { SPEAKING_DOMAINS } from './catalogDisplay';
+import { formatDomainLabel } from './catalogLabels';
 
 export function CatalogLevelTabs({
   levelSpecs,
@@ -201,7 +202,7 @@ export function CatalogDomainChips({
                 : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {DOMAIN_LABELS_VI[domain]}
+            {formatDomainLabel(domain)}
           </button>
         );
       })}

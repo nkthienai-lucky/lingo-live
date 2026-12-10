@@ -3,7 +3,11 @@
     "title": "Cụm từ khởi động",
     "listenSample": "Nghe mẫu",
     "backHomeCta": "Về trang chủ",
-    "emptyNotice": "Chưa có cụm từ khởi động cho tình huống này. Bạn có thể vào nói trực tiếp ngay."
+    "emptyNotice": "Chưa có cụm từ khởi động cho tình huống này. Bạn có thể vào nói trực tiếp ngay.",
+    "sample_sentence": "Câu mẫu {{n}}",
+    "starter_opening": "Câu mở đầu gợi ý",
+    "starter_exchange": "Câu trao đổi chính",
+    "starter_confirm": "Câu xác nhận / hỏi lại"
   },
   "waveformStage": {
     "idle": "Sẵn sàng kết nối",
@@ -302,7 +306,9 @@
     "markUndone": "Đã xong",
     "minutes": "{{min}} phút",
     "lessonOrder": "Bài {{order}}",
-    "nextUp": "Tiếp theo"
+    "nextUp": "Tiếp theo",
+    "stage_title": "Chặng {{stage}} · Bài {{first}}–{{last}}",
+    "error_no_key": "Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi bắt đầu bài học."
   },
   "weaknessRadar": {
     "title": "Radar Kỹ năng 4 trục",
@@ -345,5 +351,22 @@
     "pinned": "Đã ghim",
     "pin": "Ghim",
     "pinnedMeaning": "Câu gợi ý tự nhiên (Coach Recast)"
+  },
+  "catalogDisplay": {
+    "level_a0_zh": "A0 (Khởi đầu)",
+    "domain": {
+      "daily_life": "Sinh hoạt & Nhà cửa",
+      "food_shopping": "Ăn uống & Mua sắm",
+      "travel_transport": "Du lịch & Đi lại",
+      "health_emergency": "Y tế & Khẩn cấp",
+      "social_friends": "Kết bạn & Sở thích",
+      "study_campus": "Trường lớp & Học tập",
+      "workplace_meetings": "Công sở & Họp",
+      "job_interview": "Phỏng vấn & Năng lực",
+      "business_negotiation": "Đàm phán & Hợp đồng",
+      "tech_projects": "Công nghệ & Kỹ thuật",
+      "culture_media": "Văn hóa & Truyền thông",
+      "society_debate": "Xã hội & Tranh luận"
+    }
   }
 }

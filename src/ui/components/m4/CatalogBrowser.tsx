@@ -32,7 +32,8 @@ import {
 import { CatalogPager } from './CatalogPager';
 import { CatalogSituationCard } from './CatalogSituationCard';
 import { CatalogEmpty, CatalogLoadError, CatalogSkeleton } from './CatalogStates';
-import { DOMAIN_LABELS_VI, foldForSearch, pickCardMode } from './catalogDisplay';
+import { foldForSearch, pickCardMode } from './catalogDisplay';
+import { formatDomainLabel } from './catalogLabels';
 
 const PAGE_SIZE = 20;
 const UNDO_WINDOW_MS = 5_000;
@@ -588,7 +589,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
         domainLabel={
           selectedDomain === 'all'
             ? t('components.catalogBrowser.filterAll')
-            : DOMAIN_LABELS_VI[selectedDomain]
+            : formatDomainLabel(selectedDomain)
         }
         topicHint={topicHint}
         onTopicHintChange={setTopicHint}

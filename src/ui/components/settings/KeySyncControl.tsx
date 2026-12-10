@@ -7,7 +7,7 @@ import {
   useAppStore,
   type KeySyncStartMode,
 } from '../../../state/appStore';
-import { formatUiError } from '../../utils/formatUiError';
+import { formatUiError, resolveErrorMessage } from '../../utils/formatUiError';
 import { ModalShell } from '../ModalShell';
 import { useKeySyncState } from './KeySyncNotice';
 
@@ -55,7 +55,7 @@ function PassphraseDialog({
       onClose();
     } catch (err) {
       if (err instanceof LingoAppError && err.code === 'LL-SYNC-804') {
-        setError(err.userMessageVi);
+        setError(resolveErrorMessage(err));
       } else {
         onFail(err);
         onClose();

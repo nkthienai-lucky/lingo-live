@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/errors/AppError';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
-import { formatUiError } from '../utils/formatUiError';
+import { formatUiError, resolveErrorMessage } from '../utils/formatUiError';
 import { ConfirmDialog } from './settings/ConfirmDialog';
 import { KeySyncControl } from './settings/KeySyncControl';
 import { KeySyncNotice } from './settings/KeySyncNotice';
@@ -255,7 +255,7 @@ export function CloudSyncSettingsPanel() {
           )}
           <div className="flex flex-col gap-0.5">
             <span className="font-semibold">{syncError.code}</span>
-            <span>{syncError.userMessageVi}</span>
+            <span>{resolveErrorMessage(syncError)}</span>
           </div>
         </div>
       )}

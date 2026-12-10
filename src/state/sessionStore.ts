@@ -284,16 +284,18 @@ function applyDebateObjectivesToScenario(
   if (mode !== 'debate' || !debateConfig?.motion) {
     return scenario;
   }
-  const stanceLabel = debateConfig.userStance === 'pro' ? 'Ủng hộ (PRO)' : 'Phản đối (CON)';
+  const stanceLabel =
+    debateConfig.userStance === 'pro' ? t('app.debate.stance_pro') : t('app.debate.stance_con');
+  const debateTitle = t('app.debate.title', { motion: debateConfig.motion });
   const debateObjectives = [
-    `Nêu rõ lập trường ${stanceLabel} và luận điểm mở đầu về: "${debateConfig.motion}"`,
-    'Đưa ra ít nhất 1 dẫn chứng hoặc ví dụ thực tế bảo vệ quan điểm của bạn',
-    'Phản biện trực tiếp luận điểm trái chiều của AI và tóm tắt kết luận',
+    t('app.debate.objective_stance', { stance: stanceLabel, motion: debateConfig.motion }),
+    t('app.debate.objective_evidence'),
+    t('app.debate.objective_rebut'),
   ];
   if (scenario) {
     return {
       ...scenario,
-      titleVi: `Tranh biện: ${debateConfig.motion}`,
+      titleVi: debateTitle,
       objectiveChecklist: debateObjectives,
     };
   }
@@ -303,7 +305,7 @@ function applyDebateObjectivesToScenario(
     track,
     minBand: targetBand,
     maxBand: targetBand,
-    titleVi: `Tranh biện: ${debateConfig.motion}`,
+    titleVi: debateTitle,
     aiPersona: `Skilled debate opponent taking the ${debateConfig.userStance === 'pro' ? 'CON' : 'PRO'} stance on "${debateConfig.motion}"`,
     openingPrompt: '',
     objectiveChecklist: debateObjectives,

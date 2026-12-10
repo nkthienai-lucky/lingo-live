@@ -6,11 +6,13 @@ import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { formatUiError } from '../../utils/formatUiError';
+import { formatLanguageName } from '../../utils/languageHelpers';
 import { ModalShell } from '../ModalShell';
 import { Button } from '../ui/Button';
 import { InlineAlert } from '../ui/InlineAlert';
 import { SelectField } from '../ui/SelectField';
-import { DEFAULT_BAND_BY_EXAM_TYPE, EXAM_TYPE_OPTIONS } from './catalogDisplay';
+import { DEFAULT_BAND_BY_EXAM_TYPE } from './catalogDisplay';
+import { EXAM_TYPE_OPTIONS } from './examTypeOptions';
 
 const MAX_CUSTOM_EXAMS = 8;
 
@@ -175,7 +177,7 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
           >
             {EXAM_TYPE_OPTIONS.map((opt) => (
               <option key={opt.examType} value={opt.examType}>
-                {opt.labelVi}
+                {t(opt.labelKey)}
               </option>
             ))}
           </SelectField>
@@ -266,9 +268,14 @@ export function AiExamGeneratorModal({ isOpen, onClose }: AiExamGeneratorModalPr
         >
           <p className="font-semibold">
             {t('uxHome.aiExam.confirmSwitchTitle', {
-              language:
-                registry.listProfiles().find((p) => p.code === pendingSwitch.exam.language)
-                  ?.nameVi ?? pendingSwitch.exam.language.toUpperCase(),
+              language: (() => {
+                const profile = registry
+                  .listProfiles()
+                  .find((p) => p.code === pendingSwitch.exam.language);
+                return profile
+                  ? formatLanguageName(profile)
+                  : pendingSwitch.exam.language.toUpperCase();
+              })(),
             })}
           </p>
           <p className="text-xs">{t('uxHome.aiExam.confirmSwitchBody')}</p>

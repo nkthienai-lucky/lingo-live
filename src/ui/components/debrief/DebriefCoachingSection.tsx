@@ -7,6 +7,7 @@ import { useAppStore } from '../../../state/appStore';
 import { getEvaluationTrustLevel } from '../../../state/evaluationHelpers';
 import { useSessionStore } from '../../../state/sessionStore';
 import { usePinPhrase } from '../../hooks/usePinPhrase';
+import { formatLanguageName } from '../../utils/languageHelpers';
 import { SrsLegend } from '../mistakes/SrsLegend';
 import { CoachingLadderItem } from './CoachingLadderItem';
 import { CoachingMistakeItem } from './CoachingMistakeItem';
@@ -68,7 +69,7 @@ export function DebriefCoachingSection({
       mistakes,
       isRubyAst,
       bcp47: profile?.bcp47 ?? session.language,
-      languageName: profile?.nameVi ?? session.language,
+      languageName: profile ? formatLanguageName(profile) : session.language,
       pin,
       sourceFor: (turnIndex, utterance) =>
         resolveSourceTurn({

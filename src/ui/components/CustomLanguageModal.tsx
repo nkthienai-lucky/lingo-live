@@ -5,6 +5,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
+import { formatLanguageName } from '../utils/languageHelpers';
 import { ModalShell } from './ModalShell';
 
 export interface CustomLanguageModalProps {
@@ -84,7 +85,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
       setFeedback({
         kind: 'success',
         message: t('components.customLanguageModal.registerSuccess', {
-          name: registered.nameVi,
+          name: formatLanguageName(registered),
           code: registered.code,
         }),
       });
@@ -198,7 +199,9 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
                   <span className="rounded bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
                     {profile.code}
                   </span>
-                  <span className="font-medium text-[var(--text-primary)]">{profile.nameVi}</span>
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {formatLanguageName(profile)}
+                  </span>
                   <span className="text-[var(--text-secondary)]">({profile.bcp47})</span>
                 </div>
 

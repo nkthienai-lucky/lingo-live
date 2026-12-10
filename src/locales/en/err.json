@@ -65,5 +65,15 @@
     "lww_merged": "Merged changes from another device.",
     "wrong_passphrase": "That sync passphrase is not correct. Please try again.",
     "invalid_payload": "The sync data was invalid, so it was skipped this time."
+  },
+  "oauth": {
+    "not_configured": "The server has no Google OAuth environment variables set (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).",
+    "cancelled": "You cancelled Google sign-in.",
+    "state_mismatch": "Your Google sign-in session expired. Please sign in again.",
+    "verify_failed": "Could not verify your Google account with the server. Please try again.",
+    "incomplete": "Google sign-in did not finish. Please try again."
+  },
+  "platform": {
+    "unsupported_target": "This platform is not supported."
   }
 }

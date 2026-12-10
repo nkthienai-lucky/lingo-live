@@ -11,5 +11,69 @@
     "wizardCta": "Thiết lập nhanh",
     "tryCta": "Nói thử không cần key",
     "later": "Để sau"
+  },
+  "plan": {
+    "lesson": "Bài {{order}}: {{title}}",
+    "mistakes": {
+      "title": "Ôn {{count}} lỗi đến hạn SRS",
+      "subtitle_active": "Gợi nhớ chủ động: {{hints}} — tự nói lại mẫu câu đúng với Coach."
+    },
+    "phrases": {
+      "title": "Ôn {{count}} cụm câu Sổ tay"
+    },
+    "weakness": {
+      "title": "Cải thiện {{axis}} ({{percent}}%)"
+    },
+    "axis": {
+      "pronunciation": {
+        "label": "Phát âm & Ngữ điệu",
+        "subtitle": "Luyện đọc chậm và chỉnh phát âm từng câu trọng tâm."
+      },
+      "fluency": {
+        "label": "Độ lưu loát & Phản xạ",
+        "subtitle": "Bài tập 4-3-2 giúp tăng tốc độ và giảm ngập ngừng."
+      },
+      "grammar": {
+        "label": "Ngữ pháp & Cấu trúc",
+        "subtitle": "Luyện sửa ngữ pháp trực tiếp với AI Coach."
+      },
+      "lexical": {
+        "label": "Vốn từ & Diễn đạt",
+        "subtitle": "Nghe & kể lại để mở rộng vốn từ diễn đạt tự nhiên."
+      }
+    },
+    "upgrade": {
+      "title": "Nâng cấp diễn đạt buổi trước"
+    },
+    "exam": {
+      "title": "Luyện đề: {{title}}",
+      "title_default": "Luyện đề thi Speaking chuẩn giờ",
+      "subtitle_default": "Ôn phản xạ & trả lời đúng cấu trúc đề {{band}}."
+    }
+  },
+  "placement": {
+    "rung1": {
+      "label": "Nấc 1 · Chào hỏi & giới thiệu (20s)",
+      "hint": "Nói tên, nghề nghiệp hoặc nơi sống trong 1–2 câu ngắn."
+    },
+    "rung2": {
+      "label": "Nấc 2 · Thói quen hằng ngày (30s)",
+      "hint": "Kể bạn thường làm gì vào buổi sáng hoặc cuối tuần."
+    },
+    "rung3": {
+      "label": "Nấc 3 · Kể chuyện quá khứ (45s)",
+      "hint": "Kể ngắn một trải nghiệm hoặc chuyến đi đáng nhớ gần đây."
+    },
+    "rung4": {
+      "label": "Nấc 4 · Ý kiến ngắn (60s)",
+      "hint": "Nêu quan điểm và 1 lý do về thói quen học hoặc làm việc từ xa."
+    },
+    "rationale": {
+      "skipped": "Bạn đã bỏ qua bài kiểm tra nhanh; hệ thống xếp lộ trình Beginner A0 để làm quen từng bước.",
+      "too_short": "Chưa ghi nhận đủ giọng nói ở Nấc 1–2 (< 2 giây). Hệ thống xếp bạn vào Beginner A0 kèm khung câu gợi ý.",
+      "heuristic": "Ước lượng cục bộ từ {{sec}}s nói thực tế: đề xuất mức {{level}}.",
+      "offline": "Không thể gọi Evaluator trực tuyến; ước lượng tạm mức {{level}} dựa trên thời lượng nói.",
+      "calibrated": "{{base}} (Gemini Decision 1 hiệu chuẩn: {{cefr}} · {{pct}}% tin cậy)"
+    }
   }
 }

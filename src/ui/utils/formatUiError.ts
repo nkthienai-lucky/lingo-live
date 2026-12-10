@@ -1,24 +1,35 @@
-import { ERROR_CATALOG, LingoAppError } from '../../core/errors/AppError';
+import {
+  ERROR_CATALOG,
+  LingoAppError,
+  type AppError,
+  type ErrorCatalogEntry,
+} from '../../core/errors/AppError';
 import { scrubSecrets } from '../../core/storage/DiagnosticsScrubber';
 import { t, type LocaleKey } from '../../locales';
 
 export interface UiErrorParts {
-  /** Human sentence in Vietnamese: what happened, whether data is safe, what to do. */
+  /** Human sentence in the active UI locale: what happened, whether data is safe, what to do. */
   message: string;
   /** Canonical `LL-*` code, shown small and copyable. Absent for non-`AppError` failures. */
   code?: string;
 }
 
 /**
- * Resolves the user-facing sentence of an `AppError`: an explicit `userMessageVi` override
- * (context-specific copy) wins; otherwise the `err.*` locale entry of its `messageKey`; the catalog
- * text is the last fallback. Always scrubbed of key/token fragments (`SPEC-ERR-01`).
+ * Resolves the user-facing sentence of any `AppError` in the ACTIVE UI locale. The `err.*` entry of
+ * its `messageKey` (or, when the object carries none, of its catalog code) is used unless the error
+ * carries context-specific copy: a `userMessageVi` that differs from the catalog text AND no
+ * `messageKey` of its own. An override that brings its own `messageKey` is localized through that key.
+ * `userMessageVi` (Vietnamese) is only the last fallback. Always scrubbed of key/token fragments
+ * (`SPEC-ERR-01`).
  */
-export function resolveErrorMessage(err: LingoAppError): string {
-  const isOverride = err.userMessageVi !== ERROR_CATALOG[err.code].userMessageVi;
-  if (!isOverride && err.messageKey) {
-    const localized = t(err.messageKey as LocaleKey);
-    if (localized !== err.messageKey) {
+export function resolveErrorMessage(err: AppError): string {
+  const catalog = ERROR_CATALOG[err.code] as ErrorCatalogEntry | undefined;
+  const isOverride = catalog !== undefined && err.userMessageVi !== catalog.userMessageVi;
+  const ownKey = err.messageKey !== undefined && err.messageKey !== catalog?.messageKey;
+  const key = err.messageKey ?? catalog?.messageKey;
+  if (key && (!isOverride || ownKey)) {
+    const localized = t(key as LocaleKey);
+    if (localized !== key) {
       return scrubSecrets(localized);
     }
   }
@@ -37,7 +48,7 @@ export function formatUiErrorParts(err: unknown, fallback = t('errors.generic'))
 }
 
 /**
- * One-line Vietnamese alert string: message first, technical code after it (`UX-NAV-48`).
+ * One-line alert string in the active UI locale: message first, technical code after it (`UX-NAV-48`).
  * Use `formatUiErrorParts` when the code needs its own (smaller, copyable) element.
  */
 export function formatUiError(err: unknown, fallback = t('errors.generic')): string {
