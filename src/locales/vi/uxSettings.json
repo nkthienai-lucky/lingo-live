@@ -10,9 +10,6 @@
     "approx": "≈ {{tokens}}",
     "note": "Ước tính theo {{rate}} token mỗi giây âm thanh bạn nói; chưa tính phần AI trả lời và bước chấm điểm. Dùng để so với hạn mức của key, không phải hóa đơn."
   },
-  "nav": {
-    "label": "Đi tới nhóm cài đặt"
-  },
   "groups": {
     "connect": {
       "title": "Kết nối AI",
@@ -57,7 +54,6 @@
     "termsLink": "Điều khoản dịch vụ của Gemini API"
   },
   "key": {
-    "sectionDesc": "Kết nối trực tiếp với Google Gemini. Nơi lưu key được ghi rõ ở dòng “Đang lưu” bên dưới.",
     "bannerTitle": "Chỉ cần 1 Gemini API Key",
     "bannerBody": "App tự chọn model Gemini tối ưu. Nơi lưu key được ghi ở dòng “Đang lưu” bên dưới.",
     "show": "Hiện API Key",
@@ -193,11 +189,9 @@
     "deleteError": "Không xóa được bài này.",
     "aiTitle": "Tình huống do AI tạo",
     "aiCount_other": "{{count}} tình huống do AI tạo.",
-    "aiNone": "Chưa có tình huống nào do AI tạo.",
     "aiHint": "Mở Danh mục tình huống để xem hoặc xóa từng mục.",
     "langTitle": "Ngôn ngữ tùy chỉnh",
     "langCount_other": "{{count}} ngôn ngữ đã đăng ký.",
-    "langNone": "Chưa đăng ký ngôn ngữ tùy chỉnh nào.",
     "langManage": "Quản lý ngôn ngữ tùy chỉnh",
     "chooseJson": "Chọn .json"
   },
@@ -232,5 +226,23 @@
     "languageEn": "English",
     "languageLoading": "Đang tải bản dịch…",
     "languageLoadFailed": "Không tải được bản dịch. Giữ nguyên ngôn ngữ hiện tại."
+  },
+  "summary": {
+    "noKey": "Chưa có key",
+    "micHandsFree": "Rảnh tay",
+    "micPushToTalk": "Nhấn và giữ",
+    "speaking": "{{mic}} · {{minutes}} phút/ngày",
+    "a11yDefault": "Mặc định",
+    "a11yChanged_other": "{{count}} tuỳ chỉnh",
+    "themeSystem": "Theo hệ thống",
+    "themeDark": "Tối",
+    "themeLight": "Sáng",
+    "appearance": "{{theme}} · {{language}}",
+    "dataLocal": "Chỉ trên máy này",
+    "dataSignedIn": "Đã đăng nhập Google",
+    "contentEmpty": "Chưa có nội dung",
+    "content": "{{byo}} bài BYO · {{ai}} do AI tạo",
+    "advancedAuto": "Model tự động",
+    "advancedCustom": "Model tuỳ chỉnh"
   }
 }

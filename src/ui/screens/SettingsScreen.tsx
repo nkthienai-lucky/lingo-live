@@ -1,17 +1,17 @@
 import '../../locales/lazy/settings';
 import { t } from '../../locales';
 import { LibrarySettingsPanel } from '../components/library/LibrarySettingsPanel';
-import { SettingsNav } from '../components/settings/SettingsNav';
 
 /**
- * Dedicated Settings Screen (separated cleanly from Learner Library): eight ordered groups
- * (AI connection, speaking, accessibility, appearance, data & sync, my content, advanced, danger zone).
+ * Dedicated Settings Screen (separated cleanly from Learner Library): one calm list of eight rows
+ * (AI connection, speaking, accessibility, appearance, data & sync, my content, advanced, danger zone),
+ * each showing a summary of its current values and opening in place. Short enough to need no jump nav.
  */
 export function SettingsScreen() {
   return (
     <main
       tabIndex={-1}
-      className="lingo-panel-in mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 pb-28 sm:py-6 sm:pb-10 focus:outline-none"
+      className="lingo-panel-in mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5 pb-28 sm:py-6 sm:pb-10 focus:outline-none"
     >
       <header className="flex flex-col gap-1">
         <h1
@@ -25,10 +25,7 @@ export function SettingsScreen() {
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <SettingsNav />
-        <LibrarySettingsPanel />
-      </div>
+      <LibrarySettingsPanel />
     </main>
   );
 }

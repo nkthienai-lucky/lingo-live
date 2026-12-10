@@ -55,7 +55,7 @@ test.describe('Settings v2 (mobile)', () => {
     skipOutsideMobileProjects(testInfo);
     await openSettings(page);
 
-    await expect(page.locator('section[id^="settings-group-"] > header > h2')).toHaveText([
+    await expect(page.locator('section[id^="settings-group-"] [id$="-name"]')).toHaveText([
       'Kết nối AI',
       'Luyện nói',
       'Trợ năng',

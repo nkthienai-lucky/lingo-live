@@ -74,7 +74,7 @@ test.describe('English UI locale', () => {
     await expect(language.getByRole('radio', { name: 'English' })).toBeFocused();
 
     // Settings (a lazy screen): every group is open here, so scan the whole page.
-    await expect(page.locator('section[id^="settings-group-"] > header > h2')).toHaveText([
+    await expect(page.locator('section[id^="settings-group-"] [id$="-name"]')).toHaveText([
       'Connect AI',
       'Speaking',
       'Accessibility',

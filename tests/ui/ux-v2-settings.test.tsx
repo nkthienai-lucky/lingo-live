@@ -56,7 +56,9 @@ describe('WP-2.4 Settings v2', () => {
   describe('group order & structure (UX-NAV-46)', () => {
     it('renders the eight groups in priority order as h2 headings', () => {
       render(<SettingsScreen />);
-      const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+      const h2 = screen
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.querySelector('[id$="-name"]')?.textContent);
       expect(h2).toEqual([
         'Kết nối AI',
         'Luyện nói',
@@ -78,17 +80,31 @@ describe('WP-2.4 Settings v2', () => {
       expect(screen.getByTestId('settings-token-table')).toHaveTextContent('chưa tính phần AI');
     });
 
-    it('has a jump list that moves focus to the chosen group heading (UX-NAV-49)', () => {
+    it('is ONE surface: every row carries a summary of its current values and there is no jump nav', () => {
+      useSettingsGroupsStore.setState({ open: {}, initialized: true });
+      useAppStore.setState({ apiKeys: [], activeKeyId: null });
       render(<SettingsScreen />);
-      const nav = screen.getByRole('navigation', { name: 'Đi tới nhóm cài đặt' });
-      expect(within(nav).getAllByRole('button')).toHaveLength(8);
-      fireEvent.click(within(nav).getByRole('button', { name: 'Trợ năng' }));
-      expect(within(nav).getByRole('button', { name: 'Trợ năng' })).toHaveAttribute(
-        'aria-current',
-        'true',
-      );
-      expect(document.activeElement).toHaveTextContent('Trợ năng');
-      expect(document.activeElement?.tagName).toBe('H2');
+      expect(screen.queryByRole('navigation', { name: /nhóm cài đặt/i })).toBeNull();
+      const summary = (id: string) => screen.getByTestId(`settings-group-summary-${id}`);
+      expect(summary('connect')).toHaveTextContent('Chưa có key');
+      expect(summary('speaking')).toHaveTextContent(/Nhấn và giữ · \d+ phút\/ngày/);
+      expect(summary('a11y')).toHaveTextContent('Mặc định');
+      expect(summary('appearance')).toHaveTextContent(/Tiếng Việt/);
+      expect(summary('data')).toHaveTextContent('Chỉ trên máy này');
+      expect(summary('content')).toHaveTextContent('Chưa có nội dung');
+      expect(summary('advanced')).toHaveTextContent('Model tự động');
+      // Row and content share a card: the heading's section is the only container of its own panel.
+      const section = document.getElementById('settings-group-speaking') as HTMLElement;
+      expect(section.querySelector('#settings-group-speaking-panel')).not.toBeNull();
+    });
+
+    it('counts changed accessibility options in the summary', () => {
+      useSettingsGroupsStore.setState({ open: {}, initialized: true });
+      useAppStore.setState((s) => ({
+        settings: { ...s.settings, hapticsEnabled: false, transcriptFontScale: 'lg' },
+      }));
+      render(<SettingsScreen />);
+      expect(screen.getByTestId('settings-group-summary-a11y')).toHaveTextContent('2 tuỳ chỉnh');
     });
 
     it('has no serious/critical axe violations', async () => {
@@ -341,7 +357,7 @@ describe('WP-2.4 Settings v2', () => {
 });
 
 describe('Settings groups are collapsible (short list instead of one endless page)', () => {
-  it('starts with only "Kết nối AI" open, opens a group on tap and via the jump list', async () => {
+  it('starts with only "Kết nối AI" open, opens a group on tap', async () => {
     useSettingsGroupsStore.setState({ open: {}, initialized: false });
     render(<SettingsScreen />);
     const toggle = (id: string) => screen.getByTestId(`settings-group-toggle-${id}`);
@@ -353,9 +369,5 @@ describe('Settings groups are collapsible (short list instead of one endless pag
     expect(toggle('speaking')).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(toggle('speaking'));
     expect(toggle('speaking')).toHaveAttribute('aria-expanded', 'false');
-
-    // The jump list opens the target group before scrolling to it.
-    fireEvent.click(screen.getByTestId('settings-nav-danger'));
-    expect(toggle('danger')).toHaveAttribute('aria-expanded', 'true');
   });
 });

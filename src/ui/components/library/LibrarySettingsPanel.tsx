@@ -8,6 +8,7 @@ import { ConnectAiSection } from '../settings/ConnectAiSection';
 import { DangerZoneSection } from '../settings/DangerZoneSection';
 import { DataSyncSection } from '../settings/DataSyncSection';
 import { MyContentSection } from '../settings/MyContentSection';
+import { SettingsGroupList } from '../settings/SettingsGroup';
 import { useSettingsGroupsStore } from '../settings/groupsStore';
 import { SpeakingSection } from '../settings/SpeakingSection';
 
@@ -38,7 +39,10 @@ export function LibrarySettingsPanel() {
 
   // First visit: show a short list of collapsed groups. A layout effect, so there is no open -> closed flash.
   useLayoutEffect(() => {
-    useSettingsGroupsStore.getState().initCollapsed(GROUP_IDS);
+    // A learner who already has a key sees the calm list (everything closed, summaries visible); one
+    // without a key lands on the group that gets them speaking.
+    const hasKey = useAppStore.getState().apiKeys.some((k) => k.isActive);
+    useSettingsGroupsStore.getState().initCollapsed(GROUP_IDS, hasKey ? [] : ['connect']);
   }, []);
 
   useEffect(() => {
@@ -66,15 +70,17 @@ export function LibrarySettingsPanel() {
   }, [settingsFocusSection, clearSettingsFocusSection]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <ConnectAiSection />
-      <SpeakingSection />
-      <AccessibilitySection />
-      <AppearanceSection />
-      <DataSyncSection ref={exportBackupBtnRef} />
-      <MyContentSection />
-      <AdvancedSection />
-      <DangerZoneSection />
+    <div className="flex flex-col gap-4">
+      <SettingsGroupList>
+        <ConnectAiSection />
+        <SpeakingSection />
+        <AccessibilitySection />
+        <AppearanceSection />
+        <DataSyncSection ref={exportBackupBtnRef} />
+        <MyContentSection />
+        <AdvancedSection />
+        <DangerZoneSection />
+      </SettingsGroupList>
 
       <footer className="pb-4 text-center text-xs text-[var(--text-secondary)]">
         {t('app.versionLabel', {

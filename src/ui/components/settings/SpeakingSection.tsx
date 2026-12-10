@@ -26,10 +26,19 @@ export function SpeakingSection() {
   return (
     <SettingsGroup
       id="speaking"
+      icon={Mic}
+      summary={t('uxSettings.summary.speaking', {
+        mic: t(
+          settings.micMode === 'push_to_talk'
+            ? 'uxSettings.summary.micPushToTalk'
+            : 'uxSettings.summary.micHandsFree',
+        ),
+        minutes: goal,
+      })}
       title={t('uxSettings.groups.speaking.title')}
       description={t('uxSettings.groups.speaking.desc')}
     >
-      <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <div className="flex flex-col gap-4">
         {error && (
           <InlineAlert tone="danger" className="text-xs">
             {error}

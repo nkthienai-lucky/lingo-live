@@ -227,7 +227,7 @@ describe('HF-02/HF-03 Settings recovery entry points', () => {
       useAppStore.setState({ settingsFocusSection: 'sync', activeScreen: 'settings' });
       render(<SettingsScreen />);
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 2, name: 'Dữ liệu & Đồng bộ' })).toHaveFocus();
+        expect(screen.getByRole('heading', { level: 2, name: /^Dữ liệu & Đồng bộ/ })).toHaveFocus();
       });
       expect(useAppStore.getState().settingsFocusSection).toBeNull();
     });
