@@ -53,7 +53,7 @@
     "quota": "Key miễn phí có hạn mức: khi hết, Gemini báo lỗi 429. Hãy chờ một lúc hoặc dùng key khác.",
     "local": "Lịch sử, lỗi sai, cụm từ, cài đặt và ghi âm (WAV) nằm trên máy của bạn. Ghi âm không bao giờ được tải lên máy chủ LingoLive.",
     "google": "Khi luyện nói, giọng nói và lời thoại đi thẳng từ máy bạn tới Google (Gemini API), không qua máy chủ LingoLive.",
-    "freeTier": "Với gói miễn phí của Gemini API, Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt; gói trả phí thì không (EEA, Thụy Sĩ và Anh áp dụng điều khoản như gói trả phí). Hãy đọc điều khoản của Google để chắc chắn.",
+    "freeTier": "Với gói miễn phí của Gemini API (chưa bật thanh toán), Google có thể dùng nội dung để cải thiện sản phẩm và người duyệt có thể đọc; đừng nói thông tin nhạy cảm hay cá nhân. Khi bật thanh toán thì không bị dùng như vậy. Ở EEA, Thụy Sĩ và Anh, điều khoản dữ liệu của gói trả phí áp dụng cho cả gói miễn phí. Đây chỉ là bản tóm tắt, hãy đọc điều khoản của Google.",
     "termsLink": "Điều khoản dịch vụ của Gemini API"
   },
   "key": {

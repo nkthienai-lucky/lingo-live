@@ -77,7 +77,7 @@
     "title": "Dữ liệu của bạn đi đâu?",
     "local": "Lịch sử, lỗi sai, cụm từ và ghi âm (WAV) nằm trên máy bạn; LingoLive không tải ghi âm lên máy chủ.",
     "google": "Khi nói với AI, giọng nói và lời thoại đi thẳng từ máy bạn tới Google (Gemini API) bằng key của bạn, không qua máy chủ LingoLive.",
-    "freeTier": "Với key miễn phí, Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt; key trả phí thì không (EEA, Thụy Sĩ, Anh áp dụng như trả phí). Đây là bản tóm tắt, hãy đọc điều khoản của Google.",
+    "freeTier": "Với key miễn phí (chưa bật thanh toán), Google có thể dùng nội dung để cải thiện sản phẩm và người duyệt có thể đọc; đừng nói thông tin nhạy cảm hay cá nhân. Key có bật thanh toán thì không bị dùng như vậy. Ở EEA, Thụy Sĩ và Anh, điều khoản dữ liệu của gói trả phí áp dụng cho cả gói miễn phí. Đây chỉ là bản tóm tắt, hãy đọc điều khoản của Google.",
     "termsLink": "Điều khoản dịch vụ của Gemini API"
   },
   "tpm": {
