@@ -8,6 +8,12 @@ import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import { KeyVaultModal } from '../../src/ui/components/KeyVaultModal';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 // Test-only model IDs: deliberately fake names, never real Gemini IDs (BR-01).
 const AUTO_LIVE = 'test-auto-live-model';

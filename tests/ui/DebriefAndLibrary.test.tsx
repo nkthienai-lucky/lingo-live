@@ -24,6 +24,12 @@ import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
 import { StudyPathPanel } from '../../src/ui/components/m3/StudyPathPanel';
 import { useUiEphemeralStore } from '../../src/state/uiEphemeralStore';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 function makeDefaultSettings(overrides: Partial<AppSettings> = {}): AppSettings {
   return {

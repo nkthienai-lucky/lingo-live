@@ -32,6 +32,12 @@ import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 import { StageScreen } from '../../src/ui/screens/StageScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 function makeFullM2Manifest(): PackManifest {
   return {

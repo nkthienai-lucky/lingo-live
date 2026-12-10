@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from '../../../locales';
+import { useSettingsGroupsStore } from './groupsStore';
 
 const GROUP_IDS = [
   'connect',
@@ -42,6 +43,7 @@ export function SettingsNav() {
 
   const jump = (id: GroupId) => {
     setCurrent(id);
+    useSettingsGroupsStore.getState().openGroup(id);
     const section = document.getElementById(`settings-group-${id}`);
     section?.scrollIntoView?.({
       block: 'start',

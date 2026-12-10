@@ -7,6 +7,7 @@ import {
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
 import { setHomeAxes } from './helpers/homeSetup';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 const MOCK_KEY_M4 = 'AIzaSyTEST_MOCK_KEY_M4_PRIMARY_1111';
 
@@ -300,6 +301,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
 
     // Switch to PTT in settings so Active Speaking can accumulate deterministically in Stage
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await openTab(page, 'explore');
 

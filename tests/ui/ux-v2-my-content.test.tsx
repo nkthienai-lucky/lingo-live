@@ -6,6 +6,12 @@ import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting } from '../../src/state/sessionStore';
 import { ByoContentModal } from '../../src/ui/components/ByoContentModal';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 function makePack(id: string, titleVi: string, extra: Partial<ScenarioPack> = {}): ScenarioPack {
   return {

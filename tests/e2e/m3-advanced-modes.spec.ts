@@ -8,6 +8,7 @@ import {
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
 import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 const MOCK_KEY_M3 = 'AIzaSyTEST_MOCK_KEY_M3_PRIMARY_1111';
 
@@ -474,6 +475,8 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+
+    await openAllSettingsGroups(page);
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 5/)).toBeVisible();
     await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByTestId('google-sync-now-btn')).toBeEnabled();

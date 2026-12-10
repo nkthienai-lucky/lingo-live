@@ -3,6 +3,10 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Cài đặt gọn hơn và CI nhanh hơn (`M5`)
+- `feat:` **Cài đặt thu gọn**: tám nhóm thành các hàng bấm để mở/đóng (`aria-expanded`), chỉ *Kết nối AI* mở sẵn; thanh chip nhảy và liên kết khôi phục lỗi tự mở nhóm tương ứng; bảng token thu vào mục bấm để xem; khoảng cách giữa các nhóm gọn hơn. Trang cao `5.506 px -> 2.570 px` trên điện thoại (nhóm đóng hết còn ~1.200 px).
+- `ci:` Tách một job ~40 phút thành `quality`, `unit`, `bundle`, ma trận E2E (chromium, mobile-chromium; webkit và mobile-webkit mỗi project 2 nhóm `axe`/`flows`) và `security` chạy song song; job tổng hợp giữ tên `Validate, Test, Bundle & E2E`; `concurrency` huỷ run cũ của cùng PR; deploy preview + Lighthouse chạy song song với E2E; cache trình duyệt Playwright. Tổng thời gian một run `~12 phút` (trước đó `~40`).
+
 ### Hiệu năng trang chủ (`M5`)
 - `perf:` **Lighthouse `/` về 0,91** (local, median 7 lần; trước đó 0,70 trên CI): thẻ "Bắt đầu nói trong 5 chạm" — phần tử LCP của khách mới — render ngay từ entry thay vì chờ chunk lazy của hero (hiện lúc ~450 ms thay vì ~176 ms như `main`); chuỗi của thẻ nằm trong mảnh locale eager `uxHome.entry` nên không phá quy tắc cách ly locale lazy. Entry web `143.551 B`. Không đổi ngưỡng Lighthouse nào (`/` >= 0,90, route lazy >= 0,80).
 - `perf:` `bootstrap` tải manifest song song với việc mở DB/đọc snapshot (trước đó nối tiếp) và không còn chờ `storage.persist()` (chỉ là gợi ý) trước lần render đầu; LCP quan sát `289 -> 258 ms`, Lighthouse `/` local `0,91–0,92` ở 9/9 lần đo.

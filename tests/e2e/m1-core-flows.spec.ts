@@ -8,6 +8,7 @@ import {
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
 import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 const MOCK_KEY_PRIMARY = 'AIzaSyTEST_MOCK_KEY_E2E_PRIMARY_1111';
 const MOCK_KEY_SECOND = 'AIzaSyTEST_MOCK_KEY_E2E_SECOND_2222';
@@ -484,6 +485,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // Configure Push-to-Talk in Settings
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
@@ -783,6 +785,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // Switch to PTT and configure Evaluator 429 for TC-19
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
     await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
@@ -835,6 +838,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     // WP-2.4: Settings is organised in ordered groups; no legacy sync-token clutter
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     const settingsGroups = [
       'Kết nối AI',
       'Luyện nói',
@@ -1020,6 +1024,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
 
     await expect(page.getByText('Đã kết nối Google')).toBeVisible();
     await expect(page.getByText('e2e@example.com')).toBeVisible();
@@ -1036,6 +1041,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('hit the ground running')).toBeVisible();
     await expect(page.getByText('bắt tay vào việc ngay lập tức và hiệu quả')).toBeVisible();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
 
     const syncPanel = page.getByRole('region', { name: /Đồng bộ đám mây/i });
 

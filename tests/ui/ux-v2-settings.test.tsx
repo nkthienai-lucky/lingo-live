@@ -8,6 +8,12 @@ import { CloudSyncSettingsPanel } from '../../src/ui/components/CloudSyncSetting
 import { GeminiApiKeyPanel } from '../../src/ui/components/GeminiApiKeyPanel';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 import { seriousAxeViolations } from './helpers/axeScan';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 const FORBIDDEN_WHEN_SYNCED = /chỉ lưu cục bộ|đầu-cuối|đầu cuối|end-to-end|E2EE/i;
 
@@ -321,5 +327,25 @@ describe('WP-2.4 Settings v2', () => {
       expect(await screen.findByRole('alert')).toBeInTheDocument();
       expect(useAppStore.getState().lastAppError).toBeNull();
     });
+  });
+});
+
+describe('Settings groups are collapsible (short list instead of one endless page)', () => {
+  it('starts with only "Kết nối AI" open, opens a group on tap and via the jump list', async () => {
+    useSettingsGroupsStore.setState({ open: {}, initialized: false });
+    render(<SettingsScreen />);
+    const toggle = (id: string) => screen.getByTestId(`settings-group-toggle-${id}`);
+    expect(toggle('connect')).toHaveAttribute('aria-expanded', 'true');
+    for (const id of ['speaking', 'a11y', 'appearance', 'data', 'content', 'advanced', 'danger']) {
+      expect(toggle(id)).toHaveAttribute('aria-expanded', 'false');
+    }
+    fireEvent.click(toggle('speaking'));
+    expect(toggle('speaking')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle('speaking'));
+    expect(toggle('speaking')).toHaveAttribute('aria-expanded', 'false');
+
+    // The jump list opens the target group before scrolling to it.
+    fireEvent.click(screen.getByTestId('settings-nav-danger'));
+    expect(toggle('danger')).toHaveAttribute('aria-expanded', 'true');
   });
 });

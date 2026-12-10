@@ -1,4 +1,4 @@
-import { KeyRound } from 'lucide-react';
+import { ChevronRight, KeyRound } from 'lucide-react';
 import {
   AUDIO_TOKENS_PER_SECOND,
   speakingMinutesToTokens,
@@ -38,11 +38,18 @@ export function ConnectAiSection() {
           </div>
         </div>
         <GeminiApiKeyPanel showLocalSecurityBanner={false} />
-        <div data-testid="settings-token-table" className="flex flex-col gap-1.5">
-          <table className="w-full max-w-sm border-collapse text-xs">
-            <caption className="pb-1.5 text-left text-xs font-semibold text-[var(--text-primary)]">
+        <details data-testid="settings-token-table" className="group flex flex-col gap-1.5">
+          <summary className="lingo-focusable min-h-11 cursor-pointer list-none rounded-lg text-xs font-semibold text-[var(--text-primary)] marker:content-none">
+            <span className="inline-flex min-h-11 items-center gap-1.5">
+              <ChevronRight
+                className="h-3.5 w-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
               {t('uxSettings.cost.title')}
-            </caption>
+            </span>
+          </summary>
+          <table className="w-full max-w-sm border-collapse text-xs">
+            <caption className="sr-only">{t('uxSettings.cost.title')}</caption>
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-left text-[var(--text-secondary)]">
                 <th scope="col" className="py-1.5 font-medium">
@@ -71,7 +78,7 @@ export function ConnectAiSection() {
           <p className="text-xs text-[var(--text-secondary)]">
             {t('uxSettings.cost.note', { rate: AUDIO_TOKENS_PER_SECOND })}
           </p>
-        </div>
+        </details>
       </section>
     </SettingsGroup>
   );

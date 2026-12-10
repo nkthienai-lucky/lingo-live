@@ -99,7 +99,7 @@ jobs:
       - name: Bundle Size & CSP Gate (< 180 KiB gzip-9)
         run: npm run check:bundle
 
-  # One job per browser project (WebKit is 2-3x slower than Chromium, so it is split in two shards):
+  # One job per browser project (WebKit is 2-3x slower than Chromium, so it is split in two groups):
   # they used to run back to back inside a single job (~25 min), now the slowest shard decides.
   e2e:
     name: E2E (${{ matrix.name }})
@@ -108,12 +108,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: chromium, project: chromium, browser: chromium, shard: '' }
-          - { name: mobile-chromium, project: mobile-chromium, browser: chromium, shard: '' }
-          - { name: webkit 1/2, project: webkit, browser: webkit, shard: '1/2' }
-          - { name: webkit 2/2, project: webkit, browser: webkit, shard: '2/2' }
-          - { name: mobile-webkit 1/2, project: mobile-webkit, browser: webkit, shard: '1/2' }
-          - { name: mobile-webkit 2/2, project: mobile-webkit, browser: webkit, shard: '2/2' }
+          - { name: chromium, project: chromium, browser: chromium, args: '' }
+          - { name: mobile-chromium, project: mobile-chromium, browser: chromium, args: '' }
+          # WebKit is 2-3x slower: the 22 axe scene tests run apart from the functional flows. (`--shard`
+          # splits by file and left almost every real test in one half.)
+          - { name: webkit axe, project: webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts' }
+          - { name: webkit flows, project: webkit, browser: webkit, args: '--grep-invert "UX v2 axe gate"' }
+          - { name: mobile-webkit axe, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts' }
+          - { name: mobile-webkit flows, project: mobile-webkit, browser: webkit, args: '--grep-invert "UX v2 axe gate"' }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -142,8 +144,8 @@ jobs:
       - name: Install Playwright browser (${{ matrix.browser }})
         run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      - name: Playwright ${{ matrix.project }} ${{ matrix.shard }}
-        run: npx playwright test --project=${{ matrix.project }} ${{ matrix.shard != '' && format('--shard={0}', matrix.shard) || '' }}
+      - name: Playwright ${{ matrix.name }}
+        run: npx playwright test --project=${{ matrix.project }} ${{ matrix.args }}
 
       - name: Upload Playwright Report on Failure
         if: failure()

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { AccessibilitySection } from '../settings/AccessibilitySection';
@@ -8,7 +8,19 @@ import { ConnectAiSection } from '../settings/ConnectAiSection';
 import { DangerZoneSection } from '../settings/DangerZoneSection';
 import { DataSyncSection } from '../settings/DataSyncSection';
 import { MyContentSection } from '../settings/MyContentSection';
+import { useSettingsGroupsStore } from '../settings/groupsStore';
 import { SpeakingSection } from '../settings/SpeakingSection';
+
+const GROUP_IDS = [
+  'connect',
+  'speaking',
+  'a11y',
+  'appearance',
+  'data',
+  'content',
+  'advanced',
+  'danger',
+] as const;
 
 /**
  * Settings page body (`UX-NAV-46`), eight groups ordered by importance:
@@ -24,10 +36,19 @@ export function LibrarySettingsPanel() {
   const clearSettingsFocusSection = useAppStore((s) => s.clearSettingsFocusSection);
   const exportBackupBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  // First visit: show a short list of collapsed groups. A layout effect, so there is no open -> closed flash.
+  useLayoutEffect(() => {
+    useSettingsGroupsStore.getState().initCollapsed(GROUP_IDS);
+  }, []);
+
   useEffect(() => {
     if (!settingsFocusSection) {
       return;
     }
+    // The control to focus may sit in a collapsed group: open it first.
+    useSettingsGroupsStore
+      .getState()
+      .openGroup(settingsFocusSection === 'model' ? 'connect' : 'data');
     // `sync` lands on the "Dữ liệu & Đồng bộ" heading (sign-in / passphrase live right below it).
     const syncHeading = document.getElementById('settings-group-data-title');
     syncHeading?.setAttribute('tabindex', '-1');
@@ -45,7 +66,7 @@ export function LibrarySettingsPanel() {
   }, [settingsFocusSection, clearSettingsFocusSection]);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-3">
       <ConnectAiSection />
       <SpeakingSection />
       <AccessibilitySection />
