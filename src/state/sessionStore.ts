@@ -1,6 +1,7 @@
 import { vibrateShort } from './haptics';
 import { create } from 'zustand';
 import { decodeWavPcm16 } from '../core/audio/wavEncoder';
+import { registerSessionStore } from './sessionPhase';
 import { createAppError } from '../core/errors/AppError';
 import type { LiveSetupOptions, LiveWsLike } from '../core/gemini/LiveWsClient';
 import { resolveModelFallbackCandidates } from '../core/gemini/modelFallback';
@@ -22,7 +23,7 @@ import type {
 } from '../core/storage/types';
 import { resolveUxSettings } from '../core/storage/uxSettingsDefaults';
 import { t } from '../locales';
-import { useAppStore } from './appStore';
+import { attachRecoveryIntentSubscription, useAppStore } from './appStore';
 import { useToastStore } from './toastStore';
 import {
   getExamScratchpadKey,
@@ -2748,6 +2749,9 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
 })) as import('zustand').StateCreator<SessionStoreState>);
 
 /** Triggers immediate hands-free barge-in during AI speech, flushing playback and opening the mic gate. */
+registerSessionStore(useSessionStore);
+attachRecoveryIntentSubscription(useSessionStore);
+
 export function bargeInAndSpeak(): void {
   (
     useSessionStore.getState() as SessionStoreState & { bargeInAndSpeak?: () => void }

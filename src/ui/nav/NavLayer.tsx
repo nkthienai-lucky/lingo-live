@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useAppStore, type AppScreen } from '../../state/appStore';
-import { useSessionStore } from '../../state/sessionStore';
+import { sessionShellActions, useSessionPhase } from '../../state/sessionPhase';
 import { LazyPanelBoundary } from '../components/LazyPanelBoundary';
 import { goToTab } from './goToTab';
 import { createNavHistory, type NavHistory } from './NavHistory';
@@ -27,14 +27,14 @@ function isLiveSession(state: string): boolean {
  */
 export default function NavLayer({ screen }: { screen: AppScreen }) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const sessionState = useSessionStore((s) => s.sessionState);
+  const sessionState = useSessionPhase((s) => s.sessionState);
   const historyRef = useRef<NavHistory | null>(null);
 
   useEffect(() => {
     const history = createNavHistory({
       getScreen: () => useAppStore.getState().activeScreen,
       goTo: goToTab,
-      getSessionState: () => useSessionStore.getState().sessionState,
+      getSessionState: () => useSessionPhase.getState().sessionState,
       requestEndSession: () => setIsConfirmOpen(true),
     });
     historyRef.current = history;
@@ -69,7 +69,7 @@ export default function NavLayer({ screen }: { screen: AppScreen }) {
           onEnd={() => {
             setIsConfirmOpen(false);
             // The learner confirmed in the dialog; Back alone never gets here (`BR-31`).
-            void useSessionStore.getState().endSession();
+            void sessionShellActions.endSession();
           }}
         />
       </Suspense>

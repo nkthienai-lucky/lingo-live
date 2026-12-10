@@ -2,7 +2,7 @@ import { Download } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import '../../../locales/lazy/platform';
 import { t } from '../../../locales';
-import { useSessionStore } from '../../../state/sessionStore';
+import { useSessionPhase } from '../../../state/sessionPhase';
 import type { SessionState } from '../../../state/sessionTypes';
 import { clearInstallEvent, getInstallEvent, subscribeInstallEvent } from './installEvent';
 
@@ -70,14 +70,14 @@ function detectIosSafari(): boolean {
  * at Idle after `MIN_COMPLETED_SESSIONS`; "Để sau" is remembered for 14 days. Lazy-loaded (`App`).
  */
 export default function InstallPrompt() {
-  const sessionState = useSessionStore((s) => s.sessionState);
+  const sessionState = useSessionPhase((s) => s.sessionState);
   const installEvent = useSyncExternalStore(subscribeInstallEvent, getInstallEvent, () => null);
   const [completed, setCompleted] = useState(() => readNumber(COMPLETED_SESSIONS_KEY) ?? 0);
   const [snoozedAt, setSnoozedAt] = useState(() => readNumber(INSTALL_SNOOZE_KEY));
 
   useEffect(
     () =>
-      useSessionStore.subscribe((state, prev) => {
+      useSessionPhase.subscribe((state, prev) => {
         if (state.sessionState === 'Debrief' && prev.sessionState !== 'Debrief') {
           const next = (readNumber(COMPLETED_SESSIONS_KEY) ?? 0) + 1;
           writeNumber(COMPLETED_SESSIONS_KEY, next);

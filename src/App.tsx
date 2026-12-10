@@ -10,7 +10,8 @@ import { createPlatformAdapters } from './adapters';
 import type { PlatformAdapters } from './core/storage/ports';
 import { t } from './locales';
 import { useAppStore, type AppScreen } from './state/appStore';
-import { useSessionStore, type SessionState } from './state/sessionStore';
+import { useSessionPhase } from './state/sessionPhase';
+import type { SessionState } from './state/sessionTypes';
 import { AppErrorBoundary } from './ui/components/AppErrorBoundary';
 import { LazyPanelBoundary } from './ui/components/LazyPanelBoundary';
 import { PwaUpdateBanner } from './ui/components/PwaUpdateBanner';
@@ -167,8 +168,8 @@ export function App() {
   const signInWithGoogle = useAppStore((s) => s.signInWithGoogle);
   const clearLastError = useAppStore((s) => s.clearLastError);
 
-  const sessionState = useSessionStore((s) => s.sessionState);
-  const evaluatingOrigin = useSessionStore((s) => s.evaluatingOrigin);
+  const sessionState = useSessionPhase((s) => s.sessionState);
+  const evaluatingOrigin = useSessionPhase((s) => s.evaluatingOrigin);
 
   const screen = canonicalScreen(activeScreen);
   const [isKeyVaultOpen, setIsKeyVaultOpen] = useState(false);

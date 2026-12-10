@@ -1,7 +1,7 @@
 import type { LanguageRegistry } from '../../core/languages/LanguageRegistry';
 import type { LanguageCode, LanguageProfile, TrainingMode } from '../../core/storage/types';
 import { t } from '../../locales';
-import { useSessionStore } from '../../state/sessionStore';
+import { sessionShellActions, useSessionPhase } from '../../state/sessionPhase';
 import { speakSample, type TtsStatus } from '../components/debrief/playback/tts';
 
 /** Translates a `LearningTrack` identifier into a localized Vietnamese display label. */
@@ -125,8 +125,10 @@ export function speakSampleWithBrowserTts(
   bcp47: string,
   options: { rate?: number } = {},
 ): TtsStatus {
-  const session = useSessionStore.getState();
-  const releaseMic = session.sessionState === 'Ready' ? session.suspendMicGate('sample_tts') : null;
+  const releaseMic =
+    useSessionPhase.getState().sessionState === 'Ready'
+      ? sessionShellActions.suspendMicGate('sample_tts')
+      : null;
   let safetyTimer: ReturnType<typeof setTimeout> | null = null;
   let released = false;
   const release = () => {

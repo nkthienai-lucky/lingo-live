@@ -2,7 +2,7 @@ import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
 import { Component, type ReactNode } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
-import { useSessionStore } from '../../state/sessionStore';
+import { sessionShellActions, useSessionPhase } from '../../state/sessionPhase';
 import { resetFailedLazyScreens } from '../utils/lazyWithRetry';
 import { canReloadNow, reloadApp } from '../utils/reloadApp';
 
@@ -46,9 +46,8 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   };
 
   private readonly handleHome = () => {
-    const session = useSessionStore.getState();
-    if (session.sessionState !== 'Idle') {
-      session.resetToIdle();
+    if (useSessionPhase.getState().sessionState !== 'Idle') {
+      sessionShellActions.resetToIdle();
     }
     useAppStore.getState().setActiveScreen('home');
     this.setState({ hasError: false });

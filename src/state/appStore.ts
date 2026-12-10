@@ -1067,38 +1067,41 @@ function clearPendingRecoverySection(): void {
 let recoveryIntentSubscribed = false;
 
 /**
- * Lazily subscribes to session errors. Deferred to runtime (bootstrap / first navigation) because
- * `sessionStore` statically imports this module; importing it at module load breaks the cycle.
+ * Subscribes to session errors so a recovery CTA can deep-link Settings. `sessionStore` calls this once
+ * when it loads (it imports this module, so the reverse static import would be a cycle); until then no
+ * session exists, hence nothing to observe — and the large store stays off the first-paint path.
  */
-function ensureRecoveryIntentSubscription(): void {
+export function attachRecoveryIntentSubscription(store: {
+  subscribe(
+    listener: (
+      state: { error: { recoveryAction?: unknown } | null },
+      prev: { error: { recoveryAction?: unknown } | null },
+    ) => void,
+  ): () => void;
+}): void {
   if (recoveryIntentSubscribed) return;
   recoveryIntentSubscribed = true;
-  void import('./sessionStore')
-    .then(({ useSessionStore }) => {
-      useSessionStore.subscribe((state, prev) => {
-        if (state.error && state.error !== prev.error) {
-          clearPendingRecoverySection();
-          activeErrorSection = recoveryActionToSettingsSection(state.error.recoveryAction);
-        } else if (!state.error && prev.error) {
-          clearPendingRecoverySection();
-          if (activeErrorSection) {
-            pendingRecoverySection = activeErrorSection;
-            pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
-          }
-          activeErrorSection = null;
-        }
-      });
-    })
-    .catch(() => {
-      recoveryIntentSubscribed = false;
-    });
+  store.subscribe((state, prev) => {
+    if (state.error && state.error !== prev.error) {
+      clearPendingRecoverySection();
+      activeErrorSection = recoveryActionToSettingsSection(
+        state.error.recoveryAction as Parameters<typeof recoveryActionToSettingsSection>[0],
+      );
+    } else if (!state.error && prev.error) {
+      clearPendingRecoverySection();
+      if (activeErrorSection) {
+        pendingRecoverySection = activeErrorSection;
+        pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
+      }
+      activeErrorSection = null;
+    }
+  });
 }
 
 export const useAppStore = create<AppStoreState>()((set, get) => ({
   ...buildInitialDataState(),
 
   async bootstrap(adapters, options = {}) {
-    ensureRecoveryIntentSubscription();
     const packLoader = options.packLoader ?? get().packLoader;
     const restClient = options.restClient ?? get().restClient;
     const languageRegistry = options.languageRegistry ?? get().languageRegistry;
@@ -1177,7 +1180,6 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   setActiveScreen(screen) {
-    ensureRecoveryIntentSubscription();
     if (screen !== 'settings') {
       clearPendingRecoverySection();
       set({ activeScreen: screen, settingsFocusSection: null });
