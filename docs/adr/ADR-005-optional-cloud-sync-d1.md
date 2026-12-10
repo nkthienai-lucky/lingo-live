@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `ADR-005` |
-| **Phiên bản** | `v1.4` *(UX-3: §4.1 ghi **hiện trạng `OD-07` (2026-12)** — `OD-07` là *RESOLVED một phần* (copy trung thực đã triển khai, mật mã chờ `D-1`); **không đổi quyết định và không đổi mật mã**; trước đó `v1.3` — UX-2 lượt A: §4 mục 4 ghi nhận copy giao diện đã được sửa cho đúng cơ chế; **không đổi quyết định và không đổi mật mã**; trước đó `v1.2`: thêm "Ghi chú đính chính (2026-12-09)" về nguồn khóa mã hóa `encryptedKeyVault`; trước đó `v1.1`: chống clock-skew `server_updated_at`, Single-Tenant fail-closed `503` & PBKDF2 `600_000`)* |
+| **Phiên bản** | `v1.5` *(2026-12-10: §4.2 triển khai `D-1`=P2 — đồng bộ API key E2EE bằng Sync Passphrase của người dùng, opt-in mặc định tắt, có đường nâng cấp gói cũ; `OD-07` RESOLVED; trước đó `v1.4`: UX-3: §4.1 ghi **hiện trạng `OD-07` (2026-12)** — `OD-07` là *RESOLVED một phần* (copy trung thực đã triển khai, mật mã chờ `D-1`); **không đổi quyết định và không đổi mật mã**; trước đó `v1.3` — UX-2 lượt A: §4 mục 4 ghi nhận copy giao diện đã được sửa cho đúng cơ chế; **không đổi quyết định và không đổi mật mã**; trước đó `v1.2`: thêm "Ghi chú đính chính (2026-12-09)" về nguồn khóa mã hóa `encryptedKeyVault`; trước đó `v1.1`: chống clock-skew `server_updated_at`, Single-Tenant fail-closed `503` & PBKDF2 `600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-09` |
+| **Cập nhật lần cuối** | `2026-12-10` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [06-tech-stack-and-deployment.md](../06-tech-stack-and-deployment.md) · [interface-and-protocol-spec.md](../specs/interface-and-protocol-spec.md) |
 
 ---
@@ -57,3 +57,19 @@ Mục 4 của §3 phía trên (đồng bộ `apiKeys`/`encryptedKeyVault` bằng
 - **Giao diện (`UX-2` lượt A, `WP-2.4`; `UX-3`, `WP-3.1`):** `KeySyncNotice` 4 trạng thái (`native`/`local`/`synced`/`pending`) theo `appStore.googleKeySyncActive`; ở `synced` copy nói khóa do máy chủ cấp theo tài khoản; khối *Dữ liệu của bạn đi đâu?* 3 dòng (audio/văn bản đi thẳng tới Google bằng key của người dùng, không qua máy chủ LingoLive; câu chữ free tier chờ duyệt `D-4`). Đăng xuất Google có xác nhận và **giữ** key cục bộ; *Xóa toàn bộ dữ liệu trên máy này* đăng xuất Google trước và **không** xóa bản trên máy chủ.
 - **Chưa làm:** công tắc opt-in *"Đồng bộ API key qua tài khoản Google"* mặc định tắt (`UX-NAV-11`, chờ `D-2`; hiện đăng nhập Google là tự đồng bộ key, không có đồng ý riêng); migration sang passphrase; review bảo mật.
 - **Phương án chờ chọn (`D-1`):** `P1` giữ nguyên + nói thật (đang áp dụng ngắn hạn), `P2` passphrase E2EE đúng ADR (đề xuất trung hạn), `P3` bọc khóa lai, `P4` ngừng đồng bộ key. Đề xuất của kế hoạch: `P2`, hoặc `P4` nếu không có nguồn lực review bảo mật trong quý — **đây chỉ là đề xuất, chưa phải quyết định.**
+
+### 4.2. Quyết định `D-1` = `P2` (2026-12-10) — đã triển khai
+
+**Quyết định:** đồng bộ API key là **opt-in (mặc định tắt)** và được mã hóa đầu-cuối bằng **Sync Passphrase do người dùng đặt**, đúng §3 mục 4. Giữ tính năng đồng bộ key (chủ sản phẩm không chọn `P4`); không dùng `P3`.
+
+| Thành phần | Hành vi |
+| :--- | :--- |
+| Khóa | `PBKDF2-HMAC-SHA-256` `600.000` vòng, `salt` 16 B, `iv` 12 B, `AES-256-GCM` từ Sync Passphrase (≥ `10` ký tự). **Passphrase chỉ ở RAM** (`appStore` biến module, `keySyncUnlocked`), mất khi tải lại/đăng xuất/xóa dữ liệu; không vào `AppSettings`, backup, diagnostics, log. |
+| Định dạng gói | **Không đổi** (`EncryptedVaultEnvelope` v1, server không đổi). Gói cũ và gói mới giống hệt về cấu trúc; khác nhau ở bí mật đầu vào. |
+| Bật (`startKeySync` → `enableKeySync`) | Kéo một lần không passphrase: không có gói trên máy chủ → `create` (đặt passphrase mới, mã hóa lại mọi key và `forceVaultPush`, `updatedAt = max(revision, now)` để thắng LWW); có gói → thử mở bằng `vaultKey` cũ: mở được → `migrate` (đã nhập key cục bộ, đặt passphrase mới rồi ghi đè gói), không mở được → `enter` (nhập passphrase đã đặt ở máy khác; sai → `LL-SYNC-804`, không ghi gì, không đổi cursor). |
+| `vaultKey` do server cấp | `GET /api/auth/vault-key` **chỉ còn dùng một lần để đọc gói cũ khi nâng cấp**; không còn dùng để mã hóa. Có thể gỡ endpoint sau khi mọi người dùng đã nâng cấp. |
+| Tắt (`disableKeySync`) | Xóa passphrase khỏi RAM, `syncIncludeApiKeys=false`, **giữ** key trên máy. Tùy chọn (mặc định bật) ghi đè bản trên máy chủ bằng **tombstone** (`deletedAt`, payload là phong bì hợp lệ nhưng ngẫu nhiên → ciphertext thật bị thay); các máy khác bỏ phong bì đang chờ passphrase. Nếu ghi đè thất bại thì **không** tắt (tránh trạng thái nửa vời). |
+| Khóa lại | Đăng xuất Google / tải lại: `locked` — dữ liệu vẫn đồng bộ, phần key chờ passphrase; mọi key vẫn dùng bình thường trên máy. |
+| Rủi ro còn lại | Quên passphrase = không khôi phục được bản đồng bộ (nhập lại key từ Google AI Studio). Client cũ chưa cập nhật không đọc được gói mới (báo `LL-SYNC-804`). Cần review bảo mật độc lập cho `BackupCrypto`/luồng này trước khi gọi là "đã kiểm toán". |
+
+Kiểm thử: `tests/state/ux-v2-key-sync.test.ts`, `tests/ui/ux-v2-key-sync-ui.test.tsx`, `tests/adapters/web/CloudSyncAdapter.test.ts` (hai thiết bị, nâng cấp gói cũ, opt-out qua D1 giả lập chạy `handleSyncRequest` thật).

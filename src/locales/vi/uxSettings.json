@@ -28,7 +28,7 @@
     },
     "appearance": {
       "title": "Giao diện",
-      "desc": "Chủ đề sáng hoặc tối."
+      "desc": "Ngôn ngữ giao diện và chủ đề sáng hoặc tối."
     },
     "data": {
       "title": "Dữ liệu & Đồng bộ",
@@ -69,14 +69,38 @@
   },
   "keySync": {
     "native": "Đang lưu: chỉ trên máy này. Đồng bộ chỉ khả dụng trên bản Web.",
-    "local": "Đang lưu: chỉ trên máy này. Nếu bạn đăng nhập Google, key sẽ được đồng bộ lên máy chủ LingoLive để dùng trên máy khác.",
-    "synced": "Đang lưu: trên máy này và bản đồng bộ trên máy chủ LingoLive. Key được mã hóa AES-GCM bằng khóa do máy chủ LingoLive cấp riêng cho tài khoản Google của bạn, nên bên vận hành máy chủ có khả năng giải mã.",
-    "pending": "Đã đăng nhập Google nhưng chưa đồng bộ được key (máy chủ chưa sẵn sàng hoặc chưa cấp khóa mã hóa). Key hiện chỉ nằm trên máy này."
+    "local": "Đang lưu: chỉ trên máy này. Muốn dùng key trên máy khác, hãy đăng nhập Google rồi bật đồng bộ API key.",
+    "off": "Đang lưu: chỉ trên máy này. Đồng bộ API key đang tắt.",
+    "locked": "Đồng bộ key đang bật nhưng cần cụm mật khẩu của bạn trong phiên này. Key vẫn dùng bình thường trên máy này.",
+    "synced": "Đang lưu: trên máy này và bản đã mã hóa trên máy chủ LingoLive. Key được mã hóa ngay trên máy bạn bằng cụm mật khẩu của bạn; máy chủ không đọc được.",
+    "enableBtn": "Bật đồng bộ API key",
+    "unlockBtn": "Nhập cụm mật khẩu",
+    "disableBtn": "Tắt đồng bộ key",
+    "starting": "Đang kiểm tra bản đồng bộ…",
+    "cancel": "Hủy",
+    "createTitle": "Tạo cụm mật khẩu đồng bộ",
+    "createBody": "API key sẽ được mã hóa ngay trên máy này bằng cụm mật khẩu bạn tự đặt, rồi mới gửi lên máy chủ. Máy chủ chỉ giữ bản đã mã hóa và không đọc được. Hãy dùng một cụm mật khẩu riêng, dài ít nhất {{count}} ký tự.",
+    "createWarning": "LingoLive không lưu và không thể khôi phục cụm mật khẩu này. Nếu quên, bạn chỉ cần tắt đồng bộ và nhập lại key từ Google AI Studio.",
+    "createSubmit": "Bật đồng bộ",
+    "enterTitle": "Nhập cụm mật khẩu đồng bộ",
+    "enterBody": "Nhập cụm mật khẩu bạn đã đặt khi bật đồng bộ key ở một thiết bị khác. Cụm mật khẩu chỉ được giữ trong bộ nhớ tới khi bạn đóng hoặc tải lại ứng dụng.",
+    "enterSubmit": "Mở khóa",
+    "migrateTitle": "Nâng cấp bảo mật đồng bộ key",
+    "migrateBody": "Key của bạn đang được mã hóa bằng khóa do máy chủ cấp, nên bên vận hành máy chủ về nguyên tắc có thể giải mã. Hãy đặt cụm mật khẩu của riêng bạn (ít nhất {{count}} ký tự) để chỉ bạn mở được bản đồng bộ.",
+    "migrateSubmit": "Nâng cấp và bật đồng bộ",
+    "passphraseLabel": "Cụm mật khẩu đồng bộ",
+    "confirmLabel": "Nhập lại cụm mật khẩu",
+    "tooShort": "Cụm mật khẩu cần ít nhất {{count}} ký tự.",
+    "mismatch": "Hai cụm mật khẩu chưa khớp.",
+    "disableTitle": "Tắt đồng bộ API key?",
+    "disableBody": "Key vẫn nằm trên máy này. Các máy khác sẽ không nhận thêm thay đổi key từ máy này.",
+    "disableRemove": "Xóa luôn bản đã mã hóa trên máy chủ",
+    "disableConfirm": "Tắt đồng bộ"
   },
   "sync": {
     "title": "Tài khoản Google & Đồng bộ đám mây",
     "region": "Tài khoản Google & Đồng bộ đám mây",
-    "descSignedOut": "Đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ giữa các thiết bị. Khi đăng nhập, Gemini API Key cũng được đồng bộ, mã hóa bằng khóa do máy chủ LingoLive cấp nên máy chủ có khả năng giải mã. Ghi âm không bao giờ được đồng bộ.",
+    "descSignedOut": "Đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ giữa các thiết bị. Gemini API key chỉ được đồng bộ khi bạn tự bật và đặt cụm mật khẩu riêng. Ghi âm không bao giờ được đồng bộ.",
     "descSignedIn": "Đang đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ qua tài khoản Google. Ghi âm không bao giờ được đồng bộ.",
     "connected": "Đã kết nối Google",
     "disconnected": "Chưa đăng nhập",
@@ -199,6 +223,12 @@
   "appearance": {
     "systemDesc": "Tự động theo giao diện Sáng/Tối của thiết bị.",
     "darkDesc": "Nền tối dịu mắt khi luyện tập thiếu sáng.",
-    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày."
+    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày.",
+    "languageLabel": "Ngôn ngữ giao diện",
+    "languageHint": "Chỉ đổi chữ trên giao diện. Nội dung bài học và ngôn ngữ bạn luyện nói không đổi.",
+    "languageVi": "Tiếng Việt",
+    "languageEn": "English",
+    "languageLoading": "Đang tải bản dịch…",
+    "languageLoadFailed": "Không tải được bản dịch. Giữ nguyên ngôn ngữ hiện tại."
   }
 }

@@ -1,5 +1,5 @@
 import { BookOpen, Compass, LogIn, Mic, Monitor, Moon, Settings, Sun } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   createAppError,
   LingoAppError,
@@ -8,7 +8,8 @@ import {
 } from './core/errors/AppError';
 import { createPlatformAdapters } from './adapters';
 import type { PlatformAdapters } from './core/storage/ports';
-import { t } from './locales';
+import { getLocale, getLocaleVersion, subscribeLocale, t } from './locales';
+import { applyUiLanguage, resolveUiLanguage } from './locales/uiLanguage';
 import { useAppStore, type AppScreen } from './state/appStore';
 import { useSessionPhase } from './state/sessionPhase';
 import type { SessionState } from './state/sessionTypes';
@@ -159,6 +160,10 @@ export function App() {
   const hasSession = useAppStore((s) => s.sessions.some((session) => session.deletedAt == null));
   const theme = useAppStore((s) => s.theme);
   const motionPreference = useAppStore((s) => s.settings.motionPreference);
+  const uiLanguage = useAppStore((s) => s.settings.uiLanguage);
+  // Re-renders the shell (and, through the screen `key`, every screen) when the UI language changes
+  // or its lazy strings arrive late (`WP-3.9`).
+  const localeVersion = useSyncExternalStore(subscribeLocale, getLocaleVersion, getLocaleVersion);
   const googleAuthStatus = useAppStore((s) => s.googleAuthStatus);
   const googleUser = useAppStore((s) => s.googleUser);
   const pwaUpdateAvailable = useAppStore((s) => s.pwaUpdateAvailable);
@@ -235,6 +240,21 @@ export function App() {
       cancelled = true;
     };
   }, [bootstrap, bootstrapped, bootAttempt]);
+
+  useEffect(() => {
+    // Saved/synced/imported language wins once settings are loaded; boot already used the mirror.
+    if (!bootstrapped) {
+      return;
+    }
+    const wanted = resolveUiLanguage({ uiLanguage });
+    if (wanted !== getLocale()) {
+      void applyUiLanguage(wanted, { waitForLazy: false });
+    }
+  }, [bootstrapped, uiLanguage]);
+
+  useEffect(() => {
+    document.documentElement.lang = getLocale();
+  }, [localeVersion]);
 
   useEffect(() => {
     // "Giảm chuyển động" (Settings): `tokens.css` reduces animation under `data-motion="reduce"`.
@@ -686,7 +706,7 @@ export function App() {
               )
             ) : (
               <Suspense fallback={<ScreenSkeleton screen={screen} testId="screen-skeleton" />}>
-                <div key={screen} className="lingo-screen-in">
+                <div key={`${screen}:${localeVersion}`} className="lingo-screen-in">
                   {screen === 'home' && (
                     <HomeScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
                   )}

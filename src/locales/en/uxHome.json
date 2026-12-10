@@ -1,0 +1,238 @@
+{
+  "hero": {
+    "eyebrowPlan": "Today's lesson",
+    "eyebrowSetup": "Selected lesson",
+    "regionLabel": "Lesson to practice",
+    "cta": "Speak now",
+    "launching": "Opening the lesson...",
+    "minutes": "~{{count}} min",
+    "freeTalk": "Free conversation with the AI",
+    "changeLesson": "Change lesson",
+    "backToPlan": "Back to today's plan",
+    "configChipLabel": "Customize session: {{summary}}",
+    "configChipSummary": "{{language}} · {{band}} · {{mode}}",
+    "needKeyHint": "You need a Gemini key to talk with the AI."
+  },
+  "blocked": {
+    "close": "Close",
+    "https": {
+      "title": "HTTPS is required to use the mic",
+      "body": "The browser is running over insecure HTTP (LL-AUD-301). The mic only works over HTTPS or localhost.",
+      "action": "Open the HTTPS version"
+    },
+    "offline": {
+      "title": "You're offline",
+      "body": "You need a connection to talk with the AI. While offline, you can still review your mistake log and look back at your history.",
+      "action": "Open mistake log"
+    },
+    "invalid": {
+      "title": "This setup can't be practiced yet",
+      "action": "Fix the setup",
+      "reason": {
+        "exam_no_pack": "This language has no standard exam yet.",
+        "no_scenarios": "There are no lessons for this combination of language, topic and level yet.",
+        "band": "This level doesn't fit the selected topic.",
+        "empty_byo": "You don't have any of your own lessons for this language yet."
+      },
+      "createByo": "Create a lesson from your own content"
+    }
+  },
+  "goal": {
+    "toggle": "Today's goal: {{done}} / {{goal}} min. Change goal",
+    "summary": "{{done}} / {{goal}} min",
+    "title": "Today's speaking goal",
+    "pickerLabel": "Choose a daily goal in minutes",
+    "option": "{{minutes}}m",
+    "optionLabel": "Goal of {{minutes}} minutes a day",
+    "streakDays": "{{count}} days",
+    "streakDays_one": "{{count}} day",
+    "streakRule": "≥ 60s/day",
+    "streakReached": "You've reached the 60-second mark that keeps your streak.",
+    "streakRemaining": "{{seconds}}s left to keep your streak",
+    "weekLabel": "Last 7 days streak",
+    "freezeUsed": "Streak freeze used yesterday",
+    "freezeCount": "{{count}} freezes",
+    "freezeCount_one": "{{count}} freeze"
+  },
+  "first": {
+    "title": "Your first speaking session",
+    "subtitle": "Just about 60 seconds, no preparation needed. Making mistakes is fine."
+  },
+  "review": {
+    "title": "Quick review",
+    "summary": "{{mistakes}} mistakes · {{phrases}} phrases (~2 min)",
+    "cta": "Review now",
+    "openList": "View mistake log",
+    "previewTitle": "The AI will go over {{count}} mistakes you often make",
+    "previewTitle_one": "The AI will go over {{count}} mistake you often make"
+  },
+  "more": {
+    "title": "More ideas",
+    "nextLesson": "Next lesson on your path: {{title}}",
+    "weakest": "Focus: {{axis}} · {{pct}}%",
+    "pathError": "Couldn't load your study path.",
+    "retry": "Try again",
+    "axis": {
+      "fluency": "Fluency",
+      "lexical": "Vocabulary",
+      "grammar": "Grammar",
+      "pronunciation": "Pronunciation"
+    }
+  },
+  "setup": {
+    "title": "Customize session",
+    "subtitle": "Choose a language, topic, level and practice mode.",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "applyError": "Couldn't apply this setup.",
+    "currentLesson": "Current lesson",
+    "noLesson": "No lesson selected",
+    "examPartLabel": {
+      "ielts_speaking": "IELTS section",
+      "hskk": "HSKK section",
+      "topik_speaking": "TOPIK section",
+      "bjt": "BJT section"
+    },
+    "strictness": {
+      "label": "Mock exam style",
+      "strict": "Strict exam",
+      "practice": "Practice",
+      "hint": "Strict: hides hints and the written transcript during the exam. Practice: keeps all support tools."
+    },
+    "aiExam": "Generate a new exam with AI",
+    "partner": {
+      "title": "Your AI conversation partner",
+      "summary": "Corrections {{correction}} · {{pace}} · {{mood}} · Voice {{voice}}",
+      "expand": "Customize",
+      "preview": "Preview the {{voice}} voice",
+      "previewLoading": "Generating the voice…",
+      "previewCancel": "Cancel preview",
+      "correction": {
+        "gentle": "Gentle",
+        "balanced": "Balanced",
+        "strict": "Strict"
+      },
+      "pace": {
+        "slow_clear": "Slow & clear",
+        "natural": "Natural",
+        "fast_challenging": "Fast"
+      },
+      "mood": {
+        "busy": "Busy",
+        "friendly": "Friendly",
+        "skeptical": "Skeptical"
+      },
+      "done": "Done"
+    },
+    "modeDescription": {
+      "roleplay": "Role-play realistic conversations with the AI in a given setting.",
+      "coach": "A tutor who gently corrects mistakes and suggests more natural phrasing.",
+      "shadowing": "Listen to a native model and repeat it with the same intonation and speed.",
+      "diary": "A 120-second diary monologue to train telling a story without pauses.",
+      "drill_432": "Talk about the same topic in 3 rounds of 4, 3 and 2 minutes to build fluency.",
+      "debate": "Two-sided debate: defend your view against an AI that pushes back.",
+      "interpret": "Bilingual spoken interpreting between Vietnamese and your target language, turn by turn.",
+      "reflex": "Answer quick questions under a countdown timer.",
+      "pronunciation": "Practice accurate pronunciation, stress and rhythm sentence by sentence.",
+      "retell": "Listen to a short passage, then summarize and retell it in your own words."
+    }
+  },
+  "examParts": {
+    "ielts_speaking": {
+      "all": "Full test (Parts 1–3)",
+      "part1": "Part 1 · Short interview",
+      "part2": "Part 2 · Cue card (2 minutes)",
+      "part3": "Part 3 · In-depth discussion"
+    },
+    "hskk_basic": {
+      "all": "Full HSKK test",
+      "repeat": "Listen & repeat",
+      "quick_answer": "Quick answers",
+      "open_question": "Open response"
+    },
+    "hskk_inter": {
+      "all": "Full HSKK test",
+      "repeat": "Listen & repeat",
+      "picture": "Describe a picture",
+      "open_question": "Open response"
+    },
+    "hskk_adv": {
+      "all": "Full HSKK test",
+      "repeat_passage": "Listen & retell a passage",
+      "read_aloud": "Read aloud",
+      "open_question": "Extended response"
+    },
+    "topik_speaking": {
+      "all": "Full test (Q1–Q6)",
+      "q1_answer": "Q1 · Answer a question",
+      "q2_picture": "Q2 · Describe a picture",
+      "q3_situation": "Q3 · Situational dialogue",
+      "q4_data": "Q4 · Describe a chart",
+      "q5_opinion_1": "Q5 · Give your opinion 1",
+      "q6_opinion_2": "Q6 · Give your opinion 2"
+    },
+    "bjt": {
+      "all": "Full BJT test",
+      "greeting_response": "Greetings & responses",
+      "schedule_info": "Schedules & information",
+      "apology_proposal": "Apologies & proposals",
+      "business_opinion": "Business opinions"
+    }
+  },
+  "aiExam": {
+    "confirmSwitchTitle": "Switch to {{language}}?",
+    "confirmSwitchBody": "This exam is in a different language from the one you're practicing. Your speaking setup will change to match.",
+    "confirmYes": "Switch and continue",
+    "confirmNo": "Keep current",
+    "useExam": "Choose exam",
+    "startNow": "Take the exam now"
+  },
+  "partnerBar": {
+    "sectionLabel": "Customize your AI conversation partner",
+    "presetsLabel": "Quick partner presets",
+    "presetsTitle": "Quick modes:",
+    "correction": "Correction level",
+    "pace": "AI speed",
+    "mood": "AI personality",
+    "voice": "Voice ({{language}})",
+    "presets": {
+      "gentle_tutor": {
+        "label": "Gentle tutor",
+        "hint": "Gentle · Slow & clear · Aoede"
+      },
+      "natural_native": {
+        "label": "Natural native",
+        "hint": "Balanced · Natural · Puck"
+      },
+      "strict_interviewer": {
+        "label": "Tough interviewer",
+        "hint": "Strict · Fast · Charon"
+      }
+    },
+    "voices": {
+      "Aoede": "Female · Warm, clear",
+      "Charon": "Male · Deep, calm",
+      "Fenrir": "Male · Strong, decisive",
+      "Kore": "Female · Bright, natural",
+      "Puck": "Youthful · Quick, friendly",
+      "Leda": "Female · Gentle, relaxed",
+      "Orus": "Male · Steady, formal",
+      "Zephyr": "Neutral · Bright, smooth"
+    }
+  },
+  "aiExamModal": {
+    "title": "Generate a New Exam with AI",
+    "subtitle": "Create a properly structured exam for 7 tests with Gemini 4 (up to {{max}} AI exams saved).",
+    "close": "Close",
+    "typeLabel": "Exam type",
+    "topicLabel": "Focus topic / context (optional)",
+    "topicAria": "Focus topic or context",
+    "topicPlaceholder": "E.g. Fintech, office life, sustainable travel...",
+    "generating": "Generating the exam...",
+    "submit": "Generate exam with AI",
+    "created": "Created: {{title}}",
+    "saved": "Saved AI exams",
+    "empty": "No AI exams yet.",
+    "deleteLabel": "Delete exam {{title}}"
+  }
+}

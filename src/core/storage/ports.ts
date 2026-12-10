@@ -77,12 +77,18 @@ export interface CloudSyncAdapter {
     passphrase?: string;
     useSessionCookie?: boolean;
     includeApiKeys?: boolean;
+    /** Overrides whether this run pushes the encrypted key vault (default: the `syncIncludeApiKeys` setting). */
+    pushApiKeys?: boolean;
+    /** Re-encrypts and pushes the vault even when no key changed (new passphrase / migration). */
+    forceVaultPush?: boolean;
   }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
     vaultPendingPassphrase?: boolean;
   }>;
+  /** Overwrites the server copy of the key vault with a tombstone (user turned key sync off). */
+  removeRemoteVault?(options?: { useSessionCookie?: boolean }): Promise<void>;
   testConnection(options?: { useSessionCookie?: boolean }): Promise<{
     ok: boolean;
     serverTime?: number;

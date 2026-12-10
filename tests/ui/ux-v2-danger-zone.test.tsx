@@ -103,7 +103,7 @@ describe('WP-2.4 Google sign-out confirmation (UX-NAV-47)', () => {
     useAppStore.setState({
       googleAuthStatus: 'signed_in',
       googleDbReady: true,
-      googleKeySyncActive: true,
+      keySyncUnlocked: false,
       googleUser: { id: 'g:1', email: 'lan@example.com', name: 'Lan Pham' },
     });
   });

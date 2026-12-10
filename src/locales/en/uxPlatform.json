@@ -1,0 +1,21 @@
+{
+  "wakeLock": {
+    "denied": "Couldn't keep the screen awake. Turn off battery saver or lengthen the screen-lock time so your session isn't interrupted."
+  },
+  "hotkey": {
+    "footer": "Ctrl/Cmd+Shift+Space: Speak while in another window",
+    "failed": "Couldn't register the global shortcut {{shortcut}} (another app may be using it). You can still use the Space key inside the app."
+  },
+  "bluetooth": {
+    "title": "You seem to be using a Bluetooth mic",
+    "body": "Bluetooth headset mics usually record at phone-call quality, so pronunciation scores may be less accurate. Try your phone's mic with wired headphones or the speaker. This is only a guess based on the device name, with medium confidence."
+  },
+  "openSettings": "Open app settings",
+  "install": {
+    "title": "Install LingoLive for quicker access",
+    "body": "The app runs full screen and keeps working on a weak connection.",
+    "action": "Install",
+    "later": "Later",
+    "iosSteps": "In Safari: tap the Share button, then choose “Add to Home Screen”."
+  }
+}

@@ -1,5 +1,9 @@
 import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/errors/AppError';
-import { decryptVaultPayload, encryptVaultPayload } from '../../core/storage/BackupCrypto';
+import {
+  createTombstoneVaultEnvelope,
+  decryptVaultPayload,
+  encryptVaultPayload,
+} from '../../core/storage/BackupCrypto';
 import type {
   CloudSyncAdapter,
   LocalDbAdapter,
@@ -313,10 +317,13 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         env.deletedAt == null &&
         (pushedVaultPayloadJson === undefined || env.payloadJson !== pushedVaultPayloadJson),
     );
+    // A tombstone means the user removed their synced keys: drop any envelope still waiting for a passphrase.
+    const vaultWasRemoved =
+      activeVaultEnvelopes.length === 0 && vaultEnvelopes.some((env) => env.deletedAt != null);
     const candidateEnvelope =
       activeVaultEnvelopes.length > 0
         ? activeVaultEnvelopes[activeVaultEnvelopes.length - 1]
-        : pushedVaultPayloadJson !== undefined
+        : pushedVaultPayloadJson !== undefined || vaultWasRemoved
           ? undefined
           : pendingVaultEnvelope;
 
@@ -379,6 +386,8 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     passphrase?: string;
     useSessionCookie?: boolean;
     includeApiKeys?: boolean;
+    pushApiKeys?: boolean;
+    forceVaultPush?: boolean;
   }): Promise<{
     pushed: number;
     pulled: number;
@@ -427,7 +436,9 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     let pushedVaultUpdatedAt: number | null = null;
     let pushedVaultPayloadJson: string | undefined;
 
-    if (passphrase && (settings.syncIncludeApiKeys || options?.includeApiKeys)) {
+    const wantsVaultPush =
+      options?.pushApiKeys ?? Boolean(settings.syncIncludeApiKeys || options?.includeApiKeys);
+    if (passphrase && wantsVaultPush) {
       const [rawKeys, vaultRevision] = await Promise.all([
         this.keyVault.exportRawKeys(),
         this.keyVault.getVaultRevision ? this.keyVault.getVaultRevision() : Promise.resolve(0),
@@ -437,11 +448,16 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         rawKeys.length > 0 ? Math.max(...rawKeys.map((key) => key.updatedAt)) : 0;
       const effectiveVaultRevision = Math.max(vaultRevision, maxKeyUpdatedAt);
       const vaultChanged =
+        options?.forceVaultPush === true ||
         effectiveVaultRevision > currentVaultWatermark ||
         (rawKeys.length > 0 && currentVaultWatermark === 0);
 
       if (vaultChanged) {
-        const envelopeUpdatedAt = Math.max(effectiveVaultRevision, 1);
+        // A forced re-encryption must win the server's LWW against the envelope it replaces.
+        const envelopeUpdatedAt =
+          options?.forceVaultPush === true
+            ? Math.max(effectiveVaultRevision, Date.now())
+            : Math.max(effectiveVaultRevision, 1);
         const encryptedEnvelope = await encryptVaultPayload(
           rawKeys.map(({ rawApiKey, ...profile }) => ({
             ...profile,
@@ -597,6 +613,38 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       lwwConflicts: serverLwwConflicts + batchResult.lwwConflicts,
       ...(vaultPendingPassphrase ? { vaultPendingPassphrase: true } : {}),
     };
+  }
+
+  async removeRemoteVault(options?: { useSessionCookie?: boolean }): Promise<void> {
+    const settings = await this.localDb.getSettings();
+    const rawSyncToken = await this.keyVault.getLocalSecret('sync_token');
+    const syncToken = rawSyncToken?.trim() ? rawSyncToken.trim() : null;
+    if (!syncToken && !options?.useSessionCookie) {
+      throw this.recordError('LL-SYNC-801');
+    }
+    const endpointUrl = this.resolveEndpoint(settings);
+    const now = Date.now();
+    await this.postSyncRequest(endpointUrl, syncToken, {
+      cursor: null,
+      limit: 1,
+      upserts: [
+        {
+          entityType: 'encryptedKeyVault',
+          entityId: 'default',
+          payloadJson: JSON.stringify(createTombstoneVaultEnvelope()),
+          updatedAt: now,
+          deletedAt: now,
+        },
+      ],
+    });
+    // Forget any pending/pushed vault state so a later opt-in starts clean.
+    this.lastVaultPushedByEndpoint.set(endpointUrl, 0);
+    this.pendingVaultByEndpoint.set(endpointUrl, undefined);
+    this.writePersistedWatermark(endpointUrl, {
+      lastPushedClientAt: this.lastPushedByEndpoint.get(endpointUrl) ?? 0,
+      lastVaultPushedAt: 0,
+    });
+    this.lastErrorCode = undefined;
   }
 
   async testConnection(options?: { useSessionCookie?: boolean }): Promise<{

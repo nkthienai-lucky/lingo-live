@@ -1,0 +1,69 @@
+{
+  "home": {
+    "title": "What will you practice speaking today?",
+    "statsSummary": "Practice overview",
+    "totalSessions": "Sessions",
+    "openMistakes": "Open mistakes",
+    "pinnedPhrases": "Pinned phrases"
+  },
+  "warmup": {
+    "title": "Quick warm-up",
+    "subtitle": "Skim the core phrases before the live conversation."
+  },
+  "stage": {
+    "title": "Live conversation",
+    "endSession": "End session",
+    "dismissError": "Dismiss notification"
+  },
+  "debrief": {
+    "title": "Summary & grading",
+    "subtitle": "See your estimated score, replay your turns and save mistakes to work on.",
+    "backHome": "Back to home"
+  },
+  "library": {
+    "tabs": {
+      "mistakes": "Mistake log",
+      "phrasebook": "Phrasebook",
+      "progress": "Path & radar",
+      "history": "Session history"
+    },
+    "historyPanel": {
+      "empty": "No sessions saved yet.",
+      "viewDebrief": "View summary again",
+      "activeSpeaking": "Active speaking: {{time}}",
+      "modeAudio": "Graded on audio",
+      "modeFallback": "Graded on transcript",
+      "bandLabel": "Band: {{band}}"
+    },
+    "settingsPanel": {
+      "micModeLabel": "Mic mode",
+      "micHandsFree": "Hands-free",
+      "micPushToTalk": "Press and hold to talk",
+      "slowModeLabel": "Default AI playback speed",
+      "slowNormal": "1.0x (Normal)",
+      "slowSlow": "0.85x (Slow)",
+      "transcriptLevelLabel": "Default transcript display level",
+      "themeLabel": "Theme",
+      "themeSystem": "Match system",
+      "themeDark": "Dark",
+      "themeLight": "Light",
+      "keyVaultTitle": "Connect a Gemini API key",
+      "includeApiKeysLabel": "Include API keys (encrypted with a passphrase)",
+      "exportPassphraseLabel": "Passphrase to encrypt API keys",
+      "exportPassphrasePlaceholder": "Enter a passphrase to protect the backup file...",
+      "exportPassphraseRequired": "Please enter a passphrase before exporting with API keys.",
+      "exportSuccess": "Backup {{filename}} exported.",
+      "importPassphraseLabel": "Passphrase to decrypt API keys (if any)",
+      "importPassphrasePlaceholder": "Enter the passphrase (leave empty if the file is not encrypted)...",
+      "importPassphraseNeeded": "This backup contains encrypted API keys. Enter the passphrase to restore them.",
+      "importSuccess": "Restored successfully ({{sessions}} sessions, {{mistakes}} mistakes, {{phrases}} phrases).",
+      "diagnosticsTitle": "Technical diagnostics bundle (zero telemetry)",
+      "diagnosticsDesc": "Exports status events with every API key, token, transcript and audio stripped out.",
+      "exportDiagnosticsBtn": "Export diagnostics bundle",
+      "diagnosticsSuccess": "Diagnostics bundle {{filename}} exported."
+    }
+  },
+  "settings": {
+    "title": "Settings"
+  }
+}

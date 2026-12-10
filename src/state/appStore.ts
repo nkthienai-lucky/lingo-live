@@ -18,6 +18,7 @@ import {
   type DiscoveredModels,
 } from '../core/gemini/modelFallback';
 import { markReturningVisitor } from './returningVisitor';
+import { applyUiLanguage } from '../locales/uiLanguage';
 import { createLazyRestClient } from '../core/gemini/lazyRestClient';
 import type { GeminiRestClient } from '../core/gemini/RestClient';
 import {
@@ -39,6 +40,7 @@ import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
   AppSettings,
+  UiLanguage,
   BackupExportPayload,
   CatalogSituation,
   CefrLevel,
@@ -191,8 +193,11 @@ export interface AppStoreState {
   googleAuthStatus: GoogleAuthStatus;
   googleUser: GoogleAuthUser | null;
   googleDbReady: boolean;
-  /** `true` once the account vault key was fetched, i.e. API keys are being synced (`UX-NAV-11`). */
-  googleKeySyncActive: boolean;
+  /**
+   * `true` while the user's Sync Passphrase is held in memory, i.e. API keys are being synced
+   * end-to-end encrypted (`UX-NAV-11`, `BR-35`, `ADR-005` §4.2). Never persisted; reset on reload.
+   */
+  keySyncUnlocked: boolean;
   googleAuthError: string | null;
   lastAppError: LingoAppError | null;
 
@@ -206,6 +211,8 @@ export interface AppStoreState {
   setActiveLibraryTab: (tab: LibraryTabId) => void;
   openLibraryTab: (tab: LibraryTabId) => void;
   setTheme: (theme: AppTheme) => void;
+  /** Switches the UI language (`WP-3.9`): loads it first, then persists; `false` when it can't load. */
+  setUiLanguage: (language: UiLanguage) => Promise<boolean>;
   clearLastError: () => void;
   setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
   triggerPwaUpdate: () => Promise<void>;
@@ -265,7 +272,21 @@ export interface AppStoreState {
   clearGoogleAuthError: () => void;
   testCloudSync: () => Promise<{ ok: boolean; serverTime?: number; errorCode?: LingoErrorCode }>;
   runCloudSync: (passphrase?: string) => Promise<CloudSyncResult>;
+  /**
+   * Opt-in step 1 for syncing API keys (`BR-35`): pulls once and reports what the user must do —
+   * `create` a new Sync Passphrase (no keys on the server yet), `enter` the one they already set on
+   * another device, or `migrate` keys that an older version encrypted with a server-issued key.
+   */
+  startKeySync: () => Promise<KeySyncStartMode>;
+  /** Opt-in step 2: verifies/creates the Sync Passphrase, turns key sync on and keeps it in RAM only. */
+  enableKeySync: (passphrase: string, mode: KeySyncStartMode) => Promise<void>;
+  /** Turns key sync off (keys stay on this device); optionally overwrites the server copy. */
+  disableKeySync: (options?: { removeFromServer?: boolean }) => Promise<void>;
 }
+
+export type KeySyncStartMode = 'create' | 'enter' | 'migrate';
+/** Minimum Sync Passphrase length (the PBKDF2 `600.000` rounds do the rest). */
+export const MIN_SYNC_PASSPHRASE_LENGTH = 10;
 
 const DEFAULT_EXAM_ID = 'toeic-speaking-01';
 const MAX_CUSTOM_EXAMS = 8;
@@ -274,16 +295,14 @@ const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
 const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
-let googleAccountVaultSecret: string | null = null;
-let googleAccountVaultSecretChecked = false;
+/** In-memory only (`ADR-005` §4.2): the Sync Passphrase never reaches storage, backups or logs. */
+let keySyncPassphrase: string | null = null;
 
-async function fetchGoogleAccountVaultSecret(): Promise<string | null> {
-  if (googleAccountVaultSecret) {
-    return googleAccountVaultSecret;
-  }
-  if (googleAccountVaultSecretChecked) {
-    return null;
-  }
+/**
+ * Legacy (before E2EE key sync): older versions encrypted the synced key vault with a per-account
+ * secret issued by the server. Used only to read that envelope once and migrate it (`BR-35`).
+ */
+async function fetchLegacyAccountVaultSecret(): Promise<string | null> {
   if (typeof globalThis.fetch !== 'function') {
     return null;
   }
@@ -297,15 +316,11 @@ async function fetchGoogleAccountVaultSecret(): Promise<string | null> {
       return null;
     }
     const data = (await res.json()) as { vaultKey?: unknown };
-    if (typeof data.vaultKey === 'string' && data.vaultKey.trim().length >= 16) {
-      googleAccountVaultSecret = data.vaultKey.trim();
-      return googleAccountVaultSecret;
-    }
-    return null;
+    return typeof data.vaultKey === 'string' && data.vaultKey.trim().length >= 16
+      ? data.vaultKey.trim()
+      : null;
   } catch {
     return null;
-  } finally {
-    googleAccountVaultSecretChecked = true;
   }
 }
 
@@ -1023,7 +1038,7 @@ function buildInitialDataState() {
     googleAuthStatus: 'unknown' as GoogleAuthStatus,
     googleUser: null as GoogleAuthUser | null,
     googleDbReady: false,
-    googleKeySyncActive: false,
+    keySyncUnlocked: false,
     googleAuthError: null as string | null,
     lastAppError: null as LingoAppError | null,
 
@@ -1213,6 +1228,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     void get()
       .updateSettings({ theme })
       .catch(() => undefined);
+  },
+
+  async setUiLanguage(language) {
+    if (!(await applyUiLanguage(language))) {
+      return false;
+    }
+    await get().updateSettings({ uiLanguage: language });
+    return true;
   },
 
   clearLastError() {
@@ -1801,7 +1824,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         settings: nextSettings,
         lastAppError: null,
       });
-      if (googleAccountVaultSecret !== null) {
+      if (get().keySyncUnlocked) {
         scheduleAutoGoogleSync(get);
       }
       return { profile: savedRecord, discovered };
@@ -1866,7 +1889,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       set({ apiKeys: keys, activeKeyId: activeId, settings: nextSettings, lastAppError: null });
-      if (googleAccountVaultSecret !== null) {
+      if (get().keySyncUnlocked) {
         scheduleAutoGoogleSync(get);
       }
     } catch (err) {
@@ -1881,7 +1904,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const keys = await adapters.keyStorage.listKeys();
       const activeId = keys.find((k) => k.isActive)?.id ?? null;
       set({ apiKeys: keys, activeKeyId: activeId, lastAppError: null });
-      if (googleAccountVaultSecret !== null) {
+      if (get().keySyncUnlocked) {
         scheduleAutoGoogleSync(get);
       }
     } catch (err) {
@@ -2544,16 +2567,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       });
 
       if (!authenticated) {
-        googleAccountVaultSecret = null;
-        googleAccountVaultSecretChecked = false;
-        set({ googleKeySyncActive: false });
+        keySyncPassphrase = null;
+        set({ keySyncUnlocked: false });
       }
 
       if (authenticated && dbReady && get().adapters && !get().syncBusy) {
-        if (googleAccountVaultSecret === null) {
-          googleAccountVaultSecretChecked = false;
-        }
-        set({ googleKeySyncActive: (await fetchGoogleAccountVaultSecret()) !== null });
         void get()
           .runCloudSync()
           .catch(() => undefined);
@@ -2571,8 +2589,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   async signOutGoogle() {
-    googleAccountVaultSecret = null;
-    googleAccountVaultSecretChecked = false;
+    keySyncPassphrase = null;
     if (autoSyncTimerId !== null) {
       clearTimeout(autoSyncTimerId);
       autoSyncTimerId = null;
@@ -2590,7 +2607,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set({
       googleAuthStatus: 'signed_out',
       googleUser: null,
-      googleKeySyncActive: false,
+      keySyncUnlocked: false,
       googleAuthError: null,
       syncLastResult: null,
     });
@@ -2664,18 +2681,15 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
     set({ syncBusy: true, lastAppError: null });
     try {
-      const accountSecret =
-        passphrase === undefined && useSessionCookie
-          ? (googleAccountVaultSecret ?? (await fetchGoogleAccountVaultSecret()) ?? undefined)
-          : undefined;
-      const effectivePassphrase = passphrase ?? accountSecret;
+      // The Sync Passphrase is the user's own secret (RAM only). Without it the data still syncs and
+      // an envelope waiting on the server is reported as `vaultPendingPassphrase` (`BR-35`).
+      const effectivePassphrase =
+        passphrase ??
+        (get().settings.syncIncludeApiKeys ? (keySyncPassphrase ?? undefined) : undefined);
       const syncOpts =
         effectivePassphrase !== undefined || useSessionCookie
           ? {
               ...(effectivePassphrase !== undefined ? { passphrase: effectivePassphrase } : {}),
-              ...(accountSecret !== undefined && passphrase === undefined
-                ? { includeApiKeys: true }
-                : {}),
               ...(useSessionCookie ? { useSessionCookie: true } : {}),
             }
           : undefined;
@@ -2716,14 +2730,102 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       set({ syncBusy: false });
     }
   },
+
+  async startKeySync() {
+    const adapters = requireAdapters(get());
+    if (get().googleAuthStatus !== 'signed_in') {
+      throw createAppError('LL-SYNC-801');
+    }
+    // Pull once without a passphrase: an envelope on the server shows up as `vaultPendingPassphrase`.
+    const first = await get().runCloudSync();
+    if (!first.vaultPendingPassphrase) {
+      return 'create';
+    }
+    // An older version used a server-issued secret; if it still opens the envelope, offer migration.
+    const legacySecret = await fetchLegacyAccountVaultSecret();
+    if (legacySecret) {
+      try {
+        await adapters.cloudSync.syncDelta({
+          passphrase: legacySecret,
+          useSessionCookie: true,
+          pushApiKeys: false,
+        });
+        const keys = await adapters.keyStorage.listKeys();
+        set({ apiKeys: keys, activeKeyId: keys.find((k) => k.isActive)?.id ?? get().activeKeyId });
+        return 'migrate';
+      } catch {
+        // Not a legacy envelope: it was encrypted with a passphrase the user must enter.
+      }
+    }
+    return 'enter';
+  },
+
+  async enableKeySync(passphrase, mode) {
+    const adapters = requireAdapters(get());
+    if (get().googleAuthStatus !== 'signed_in') {
+      throw createAppError('LL-SYNC-801');
+    }
+    if (mode !== 'enter' && passphrase.length < MIN_SYNC_PASSPHRASE_LENGTH) {
+      // The UI blocks this earlier with a precise message; this is only the defensive floor.
+      throw createAppError('LL-SYNC-804');
+    }
+    set({ syncBusy: true, lastAppError: null });
+    try {
+      // `enter` first proves the passphrase on the existing envelope (throws `LL-SYNC-804` if wrong,
+      // before anything is written). `create`/`migrate` re-encrypt every local key under the new one.
+      await adapters.cloudSync.syncDelta({
+        passphrase,
+        useSessionCookie: true,
+        pushApiKeys: true,
+        forceVaultPush: mode !== 'enter',
+      });
+      keySyncPassphrase = passphrase;
+      set({ keySyncUnlocked: true });
+      if (!get().settings.syncIncludeApiKeys) {
+        await get().updateSettings({ syncIncludeApiKeys: true });
+      }
+      const snapshot = await loadDomainSnapshot(adapters);
+      set({ ...snapshot });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-SYNC-804');
+      // A wrong passphrase is answered inside the dialog; only unexpected failures raise the global banner.
+      if (appErr.code !== 'LL-SYNC-804') {
+        set({ lastAppError: appErr });
+      }
+      throw appErr;
+    } finally {
+      set({ syncBusy: false });
+    }
+  },
+
+  async disableKeySync(options) {
+    const adapters = requireAdapters(get());
+    const removeFromServer = options?.removeFromServer === true;
+    if (removeFromServer) {
+      if (!adapters.cloudSync.removeRemoteVault) {
+        throw createAppError('LL-SYNC-802');
+      }
+      try {
+        await adapters.cloudSync.removeRemoteVault({ useSessionCookie: true });
+      } catch (err) {
+        const appErr = toAppError(err, 'LL-SYNC-802');
+        set({ lastAppError: appErr });
+        throw appErr;
+      }
+    }
+    keySyncPassphrase = null;
+    set({ keySyncUnlocked: false });
+    if (get().settings.syncIncludeApiKeys) {
+      await get().updateSettings({ syncIncludeApiKeys: false });
+    }
+  },
 }));
 
 /** Resets `useAppStore` back to clean initial defaults between test runs. */
 export function resetAppStoreForTesting(): void {
   clearPendingRecoverySection();
   activeErrorSection = null;
-  googleAccountVaultSecret = null;
-  googleAccountVaultSecretChecked = false;
+  keySyncPassphrase = null;
   if (autoSyncTimerId !== null) {
     clearTimeout(autoSyncTimerId);
     autoSyncTimerId = null;

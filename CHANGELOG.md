@@ -3,6 +3,28 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Đồng bộ API key chuẩn: E2EE bằng cụm mật khẩu của người dùng (`D-1` = `P2`, `D-2`; `OD-07` RESOLVED)
+
+- `feat:` **Đồng bộ API key là opt-in, mặc định tắt**, mã hóa đầu-cuối bằng **Sync Passphrase** người dùng tự đặt (`PBKDF2` `600.000` + `AES-256-GCM`, ≥ `10` ký tự); passphrase chỉ nằm trong RAM, không vào `AppSettings`/backup/diagnostics/log. Máy chủ chỉ giữ bản mã hóa, không còn dẫn xuất khóa thay người dùng. Cài đặt có nút *Bật đồng bộ API key* / *Nhập cụm mật khẩu* / *Tắt đồng bộ key* và hộp thoại tạo, nhập, nâng cấp, tắt (`KeySyncControl`); `KeySyncNotice` có 5 trạng thái (`native`/`local`/`off`/`locked`/`synced`).
+- `feat:` **Nâng cấp gói cũ**: gói do bản trước mã hóa bằng khóa do máy chủ cấp được đọc **một lần** (`/api/auth/vault-key`, nay là endpoint legacy) rồi mã hóa lại bằng passphrase mới (`forceVaultPush`, `updatedAt = max(revision, now)` để thắng LWW); thiết bị khác phải nhập passphrase.
+- `feat:` **Tắt đồng bộ key** giữ key trên máy và (mặc định) ghi đè bản trên máy chủ bằng tombstone (`removeRemoteVault`); nếu ghi đè thất bại thì không tắt. Thiết bị nhận tombstone bỏ phong bì đang chờ passphrase.
+- `fix:` Đăng nhập Google **không còn tự đồng bộ key** (trước đây là bật ngầm, không có đồng ý riêng); đổi key khi chưa mở khóa không kích hoạt đồng bộ key.
+- `docs:` `ADR-005` v1.5 §4.2, `BR-35`, `SPEC-API-01` (`syncDelta` options, `removeRemoteVault`, tombstone), `SPEC-UX-01` (`KeySyncNotice`/`KeySyncControl`), `LL-SYNC-804`, `OPEN-ITEMS` `C-01`/`C-02`, `PROJECT_STATE` `OD-07`/`D-1`/`D-2`.
+- `test:` `tests/state/ux-v2-key-sync.test.ts` (10), `tests/ui/ux-v2-key-sync-ui.test.tsx` (5) và test hai thiết bị chạy `handleSyncRequest` thật (nâng cấp gói cũ, thiết bị thứ ba, opt-out) trong `CloudSyncAdapter.test.ts`.
+
+### Hiệu năng trang chủ, lần 2 (`M5`)
+
+- `perf:` **Lighthouse `/` `0,94` trên CI** (median 5 lần; trước đó `0,86`–`0,88`): khách lần đầu (chưa có dấu `lingo.returning` trong `localStorage`) thấy ngay thẻ *Bắt đầu nói* trong khi DB còn đang mở (nút bị khóa tới khi boot xong); khách quay lại giữ skeleton nên không nháy "chưa có key". `library`/`settings` `0,95`.
+- `perf:` Entry web `143,6 KB` → `111,6 KB` gzip: `sessionStore` ra khỏi entry (store mỏng `sessionPhase` cho vỏ app), `GeminiRestClient` nạp lazy, `KoRomanizer` lazy, locale `components` (phần dùng riêng của màn lazy) và `uxMode` thành fragment lazy, hằng SRS tách khỏi `MistakeBankManager`; vùng hub giữ chiều cao đo được nên CLS về `0`.
+- `ci:` Bước kiểm tra PWA sau deploy có retry (URL deploy mới có thể chưa sẵn sàng); log FCP/LCP/TBT/CLS/SI từng lần chạy Lighthouse; test M4 dài trên WebKit dùng `test.slow()`.
+
+### Bản dịch giao diện tiếng Anh (`D-5`, `UX-XC-20`, `WP-3.9`)
+- `feat:` **Giao diện tiếng Anh chọn được lúc chạy**: *Cài đặt › Giao diện › Ngôn ngữ giao diện* (*Tiếng Việt* / *English*, `radiogroup` có điều hướng phím mũi tên, giữ focus sau khi đổi); `<html lang>` theo ngôn ngữ đang bật; lưu ở `AppSettings.uiLanguage?` (tùy chọn, thiếu = `vi`; zod lenient; có trong sao lưu và đồng bộ `settings`, **không đổi** `schemaVersion`/`DB_VERSION`/`/api/sync`). Mặc định và mọi spec hiện có vẫn tiếng Việt.
+- `feat:` `src/locales/en/*.json`: **1.754 khóa** phản chiếu đủ 1.728 khóa `vi` (cùng khóa, `{{var}}`, thêm dạng số nhiều `_one`), gồm toàn bộ `err.*` của `AppError`. Không dịch nội dung gói bài (`public/packs`), nhãn nghĩa `*Vi` trong code, prompt gửi AI hay chữ AI sinh.
+- `perf:` `en` chỉ tải khi cần: `LOCALE_LOADERS.en` (`5,5 KB` gzip) + `LOCALE_LAZY_LOADERS.en` (`26 KB` gzip) qua `import()` động, **0 chuỗi `en` trong entry**; khởi động với `en` đã lưu chờ phần eager (tối đa `3 s`) trước lần vẽ đầu, thiếu khóa thì `t()` rơi về `vi` rồi tự vẽ lại (`subscribeLocale`). Entry `111.803 → 112.513 B` gzip (+710 B; trần `184.320 B`).
+- `ci:` `scripts/check-locales.mjs` thêm kiểm khóa dư (`extra`) của locale khác `vi`; `scripts/check-bundle.mjs` kiểm `en.ts`/`en-lazy.ts` không lọt vào entry.
+- `test:` `tests/locales/en-locale.test.ts`, `tests/ui/ui-language-switch.test.tsx`, `tests/core/ui-language-settings.test.ts`, `tests/e2e/ux-v2-en-locale.spec.ts` (`chromium` + `mobile-chromium`).
+
 ### Cài đặt gọn hơn và CI nhanh hơn (`M5`)
 - `feat:` **Cài đặt thu gọn**: tám nhóm thành các hàng bấm để mở/đóng (`aria-expanded`), chỉ *Kết nối AI* mở sẵn; thanh chip nhảy và liên kết khôi phục lỗi tự mở nhóm tương ứng; bảng token thu vào mục bấm để xem; khoảng cách giữa các nhóm gọn hơn. Trang cao `5.506 px -> 2.570 px` trên điện thoại (nhóm đóng hết còn ~1.200 px).
 - `ci:` WebKit chia thành các nhóm file cân bằng theo thời gian đo (`webkit` 4 nhóm, `mobile-webkit` 4 nhóm; trước đó nhóm chậm nhất mất `10 phút 52 giây`) kèm `scripts/check-ci-e2e-groups.mjs` chặn việc quên đưa spec mới vào nhóm.

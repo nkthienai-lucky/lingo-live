@@ -116,8 +116,8 @@ export interface AppSettings {
 //    Còn CHƯA có người đọc/điều khiển: `weeklyGoalMinutes` (mục tiêu tuần luôn = mục tiêu ngày × 5), `onboarding` (chỉ đi qua Backup; trạng thái onboarding thật nằm ở localStorage), và không có điều khiển UI cho `correctionLevel`/`celebrationsEnabled`.)
 // - Runtime-only (store, không lưu): sessionStore `aiFinishing: boolean`, `reconnectAttempt: 1..3`,
 //   `reconnectReason: 'network'|'mic_mode_switch'|'direction_swap'|'tpm_rollover'` (chỉ hiển thị, không vào `shouldMicGateBeOpen`);
-//   `evaluationProgressStore` (pha chấm: chuẩn bị/gửi/chấm/lưu, số đoạn + dung lượng); appStore `googleKeySyncActive: boolean`
-//   (true chỉ khi `fetchGoogleAccountVaultSecret()` trả khóa; quyết định copy `KeySyncNotice`).
+//   `evaluationProgressStore` (pha chấm: chuẩn bị/gửi/chấm/lưu, số đoạn + dung lượng); appStore `keySyncUnlocked: boolean`
+//   (true khi Sync Passphrase đang nằm trong RAM; cùng `settings.syncIncludeApiKeys` quyết định copy `KeySyncNotice`).
 // - `localStorage` mới: `lingo_live_last_backup_at` (dấu "Sao lưu lần cuối"); được xóa bởi "Xóa toàn bộ dữ liệu trên máy này"
 //   cùng `lingo_live_catalog_warmup_v1` và `lingo.wordLookupCache.v1`.
 // - `EvaluationResult`/`SessionRecord` không đổi ở UX-2 lượt A: Next Best Action (`SPEC-SCORE-01` §2.5) đọc dữ liệu hiện có.

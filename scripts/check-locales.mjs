@@ -170,7 +170,8 @@ const STRING_LITERAL_RE = /(['"`])([A-Za-z][\w-]*(?:\.[\w-]+)+)\1/g;
  * - `missing`: static keys used in `t('…')` that do not exist in `vi` (error).
  * - `placeholderMismatches`: `{{var}}` set differs from the call's object literal (error).
  * - `duplicateKeys`: the same key defined by two fragments of one locale (error).
- * - `localeMismatches`: another `src/locales/<code>/` lacks a `vi` key or drifts placeholders (error).
+ * - `localeMismatches`: another `src/locales/<code>/` lacks a `vi` key, defines a key `vi` does not have
+ *   (except extra plural forms of a `vi` key) or drifts placeholders (error).
  * - `unused`: `vi` keys never referenced as a string literal or dynamic prefix (warning only).
  */
 export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
@@ -241,6 +242,21 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
       if (other === undefined) {
         localeMismatches.push({ locale, key, kind: 'missing' });
       } else if (placeholdersOf(other).join('|') !== placeholdersOf(template).join('|')) {
+        localeMismatches.push({ locale, key, kind: 'placeholders' });
+      }
+    }
+    // A translation may not invent keys. The one exception is an extra plural form (`<key>_one`,
+    // `<key>_few`...) of a key `vi` defines, because `vi` only needs `_other` while `en` needs `_one`.
+    for (const [key, template] of dict) {
+      if (base.has(key)) {
+        continue;
+      }
+      const pluralBase = key.replace(PLURAL_SUFFIX_RE, '');
+      const reference =
+        pluralBase !== key ? (base.get(pluralBase) ?? base.get(`${pluralBase}_other`)) : undefined;
+      if (reference === undefined) {
+        localeMismatches.push({ locale, key, kind: 'extra' });
+      } else if (placeholdersOf(template).join('|') !== placeholdersOf(reference).join('|')) {
         localeMismatches.push({ locale, key, kind: 'placeholders' });
       }
     }

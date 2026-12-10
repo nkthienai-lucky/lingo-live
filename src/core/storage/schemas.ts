@@ -499,6 +499,11 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
     .max(10_080)
     .nullish()
     .transform((v) => v ?? undefined),
+  // Lenient on purpose: a locale a newer client added must not invalidate the whole record.
+  uiLanguage: z
+    .string()
+    .nullish()
+    .transform((v) => (v === 'vi' || v === 'en' ? v : undefined)),
   onboarding: z
     .object({
       completedAt: z.number().nonnegative().optional(),

@@ -1,0 +1,170 @@
+{
+  "evaluating": {
+    "title": "Grading your session…",
+    "regradeTitle": "Re-grading with audio…",
+    "elapsed": "Waited {{time}}",
+    "usual": "Usually takes 10–30 seconds.",
+    "stepsLabel": "Grading progress",
+    "stepPrepareAudio": "Preparing {{count}} recording clips ({{size}})",
+    "stepPrepareAudio_one": "Preparing {{count}} recording clip ({{size}})",
+    "stepPrepareText": "Putting your session content together",
+    "stepSend": "Sending to the grader",
+    "stepScore": "Scoring the criteria and finding mistakes",
+    "stepSave": "Saving the results",
+    "stateDone": "done",
+    "stateActive": "in progress",
+    "statePending": "waiting",
+    "currentStep": "In progress: {{step}}",
+    "quickView": "See a quick version from the text",
+    "quickViewHint": "I'll give a provisional grade from the text. Your recordings are kept so you can re-grade with audio later.",
+    "quickViewPending": "Creating the quick version…",
+    "cancelRegrade": "Cancel re-grading",
+    "goHome": "Grade in the background and go home",
+    "sizeMb": "{{mb}} MB",
+    "sizeKb": "{{kb}} KB"
+  },
+  "hero": {
+    "confidenceLabel": "Confidence: {{level}}",
+    "confidenceWithPct": "Confidence: {{level}} · {{pct}}%",
+    "levelHigh": "High (graded on audio)",
+    "levelMedium": "Medium",
+    "levelLow": "Low (estimated from text)",
+    "levelNone": "None yet",
+    "target": "Target {{band}}",
+    "targetGap": "Target {{band}} · {{gap}} to go",
+    "targetReached": "Target {{band}} · reached",
+    "statsTitle": "Speaking stats",
+    "fillerUnavailable": "Audio grading is needed to count filler words in context.",
+    "todayTitle": "Today",
+    "todayMinutes": "{{sessionMinutes}} min this session · {{minutes}}/{{goal}} min today",
+    "mistakeStep": "{{count}} mistakes moved one step forward",
+    "mistakeStep_one": "{{count}} mistake moved one step forward",
+    "mistakeStepSingle": "1 mistake moved one step forward ({{resolved}}/3)",
+    "mistakeMastered": "{{count}} mistakes fully fixed",
+    "mistakeMastered_one": "{{count}} mistake fully fixed",
+    "speedDelta": "Speed {{delta}} {{unit}} vs. the previous 5 sessions",
+    "fillerDelta": "Filler words {{delta}} vs. the previous 5 sessions",
+    "phrasebookLink": "Phrasebook",
+    "progressLink": "Progress & radar",
+    "paceOptimal": "On target for {{cefr}} ({{min}}–{{max}})",
+    "paceSlow": "A bit slow · {{cefr}} target: {{min}}–{{max}}",
+    "paceFast": "Fast · {{cefr}} target: {{min}}–{{max}}",
+    "paceRange": "{{cefr}} target: {{min}}–{{max}} {{unit}}",
+    "updating": "Updating your score and mistakes…"
+  },
+  "explain": {
+    "summary": "How it's scored",
+    "disclaimer": "AI estimate, not an official score.",
+    "ielts": "Overall score = the average of {{count}} criteria: ({{terms}}) / {{count}} = {{mean}}, then rounded by IELTS rules (below 0.25 rounds down, 0.25 to under 0.75 becomes 0.5, 0.75 and above rounds up) to {{band}}.",
+    "toeic": "Raw scores for each question are added up and converted to a 0–200 scale (in steps of 10). Practicing a single Part is only an estimate because the sample is small.",
+    "hskk": "0–100 scale, pass mark 60: Tones and pronunciation 35%, Fluency 25%, Grammar and vocabulary 25%, Task completion 15%.",
+    "topik": "0–200 scale mapped to levels 1–6; the 4 criteria are equally weighted. Using the wrong honorific register in a formal situation loses points.",
+    "bjt": "0–800 scale mapped to levels J5 to J1+.",
+    "generic": "The overall score combines this session's criteria on the scale of the {{band}} target.",
+    "weakest": "Criterion that needs the most attention: {{label}} ({{score}}/{{max}}).",
+    "evidenceTitle": "Your sentences related to “{{label}}”",
+    "noScore": "There's no real score to explain yet. Grade with audio to see how it's calculated."
+  },
+  "mistakes": {
+    "title": "Key mistakes today",
+    "more": "See {{count}} more mistakes",
+    "more_one": "See {{count}} more mistake",
+    "times": "×{{count}} times",
+    "times_one": "×{{count}} time",
+    "fixedProgress": "Fixed {{resolved}}/3 times",
+    "details": "Details"
+  },
+  "ladder": {
+    "title": "Sentence upgrades (+1 band) ({{count}})",
+    "userSaid": "You said",
+    "plusOne": "+1 band upgrade",
+    "natural": "Natural version ({{band}})"
+  },
+  "criteria": {
+    "title": "Score by criterion ({{count}})",
+    "levelGood": "Good",
+    "levelFair": "Fair",
+    "levelLow": "Needs practice",
+    "notesTitle": "Pronunciation notes from the audio"
+  },
+  "playback": {
+    "title": "Replay your turns ({{count}})"
+  },
+  "tech": {
+    "title": "Technical details",
+    "calibration": "CEFR {{cefr}} calibration · {{pct}}% confidence",
+    "forCurious": "For the curious"
+  },
+  "nba": {
+    "title": "Up next",
+    "estimate": "≈ {{minutes}} min",
+    "alternatives": "Or:",
+    "alternativesMore": "More ({{count}})",
+    "alternativesMoreLabel": "More options ({{count}})",
+    "goalReached": "You've reached today's goal — practicing more is up to you.",
+    "busy": "Grading your session — keep practicing once it's done.",
+    "regrade": {
+      "title": "Re-grade with audio",
+      "desc": "Your recordings are still here. Re-grade to get a real score and pronunciation mistakes.",
+      "cta": "Re-grade with audio",
+      "retrying": "Re-grading with audio..."
+    },
+    "switchKey": {
+      "title": "Switch API key to re-grade",
+      "desc": "The current key has run out of audio-grading quota. Switch keys and re-grade, or wait a moment.",
+      "cta": "Switch API key",
+      "retryIn": "Try again in {{seconds}}s"
+    },
+    "checkMic": {
+      "title": "Check your mic and try again",
+      "desc": "Hold the talk button a little longer, or check your browser's mic permission.",
+      "cta": "Retry this situation"
+    },
+    "retryDrill": {
+      "title": "Redo {{count}} sentences to fix",
+      "title_one": "Redo {{count}} sentence to fix",
+      "desc": "Say again exactly the sentences you just got wrong, one turn each.",
+      "cta": "Start practicing now"
+    },
+    "reviewDue": {
+      "title": "Review {{count}} mistakes that are due",
+      "title_one": "Review {{count}} mistake that's due",
+      "desc": "Older mistakes have reached their review date — say them again to make them stick.",
+      "cta": "Review now"
+    },
+    "replay": {
+      "title": "Replay with a new twist",
+      "descGoal": "About {{minutes}} minutes left to reach today's goal.",
+      "desc": "Same situation, plus a surprise twist.",
+      "cta": "Replay now"
+    },
+    "weakest": {
+      "title": "Practice {{axis}}",
+      "desc": "This is your weakest skill right now.",
+      "cta": "Practice now"
+    },
+    "plan": {
+      "title": "Next lesson: {{title}}",
+      "desc": "Suggested from your study path.",
+      "cta": "Start"
+    },
+    "rest": {
+      "title": "That's enough for today",
+      "desc": "You've reached today's goal. Rest is part of learning to speak too."
+    },
+    "axis": {
+      "fluency": "Fluency",
+      "lexical": "Vocabulary",
+      "grammar": "Grammar",
+      "pronunciation": "Pronunciation"
+    }
+  },
+  "empty": {
+    "desc": "I didn't hear any turns — check your mic or try holding the talk button longer.",
+    "detailsTitle": "Technical details",
+    "detailsBody": "The session ended with 0 valid speaking turns, so nothing was sent for grading. Code: {{code}}."
+  },
+  "toast": {
+    "regraded": "Re-graded with audio — your score and mistakes are updated."
+  }
+}

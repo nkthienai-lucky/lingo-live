@@ -63,7 +63,7 @@
     "unauthorized": "Phiên đăng nhập đồng bộ đã hết hạn. Hãy đăng nhập lại Google.",
     "unavailable_local_first": "Chưa đồng bộ được. Dữ liệu vẫn được lưu an toàn trên máy.",
     "lww_merged": "Đã hợp nhất thay đổi từ thiết bị khác.",
-    "wrong_passphrase": "Mật khẩu đồng bộ không đúng. Hãy nhập lại.",
+    "wrong_passphrase": "Cụm mật khẩu đồng bộ không đúng. Hãy nhập lại.",
     "invalid_payload": "Dữ liệu đồng bộ không hợp lệ nên đã bỏ qua lần này."
   }
 }

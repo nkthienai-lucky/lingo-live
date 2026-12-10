@@ -131,6 +131,9 @@ export interface ApiKeyProfile {
 }
 
 /** Local-first user configuration stored in `settings` (`id = 'default'`). */
+/** UI languages the app ships (`src/locales`). */
+export type UiLanguage = 'vi' | 'en';
+
 export interface AppSettings {
   id: 'default';
   liveModelId: string;
@@ -180,6 +183,11 @@ export interface AppSettings {
   celebrationsEnabled?: boolean;
   weeklyGoalMinutes?: number;
   onboarding?: OnboardingProgress;
+  /**
+   * UI language (`WP-3.9`, `UX-XC-20`): optional so older records/backups stay valid; absent means
+   * `vi`. Unknown values from a newer client are dropped on parse. Not part of `UX_V2_SETTINGS_DEFAULTS`.
+   */
+  uiLanguage?: UiLanguage;
   updatedAt: number;
 }
 

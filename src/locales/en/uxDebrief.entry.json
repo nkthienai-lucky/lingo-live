@@ -1,0 +1,9 @@
+{
+  "toast": {
+    "evalDoneInBackground": "Your session has been graded. Find it in the Library under History."
+  },
+  "blockedWhileGrading": {
+    "toast": "Still grading the previous session — wait until it's done before starting a new one.",
+    "startLabel": "Grading the previous session…"
+  }
+}

@@ -132,6 +132,7 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
 - **Giới hạn Payload & Chống Lạm dụng**: Max HTTP body **`1_048_576` bytes (`413`)**, tối đa **`100` `upserts`/request**, mỗi `payloadJson <= 262_144` bytes (`400`), pull `limit <= 200` bản ghi/lần qua composite cursor `(serverUpdatedAt, entityType, entityId)`.
 - **Request Body (`SyncDeltaRequest`)**: `{ cursor: string | null, limit?: number, upserts: SyncEntityEnvelope[] }` (xem schema `DOC-05`).
 - **Trường tùy chọn mới của UX-1 (backup & sync)**: `AppSettings` có thêm 12 trường tùy chọn (`singleKeyShortcuts`, `transcriptFontScale`, `hapticsEnabled`, `motionPreference`, `drillTimeExtension`, `srAnnouncements`, `confirmEndSession`, `examStrictnessDefault`, `correctionLevel`, `celebrationsEnabled`, `weeklyGoalMinutes`, `onboarding`) và `EvaluationResult.isLocalPlaceholder?: true` (`DOC-05`). Các trường nằm trong schema Zod nên đi qua Backup/Import và Sync (giá trị `null` từ D1 → `undefined`). **Không đổi** `BackupExportPayload.schemaVersion` (=`1`) hay `DB_VERSION`; bản app cũ bỏ qua trường lạ khi parse, bản ghi cũ thiếu trường được đọc qua mặc định `resolveUxSettings()`.
+- **Trường tùy chọn mới của `WP-3.9` (backup & sync)**: `AppSettings.uiLanguage?: 'vi' | 'en'` (ngôn ngữ giao diện, thiếu = `vi`). Parse bằng `z.string().nullish()` rồi chỉ giữ `vi`/`en` (giá trị lạ từ bản mới hơn → `undefined`, không làm hỏng bản ghi); nằm trong allow-list của `BackupCrypto` và đi cùng `settings` LWW như `theme`. **Không đổi** `schemaVersion`, `DB_VERSION`, giao thức `/api/sync` hay `functions/api/sync.ts` (settings đồng bộ nguyên bản ghi qua schema Zod, không có whitelist theo trường). Thiết bị nhận sẽ đổi ngôn ngữ giao diện theo bản ghi (`App` đối chiếu `settings.uiLanguage` với locale đang bật).
 - **Trường tùy chọn mới của UX-2 lượt B & UX-3 (backup & sync)**: `SessionRecord.reconnectPausedSec?` (int `>= 0`), `ExamQuestionItem.imageAltVi?` (`1–240` ký tự, trong `ExamPack`), `MistakeEntry.dismissedAt?: number | null`, `PhrasebookEntry.mastery?: 'new' | 'practicing' | 'usable'`, `EvaluationResult.upgradeLadder[].turnIndex?`/`extractedMistakes[].turnIndex?`. Đều có trong schema Zod (Zod lược bỏ khóa lạ nên **phải** khai báo), đi qua Backup/Import và Sync; không đổi `schemaVersion` (`1`) hay version IndexedDB; bản app cũ bỏ qua trường lạ.
 - **Response (`200 OK`, `SyncDeltaResponse`)**: `{ serverTime: number, changes: SyncEntityEnvelope[], conflicts: [...], appliedCount: number, nextCursor: string | null, hasMore: boolean }`.
 - **Xử lý lỗi (`LL-SYNC-801..805`)**: `401` → `LL-SYNC-801`; `503 SYNC_NOT_CONFIGURED` / `500` / Timeout `10s` / Network → `LL-SYNC-802` (`DEGRADED`, giữ 100% Local-First); LWW merge conflicts → `LL-SYNC-803` (`INFO`); sai Sync Passphrase giải mã `encryptedKeyVault` → `LL-SYNC-804`; payload sai định dạng / `400` / `413` → `LL-SYNC-805`.
@@ -197,16 +198,26 @@ export interface LocalDbAdapter {
 }
 
 export interface CloudSyncAdapter {
-  syncDelta(options?: { passphrase?: string }): Promise<{
+  syncDelta(options?: {
+    passphrase?: string; // Sync Passphrase của người dùng (chỉ RAM, BR-35); thiếu => gói key đang chờ được báo qua vaultPendingPassphrase
+    useSessionCookie?: boolean;
+    includeApiKeys?: boolean; // tương thích cũ: bật đẩy gói key kể cả khi settings.syncIncludeApiKeys = false
+    pushApiKeys?: boolean; // ghi đè quyết định đẩy gói key (false = chỉ ĐỌC gói, dùng khi nâng cấp gói cũ)
+    forceVaultPush?: boolean; // mã hóa lại + đẩy gói key kể cả khi key không đổi (passphrase mới/nâng cấp); updatedAt = max(revision, now) để thắng LWW
+  }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
     vaultPendingPassphrase?: boolean;
   }>;
+  /** Tắt đồng bộ key: ghi đè bản trên máy chủ bằng tombstone (deletedAt + phong bì ngẫu nhiên hợp lệ). */
+  removeRemoteVault?(options?: { useSessionCookie?: boolean }): Promise<void>;
   testConnection(): Promise<{ ok: boolean; serverTime?: number }>;
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
 }
 ```
+*(Ghi chú đồng bộ key — `ADR-005` §4.2 (2026-12-10): `encryptedKeyVault` luôn được mã hóa bằng **Sync Passphrase do người dùng đặt** (`PBKDF2` `600.000` + `AES-256-GCM`); `GET /api/auth/vault-key` là endpoint **legacy**, chỉ dùng một lần để đọc gói cũ khi nâng cấp. Tombstone của `encryptedKeyVault` mang payload là phong bì hợp lệ về cấu trúc (server vẫn xác thực `isValidEncryptedVaultEnvelope`) nhưng toàn byte ngẫu nhiên; thiết bị nhận tombstone bỏ phong bì đang chờ passphrase.)*
+
 *(Ghi chú `eraseAllData?()` — UX-2 lượt A: xóa mọi session, WAV, lỗi, cụm từ, kịch bản tùy chỉnh, cài đặt và con trỏ đồng bộ; **không** xóa API key (do `SecureKeyStorageAdapter.deleteKey`/`deleteLocalSecret('sync_token')` làm) và không gọi mạng. Web (IndexedDB): xóa `settings, sessions, audioBlobs, mistakes, phrasebook, customScenarios` trong **một** transaction. Capacitor (SQLite): `DELETE` `7` bảng trong transaction + xóa file `.wav` + reset cache `sync_meta`. Người gọi (`appStore.eraseAllLocalData`) phải đã kiểm `SessionState ∈ {Idle, Debrief}` (`BR-31`); nếu adapter không có hàm này, `wipeLocalData` ném `erase_all_unsupported` — **sau** bước xóa key (hai adapter thật, IndexedDB và SQLite, đều có hàm).)*
 
 *(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` với tên file sanitize từ `${sessionId}:${turnId}` và giữ metadata + `filePath` trong `@capacitor-community/sqlite`, xóa vật lý file `.wav` khi `enforceAudioFifo()`.)*

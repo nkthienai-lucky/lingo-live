@@ -1,0 +1,15 @@
+{
+  "examRecording": "Recording your exam",
+  "examRecordingSub": "Stops automatically when time runs out",
+  "reconnecting": "Reconnecting the session — mic paused",
+  "inactive": "Mic is off",
+  "pronunciationDone": "Practice turn completed",
+  "pronunciationModel": "Playing the model / feedback",
+  "retellListening": "Listening to the sample passage",
+  "retellPaused": "Retelling paused — tap to keep talking",
+  "retellSpeaking": "Retelling for 60–90s — tap to pause",
+  "retellSub": "Phase 2: Continuous retelling — tap Done retelling when you finish",
+  "betweenRounds": "Mic paused between rounds",
+  "slowBtn": "Slow",
+  "subtitlesBtn": "Subtitles"
+}

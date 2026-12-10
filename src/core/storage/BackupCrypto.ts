@@ -274,6 +274,9 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   if (settings.weeklyGoalMinutes !== undefined) {
     sanitized.weeklyGoalMinutes = settings.weeklyGoalMinutes;
   }
+  if (settings.uiLanguage !== undefined) {
+    sanitized.uiLanguage = settings.uiLanguage;
+  }
   if (settings.onboarding !== undefined) {
     sanitized.onboarding = { ...settings.onboarding };
   }
@@ -389,6 +392,32 @@ export async function encryptVaultPayload(
   } catch {
     throw createAppError('LL-AUTH-103');
   }
+}
+
+/**
+ * Structurally valid but meaningless envelope (random bytes, nothing decryptable) used as the payload
+ * of a tombstone when the user removes their synced API keys from the server: the server validates
+ * every `encryptedKeyVault` payload, and overwriting the real ciphertext deletes the data (`BR-35`).
+ */
+export function createTombstoneVaultEnvelope(
+  options?: BackupCryptoOptions,
+): EncryptedVaultEnvelope {
+  const cryptoApi = getCrypto(options);
+  const salt = new Uint8Array(new ArrayBuffer(SALT_BYTES));
+  const iv = new Uint8Array(new ArrayBuffer(IV_BYTES));
+  const filler = new Uint8Array(new ArrayBuffer(32));
+  cryptoApi.getRandomValues(salt);
+  cryptoApi.getRandomValues(iv);
+  cryptoApi.getRandomValues(filler);
+  return {
+    version: 1,
+    algorithm: 'PBKDF2-AES-GCM',
+    kdf: 'SHA-256',
+    iterations: PBKDF2_ITERATIONS,
+    saltBase64: bytesToBase64(salt),
+    ivBase64: bytesToBase64(iv),
+    ciphertextBase64: bytesToBase64(filler),
+  };
 }
 
 /**

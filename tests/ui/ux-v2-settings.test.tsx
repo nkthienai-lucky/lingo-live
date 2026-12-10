@@ -15,7 +15,7 @@ beforeEach(() => {
   useSettingsGroupsStore.setState({ open: {}, initialized: true });
 });
 
-const FORBIDDEN_WHEN_SYNCED = /chỉ lưu cục bộ|đầu-cuối|đầu cuối|end-to-end|E2EE/i;
+const FORBIDDEN_WHEN_SYNCED = /chỉ lưu cục bộ|chỉ trên máy này/i;
 
 function makeKey(overrides: Partial<ApiKeyProfile> = {}): ApiKeyProfile {
   return {
@@ -32,13 +32,14 @@ function makeKey(overrides: Partial<ApiKeyProfile> = {}): ApiKeyProfile {
 }
 
 function signedIn(extra: Record<string, unknown> = {}) {
-  useAppStore.setState({
+  useAppStore.setState((s) => ({
     googleAuthStatus: 'signed_in',
     googleDbReady: true,
-    googleKeySyncActive: true,
+    keySyncUnlocked: true,
+    settings: { ...s.settings, syncIncludeApiKeys: true },
     googleUser: { id: 'g:1', email: 'lan@example.com', name: 'Lan Pham' },
     ...extra,
-  });
+  }));
 }
 
 describe('WP-2.4 Settings v2', () => {
@@ -201,27 +202,36 @@ describe('WP-2.4 Settings v2', () => {
       );
     });
 
-    it('describes the server-issued key accurately and never claims local-only or end-to-end when the key is synced', () => {
+    it('says the synced key is encrypted with the learner\'s own passphrase, never "only on this device"', () => {
       signedIn({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
       render(<SettingsScreen />);
 
       const note = screen.getByTestId('key-vault-sync-note');
-      expect(note).toHaveTextContent(/khóa do máy chủ LingoLive cấp/i);
-      expect(note).toHaveTextContent(/có khả năng giải mã/i);
-      const badge = screen.getByTestId('google-key-sync-badge');
-      expect(badge).toHaveTextContent(/máy chủ LingoLive/i);
-      expect(badge).toHaveTextContent(/có khả năng giải mã/i);
+      expect(note).toHaveTextContent(/cụm mật khẩu của bạn/i);
+      expect(note).toHaveTextContent(/máy chủ không đọc được/i);
+      expect(screen.getByTestId('google-key-sync-badge')).toHaveTextContent(
+        /cụm mật khẩu của bạn/i,
+      );
       expect(note.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
-      expect(badge.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
-      expect(document.body.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
+      expect(document.body.textContent).not.toMatch(/có khả năng giải mã|khóa do máy chủ/i);
     });
 
-    it('does not claim sync when signed in but the vault key was not obtained', () => {
-      signedIn({ googleKeySyncActive: false });
+    it('offers an opt-in (off by default) instead of syncing the key just because Google is signed in', () => {
+      signedIn({ keySyncUnlocked: false });
+      useAppStore.setState((s) => ({ settings: { ...s.settings, syncIncludeApiKeys: false } }));
       render(<CloudSyncSettingsPanel />);
-      expect(screen.queryByTestId('google-key-sync-badge')).toHaveTextContent(
-        /chưa đồng bộ được key/i,
+      expect(screen.getByTestId('google-key-sync-badge')).toHaveTextContent(
+        /đồng bộ api key đang tắt/i,
       );
+      expect(screen.getByTestId('key-sync-enable-btn')).toBeEnabled();
+    });
+
+    it('asks for the passphrase when key sync is on but locked in this session', () => {
+      signedIn({ keySyncUnlocked: false });
+      render(<CloudSyncSettingsPanel />);
+      expect(screen.getByTestId('google-key-sync-badge')).toHaveTextContent(/cần cụm mật khẩu/i);
+      expect(screen.getByTestId('key-sync-unlock-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('key-sync-disable-btn')).toBeInTheDocument();
     });
 
     it('explains that Google sync is web-only on native builds', () => {

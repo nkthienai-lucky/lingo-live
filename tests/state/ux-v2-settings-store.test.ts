@@ -106,7 +106,7 @@ describe('UX v2 Settings store contract (WP-2.4)', () => {
 
     expect(await keyStorage.listKeys()).toHaveLength(1);
     expect(useAppStore.getState().apiKeys).toHaveLength(1);
-    expect(useAppStore.getState().googleKeySyncActive).toBe(false);
+    expect(useAppStore.getState().keySyncUnlocked).toBe(false);
   });
 
   it('eraseAllLocalData is blocked while a session is running (BR-31) and touches nothing', async () => {
@@ -168,42 +168,4 @@ describe('UX v2 Settings store contract (WP-2.4)', () => {
       expect(resetLocalState).toHaveBeenCalledTimes(1);
     },
   );
-
-  it('sets googleKeySyncActive only when the account vault key was actually obtained', async () => {
-    const respond = (vaultOk: boolean) =>
-      vi.fn(async (input: string | URL) => {
-        const url = String(input);
-        if (url.includes('/api/auth/me')) {
-          return {
-            ok: true,
-            json: async () => ({
-              configured: true,
-              dbReady: true,
-              authenticated: true,
-              user: { id: 'g:1', email: 'a@b.c', name: 'A' },
-            }),
-          };
-        }
-        if (url.includes('/api/auth/vault-key')) {
-          return vaultOk
-            ? { ok: true, json: async () => ({ vaultKey: 'v'.repeat(32) }) }
-            : { ok: false, json: async () => ({}) };
-        }
-        return { ok: true, json: async () => ({}) };
-      });
-
-    vi.stubGlobal('fetch', respond(false));
-    const first = await createHarness();
-    openDbs.push(first.db);
-    await useAppStore.getState().refreshGoogleAuth();
-    await vi.waitFor(() => expect(useAppStore.getState().googleAuthStatus).toBe('signed_in'));
-    expect(useAppStore.getState().googleKeySyncActive).toBe(false);
-
-    resetAppStoreForTesting();
-    vi.stubGlobal('fetch', respond(true));
-    const second = await createHarness();
-    openDbs.push(second.db);
-    await useAppStore.getState().refreshGoogleAuth();
-    await vi.waitFor(() => expect(useAppStore.getState().googleKeySyncActive).toBe(true));
-  });
 });
