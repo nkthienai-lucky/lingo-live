@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Bookmark, Search, X } from 'lucide-react';
 import type { LanguageProfile } from '../../../core/storage/types';
 import { t } from '../../../locales';

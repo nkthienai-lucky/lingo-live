@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { CalendarClock, FileText, Layers } from 'lucide-react';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { ExamQuestionItem, LanguageCode } from '../../core/storage/types';

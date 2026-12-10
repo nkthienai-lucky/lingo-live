@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/drill';
 import { Check, Gauge, Repeat, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';

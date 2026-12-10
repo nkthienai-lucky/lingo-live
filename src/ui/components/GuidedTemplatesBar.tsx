@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { BookOpenCheck, Volume2 } from 'lucide-react';
 import { FALLBACK_SPEECH_BCP47 } from '../utils/format';
 import { useEffect, useState } from 'react';

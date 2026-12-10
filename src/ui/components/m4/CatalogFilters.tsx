@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Search, Sparkles, X } from 'lucide-react';
 import '../../../locales/lazy/nav';
 import type { SpeakingDomainId } from '../../../core/storage/types';

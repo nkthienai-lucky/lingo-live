@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Bookmark, Check, Sparkles, Volume2 } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { FALLBACK_SPEECH_BCP47 } from '../../utils/format';

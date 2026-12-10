@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import type { PhrasebookEntry, SessionRecord } from '../../../core/storage/types';
 import { InlineAlert } from '../ui/InlineAlert';
 import { t } from '../../../locales';

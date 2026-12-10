@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/settings';
 import { formatNumber } from '../utils/format';
 import '../../locales/lazy/onboarding';

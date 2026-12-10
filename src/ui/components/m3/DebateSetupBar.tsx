@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { AlertTriangle, Scale } from 'lucide-react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';

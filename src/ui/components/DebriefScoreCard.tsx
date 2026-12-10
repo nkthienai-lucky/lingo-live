@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { AlertTriangle, MessageSquare, RefreshCw } from 'lucide-react';
 import { InlineAlert } from './ui/InlineAlert';
 import { useState } from 'react';

@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Eye, EyeOff, Languages, MoreHorizontal, Play, Sparkles, Volume2 } from 'lucide-react';
 import { type KeyboardEvent, memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../../core/errors/AppError';

@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { AlertTriangle, Cloud, LogOut, RefreshCw, ShieldAlert } from 'lucide-react';
 import { formatDateTime } from '../utils/format';
 import { useState } from 'react';

@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { ArrowDown } from 'lucide-react';
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';

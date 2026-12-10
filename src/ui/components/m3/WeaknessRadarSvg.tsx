@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Play, Radar } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { useMemo, useState } from 'react';

@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { AlertCircle, Lightbulb, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '../../locales';

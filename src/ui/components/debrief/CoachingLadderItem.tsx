@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { ArrowRight } from 'lucide-react';
 import { findMistakeByExtractedPattern } from '../../../core/scoring/MistakeBankManager';
 import type { UpgradeLadderItem } from '../../../core/storage/types';

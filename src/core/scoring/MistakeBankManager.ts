@@ -6,13 +6,14 @@ import type {
   PhrasebookEntry,
   TrainingMode,
 } from '../storage/types';
+import { PHRASE_SRS_INTERVAL_DAYS } from './phraseSrs';
 
 const DEFAULT_INJECTION_LIMIT = 2;
 const RESOLVE_CONFIRMATION_THRESHOLD = 3;
 const ONE_DAY_MS = 86_400_000;
 
 export const MISTAKE_SRS_INTERVAL_DAYS = [1, 3, 7, 21] as const;
-export const PHRASE_SRS_INTERVAL_DAYS = [1, 3, 7, 14] as const;
+export { PHRASE_SRS_INTERVAL_DAYS };
 
 export interface MistakeSelectionOptions {
   now?: number;

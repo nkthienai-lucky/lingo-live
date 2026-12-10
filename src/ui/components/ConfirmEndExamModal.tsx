@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { AlertTriangle } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { t } from '../../locales';

@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { CheckCircle2, Mic, Shuffle, Sparkles, Star, Trash2, X } from 'lucide-react';
 import '../../../locales/lazy/nav';
 import { resolveSituationNativeLevel } from '../../../core/languages/LanguageRegistry';

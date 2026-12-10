@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/settings';
 import { AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';

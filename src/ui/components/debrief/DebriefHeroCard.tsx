@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { AlertCircle, Award } from 'lucide-react';
 import { t } from '../../../locales';
 import { formatExamTypeLabel } from '../../../state/sessionHelpers';

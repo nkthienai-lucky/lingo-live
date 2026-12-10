@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Gauge, Mic, Subtitles } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { resolveUxSettings } from '../../../core/storage/uxSettingsDefaults';

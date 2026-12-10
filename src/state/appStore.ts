@@ -27,7 +27,7 @@ import {
   resolveSituationNativeLevel,
 } from '../core/languages/LanguageRegistry';
 import type { PackLoader } from '../core/packs/PackLoader';
-import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/MistakeBankManager';
+import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/phraseSrs';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,

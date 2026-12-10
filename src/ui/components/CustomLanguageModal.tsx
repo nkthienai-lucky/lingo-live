@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/settings';
 import { FileUp, Globe, Trash2 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';

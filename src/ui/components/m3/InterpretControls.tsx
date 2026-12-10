@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { ArrowLeftRight, Languages } from 'lucide-react';
 import { t } from '../../../locales';
 import { useSessionStore } from '../../../state/sessionStore';

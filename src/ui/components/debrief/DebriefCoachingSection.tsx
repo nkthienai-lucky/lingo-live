@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { BookOpen, CheckCircle2, ChevronDown, Info, Sparkles } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { MistakeEntry, SessionRecord, TurnRecord } from '../../../core/storage/types';

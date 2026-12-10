@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import type { PhrasebookEntry, SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';

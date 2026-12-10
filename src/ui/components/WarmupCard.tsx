@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { Eye, EyeOff } from 'lucide-react';
 import { FALLBACK_SPEECH_BCP47 } from '../utils/format';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';

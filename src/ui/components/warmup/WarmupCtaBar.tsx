@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Home, Mic } from 'lucide-react';
 import { t } from '../../../locales';
 

@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import '../../../locales/lazy/nav';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';

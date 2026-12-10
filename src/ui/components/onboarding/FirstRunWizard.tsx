@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import '../../../locales/lazy/onboarding';
 import { InlineAlert } from '../ui/InlineAlert';
 import '../../../locales/lazy/home';

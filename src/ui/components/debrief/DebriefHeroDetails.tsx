@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Bookmark, Clock, Flame, Gauge, Sparkles, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
 import { pickDebriefCelebration } from '../../../core/scoring/progressSeries';

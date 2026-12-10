@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import {
   ArrowRight,
   CheckCircle2,

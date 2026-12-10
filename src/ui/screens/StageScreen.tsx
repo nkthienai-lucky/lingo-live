@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/platform';
 import '../../locales/lazy/stage';
 import {

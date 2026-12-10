@@ -13,13 +13,13 @@
  * Fragment                              Loaded with
  * ------------------------------------  ---------------------------------------------------------
  * app nav err errors exam screens       eager (App shell, Home, error surfaces, session helpers)
- * components uxShell uxOverlay          eager (Home, SetupSheet, PWA banner, ErrorSurface, SelectField)
+ * components.entry uxShell uxOverlay    eager (Home, SetupSheet, PWA banner, ErrorSurface, SelectField)
  * uxPrimitives                          eager (shared primitives; Home will use them)
  * uxDebrief.entry uxMic.entry           eager (background-grading toast/labels, mic device toast)
  * uxDrill                              lazy/drill.ts    Drill panels (m3/, m4/, Shadowing, Placement)
  * uxNav                                lazy/nav.ts      Nav layer, Explore, Review
  * uxHome.entry                         eager (Home shell: connect-key card, hub skeleton)
- * uxMode                               eager while empty (reserved; move to lazy/ once chunk-only)
+ * uxMode                               lazy/stage.ts    StageScreen exam/mode panels
  * uxOnboarding uxReview uxProgress      lazy (see lazy/*.ts)
  * uxPlatform                            lazy/platform.ts StageScreen, PWA install card
  * stageMic shortcuts retellMask         lazy/stage.ts    StageScreen (+ m4 stage panels)
@@ -34,7 +34,7 @@
 import app from './vi/app.json';
 import nav from './vi/nav.json';
 import screens from './vi/screens.json';
-import components from './vi/components.json';
+import componentsEntry from './vi/components.entry.json';
 import exam from './vi/exam.json';
 import errors from './vi/errors.json';
 import err from './vi/err.json';
@@ -43,7 +43,6 @@ import uxPrimitives from './vi/uxPrimitives.json';
 import uxShell from './vi/uxShell.json';
 import uxDebriefEntry from './vi/uxDebrief.entry.json';
 import uxMicEntry from './vi/uxMic.entry.json';
-import uxMode from './vi/uxMode.json';
 import uxHomeEntry from './vi/uxHome.entry.json';
 // Lazy fragments: types only here (erased at build); values live in `./lazy/*`.
 import type settingsRecovery from './vi/settingsRecovery.json';
@@ -58,6 +57,8 @@ import type uxDebrief from './vi/uxDebrief.json';
 import type uxSettings from './vi/uxSettings.json';
 import type uxPlatform from './vi/uxPlatform.json';
 import type uxNav from './vi/uxNav.json';
+import type components from './vi/components.json';
+import type uxMode from './vi/uxMode.json';
 import type uxHome from './vi/uxHome.json';
 import type uxOnboarding from './vi/uxOnboarding.json';
 import type uxReview from './vi/uxReview.json';
@@ -70,7 +71,7 @@ type ViDictionary = {
   app: typeof app;
   nav: typeof nav;
   screens: typeof screens;
-  components: typeof components;
+  components: typeof components & typeof componentsEntry;
   stageMic: typeof stageMic;
   shortcuts: typeof shortcuts;
   exam: typeof exam;
@@ -157,7 +158,7 @@ registerLocaleFragment({
   app,
   nav,
   screens,
-  components,
+  components: componentsEntry,
   exam,
   errors,
   err,
@@ -166,7 +167,6 @@ registerLocaleFragment({
   uxShell,
   uxDebrief: uxDebriefEntry,
   uxMic: uxMicEntry,
-  uxMode,
   uxHome: uxHomeEntry,
 });
 

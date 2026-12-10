@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { Lock, StickyNote } from 'lucide-react';
 import { t } from '../../locales';
 import {

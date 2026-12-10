@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/onboarding';
 import { formatNumber } from '../utils/format';
 import { AlertTriangle } from 'lucide-react';

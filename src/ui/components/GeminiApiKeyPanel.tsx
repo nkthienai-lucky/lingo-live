@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import {
   AlertCircle,
   CheckCircle2,

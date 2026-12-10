@@ -1,3 +1,4 @@
+import '../../../../locales/lazy/components';
 import { useEffect, useMemo, useState } from 'react';
 import type { SessionRecord, TurnAudioBlob, TurnRecord } from '../../../../core/storage/types';
 import { t } from '../../../../locales';

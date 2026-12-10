@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { Download, Sparkles } from 'lucide-react';
 import { InlineAlert } from './ui/InlineAlert';
 import { useEffect, useMemo, useRef, useState } from 'react';

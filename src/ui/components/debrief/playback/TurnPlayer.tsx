@@ -1,3 +1,4 @@
+import '../../../../locales/lazy/components';
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { TurnRecord } from '../../../../core/storage/types';

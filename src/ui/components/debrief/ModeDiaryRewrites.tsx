@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Bookmark, Check, Volume2 } from 'lucide-react';
 import type { SessionRecord } from '../../../core/storage/types';
 import { t } from '../../../locales';

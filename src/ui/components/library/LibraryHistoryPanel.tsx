@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Clock, History, RotateCcw } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { useEffect, useMemo, useState } from 'react';

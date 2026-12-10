@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Check, RotateCcw, Trash2, Volume2 } from 'lucide-react';
 import type { RefObject } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';

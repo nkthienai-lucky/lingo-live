@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Bookmark, Check, Eye, Volume2 } from 'lucide-react';
 import '../../../locales/lazy/onboarding';
 import { romanizeKoreanWithRules } from '../../../core/languages/KoRomanizer';

@@ -1,49 +1,4 @@
 {
-  "quickSetupBar": {
-    "addKeyPrompt": "Chưa có Gemini API key đang hoạt động. Thêm key để bắt đầu.",
-    "openKeyVault": "Thêm API Key",
-    "languageLabel": "Ngôn ngữ",
-    "trackLabel": "Chủ đề",
-    "modeLabel": "Chế độ",
-    "bandLabel": "Trình độ mục tiêu",
-    "examVariantLabel": "Đề thi chuẩn",
-    "examPartLabel": "Phần thi TOEIC",
-    "insecureContextBanner": "Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Cần HTTPS hoặc localhost để bật Micro.",
-    "headphoneTip": "Nên dùng tai nghe để chấm phát âm chuẩn nhất.",
-    "mistakeOccurrences": "{{count}} lần",
-    "tracks": {
-      "beginner": "Người mới (A0)",
-      "everyday": "Giao tiếp",
-      "workplace": "Công sở",
-      "exam": "Luyện thi",
-      "byo": "Tự nhập (BYO)"
-    },
-    "modes": {
-      "roleplay": "Roleplay",
-      "coach": "Coach",
-      "shadowing": "Shadowing (Nghe & Nhại)",
-      "diary": "Voice Diary (120s)",
-      "drill_432": "4-3-2 Fluency Drill",
-      "debate": "Tranh biện (Debate)",
-      "interpret": "Phiên dịch (Live Interpret)",
-      "exam_sim": "Exam Sim",
-      "reflex": "Phản xạ nhanh",
-      "pronunciation": "Phát âm & Nhịp",
-      "retell": "Nghe & Kể lại"
-    },
-    "placementCta": "Kiểm tra trình độ (3 phút)",
-    "byoCta": "Tạo bài từ nội dung của bạn",
-    "byoFallbackBanner": "Đang dùng kịch bản BYO cục bộ do giới hạn/ngoại tuyến — bạn có thể vào nói ngay.",
-    "dismissBanner": "Đóng",
-    "examParts": {
-      "all": "Toàn bài (Q1–Q11)",
-      "read_aloud": "Q1–Q2 Đọc thành tiếng",
-      "picture": "Q3–Q4 Miêu tả tranh",
-      "questions": "Q5–Q7 Trả lời câu hỏi",
-      "info": "Q8–Q10 Theo thông tin",
-      "opinion": "Q11 Trình bày quan điểm"
-    }
-  },
   "warmupCard": {
     "title": "Cụm từ khởi động",
     "listenSample": "Nghe mẫu",
@@ -75,23 +30,6 @@
     "retryBtn": "Thử lại",
     "openKeyVaultBtn": "Đổi API Key",
     "goHomeBtn": "Về trang chủ"
-  },
-  "micPttControl": {
-    "holdToTalk": "Giữ SPACE / Chạm giữ để nói",
-    "pttActive": "Đang nói — nhả để gửi",
-    "tapToToggle": "Chạm để bật / tắt Micro",
-    "tapActiveStop": "Đang nói — chạm lại để gửi",
-    "handsFreeActive": "Micro rảnh tay đang bật",
-    "handsFreePaused": "Micro rảnh tay đang tạm dừng",
-    "pauseMic": "Tạm dừng Micro",
-    "resumeMic": "Tiếp tục thu âm",
-    "waitingSetup": "Đang chờ máy chủ sẵn sàng...",
-    "lockedExamPhase": "Micro tạm khóa trong pha đọc đề / chuẩn bị",
-    "lockedShadowingModel": "Micro tạm khóa khi phát mẫu / đối chiếu A/B",
-    "lockedErrorState": "Micro tạm khóa do lỗi kết nối",
-    "micPermissionDenied": "Chưa có quyền truy cập Micro. Vui lòng cấp quyền trong cài đặt trình duyệt.",
-    "micNotFound": "Không tìm thấy thiết bị thu âm trên máy.",
-    "grantMicBtn": "Cấp quyền Micro"
   },
   "transcriptPane": {
     "title": "Hội thoại",
@@ -253,10 +191,6 @@
     "noMatchFilter": "Không có cụm từ nào khớp bộ lọc hiện tại.",
     "exportAnkiCsv": "Xuất Anki CSV",
     "exportAnkiSuccess": "Đã xuất {{filename}} cho Anki."
-  },
-  "pwaUpdateBanner": {
-    "message": "Đã có bản cập nhật mới",
-    "reloadAction": "Tải lại ngay"
   },
   "keyVaultModal": {
     "title": "Kết nối Gemini API Key",

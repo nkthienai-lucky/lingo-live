@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import '../../../locales/lazy/nav';
 import { t } from '../../../locales';

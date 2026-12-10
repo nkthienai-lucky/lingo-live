@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/drill';
 import { InlineAlert } from './ui/InlineAlert';
 import { AlertTriangle, Award, CheckCircle2, Clock, Mic, Square } from 'lucide-react';

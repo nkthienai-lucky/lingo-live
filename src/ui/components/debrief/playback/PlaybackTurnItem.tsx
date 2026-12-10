@@ -1,3 +1,4 @@
+import '../../../../locales/lazy/components';
 import type { LanguageCode, MistakeCategory, TurnRecord } from '../../../../core/storage/types';
 import { t } from '../../../../locales';
 import { getMistakeCategoryLabel } from '../../../utils/mistakeLabels';

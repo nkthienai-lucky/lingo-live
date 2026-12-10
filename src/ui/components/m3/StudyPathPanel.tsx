@@ -1,3 +1,4 @@
+import '../../../locales/lazy/components';
 import { Check, CheckCircle2, ChevronDown, Circle, Compass, Loader2, Play } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
 import { useEffect, useMemo, useState } from 'react';
