@@ -31,6 +31,9 @@ test.describe('First-run onboarding (WP-3.1)', () => {
     context,
     browserName,
   }, testInfo) => {
+    // The clipboard permission API (and a scripted `readText`) is Chromium-only; Safari asks the user to
+    // tap a "Paste" bubble, which Playwright WebKit cannot drive. The paste button is covered on Chromium.
+    test.skip(browserName !== 'chromium', 'Clipboard permissions are Chromium-only.');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await installWebKitAudioMockIfNeeded(page, browserName);
     await mockModelDiscovery(page);

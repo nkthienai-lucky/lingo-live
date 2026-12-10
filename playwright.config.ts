@@ -33,6 +33,9 @@ export default defineConfig({
     },
     {
       name: 'webkit',
+      // WebKit on the CI runner is 3-4x slower than Chromium (the long flow tests need > 30 s there while
+      // they take 7-10 s on Chromium), so give it a larger per-test budget instead of flaking.
+      timeout: 60_000,
       use: {
         ...devices['Desktop Safari'],
       },
@@ -53,6 +56,7 @@ export default defineConfig({
     },
     {
       name: 'mobile-webkit',
+      timeout: 60_000,
       testMatch: /ux-v2-.*\.spec\.ts/,
       use: {
         ...devices['iPhone 14'],
