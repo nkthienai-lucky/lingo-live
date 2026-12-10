@@ -11,19 +11,20 @@ permissions:
   contents: read
   deployments: write
 
-jobs:
-  ci:
-    name: Validate, Test, Bundle & E2E
-    permissions:
-      contents: read
-      pull-requests: read # gitleaks-action lists the PR's commits
-    runs-on: ubuntu-latest
+# A new push to a pull request supersedes the previous run (they used to pile up and slow each other
+# down). Runs on `main` are never cancelled: every merge must finish its production deploy.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
+  # Static gates: seconds each, so they fail fast and let the preview deploy start early.
+  quality:
+    name: Docs, Packs, Locales, Lint & Typecheck
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -55,8 +56,40 @@ jobs:
       - name: Typecheck Cloudflare Functions
         run: npm run typecheck:functions
 
+  unit:
+    name: Unit & Contract Tests (Vitest + Coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Unit & Contract Tests (Vitest + Coverage)
         run: npx vitest run --coverage --maxWorkers=2
+
+  bundle:
+    name: Production Build & Bundle Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Production Build
         run: npm run build
@@ -66,28 +99,76 @@ jobs:
       - name: Bundle Size & CSP Gate (< 180 KiB gzip-9)
         run: npm run check:bundle
 
-      - name: Install Playwright Browsers (Chromium & WebKit)
-        run: npx playwright install --with-deps chromium webkit
+  # One job per browser project (WebKit is 2-3x slower than Chromium, so it is split in two shards):
+  # they used to run back to back inside a single job (~25 min), now the slowest shard decides.
+  e2e:
+    name: E2E (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chromium, project: chromium, browser: chromium, shard: '' }
+          - { name: mobile-chromium, project: mobile-chromium, browser: chromium, shard: '' }
+          - { name: webkit 1/2, project: webkit, browser: webkit, shard: '1/2' }
+          - { name: webkit 2/2, project: webkit, browser: webkit, shard: '2/2' }
+          - { name: mobile-webkit 1/2, project: mobile-webkit, browser: webkit, shard: '1/2' }
+          - { name: mobile-webkit 2/2, project: mobile-webkit, browser: webkit, shard: '2/2' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: E2E Tests (Playwright Chromium)
-        run: npx playwright test --project=chromium
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: E2E Tests (Playwright WebKit)
-        run: npx playwright test --project=webkit
+      - name: Install dependencies
+        run: npm ci
 
-      - name: UX v2 Mobile E2E + axe smoke (Pixel 7 Chromium)
-        run: npx playwright test --project=mobile-chromium
+      - name: Production Build
+        run: npm run build
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
 
-      - name: UX v2 Mobile E2E + axe smoke (iPhone 14 WebKit)
-        run: npx playwright test --project=mobile-webkit
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browser (${{ matrix.browser }})
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Playwright ${{ matrix.project }} ${{ matrix.shard }}
+        run: npx playwright test --project=${{ matrix.project }} ${{ matrix.shard != '' && format('--shard={0}', matrix.shard) || '' }}
 
       - name: Upload Playwright Report on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 7
+
+  security:
+    name: Dependency Audit & Secret Scan
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action lists the PR's commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Runtime Dependency Audit
         run: npm audit --omit=dev --audit-level=high
@@ -97,17 +178,45 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  deploy-web:
-    needs: [ci]
+  # Single required check: keeps the historical name so branch protection keeps working.
+  ci:
+    name: Validate, Test, Bundle & E2E
+    if: always()
+    needs: [quality, unit, bundle, e2e, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All gates must have passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A required gate failed or was cancelled."
+            exit 1
+          fi
+
+  # Preview deploys only need the static gates: they run in parallel with the E2E matrix.
+  deploy-preview:
+    needs: [quality]
     if: >-
-      (github.ref == 'refs/heads/main' &&
-       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       deployments: write
     uses: ./.github/workflows/deploy-web.yml
     with:
-      deploy-environment: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      deploy-environment: preview
+    secrets: inherit
+
+  # Production waits for every gate.
+  deploy-web:
+    needs: [ci]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      deploy-environment: production
     secrets: inherit

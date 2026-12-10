@@ -146,6 +146,13 @@ jobs:
           curl -sfI "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
           curl -sfL "${DEPLOY_URL}/sw.js" | grep -q "workbox"
 
+      - name: Cache Playwright browsers
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright Chromium for Post-Deploy Smoke
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
         run: npx playwright install --with-deps chromium
