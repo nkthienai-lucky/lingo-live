@@ -1,0 +1,92 @@
+{
+  "explore": {
+    "title": "Explore",
+    "subtitle": "Find situations by level, follow a study path or pick a mock exam.",
+    "tabsLabel": "Explore sections",
+    "tab": {
+      "catalog": "Situations",
+      "path": "Study path",
+      "exams": "Exams"
+    },
+    "exams": {
+      "title": "Mock exams",
+      "intro": "Pick an exam, then go back to the Speak tab to start a mock test.",
+      "empty": "There are no exams for this language yet.",
+      "select": "Choose exam",
+      "selected": "Selected",
+      "custom": "Your exams",
+      "builtin": "Built-in exams",
+      "pickedToast": "Exam selected: {{title}}. Open the Speak tab to start.",
+      "pickFailed": "Couldn't select the exam. Please try again.",
+      "goSpeak": "Open the Speak tab"
+    }
+  },
+  "review": {
+    "title": "Review",
+    "subtitle": "Your mistake log, phrases, history and progress.",
+    "openStudyPath": "See the 15-lesson study path in Explore"
+  },
+  "catalog": {
+    "loading": "Loading the situations...",
+    "subtitle": "{{count}} situations organized by levels {{first}}–{{last}}, with random twists and endless expansion from #101.",
+    "subtitleNoCount": "Situations organized by levels {{first}}–{{last}}, with random twists and endless expansion from #101.",
+    "scopeChip": "Level {{level}} only",
+    "scopeChipHint": "Searching all levels. Tap to search only level {{level}}.",
+    "scopeChipActiveHint": "Searching only level {{level}}. Tap to search all levels.",
+    "searchAllLevelsNote": "Searching all levels",
+    "empty": {
+      "title": "No situations match the current filters.",
+      "clearFilters": "Clear filters",
+      "searchAllLevels": "Search all levels",
+      "generateAi": "Generate 10 AI situations about “{{query}}”"
+    },
+    "error": {
+      "title": "Couldn't load the situations",
+      "offline": "You're offline and the catalog isn't stored on this device yet. Connect to the internet and try again.",
+      "generic": "The situations couldn't load. Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "undo": {
+      "deleted": "Deleted AI situation {{num}}",
+      "action": "Undo",
+      "restored": "Restored situation {{num}}"
+    },
+    "pageInfo": "Page {{page}}/{{total}} · {{count}} situations",
+    "pageInfo_one": "Page {{page}}/{{total}} · {{count}} situation",
+    "region": "Speaking practice catalog",
+    "levelsLabel": "Speaking levels",
+    "searchLabel": "Search speaking lessons",
+    "searchPlaceholder": "Search by name, role, goal or #001...",
+    "clearSearch": "Clear the search",
+    "statusLabel": "Filter by completion status",
+    "domainsLabel": "Conversation topic filters",
+    "nextPage": "Next page",
+    "ai": {
+      "open": "Generate more with AI",
+      "title": "Generate more with AI",
+      "summary": "Level {{level}} · {{domain}} · 10 new situations (#101+)",
+      "hintLabel": "Keywords to guide the AI scripts",
+      "hintPlaceholder": "AI hint (e.g. B2B sales)...",
+      "note": "Leave it empty to let the AI pick topics that fit the current level and topic filter.",
+      "submit": "Generate 10 situations",
+      "generating": "Generating with AI...",
+      "cancel": "Cancel",
+      "needKey": "Please add an active Gemini API key before generating AI situations.",
+      "added": "Added {{count}} new AI situations (#101+) for level {{level}}.",
+      "added_one": "Added {{count}} new AI situation (#101+) for level {{level}}."
+    },
+    "card": {
+      "role": "Role:",
+      "deleteAi": "Delete AI situation {{num}}",
+      "favorite": "Favorite {{num}}",
+      "unfavorite": "Remove {{num}} from favorites",
+      "clearTwist": "Remove the twist from {{num}}"
+    }
+  },
+  "backConfirm": {
+    "title": "Leave this session?",
+    "body": "Going back will end the current session and move on to grading. Do you want to end this session?",
+    "stay": "Stay in the session",
+    "end": "End the session"
+  }
+}

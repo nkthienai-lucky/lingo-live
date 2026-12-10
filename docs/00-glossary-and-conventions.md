@@ -113,6 +113,8 @@ Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ d
 | **Mục tiêu tuần** | `weeklyGoalMinutes`, `computeWeeklySpeakingGoal` |
 | **Chấm tạm thời** (điểm ước lượng) · **Ước lượng từ chữ** | `isLocalPlaceholder`, `trustLevel = placeholder / estimated` |
 
+*(Bản dịch tiếng Anh `src/locales/en/*.json` (`WP-3.9`) dùng cặp thuật ngữ tương ứng, ví dụ Sổ lỗi → *Mistake log*, Sổ cụm từ → *Phrasebook*, Tổng kết → *Summary*, Cách tính → *How it's scored*; xem `SPEC-UX-01` §5.)*
+
 *(Từ điển còn được mở rộng ở các đợt UX-2/UX-3; nguồn chân lý là `src/locales/vi/*.json`, được kiểm bởi `npm run check:locales`.)*
 
 ---

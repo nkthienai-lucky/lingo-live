@@ -1,0 +1,116 @@
+{
+  "playback": {
+    "seekValue": "{{current}} / {{total}}",
+    "speedGroup": "Playback speed for turn #{{index}}",
+    "play": "Play turn #{{index}}",
+    "pause": "Pause turn #{{index}}",
+    "seek": "Waveform seek bar for turn #{{index}}",
+    "feedbackChips": "Feedback for this turn",
+    "chipMistake": "Mistake: {{category}}",
+    "upgradeChip": "There's a better way to say it",
+    "aiAsked": "The AI asked:",
+    "youAnswered": "You answered:",
+    "questionNumber": "Question #{{index}}",
+    "onlyFeedback": "Only turns with feedback ({{count}})"
+  },
+  "ab": {
+    "route": "A: Your turn #{{turn}} → B: Model",
+    "playA": "A · Hear yourself",
+    "playB": "B · Hear the model",
+    "playBoth": "Play A→B",
+    "comparing": "Comparing...",
+    "stop": "Stop playback",
+    "noVoice": "This device has no voice for {{language}}. You can still replay your own turn (A).",
+    "clipMissing": "Couldn't read this turn's recording on this device."
+  },
+  "errors": {
+    "keyRequired": "Add an active Gemini API key in the key vault before practicing speaking.",
+    "busy": "A grading session is still running. Wait for it to finish before starting a new session.",
+    "insecure": "Open the app over HTTPS to use the mic.",
+    "noSentence": "There's no model sentence to practice yet."
+  },
+  "coaching": {
+    "listenSample": "Listen to the sample",
+    "listenSlow": "Listen at 0.85x",
+    "listenGroup": "Listen to the sample and the slow version",
+    "pin": "Pin",
+    "pinned": "Pinned",
+    "retry": "Practice saying this sentence again",
+    "savedNote": "Saved to your mistake log automatically. In later sessions, the AI will bring it up naturally so you can practice it."
+  },
+  "glossary": {
+    "title": "Terms on this page",
+    "band": {
+      "term": "Band",
+      "desc": "an estimated score level (for example B1 or 6.0) compared with your target."
+    },
+    "cefr": {
+      "term": "CEFR",
+      "desc": "the European A0 to C2 proficiency scale."
+    },
+    "wpm": {
+      "term": "WPM / SPM / CPM",
+      "desc": "speaking speed: words, syllables or characters per minute."
+    },
+    "srs": {
+      "term": "SRS",
+      "desc": "spaced repetition schedule: a mistake returns after 1, 3, 7 and then 21 days."
+    }
+  },
+  "srs": {
+    "legend": "Fix it correctly in 3 different sessions to complete it · review schedule {{schedule}} days"
+  },
+  "modes": {
+    "reflexTitle": "Quick reflexes",
+    "reflexStats": "On time: {{onTime}}/{{total}} · avg {{ms}} ms (limit {{limit}}s)",
+    "retellTitle": "Listen & retell key points",
+    "retellCovered": "{{covered}} / {{total}} key points",
+    "retellMissed": "• Not fully covered: {{point}}",
+    "pronTitle": "Pronunciation & rhythm results by sentence",
+    "pronPassed": "{{passed}}/{{total}} sentences passed",
+    "pronOk": "Passed",
+    "pronRetry": "Needs practice ({{attempts}} attempts)"
+  },
+  "bank": {
+    "drilled": "Practiced {{count}} times",
+    "drilled_one": "Practiced {{count}} time",
+    "dismissedBadge": "Reported as wrong",
+    "dueBadge": "Due for review",
+    "dueIn": "Review again in {{days}} days",
+    "restore": "Restore to the mistake log",
+    "retry": "Practice fixing this mistake",
+    "notAMistake": "Not a mistake (report)",
+    "dueBar": "{{count}} mistakes due today",
+    "dueBar_one": "{{count}} mistake due today",
+    "reviewNow": "Review now (~{{minutes}} min)",
+    "filterDue": "Due for review",
+    "filterDismissed": "Reported as wrong ({{count}})",
+    "languageOption": "Language: {{code}}",
+    "categoryFilter": "Filter by mistake type",
+    "allCategories": "All mistake types",
+    "dismissedToast": "Hid this mistake; it won't come up again in your sessions.",
+    "undo": "Undo",
+    "emptyTitle": "Your mistake log fills itself after your first session",
+    "emptyBody": "You don't need to take notes: mistakes are saved automatically and scheduled for review.",
+    "resetFilters": "Reset filters"
+  },
+  "phrase": {
+    "recallToggle": "Recall the target language",
+    "practiceDue": "Practice due phrases",
+    "clearSearch": "Clear the search",
+    "emptyTitle": "Your phrasebook fills up as you pin phrases",
+    "practiced": "Practiced {{count}} times",
+    "practiced_one": "Practiced {{count}} time",
+    "reveal": "Tap to reveal the target language",
+    "forgot": "Forgot",
+    "remembered": "Remembered",
+    "masteryLabel": "How usable this phrase is",
+    "mastery": {
+      "new": "New",
+      "practicing": "Practicing",
+      "usable": "Usable"
+    },
+    "filterLabel": "Filter by how usable",
+    "filterAll": "All"
+  }
+}

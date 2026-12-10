@@ -274,6 +274,9 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   if (settings.weeklyGoalMinutes !== undefined) {
     sanitized.weeklyGoalMinutes = settings.weeklyGoalMinutes;
   }
+  if (settings.uiLanguage !== undefined) {
+    sanitized.uiLanguage = settings.uiLanguage;
+  }
   if (settings.onboarding !== undefined) {
     sanitized.onboarding = { ...settings.onboarding };
   }

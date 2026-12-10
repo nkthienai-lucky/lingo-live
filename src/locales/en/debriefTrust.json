@@ -1,0 +1,23 @@
+{
+  "estimatedTitle": "Estimated from text — not graded on audio",
+  "estimatedBadge": "Estimate",
+  "placeholderDesc": "No real score yet: the system has only read the transcript, so it hasn't calculated a band or criteria. Re-grade with audio (if the recordings are still there) to get a score and pronunciation mistakes.",
+  "estimatedDesc": "This score is only an estimate from the text and doesn't reflect pronunciation or intonation.",
+  "unscoredTitle": "Not graded",
+  "unscoredDesc": "This session has no grading result yet.",
+  "bandUnscored": "Not graded",
+  "bandEstimated": "Band ≈ {{band}} (estimate)",
+  "bandEstimatedShort": "≈ {{band}}",
+  "criteriaPlaceholder": "Not graded by criteria — audio grading is needed to get a score for each criterion.",
+  "noMistakesData": "Not enough data to detect mistakes (text-based grading). Mistakes will appear after audio grading.",
+  "noUpgradeData": "No sentence upgrades yet (text-based grading). Suggestions will appear after audio grading.",
+  "audioPurged": "This session's recordings were cleared to save space — there's no audio score or mistakes, and it can't be re-graded.",
+  "noAudioRecorded": "This session has no recordings, so it can only be graded from the text.",
+  "noticeBusy": "The audio grader is busy, so I did a quick grade from the text.",
+  "noticeRateLimited": "The audio grader is overloaded or your key has run out of quota, so I did a quick grade from the text.",
+  "noticeQuickView": "You chose the quick view, so I did a provisional grade from the text.",
+  "noticeReopened": "This session was only quick-graded from text, so the score and mistakes are incomplete.",
+  "noticeCode": "Error code: {{code}}",
+  "noticeDetails": "Technical details",
+  "noticeWavKept": "Your recordings are still here — you can re-grade with audio later."
+}

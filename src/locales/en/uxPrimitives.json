@@ -1,0 +1,20 @@
+{
+  "tabs": {
+    "badgeCount_other": "{{count}} items",
+    "badgeCount_one": "{{count}} item"
+  },
+  "phaseBar": {
+    "stepsLabel": "Steps",
+    "stepDone": "done",
+    "stepSkipped": "skipped",
+    "timerLabel": "Time",
+    "paused": "Paused",
+    "ready": "Ready",
+    "done": "Done",
+    "reconnecting": "Reconnecting — timer paused",
+    "progress": "{{label}} {{current}}/{{total}}"
+  },
+  "iconButton": {
+    "missingLabel": "IconButton needs a non-empty aria-label."
+  }
+}

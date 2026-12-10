@@ -875,6 +875,8 @@ Audit 07 dẫn điều khoản Gemini API (free tier có thể dùng nội dung 
 
 `WP-1.0` chỉ làm hạ tầng nạp locale động (không tăng entry). Có ra mắt `en.json` trong `M5` không, và ai dịch/duyệt? Nếu có, thêm một gói haiku sau Cổng 3.
 
+> **Đã giải quyết (`D-5` = làm, `WP-3.9`)**: xem `ux-v2-deltas/WP-3.9-en-locale.md` và `OPEN-ITEMS.md` C-05.
+
 ### D-6 — Giá trị mặc định đã giả định (chủ sản phẩm có thể đổi mà không cần sửa kế hoạch)
 
 `examStrictnessDefault = 'practice'` (track `beginner` luôn `practice`); `confirmEndSession = true`; `correctionLevel = 'light'`; gợi ý cài PWA sau 2 phiên; ngưỡng "Xem bản nhanh từ chữ" 20s; mục tiêu tuần mặc định = mục tiêu ngày × 5.

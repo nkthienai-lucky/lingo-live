@@ -1,0 +1,69 @@
+{
+  "quickSetupBar": {
+    "addKeyPrompt": "No active Gemini API key yet. Add a key to get started.",
+    "openKeyVault": "Add API key",
+    "languageLabel": "Language",
+    "trackLabel": "Topic",
+    "modeLabel": "Mode",
+    "bandLabel": "Target level",
+    "examVariantLabel": "Exam format",
+    "examPartLabel": "TOEIC section",
+    "insecureContextBanner": "The browser is running over insecure HTTP (LL-AUD-301). HTTPS or localhost is required to turn on the mic.",
+    "headphoneTip": "Headphones are recommended for the most accurate pronunciation grading.",
+    "mistakeOccurrences": "{{count}} times",
+    "mistakeOccurrences_one": "{{count}} time",
+    "tracks": {
+      "beginner": "Beginner (A0)",
+      "everyday": "Conversation",
+      "workplace": "Workplace",
+      "exam": "Exam prep",
+      "byo": "Your own (BYO)"
+    },
+    "modes": {
+      "roleplay": "Roleplay",
+      "coach": "Coach",
+      "shadowing": "Shadowing (Listen & Repeat)",
+      "diary": "Voice Diary (120s)",
+      "drill_432": "4-3-2 Fluency Drill",
+      "debate": "Debate",
+      "interpret": "Live Interpret",
+      "exam_sim": "Exam Sim",
+      "reflex": "Quick reflexes",
+      "pronunciation": "Pronunciation & rhythm",
+      "retell": "Listen & Retell"
+    },
+    "placementCta": "Check your level (3 minutes)",
+    "byoCta": "Create a lesson from your own content",
+    "byoFallbackBanner": "Using a local BYO script because of rate limits or being offline — you can start speaking right away.",
+    "dismissBanner": "Close",
+    "examParts": {
+      "all": "Full test (Q1–Q11)",
+      "read_aloud": "Q1–Q2 Read aloud",
+      "picture": "Q3–Q4 Describe a picture",
+      "questions": "Q5–Q7 Answer questions",
+      "info": "Q8–Q10 Respond using information",
+      "opinion": "Q11 Express an opinion"
+    }
+  },
+  "pwaUpdateBanner": {
+    "message": "A new update is available",
+    "reloadAction": "Reload now"
+  },
+  "micPttControl": {
+    "holdToTalk": "Hold SPACE / Press and hold to talk",
+    "pttActive": "Speaking — release to send",
+    "tapToToggle": "Tap to turn the mic on / off",
+    "tapActiveStop": "Speaking — tap again to send",
+    "handsFreeActive": "Hands-free mic is on",
+    "handsFreePaused": "Hands-free mic is paused",
+    "pauseMic": "Pause mic",
+    "resumeMic": "Resume recording",
+    "waitingSetup": "Waiting for the server to be ready...",
+    "lockedExamPhase": "Mic locked during the reading / prep phase",
+    "lockedShadowingModel": "Mic locked while the model plays / A-B comparison",
+    "lockedErrorState": "Mic locked because of a connection error",
+    "micPermissionDenied": "Mic access is not allowed. Please grant permission in your browser settings.",
+    "micNotFound": "No recording device found on this device.",
+    "grantMicBtn": "Allow mic access"
+  }
+}

@@ -10,6 +10,10 @@
  * registered yet resolves to the raw key, like any missing key. `tests/locales/ux-v2-lazy-fragments`
  * walks the import graph so a lazy key can neither leak into entry code nor go unregistered.
  *
+ * English (`WP-3.9`) lives outside this file: `./en` (eager part) and `./en-lazy` (the part `vi`
+ * loads through `lazy/*`) are reached only through the dynamic `import()`s in `LOCALE_LOADERS` and
+ * `LOCALE_LAZY_LOADERS`, so none of it enters the entry chunk; see `loadLocale`.
+ *
  * Fragment                              Loaded with
  * ------------------------------------  ---------------------------------------------------------
  * app nav err errors exam screens       eager (App shell, Home, error surfaces, session helpers)
@@ -98,6 +102,28 @@ type ViDictionary = {
 /** Live `vi` dictionary: starts with the eager fragments and grows via `registerLocaleFragment`. */
 const viDictionary = {} as ViDictionary;
 
+const DEFAULT_LOCALE = 'vi';
+const dictionaries = new Map<string, Dictionary>([[DEFAULT_LOCALE, viDictionary]]);
+let activeLocale = DEFAULT_LOCALE;
+let localeVersion = 0;
+const listeners = new Set<() => void>();
+
+function ensureDictionary(locale: string): Dictionary {
+  let dictionary = dictionaries.get(locale);
+  if (!dictionary) {
+    dictionary = {};
+    dictionaries.set(locale, dictionary);
+  }
+  return dictionary;
+}
+
+function notifyLocaleChange(): void {
+  localeVersion += 1;
+  for (const listener of [...listeners]) {
+    listener();
+  }
+}
+
 type Primitive = string | number | boolean | null | undefined;
 
 type DotPaths<T> = T extends Primitive
@@ -146,12 +172,20 @@ function mergeFragment(target: Tree, source: Tree, path: string): void {
 }
 
 /**
- * Registers a slice of the `vi` dictionary, `{ <namespace>: <body> }`, merging it deeply into the
- * live dictionary. Idempotent for identical content; a different value for an existing key throws.
- * Lazy screens call it (through `src/locales/lazy/*`) when their chunk loads.
+ * Registers a slice of a locale dictionary, `{ <namespace>: <body> }`, merging it deeply into the
+ * live dictionary (`vi` unless `locale` says otherwise). Idempotent for identical content; a
+ * different value for an existing key throws. Lazy screens call it (through `src/locales/lazy/*`)
+ * when their chunk loads; the `en` loaders call it for the English fragments.
  */
-export function registerLocaleFragment(fragment: Dictionary): void {
-  mergeFragment(viDictionary as unknown as Tree, fragment, '');
+export function registerLocaleFragment(
+  fragment: Dictionary,
+  locale: string = DEFAULT_LOCALE,
+): void {
+  mergeFragment(ensureDictionary(locale) as Tree, fragment, '');
+  if (locale !== DEFAULT_LOCALE && locale === activeLocale) {
+    // Strings of the ACTIVE non-default locale arrived late (lazy part): re-render consumers.
+    notifyLocaleChange();
+  }
 }
 
 registerLocaleFragment({
@@ -170,15 +204,30 @@ registerLocaleFragment({
   uxHome: uxHomeEntry,
 });
 
-const DEFAULT_LOCALE = 'vi';
-const dictionaries = new Map<string, Dictionary>([[DEFAULT_LOCALE, viDictionary]]);
-let activeLocale = DEFAULT_LOCALE;
-
 /**
- * Lazy loaders for non-default locales (`UX-XC-20`). Empty until an `en` bundle is authored;
- * a loader must use a dynamic `import()` so the locale never lands in the entry chunk.
+ * Lazy loaders for non-default locales (`UX-XC-20`, `WP-3.9`). A loader must use a dynamic
+ * `import()` so the locale never lands in the entry chunk.
+ *
+ * - `LOCALE_LOADERS[locale]`: the EAGER part (everything the entry chunk can render). `loadLocale`
+ *   awaits it before activating the locale, so the first paint after a switch already has it.
+ * - `LOCALE_LAZY_LOADERS[locale]`: the part `vi` ships as lazy fragments (`src/locales/lazy/*`).
+ *   It loads in parallel; until it lands, `t()` falls back to `vi` for those keys (never to a raw
+ *   key) and the UI re-renders when it arrives (`subscribeLocale`).
  */
-export const LOCALE_LOADERS: Record<string, LocaleLoader> = {};
+export const LOCALE_LOADERS: Record<string, LocaleLoader> = {
+  en: () => import('./en'),
+};
+export const LOCALE_LAZY_LOADERS: Record<string, LocaleLoader> = {
+  en: () => import('./en-lazy'),
+};
+
+/** Locales the UI language selector offers (`AppSettings.uiLanguage`). */
+export const SUPPORTED_UI_LOCALES = ['vi', 'en'] as const;
+export type UiLocale = (typeof SUPPORTED_UI_LOCALES)[number];
+
+export function isUiLocale(value: unknown): value is UiLocale {
+  return typeof value === 'string' && (SUPPORTED_UI_LOCALES as readonly string[]).includes(value);
+}
 
 /** Returns the currently active locale code (default `vi`). */
 export function getLocale(): string {
@@ -192,21 +241,101 @@ export function registerLocale(locale: string, dictionary: Dictionary): void {
 
 /** Activates a registered locale; unknown locales are ignored so the UI never loses its strings. */
 export function setLocale(locale: string): void {
-  if (dictionaries.has(locale)) {
+  if (dictionaries.has(locale) && locale !== activeLocale) {
     activeLocale = locale;
+    notifyLocaleChange();
   }
 }
 
-/** Loads (via `LOCALE_LOADERS`) and activates `locale`; resolves `false` when it is unavailable. */
-export async function loadLocale(locale: string): Promise<boolean> {
-  if (!dictionaries.has(locale)) {
-    const loader = LOCALE_LOADERS[locale];
-    if (!loader) {
+/** Monotonic counter bumped when the active locale (or the strings of the active locale) change. */
+export function getLocaleVersion(): number {
+  return localeVersion;
+}
+
+/** Subscribes to locale changes (`useSyncExternalStore`-compatible); returns the unsubscribe. */
+export function subscribeLocale(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const eagerLoads = new Map<string, Promise<boolean>>();
+const lazyLoads = new Map<string, Promise<boolean>>();
+
+function loadEager(locale: string): Promise<boolean> {
+  const loader = LOCALE_LOADERS[locale];
+  if (!loader) {
+    return Promise.resolve(dictionaries.has(locale));
+  }
+  let pending = eagerLoads.get(locale);
+  if (!pending) {
+    pending = loader().then(
+      (mod) => {
+        mergeFragment(ensureDictionary(locale) as Tree, mod.default as Tree, '');
+        return true;
+      },
+      () => false,
+    );
+    eagerLoads.set(locale, pending);
+    void pending.then((ok) => {
+      if (!ok) {
+        eagerLoads.delete(locale); // allow a retry after a network failure
+      }
+    });
+  }
+  return pending;
+}
+
+function loadLazy(locale: string): Promise<boolean> {
+  const loader = LOCALE_LAZY_LOADERS[locale];
+  if (!loader) {
+    return Promise.resolve(true);
+  }
+  let pending = lazyLoads.get(locale);
+  if (!pending) {
+    pending = loader().then(
+      (mod) => {
+        registerLocaleFragment(mod.default, locale);
+        return true;
+      },
+      () => false,
+    );
+    lazyLoads.set(locale, pending);
+    void pending.then((ok) => {
+      if (!ok) {
+        lazyLoads.delete(locale);
+      }
+    });
+  }
+  return pending;
+}
+
+export interface LoadLocaleOptions {
+  /**
+   * Also wait for the lazy part before activating (a user-initiated switch: no `vi` flash on lazy
+   * screens). At boot pass `false`: the eager part unblocks first paint and the lazy part follows.
+   */
+  waitForLazy?: boolean;
+}
+
+/**
+ * Loads (via `LOCALE_LOADERS`) and activates `locale`; resolves `false` when it is unavailable.
+ * Never rejects: a failed download leaves the current locale untouched.
+ */
+export async function loadLocale(
+  locale: string,
+  { waitForLazy = true }: LoadLocaleOptions = {},
+): Promise<boolean> {
+  if (locale !== DEFAULT_LOCALE) {
+    if (!dictionaries.has(locale) && !LOCALE_LOADERS[locale]) {
       return false;
     }
-    try {
-      registerLocale(locale, (await loader()).default);
-    } catch {
+    const lazy = loadLazy(locale);
+    if (!(await loadEager(locale))) {
+      return false;
+    }
+    if (waitForLazy && !(await lazy)) {
       return false;
     }
   }

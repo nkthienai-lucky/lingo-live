@@ -1,0 +1,8 @@
+{
+  "milestones": {
+    "thirtySeconds": "30 seconds left",
+    "tenSeconds": "10 seconds left",
+    "timeUp": "Time's up!",
+    "partProgress": "Question {{current}} / {{total}}"
+  }
+}

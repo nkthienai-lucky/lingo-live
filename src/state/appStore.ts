@@ -18,6 +18,7 @@ import {
   type DiscoveredModels,
 } from '../core/gemini/modelFallback';
 import { markReturningVisitor } from './returningVisitor';
+import { applyUiLanguage } from '../locales/uiLanguage';
 import { createLazyRestClient } from '../core/gemini/lazyRestClient';
 import type { GeminiRestClient } from '../core/gemini/RestClient';
 import {
@@ -39,6 +40,7 @@ import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
   AppSettings,
+  UiLanguage,
   BackupExportPayload,
   CatalogSituation,
   CefrLevel,
@@ -209,6 +211,8 @@ export interface AppStoreState {
   setActiveLibraryTab: (tab: LibraryTabId) => void;
   openLibraryTab: (tab: LibraryTabId) => void;
   setTheme: (theme: AppTheme) => void;
+  /** Switches the UI language (`WP-3.9`): loads it first, then persists; `false` when it can't load. */
+  setUiLanguage: (language: UiLanguage) => Promise<boolean>;
   clearLastError: () => void;
   setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
   triggerPwaUpdate: () => Promise<void>;
@@ -1224,6 +1228,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     void get()
       .updateSettings({ theme })
       .catch(() => undefined);
+  },
+
+  async setUiLanguage(language) {
+    if (!(await applyUiLanguage(language))) {
+      return false;
+    }
+    await get().updateSettings({ uiLanguage: language });
+    return true;
   },
 
   clearLastError() {

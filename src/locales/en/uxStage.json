@@ -1,0 +1,57 @@
+{
+  "transcript": {
+    "logLabel": "Conversation transcript",
+    "levelAria": "Conversation display level",
+    "turnAi": "AI turn {{n}}",
+    "turnUser": "Your turn {{n}}",
+    "replayLatest": "Replay",
+    "replayLatestLabel": "Replay what the AI just said (turn {{n}})",
+    "replay1xLabel": "Replay AI turn {{n}} (1.0x)",
+    "replaySlow": "0.85x",
+    "replaySlowLabel": "Replay AI turn {{n}} slowly (0.85x)",
+    "translate": "Translate VI",
+    "translating": "Translating...",
+    "translateLabel": "Translate AI turn {{n}} to Vietnamese",
+    "translatingLabel": "Translating AI turn {{n}}",
+    "translateFailed": "Couldn't translate this turn.",
+    "translateFailedCode": "Couldn't translate this turn ({{code}}).",
+    "translateRetry": "Try again",
+    "moreActionsLabel": "More actions for AI turn {{n}}",
+    "showTranslation": "Show translation",
+    "recastLead": "A more natural way to say it:",
+    "jumpLatest": "Latest",
+    "phraseMark": {
+      "group": "Target phrases you used",
+      "item": "{{phrase}} · {{status}}",
+      "new": "New",
+      "practicing": "Practicing",
+      "usable": "Usable"
+    }
+  },
+  "hint": {
+    "sheetTitle": "Conversation hints",
+    "closeLabel": "Close hints",
+    "typingPaused": "Mic paused while typing",
+    "rescueTitle": "Stuck on a word? Vietnamese → target language",
+    "rescuePlaceholder": "Type your idea in Vietnamese (e.g. please reschedule the meeting)...",
+    "rescueSubmit": "Quick translate",
+    "rescueLoading": "Translating...",
+    "targetPhrasesTitle": "Phrasebook phrases to use",
+    "listenSample": "Listen to the sample",
+    "pin": "Pin",
+    "pinned": "Pinned",
+    "usageTip": "Speaking tip: {{tip}}"
+  },
+  "rail": {
+    "label": "In-session support",
+    "tabsLabel": "In-session support",
+    "objectives": "Goals",
+    "hints": "Hints",
+    "templates": "Sentence frames"
+  },
+  "objectives": {
+    "title": "Goals to achieve",
+    "count": "{{done}}/{{total}} goals",
+    "autoConfirmed": "Confirmed by AI · {{pct}}%"
+  }
+}
