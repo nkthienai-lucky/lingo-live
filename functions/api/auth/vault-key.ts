@@ -6,8 +6,10 @@ import {
 } from '../../_lib/googleAuth';
 
 /**
- * Returns the authenticated Google user's deterministic vault secret (`vaultKey`) used to
- * client-side encrypt/decrypt their `encryptedKeyVault` sync envelope in Cloudflare D1.
+ * LEGACY (`ADR-005` §4.2): returns the authenticated Google user's deterministic vault secret
+ * (`vaultKey`). Older clients used it to encrypt `encryptedKeyVault`; current clients encrypt with the
+ * user's own Sync Passphrase and call this endpoint only once, to read an old envelope while migrating.
+ * It can be removed after every user has migrated.
  */
 export async function handleAuthVaultKeyRequest(request: Request, env: AuthEnv): Promise<Response> {
   if (request.method.toUpperCase() !== 'GET') {

@@ -1029,8 +1029,11 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByText('Đã kết nối Google')).toBeVisible();
     await expect(page.getByText('e2e@example.com')).toBeVisible();
     await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
-    // WP-2.4 / OD-07: `/api/auth/vault-key` is not mocked here, so the copy must NOT claim the key is synced.
-    await expect(page.getByTestId('google-key-sync-badge')).toContainText('chưa đồng bộ được key');
+    // BR-35 / OD-07: key sync is opt-in (off by default), so signing in must NOT claim the key is synced.
+    await expect(page.getByTestId('google-key-sync-badge')).toContainText(
+      'Đồng bộ API key đang tắt',
+    );
+    await expect(page.getByTestId('key-sync-enable-btn')).toBeVisible();
 
     await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();

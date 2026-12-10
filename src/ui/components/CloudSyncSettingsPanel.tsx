@@ -7,6 +7,7 @@ import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
 import { ConfirmDialog } from './settings/ConfirmDialog';
+import { KeySyncControl } from './settings/KeySyncControl';
 import { KeySyncNotice } from './settings/KeySyncNotice';
 
 function formatSyncTime(ts: number | null | undefined): string {
@@ -199,6 +200,7 @@ export function CloudSyncSettingsPanel() {
           </div>
 
           <KeySyncNotice testId="google-key-sync-badge" />
+          <KeySyncControl onError={(err) => reportError(err, 'LL-SYNC-802')} />
 
           {syncBusy && (
             <div

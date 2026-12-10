@@ -197,16 +197,26 @@ export interface LocalDbAdapter {
 }
 
 export interface CloudSyncAdapter {
-  syncDelta(options?: { passphrase?: string }): Promise<{
+  syncDelta(options?: {
+    passphrase?: string; // Sync Passphrase của người dùng (chỉ RAM, BR-35); thiếu => gói key đang chờ được báo qua vaultPendingPassphrase
+    useSessionCookie?: boolean;
+    includeApiKeys?: boolean; // tương thích cũ: bật đẩy gói key kể cả khi settings.syncIncludeApiKeys = false
+    pushApiKeys?: boolean; // ghi đè quyết định đẩy gói key (false = chỉ ĐỌC gói, dùng khi nâng cấp gói cũ)
+    forceVaultPush?: boolean; // mã hóa lại + đẩy gói key kể cả khi key không đổi (passphrase mới/nâng cấp); updatedAt = max(revision, now) để thắng LWW
+  }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
     vaultPendingPassphrase?: boolean;
   }>;
+  /** Tắt đồng bộ key: ghi đè bản trên máy chủ bằng tombstone (deletedAt + phong bì ngẫu nhiên hợp lệ). */
+  removeRemoteVault?(options?: { useSessionCookie?: boolean }): Promise<void>;
   testConnection(): Promise<{ ok: boolean; serverTime?: number }>;
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
 }
 ```
+*(Ghi chú đồng bộ key — `ADR-005` §4.2 (2026-12-10): `encryptedKeyVault` luôn được mã hóa bằng **Sync Passphrase do người dùng đặt** (`PBKDF2` `600.000` + `AES-256-GCM`); `GET /api/auth/vault-key` là endpoint **legacy**, chỉ dùng một lần để đọc gói cũ khi nâng cấp. Tombstone của `encryptedKeyVault` mang payload là phong bì hợp lệ về cấu trúc (server vẫn xác thực `isValidEncryptedVaultEnvelope`) nhưng toàn byte ngẫu nhiên; thiết bị nhận tombstone bỏ phong bì đang chờ passphrase.)*
+
 *(Ghi chú `eraseAllData?()` — UX-2 lượt A: xóa mọi session, WAV, lỗi, cụm từ, kịch bản tùy chỉnh, cài đặt và con trỏ đồng bộ; **không** xóa API key (do `SecureKeyStorageAdapter.deleteKey`/`deleteLocalSecret('sync_token')` làm) và không gọi mạng. Web (IndexedDB): xóa `settings, sessions, audioBlobs, mistakes, phrasebook, customScenarios` trong **một** transaction. Capacitor (SQLite): `DELETE` `7` bảng trong transaction + xóa file `.wav` + reset cache `sync_meta`. Người gọi (`appStore.eraseAllLocalData`) phải đã kiểm `SessionState ∈ {Idle, Debrief}` (`BR-31`); nếu adapter không có hàm này, `wipeLocalData` ném `erase_all_unsupported` — **sau** bước xóa key (hai adapter thật, IndexedDB và SQLite, đều có hàm).)*
 
 *(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` với tên file sanitize từ `${sessionId}:${turnId}` và giữ metadata + `filePath` trong `@capacitor-community/sqlite`, xóa vật lý file `.wav` khi `enforceAudioFifo()`.)*

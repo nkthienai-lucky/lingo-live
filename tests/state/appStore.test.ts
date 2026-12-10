@@ -1315,15 +1315,10 @@ describe('appStore', () => {
     expect(evaluateJsonMock.mock.calls[1]?.[0]?.modelId).toBe('gemini-3.6-flash');
   });
 
-  it('auto-fetches /api/auth/vault-key on Google auth hydration, auto-syncs on key mutations, and clears secret on signOut', async () => {
-    const syncDeltaMock = vi.fn(async () => ({
-      pushed: 1,
-      pulled: 0,
-      lwwConflicts: 0,
-    }));
+  it('hydrates Google auth with a plain session sync: no server-issued key is fetched or used', async () => {
+    const syncDeltaMock = vi.fn(async () => ({ pushed: 0, pulled: 0, lwwConflicts: 0 }));
     const originalFetch = globalThis.fetch;
-    let vaultKeyCallCount = 0;
-
+    const urls: string[] = [];
     const restClient = {
       discoverModels: vi.fn(async () => ({
         liveModels: ['gemini-4-live'],
@@ -1335,16 +1330,15 @@ describe('appStore', () => {
       })),
       evaluateJson: vi.fn(async () => ({})),
     } as unknown as GeminiRestClient;
-
     try {
       const { db, adapters, packLoader } = await createTestHarness({ restClient });
       adapters.cloudSync.syncDelta = syncDeltaMock;
       openDbs.push(db);
-
       await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
 
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
+        urls.push(url);
         if (url.includes('/api/auth/me')) {
           return new Response(
             JSON.stringify({
@@ -1353,13 +1347,6 @@ describe('appStore', () => {
               authenticated: true,
               user: { id: 'google:123', email: 'u@example.com', name: 'Learner' },
             }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          );
-        }
-        if (url.includes('/api/auth/vault-key')) {
-          vaultKeyCallCount += 1;
-          return new Response(
-            JSON.stringify({ vaultKey: `account-vault-secret-${vaultKeyCallCount}-abcdefgh` }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
         }
@@ -1367,75 +1354,15 @@ describe('appStore', () => {
       }) as typeof fetch;
 
       await useAppStore.getState().refreshGoogleAuth();
-      expect(syncDeltaMock).toHaveBeenCalledWith({
-        passphrase: 'account-vault-secret-1-abcdefgh',
-        includeApiKeys: true,
-        useSessionCookie: true,
-      });
+      await vi.waitFor(() => expect(syncDeltaMock).toHaveBeenCalledTimes(1));
+      expect(syncDeltaMock).toHaveBeenCalledWith({ useSessionCookie: true });
+      expect(urls.some((u) => u.includes('/api/auth/vault-key'))).toBe(false);
+      expect(useAppStore.getState().keySyncUnlocked).toBe(false);
 
-      // Adding, switching, and deleting keys should schedule debounced auto-sync
-      const k1 = await useAppStore
-        .getState()
-        .addAndTestApiKey('K1', 'AIzaSyTEST_MOCK_KEY_ONE_12345');
-      const k2 = await useAppStore
-        .getState()
-        .addAndTestApiKey('K2', 'AIzaSyTEST_MOCK_KEY_TWO_67890');
-      await useAppStore.getState().switchActiveKey(k1.profile.id);
-      await useAppStore.getState().deleteApiKey(k2.profile.id);
-
+      // Key edits do not trigger a key sync while the Sync Passphrase is locked.
+      await useAppStore.getState().addAndTestApiKey('K1', 'AIzaSyTEST_MOCK_KEY_ONE_12345');
+      await new Promise((resolve) => setTimeout(resolve, 3000));
       expect(syncDeltaMock).toHaveBeenCalledTimes(1);
-      await vi.waitFor(
-        () => {
-          expect(syncDeltaMock).toHaveBeenCalledTimes(2);
-        },
-        { timeout: 5000, interval: 100 },
-      );
-      expect(syncDeltaMock).toHaveBeenLastCalledWith({
-        passphrase: 'account-vault-secret-1-abcdefgh',
-        includeApiKeys: true,
-        useSessionCookie: true,
-      });
-
-      // signOutGoogle clears module-cached vault secret, so next refresh re-fetches /api/auth/vault-key
-      await vi.waitFor(() => expect(useAppStore.getState().syncBusy).toBe(false));
-      await useAppStore.getState().signOutGoogle();
-      await useAppStore.getState().refreshGoogleAuth();
-      await vi.waitFor(() => expect(useAppStore.getState().syncBusy).toBe(false));
-      expect(vaultKeyCallCount).toBe(2);
-      expect(syncDeltaMock).toHaveBeenLastCalledWith({
-        passphrase: 'account-vault-secret-2-abcdefgh',
-        includeApiKeys: true,
-        useSessionCookie: true,
-      });
-
-      // Graceful fallback when /api/auth/vault-key returns 503
-      await useAppStore.getState().signOutGoogle();
-      let vaultKey503Count = 0;
-      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.includes('/api/auth/me')) {
-          return new Response(
-            JSON.stringify({
-              configured: true,
-              dbReady: true,
-              authenticated: true,
-              user: { id: 'google:123', email: 'u@example.com', name: 'Learner' },
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          );
-        }
-        if (url.includes('/api/auth/vault-key')) {
-          vaultKey503Count += 1;
-          return new Response(JSON.stringify({ code: 'VAULT_UNAVAILABLE' }), { status: 503 });
-        }
-        return new Response(JSON.stringify({ code: 'NOT_FOUND' }), { status: 404 });
-      }) as typeof fetch;
-
-      await useAppStore.getState().refreshGoogleAuth();
-      await vi.waitFor(() => expect(syncDeltaMock).toHaveBeenCalledTimes(4));
-      await vi.waitFor(() => expect(useAppStore.getState().syncBusy).toBe(false));
-      expect(vaultKey503Count).toBe(1);
-      expect(syncDeltaMock).toHaveBeenLastCalledWith({ useSessionCookie: true });
     } finally {
       globalThis.fetch = originalFetch;
     }

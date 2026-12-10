@@ -1160,4 +1160,85 @@ describe('WebCloudSyncAdapter', () => {
     dbA.close();
     dbB.close();
   });
+
+  it("migrates a legacy server-key envelope to the user's own passphrase, then removes it on opt-out (BR-35, ADR-005 §4.2)", async () => {
+    const d1 = new InMemoryD1Mock();
+    const env: SyncEnv = { DB: d1, SYNC_TOKEN: 'e2ee-migration-token' };
+    const fetchViaHandler: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      return handleSyncRequest(
+        new Request(url.startsWith('http') ? url : `https://lingo-live.pages.dev${url}`, init),
+        env,
+      );
+    };
+    const RAW = 'AIzaSyTEST_MOCK_E2EE_MIGRATE_123456';
+    const LEGACY = 'server-issued-legacy-vault-secret-0001';
+    const OWN = 'my own long passphrase';
+    async function device(withKey: boolean) {
+      const db = new IndexedDbAdapter({ idbFactory: new IDBFactory() });
+      await db.open();
+      const vault = new WebCryptoKeyVault(db);
+      await vault.saveLocalSecret('sync_token', 'e2ee-migration-token');
+      if (withKey) {
+        await vault.saveKey({
+          id: 'k-1',
+          label: 'Primary',
+          apiKey: RAW,
+          isActive: true,
+          discoveredLiveModels: ['live-1'],
+          discoveredEvalModels: ['eval-1'],
+          updatedAt: 2000,
+        });
+      }
+      await db.saveSettings(makeSettings({ updatedAt: 0 }));
+      const sync = new WebCloudSyncAdapter({
+        localDb: db,
+        keyVault: vault,
+        fetchImpl: fetchViaHandler,
+      });
+      return { db, vault, sync };
+    }
+
+    // An older client pushed the envelope encrypted with the server-issued secret.
+    const a = await device(true);
+    await a.sync.syncDelta({ passphrase: LEGACY, includeApiKeys: true });
+    const legacyRow = JSON.stringify(d1.rows.get('encryptedKeyVault:default'));
+
+    // Device B: without a passphrase the envelope is reported as waiting; the legacy secret can read
+    // it WITHOUT pushing anything back, then the user's own passphrase re-encrypts and wins LWW.
+    const b = await device(false);
+    const pending = await b.sync.syncDelta({});
+    expect(pending.vaultPendingPassphrase).toBe(true);
+    await b.sync.syncDelta({ passphrase: LEGACY, pushApiKeys: false });
+    expect((await b.vault.getActiveKey())?.rawApiKey).toBe(RAW);
+    expect(JSON.stringify(d1.rows.get('encryptedKeyVault:default'))).toBe(legacyRow);
+
+    await b.sync.syncDelta({ passphrase: OWN, pushApiKeys: true, forceVaultPush: true });
+    const migratedRow = JSON.stringify(d1.rows.get('encryptedKeyVault:default'));
+    expect(migratedRow).not.toBe(legacyRow);
+    expect(migratedRow).not.toContain(RAW);
+
+    // Device C: the old server-issued secret no longer opens it; the user's passphrase does.
+    const c = await device(false);
+    await expect(
+      c.sync.syncDelta({ passphrase: LEGACY, pushApiKeys: false }),
+    ).rejects.toMatchObject({
+      code: 'LL-SYNC-804',
+    });
+    await c.sync.syncDelta({ passphrase: OWN, pushApiKeys: false });
+    expect((await c.vault.getActiveKey())?.rawApiKey).toBe(RAW);
+
+    // Opt-out: the server copy is overwritten and deleted; a fresh device sees nothing waiting.
+    await b.sync.removeRemoteVault();
+    const rowAfter = JSON.stringify(d1.rows.get('encryptedKeyVault:default'));
+    expect(rowAfter).not.toBe(migratedRow);
+    const d = await device(false);
+    const fresh = await d.sync.syncDelta({});
+    expect(fresh.vaultPendingPassphrase).toBeUndefined();
+    expect(await d.vault.getActiveKey()).toBeNull();
+
+    for (const dev of [a, b, c, d]) {
+      dev.db.close();
+    }
+  });
 });
