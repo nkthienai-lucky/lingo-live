@@ -1,6 +1,11 @@
 /** Result of asking the platform to keep the screen on (`UX-XC-41`). */
 export type KeepAwakeResult =
-  | { status: 'granted'; release: () => Promise<void> }
+  | {
+      status: 'granted';
+      release: () => Promise<void>;
+      /** Calls `cb` when the platform drops the lock by itself (battery saver, OS). */
+      onReleased?: (cb: () => void) => void;
+    }
   | { status: 'denied' }
   | { status: 'unsupported' };
 
@@ -41,9 +46,12 @@ export async function acquireKeepAwake(): Promise<KeepAwakeResult> {
     return { status: 'unsupported' };
   }
   try {
-    const sentinel = (await wakeLock.request('screen')) as WakeLockSentinelLike;
+    const sentinel = (await wakeLock.request('screen')) as WakeLockSentinelLike & {
+      addEventListener?: (type: 'release', cb: () => void) => void;
+    };
     return {
       status: 'granted',
+      onReleased: (cb) => sentinel.addEventListener?.('release', cb),
       release: async () => {
         try {
           await sentinel.release();

@@ -2750,13 +2750,6 @@ export const useSessionStore = create<SessionStoreState>()(((set, get) => ({
   },
 })) as import('zustand').StateCreator<SessionStoreState>);
 
-// The mic button / Space / A11y toggle all end in `isPttPressed`, so one subscription covers them.
-useSessionStore.subscribe((state, prev) => {
-  if (state.isPttPressed !== prev.isPttPressed) {
-    vibrateShort();
-  }
-});
-
 /** Triggers immediate hands-free barge-in during AI speech, flushing playback and opening the mic gate. */
 export function bargeInAndSpeak(): void {
   (

@@ -243,7 +243,7 @@ function collectAudio(p: CollectParams): Promise<string[] | null> {
             [
               {
                 role: 'user',
-                parts: [{ text: `Đọc đúng câu sau, không thêm gì: ${p.greeting}` }],
+                parts: [{ text: `Read exactly this sentence and say nothing else: ${p.greeting}` }],
               },
             ],
             true,

@@ -2481,7 +2481,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           }
           const nextSearch = currentUrl.searchParams.toString();
           const cleanPath = `${currentUrl.pathname}${nextSearch ? `?${nextSearch}` : ''}${currentUrl.hash}`;
-          window.history.replaceState({}, '', cleanPath);
+          window.history.replaceState(window.history.state ?? {}, '', cleanPath);
         }
       } catch {
         // Ignore URL cleanup failures in restricted webviews
@@ -2600,6 +2600,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       await get().signOutGoogle();
     }
     const { wipeLocalData } = await import('./eraseLocalData');
+    // The awaits above leave a window in which a session could have started: re-check (`BR-31`).
+    const latest = useSessionStore.getState().sessionState;
+    if (latest !== 'Idle' && latest !== 'Debrief') {
+      return false;
+    }
     await wipeLocalData(adapters);
     if (session.sessionState !== 'Idle') {
       session.resetToIdle();

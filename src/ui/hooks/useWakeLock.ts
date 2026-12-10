@@ -55,6 +55,15 @@ export function useWakeLock(
             void result.release();
           } else {
             held = result;
+            result.onReleased?.(() => {
+              // Dropped by the platform (our own release() clears `held` first): ask again.
+              if (held === result) {
+                held = null;
+                if (!cancelled && !isHidden()) {
+                  void request();
+                }
+              }
+            });
           }
         } else if (result.status === 'denied' && !cancelled && !notified) {
           notified = true;

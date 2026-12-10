@@ -301,6 +301,8 @@ export function enterExamSpeakPhase(
         }
       : null,
   }));
+  // The beep keeps the mic closed for up to 1.5 s: the answer clock must not run meanwhile.
+  let awaitingBeep = false;
   const isFlexiblePttWait = question.turnControlMode === 'flexible_ptt';
   if (isFlexiblePttWait) {
     rt.examActivityOpen = false;
@@ -321,7 +323,9 @@ export function enterExamSpeakPhase(
       rt.adapters.audio.setMicGate(false);
       const questionToken = rt.examQuestionToken;
       const questionIndex = deps.get().examState?.questionIndex;
+      awaitingBeep = true;
       void playExamBeep(rt).then(() => {
+        awaitingBeep = false;
         const live = deps.get();
         if (
           rt.seq !== deps.getActiveSeq() ||
@@ -343,7 +347,7 @@ export function enterExamSpeakPhase(
       clearExamTimer(rt);
       return;
     }
-    if (holdExamClockTick(deps)) {
+    if (awaitingBeep || holdExamClockTick(deps)) {
       return;
     }
     const current = deps.get().examState;
