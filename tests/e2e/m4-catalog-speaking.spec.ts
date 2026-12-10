@@ -284,6 +284,7 @@ test.describe('M4-A Speaking-First Home, 2,400+ Catalog Browser & AI Exam Genera
     browserName,
   }) => {
     test.setTimeout(60_000);
+    test.slow(browserName === 'webkit', 'this long flow runs ~3x slower on WebKit in shared CI');
     await installWebKitAudioMockIfNeeded(page, browserName);
     await installMockAudioAdapter(page, { chunkIntervalMs: 5, rmsEnergy: 0.15, amplitude: 6000 });
     const rest = await setupM4MockRest(page);
