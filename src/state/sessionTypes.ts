@@ -477,7 +477,7 @@ export function buildInitialSessionState() {
     tpmWarning: false,
     isMicPaused: false,
     isPttPressed: false,
-    micMode: 'hands_free' as 'hands_free' | 'push_to_talk',
+    micMode: 'push_to_talk' as 'hands_free' | 'push_to_talk',
     a11yTapToTogglePtt: false,
     aiFinishing: false,
     reconnectAttempt: 0,

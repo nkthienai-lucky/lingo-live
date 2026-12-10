@@ -3,6 +3,11 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Sửa sau review thực tế (`M5`)
+- `fix:` **Mất transcript khi nói với AI trên điện thoại**: vùng *Hội thoại* trên Stage có chiều cao `0px` (dùng `max-height` trên phần tử cha cao tự động, trong khi khung bên trong là `flex-1 min-h-0`), nên toàn bộ hội thoại bị cắt dù chữ vẫn có trong DOM. Nay dùng chiều cao xác định `clamp(10rem,32dvh,22rem)` (mở rộng `58dvh`, Exam `24dvh`) và phần đầu khung gọn thành một hàng. Test hồi quy `ux-v2-stage-transcript.spec.ts` (đỏ trước, xanh sau).
+- `feat:` **Mặc định mic là *Nhấn và giữ*** (`micMode = 'push_to_talk'`, không bật Tap-to-Toggle) thay vì *Rảnh tay*; người dùng đã lưu cài đặt giữ lựa chọn của mình, đổi ở Cài đặt → Luyện nói hoặc ngay trên Stage.
+- `test:` TC-35 (Shadowing) nhấn-giữ lại tới khi cổng mic mở, tránh race khi âm thanh AI còn đang phát trên máy CI chậm; ảnh baseline Stage điện thoại cập nhật.
+
 ### `UX-3` Đóng mục A còn lại (`SPEC-UX-V2`, `WP-3.7`) — `M5` = `GATE_REVIEW`
 - `test:` `tests/e2e/ux-v2-exam-mobile.spec.ts` (`TC-UX-EXAM-05`): đồng hồ + đề trong màn đầu 360×740 ở 4 pha, reconnect giữa `speak` đứng đồng hồ rồi *Tiếp tục câu N*, strict ẩn Hint/transcript, thẻ chuyển Part, bíp vào `speak` khi cổng mic đóng.
 - `feat:` Debate *Lượt n/6* + chuyển pha thủ công; Interpret quy tắc `VI ➜ EN` (bỏ *Rollover*); Retell *Câu hỏi n/2* trong `PhaseBar`; StudyPath *Luyện bài này* lên trước; Cài đặt có danh sách nhảy nhóm, *Sửa lỗi trong lúc nói* (`correctionLevel`) và bảng token; Debrief nạp Study Path cho `plan_primary`, *Cách tính* có câu liên quan + A/B; Radar vòng so sánh + Δ, Lịch sử so sánh 2 buổi, *Audio đã dọn*, *Nói lại* giữ đúng twist; *Nói thử* báo thiếu giọng đọc.

@@ -985,8 +985,8 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       render(<StageScreen />);
       const transcript = screen.getByTestId('stage-transcript-region');
       expect(transcript.className).not.toContain('order-first');
-      expect(transcript.className).not.toContain('max-lg:max-h-[42dvh]');
-      expect(transcript.className).toContain('max-lg:max-h-[28dvh]');
+      expect(transcript.className).not.toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
+      expect(transcript.className).toContain('max-lg:h-[clamp(8rem,24dvh,14rem)]');
 
       const header = await screen.findByTestId('exam-countdown-timer');
       expect(
@@ -1003,7 +1003,9 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       render(<StageScreen />);
       const transcript = screen.getByTestId('stage-transcript-region');
       expect(transcript.className).toContain('order-first');
-      expect(transcript.className).toContain('max-lg:max-h-[42dvh]');
+      // A definite height: `max-height` collapsed the pane to 0px on phones and hid the transcript.
+      expect(transcript.className).toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
+      expect(transcript.className).not.toContain('max-h-');
     });
   });
 

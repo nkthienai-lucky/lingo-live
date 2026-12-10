@@ -770,9 +770,19 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await pttBtn.scrollIntoViewIfNeeded();
     const box = await pttBtn.boundingBox();
     expect(box).not.toBeNull();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await expect(pttBtn).toHaveAttribute('aria-pressed', 'true');
+    // The button is enabled at `turnComplete`, but a press is ignored while the model audio is still
+    // playing (the mic gate stays closed, BR-07). On a slow runner that window is longer, so keep
+    // pressing until the hold registers; the assertions below still require the hold and the audio.
+    await expect(async () => {
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await page.mouse.down();
+      try {
+        await expect(pttBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
+      } catch (error) {
+        await page.mouse.up();
+        throw error;
+      }
+    }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
     await expect
       .poll(
         () =>

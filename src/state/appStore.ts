@@ -522,7 +522,7 @@ function createDefaultSettings(): AppSettings {
     preferredLanguage: 'en',
     preferredTrack: 'everyday',
     preferredBand: 'B1',
-    micMode: 'hands_free',
+    micMode: 'push_to_talk',
     a11yTapToTogglePtt: false,
     vadSilenceMs: 1200,
     slowModeRate: 1.0,

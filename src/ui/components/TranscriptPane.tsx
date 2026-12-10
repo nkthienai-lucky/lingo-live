@@ -254,9 +254,10 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
       aria-label={t('components.transcriptPane.title')}
       className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-3 [box-shadow:var(--shadow-card)] sm:p-4"
     >
-      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)]/80 pb-2.5 xl:flex-row xl:items-center xl:justify-between xl:pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+      <div className="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-subtle)]/80 pb-2 xl:pb-3">
+        <div className="flex items-center gap-2">
+          {/* The region is already named by `aria-label`; on phones the title only costs a row. */}
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)] max-sm:sr-only">
             {t('components.transcriptPane.title')}
           </h2>
           {headerAction}
@@ -266,7 +267,6 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
           ariaLabel={t('uxStage.transcript.levelAria')}
           size="sm"
           variant="accent"
-          fullWidth
           options={levelOptions.map((lvl) => ({
             value: lvl,
             label: levelLabel(lvl),
@@ -275,7 +275,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
           onChange={(lvl) => {
             void setTranscriptLevel(lvl);
           }}
-          className="w-full xl:inline-flex xl:w-auto [&_button]:px-1.5 [&_button]:text-2xs xl:[&_button]:flex-none xl:[&_button]:px-2.5 xl:[&_button]:text-xs"
+          className="inline-flex w-auto shrink-0 [&_button]:px-1.5 [&_button]:text-2xs xl:[&_button]:px-2.5 xl:[&_button]:text-xs"
         />
       </div>
 

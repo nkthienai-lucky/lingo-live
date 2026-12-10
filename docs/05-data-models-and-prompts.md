@@ -72,7 +72,7 @@ export interface AppSettings {
   preferredLanguage: LanguageCode;
   preferredTrack: TrackId;
   preferredBand: string;        // vd: "IELTS 6.5", "HSK 4", "N3", "A0"
-  micMode: 'hands_free' | 'push_to_talk';
+  micMode: 'hands_free' | 'push_to_talk'; // mặc định 'push_to_talk' (Nhấn và giữ); 'hands_free' là tùy chọn
   a11yTapToTogglePtt: boolean;  // Bật chế độ chạm-để-bật/tắt PTT cho A11y
   vadSilenceMs: 800 | 1200 | 2500;
   slowModeRate: 0.85 | 1.0;
