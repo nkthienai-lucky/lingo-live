@@ -190,12 +190,10 @@
     "aiTitle": "AI-generated situations",
     "aiCount_other": "{{count}} AI-generated situations.",
     "aiCount_one": "{{count}} AI-generated situation.",
-    "aiNone": "No AI-generated situations yet.",
     "aiHint": "Open the situation catalog to view or delete each one.",
     "langTitle": "Custom languages",
     "langCount_other": "{{count}} languages registered.",
     "langCount_one": "{{count}} language registered.",
-    "langNone": "No custom languages registered yet.",
     "langManage": "Manage custom languages",
     "chooseJson": "Choose .json"
   },

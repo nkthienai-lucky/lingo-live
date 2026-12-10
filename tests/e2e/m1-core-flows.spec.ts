@@ -849,7 +849,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       'Nâng cao',
       'Vùng nguy hiểm',
     ];
-    await expect(page.locator('section[id^="settings-group-"] > header > h2')).toHaveText(
+    await expect(page.locator('section[id^="settings-group-"] [id$="-name"]')).toHaveText(
       settingsGroups,
     );
     await expect(

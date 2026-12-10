@@ -135,32 +135,29 @@ export function MyContentSection() {
           )}
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-4">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('uxSettings.content.aiTitle')}
-          </h3>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {aiCount > 0
-              ? t('uxSettings.content.aiCount', { count: aiCount })
-              : t('uxSettings.content.aiNone')}{' '}
-            {t('uxSettings.content.aiHint')}
-          </p>
-        </div>
+        {aiCount > 0 && (
+          <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-4">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('uxSettings.content.aiTitle')}
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {t('uxSettings.content.aiCount', { count: aiCount })} {t('uxSettings.content.aiHint')}
+            </p>
+          </div>
+        )}
 
-        <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('uxSettings.content.langTitle')}
-          </h3>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {customLanguageProfiles.length > 0
-              ? t('uxSettings.content.langCount', { count: customLanguageProfiles.length })
-              : t('uxSettings.content.langNone')}
-          </p>
-          <button
-            type="button"
-            onClick={() => setLangOpen(true)}
-            className={`${SECONDARY_BTN} self-start`}
-          >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4">
+          <div className="flex min-w-0 flex-col">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('uxSettings.content.langTitle')}
+            </h3>
+            {customLanguageProfiles.length > 0 && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('uxSettings.content.langCount', { count: customLanguageProfiles.length })}
+              </p>
+            )}
+          </div>
+          <button type="button" onClick={() => setLangOpen(true)} className={SECONDARY_BTN}>
             <Globe className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>{t('uxSettings.content.langManage')}</span>
           </button>

@@ -189,11 +189,9 @@
     "deleteError": "Không xóa được bài này.",
     "aiTitle": "Tình huống do AI tạo",
     "aiCount_other": "{{count}} tình huống do AI tạo.",
-    "aiNone": "Chưa có tình huống nào do AI tạo.",
     "aiHint": "Mở Danh mục tình huống để xem hoặc xóa từng mục.",
     "langTitle": "Ngôn ngữ tùy chỉnh",
     "langCount_other": "{{count}} ngôn ngữ đã đăng ký.",
-    "langNone": "Chưa đăng ký ngôn ngữ tùy chỉnh nào.",
     "langManage": "Quản lý ngôn ngữ tùy chỉnh",
     "chooseJson": "Chọn .json"
   },
