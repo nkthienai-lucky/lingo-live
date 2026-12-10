@@ -24,7 +24,8 @@ import { lazyWithRetry } from './ui/utils/lazyWithRetry';
 import { goToTab } from './ui/nav/goToTab';
 import { canonicalScreen } from './ui/nav/navScreens';
 import { useOnlineStatus } from './ui/hooks/useOnlineStatus';
-import { HomeScreen } from './ui/screens/HomeScreen';
+import { isReturningVisitor } from './state/returningVisitor';
+import { FirstVisitHome, HomeScreen } from './ui/screens/HomeScreen';
 import { isPrefetchInFlight, prefetchNow, prefetchOnIdle } from './ui/utils/prefetch';
 import { canReloadNow, reloadApp } from './ui/utils/reloadApp';
 
@@ -182,6 +183,8 @@ export function App() {
     [keyVaultAttempt],
   );
   const isOnline = useOnlineStatus();
+  // A brand-new visitor has no key, so Home can paint its first-run card before boot finishes.
+  const [firstVisit] = useState(() => !globalThis.__LINGO_TEST_ADAPTERS__ && !isReturningVisitor());
   const bootStartedRef = useRef(false);
   const prevSessionRef = useRef<{
     state: SessionState;
@@ -676,6 +679,8 @@ export function App() {
                 <div className="mx-auto max-w-3xl px-4 py-8">
                   <ErrorSurface error={toBootRetryError(lastAppError)} onAction={retryBoot} />
                 </div>
+              ) : firstVisit && screen === 'home' ? (
+                <FirstVisitHome />
               ) : (
                 <ScreenSkeleton screen={screen} testId="app-boot-skeleton" />
               )

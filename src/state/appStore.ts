@@ -17,6 +17,7 @@ import {
   resolveModelFallbackCandidates,
   type DiscoveredModels,
 } from '../core/gemini/modelFallback';
+import { markReturningVisitor } from './returningVisitor';
 import { createLazyRestClient } from '../core/gemini/lazyRestClient';
 import type { GeminiRestClient } from '../core/gemini/RestClient';
 import {
@@ -1173,6 +1174,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       selectedExamId: reconciled.selectedExamId,
       lastAppError,
     });
+
+    markReturningVisitor();
 
     if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__?.cloudSync) {
       void get().refreshGoogleAuth();

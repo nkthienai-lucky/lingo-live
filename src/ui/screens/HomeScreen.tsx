@@ -25,6 +25,46 @@ const TryWithoutKey = lazy(() => import('../components/onboarding/TryWithoutKey'
 const SetupSheet = lazy(loadSetupSheet);
 const AiExamGeneratorModal = lazy(loadAiExamModal);
 
+/** Reserves the hub's height (measured) so its late arrival never shifts the content below it. */
+function HubFallback() {
+  return (
+    <div
+      role="status"
+      aria-label={t('uxHome.hubLoading')}
+      className="flex min-h-[640px] flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:min-h-[600px] [box-shadow:var(--shadow-card)]"
+    >
+      <div className="lingo-shimmer h-5 w-24 rounded-lg" />
+      <div className="lingo-shimmer h-7 w-3/4 rounded-lg" />
+      <div className="lingo-shimmer mt-auto h-12 w-full rounded-xl" />
+    </div>
+  );
+}
+
+/**
+ * First paint of a brand-new visitor (`isReturningVisitor()` is false), shown while the database is
+ * still opening: such a visitor has no key by definition, so the first-run card can appear without
+ * waiting for boot. Actions stay inert until the real Home replaces this with identical layout.
+ */
+export function FirstVisitHome() {
+  const noop = () => undefined;
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3.5 px-4 py-3 pb-24 sm:gap-4 sm:py-4 sm:pb-10 focus:outline-none">
+      <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+        {t('screens.home.title')}
+      </h1>
+      <HomeKeyCards
+        showFirstRun
+        inert
+        onOpenWizard={noop}
+        onOpenTrial={noop}
+        onOpenKeyVault={noop}
+        onDismissFirstRun={noop}
+      />
+      <HubFallback />
+    </main>
+  );
+}
+
 export interface HomeScreenProps {
   onOpenKeyVault?: () => void;
 }
@@ -176,19 +216,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             onDismissFirstRun={dismissFirstRun}
           />
         )}
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-label={t('uxHome.hubLoading')}
-              className="flex min-h-[640px] flex-col gap-3 rounded-2xl sm:min-h-[600px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
-            >
-              <div className="lingo-shimmer h-5 w-24 rounded-lg" />
-              <div className="lingo-shimmer h-7 w-3/4 rounded-lg" />
-              <div className="lingo-shimmer mt-auto h-12 w-full rounded-xl" />
-            </div>
-          }
-        >
+        <Suspense fallback={<HubFallback />}>
           <HomeSpeakingHub
             onOpenKeyVault={handleOpenKeyVault}
             onOpenSetup={(opts) => setSetupRequest(opts ?? {})}

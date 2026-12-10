@@ -10,6 +10,8 @@ export interface HomeKeyCardsProps {
   onOpenTrial: () => void;
   onOpenKeyVault: () => void;
   onDismissFirstRun: () => void;
+  /** Pre-bootstrap first paint: actions need the adapters, so they wait until boot finishes. */
+  inert?: boolean;
 }
 
 /**
@@ -23,6 +25,7 @@ export function HomeKeyCards({
   onOpenTrial,
   onOpenKeyVault,
   onDismissFirstRun,
+  inert = false,
 }: HomeKeyCardsProps) {
   const title = showFirstRun ? t('uxHome.firstRun.title') : t('uxHome.connectKey.title');
   const body = showFirstRun ? t('uxHome.firstRun.body') : t('uxHome.connectKey.body');
@@ -45,22 +48,38 @@ export function HomeKeyCards({
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {showFirstRun && (
-          <Button variant="secondary" data-testid="first-run-wizard-btn" onClick={onOpenWizard}>
+          <Button
+            variant="secondary"
+            data-testid="first-run-wizard-btn"
+            disabled={inert}
+            onClick={onOpenWizard}
+          >
             {t('uxHome.firstRun.wizardCta')}
           </Button>
         )}
-        <Button variant="secondary" data-testid="empty-key-vault-cta" onClick={onOpenKeyVault}>
+        <Button
+          variant="secondary"
+          data-testid="empty-key-vault-cta"
+          disabled={inert}
+          onClick={onOpenKeyVault}
+        >
           {t('uxHome.connectKey.cta')}
         </Button>
         <Button
           variant={showFirstRun ? 'secondary' : 'ghost'}
           data-testid="try-without-key-btn"
+          disabled={inert}
           onClick={onOpenTrial}
         >
           {t('uxHome.firstRun.tryCta')}
         </Button>
         {showFirstRun && (
-          <Button variant="ghost" data-testid="first-run-later-btn" onClick={onDismissFirstRun}>
+          <Button
+            variant="ghost"
+            data-testid="first-run-later-btn"
+            disabled={inert}
+            onClick={onDismissFirstRun}
+          >
             {t('uxHome.firstRun.later')}
           </Button>
         )}
