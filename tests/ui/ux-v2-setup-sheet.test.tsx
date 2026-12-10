@@ -12,7 +12,6 @@ import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/se
 import { LanguageRegistry } from '../../src/core/languages/LanguageRegistry';
 
 import { AiExamGeneratorModal } from '../../src/ui/components/m4/AiExamGeneratorModal';
-import { SpeakingPartnerBar } from '../../src/ui/components/m4/SpeakingPartnerBar';
 import { SetupSheet } from '../../src/ui/components/setup/SetupSheet';
 import { PartnerSummary } from '../../src/ui/components/setup/PartnerSummary';
 import {
@@ -398,19 +397,6 @@ describe('WP-2.8 AI exam generator does not rewrite the setup (UX-NAV-24)', () =
     expect(startSession).toHaveBeenCalledWith(
       expect.objectContaining({ language: 'zh', track: 'exam', mode: 'exam_sim' }),
     );
-  });
-});
-
-describe('WP-2.8 voice preview (UX-STG-34, decision D-3)', () => {
-  beforeEach(() => {
-    resetAppStoreForTesting();
-  });
-  afterEach(() => cleanup());
-
-  it('hides "Nghe thử" while no static voice clip exists', () => {
-    render(<SpeakingPartnerBar activeLanguage="en" defaultVoiceName="Aoede" />);
-    expect(screen.getByTestId('partner-voice-select')).toBeInTheDocument();
-    expect(screen.queryByTestId('partner-voice-preview-btn')).not.toBeInTheDocument();
   });
 });
 

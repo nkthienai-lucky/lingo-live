@@ -15,7 +15,7 @@ export interface PartnerSummaryProps {
  * One-line summary of the AI partner (correction, pace, mood, voice) that opens the dedicated
  * partner sheet (`UX-NAV-25`, `UX-STG-34`) holding the full `SpeakingPartnerBar`. Choices there are
  * saved at once (they are settings, not part of the setup draft); "Xong" only closes the sheet. The
- * voice "Nghe thử" button appears only when a static preview clip exists (decision `D-3`).
+ * voice "Nghe thử" button plays a short on-device sample with the learner's own key (`D-3`).
  */
 export function PartnerSummary({ profile }: PartnerSummaryProps) {
   const settings = useAppStore((s) => s.settings);

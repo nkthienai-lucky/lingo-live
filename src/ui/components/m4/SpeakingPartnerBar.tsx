@@ -1,6 +1,6 @@
-import { Play, Volume2 } from 'lucide-react';
+import { Loader2, Play, Volume2, X } from 'lucide-react';
 import { InlineAlert } from '../ui/InlineAlert';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AiPaceStyle,
   CorrectionIntensity,
@@ -11,7 +11,8 @@ import '../../../locales/lazy/home';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { formatUiError } from '../../utils/formatUiError';
-import { getVoicePreviewClipUrl } from './voicePreviewClips';
+import { useSessionStore } from '../../../state/sessionStore';
+import { startVoicePreview, type VoicePreviewHandle } from '../../../state/voicePreview';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectField } from '../ui/SelectField';
 
@@ -97,7 +98,54 @@ export function SpeakingPartnerBar({
   const activePace = settings.aiPaceStyle ?? 'natural';
   const activeMood = settings.personaMood ?? 'friendly';
   const currentVoice = settings.voiceByLanguage?.[activeLanguage] || defaultVoiceName || 'Aoede';
-  const previewClipUrl = getVoicePreviewClipUrl(currentVoice);
+  const hasActiveKey = useAppStore((st) =>
+    st.apiKeys.some((k) => k.id === st.activeKeyId || k.isActive),
+  );
+  const isSessionIdle = useSessionStore((st) => st.sessionState === 'Idle');
+  const canPreview = hasActiveKey && isSessionIdle;
+  const [previewState, setPreviewState] = useState<'idle' | 'loading'>('idle');
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewRef = useRef<VoicePreviewHandle | null>(null);
+
+  const cancelPreview = useCallback(() => {
+    previewRef.current?.cancel();
+    previewRef.current = null;
+    setPreviewState('idle');
+  }, []);
+
+  // Closing the sheet (unmount), changing voice/language or a session starting releases the socket + audio.
+  useEffect(() => {
+    return () => {
+      previewRef.current?.cancel();
+      previewRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!canPreview) {
+      cancelPreview();
+    }
+  }, [canPreview, cancelPreview]);
+
+  const handlePreview = () => {
+    // Synchronous part of the click: `startVoicePreview` unlocks the AudioContext before any await.
+    cancelPreview();
+    setPreviewError(null);
+    const handle = startVoicePreview({ voice: currentVoice, language: activeLanguage });
+    previewRef.current = handle;
+    setPreviewState('loading');
+    handle.done
+      .catch((err) => {
+        if (previewRef.current === handle) {
+          setPreviewError(formatUiError(err));
+        }
+      })
+      .finally(() => {
+        if (previewRef.current === handle) {
+          previewRef.current = null;
+          setPreviewState('idle');
+        }
+      });
+  };
   const voiceOptions = LIVE_VOICES.includes(currentVoice as (typeof LIVE_VOICES)[number])
     ? [...LIVE_VOICES]
     : [currentVoice, ...LIVE_VOICES];
@@ -236,6 +284,8 @@ export function SpeakingPartnerBar({
             optionDescriptions={voiceDescriptions()}
             onChange={(e) => {
               const nextVoice = e.target.value;
+              cancelPreview();
+              setPreviewError(null);
               applySetting({
                 voiceByLanguage: {
                   ...settings.voiceByLanguage,
@@ -250,18 +300,41 @@ export function SpeakingPartnerBar({
               </option>
             ))}
           </SelectField>
-          {previewClipUrl && (
-            <button
-              type="button"
-              data-testid="partner-voice-preview-btn"
-              onClick={() => {
-                void new Audio(previewClipUrl).play().catch(() => undefined);
-              }}
-              className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('uxHome.setup.partner.preview', { voice: currentVoice })}
-            </button>
+          {canPreview && (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="partner-voice-preview-btn"
+                  aria-busy={previewState === 'loading'}
+                  onClick={previewState === 'loading' ? cancelPreview : handlePreview}
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-1.5 self-start rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  {previewState === 'loading' ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      {t('uxHome.setup.partner.previewLoading')}
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="sr-only">{t('uxHome.setup.partner.previewCancel')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t('uxHome.setup.partner.preview', { voice: currentVoice })}
+                    </>
+                  )}
+                </button>
+              </div>
+              {previewError && (
+                <InlineAlert
+                  tone="danger"
+                  className="text-xs"
+                  data-testid="partner-voice-preview-error"
+                >
+                  {previewError}
+                </InlineAlert>
+              )}
+            </div>
           )}
         </label>
       </div>

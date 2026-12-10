@@ -102,6 +102,8 @@
       "summary": "Sửa {{correction}} · {{pace}} · {{mood}} · Giọng {{voice}}",
       "expand": "Tùy chỉnh",
       "preview": "Nghe thử giọng {{voice}}",
+      "previewLoading": "Đang tạo giọng…",
+      "previewCancel": "Hủy nghe thử",
       "correction": {
         "gentle": "Nhẹ",
         "balanced": "Cân bằng",
