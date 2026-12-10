@@ -181,7 +181,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
             <div
               role="status"
               aria-label={t('uxHome.hubLoading')}
-              className="flex min-h-[220px] flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
+              className="flex min-h-[640px] flex-col gap-3 rounded-2xl sm:min-h-[600px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
             >
               <div className="lingo-shimmer h-5 w-24 rounded-lg" />
               <div className="lingo-shimmer h-7 w-3/4 rounded-lg" />
