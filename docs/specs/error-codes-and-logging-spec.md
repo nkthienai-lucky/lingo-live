@@ -161,7 +161,7 @@ Ngoại lệ có chủ đích so với bảng trên: `LL-DB-601` (`DEGRADED`) hi
 | `LL-SYNC-801` | `RECOVERABLE` | `false` | `SYNC_TOKEN` sai hoặc bị thu hồi (`POST /api/sync` trả `401`) | `CONFIGURE_SYNC` |
 | `LL-SYNC-802` | `DEGRADED` | `true` | Mất mạng / timeout `10s` / `503 SYNC_NOT_CONFIGURED` / lỗi D1 `500` → giữ hoạt động 100% Local-First | `RETRY` |
 | `LL-SYNC-803` | `INFO` | `false` | Phát hiện xung đột timestamp giữa 2 thiết bị, đã tự hợp nhất theo `LWW` | `NONE` |
-| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 (hộp thoại *Nhập cụm mật khẩu* trả lời tại chỗ, không bật banner lỗi toàn cục; cũng dùng làm sàn phòng thủ khi passphrase mới ngắn hơn `10` ký tự) | `CONFIGURE_SYNC` |
+| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 (hộp thoại *Nhập cụm mật khẩu* trả lời tại chỗ, không bật banner lỗi toàn cục; cũng dùng làm sàn phòng thủ khi passphrase mới ngắn hơn `12` ký tự) | `CONFIGURE_SYNC` |
 | `LL-SYNC-805` | `RECOVERABLE` | `false` | Payload sync sai schema, chứa audio/key thô hoặc vượt giới hạn (`400` / `413`) | `NONE` |
 
 ### 3.9. Ánh xạ Mã → Bề mặt & CTA toàn cục (UX-1)

@@ -81,11 +81,21 @@ export interface CloudSyncAdapter {
     pushApiKeys?: boolean;
     /** Re-encrypts and pushes the vault even when no key changed (new passphrase / migration). */
     forceVaultPush?: boolean;
+    /** Background sync: a vault that no longer opens with this passphrase is reported, not thrown. */
+    lenientVault?: boolean;
+    /** Decrypt the pending vault and report ids/labels only (`vaultPreview`) without importing it. */
+    vaultDryRun?: boolean;
+    /** Ignore the saved cursor and read everything again (finds a vault the cursor already passed). */
+    fullPull?: boolean;
   }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
     vaultPendingPassphrase?: boolean;
+    vaultUnlocked?: boolean;
+    vaultDecryptFailed?: boolean;
+    vaultRemoved?: boolean;
+    vaultPreview?: Array<{ id: string; label: string }>;
   }>;
   /** Overwrites the server copy of the key vault with a tombstone (user turned key sync off). */
   removeRemoteVault?(options?: { useSessionCookie?: boolean }): Promise<void>;

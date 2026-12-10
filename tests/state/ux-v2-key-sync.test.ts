@@ -101,7 +101,7 @@ describe("E2EE API-key sync with the learner's own passphrase (BR-35, ADR-005 §
     signInState();
     const sync = vi.mocked(adapters.cloudSync.syncDelta);
 
-    await expect(useAppStore.getState().startKeySync()).resolves.toBe('create');
+    await expect(useAppStore.getState().startKeySync()).resolves.toEqual({ mode: 'create' });
 
     sync.mockClear();
     await useAppStore.getState().enableKeySync('correct horse battery', 'create');
@@ -144,7 +144,7 @@ describe("E2EE API-key sync with the learner's own passphrase (BR-35, ADR-005 §
       return { pushed: 0, pulled: 0, lwwConflicts: 0, vaultPendingPassphrase: true };
     });
 
-    await expect(useAppStore.getState().startKeySync()).resolves.toBe('enter');
+    await expect(useAppStore.getState().startKeySync()).resolves.toEqual({ mode: 'enter' });
   });
 
   it('offers "migrate" when the old server-issued key still opens the envelope', async () => {
@@ -160,15 +160,26 @@ describe("E2EE API-key sync with the learner's own passphrase (BR-35, ADR-005 §
     sync.mockImplementation(async (opts) =>
       opts?.passphrase === undefined
         ? { pushed: 0, pulled: 0, lwwConflicts: 0, vaultPendingPassphrase: true }
-        : { pushed: 0, pulled: 1, lwwConflicts: 0 },
+        : {
+            pushed: 0,
+            pulled: 0,
+            lwwConflicts: 0,
+            vaultPendingPassphrase: true,
+            vaultPreview: [{ id: 'k1', label: 'Old main key' }],
+          },
     );
 
-    await expect(useAppStore.getState().startKeySync()).resolves.toBe('migrate');
-    // The legacy secret is only used to read (never to push) the old envelope.
+    await expect(useAppStore.getState().startKeySync()).resolves.toEqual({
+      mode: 'migrate',
+      legacyPreview: [{ id: 'k1', label: 'Old main key' }],
+    });
+    // The old secret only PREVIEWS the envelope (dry run, no push): nothing is imported before the
+    // learner confirms.
     expect(sync).toHaveBeenCalledWith({
       passphrase: legacy,
       useSessionCookie: true,
       pushApiKeys: false,
+      vaultDryRun: true,
     });
   });
 
@@ -198,6 +209,7 @@ describe("E2EE API-key sync with the learner's own passphrase (BR-35, ADR-005 §
     expect(sync).toHaveBeenCalledWith({
       passphrase: 'correct horse battery',
       useSessionCookie: true,
+      lenientVault: true,
     });
 
     const stored = JSON.stringify(await db.getSettings()) + JSON.stringify({ ...localStorage });

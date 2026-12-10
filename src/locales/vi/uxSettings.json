@@ -95,7 +95,9 @@
     "disableTitle": "Tắt đồng bộ API key?",
     "disableBody": "Key vẫn nằm trên máy này. Các máy khác sẽ không nhận thêm thay đổi key từ máy này.",
     "disableRemove": "Xóa luôn bản đã mã hóa trên máy chủ",
-    "disableConfirm": "Tắt đồng bộ"
+    "disableConfirm": "Tắt đồng bộ",
+    "migratePreview": "Gói đồng bộ cũ đang chứa {{count}} key:",
+    "migrateUnknown": "Nếu bạn không nhận ra các key này, hãy Hủy: không có gì được nhập cho tới khi bạn xác nhận."
   },
   "sync": {
     "title": "Tài khoản Google & Đồng bộ đám mây",

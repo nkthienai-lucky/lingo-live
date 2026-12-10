@@ -5,6 +5,7 @@ import { t } from '../../../locales';
 import {
   MIN_SYNC_PASSPHRASE_LENGTH,
   useAppStore,
+  type KeySyncStart,
   type KeySyncStartMode,
 } from '../../../state/appStore';
 import { formatUiError } from '../../utils/formatUiError';
@@ -22,10 +23,12 @@ type KeySyncFailure = (err: unknown) => void;
 
 function PassphraseDialog({
   mode,
+  legacyPreview,
   onClose,
   onFail,
 }: {
   mode: KeySyncStartMode;
+  legacyPreview?: Array<{ id: string; label: string }>;
   onClose: () => void;
   onFail: KeySyncFailure;
 }) {
@@ -83,6 +86,24 @@ function PassphraseDialog({
         <p id={bodyId} className="text-sm text-[var(--text-secondary)]">
           {body}
         </p>
+        {mode === 'migrate' && legacyPreview && (
+          <div
+            data-testid="key-sync-legacy-preview"
+            className="rounded-xl border border-[var(--state-waiting)]/50 bg-[var(--tint-wait-bg)] p-3 text-xs text-[var(--text-primary)]"
+          >
+            <p className="font-medium">
+              {t('uxSettings.keySync.migratePreview', { count: legacyPreview.length })}
+            </p>
+            <ul className="mt-1 list-disc pl-4">
+              {legacyPreview.map((item) => (
+                <li key={item.id}>{item.label}</li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[var(--text-secondary)]">
+              {t('uxSettings.keySync.migrateUnknown')}
+            </p>
+          </div>
+        )}
         {needsConfirm && (
           <p className="text-xs text-[var(--text-secondary)]">
             {t('uxSettings.keySync.createWarning')}
@@ -225,7 +246,7 @@ export function KeySyncControl({ onError }: { onError: KeySyncFailure }) {
   const startKeySync = useAppStore((s) => s.startKeySync);
   const syncBusy = useAppStore((s) => s.syncBusy);
   const [starting, setStarting] = useState(false);
-  const [mode, setMode] = useState<KeySyncStartMode | null>(null);
+  const [start, setStart] = useState<KeySyncStart | null>(null);
   const [disabling, setDisabling] = useState(false);
 
   if (state === 'native' || state === 'local') {
@@ -235,7 +256,7 @@ export function KeySyncControl({ onError }: { onError: KeySyncFailure }) {
   const handleStart = async () => {
     setStarting(true);
     try {
-      setMode(await startKeySync());
+      setStart(await startKeySync());
     } catch (err) {
       onError(
         err instanceof LingoAppError
@@ -268,7 +289,7 @@ export function KeySyncControl({ onError }: { onError: KeySyncFailure }) {
           type="button"
           data-testid="key-sync-unlock-btn"
           disabled={starting || syncBusy}
-          onClick={() => setMode('enter')}
+          onClick={() => setStart({ mode: 'enter' })}
           className={BTN_SECONDARY}
         >
           <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -286,8 +307,13 @@ export function KeySyncControl({ onError }: { onError: KeySyncFailure }) {
           <span>{t('uxSettings.keySync.disableBtn')}</span>
         </button>
       )}
-      {mode !== null && (
-        <PassphraseDialog mode={mode} onClose={() => setMode(null)} onFail={onError} />
+      {start !== null && (
+        <PassphraseDialog
+          mode={start.mode}
+          {...(start.legacyPreview ? { legacyPreview: start.legacyPreview } : {})}
+          onClose={() => setStart(null)}
+          onFail={onError}
+        />
       )}
       {disabling && <DisableDialog onClose={() => setDisabling(false)} onFail={onError} />}
     </div>

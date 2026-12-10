@@ -3,6 +3,16 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Sửa sau rà soát bảo mật đồng bộ key (`BR-35`, `ADR-005` §4.2.1)
+
+- `fix:` **Chế độ nhập cụm mật khẩu không còn ghi đè gói trên máy chủ trước khi chứng minh passphrase đúng**; key chỉ có ở máy này được hợp nhất vào gói thay vì bị mất.
+- `fix:` **Nâng cấp gói cũ cần xác nhận**: hiện danh sách nhãn key trong gói cũ (không nhập gì trước khi xác nhận) và hợp nhất thay vì thay thế key cục bộ.
+- `fix:` Gói đã bị đổi passphrase ở máy khác chỉ khóa lại phần key, **không còn chặn đồng bộ dữ liệu**; gói bị xóa ở máy khác khiến máy này khóa lại và tắt đồng bộ key.
+- `fix:` *Xóa bản trên máy chủ* kiểm tra tombstone thật sự thắng LWW (thử lại một lần), và `create`/`enter` quyết định theo máy chủ (`fullPull`).
+- `fix:` Sàn cụm mật khẩu `10` → `12` ký tự.
+- `test:` `tests/state/ux-v2-key-sync-integration.test.ts` (5 test, adapter + `/api/sync` thật); mock D1 dùng chung `tests/helpers/inMemoryD1.ts`.
+- `ci:` Retry cài trình duyệt Playwright (apt exit 100 làm đỏ một run trên `main`).
+
 ### Đồng bộ API key chuẩn: E2EE bằng cụm mật khẩu của người dùng (`D-1` = `P2`, `D-2`; `OD-07` RESOLVED)
 
 - `feat:` **Đồng bộ API key là opt-in, mặc định tắt**, mã hóa đầu-cuối bằng **Sync Passphrase** người dùng tự đặt (`PBKDF2` `600.000` + `AES-256-GCM`, ≥ `10` ký tự); passphrase chỉ nằm trong RAM, không vào `AppSettings`/backup/diagnostics/log. Máy chủ chỉ giữ bản mã hóa, không còn dẫn xuất khóa thay người dùng. Cài đặt có nút *Bật đồng bộ API key* / *Nhập cụm mật khẩu* / *Tắt đồng bộ key* và hộp thoại tạo, nhập, nâng cấp, tắt (`KeySyncControl`); `KeySyncNotice` có 5 trạng thái (`native`/`local`/`off`/`locked`/`synced`).
