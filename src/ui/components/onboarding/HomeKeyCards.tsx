@@ -1,5 +1,3 @@
-import '../../../locales/lazy/onboarding';
-import '../../../locales/lazy/home';
 import { KeyRound } from 'lucide-react';
 import { t } from '../../../locales';
 import { Button } from '../ui/Button';
@@ -26,8 +24,8 @@ export function HomeKeyCards({
   onOpenKeyVault,
   onDismissFirstRun,
 }: HomeKeyCardsProps) {
-  const title = showFirstRun ? t('uxOnboarding.home.firstRunTitle') : t('uxHome.connectKey.title');
-  const body = showFirstRun ? t('uxOnboarding.home.firstRunBody') : t('uxHome.connectKey.body');
+  const title = showFirstRun ? t('uxHome.firstRun.title') : t('uxHome.connectKey.title');
+  const body = showFirstRun ? t('uxHome.firstRun.body') : t('uxHome.connectKey.body');
   return (
     <Card
       as="section"
@@ -48,7 +46,7 @@ export function HomeKeyCards({
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {showFirstRun && (
           <Button variant="secondary" data-testid="first-run-wizard-btn" onClick={onOpenWizard}>
-            {t('uxOnboarding.home.wizardCta')}
+            {t('uxHome.firstRun.wizardCta')}
           </Button>
         )}
         <Button variant="secondary" data-testid="empty-key-vault-cta" onClick={onOpenKeyVault}>
@@ -59,11 +57,11 @@ export function HomeKeyCards({
           data-testid="try-without-key-btn"
           onClick={onOpenTrial}
         >
-          {t('uxOnboarding.home.tryCta')}
+          {t('uxHome.firstRun.tryCta')}
         </Button>
         {showFirstRun && (
           <Button variant="ghost" data-testid="first-run-later-btn" onClick={onDismissFirstRun}>
-            {t('uxOnboarding.home.later')}
+            {t('uxHome.firstRun.later')}
           </Button>
         )}
       </div>

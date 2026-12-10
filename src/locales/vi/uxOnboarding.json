@@ -117,12 +117,5 @@
     "viewDeck": "Từng thẻ",
     "next": "Sau",
     "defaultUserRole": "Bạn"
-  },
-  "home": {
-    "firstRunTitle": "Bắt đầu nói trong 5 chạm",
-    "firstRunBody": "Chọn ngôn ngữ, dán Gemini key và nói câu đầu tiên. Chưa có key? Bạn vẫn nói thử được ngay, giọng của bạn không rời khỏi máy.",
-    "wizardCta": "Thiết lập nhanh",
-    "tryCta": "Nói thử không cần key",
-    "later": "Để sau"
   }
 }

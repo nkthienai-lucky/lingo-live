@@ -3,6 +3,9 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Hiệu năng trang chủ (`M5`)
+- `perf:` **Lighthouse `/` về 0,91** (local, median 7 lần; trước đó 0,70 trên CI): thẻ "Bắt đầu nói trong 5 chạm" — phần tử LCP của khách mới — render ngay từ entry thay vì chờ chunk lazy của hero (hiện lúc ~450 ms thay vì ~176 ms như `main`); chuỗi của thẻ nằm trong mảnh locale eager `uxHome.entry` nên không phá quy tắc cách ly locale lazy. Entry web `143.551 B`. Không đổi ngưỡng Lighthouse nào (`/` >= 0,90, route lazy >= 0,80).
+
 
 ### `D-3` Nghe thử giọng AI (`UX-STG-34`, `WP-3.8`)
 
