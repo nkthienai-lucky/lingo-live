@@ -104,7 +104,15 @@ describe('wavEncoder', () => {
     const largeB64 = pcm16ToBase64(large);
     const decodedLarge = base64ToPcm16(largeB64);
     expect(decodedLarge.length).toBe(large.length);
-    expect(decodedLarge).toEqual(large);
+    // Byte-exact check with a plain loop: `toEqual` on 320k elements took ~1 s here and exceeded the 5 s
+    // test budget on a loaded CI runner, although encode/decode themselves take < 30 ms.
+    let mismatches = 0;
+    for (let i = 0; i < large.length; i += 1) {
+      if (decodedLarge[i] !== large[i]) {
+        mismatches += 1;
+      }
+    }
+    expect(mismatches).toBe(0);
   });
 
   it('computes decoded byte length of base64 strings accurately', () => {
