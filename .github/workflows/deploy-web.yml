@@ -141,10 +141,10 @@ jobs:
           DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
           set -euo pipefail
-          curl -sfL "${DEPLOY_URL}/manifest.webmanifest" | grep -q '"LingoLive"'
-          curl -sfI "${DEPLOY_URL}/icons/icon-192.png" | grep -qi "200"
-          curl -sfI "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
-          curl -sfL "${DEPLOY_URL}/sw.js" | grep -q "workbox"
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errorsL "${DEPLOY_URL}/manifest.webmanifest" | grep -q '"LingoLive"'
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errorsI "${DEPLOY_URL}/icons/icon-192.png" | grep -qi "200"
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errorsI "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errorsL "${DEPLOY_URL}/sw.js" | grep -q "workbox"
 
       - name: Cache Playwright browsers
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
