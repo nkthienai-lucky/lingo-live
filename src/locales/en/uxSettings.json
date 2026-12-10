@@ -95,7 +95,9 @@
     "disableTitle": "Turn off API key sync?",
     "disableBody": "The key stays on this device. Other devices will no longer receive key changes from this one.",
     "disableRemove": "Also delete the encrypted copy on the server",
-    "disableConfirm": "Turn off sync"
+    "disableConfirm": "Turn off sync",
+    "migratePreview": "The old synced vault contains {{count}} key(s):",
+    "migrateUnknown": "If you don't recognise these keys, press Cancel: nothing is imported until you confirm."
   },
   "sync": {
     "title": "Google account & cloud sync",

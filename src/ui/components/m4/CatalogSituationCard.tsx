@@ -6,7 +6,8 @@ import type { CatalogSituation, TrainingMode } from '../../../core/storage/types
 import { t } from '../../../locales';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
-import { DOMAIN_LABELS_VI, formatCatalogLevelBadge, pickCardMode } from './catalogDisplay';
+import { pickCardMode } from './catalogDisplay';
+import { formatCatalogLevelBadge, formatDomainLabel } from './catalogLabels';
 
 export interface CatalogSituationCardProps {
   sit: CatalogSituation;
@@ -75,7 +76,7 @@ export function CatalogSituationCard({
             <span className="text-[var(--text-secondary)]" aria-hidden="true">
               ·
             </span>
-            <span className="text-[var(--text-secondary)]">{DOMAIN_LABELS_VI[sit.domain]}</span>
+            <span className="text-[var(--text-secondary)]">{formatDomainLabel(sit.domain)}</span>
             {isAiSituation && (
               <span className="rounded-md bg-[var(--tint-ai-bg)] px-1.5 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
                 AI

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppError, RecoveryAction } from '../../../core/errors/AppError';
-import { LingoAppError } from '../../../core/errors/AppError';
 import { t, type LocaleKey } from '../../../locales';
 import { useSessionPhase } from '../../../state/sessionPhase';
 import type { SessionState } from '../../../state/sessionTypes';
@@ -147,7 +146,7 @@ export function ErrorSurface({ error, onAction, onDismiss, className = '' }: Err
     return null;
   }
 
-  const message = error instanceof LingoAppError ? resolveErrorMessage(error) : error.userMessageVi;
+  const message = resolveErrorMessage(error);
   const tone = resolveTone(error, kind);
   const live = LIVE_SESSION_STATES.has(sessionState);
   const assertive =

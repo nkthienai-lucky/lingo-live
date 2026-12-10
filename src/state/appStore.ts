@@ -18,6 +18,7 @@ import {
   type DiscoveredModels,
 } from '../core/gemini/modelFallback';
 import { markReturningVisitor } from './returningVisitor';
+import { t } from '../locales';
 import { applyUiLanguage } from '../locales/uiLanguage';
 import { createLazyRestClient } from '../core/gemini/lazyRestClient';
 import type { GeminiRestClient } from '../core/gemini/RestClient';
@@ -122,6 +123,14 @@ export interface CloudSyncResult {
   pulled: number;
   lwwConflicts: number;
   vaultPendingPassphrase?: boolean;
+  /** The synced vault was decrypted and imported in this run. */
+  vaultUnlocked?: boolean;
+  /** A vault exists on the server but no longer opens with the passphrase held in memory. */
+  vaultDecryptFailed?: boolean;
+  /** The vault was removed from the server (another device turned key sync off). */
+  vaultRemoved?: boolean;
+  /** Dry run only: ids and labels (never raw keys) of what an envelope contains. */
+  vaultPreview?: Array<{ id: string; label: string }>;
 }
 
 export interface GenerateAiCatalogBatchOptions {
@@ -277,7 +286,7 @@ export interface AppStoreState {
    * `create` a new Sync Passphrase (no keys on the server yet), `enter` the one they already set on
    * another device, or `migrate` keys that an older version encrypted with a server-issued key.
    */
-  startKeySync: () => Promise<KeySyncStartMode>;
+  startKeySync: () => Promise<KeySyncStart>;
   /** Opt-in step 2: verifies/creates the Sync Passphrase, turns key sync on and keeps it in RAM only. */
   enableKeySync: (passphrase: string, mode: KeySyncStartMode) => Promise<void>;
   /** Turns key sync off (keys stay on this device); optionally overwrites the server copy. */
@@ -285,8 +294,13 @@ export interface AppStoreState {
 }
 
 export type KeySyncStartMode = 'create' | 'enter' | 'migrate';
+export interface KeySyncStart {
+  mode: KeySyncStartMode;
+  /** `migrate` only: the keys (ids + labels) found in the old server-keyed envelope, for confirmation. */
+  legacyPreview?: Array<{ id: string; label: string }>;
+}
 /** Minimum Sync Passphrase length (the PBKDF2 `600.000` rounds do the rest). */
-export const MIN_SYNC_PASSPHRASE_LENGTH = 10;
+export const MIN_SYNC_PASSPHRASE_LENGTH = 12;
 
 const DEFAULT_EXAM_ID = 'toeic-speaking-01';
 const MAX_CUSTOM_EXAMS = 8;
@@ -324,19 +338,20 @@ async function fetchLegacyAccountVaultSecret(): Promise<string | null> {
   }
 }
 
-function mapAuthErrorMessage(code: string): string {
+/** Maps the `?auth_error=` code of the Google OAuth redirect to a sentence in the active UI locale. */
+export function mapAuthErrorMessage(code: string): string {
   switch (code) {
     case 'not_configured':
-      return 'Máy chủ chưa gắn biến môi trường Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).';
+      return t('err.oauth.not_configured');
     case 'oauth_cancelled':
-      return 'Bạn đã hủy đăng nhập Google.';
+      return t('err.oauth.cancelled');
     case 'oauth_state_mismatch':
-      return 'Phiên xác thực Google đã hết hạn, vui lòng bấm đăng nhập lại.';
+      return t('err.oauth.state_mismatch');
     case 'oauth_token_exchange_failed':
     case 'oauth_userinfo_failed':
-      return 'Không thể xác minh tài khoản Google từ máy chủ, vui lòng thử lại.';
+      return t('err.oauth.verify_failed');
     default:
-      return 'Đăng nhập Google chưa hoàn tất, vui lòng thử lại.';
+      return t('err.oauth.incomplete');
   }
 }
 
@@ -2683,17 +2698,34 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     try {
       // The Sync Passphrase is the user's own secret (RAM only). Without it the data still syncs and
       // an envelope waiting on the server is reported as `vaultPendingPassphrase` (`BR-35`).
-      const effectivePassphrase =
-        passphrase ??
-        (get().settings.syncIncludeApiKeys ? (keySyncPassphrase ?? undefined) : undefined);
+      const memoryPassphrase = get().settings.syncIncludeApiKeys
+        ? (keySyncPassphrase ?? undefined)
+        : undefined;
+      const effectivePassphrase = passphrase ?? memoryPassphrase;
       const syncOpts =
         effectivePassphrase !== undefined || useSessionCookie
           ? {
               ...(effectivePassphrase !== undefined ? { passphrase: effectivePassphrase } : {}),
               ...(useSessionCookie ? { useSessionCookie: true } : {}),
+              // Background sync with the remembered passphrase never stalls all data on a vault that
+              // another device re-keyed: it is reported and the learner is asked again.
+              ...(passphrase === undefined && memoryPassphrase !== undefined
+                ? { lenientVault: true }
+                : {}),
             }
           : undefined;
       const result = await adapters.cloudSync.syncDelta(syncOpts);
+      if (result.vaultDecryptFailed || result.vaultRemoved) {
+        // The remembered passphrase no longer matches (re-keyed elsewhere) or the vault was removed on
+        // another device: lock here instead of re-pushing a vault the learner just turned off.
+        keySyncPassphrase = null;
+        set({ keySyncUnlocked: false });
+        if (result.vaultRemoved && get().settings.syncIncludeApiKeys) {
+          await get()
+            .updateSettings({ syncIncludeApiKeys: false })
+            .catch(() => undefined);
+        }
+      }
       const snapshot = await loadDomainSnapshot(adapters);
       const curState = get();
       const reconciled = await reconcileSnapshotState({
@@ -2736,28 +2768,42 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     if (get().googleAuthStatus !== 'signed_in') {
       throw createAppError('LL-SYNC-801');
     }
-    // Pull once without a passphrase: an envelope on the server shows up as `vaultPendingPassphrase`.
-    const first = await get().runCloudSync();
-    if (!first.vaultPendingPassphrase) {
-      return 'create';
+    // Probe from the beginning (not from the saved cursor, which may already be past an envelope)
+    // so `create` vs `enter` reflects what is really on the server.
+    set({ syncBusy: true, lastAppError: null });
+    let probe: Awaited<ReturnType<typeof adapters.cloudSync.syncDelta>>;
+    try {
+      probe = await adapters.cloudSync.syncDelta({ useSessionCookie: true, fullPull: true });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-SYNC-802');
+      set({ lastAppError: appErr });
+      throw appErr;
+    } finally {
+      set({ syncBusy: false });
     }
-    // An older version used a server-issued secret; if it still opens the envelope, offer migration.
+    if (!probe.vaultPendingPassphrase) {
+      return { mode: 'create' };
+    }
+    // An older version used a server-issued secret. If it still opens the envelope, offer to migrate —
+    // but only show what is inside (ids + labels): nothing is imported until the learner confirms,
+    // because a hostile server could serve an envelope of its own keys under that same secret.
     const legacySecret = await fetchLegacyAccountVaultSecret();
     if (legacySecret) {
       try {
-        await adapters.cloudSync.syncDelta({
+        const preview = await adapters.cloudSync.syncDelta({
           passphrase: legacySecret,
           useSessionCookie: true,
           pushApiKeys: false,
+          vaultDryRun: true,
         });
-        const keys = await adapters.keyStorage.listKeys();
-        set({ apiKeys: keys, activeKeyId: keys.find((k) => k.isActive)?.id ?? get().activeKeyId });
-        return 'migrate';
+        if (preview.vaultPreview) {
+          return { mode: 'migrate', legacyPreview: preview.vaultPreview };
+        }
       } catch {
         // Not a legacy envelope: it was encrypted with a passphrase the user must enter.
       }
     }
-    return 'enter';
+    return { mode: 'enter' };
   },
 
   async enableKeySync(passphrase, mode) {
@@ -2771,13 +2817,56 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
     set({ syncBusy: true, lastAppError: null });
     try {
-      // `enter` first proves the passphrase on the existing envelope (throws `LL-SYNC-804` if wrong,
-      // before anything is written). `create`/`migrate` re-encrypt every local key under the new one.
+      // Keys that exist only on this device must survive joining a vault: remember them first, put
+      // them back after the vault's keys are imported, then push the merged set.
+      const localKeys = await adapters.keyStorage.exportRawKeys();
+      const restoreLocalOnlyKeys = async (): Promise<boolean> => {
+        const current = await adapters.keyStorage.exportRawKeys();
+        const have = new Set(current.map((k) => k.id));
+        const missing = localKeys.filter((k) => !have.has(k.id));
+        if (missing.length === 0) {
+          return false;
+        }
+        await adapters.keyStorage.importRawKeys([...current, ...missing]);
+        return true;
+      };
+
+      let mergedLocalKeys = false;
+      if (mode === 'enter') {
+        // Prove the passphrase BEFORE anything is pushed: a wrong one throws `LL-SYNC-804` and leaves
+        // the server vault untouched. If the saved cursor already passed the envelope, read it again.
+        const base = { passphrase, useSessionCookie: true, pushApiKeys: false } as const;
+        let verified = (await adapters.cloudSync.syncDelta(base)).vaultUnlocked === true;
+        if (!verified) {
+          verified =
+            (await adapters.cloudSync.syncDelta({ ...base, fullPull: true })).vaultUnlocked ===
+            true;
+        }
+        if (!verified) {
+          // Nothing to unlock any more (removed elsewhere meanwhile): ask the learner to start over.
+          throw createAppError('LL-SYNC-805');
+        }
+        mergedLocalKeys = await restoreLocalOnlyKeys();
+      } else if (mode === 'migrate') {
+        // Confirmed in the dialog: read the old server-keyed vault (merging with local keys), then
+        // re-encrypt everything under the learner's own passphrase.
+        const legacySecret = await fetchLegacyAccountVaultSecret();
+        if (!legacySecret) {
+          throw createAppError('LL-SYNC-802');
+        }
+        await adapters.cloudSync.syncDelta({
+          passphrase: legacySecret,
+          useSessionCookie: true,
+          pushApiKeys: false,
+        });
+        mergedLocalKeys = await restoreLocalOnlyKeys();
+      }
+
       await adapters.cloudSync.syncDelta({
         passphrase,
         useSessionCookie: true,
         pushApiKeys: true,
-        forceVaultPush: mode !== 'enter',
+        forceVaultPush: mode !== 'enter' || mergedLocalKeys,
       });
       keySyncPassphrase = passphrase;
       set({ keySyncUnlocked: true });
@@ -2785,7 +2874,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         await get().updateSettings({ syncIncludeApiKeys: true });
       }
       const snapshot = await loadDomainSnapshot(adapters);
-      set({ ...snapshot });
+      const keys = await adapters.keyStorage.listKeys();
+      set({
+        ...snapshot,
+        apiKeys: keys,
+        activeKeyId: keys.find((k) => k.isActive)?.id ?? get().activeKeyId,
+      });
     } catch (err) {
       const appErr = toAppError(err, 'LL-SYNC-804');
       // A wrong passphrase is answered inside the dialog; only unexpected failures raise the global banner.

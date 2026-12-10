@@ -53,5 +53,18 @@
   "pwa": {
     "later": "Để sau",
     "offlineReady": "Ứng dụng đã sẵn sàng dùng ngoại tuyến."
+  },
+  "languageName": {
+    "en": "Tiếng Anh",
+    "zh": "Tiếng Trung",
+    "ja": "Tiếng Nhật",
+    "ko": "Tiếng Hàn"
+  },
+  "examType": {
+    "hskk_basic": "HSKK Sơ cấp",
+    "hskk_inter": "HSKK Trung cấp",
+    "hskk_adv": "HSKK Cao cấp",
+    "practice": "Luyện nói",
+    "free_topic": "Luyện nói tự do"
   }
 }

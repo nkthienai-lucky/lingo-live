@@ -53,5 +53,18 @@
   "pwa": {
     "later": "Later",
     "offlineReady": "The app is ready to use offline."
+  },
+  "languageName": {
+    "en": "English",
+    "zh": "Chinese",
+    "ja": "Japanese",
+    "ko": "Korean"
+  },
+  "examType": {
+    "hskk_basic": "HSKK Basic",
+    "hskk_inter": "HSKK Intermediate",
+    "hskk_adv": "HSKK Advanced",
+    "practice": "Speaking practice",
+    "free_topic": "Free speaking practice"
   }
 }

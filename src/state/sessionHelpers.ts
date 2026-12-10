@@ -271,22 +271,23 @@ export function hasValidUserContent(turns: TurnRecord[], pendingClipsCount: numb
   );
 }
 
-const EXAM_TYPE_LABELS: Record<ExamPack['examType'], string> = {
-  toeic_speaking: 'TOEIC Speaking',
-  ielts_speaking: 'IELTS Speaking',
-  hskk_basic: 'HSKK Sơ cấp',
-  hskk_inter: 'HSKK Trung cấp',
-  hskk_adv: 'HSKK Cao cấp',
-  topik_speaking: 'TOPIK Speaking',
-  bjt: 'BJT Business Japanese',
+/** Exam titles that are brand names stay as-is; the HSKK levels are localized (`uxShell.examType.*`). */
+const EXAM_TYPE_LABELS: Record<ExamPack['examType'], () => string> = {
+  toeic_speaking: () => 'TOEIC Speaking',
+  ielts_speaking: () => 'IELTS Speaking',
+  hskk_basic: () => t('uxShell.examType.hskk_basic'),
+  hskk_inter: () => t('uxShell.examType.hskk_inter'),
+  hskk_adv: () => t('uxShell.examType.hskk_adv'),
+  topik_speaking: () => 'TOPIK Speaking',
+  bjt: () => 'BJT Business Japanese',
 };
 
 /** Formats a human-readable exam title for Debrief and Exam Control UI (`M1`/`M2`). */
 export function formatExamTypeLabel(examType?: ExamPack['examType']): string {
   if (!examType) {
-    return 'Luyện nói';
+    return t('uxShell.examType.practice');
   }
-  return EXAM_TYPE_LABELS[examType] ?? examType;
+  return EXAM_TYPE_LABELS[examType]?.() ?? examType;
 }
 
 /**
@@ -454,39 +455,27 @@ export function resolveRestoredShadowingPhase(
   return 'ShadowingModel';
 }
 
-const PLACEMENT_RUNGS_SPEC: ReadonlyArray<PlacementRungSpec> = [
-  {
-    rungIndex: 1,
-    durationLimitSec: 20,
-    labelVi: 'Nấc 1 · Chào hỏi & giới thiệu (20s)',
-    promptHintVi: 'Nói tên, nghề nghiệp hoặc nơi sống trong 1–2 câu ngắn.',
-  },
-  {
-    rungIndex: 2,
-    durationLimitSec: 30,
-    labelVi: 'Nấc 2 · Thói quen hằng ngày (30s)',
-    promptHintVi: 'Kể bạn thường làm gì vào buổi sáng hoặc cuối tuần.',
-  },
-  {
-    rungIndex: 3,
-    durationLimitSec: 45,
-    labelVi: 'Nấc 3 · Kể chuyện quá khứ (45s)',
-    promptHintVi: 'Kể ngắn một trải nghiệm hoặc chuyến đi đáng nhớ gần đây.',
-  },
-  {
-    rungIndex: 4,
-    durationLimitSec: 60,
-    labelVi: 'Nấc 4 · Ý kiến ngắn (60s)',
-    promptHintVi: 'Nêu quan điểm và 1 lý do về thói quen học hoặc làm việc từ xa.',
-  },
-];
+/** Rung timing is fixed; the learner-facing label/hint resolve in the active UI locale (`uxHome.placement.*`). */
+const PLACEMENT_RUNG_LIMITS_SEC = [20, 30, 45, 60] as const;
+
+function buildPlacementRungs(): ReadonlyArray<PlacementRungSpec> {
+  return PLACEMENT_RUNG_LIMITS_SEC.map((durationLimitSec, idx) => {
+    const n = (idx + 1) as 1 | 2 | 3 | 4;
+    return {
+      rungIndex: n,
+      durationLimitSec,
+      labelVi: t(`uxHome.placement.rung${n}.label`),
+      promptHintVi: t(`uxHome.placement.rung${n}.hint`),
+    };
+  });
+}
 
 /** Creates an active 4-rung (`20s/30s/45s/60s`) Quick Placement session state (`TC-37`). */
 export function createInitialPlacementState(language: LanguageCode): PlacementRuntimeState {
   return {
     status: 'active',
     language,
-    rungs: PLACEMENT_RUNGS_SPEC,
+    rungs: buildPlacementRungs(),
     currentRungIndex: 0,
     turns: [],
     clips: [],
@@ -722,7 +711,8 @@ export function buildBaseSessionRecord(
     targetBand: latest.activeTargetBand,
     modelUsed: rt.liveModelId,
     scenarioId: latest.activeScenario?.id ?? rt.examPack?.id ?? 'custom',
-    topicTitle: latest.activeScenario?.titleVi ?? rt.examPack?.titleVi ?? 'Luyện nói tự do',
+    topicTitle:
+      latest.activeScenario?.titleVi ?? rt.examPack?.titleVi ?? t('uxShell.examType.free_topic'),
     ...(rt.examPack?.examType ? { examType: rt.examPack.examType } : {}),
     ...(latest.activeMode === 'exam_sim' ? { examPartFilter: rt.examPartFilter } : {}),
     ...(rt.situationId ? { situationId: rt.situationId } : {}),

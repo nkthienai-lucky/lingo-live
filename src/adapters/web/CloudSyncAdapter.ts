@@ -306,11 +306,15 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     pendingVaultEnvelope: SyncEntityEnvelope | undefined,
     passphrase: string | undefined,
     pushedVaultPayloadJson?: string,
+    mode: { lenient?: boolean; dryRun?: boolean } = {},
   ): Promise<{
     importedCount: number;
     importedUpdatedAt: number | null;
     vaultPendingPassphrase: boolean;
     nextPendingVaultEnvelope: SyncEntityEnvelope | undefined;
+    vaultRemoved: boolean;
+    vaultDecryptFailed: boolean;
+    vaultPreview?: Array<{ id: string; label: string }>;
   }> {
     const activeVaultEnvelopes = vaultEnvelopes.filter(
       (env) =>
@@ -333,6 +337,8 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         importedUpdatedAt: null,
         vaultPendingPassphrase: false,
         nextPendingVaultEnvelope: undefined,
+        vaultRemoved: vaultWasRemoved,
+        vaultDecryptFailed: false,
       };
     }
 
@@ -354,6 +360,8 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
         importedUpdatedAt: null,
         vaultPendingPassphrase: true,
         nextPendingVaultEnvelope: candidateEnvelope,
+        vaultRemoved: false,
+        vaultDecryptFailed: false,
       };
     }
 
@@ -361,11 +369,38 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     try {
       decryptedProfiles = await decryptVaultPayload(validatedVault.data, passphrase, 'LL-SYNC-804');
     } catch (err) {
-      if (err instanceof LingoAppError) {
-        this.lastErrorCode = err.code;
-        throw err;
+      const appErr = err instanceof LingoAppError ? err : createAppError('LL-SYNC-804');
+      if (mode.lenient) {
+        // Background sync must not stall all data because the vault no longer opens with this
+        // passphrase (another device re-keyed it): keep the envelope pending and report it.
+        return {
+          importedCount: 0,
+          importedUpdatedAt: null,
+          vaultPendingPassphrase: true,
+          nextPendingVaultEnvelope: candidateEnvelope,
+          vaultRemoved: false,
+          vaultDecryptFailed: true,
+        };
       }
-      throw this.recordError('LL-SYNC-804');
+      this.lastErrorCode = appErr.code;
+      throw appErr;
+    }
+
+    if (mode.dryRun) {
+      // Show what an envelope contains (ids + labels only, never raw keys) without importing it, and
+      // keep it pending so a later confirmed run can import it.
+      return {
+        importedCount: 0,
+        importedUpdatedAt: null,
+        vaultPendingPassphrase: true,
+        nextPendingVaultEnvelope: candidateEnvelope,
+        vaultRemoved: false,
+        vaultDecryptFailed: false,
+        vaultPreview: decryptedProfiles.map((profile) => ({
+          id: profile.id,
+          label: profile.label,
+        })),
+      };
     }
 
     await this.keyVault.importRawKeys(
@@ -379,6 +414,8 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       importedUpdatedAt: candidateEnvelope.updatedAt,
       vaultPendingPassphrase: false,
       nextPendingVaultEnvelope: undefined,
+      vaultRemoved: false,
+      vaultDecryptFailed: false,
     };
   }
 
@@ -388,11 +425,18 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
     includeApiKeys?: boolean;
     pushApiKeys?: boolean;
     forceVaultPush?: boolean;
+    lenientVault?: boolean;
+    vaultDryRun?: boolean;
+    fullPull?: boolean;
   }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
     vaultPendingPassphrase?: boolean;
+    vaultUnlocked?: boolean;
+    vaultDecryptFailed?: boolean;
+    vaultRemoved?: boolean;
+    vaultPreview?: Array<{ id: string; label: string }>;
   }> {
     const settings = await this.localDb.getSettings();
     this.lastSyncedAt = settings.lastSyncedAt ?? this.lastSyncedAt;
@@ -482,7 +526,8 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       MAX_UPSERT_CHUNK_BYTES,
     );
 
-    let cursor: string | null = settings.syncCursor ?? null;
+    // `fullPull` re-reads from the beginning so a vault the saved cursor already passed is found.
+    let cursor: string | null = options?.fullPull ? null : (settings.syncCursor ?? null);
     let totalPushed = 0;
     let serverLwwConflicts = 0;
     let latestServerTime: number | null = null;
@@ -550,11 +595,15 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       importedUpdatedAt: importedVaultUpdatedAt,
       vaultPendingPassphrase,
       nextPendingVaultEnvelope,
+      vaultRemoved,
+      vaultDecryptFailed,
+      vaultPreview,
     } = await this.importVaultIfPresent(
       vaultChanges,
       existingPendingVault,
       passphrase,
       pushedVaultPayloadJson,
+      { lenient: options?.lenientVault === true, dryRun: options?.vaultDryRun === true },
     );
 
     const postImportVaultRevision =
@@ -612,6 +661,10 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       pulled: batchResult.appliedCount + importedVaultCount,
       lwwConflicts: serverLwwConflicts + batchResult.lwwConflicts,
       ...(vaultPendingPassphrase ? { vaultPendingPassphrase: true } : {}),
+      ...(importedVaultCount > 0 ? { vaultUnlocked: true } : {}),
+      ...(vaultDecryptFailed ? { vaultDecryptFailed: true } : {}),
+      ...(vaultRemoved ? { vaultRemoved: true } : {}),
+      ...(vaultPreview ? { vaultPreview } : {}),
     };
   }
 
@@ -623,20 +676,38 @@ export class WebCloudSyncAdapter implements CloudSyncAdapter {
       throw this.recordError('LL-SYNC-801');
     }
     const endpointUrl = this.resolveEndpoint(settings);
-    const now = Date.now();
-    await this.postSyncRequest(endpointUrl, syncToken, {
-      cursor: null,
-      limit: 1,
-      upserts: [
-        {
-          entityType: 'encryptedKeyVault',
-          entityId: 'default',
-          payloadJson: JSON.stringify(createTombstoneVaultEnvelope()),
-          updatedAt: now,
-          deletedAt: now,
-        },
-      ],
-    });
+    // The tombstone must WIN the server's last-write-wins against the envelope it removes; a lost
+    // write would answer 200 yet leave the real ciphertext on the server, so check the outcome and
+    // retry once just past whatever the server holds.
+    let updatedAt = Date.now();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const res = await this.postSyncRequest(endpointUrl, syncToken, {
+        cursor: null,
+        limit: 1,
+        upserts: [
+          {
+            entityType: 'encryptedKeyVault',
+            entityId: 'default',
+            payloadJson: JSON.stringify(createTombstoneVaultEnvelope()),
+            updatedAt,
+            deletedAt: updatedAt,
+          },
+        ],
+      });
+      if (res.appliedCount > 0 && res.conflicts.length === 0) {
+        break;
+      }
+      const serverAt = Math.max(
+        0,
+        ...res.conflicts
+          .filter((c) => c.entityType === 'encryptedKeyVault')
+          .map((c) => c.serverRecord.updatedAt),
+      );
+      if (attempt === 1) {
+        throw this.recordError('LL-SYNC-802');
+      }
+      updatedAt = Math.max(updatedAt, serverAt) + 1;
+    }
     // Forget any pending/pushed vault state so a later opt-in starts clean.
     this.lastVaultPushedByEndpoint.set(endpointUrl, 0);
     this.pendingVaultByEndpoint.set(endpointUrl, undefined);

@@ -3,7 +3,7 @@ import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import { RubyText } from '../RubyText';
-import { isRubyAstLanguage } from '../../utils/languageHelpers';
+import { formatLanguageName, isRubyAstLanguage } from '../../utils/languageHelpers';
 import { AbCompareButton } from './playback/AbCompareButton';
 import { resolveSourceTurn } from './playback/resolveSourceTurn';
 import { evidenceForDimension } from './scoreEvidence';
@@ -66,7 +66,7 @@ export function ScoreEvidence({ session, dimensionKey, dimensionLabel }: ScoreEv
                   storeBlob={turnAudioBlobsById[source.turn.id]?.blob ?? null}
                   sampleText={mistake.correctedUtterance || mistake.userUtterance}
                   bcp47={profile?.bcp47 ?? session.language}
-                  languageName={profile?.nameVi ?? session.language}
+                  languageName={profile ? formatLanguageName(profile) : session.language}
                   stripRuby={isRubyAst}
                   testId={`ab-evidence-${idx}`}
                   compact

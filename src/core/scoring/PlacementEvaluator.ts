@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LingoAppError } from '../errors/AppError';
+import { t } from '../../locales';
 import type { GeminiRestClient, SelectedAudioClip } from '../gemini/RestClient';
 import { parseWithSchema } from '../storage/schemas';
 import type { LanguageCode, LanguageProfile, TrackId } from '../storage/types';
@@ -209,8 +210,7 @@ function buildShortCircuitOutcome(
       recommendedLevel: 'A0',
       recommendedTrack: mapped.track,
       recommendedBand: mapped.band,
-      rationaleVi:
-        'Bạn đã bỏ qua bài kiểm tra nhanh; hệ thống xếp lộ trình Beginner A0 để làm quen từng bước.',
+      rationaleVi: t('uxHome.placement.rationale.skipped'),
       usedRestCall: false,
     };
   }
@@ -218,8 +218,7 @@ function buildShortCircuitOutcome(
     recommendedLevel: 'A0',
     recommendedTrack: mapped.track,
     recommendedBand: mapped.band,
-    rationaleVi:
-      'Chưa ghi nhận đủ giọng nói ở Nấc 1–2 (< 2 giây). Hệ thống xếp bạn vào Beginner A0 kèm khung câu gợi ý.',
+    rationaleVi: t('uxHome.placement.rationale.too_short'),
     usedRestCall: false,
     warningCode: 'LL-AUD-307',
   };
@@ -289,7 +288,10 @@ export async function evaluatePlacementResponse(
       recommendedLevel: level,
       recommendedTrack: mapped.track,
       recommendedBand: mapped.band,
-      rationaleVi: `Ước lượng cục bộ từ ${params.activeSpeakingSec.toFixed(0)}s nói thực tế: đề xuất mức ${level}.`,
+      rationaleVi: t('uxHome.placement.rationale.heuristic', {
+        sec: params.activeSpeakingSec.toFixed(0),
+        level,
+      }),
       usedRestCall: false,
       fallbackUsed: true,
     };
@@ -326,7 +328,7 @@ export async function evaluatePlacementResponse(
       recommendedLevel: level,
       recommendedTrack: mapped.track,
       recommendedBand: mapped.band,
-      rationaleVi: `Không thể gọi Evaluator trực tuyến; ước lượng tạm mức ${level} dựa trên thời lượng nói.`,
+      rationaleVi: t('uxHome.placement.rationale.offline', { level }),
       usedRestCall: true,
       fallbackUsed: true,
     };

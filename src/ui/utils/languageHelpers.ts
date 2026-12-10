@@ -4,6 +4,19 @@ import { t } from '../../locales';
 import { sessionShellActions, useSessionPhase } from '../../state/sessionPhase';
 import { speakSample, type TtsStatus } from '../components/debrief/playback/tts';
 
+const BUILTIN_LANGUAGE_NAME_CODES: ReadonlySet<string> = new Set(['en', 'zh', 'ja', 'ko']);
+
+/**
+ * Display name of a language in the active UI locale. The four built-in languages resolve through
+ * `uxShell.languageName.*`; custom profiles keep the learner-supplied `nameVi`.
+ */
+export function formatLanguageName(profile: Pick<LanguageProfile, 'code' | 'nameVi'>): string {
+  const code = profile.code.toLowerCase();
+  return BUILTIN_LANGUAGE_NAME_CODES.has(code)
+    ? t(`uxShell.languageName.${code as 'en' | 'zh' | 'ja' | 'ko'}`)
+    : profile.nameVi;
+}
+
 /** Translates a `LearningTrack` identifier into a localized Vietnamese display label. */
 export function formatTrackLabel(track: string): string {
   switch (track) {

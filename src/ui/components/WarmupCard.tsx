@@ -211,7 +211,7 @@ export function WarmupCard({
               warmupPhrases: [],
               templates: situation.starterSentences.map((pattern, idx) => ({
                 pattern,
-                hintVi: `Câu mẫu ${idx + 1}`,
+                hintVi: t('components.warmupCard.sample_sentence', { n: idx + 1 }),
               })),
               staticHints: buildStaticLevelHints(situation.level),
             },
@@ -240,10 +240,14 @@ export function WarmupCard({
       return resolvedScenario.warmupPhrases.slice(0, 8);
     }
     if (matchedCatalogSituation) {
-      const starterLabels = ['Câu mở đầu gợi ý', 'Câu trao đổi chính', 'Câu xác nhận / hỏi lại'];
+      const starterLabels = [
+        t('components.warmupCard.starter_opening'),
+        t('components.warmupCard.starter_exchange'),
+        t('components.warmupCard.starter_confirm'),
+      ];
       return matchedCatalogSituation.starterSentences.map((sentence, idx) => ({
         phrase: sentence,
-        meaningVi: starterLabels[idx] ?? 'Câu mở đầu gợi ý',
+        meaningVi: starterLabels[idx] ?? starterLabels[0]!,
         example: '',
       }));
     }

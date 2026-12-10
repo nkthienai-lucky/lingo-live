@@ -3,6 +3,22 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Sửa sau rà soát bảo mật đồng bộ key (`BR-35`, `ADR-005` §4.2.1)
+
+- `fix:` **Chế độ nhập cụm mật khẩu không còn ghi đè gói trên máy chủ trước khi chứng minh passphrase đúng**; key chỉ có ở máy này được hợp nhất vào gói thay vì bị mất.
+- `fix:` **Nâng cấp gói cũ cần xác nhận**: hiện danh sách nhãn key trong gói cũ (không nhập gì trước khi xác nhận) và hợp nhất thay vì thay thế key cục bộ.
+- `fix:` Gói đã bị đổi passphrase ở máy khác chỉ khóa lại phần key, **không còn chặn đồng bộ dữ liệu**; gói bị xóa ở máy khác khiến máy này khóa lại và tắt đồng bộ key.
+- `fix:` *Xóa bản trên máy chủ* kiểm tra tombstone thật sự thắng LWW (thử lại một lần), và `create`/`enter` quyết định theo máy chủ (`fullPull`).
+- `fix:` Sàn cụm mật khẩu `10` → `12` ký tự.
+- `test:` `tests/state/ux-v2-key-sync-integration.test.ts` (5 test, adapter + `/api/sync` thật); mock D1 dùng chung `tests/helpers/inMemoryD1.ts`.
+- `ci:` Retry cài trình duyệt Playwright (apt exit 100 làm đỏ một run trên `main`).
+
+### Giao diện tiếng Anh: chuỗi dựng trong code không còn tiếng Việt (`WP-3.9`)
+
+- `fix:` Giao diện `en` không còn lẫn tiếng Việt ở các chuỗi dựng trong code (không phải JSX nên luật ESLint i18n không bắt được): thông điệp đăng nhập Google/OAuth (`err.oauth.*`), tên chặng và lỗi thiếu key/HTTP của *Lộ trình học* (`components.studyPath.*`), nhãn câu mẫu của Warm-up (`components.warmupCard.*`), mục tiêu và tiêu đề Debate (`app.debate.*`), gói kế hoạch hằng ngày trên Trang chủ/Debrief/Sổ lỗi (`uxHome.plan.*`, kể cả số ít/số nhiều), 4 nấc và lời giải thích của Placement (`uxHome.placement.*`), nhãn lĩnh vực/cấp A0 tiếng Trung của Khám phá (`components.catalogDisplay.*`), loại đề thi trong *AI sinh đề* (`uxHome.aiExamModal.exam_type.*`), tên đề HSKK/"Luyện nói" (`uxShell.examType.*`) và tên bốn ngôn ngữ dựng sẵn (`uxShell.languageName.*`). Bản `vi` giữ nguyên từng byte.
+- `fix:` `AppError` luôn hiện thông điệp theo ngôn ngữ giao diện: `resolveErrorMessage()` nhận mọi đối tượng `AppError` (kể cả thiếu `messageKey`, lấy theo `code`), `ErrorSurface` không còn đọc thẳng `userMessageVi`, và `CloudSyncSettingsPanel`/`KeySyncControl` (trước đây in `userMessageVi` thô) đi qua cùng hàm; ghi đè `userMessageVi` kèm `messageKey` riêng được dịch qua khóa đó (`err.platform.unsupported_target` thay cho chuỗi tiếng Anh cứng "Unsupported platform target."). `App.toBootRetryError` giữ `messageKey` khi dựng lại lỗi khởi động.
+- `test:` `tests/locales/en-code-built-strings.test.tsx` (20): chuyển sang `en`, kiểm các chuỗi trên (OAuth, tên chặng, mục tiêu debate, kế hoạch, nấc Placement, nhãn lĩnh vực) và `AppError` thiếu `messageKey` trước/sau; quét mã nguồn các file đã chuyển để không còn dấu tiếng Việt ngoài chú thích. `docs:` `SPEC-ERR-01` §2.1, `SPEC-UX-01` §5, `WP-3.9` §6.
+
 ### Đồng bộ API key chuẩn: E2EE bằng cụm mật khẩu của người dùng (`D-1` = `P2`, `D-2`; `OD-07` RESOLVED)
 
 - `feat:` **Đồng bộ API key là opt-in, mặc định tắt**, mã hóa đầu-cuối bằng **Sync Passphrase** người dùng tự đặt (`PBKDF2` `600.000` + `AES-256-GCM`, ≥ `10` ký tự); passphrase chỉ nằm trong RAM, không vào `AppSettings`/backup/diagnostics/log. Máy chủ chỉ giữ bản mã hóa, không còn dẫn xuất khóa thay người dùng. Cài đặt có nút *Bật đồng bộ API key* / *Nhập cụm mật khẩu* / *Tắt đồng bộ key* và hộp thoại tạo, nhập, nâng cấp, tắt (`KeySyncControl`); `KeySyncNotice` có 5 trạng thái (`native`/`local`/`off`/`locked`/`synced`).

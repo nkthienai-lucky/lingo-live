@@ -27,7 +27,10 @@ describe("Key sync controls (opt-in, E2EE with the learner's passphrase)", () =>
   it('create: needs a long-enough, matching passphrase and never claims the server can read it', async () => {
     signedIn({ enabled: false, unlocked: false });
     const enableKeySync = vi.fn(async () => undefined);
-    useAppStore.setState({ startKeySync: vi.fn(async () => 'create' as const), enableKeySync });
+    useAppStore.setState({
+      startKeySync: vi.fn(async () => ({ mode: 'create' as const })),
+      enableKeySync,
+    });
     render(<CloudSyncSettingsPanel />);
 
     fireEvent.click(screen.getByTestId('key-sync-enable-btn'));
@@ -61,11 +64,19 @@ describe("Key sync controls (opt-in, E2EE with the learner's passphrase)", () =>
 
   it('migrate: explains the old server-issued key and asks for a new passphrase', async () => {
     signedIn({ enabled: false, unlocked: false });
-    useAppStore.setState({ startKeySync: vi.fn(async () => 'migrate' as const) });
+    useAppStore.setState({
+      startKeySync: vi.fn(async () => ({
+        mode: 'migrate' as const,
+        legacyPreview: [{ id: 'k1', label: 'Old main key' }],
+      })),
+    });
     render(<CloudSyncSettingsPanel />);
     fireEvent.click(screen.getByTestId('key-sync-enable-btn'));
     const dialog = await screen.findByTestId('key-sync-dialog');
     expect(dialog).toHaveTextContent(/khóa do máy chủ cấp/i);
+    // Nothing is imported until confirmed: the dialog lists what the old vault holds.
+    expect(screen.getByTestId('key-sync-legacy-preview')).toHaveTextContent('Old main key');
+    expect(screen.getByTestId('key-sync-legacy-preview')).toHaveTextContent(/không nhận ra/i);
     expect(screen.getByTestId('key-sync-passphrase-confirm')).toBeInTheDocument();
   });
 

@@ -64,7 +64,7 @@ Mục 4 của §3 phía trên (đồng bộ `apiKeys`/`encryptedKeyVault` bằng
 
 | Thành phần | Hành vi |
 | :--- | :--- |
-| Khóa | `PBKDF2-HMAC-SHA-256` `600.000` vòng, `salt` 16 B, `iv` 12 B, `AES-256-GCM` từ Sync Passphrase (≥ `10` ký tự). **Passphrase chỉ ở RAM** (`appStore` biến module, `keySyncUnlocked`), mất khi tải lại/đăng xuất/xóa dữ liệu; không vào `AppSettings`, backup, diagnostics, log. |
+| Khóa | `PBKDF2-HMAC-SHA-256` `600.000` vòng, `salt` 16 B, `iv` 12 B, `AES-256-GCM` từ Sync Passphrase (≥ `12` ký tự). **Passphrase chỉ ở RAM** (`appStore` biến module, `keySyncUnlocked`), mất khi tải lại/đăng xuất/xóa dữ liệu; không vào `AppSettings`, backup, diagnostics, log. |
 | Định dạng gói | **Không đổi** (`EncryptedVaultEnvelope` v1, server không đổi). Gói cũ và gói mới giống hệt về cấu trúc; khác nhau ở bí mật đầu vào. |
 | Bật (`startKeySync` → `enableKeySync`) | Kéo một lần không passphrase: không có gói trên máy chủ → `create` (đặt passphrase mới, mã hóa lại mọi key và `forceVaultPush`, `updatedAt = max(revision, now)` để thắng LWW); có gói → thử mở bằng `vaultKey` cũ: mở được → `migrate` (đã nhập key cục bộ, đặt passphrase mới rồi ghi đè gói), không mở được → `enter` (nhập passphrase đã đặt ở máy khác; sai → `LL-SYNC-804`, không ghi gì, không đổi cursor). |
 | `vaultKey` do server cấp | `GET /api/auth/vault-key` **chỉ còn dùng một lần để đọc gói cũ khi nâng cấp**; không còn dùng để mã hóa. Có thể gỡ endpoint sau khi mọi người dùng đã nâng cấp. |
@@ -73,3 +73,20 @@ Mục 4 của §3 phía trên (đồng bộ `apiKeys`/`encryptedKeyVault` bằng
 | Rủi ro còn lại | Quên passphrase = không khôi phục được bản đồng bộ (nhập lại key từ Google AI Studio). Client cũ chưa cập nhật không đọc được gói mới (báo `LL-SYNC-804`). Cần review bảo mật độc lập cho `BackupCrypto`/luồng này trước khi gọi là "đã kiểm toán". |
 
 Kiểm thử: `tests/state/ux-v2-key-sync.test.ts`, `tests/ui/ux-v2-key-sync-ui.test.tsx`, `tests/adapters/web/CloudSyncAdapter.test.ts` (hai thiết bị, nâng cấp gói cũ, opt-out qua D1 giả lập chạy `handleSyncRequest` thật).
+
+#### 4.2.1. Hậu kiểm bảo mật (2026-12-10) và các sửa đổi
+
+Một lượt rà soát tự động độc lập (agent đọc code, **không** thay thế kiểm toán của người) đã tìm ra các điểm sau; mỗi điểm được sửa và có test chạy adapter thật + `handleSyncRequest` thật (`tests/state/ux-v2-key-sync-integration.test.ts`):
+
+| # | Mức | Vấn đề | Sửa |
+| :-- | :-- | :-- | :-- |
+| 1 | Cao | Chế độ `enter` đẩy gói key của máy này lên **trước** khi chứng minh passphrase đúng; passphrase sai/đúng đều có thể ghi đè gói trên máy chủ và `enter` "thành công" với mọi passphrase | `enter` chạy `pushApiKeys:false` trước (sai → `LL-SYNC-804`, không ghi gì); chỉ sau khi xác minh mới hợp nhất key chỉ có ở máy này rồi đẩy một lần |
+| 2 | Cao/TB | Đường nâng cấp gói cũ dùng `vaultKey` do máy chủ cấp để **nhập ngầm và thay thế** toàn bộ key cục bộ; máy chủ độc hại có thể cấy key của nó | Xem trước (`vaultDryRun`: chỉ id + nhãn), người dùng xác nhận trong hộp thoại mới nhập; hợp nhất thay vì thay thế. Việc gỡ endpoint legacy vẫn là mục cần làm sau khi mọi người dùng đã nâng cấp |
+| 3 | TB | Gói không mở được bằng passphrase trong RAM chặn **toàn bộ** đồng bộ dữ liệu | Đồng bộ nền dùng `lenientVault`: áp dữ liệu + cursor, báo `vaultDecryptFailed`, khóa lại và xin passphrase |
+| 4 | TB | Tombstone có thể thua LWW mà máy chủ vẫn trả 200; máy khác đang mở khóa đẩy lại gói vừa xóa | `removeRemoteVault` kiểm `appliedCount`/`conflicts`, thử lại một lần sau mốc của máy chủ, báo lỗi nếu vẫn thua; máy khác nhận `vaultRemoved` thì khóa lại và tắt `syncIncludeApiKeys` |
+| 5 | TB/Thấp | Gói là LWW nguyên khối + nhập kiểu thay thế: key chỉ có ở một máy có thể mất; chưa chống phát lại gói cũ | Giảm nhẹ: hợp nhất key cục bộ khi tham gia gói. **Còn mở:** hợp nhất theo `id` mỗi lần đồng bộ và bộ đếm đơn điệu trong plaintext (cần đổi định dạng gói) |
+| 6 | Thấp/TB | `create` vs `enter` suy ra từ trạng thái cục bộ | `startKeySync` kéo lại từ đầu (`fullPull`) để quyết định theo máy chủ |
+| 7 | Thấp | Sàn passphrase `10` ký tự yếu trước brute-force offline | Nâng lên `12`. **Còn mở:** thước đo độ mạnh, Argon2id/scrypt ở phiên bản gói sau |
+
+Hạn chế đã biết còn lại: hợp nhất theo `id` + chống phát lại (5), xóa passphrase theo thời gian nhàn rỗi, và hash KDF chỉ PBKDF2-SHA-256.
+

@@ -144,6 +144,7 @@ function toBootRetryError(err: AppError): LingoAppError {
     severity: 'FATAL',
     recoveryAction: 'RETRY',
     userMessageVi: err.userMessageVi,
+    ...(err.messageKey !== undefined ? { messageKey: err.messageKey } : {}),
     ...(err.httpStatus !== undefined ? { httpStatus: err.httpStatus } : {}),
   });
 }
