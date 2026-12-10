@@ -44,6 +44,9 @@ jobs:
       - name: Check Locale Keys & Placeholders
         run: npm run check:locales
 
+      - name: Check every E2E spec is in a WebKit group
+        run: node scripts/check-ci-e2e-groups.mjs
+
       - name: Lint
         run: npm run lint
 
@@ -99,7 +102,7 @@ jobs:
       - name: Bundle Size & CSP Gate (< 180 KiB gzip-9)
         run: npm run check:bundle
 
-  # One job per browser project (WebKit is 2-3x slower than Chromium, so it is split in two groups):
+  # One job per browser project (WebKit is 2-3x slower than Chromium, so it is split into balanced groups):
   # they used to run back to back inside a single job (~25 min), now the slowest shard decides.
   e2e:
     name: E2E (${{ matrix.name }})
@@ -110,12 +113,17 @@ jobs:
         include:
           - { name: chromium, project: chromium, browser: chromium, args: '' }
           - { name: mobile-chromium, project: mobile-chromium, browser: chromium, args: '' }
-          # WebKit is 2-3x slower: the 22 axe scene tests run apart from the functional flows. (`--shard`
-          # splits by file and left almost every real test in one half.)
-          - { name: webkit axe, project: webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts' }
-          - { name: webkit flows, project: webkit, browser: webkit, args: '--grep-invert "UX v2 axe gate"' }
+          # WebKit is 2-3x slower than Chromium: its specs are split into groups of ~equal measured
+          # duration (by file; `--shard` and `--grep-invert` left most real tests in one group).
+          # `scripts/check-ci-e2e-groups.mjs` (quality job) fails when a spec is in no group.
+          - { name: webkit axe, project: webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts tests/e2e/ux-v2-a11y-smoke.spec.ts' }
+          - { name: webkit m1, project: webkit, browser: webkit, args: 'tests/e2e/m1-core-flows.spec.ts' }
+          - { name: webkit m2, project: webkit, browser: webkit, args: 'tests/e2e/m2-full-flows.spec.ts tests/e2e/m4-decision-engine.spec.ts tests/e2e/ux-v2-first-run.spec.ts tests/e2e/ux-v2-stage-desktop-dock.spec.ts tests/e2e/ux-v2-stage-transcript.spec.ts tests/e2e/ux-v2-voice-preview.spec.ts tests/e2e/ux-v2-progress.spec.ts' }
+          - { name: webkit m3, project: webkit, browser: webkit, args: 'tests/e2e/m3-advanced-modes.spec.ts tests/e2e/m4-catalog-speaking.spec.ts tests/e2e/m4-speaking-modes.spec.ts tests/e2e/ux-v2-catalog.spec.ts tests/e2e/ux-v2-debrief.spec.ts tests/e2e/ux-v2-exam-mobile.spec.ts tests/e2e/ux-v2-home-mobile.spec.ts tests/e2e/ux-v2-nav.spec.ts tests/e2e/ux-v2-settings.spec.ts tests/e2e/ux-v2-stage-mic.spec.ts tests/e2e/ux-v2-visual.spec.ts' }
           - { name: mobile-webkit axe, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts' }
-          - { name: mobile-webkit flows, project: mobile-webkit, browser: webkit, args: '--grep-invert "UX v2 axe gate"' }
+          - { name: mobile-webkit settings, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-settings.spec.ts tests/e2e/ux-v2-a11y-smoke.spec.ts tests/e2e/ux-v2-voice-preview.spec.ts tests/e2e/ux-v2-progress.spec.ts tests/e2e/ux-v2-stage-desktop-dock.spec.ts tests/e2e/ux-v2-visual.spec.ts' }
+          - { name: mobile-webkit debrief, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-debrief.spec.ts tests/e2e/ux-v2-exam-mobile.spec.ts tests/e2e/ux-v2-catalog.spec.ts' }
+          - { name: mobile-webkit stage, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-stage-mic.spec.ts tests/e2e/ux-v2-home-mobile.spec.ts tests/e2e/ux-v2-first-run.spec.ts tests/e2e/ux-v2-nav.spec.ts tests/e2e/ux-v2-stage-transcript.spec.ts' }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

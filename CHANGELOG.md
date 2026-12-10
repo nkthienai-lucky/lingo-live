@@ -5,6 +5,7 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 ## [Unreleased]
 ### Cài đặt gọn hơn và CI nhanh hơn (`M5`)
 - `feat:` **Cài đặt thu gọn**: tám nhóm thành các hàng bấm để mở/đóng (`aria-expanded`), chỉ *Kết nối AI* mở sẵn; thanh chip nhảy và liên kết khôi phục lỗi tự mở nhóm tương ứng; bảng token thu vào mục bấm để xem; khoảng cách giữa các nhóm gọn hơn. Trang cao `5.506 px -> 2.570 px` trên điện thoại (nhóm đóng hết còn ~1.200 px).
+- `ci:` WebKit chia thành các nhóm file cân bằng theo thời gian đo (`webkit` 4 nhóm, `mobile-webkit` 4 nhóm; trước đó nhóm chậm nhất mất `10 phút 52 giây`) kèm `scripts/check-ci-e2e-groups.mjs` chặn việc quên đưa spec mới vào nhóm.
 - `ci:` Tách một job ~40 phút thành `quality`, `unit`, `bundle`, ma trận E2E (chromium, mobile-chromium; webkit và mobile-webkit mỗi project 2 nhóm `axe`/`flows`) và `security` chạy song song; job tổng hợp giữ tên `Validate, Test, Bundle & E2E`; `concurrency` huỷ run cũ của cùng PR; deploy preview + Lighthouse chạy song song với E2E; cache trình duyệt Playwright. Tổng thời gian một run `~12 phút` (trước đó `~40`).
 
 ### Hiệu năng trang chủ (`M5`)
