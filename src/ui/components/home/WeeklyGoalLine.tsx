@@ -40,7 +40,7 @@ export function WeeklyGoalLine() {
         className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-recessed)]"
       >
         <div
-          className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-[width] motion-reduce:transition-none"
+          className="h-full rounded-full bg-[var(--accent-strong)] transition-[width] motion-reduce:transition-none"
           style={{ width: `${weekly.pct}%` }}
         />
       </div>

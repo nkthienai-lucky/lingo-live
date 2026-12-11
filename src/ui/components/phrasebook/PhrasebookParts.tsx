@@ -87,7 +87,7 @@ export function PhrasebookEmpty({ onGoHome }: { onGoHome: () => void }) {
       <button
         type="button"
         onClick={onGoHome}
-        className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
+        className="lingo-press lingo-focusable min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
       >
         {t('components.phrasebookPanel.emptyCta')}
       </button>

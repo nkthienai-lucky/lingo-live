@@ -72,7 +72,7 @@ export function DailyProgress({ showStreak }: { showStreak: boolean }) {
               cy="24"
               r={RING_RADIUS}
               fill="none"
-              stroke="var(--accent-solid-bg)"
+              stroke="var(--accent-strong)"
               strokeWidth="4"
               strokeLinecap="round"
               strokeDasharray={RING_CIRCUMFERENCE}
