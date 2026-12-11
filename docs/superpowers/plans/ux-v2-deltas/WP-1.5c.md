@@ -2,11 +2,11 @@
 
 Nhánh `feat/ux-1.5-visual-foundation`. Gói gồm 3 task:
 
-| Task | Nội dung                                                                                   | Commit                                                                                                                             |
-| :--- | :----------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| 9    | Kiểu `JourneyAnchor` / `SessionXpAward`, schema, backup, gộp đồng bộ, `mapBandToCefrFloor` | `67c4fcc`, sửa vòng 1 `403a609`                                                                                                    |
-| 10   | Bộ máy thuần `src/core/scoring/xpProgress.ts`                                              | `d4c5d54`, sửa theo phán quyết `80afc69`                                                                                           |
-| 11   | Nối dây vào tầng state: mốc `placement`, mốc `self`, `xpAwarded` khi lưu phiên             | `977f5bb` (sửa engine), `c242b90` (nối dây), `c0b47cb` (`bandEditedByUser`), sửa vòng 1 (XP không chặn lưu phiên, ghi mốc im lặng) |
+| Task | Nội dung                                                                                   | Commit                                                                                                                            |
+| :--- | :----------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| 9    | Kiểu `JourneyAnchor` / `SessionXpAward`, schema, backup, gộp đồng bộ, `mapBandToCefrFloor` | `67c4fcc`, sửa vòng 1 `403a609`                                                                                                   |
+| 10   | Bộ máy thuần `src/core/scoring/xpProgress.ts`                                              | `d4c5d54`, sửa theo phán quyết `80afc69`                                                                                          |
+| 11   | Nối dây vào tầng state: mốc `placement`, mốc `self`, `xpAwarded` khi lưu phiên             | `977f5bb` (sửa engine), `c242b90` (nối dây), `c0b47cb` (`bandEditedByUser`), `1e0c32f` (XP không chặn lưu phiên, ghi mốc im lặng) |
 
 Theo ràng buộc chung, gói **không sửa trực tiếp** `docs/specs/*`, `PROJECT_STATE.md`, `CHANGELOG.md`: các mục ở §3 để Task 12 gộp.
 
