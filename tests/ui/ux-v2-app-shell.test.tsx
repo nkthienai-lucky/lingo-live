@@ -1,4 +1,6 @@
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -6,6 +8,7 @@ import { createAppError } from '../../src/core/errors/AppError';
 import { t } from '../../src/locales';
 import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
+import { useSessionPhase } from '../../src/state/sessionPhase';
 import { resetToastStoreForTesting } from '../../src/state/toastStore';
 import { AppErrorBoundary } from '../../src/ui/components/AppErrorBoundary';
 import { PwaUpdateBanner } from '../../src/ui/components/PwaUpdateBanner';
@@ -377,6 +380,74 @@ describe('App shell (WP-1.4)', () => {
     render(<App />);
     expect(screen.getByRole('alert')).toHaveTextContent(t('err.db.missing_core_stores'));
     expect(screen.queryByTestId('app-boot-skeleton')).toBeNull();
+  });
+});
+
+describe('Shell layout stability (no rail toggle / width jump)', () => {
+  beforeEach(() => {
+    resetAppStoreForTesting();
+    resetSessionStoreForTesting();
+    resetToastStoreForTesting();
+    stubAdapters();
+    setOnline(true);
+  });
+
+  afterEach(() => {
+    cleanup();
+    globalThis.__LINGO_TEST_ADAPTERS__ = undefined;
+    useSessionPhase.setState({ sessionState: 'Idle', evaluatingOrigin: null });
+  });
+
+  const navOf = () => screen.getByTestId('nav-tab-home').closest('nav');
+
+  it('keeps the nav rail hidden on Stage for every stage state, so the stage never jumps 80px', () => {
+    useAppStore.setState({ bootstrapped: true, activeScreen: 'stage' });
+    useSessionPhase.setState({ sessionState: 'Connecting', evaluatingOrigin: null });
+    render(<App />);
+    expect(navOf()).toHaveClass('hidden');
+
+    for (const state of [
+      'SetupPending',
+      'Ready',
+      'Reconnecting',
+      'ErrorFallback',
+      'Idle',
+    ] as const) {
+      act(() => {
+        useSessionPhase.setState({ sessionState: state, evaluatingOrigin: null });
+      });
+      expect(navOf(), state).toHaveClass('hidden');
+    }
+  });
+
+  it.each([
+    ['home', 'max-w-3xl'],
+    ['debrief', 'max-w-3xl'],
+    ['settings', 'max-w-2xl'],
+    ['explore', 'max-w-5xl'],
+    ['review', 'max-w-5xl'],
+    ['warmup', 'max-w-4xl'],
+    ['stage', 'max-w-6xl'],
+  ] as const)('sizes the %s loading skeleton like the real screen (%s)', (activeScreen, width) => {
+    useAppStore.setState({
+      bootstrapped: false,
+      activeScreen,
+      bootstrap: vi.fn(() => new Promise<void>(() => undefined)),
+    });
+    render(<App />);
+    expect(screen.getByTestId('app-boot-skeleton')).toHaveClass(width);
+  });
+});
+
+describe('index.html boot skeleton', () => {
+  const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
+
+  it('reserves the desktop nav rail and matches the Home column, so mounting React does not shift content', () => {
+    expect(html).toMatch(/class="ll-boot-rail"/);
+    const lg = html.match(/@media \(min-width: 1024px\) \{([\s\S]*?)\n {6}\}/)?.[1] ?? '';
+    expect(lg).toMatch(/\.ll-boot-rail \{[^}]*display: block/);
+    expect(lg).toMatch(/\.ll-boot-body \{[^}]*padding-left: 80px/);
+    expect(html).toMatch(/\.ll-boot-main \{[^}]*max-width: 48rem/);
   });
 });
 

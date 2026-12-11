@@ -3,6 +3,10 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Sửa giật layout khung app
+- `fix(ui):` **Thanh điều hướng không còn bật/tắt giữa phiên nói**: ẩn suốt màn Stage/Warm-up theo màn, không theo `SessionState` — trước đây ẩn khi `Connecting…Reconnecting` rồi hiện lại ở `ErrorFallback`, đẩy cả Stage lệch `80px`.
+- `fix(ui):` **Khung tải không làm nội dung nhảy**: khung boot trong `index.html` giữ chỗ thanh dọc `lg` (`80px`) và cột Home `48rem`, nên lúc React mount nội dung đứng yên (đo `1440px`: `208 → 376px` trước, `376 → 376px` sau); `ScreenSkeleton` dùng đúng bề rộng cột của từng màn (`2xl`/`3xl`/`4xl`/`5xl`/`6xl`) thay vì luôn `5xl`.
+
 ### `UX-1.5` — Nền thị giác "Sticker ấm", linh vật Bóng & engine hành trình (`SPEC-UX-VIS-01`, `WP-1.5-0..c`)
 - `docs(ux):` **Đóng sổ `Gate UX-2.A`, mockup `visual-v3-assets/`, spec chụp ảnh opt-in (`WP-1.5-0`)**: `Gate UX-2.A-Auto` PASS (PR `#3`, `4576066`, CI `#48345769248`); `PLAN-UX-V2` §0.5 đóng #14/#15/#17, tách #18 → 18a (audio/mic) / 18b (thị giác, sau `Gate UX-1.5`); `tests/e2e/ux-v15-visual-snapshots.spec.ts` (`UX_SNAPSHOT=1`, ảnh vào `.ux-snapshots/`, gitignored); project `mobile-*` chạy `ux-v(2|15)-*`.
 - `feat(ui):` **Theme sáng mặc định, migrate `'system'` → `'light'` một lần (`WP-1.5a1`, `OD-13`)**: `:root` mang bảng sáng, `[data-theme='dark']` + `system` trong `@media` tối; `theme-boot.js`/`index.html` (một `theme-color` `#f6f0e4`)/`CANVAS_FALLBACK`/manifest sang kem; `AppSettings.theme` mặc định `'light'`; cờ `lingo.themeDefaultLight.v1` + một toast *"Giao diện mới mặc định sáng — đổi trong Cài đặt › Giao diện"*; `'dark'` giữ nguyên.
