@@ -204,10 +204,10 @@ export function SegmentedControl<T extends string | number>({
         const active = option.value === value;
         const fallbackActiveClasses = !hasThumb
           ? variant === 'accent'
-            ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+            ? 'bg-[var(--accent-solid-bg)] text-[var(--on-accent)] [box-shadow:var(--shadow-cta)]'
             : 'bg-[var(--bg-surface)] text-[var(--text-primary)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
           : variant === 'accent'
-            ? 'text-white'
+            ? 'text-[var(--on-accent)]'
             : 'text-[var(--text-primary)]';
 
         return (

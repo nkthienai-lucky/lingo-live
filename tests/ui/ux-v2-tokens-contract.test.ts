@@ -106,6 +106,55 @@ describe('UX-DS-12/17/19/21 token scales (theme-independent :root block)', () =>
     }
   });
 
+  it('defines the v3 sticker-warm tokens in both themes (WP-1.5a1)', () => {
+    const themed = [
+      '--ink',
+      '--on-ink',
+      '--highlight',
+      '--accent-strong',
+      '--sticker-shadow-color',
+      '--sticker-border-color',
+      ...['talk', 'sound', 'exam', 'reflex'].flatMap((f) => [
+        `--family-${f}-bg`,
+        `--family-${f}-fg`,
+      ]),
+    ];
+    for (const name of themed) {
+      expect(lightBlock.has(name), `light ${name}`).toBe(true);
+      expect(darkBlock.has(name), `dark ${name}`).toBe(true);
+    }
+    expect(sharedRoot.get('--border-sticker')).toBe('2px');
+    expect(sharedRoot.get('--on-accent')).toBe('#1e2a44');
+    expect(lightBlock.get('--on-ink')).toBe('#ffffff');
+    expect(lightBlock.get('--sticker-shadow-color')).toBe('#1e2a44');
+    expect(lightBlock.get('--sticker-border-color')).toBe('#1e2a44');
+    // Offsets are theme-independent; the colour var resolves per theme on <html>.
+    expect(sharedRoot.get('--shadow-sticker')).toBe('3px 3px 0 var(--sticker-shadow-color)');
+    expect(sharedRoot.get('--shadow-sticker-lg')).toBe('4px 4px 0 var(--sticker-shadow-color)');
+    expect(sharedRoot.get('--shadow-sticker-pressed')).toBe(
+      '1px 1px 0 var(--sticker-shadow-color)',
+    );
+    // A black offset shadow is invisible on navy: dark uses a lighter ink and a cream border.
+    expect(darkBlock.get('--sticker-shadow-color')).not.toBe('#1e2a44');
+    expect(darkBlock.get('--sticker-border-color')).not.toBe('#1e2a44');
+  });
+
+  it('uses the v3 light palette values (global constraints)', () => {
+    for (const [name, value] of Object.entries({
+      '--bg-canvas': '#f6f0e4',
+      '--bg-surface': '#ffffff',
+      '--ink': '#1e2a44',
+      '--text-primary': '#1e2a44',
+      '--text-secondary': '#475069',
+      '--accent-solid-bg': '#ff7a45',
+      '--accent-text': '#c2410c',
+      '--accent-strong': '#c2410c',
+      '--highlight': '#ffc94d',
+    })) {
+      expect(lightBlock.get(name), name).toBe(value);
+    }
+  });
+
   it('does not use light-dark() or @font-face (WebView + ADR-004)', () => {
     expect(CSS).not.toContain('light-dark(');
     expect(CSS).not.toContain('@font-face');
@@ -331,8 +380,22 @@ describe('UX-DS-10/30, UX-XC-42/43 index.html boot shell', () => {
       /@media \(prefers-color-scheme: dark\) \{\s*:root\[data-theme='system'\] \{/,
     );
     expect(style).not.toContain('prefers-color-scheme: light');
+    // Native controls match the skeleton before tokens.css loads.
+    expect(ruleBody(style, ':root {')).toMatch(/color-scheme:\s*light/);
+    expect(ruleBody(style, ":root[data-theme='dark']")).toMatch(/color-scheme:\s*dark/);
+    expect(ruleBody(style, ":root[data-theme='system']")).toMatch(/color-scheme:\s*dark/);
     expect(style).toMatch(/\.ll-boot-shell\s*\{[^}]*100vh;[^}]*100dvh/);
     expect(style).toContain('safe-area-inset-top');
+  });
+});
+
+describe('App CANVAS_FALLBACK (theme-color repaint before tokens resolve)', () => {
+  it('matches the light and dark --bg-canvas tokens', () => {
+    const app = read('src/App.tsx');
+    const m = /const CANVAS_FALLBACK = \{ dark: '([^']+)', light: '([^']+)' \}/.exec(app);
+    expect(m).not.toBeNull();
+    expect(m?.[1]).toBe(darkBlock.get('--bg-canvas'));
+    expect(m?.[2]).toBe(lightBlock.get('--bg-canvas'));
   });
 });
 
@@ -408,9 +471,10 @@ describe('theme-boot.js (UX-DS-10: apply stored theme before first paint)', () =
 
 describe('UX-XC-45 manifest and icons', () => {
   const manifest = /manifest:\s*\{([\s\S]*?)\n {8}\},\n {8}workbox/.exec(VITE_CONFIG)?.[1] ?? '';
-  const canvas = darkBlock.get('--bg-canvas');
+  // Light is the default theme (D9), so the install splash and title bar use the light canvas.
+  const canvas = lightBlock.get('--bg-canvas');
 
-  it('uses --bg-canvas for theme_color and background_color', () => {
+  it('uses the light --bg-canvas for theme_color and background_color', () => {
     expect(manifest).toContain(`theme_color: '${canvas}'`);
     expect(manifest).toContain(`background_color: '${canvas}'`);
   });

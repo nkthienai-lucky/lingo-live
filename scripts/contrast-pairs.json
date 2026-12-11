@@ -252,6 +252,66 @@
       "fg": "--accent-coral",
       "bg": "--bg-surface",
       "min": 3.0
+    },
+    {
+      "kind": "text",
+      "fg": "--accent-text",
+      "bg": "--bg-recessed",
+      "min": 4.5
+    },
+    {
+      "kind": "nontext",
+      "fg": "--accent-strong",
+      "bg": "--bg-canvas",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--accent-strong",
+      "bg": "--bg-surface",
+      "min": 3.0
+    },
+    {
+      "kind": "nontext",
+      "fg": "--sticker-border-color",
+      "bg": "--bg-canvas",
+      "min": 3.0
+    },
+    {
+      "kind": "text",
+      "fg": "--family-talk-fg",
+      "bg": "--family-talk-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--family-sound-fg",
+      "bg": "--family-sound-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--family-exam-fg",
+      "bg": "--family-exam-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--family-reflex-fg",
+      "bg": "--family-reflex-bg",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--on-ink",
+      "bg": "--ink",
+      "min": 4.5
+    },
+    {
+      "kind": "text",
+      "fg": "--ink",
+      "bg": "--highlight",
+      "min": 4.5
     }
   ]
 }

@@ -13,7 +13,7 @@
     <meta name="color-scheme" content="dark light" />
     <!-- Light --bg-canvas (tokens.css default); theme-boot.js / App repaint it for dark and system.
          tests/ui/ux-v2-tokens-contract.test.ts keeps it in sync. -->
-    <meta name="theme-color" content="#f6f7fa" />
+    <meta name="theme-color" content="#f6f0e4" />
     <meta
       name="description"
       content="LingoLive — Luyện nói ngoại ngữ thời gian thực với Gemini Live"
@@ -24,32 +24,35 @@
     <title>LingoLive</title>
     <style>
       :root {
-        --ll-bg: #f6f7fa;
+        --ll-bg: #f6f0e4;
         --ll-surface: #ffffff;
-        --ll-border: rgb(15 23 42 / 0.1);
-        --ll-text: #0f172a;
-        --ll-muted: #475569;
-        --ll-brand-bg: #dbeafe;
-        --ll-brand-fg: #1d4ed8;
+        --ll-border: rgb(30 42 68 / 0.12);
+        --ll-text: #1e2a44;
+        --ll-muted: #475069;
+        --ll-brand-bg: #fff1e6;
+        --ll-brand-fg: #c2410c;
+        color-scheme: light;
       }
       :root[data-theme='dark'] {
-        --ll-bg: #090b10;
-        --ll-surface: #11141c;
-        --ll-border: rgb(148 163 184 / 0.14);
-        --ll-text: #f8fafc;
-        --ll-muted: #94a3b8;
-        --ll-brand-bg: #172542;
-        --ll-brand-fg: #60a5fa;
+        --ll-bg: #121829;
+        --ll-surface: #1e2a44;
+        --ll-border: rgb(232 223 204 / 0.14);
+        --ll-text: #f6f0e4;
+        --ll-muted: #c4c0b6;
+        --ll-brand-bg: #3a2216;
+        --ll-brand-fg: #ffa47a;
+        color-scheme: dark;
       }
       @media (prefers-color-scheme: dark) {
         :root[data-theme='system'] {
-          --ll-bg: #090b10;
-          --ll-surface: #11141c;
-          --ll-border: rgb(148 163 184 / 0.14);
-          --ll-text: #f8fafc;
-          --ll-muted: #94a3b8;
-          --ll-brand-bg: #172542;
-          --ll-brand-fg: #60a5fa;
+          --ll-bg: #121829;
+          --ll-surface: #1e2a44;
+          --ll-border: rgb(232 223 204 / 0.14);
+          --ll-text: #f6f0e4;
+          --ll-muted: #c4c0b6;
+          --ll-brand-bg: #3a2216;
+          --ll-brand-fg: #ffa47a;
+          color-scheme: dark;
         }
       }
       html,

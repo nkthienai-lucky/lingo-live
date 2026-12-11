@@ -288,7 +288,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
           >
             {t('components.mistakeBankPanel.emptyCta')}
           </button>

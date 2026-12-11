@@ -450,7 +450,7 @@ export function QuickSetupBar({
             type="button"
             data-testid="empty-key-vault-cta"
             onClick={onOpenKeyVault}
-            className="lingo-press lingo-focusable min-h-11 shrink-0 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+            className="lingo-press lingo-focusable min-h-11 shrink-0 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
             {t('components.quickSetupBar.openKeyVault')}
           </button>

@@ -210,6 +210,28 @@ describe('UX-DS-23 contrast pairs from scripts/contrast-pairs.json (WCAG 2.2 AA)
     }
   });
 
+  it('v3 sticker-warm: --on-accent is a concrete ink value shared by both themes', () => {
+    // White on the orange CTA is only 2.59:1, so the CTA text is ink in every theme.
+    expect(declarations(SHARED_BODY).get('--on-accent')).toBe('#1e2a44');
+  });
+
+  for (const theme of Object.keys(THEME_BLOCKS) as ThemeName[]) {
+    it(`${theme}: accent hover is lighter than the CTA fill (relative luminance >= 0.274)`, () => {
+      const tokens = themeTokens(theme);
+      const hover = luminance(parseColor(resolveVar(tokens, '--accent-solid-hover')));
+      const fill = luminance(parseColor(resolveVar(tokens, '--accent-solid-bg')));
+      expect(hover).toBeGreaterThanOrEqual(0.274);
+      expect(hover).toBeGreaterThan(fill);
+    });
+
+    it(`${theme}: CTA shadow and ambient wash no longer use the old hard-coded blue`, () => {
+      const tokens = themeTokens(theme);
+      for (const name of ['--shadow-cta', '--bg-ambient']) {
+        expect(resolveVar(tokens, name), name).not.toMatch(/29 78 216|37 99 235|59 130 246/);
+      }
+    });
+  }
+
   it('unused --accent-amber token (3.19:1 on light) is gone', () => {
     expect(TOKENS_CSS).not.toContain('--accent-amber');
   });

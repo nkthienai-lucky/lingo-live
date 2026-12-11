@@ -374,7 +374,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               }}
               className={`lingo-press lingo-focusable h-9 max-sm:h-10 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
                 active
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-[var(--on-accent)] [box-shadow:var(--shadow-cta)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
               }`}
             >

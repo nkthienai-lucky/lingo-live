@@ -43,7 +43,7 @@ const LibraryScreen = lazy(loadLibrary);
 const SettingsScreen = lazy(loadSettings);
 
 const THEME_MIRROR_KEY = 'lingo.theme.v1';
-const CANVAS_FALLBACK = { dark: '#090b10', light: '#f6f7fa' } as const;
+const CANVAS_FALLBACK = { dark: '#121829', light: '#f6f0e4' } as const;
 
 function isStageSessionState(
   state: SessionState,

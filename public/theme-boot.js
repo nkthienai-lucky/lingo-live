@@ -10,7 +10,7 @@
       theme === 'dark' ||
       (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     var metas = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < metas.length; i++) metas[i].content = dark ? '#090b10' : '#f6f7fa';
+    for (var i = 0; i < metas.length; i++) metas[i].content = dark ? '#121829' : '#f6f0e4';
   } catch (e) {
     /* storage blocked: keep the light default */
   }
