@@ -1094,7 +1094,7 @@ export function WarmupCard({
                 : undefined
           }
           onClick={handleStartLive}
-          className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:order-none md:col-span-1 md:w-auto"
+          className="lingo-press lingo-focusable order-1 col-span-2 min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-accent-solid px-5 py-2.5 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:order-none md:col-span-1 md:w-auto"
         >
           <Mic className="h-4 w-4" aria-hidden="true" />
           <span>{t('components.warmupCard.startLiveCta')}</span>

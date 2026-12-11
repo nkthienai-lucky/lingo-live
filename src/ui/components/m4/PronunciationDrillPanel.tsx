@@ -516,7 +516,7 @@ export function PronunciationDrillPanel() {
             data-testid="pronunciation-next-btn"
             disabled={!isReady || pronunciationState.phase === 'done'}
             onClick={() => nextPronunciationSentence()}
-            className="order-3 col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none sm:order-2 sm:col-span-1"
+            className="order-3 col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-3.5 py-1.5 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none sm:order-2 sm:col-span-1"
           >
             <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Câu tiếp</span>
@@ -564,7 +564,7 @@ export function PronunciationDrillPanel() {
                 onClick={() => selectPronunciationSentence(idx)}
                 className={`min-h-10 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
                   active
-                    ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+                    ? 'border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)]'
                     : itemPassed
                       ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                       : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

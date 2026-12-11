@@ -278,7 +278,7 @@ export function ExamVisualStimulus({
                       width={barW}
                       height={16}
                       rx={4}
-                      fill="var(--accent-solid-bg)"
+                      fill="var(--accent-strong)"
                     />
                     <text
                       x={364}

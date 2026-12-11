@@ -374,7 +374,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
               }}
               className={`lingo-press lingo-focusable h-9 max-sm:h-10 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
                 active
-                  ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-[var(--on-accent)] [box-shadow:var(--shadow-cta)]'
+                  ? 'border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)]'
                   : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
               }`}
             >
@@ -452,7 +452,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
             onClick={() => {
               void handleExpandAiCatalog();
             }}
-            className="lingo-press lingo-focusable h-9 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
+            className="lingo-press lingo-focusable h-9 shrink-0 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isGeneratingAi ? 'Đang sinh AI...' : '+10 tình huống AI'}</span>
@@ -721,7 +721,7 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
                     disabled={!canStartLive}
                     title={!hasActiveKey ? 'Thêm API Key để bắt đầu nói' : undefined}
                     onClick={() => handleStartNow(sit)}
-                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
+                    className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
                   >
                     <Mic className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Nói ngay</span>

@@ -47,7 +47,7 @@ export function MicModeSwitchConfirm({ isOpen, onCancel, onConfirm }: MicModeSwi
             type="button"
             data-testid="mic-mode-switch-confirm-btn"
             onClick={onConfirm}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] sm:w-auto"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] sm:w-auto"
           >
             {t('uxMic.modeSwitch.confirm')}
           </button>

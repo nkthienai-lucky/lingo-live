@@ -86,7 +86,7 @@ export function ReflexStageBar() {
         <div
           style={{ width: `${countdownPct}%` }}
           className={`h-full rounded-full transition-all duration-200 ${
-            isUrgent ? 'bg-[var(--state-recording)]' : 'bg-[var(--accent-solid-bg)]'
+            isUrgent ? 'bg-[var(--state-recording)]' : 'bg-[var(--accent-strong)]'
           }`}
         />
       </div>

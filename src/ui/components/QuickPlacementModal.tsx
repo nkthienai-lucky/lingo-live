@@ -217,7 +217,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
             <button
               type="button"
               onClick={handleClose}
-              className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
               {t('components.quickPlacementModal.applyCloseBtn')}
             </button>
@@ -250,7 +250,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                       isDone
                         ? 'bg-[var(--state-success)]'
                         : isCurrent
-                          ? 'bg-[var(--accent-solid-bg)]'
+                          ? 'bg-[var(--accent-strong)]'
                           : 'bg-[var(--bg-recessed)]'
                     }`}
                   />
@@ -330,7 +330,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               onClick={() => {
                 void handleFinish();
               }}
-              className="min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              className="min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
             >
               {isEvaluating
                 ? t('components.quickPlacementModal.evaluating')

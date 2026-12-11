@@ -504,7 +504,7 @@ export function WordLookupModal({
                 ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] opacity-95'
                 : !result || pinning
                   ? 'cursor-not-allowed border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] opacity-60'
-                  : 'border-transparent bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
+                  : 'border-transparent bg-accent-solid text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
             }`}
           >
             {isPinned ? (

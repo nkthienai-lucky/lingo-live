@@ -44,7 +44,7 @@ export class LazyPanelBoundary extends Component<LazyPanelBoundaryProps, { hasEr
                 type="button"
                 autoFocus
                 onClick={this.handleRetry}
-                className="lingo-press lingo-focusable inline-flex min-h-11 items-center rounded-xl bg-[var(--accent-solid-bg)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+                className="lingo-press lingo-focusable inline-flex min-h-11 items-center rounded-xl bg-accent-solid px-4 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
               >
                 {t('errors.retry')}
               </button>

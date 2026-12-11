@@ -401,7 +401,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                             data-testid={`study-lesson-${lesson.id}`}
                             className={`lingo-card-hover relative flex flex-col gap-3 rounded-xl border p-3.5 md:flex-row md:items-center md:justify-between sm:p-4 ${
                               isNext
-                                ? 'border-[var(--accent-solid-bg)] bg-[var(--tint-brand-bg)]'
+                                ? 'border-[var(--accent-strong)] bg-[var(--tint-brand-bg)]'
                                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]'
                             }`}
                           >
@@ -411,14 +411,14 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                 isDone
                                   ? 'bg-[var(--state-success-solid)] text-[var(--on-success)] shadow-sm'
                                   : isNext
-                                    ? 'border-2 border-[var(--accent-solid-bg)] bg-[var(--bg-surface)] ring-4 ring-[var(--accent-solid-bg)]/20'
+                                    ? 'border-2 border-[var(--accent-strong)] bg-[var(--bg-surface)] ring-4 ring-[var(--accent-strong)]/20'
                                     : 'border-2 border-[var(--border-control)] bg-[var(--bg-surface)]'
                               }`}
                             >
                               {isDone ? (
                                 <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                               ) : isNext ? (
-                                <span className="h-2 w-2 rounded-full bg-[var(--accent-solid-bg)]" />
+                                <span className="h-2 w-2 rounded-full bg-[var(--accent-strong)]" />
                               ) : (
                                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-secondary)]/50" />
                               )}
@@ -429,7 +429,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                   {t('components.studyPath.lessonOrder', { order: lesson.order })}
                                 </span>
                                 {isNext && (
-                                  <span className="rounded bg-[var(--accent-solid-bg)] px-2 py-0.5 font-semibold text-white">
+                                  <span className="rounded bg-accent-solid px-2 py-0.5 font-semibold text-on-accent">
                                     Tiếp theo
                                   </span>
                                 )}
@@ -480,7 +480,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                 type="button"
                                 disabled={launchingId !== null}
                                 onClick={() => void handleStartLesson(lesson)}
-                                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50 md:w-auto"
+                                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-accent-solid px-3.5 py-1.5 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-50 md:w-auto"
                               >
                                 {isLaunching ? (
                                   <Loader2

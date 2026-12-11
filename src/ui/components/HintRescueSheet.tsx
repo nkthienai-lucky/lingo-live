@@ -281,7 +281,7 @@ export function HintRescueSheet({
             type="submit"
             data-testid="hint-vi-rescue-submit"
             disabled={rescueLoading || !viQuery.trim()}
-            className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
+            className="lingo-press lingo-focusable min-h-10 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 sm:w-auto"
           >
             {rescueLoading ? (
               <Loader2

@@ -450,7 +450,7 @@ export function QuickSetupBar({
             type="button"
             data-testid="empty-key-vault-cta"
             onClick={onOpenKeyVault}
-            className="lingo-press lingo-focusable min-h-11 shrink-0 rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+            className="lingo-press lingo-focusable min-h-11 shrink-0 rounded-xl border border-transparent bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
             {t('components.quickSetupBar.openKeyVault')}
           </button>
@@ -830,7 +830,7 @@ export function QuickSetupBar({
                 disabled={!canStart && !isGradingInBackground}
                 aria-disabled={isGradingInBackground || undefined}
                 onClick={handleStartNow}
-                className="lingo-press lingo-focusable aria-disabled:cursor-not-allowed aria-disabled:border-[var(--border-subtle)] aria-disabled:bg-[var(--bg-elevated)] aria-disabled:text-[var(--text-secondary)] aria-disabled:shadow-none min-h-11 min-w-0 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent bg-[var(--accent-solid-bg)] px-3 py-2.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none lg:w-auto lg:flex-initial lg:gap-2 lg:px-5 lg:text-sm"
+                className="lingo-press lingo-focusable aria-disabled:cursor-not-allowed aria-disabled:border-[var(--border-subtle)] aria-disabled:bg-[var(--bg-elevated)] aria-disabled:text-[var(--text-secondary)] aria-disabled:shadow-none min-h-11 min-w-0 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent bg-accent-solid px-3 py-2.5 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none lg:w-auto lg:flex-initial lg:gap-2 lg:px-5 lg:text-sm"
               >
                 <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>

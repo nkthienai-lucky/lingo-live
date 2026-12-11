@@ -309,7 +309,7 @@ function DebriefTurnPlaybackItem({
                     onClick={() => handleSpeedChange(rate)}
                     className={`lingo-press lingo-focusable min-h-9 min-w-9 rounded-md px-2 py-0.5 font-semibold ${
                       active
-                        ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-pill-active)]'
+                        ? 'bg-accent-solid text-on-accent [box-shadow:var(--shadow-pill-active)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -385,7 +385,7 @@ function DebriefTurnPlaybackItem({
             aria-label={
               isPlaying ? `Tạm dừng lượt nói #${turnNumber}` : `Phát lượt nói #${turnNumber}`
             }
-            className="lingo-press lingo-focusable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+            className="lingo-press lingo-focusable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
             {isPlaying ? (
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />

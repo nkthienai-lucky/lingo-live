@@ -426,7 +426,7 @@ export function SpeakingProgressChart() {
             <button
               type="button"
               onClick={() => setActiveScreen('home')}
-              className="lingo-press lingo-focusable min-h-10 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-10 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               Về trang chủ để luyện
             </button>

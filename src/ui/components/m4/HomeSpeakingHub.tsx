@@ -322,7 +322,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   cy="24"
                   r={RING_RADIUS}
                   fill="none"
-                  stroke="var(--accent-solid-bg)"
+                  stroke="var(--accent-strong)"
                   strokeWidth="4"
                   strokeLinecap="round"
                   strokeDasharray={RING_CIRCUMFERENCE}
@@ -534,7 +534,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
               >
                 <div
-                  className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-[width] duration-300 ease-out"
+                  className="h-full rounded-full bg-[var(--accent-strong)] transition-[width] duration-300 ease-out"
                   style={{ width: `${Math.round((completedCount / totalLessons) * 100)}%` }}
                 />
               </div>
@@ -608,7 +608,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 }}
                 className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
                   hasActiveKey
-                    ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                    ? 'border-transparent bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                     : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
@@ -645,7 +645,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                 }}
                 className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none ${
                   hasActiveKey
-                    ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                    ? 'border-transparent bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                     : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                 }`}
               >
@@ -681,7 +681,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
               }}
               className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${
                 hasActiveKey
-                  ? 'border-transparent bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                  ? 'border-transparent bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                   : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
               }`}
             >

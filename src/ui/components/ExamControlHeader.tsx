@@ -185,7 +185,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
                       isCurrent
                         ? examState.phase === 'speak'
                           ? 'bg-[var(--state-recording-btn)] text-white'
-                          : 'bg-[var(--accent-solid-bg)] text-white'
+                          : 'bg-accent-solid text-on-accent'
                         : isDone
                           ? 'text-[var(--state-success)]'
                           : 'text-[var(--text-secondary)]'
@@ -336,7 +336,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
             <button
               type="button"
               onClick={() => completeFlexibleExamTurn()}
-              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:w-auto"
+              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-3.5 py-1.5 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] lg:w-auto"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('components.examControlHeader.finishAnswerBtn')}</span>

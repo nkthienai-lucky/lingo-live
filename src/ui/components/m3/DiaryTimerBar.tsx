@@ -72,7 +72,7 @@ export default function DiaryTimerBar() {
       >
         <div
           style={{ width: `${progressPct}%` }}
-          className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-all duration-300"
+          className="h-full rounded-full bg-[var(--accent-strong)] transition-all duration-300"
         />
       </div>
 
