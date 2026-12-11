@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-VIS-01` |
-| **Phiên bản** | `v0.4` (`v0.3` + phán quyết khi triển khai `UX-1.5`: mục tiêu entry `155.000` → `156.000 B`, trần chunk Stage `31 KiB`, trần ngày `20` cho XP xong buổi — xem `SPEC-SCORE-01` §2.7; `v0.3`: chốt D9 mặc định sáng) |
+| **Phiên bản** | `v0.4` (`v0.3` + phán quyết khi triển khai `UX-1.5`: mục tiêu entry `155.000` → `156.000 B`, trần chunk Stage `31 KiB`, trần ngày `20` cho XP xong buổi — xem `SPEC-SCORE-01` §2.9 (soạn là §2.7, đổi số khi gộp `main`); `v0.3`: chốt D9 mặc định sáng) |
 | **Trạng thái** | `DRAFT` — chờ chủ sản phẩm duyệt |
 | **Ngày** | `2026-12-11` |
 | **Tài liệu liên quan** | `SPEC-UX-V2` (`2026-12-09-ui-ux-overhaul-design.md`), `PLAN-UX-V2` (`../plans/2026-12-09-ui-ux-v2-implementation.md`), `SPEC-UX-01`, `SPEC-SCORE-01`, `SPEC-FUNC-01`, `SPEC-API-01`, `SPEC-QA-01`, `SPEC-OPS-01`, `DOC-05`, `ADR-004` |
@@ -246,7 +246,7 @@ Module mới `src/core/scoring/xpProgress.ts` (tên do builder chọn), hàm thu
 
 **Đầu ra gợi ý**: `{ language, stageIndex, cefr, nativeLabel, stageNameKey, verified, xpInStage, xpToCheckpoint, stepIndex, stepsTotal, overflowXp, checkpointUnlocked, lifetimeXp, lastSessionBreakdown }`.
 
-### 5.6 Checkpoint (định hướng cho `UX-3`, gói riêng `WP-3.6`)
+### 5.6 Checkpoint (định hướng cho `UX-3`, gói riêng `WP-3.10`)
 
 - **Mở** khi thanh đầy, **hoặc theo đường tắt**: có ≥ 2 phiên chấm audio đạt band của chặng kế tiếp trong 14 ngày thì gợi ý thi sớm. Nhờ vậy bài thi bớt căng thẳng.
 - **Bộ đề theo cấp đích**, không dùng 4 nấc cố định của placement (4 nấc đó không phân biệt được C1/C2, và quá nặng cho A0→A1). Có thể dừng sớm khi đã rõ đạt.
@@ -256,7 +256,7 @@ Module mới `src/core/scoring/xpProgress.ts` (tên do builder chọn), hàm thu
   - Bóng tư thế động viên; nhận xét "gần đạt" theo từng tiêu chí.
   - Mở **nhiệm vụ tập trung**: 3 buổi nhắm vào 2–3 lỗi nổi bật, trong ít nhất 2 ngày khác nhau. Hoàn thành thì được thi lại (chặn thi lại liên tục làm tốn hạn mức key của người dùng).
   - Thanh XP vẫn đầy và hiện "Đầy · +N dư".
-- Cần lưu lịch sử lần thi (`DOC-05`). Thiết kế chi tiết làm ở `WP-3.6`.
+- Cần lưu lịch sử lần thi (`DOC-05`). Thiết kế chi tiết làm ở `WP-3.10`.
 
 ### 5.7 Thứ bậc tiến độ (tránh chồng chéo)
 
@@ -283,8 +283,8 @@ App đã có: chuỗi ngày + đóng băng, vòng mục tiêu ngày, mục tiêu
 | Đợt | Nội dung |
 | :--- | :--- |
 | **`UX-1.5`** | Token sáng + tối, Nunito, đồng bộ vỏ khởi động, quét màu cứng, hợp đồng class sticker, primitive mới (chưa gắn vào màn), bộ Bóng, Bóng ở 2 màn trống, engine XP + mốc hành trình + `xpAwarded`. **Không đổi bố cục, chưa có UI hành trình.** |
-| `UX-2` lượt B | `WP-2.7` IA 4 tab theo phong cách mới. `WP-2.8` Home v2: hero một nút "Nói ngay" (Bóng chào, `Highlight`, chip), card chế độ theo họ màu, Study Path theo chặng. **Gói mới `WP-2.9` Card chặng** (`StageTrack` + `XpBar` + bước), tách khỏi `WP-2.8` vốn đã sát cỡ L. Trạng thái "mở Checkpoint" **ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false`** cho tới khi `WP-3.6` merge, để lượt B không tạo ngõ cụt. |
-| `UX-3` | `WP-3.3a` tiến độ & lịch sử (phạm vi cũ). **`WP-3.3b`** XP ở Debrief theo từng dòng, ăn mừng khi lên chặng hoặc sửa lỗi **3/3**, bản đồ 7 chặng ở Ôn tập, sticker cho Debrief/Ôn tập. **`WP-3.6` Checkpoint** (§5.6, bật cờ). `WP-3.1` Bóng đang nghe ở màn nói thử. `WP-3.5` đổi cỡ thành **Sonnet M+ có điểm tách**: sticker cho Cài đặt, Thư viện, modal và các bề mặt còn lại. |
+| `UX-2` lượt B | `WP-2.7` IA 4 tab theo phong cách mới. `WP-2.8` Home v2: hero một nút "Nói ngay" (Bóng chào, `Highlight`, chip), card chế độ theo họ màu, Study Path theo chặng. **Gói mới `WP-2.9` Card chặng** (`StageTrack` + `XpBar` + bước), tách khỏi `WP-2.8` vốn đã sát cỡ L. Trạng thái "mở Checkpoint" **ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false`** cho tới khi `WP-3.10` merge, để lượt B không tạo ngõ cụt. |
+| `UX-3` | `WP-3.3a` tiến độ & lịch sử (phạm vi cũ). **`WP-3.3b`** XP ở Debrief theo từng dòng, ăn mừng khi lên chặng hoặc sửa lỗi **3/3**, bản đồ 7 chặng ở Ôn tập, sticker cho Debrief/Ôn tập. **`WP-3.10` Checkpoint** (§5.6, bật cờ). `WP-3.1` Bóng đang nghe ở màn nói thử. `WP-3.5` đổi cỡ thành **Sonnet M+ có điểm tách**: sticker cho Cài đặt, Thư viện, modal và các bề mặt còn lại. |
 
 Việc tách gói kéo `PLAN-UX-V2` từ 18 lên khoảng 24 gói; cập nhật §1.1 và đồ thị phụ thuộc §4.1.
 
@@ -342,14 +342,14 @@ Quy trình theo `PLAN-UX-V2`: TDD; mỗi gói viết delta `ux-v2-deltas/WP-1.5x
 
 **Tài liệu phải cập nhật** (qua delta, người tích hợp gộp ở cổng):
 - `SPEC-UX-V2` P7/§7 và `SPEC-UX-01` §2 (font), token v3, hợp đồng class, quy tắc Bóng, Stage tối giản.
-- `SPEC-SCORE-01` §2.7 mới: công thức XP, hệ số, ngưỡng chặng, bước.
+- `SPEC-SCORE-01` §2.9 mới (soạn là §2.7): công thức XP, hệ số, ngưỡng chặng, bước.
 - `SPEC-FUNC-01`: `BR-36..38`.
 - `SPEC-API-01` §2.3: trường `speakingJourneyByLanguage`, `xpAwarded`, luật gộp.
 - `DOC-05`: hai trường tùy chọn trên.
 - `SPEC-QA-01`: `TC-91..97`, `Gate UX-1.5`.
 - `SPEC-OPS-01`: kiểm tra font trong `check-bundle`, mục tiêu Lighthouse trên preview.
 - `DOC-00`: thuật ngữ (Chặng, Bước, XP, Checkpoint, Mốc hành trình, Bóng) và ma trận truy vết.
-- `PLAN-UX-V2`: đợt `UX-1.5`, cột sở hữu, `WP-2.9`, `WP-3.3a/b`, `WP-3.6`, đổi cỡ `WP-3.5`, §1.1, §4.1.
+- `PLAN-UX-V2`: đợt `UX-1.5`, cột sở hữu, `WP-2.9`, `WP-3.3a/b`, `WP-3.10`, đổi cỡ `WP-3.5`, §1.1, §4.1.
 - `PROJECT_STATE`: dòng `SPEC-UX-VIS-01`, `OD-09..13`, `M5`, `FR-22`, `FR-26`.
 - `CHANGELOG.md`.
 - Commit `docs/research/studychill/README.md`.
