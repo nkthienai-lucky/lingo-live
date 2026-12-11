@@ -255,13 +255,33 @@ describe('WP-1.5a1 Nunito display font (spec §5.2, ADR-004 exception)', () => {
     ]);
   });
 
-  it('has a metric-matched local Arial fallback and no preload', () => {
+  it('has a metric-matched local Arial Bold fallback and no preload', () => {
     const fallback = faces.find((body) => /font-family:\s*'Nunito Fallback';/.test(body)) ?? '';
-    expect(fallback).toMatch(/src:\s*local\('Arial'\);/);
-    for (const prop of ['size-adjust', 'ascent-override', 'descent-override']) {
-      expect(fallback, prop).toMatch(new RegExp(`${prop}:\\s*[\\d.]+%;`));
-    }
+    // Real bold face (no faux bold) sized to Nunito 800 over Arial Bold's average advance.
+    expect(fallback).toMatch(/src:\s*local\('Arial Bold'\),\s*local\('Arial-BoldMT'\);/);
+    expect(fallback).toMatch(/font-weight:\s*800;/);
+    expect(fallback).toMatch(/size-adjust:\s*100\.11%;/);
+    expect(fallback).toMatch(/ascent-override:\s*100\.99%;/);
+    expect(fallback).toMatch(/descent-override:\s*35\.26%;/);
     expect(INDEX_HTML).not.toMatch(/rel="preload"[^>]*font|as="font"/);
+  });
+
+  it('limits the fallback to the union of the Nunito ranges (other scripts fall to system-ui)', () => {
+    const codepoints = (body: string) => {
+      const set = new Set<number>();
+      const list = /unicode-range:\s*([^;]+);/.exec(body)?.[1] ?? '';
+      for (const m of list.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/gi)) {
+        const from = parseInt(m[1], 16);
+        for (let cp = from; cp <= parseInt(m[2] ?? m[1], 16); cp += 1) set.add(cp);
+      }
+      return set;
+    };
+    const fallback = faces.find((body) => /font-family:\s*'Nunito Fallback';/.test(body)) ?? '';
+    const union = new Set(nunitoFaces.flatMap((body) => [...codepoints(body)]));
+    expect(union.size).toBeGreaterThan(256);
+    expect([...codepoints(fallback)].sort((a, b) => a - b)).toEqual(
+      [...union].sort((a, b) => a - b),
+    );
   });
 
   it('is imported before tokens.css in main.tsx', () => {
@@ -434,6 +454,116 @@ describe('WP-1.3 component class contract (@layer components)', () => {
     expect(CSS).toMatch(
       /@media \(max-width: 639\.98px\)[^{]*\{[\s\S]*?\.ll-input\s*\{[^}]*font-size:\s*1rem/,
     );
+  });
+});
+
+/** Body of the block opened right after `prelude`, nested braces included. */
+function blockBody(css: string, prelude: string): string {
+  const start = css.indexOf(prelude);
+  if (start === -1) throw new Error(`block not found: ${prelude}`);
+  const open = css.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1;
+    else if (css[i] === '}' && (depth -= 1) === 0) return css.slice(open + 1, i);
+  }
+  throw new Error(`unbalanced block: ${prelude}`);
+}
+
+const reducedMotionMediaBlock = (css: string) =>
+  blockBody(css, '@media (prefers-reduced-motion: reduce)');
+
+/** Every top-level rule of the Settings override (`:root[data-motion='reduce'] …`). */
+const dataMotionReduceBlock = (css: string) =>
+  leafRules(css)
+    .filter((r) => r.ancestors.length === 0 && r.selector.startsWith(":root[data-motion='reduce']"))
+    .map((r) => `${r.selector} {${r.body}}`)
+    .join('\n');
+
+describe('UX-1.5 sticker class contract (spec §5.3/§5.4, opt-in)', () => {
+  const STICKER_CLASSES = [
+    '.ll-card--sticker',
+    '.ll-card--ink',
+    '.ll-btn--sticker',
+    '.ll-badge--family-talk',
+    '.ll-badge--family-sound',
+    '.ll-badge--family-exam',
+    '.ll-badge--family-reflex',
+    '.ll-highlight',
+    '.ll-mascot--bounce',
+  ];
+  const layer = /@layer components\s*\{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+
+  it('defines every UX-1.5 sticker class', () => {
+    for (const c of STICKER_CLASSES) expect(CSS).toContain(c);
+  });
+
+  it('keeps the sticker classes in @layer components (Tailwind utilities still win)', () => {
+    for (const c of STICKER_CLASSES.filter((cls) => !cls.startsWith('.ll-mascot'))) {
+      expect(layer, c).toMatch(new RegExp(`${c.replace('.', '\\.')}[\\s,{:.]`));
+    }
+  });
+
+  it('removes sticker press translation and mascot motion under reduced motion', () => {
+    for (const block of [reducedMotionMediaBlock(CSS), dataMotionReduceBlock(CSS)]) {
+      expect(block).toMatch(/\.ll-btn--sticker:active[^{]*\{[^}]*transform:\s*none/);
+      expect(block).toMatch(/\.ll-mascot--bounce[^{]*\{[^}]*animation:\s*none/);
+    }
+  });
+
+  it('does not restyle the existing primary/secondary variants with sticker shadows', () => {
+    expect(ruleBody(CSS, '.ll-btn--primary')).not.toContain('--shadow-sticker');
+    expect(ruleBody(CSS, '.ll-btn--secondary')).not.toContain('--shadow-sticker');
+    expect(ruleBody(CSS, '.ll-btn--primary')).not.toContain('--border-sticker');
+    expect(ruleBody(CSS, '.ll-btn--secondary')).not.toContain('--border-sticker');
+  });
+
+  it('draws the sticker border + offset shadow, and the pressed state on buttons', () => {
+    const border = /border:\s*var\(--border-sticker\) solid var\(--sticker-border-color\)/;
+    const rules = leafRules(layer);
+    const rule = (sel: string) => rules.filter((r) => r.selector.split(', ').includes(sel));
+    for (const sel of ['.ll-card--sticker', '.ll-card--ink', '.ll-btn--sticker']) {
+      expect(
+        rule(sel).some((r) => border.test(r.body)),
+        sel,
+      ).toBe(true);
+    }
+    for (const sel of ['.ll-card--sticker', '.ll-btn--sticker']) {
+      expect(
+        rule(sel).some((r) => /box-shadow:\s*var\(--shadow-sticker\)/.test(r.body)),
+        sel,
+      ).toBe(true);
+    }
+    const pressed = rules.find((r) => r.selector.startsWith('.ll-btn--sticker:active'));
+    expect(pressed?.body).toMatch(/transform:\s*translate\(2px,\s*2px\)/);
+    expect(pressed?.body).toMatch(/box-shadow:\s*var\(--shadow-sticker-pressed\)/);
+  });
+
+  it('paints the ink card, the family chips and the highlight from their tokens', () => {
+    const rules = leafRules(layer);
+    const body = (sel: string) =>
+      rules
+        .filter((r) => r.selector.split(', ').includes(sel))
+        .map((r) => r.body)
+        .join('\n');
+    expect(body('.ll-card--ink')).toMatch(/background-color:\s*var\(--ink\)/);
+    expect(body('.ll-card--ink')).toMatch(/color:\s*var\(--on-ink\)/);
+    for (const family of ['talk', 'sound', 'exam', 'reflex']) {
+      const chip = body(`.ll-badge--family-${family}`);
+      expect(chip, family).toContain(`var(--family-${family}-bg)`);
+      expect(chip, family).toContain(`var(--family-${family}-fg)`);
+    }
+    const highlight = body('.ll-highlight');
+    expect(highlight).toMatch(/background-color:\s*var\(--highlight\)/);
+    expect(highlight).toMatch(/color:\s*var\(--ink\)/);
+    expect(highlight).toMatch(/border-radius:\s*4px/);
+    expect(highlight).toMatch(/padding-inline:\s*0\.2em/);
+  });
+
+  it('animates the mascot with CSS keyframes only', () => {
+    expect(CSS).toMatch(/@keyframes lingo-mascot-bounce\s*\{/);
+    expect(ruleBody(CSS, '.ll-mascot--bounce {')).toMatch(/animation:\s*lingo-mascot-bounce\b/);
+    expect(CSS).toMatch(/\.ll-mascot\s*\{/);
   });
 });
 

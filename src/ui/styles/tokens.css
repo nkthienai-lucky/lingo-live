@@ -623,6 +623,75 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
     }
   }
 
+  /* UX-1.5 sticker contract (opt-in, spec §5.3): added NEXT TO the existing variants, never
+     replacing them, so Stage/Debrief keep their shape. The ink card also draws the border: dark
+     --ink equals --bg-elevated, and the border keeps the card visible there. */
+  .ll-card--sticker,
+  .ll-card--ink,
+  .ll-btn--sticker {
+    border: var(--border-sticker) solid var(--sticker-border-color);
+  }
+
+  .ll-card--sticker,
+  .ll-btn--sticker {
+    box-shadow: var(--shadow-sticker);
+  }
+
+  .ll-card--ink {
+    background-color: var(--ink);
+    color: var(--on-ink);
+  }
+
+  @media (hover: hover) {
+    .ll-card--sticker.ll-card--interactive:hover {
+      border-color: var(--sticker-border-color);
+      box-shadow: var(--shadow-sticker-lg);
+    }
+  }
+
+  .ll-btn--sticker {
+    transition:
+      background-color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease,
+      transform var(--dur-fast) var(--ease-spring);
+  }
+
+  .ll-btn--sticker:hover:not(:disabled) {
+    border-color: var(--sticker-border-color);
+  }
+
+  .ll-btn--sticker:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: var(--shadow-sticker-pressed);
+  }
+
+  .ll-badge--family-talk {
+    background-color: var(--family-talk-bg);
+    color: var(--family-talk-fg);
+  }
+
+  .ll-badge--family-sound {
+    background-color: var(--family-sound-bg);
+    color: var(--family-sound-fg);
+  }
+
+  .ll-badge--family-exam {
+    background-color: var(--family-exam-bg);
+    color: var(--family-exam-fg);
+  }
+
+  .ll-badge--family-reflex {
+    background-color: var(--family-reflex-bg);
+    color: var(--family-reflex-fg);
+  }
+
+  .ll-highlight {
+    padding-inline: 0.2em;
+    border-radius: 4px;
+    background-color: var(--highlight);
+    color: var(--ink);
+  }
+
   /* Touch / phone: 44px targets and 16px text so iOS does not zoom on focus. */
   @media (max-width: 639.98px), (pointer: coarse) {
     .ll-btn,
@@ -815,6 +884,27 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
   animation: lingo-pop 260ms var(--ease-spring);
 }
 
+/* Mascot "Bóng" (spec §5.4): CSS-only motion, finite (< 5 s, WCAG 2.2.2); the still pose stays
+   under reduced motion. Celebration callers drop --bounce when celebrationsEnabled is false. */
+@keyframes lingo-mascot-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+
+.ll-mascot {
+  display: inline-block;
+  transform-origin: 50% 100%;
+}
+
+.ll-mascot--bounce {
+  animation: lingo-mascot-bounce 900ms var(--ease-spring) 3;
+}
+
 .lingo-modal-in {
   animation: lingo-modal-in var(--dur-base) var(--ease-spring) backwards;
 }
@@ -953,12 +1043,14 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
   .lingo-popover-in,
   .lingo-orb-halo,
   .lingo-cursor-blink,
-  .lingo-pop {
+  .lingo-pop,
+  .ll-mascot--bounce {
     animation: none !important;
   }
 
   .lingo-press:active:not(:disabled),
-  .lingo-card-hover:hover {
+  .lingo-card-hover:hover,
+  .ll-btn--sticker:active:not(:disabled) {
     transform: none !important;
   }
 
@@ -990,12 +1082,14 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
 :root[data-motion='reduce'] .lingo-popover-in,
 :root[data-motion='reduce'] .lingo-orb-halo,
 :root[data-motion='reduce'] .lingo-cursor-blink,
-:root[data-motion='reduce'] .lingo-pop {
+:root[data-motion='reduce'] .lingo-pop,
+:root[data-motion='reduce'] .ll-mascot--bounce {
   animation: none !important;
 }
 
 :root[data-motion='reduce'] .lingo-press:active:not(:disabled),
-:root[data-motion='reduce'] .lingo-card-hover:hover {
+:root[data-motion='reduce'] .lingo-card-hover:hover,
+:root[data-motion='reduce'] .ll-btn--sticker:active:not(:disabled) {
   transform: none !important;
 }
 
