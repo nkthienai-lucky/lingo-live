@@ -1,7 +1,7 @@
 /**
  * Pure XP & speaking-journey engine (`WP-1.5c`, spec `SPEC-UX-VIS-01` §5.5).
  *
- * Effort XP per session (speaking time with a per-day/per-language cap, completion, one-time
+ * Effort XP per session (speaking time and completion, each with a per-day/per-language cap; one-time
  * mistake-fix bonus) feeds a per-language journey of CEFR stages split into 100-XP steps.
  * No I/O, no store access, no clock reads: callers pass `now` where it matters. Kept out of the
  * entry bundle — load it with a dynamic `import()`.
@@ -23,7 +23,13 @@ export const SPEAKING_XP_PER_10_SEC = 1;
 export const SPEAKING_XP_DAILY_CAP = 120;
 export const MIN_SESSION_COMPLETION_SEC = 60;
 export const COMPLETION_XP_PER_MIN = 2;
+/** Per session. */
 export const COMPLETION_XP_MAX = 20;
+/**
+ * Per local day, per language (on top of the per-session cap). Together with the speaking daily
+ * cap this guarantees one long session never earns less than the same time split into short ones.
+ */
+export const COMPLETION_XP_DAILY_CAP = 20;
 export const MISTAKE_RESOLVED_XP = 25;
 export const STEP_XP = 100;
 /** Modes not listed use multiplier 1. A multiplier of 0 also withholds completion XP. */
@@ -53,6 +59,7 @@ const CONFIRMATIONS_FOR_FIX = 3;
 /** Running per-language history state used while replaying sessions in `createdAt` order. */
 interface XpLedger {
   speakingByDay: Map<string, number>;
+  completionByDay: Map<string, number>;
   confirmationsByMistake: Map<string, number>;
 }
 
@@ -106,15 +113,24 @@ function computeAwardWithLedger(session: SessionRecord, ledger: XpLedger): Sessi
   const multiplier = MODE_XP_MULTIPLIER[session.mode] ?? 1;
 
   const rawSpeaking = Math.floor((seconds / 10) * SPEAKING_XP_PER_10_SEC * multiplier);
-  const usedToday = ledger.speakingByDay.get(dayKeyOf(session)) ?? 0;
+  const day = dayKeyOf(session);
+  const usedToday = ledger.speakingByDay.get(day) ?? 0;
   const speaking = Math.max(0, Math.min(rawSpeaking, SPEAKING_XP_DAILY_CAP - usedToday));
 
   const examComplete =
     session.mode !== 'exam_sim' ||
     ((session.examPartFilter ?? 'all') === 'all' && session.evaluation !== undefined);
+  const completionToday = ledger.completionByDay.get(day) ?? 0;
   const completion =
     multiplier > 0 && examComplete && seconds >= MIN_SESSION_COMPLETION_SEC
-      ? Math.min(COMPLETION_XP_MAX, Math.floor((seconds * COMPLETION_XP_PER_MIN) / 60))
+      ? Math.max(
+          0,
+          Math.min(
+            Math.floor((seconds * COMPLETION_XP_PER_MIN) / 60),
+            COMPLETION_XP_MAX,
+            COMPLETION_XP_DAILY_CAP - completionToday,
+          ),
+        )
       : 0;
 
   const fixed = confirmedMistakeIds(session).filter(
@@ -128,6 +144,7 @@ function computeAwardWithLedger(session: SessionRecord, ledger: XpLedger): Sessi
 function recordInLedger(ledger: XpLedger, session: SessionRecord, award: SessionXpAward): void {
   const day = dayKeyOf(session);
   ledger.speakingByDay.set(day, (ledger.speakingByDay.get(day) ?? 0) + award.speaking);
+  ledger.completionByDay.set(day, (ledger.completionByDay.get(day) ?? 0) + award.completion);
   for (const id of confirmedMistakeIds(session)) {
     ledger.confirmationsByMistake.set(id, (ledger.confirmationsByMistake.get(id) ?? 0) + 1);
   }
@@ -138,7 +155,11 @@ function replay(sorted: ReadonlyArray<SessionRecord>): {
   awards: Map<string, SessionXpAward>;
   ledger: XpLedger;
 } {
-  const ledger: XpLedger = { speakingByDay: new Map(), confirmationsByMistake: new Map() };
+  const ledger: XpLedger = {
+    speakingByDay: new Map(),
+    completionByDay: new Map(),
+    confirmationsByMistake: new Map(),
+  };
   const awards = new Map<string, SessionXpAward>();
   for (const session of sorted) {
     const award = session.xpAwarded ?? computeAwardWithLedger(session, ledger);
@@ -215,9 +236,16 @@ export interface JourneySummary {
   xpInStage: number;
   /** `null` on the last stage (C2). */
   xpToCheckpoint: number | null;
-  /** Completed 100-XP steps, capped at `stepsTotal` (C2: uncapped). */
+  /**
+   * Number of **completed** 100-XP steps (0 at 0 XP), capped at `stepsTotal`; on C2 it is uncapped.
+   * UI (`WP-2.9`): a "Bước n/N" chip showing the step in progress should render
+   * `min(stepIndex + 1, stepsTotal)` while `!checkpointUnlocked`.
+   */
   stepIndex: number;
-  /** `ceil(checkpointXp / 100)`; 0 on the last stage (open-ended). */
+  /**
+   * `ceil(checkpointXp / 100)`. **0 on C2** (last stage, open-ended): the UI (`WP-2.9`) must not
+   * render "n/0" there — show a step count (`stepIndex`) or the "Về đích" state instead.
+   */
   stepsTotal: number;
   /** XP beyond the checkpoint ("Đầy · +N XP dư"). */
   overflowXp: number;

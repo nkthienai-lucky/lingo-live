@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMPLETION_XP_DAILY_CAP,
   COMPLETION_XP_MAX,
   JOURNEY_STAGES,
   MISTAKE_RESOLVED_XP,
@@ -59,6 +60,7 @@ describe('xpProgress constants (spec §5.5)', () => {
     expect(XP_RULES_VERSION).toBe(1);
     expect(SPEAKING_XP_DAILY_CAP).toBe(120);
     expect(COMPLETION_XP_MAX).toBe(20);
+    expect(COMPLETION_XP_DAILY_CAP).toBe(20);
     expect(MISTAKE_RESOLVED_XP).toBe(25);
     expect(STEP_XP).toBe(100);
     expect(MODE_XP_MULTIPLIER).toEqual({
@@ -278,6 +280,49 @@ describe('resolveSessionXp', () => {
     expect(sum(long)).toBeGreaterThanOrEqual(sum(short)); // 60 + 20 = 80 so với 10 × (6 + 2) = 80
   });
 
+  it('1200 s as one session earns at least as much as 20 × 60 s the same day (140 vs 140)', () => {
+    const long = [...resolveSessionXp([s({ activeSpeakingSec: 1200 })], 'en').values()];
+    const split = [
+      ...resolveSessionXp(
+        Array.from({ length: 20 }, (_, i) => s({ activeSpeakingSec: 60, createdAt: T0 + i })),
+        'en',
+      ).values(),
+    ];
+    expect(sum(long)).toBe(140);
+    expect(sum(split)).toBe(140);
+    expect(sum(split)).toBeLessThanOrEqual(sum(long));
+  });
+
+  it('split ≤ long for speaking + completion over many durations and chunk sizes (one day)', () => {
+    for (const total of [600, 900, 1500, 3000]) {
+      for (const chunk of [60, 120, 300]) {
+        const long = sum([...resolveSessionXp([s({ activeSpeakingSec: total })], 'en').values()]);
+        const count = Math.ceil(total / chunk);
+        const split = sum([
+          ...resolveSessionXp(
+            Array.from({ length: count }, (_, i) =>
+              s({ activeSpeakingSec: Math.min(chunk, total - i * chunk), createdAt: T0 + i }),
+            ),
+            'en',
+          ).values(),
+        ]);
+        expect(split, `${total} s in ${chunk} s chunks`).toBeLessThanOrEqual(long);
+      }
+    }
+  });
+
+  it('caps completion XP per local day per language; next day resets', () => {
+    const first = s({ activeSpeakingSec: 600 });
+    const second = s({ activeSpeakingSec: 600, createdAt: T0 + 10 });
+    expect(computeSessionXpAward(second, [first]).completion).toBe(0);
+    const tomorrow = s({ activeSpeakingSec: 600, createdAt: T0 + DAY, endedAt: T0 + DAY + 1 });
+    expect(computeSessionXpAward(tomorrow, [first, second]).completion).toBe(20);
+    const zh = s({ activeSpeakingSec: 600, createdAt: T0 + 10, language: 'zh' });
+    expect(computeSessionXpAward(zh, [first]).completion).toBe(20);
+    const partial = s({ activeSpeakingSec: 600, createdAt: T0 + 10 });
+    expect(computeSessionXpAward(partial, [s({ activeSpeakingSec: 180 })]).completion).toBe(14);
+  });
+
   it('uses persisted xpAwarded over recomputation', () => {
     const persisted = s({ activeSpeakingSec: 600, xpAwarded: { ...award(7, 3), rulesVersion: 0 } });
     const fresh = s({ activeSpeakingSec: 600, createdAt: T0 + 10 });
@@ -288,10 +333,11 @@ describe('resolveSessionXp', () => {
       mistakes: 0,
       rulesVersion: 0,
     });
-    // fresh is recomputed after the persisted one (createdAt order) and sees its 7 speaking XP.
+    // fresh is recomputed after the persisted one (createdAt order): 7 speaking + 3 completion
+    // already used today leave room for 60 speaking but only 17 completion.
     expect(map.get(fresh.id)).toEqual({
       speaking: 60,
-      completion: 20,
+      completion: 17,
       mistakes: 0,
       rulesVersion: 1,
     });
@@ -309,9 +355,9 @@ describe('resolveSessionXp', () => {
     const b = fix(T0 + 10, 600);
     const c = fix(T0 + 20, 600);
     const map = resolveSessionXp([c, a, b], 'en');
-    expect(map.get(a.id)).toMatchObject({ speaking: 60, mistakes: 0 });
-    expect(map.get(b.id)).toMatchObject({ speaking: 60, mistakes: 0 });
-    expect(map.get(c.id)).toMatchObject({ speaking: 0, completion: 20, mistakes: 25 });
+    expect(map.get(a.id)).toMatchObject({ speaking: 60, completion: 20, mistakes: 0 });
+    expect(map.get(b.id)).toMatchObject({ speaking: 60, completion: 0, mistakes: 0 });
+    expect(map.get(c.id)).toMatchObject({ speaking: 0, completion: 0, mistakes: 25 });
   });
 
   it('skips deleted sessions and other languages', () => {
