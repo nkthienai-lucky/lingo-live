@@ -32,3 +32,6 @@ src-tauri/gen/
 # OS & Editor Noise
 .DS_Store
 Thumbs.db
+
+# Ảnh chụp trang bên thứ ba dùng tham khảo nội bộ, không commit
+docs/research/*/screens/
