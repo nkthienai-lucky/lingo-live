@@ -2,15 +2,17 @@
  * WP-1.5a2 colour guard: no hard-coded white text/thumbs on the light-orange accent.
  * Accent #FF7A45 with white text is 2.59:1 (fails WCAG AA), so text on an accent fill
  * must use `--on-accent`, and accent used only as an indicator must use `--accent-strong`.
- * Scans every `src/ui/**\/*.tsx` (including components/ui/), grouping each `className`
+ * Scans every `src/**\/*.tsx` (App shell, src/ui and components/ui/), grouping each `className`
  * attribute value as one JSX element (plain string, template literal, cn(...) or ternary).
+ * A per-line backstop also catches class strings held in variables (outside `className=`).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { relative, resolve, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '../..');
-const UI_DIR = resolve(ROOT, 'src/ui');
+const SRC_DIR = resolve(ROOT, 'src');
+const UI_DIR = resolve(SRC_DIR, 'ui');
 
 /** White text is allowed only on these solid red/green/recording fills (contrast verified in tokens.css). */
 const ALLOWED_WHITE_ON = ['--state-recording-btn', '--state-danger-solid', '--state-success-solid'];
@@ -89,29 +91,31 @@ function classNameBlocks(file: string, src: string): ClassBlock[] {
   return blocks;
 }
 
-const blocks: ClassBlock[] = walk(UI_DIR).flatMap((file) =>
-  classNameBlocks(file, readFileSync(file, 'utf8')),
-);
+const sources = walk(SRC_DIR).map((file) => ({ file, src: readFileSync(file, 'utf8') }));
+const blocks: ClassBlock[] = sources.flatMap(({ file, src }) => classNameBlocks(file, src));
 
 /** Accepted forms of the on-accent ink: the @theme alias (preferred) or the arbitrary var. */
 const ON_ACCENT_TEXT = [/\btext-on-accent\b/, /\btext-\[var\(--on-accent\)\]/];
 const ACCENT_FILL = /(?<![\w:-])bg-(accent-solid|\[var\(--accent-solid-bg\)\])(?![\w-])/;
+/**
+ * Any accent fill, in any variant (`hover:`, `focus:`, ...): the arbitrary var, the hover token
+ * or the `bg-accent-solid` @theme alias.
+ */
+const ANY_ACCENT_FILL = /accent-solid-bg|accent-solid-hover|(?<![\w-])bg-accent-solid(?![\w-])/;
 /** Non-variant text colour utilities (no `hover:`/`disabled:` prefix). */
 const BASE_TEXT_COLOR = /(?<![\w:-])text-(\S+)/g;
 
 describe('WP-1.5a2 colour guard', () => {
-  it('scans the whole src/ui tree, including components/ui', () => {
+  it('scans the whole src tree, including the App shell and components/ui', () => {
     expect(blocks.length).toBeGreaterThan(100);
     expect(blocks.some((b) => b.file.startsWith('src/ui/components/ui/'))).toBe(true);
+    expect(blocks.some((b) => b.file === 'src/App.tsx')).toBe(true);
   });
 
   it('never pairs text-white or bg-white with an accent fill in the same element', () => {
     const offenders = blocks
       .filter((b) =>
-        b.groups.some(
-          (g) =>
-            /accent-solid-bg|accent-solid-hover/.test(g) && /\b(text-white|bg-white)\b/.test(g),
-        ),
+        b.groups.some((g) => ANY_ACCENT_FILL.test(g) && /\b(text-white|bg-white)\b/.test(g)),
       )
       .map((b) => b.where);
     expect(
@@ -133,6 +137,25 @@ describe('WP-1.5a2 colour guard', () => {
     expect(
       offenders,
       'text-white must sit on --state-recording-btn / --state-danger-solid / --state-success-solid',
+    ).toEqual([]);
+  });
+
+  it('keeps every source line with text-white on an allowlisted solid fill (variables included)', () => {
+    const offenders = sources.flatMap(({ file, src }) => {
+      const rel = relative(ROOT, file);
+      if (rel in WHITE_EXCEPTIONS) return [];
+      return src
+        .split('\n')
+        .map((line, i) => ({ line, where: `${rel}:${i + 1}` }))
+        .filter(
+          ({ line }) =>
+            /\btext-white\b/.test(line) && !ALLOWED_WHITE_ON.some((tok) => line.includes(tok)),
+        )
+        .map(({ where }) => where);
+    });
+    expect(
+      offenders,
+      'a line with text-white must also name its solid fill (--state-recording-btn / --state-danger-solid / --state-success-solid)',
     ).toEqual([]);
   });
 

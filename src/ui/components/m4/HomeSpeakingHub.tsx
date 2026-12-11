@@ -328,7 +328,7 @@ export function HomeSpeakingHub({ onOpenKeyVault }: HomeSpeakingHubProps) {
                   strokeDasharray={RING_CIRCUMFERENCE}
                   strokeDashoffset={ringOffset}
                   className={`transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none ${
-                    summary.goalProgressPct > 0 ? 'drop-shadow-[0_0_6px_rgba(37,99,235,0.35)]' : ''
+                    summary.goalProgressPct > 0 ? 'drop-shadow-[0_0_6px_rgba(255,122,69,0.35)]' : ''
                   }`}
                 />
               </svg>
