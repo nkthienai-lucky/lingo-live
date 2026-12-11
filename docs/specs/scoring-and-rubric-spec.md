@@ -152,7 +152,7 @@ Engine thuần `src/core/scoring/xpProgress.ts` (không UI, không I/O, chunk la
 
 **XP ổn định (không tự giảm)**: khi lưu phiên sau chấm (**chỉ lần lưu đầu**), `evaluationRunner` ghi `SessionRecord.xpAwarded = { speaking, completion, mistakes, rulesVersion }` = `computeSessionXpAward(phiên, các phiên khác của store)`; phiên đã có `xpAwarded` (chấm lại) giữ nguyên. Engine (`resolveSessionXp`) dùng giá trị đã ghi; phiên cũ chưa có (trước `UX-1.5`, hoặc phép tính lỗi) được **dựng lại tại chỗ theo `rulesVersion` hiện tại**, gồm cả +25 nếu phiên đó là lần xác nhận thứ 3. Đổi hằng số ở bản sau **không** tính lại phiên đã ghi. Phép tính XP **không bao giờ chặn việc lưu phiên** (`withXpAward` bắt lỗi và lưu phiên không có `xpAwarded`). Giới hạn đã biết:
 - Xóa một phiên xác nhận trước đó có thể làm phiên sau thành "lần thứ 3" và **trả +25 lần nữa** (`xpAwarded` không ghi id lỗi đã trả); chấp nhận vì xóa phiên là thao tác chủ động mất XP.
-- `xpAwarded` gộp từ nhiều thiết bị có thể làm tổng trong ngày **vượt** `120`/`20` (mỗi máy tính trần theo phiên nó biết); theo luật ổn định, giữ nguyên.
+- **Trần ngày tính theo từng thiết bị tại lúc trao**: `xpAwarded` được cố định khi lưu phiên rồi mới đồng bộ, mỗi máy chỉ trừ trần theo các phiên nó đã biết. Vì vậy hai thiết bị nói cùng một ngày có thể cộng lại **vượt** `120` (nói) / `20` (xong buổi) — **chấp nhận**: theo luật ổn định, XP đã trao không bị tính lại hay cắt bớt sau khi đồng bộ.
 - Lần lưu đầu thất bại: award đã tính vẫn nằm trên `activeSessionRecord`, lần chấm lại giữ award đó.
 
 **Chặng & bước** (`JOURNEY_STAGES`, hằng số trong `rulesVersion`):

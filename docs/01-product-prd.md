@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-01` |
-| **Phiên bản** | `v1.2` *(UX v2: viết lại câu "100% riêng tư" cho trung thực (`UX-AV-07`); thêm `FR-22..25` UI/UX v2; trước đó `v1.1`)* |
+| **Phiên bản** | `v1.3` *(UX-1.5: thêm `FR-26` Hành trình nói; trước đó `v1.2` — UX v2: viết lại câu "100% riêng tư" cho trung thực (`UX-AV-07`); thêm `FR-22..25` UI/UX v2; trước đó `v1.1`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-09` |
+| **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](00-glossary-and-conventions.md) · [functional-spec.md](specs/functional-spec.md) · [qa-and-test-spec.md](specs/qa-and-test-spec.md) |
 
 - **Sản phẩm**: LingoLive — Multi-Language AI Speaking Trainer
@@ -79,6 +79,7 @@
 | **FR-23** | **Stage & chế độ v2 (UX v2)** | Mic/lượt (Turn Pill), transcript `role="log"`, Exam Focus (`strict`/`practice`), thanh pha Drill, wake lock/haptics/sóng AI. | `M5` (`UX-2`/`UX-3`) | `TC-66..70`, `TC-75..78`, `TC-88`, `TC-89`. |
 | **FR-24** | **IA 4 tab, Home v2, Onboarding & Cài đặt (UX v2)** | Nói · Khám phá · Ôn tập · Cài đặt, Back an toàn, first-run ≤ 5 chạm, nói thử không cần key, Cài đặt 8 nhóm. | `M5` (`UX-2`/`UX-3`) | `TC-73`, `TC-74`, `TC-79..84`; first-run `<= 5` chạm. |
 | **FR-25** | **Ôn tập, Debrief & Tiến độ (UX v2)** | Debrief thứ bậc + Next Best Action, Sổ lỗi theo lịch, A/B đúng lượt, xu hướng band chỉ từ phiên audio, mục tiêu tuần. | `M5` (`UX-2`/`UX-3`) | `TC-71`, `TC-72`, `TC-85..87`. |
+| **FR-26** | **Hành trình nói: XP nỗ lực, Chặng, Checkpoint (UX-1.5)** | XP chỉ từ nói thật, xong buổi và lỗi đã sửa (`BR-36`); chặng theo mốc hành trình từng ngôn ngữ (`BR-38`), chỉ Checkpoint chấm audio đổi chặng, không hạ chặng (`BR-37`). | `M5` (`UX-1.5`, Checkpoint `WP-3.10`) | `TC-96`, `TC-97`; `SPEC-SCORE-01` §2.9. |
 
 ---
 
