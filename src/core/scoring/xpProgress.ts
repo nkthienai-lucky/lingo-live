@@ -56,7 +56,7 @@ export const JOURNEY_STAGES: ReadonlyArray<{
 /** Mistake-fix confirmations required before the one-time bonus is paid. */
 const CONFIRMATIONS_FOR_FIX = 3;
 
-/** Running per-language history state used while replaying sessions in `createdAt` order. */
+/** Running per-language history state used while replaying sessions in chronological order. */
 interface XpLedger {
   speakingByDay: Map<string, number>;
   completionByDay: Map<string, number>;
@@ -75,12 +75,13 @@ function safeSeconds(value: number): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-/** Stable sort by `createdAt` (ties keep input order). */
+/** Total chronological order: `createdAt`, then `id` (deterministic on `createdAt` ties). */
+function compareChronological(a: SessionRecord, b: SessionRecord): number {
+  return a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 function byCreatedAt(sessions: ReadonlyArray<SessionRecord>): SessionRecord[] {
-  return sessions
-    .map((session, index) => ({ session, index }))
-    .sort((a, b) => a.session.createdAt - b.session.createdAt || a.index - b.index)
-    .map((entry) => entry.session);
+  return [...sessions].sort(compareChronological);
 }
 
 function totalOf(award: SessionXpAward): number {
@@ -150,7 +151,7 @@ function recordInLedger(ledger: XpLedger, session: SessionRecord, award: Session
   }
 }
 
-/** Replays already-filtered, `createdAt`-sorted sessions; persisted `xpAwarded` wins. */
+/** Replays already-filtered, chronologically sorted sessions; persisted `xpAwarded` wins. */
 function replay(sorted: ReadonlyArray<SessionRecord>): {
   awards: Map<string, SessionXpAward>;
   ledger: XpLedger;
@@ -171,9 +172,10 @@ function replay(sorted: ReadonlyArray<SessionRecord>): {
 
 /**
  * XP for one session given the sessions before it (any language; filtered here to the same
- * language, not deleted, not this id, `createdAt` ≤ this one). Speaking XP is reduced by what the
- * same language already earned that local day; a mistake earns +25 when this session's
- * confirmation is its 3rd across priorSessions + this session.
+ * language, not deleted, and strictly earlier by (`createdAt`, `id`)). Speaking XP (≤ 120) and
+ * completion XP (≤ 20 per session) are each reduced by what the same language already earned that
+ * local day (daily caps `SPEAKING_XP_DAILY_CAP` / `COMPLETION_XP_DAILY_CAP`); a mistake earns +25
+ * when this session's confirmation is its 3rd across priorSessions + this session.
  */
 export function computeSessionXpAward(
   session: SessionRecord,
@@ -181,10 +183,9 @@ export function computeSessionXpAward(
 ): SessionXpAward {
   const priors = priorSessions.filter(
     (prior) =>
-      prior.id !== session.id &&
       prior.language === session.language &&
       isLive(prior) &&
-      prior.createdAt <= session.createdAt,
+      compareChronological(prior, session) < 0,
   );
   const { ledger } = replay(byCreatedAt(priors));
   return computeAwardWithLedger(session, ledger);
@@ -192,7 +193,7 @@ export function computeSessionXpAward(
 
 /**
  * XP per session of one language (deleted sessions skipped): persisted `xpAwarded` when present,
- * otherwise rebuilt with the current rules in `createdAt` order.
+ * otherwise rebuilt with the current rules in (`createdAt`, `id`) order.
  */
 export function resolveSessionXp(
   sessions: ReadonlyArray<SessionRecord>,

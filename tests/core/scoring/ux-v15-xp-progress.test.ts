@@ -48,6 +48,9 @@ const s = (o: Partial<SessionRecord>) =>
     ...o,
   }) as SessionRecord;
 
+/** Session under test: same local day as `s()` priors but strictly later (`createdAt` order). */
+const cur = (o: Partial<SessionRecord>) => s({ createdAt: T0 + 100, endedAt: T0 + 101, ...o });
+
 const award = (speaking: number, completion = 0, mistakes = 0): SessionXpAward => ({
   speaking,
   completion,
@@ -83,28 +86,28 @@ describe('xpProgress constants (spec §5.5)', () => {
 
 describe('computeSessionXpAward', () => {
   it('awards speaking + completion XP with floors, minimum and caps', () => {
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 600 }), [])).toEqual({
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 600 }), [])).toEqual({
       speaking: 60,
       completion: 20,
       mistakes: 0,
       rulesVersion: 1,
     });
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 59 }), [])).toMatchObject({
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 59 }), [])).toMatchObject({
       speaking: 5,
       completion: 0,
     });
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 180 }), []).completion).toBe(6);
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 180 }), []).completion).toBe(6);
   });
 
   it('applies the 120 XP daily speaking cap per local day and per language', () => {
     // trần 120/ngày: trước đó đã 100
     expect(
-      computeSessionXpAward(s({ activeSpeakingSec: 2000 }), [s({ activeSpeakingSec: 1000 })])
+      computeSessionXpAward(cur({ activeSpeakingSec: 2000 }), [s({ activeSpeakingSec: 1000 })])
         .speaking,
     ).toBe(20);
     // trần tính riêng từng ngôn ngữ
     expect(
-      computeSessionXpAward(s({ activeSpeakingSec: 2000 }), [
+      computeSessionXpAward(cur({ activeSpeakingSec: 2000 }), [
         s({ activeSpeakingSec: 1000, language: 'zh' }),
       ]).speaking,
     ).toBe(120);
@@ -112,27 +115,27 @@ describe('computeSessionXpAward', () => {
 
   it('resets the daily cap on the next local day (day key = endedAt ?? createdAt)', () => {
     const yesterday = s({ activeSpeakingSec: 2000, createdAt: T0 - DAY, endedAt: T0 - DAY + 1 });
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 2000 }), [yesterday]).speaking).toBe(120);
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 2000 }), [yesterday]).speaking).toBe(120);
     const noEnd = s({ activeSpeakingSec: 2000, createdAt: T0 - DAY, endedAt: undefined });
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 2000 }), [noEnd]).speaking).toBe(120);
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 2000 }), [noEnd]).speaking).toBe(120);
   });
 
   it('uses the persisted speaking XP of prior sessions for the daily cap', () => {
     const prior = s({ activeSpeakingSec: 0, xpAwarded: award(110, 20) });
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 600 }), [prior]).speaking).toBe(10);
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 600 }), [prior]).speaking).toBe(10);
   });
 
   it('ignores deleted prior sessions for the daily cap', () => {
     const deleted = s({ activeSpeakingSec: 1200, deletedAt: T0 + 5 });
-    expect(computeSessionXpAward(s({ activeSpeakingSec: 600 }), [deleted]).speaking).toBe(60);
+    expect(computeSessionXpAward(cur({ activeSpeakingSec: 600 }), [deleted]).speaking).toBe(60);
   });
 
   it('applies mode multipliers', () => {
     expect(
-      computeSessionXpAward(s({ activeSpeakingSec: 600, mode: 'pronunciation' }), []).speaking,
+      computeSessionXpAward(cur({ activeSpeakingSec: 600, mode: 'pronunciation' }), []).speaking,
     ).toBe(30);
     expect(
-      computeSessionXpAward(s({ activeSpeakingSec: 600, mode: 'placement' }), []),
+      computeSessionXpAward(cur({ activeSpeakingSec: 600, mode: 'placement' }), []),
     ).toMatchObject({ speaking: 0, completion: 0 });
   });
 
@@ -150,7 +153,7 @@ describe('computeSessionXpAward', () => {
       ).completion,
     ).toBe(20);
     expect(
-      computeSessionXpAward(s({ activeSpeakingSec: 600, mode: 'exam_sim', evaluation: EVAL }), [])
+      computeSessionXpAward(cur({ activeSpeakingSec: 600, mode: 'exam_sim', evaluation: EVAL }), [])
         .completion,
     ).toBe(20);
     expect(
@@ -164,7 +167,7 @@ describe('computeSessionXpAward', () => {
   it('awards +25 only on the third confirmation of a mistake, once', () => {
     const fix = (id: string) =>
       s({ injectedMistakeIds: [id], evaluation: { ...EVAL, resolvedMistakeIds: [id] } });
-    const [a, b, c, d] = [fix('m1'), fix('m1'), fix('m1'), fix('m1')];
+    const [a, b, c, d] = [0, 1, 2, 3].map((i) => ({ ...fix('m1'), createdAt: T0 + i }));
     expect(computeSessionXpAward(a, []).mistakes).toBe(0);
     expect(computeSessionXpAward(b, [a]).mistakes).toBe(0);
     expect(computeSessionXpAward(c, [a, b]).mistakes).toBe(25);
@@ -176,18 +179,39 @@ describe('computeSessionXpAward', () => {
       s({ injectedMistakeIds: ['m1'], evaluation: { ...EVAL, resolvedMistakeIds: ['m1'] }, ...o });
     const zh = fix({ language: 'zh' });
     const deleted = fix({ deletedAt: T0 + 5 });
-    expect(computeSessionXpAward(fix({}), [fix({}), zh]).mistakes).toBe(0);
-    expect(computeSessionXpAward(fix({}), [fix({}), deleted]).mistakes).toBe(0);
-    expect(computeSessionXpAward(fix({}), [fix({}), fix({})]).mistakes).toBe(25);
+    expect(computeSessionXpAward(fix({ createdAt: T0 + 100 }), [fix({}), zh]).mistakes).toBe(0);
+    expect(computeSessionXpAward(fix({ createdAt: T0 + 100 }), [fix({}), deleted]).mistakes).toBe(
+      0,
+    );
+    expect(computeSessionXpAward(fix({ createdAt: T0 + 100 }), [fix({}), fix({})]).mistakes).toBe(
+      25,
+    );
   });
 
   it('awards several mistakes reaching 3/3 in the same session', () => {
-    const fix = () =>
+    const fix = (createdAt = T0) =>
       s({
+        createdAt,
         injectedMistakeIds: ['m1', 'm2'],
         evaluation: { ...EVAL, resolvedMistakeIds: ['m1', 'm2', 'm1'] },
       });
-    expect(computeSessionXpAward(fix(), [fix(), fix()]).mistakes).toBe(2 * MISTAKE_RESOLVED_XP);
+    expect(computeSessionXpAward(fix(T0 + 100), [fix(), fix()]).mistakes).toBe(
+      2 * MISTAKE_RESOLVED_XP,
+    );
+  });
+
+  it('breaks createdAt ties by id: a prior counts only if (createdAt, id) sorts before the session', () => {
+    const a = s({ id: 'a', activeSpeakingSec: 1000 });
+    const b = s({ id: 'b', activeSpeakingSec: 1000 });
+    expect(computeSessionXpAward(b, [a]).speaking).toBe(20); // a is earlier: 100 already used
+    expect(computeSessionXpAward(a, [b]).speaking).toBe(100); // b is later: not a prior
+    // the replay order no longer depends on input order
+    const forward = resolveSessionXp([a, b], 'en');
+    const backward = resolveSessionXp([b, a], 'en');
+    expect(backward.get('a')).toEqual(forward.get('a'));
+    expect(backward.get('b')).toEqual(forward.get('b'));
+    expect(forward.get('a')).toMatchObject({ speaking: 100, completion: 20 });
+    expect(forward.get('b')).toMatchObject({ speaking: 20, completion: 0 });
   });
 });
 
