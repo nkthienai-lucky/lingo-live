@@ -93,6 +93,8 @@ export interface SetupAxisPatch {
   scenarioId?: string | null;
   examId?: string;
   examPartFilter?: string;
+  /** Verified placement anchor, written in the same settings write as the axis (`WP-1.5c`). */
+  journeyAnchor?: { language: LanguageCode; cefr: CefrLevel; source: 'placement' };
 }
 
 export interface PinPhraseInput {
@@ -221,6 +223,8 @@ export interface AppStoreState {
   markSituationCompleted: (id: string) => Promise<void>;
   toggleFavoriteSituation: (id: string) => Promise<void>;
   setDailySpeakingGoal: (minutes: 5 | 10 | 15 | 20 | 30) => Promise<void>;
+  /** Persists a `self` journey anchor for `language` unless one exists (`WP-1.5c`). */
+  ensureJourneyAnchor: (language: LanguageCode) => Promise<void>;
   addAndTestApiKey: (
     label: string,
     rawKey: string,
@@ -270,6 +274,7 @@ const MAX_LOCAL_WARMUP_ENTRIES = 200;
 const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
 const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
+const loadXpEngine = () => import('../core/scoring/xpProgress');
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
 let googleAccountVaultSecret: string | null = null;
 let googleAccountVaultSecretChecked = false;
@@ -1332,6 +1337,13 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         explicitNullScenario: patch.scenarioId === null,
         requestedExamId: patch.examId ?? latestBeforeLoad.selectedExamId,
       });
+      // Journey anchors (`WP-1.5c`, lazy XP chunk): a verified placement merges in; otherwise a
+      // `self` anchor follows an explicit band edit. A failed chunk load skips the anchor only.
+      const journeyOps =
+        patch.journeyAnchor ||
+        (patch.band !== undefined && get().settings.speakingJourneyByLanguage)
+          ? await loadXpEngine().catch(() => null)
+          : null;
       if (requestSeq !== axisSelectionSeq) {
         return;
       }
@@ -1342,17 +1354,30 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         clamped.track !== latest.settings.preferredTrack ||
         clamped.band !== latest.settings.preferredBand;
 
-      const nextSettings: AppSettings = axisChanged
+      const journey = latest.settings.speakingJourneyByLanguage;
+      const nextJourney = journeyOps
+        ? journeyOps.journeyAfterAxis(
+            journey,
+            patch.journeyAnchor,
+            clamped.language,
+            axisChanged && patch.band ? clamped.band : undefined,
+            Date.now(),
+          )
+        : journey;
+      const settingsChanged = axisChanged || nextJourney !== journey;
+
+      const nextSettings: AppSettings = settingsChanged
         ? {
             ...latest.settings,
             preferredLanguage: clamped.language,
             preferredTrack: clamped.track,
             preferredBand: clamped.band,
+            ...(nextJourney ? { speakingJourneyByLanguage: nextJourney } : {}),
             updatedAt: Date.now(),
           }
         : latest.settings;
 
-      if (axisChanged && latest.adapters) {
+      if (settingsChanged && latest.adapters) {
         await latest.adapters.localDb.saveSettings(nextSettings);
         if (requestSeq !== axisSelectionSeq) {
           return;
@@ -1741,6 +1766,15 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async setDailySpeakingGoal(minutes) {
     await get().updateSettings({ dailySpeakingGoalMinutes: minutes });
+  },
+
+  async ensureJourneyAnchor(language) {
+    const { withSelfAnchor } = await loadXpEngine();
+    const { settings, sessions } = get();
+    const next = withSelfAnchor(settings, sessions, language, Date.now());
+    if (next) {
+      await get().updateSettings({ speakingJourneyByLanguage: next });
+    }
   },
 
   async addAndTestApiKey(label, rawKey, customLiveModelId) {

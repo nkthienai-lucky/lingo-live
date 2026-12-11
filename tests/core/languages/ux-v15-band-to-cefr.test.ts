@@ -4,8 +4,8 @@ import {
   BUILTIN_JA_PROFILE,
   BUILTIN_KO_PROFILE,
   BUILTIN_ZH_PROFILE,
-  mapBandToCefrFloor,
 } from '../../../src/core/languages/LanguageRegistry';
+import { mapBandToCefrFloor } from '../../../src/core/languages/bandCefrFloor';
 import type { CefrLevel } from '../../../src/core/storage/types';
 
 describe('mapBandToCefrFloor (WP-1.5c)', () => {

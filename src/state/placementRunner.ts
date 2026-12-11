@@ -12,7 +12,7 @@ import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculat
 import { mapCefrToTargetBand } from '../core/languages/LanguageRegistry';
 import { PLACEMENT_RUNGS, type PlacementOutcome } from '../core/scoring/PlacementEvaluator';
 import type { TrackId } from '../core/storage/types';
-import { useAppStore } from './appStore';
+import { useAppStore, type SetupAxisPatch } from './appStore';
 import {
   appendPlacementTurn,
   createInitialPlacementState,
@@ -307,6 +307,29 @@ export async function stopPlacementCaptureOps(
         })
       : null,
   }));
+}
+
+/**
+ * Verified placement journey anchor (`WP-1.5c`, spec §5.5), or `undefined`: only when the test was
+ * not skipped, real clips were scored by the REST evaluator, with no fallback and no warning.
+ * `'B1+'` (evaluator or Decision) maps to `'B1'`; custom languages keep the evaluated level.
+ */
+export function placementJourneyAnchor(
+  state: PlacementRuntimeState,
+  skipped: boolean,
+  outcome: PlacementOutcome,
+): SetupAxisPatch['journeyAnchor'] {
+  return !skipped &&
+    outcome.usedRestCall &&
+    !outcome.fallbackUsed &&
+    !outcome.warningCode &&
+    state.clips.length > 0
+    ? {
+        language: state.language,
+        cefr: outcome.recommendedLevel === 'B1+' ? 'B1' : outcome.recommendedLevel,
+        source: 'placement',
+      }
+    : undefined;
 }
 
 /**

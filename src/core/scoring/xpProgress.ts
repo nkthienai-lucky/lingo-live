@@ -4,10 +4,13 @@
  * Effort XP per session (speaking time and completion, each with a per-day/per-language cap; one-time
  * mistake-fix bonus) feeds a per-language journey of CEFR stages split into 100-XP steps.
  * No I/O, no store access, no clock reads: callers pass `now` where it matters. Kept out of the
- * entry bundle — load it with a dynamic `import()`.
+ * entry bundle — load it with a dynamic `import()` (or statically from an already-lazy chunk).
  */
-import { mapBandToCefrFloor, mapCefrToTargetBand } from '../languages/LanguageRegistry';
+import { mapBandToCefrFloor } from '../languages/bandCefrFloor';
+import { mapCefrToTargetBand } from '../languages/LanguageRegistry';
+import { mergeJourneyAnchors, type JourneyAnchorMap } from '../storage/settingsSync';
 import type {
+  AppSettings,
   CefrLevel,
   JourneyAnchor,
   LanguageCode,
@@ -224,6 +227,87 @@ export function deriveSelfAnchor(
     anchoredAt: own[0]?.createdAt ?? now,
     source: 'self',
   };
+}
+
+function ownAnchor(
+  journey: JourneyAnchorMap | undefined,
+  language: LanguageCode,
+): JourneyAnchor | undefined {
+  return journey && Object.prototype.hasOwnProperty.call(journey, language)
+    ? journey[language]
+    : undefined;
+}
+
+/**
+ * Anchor map with a verified placement for `language` merged in (`mergeJourneyAnchors` rules:
+ * never demotes a verified level). A placement at the current anchor's level keeps its
+ * `anchoredAt` so in-stage XP is not lost; otherwise the stage starts at `now`.
+ */
+export function applyPlacementAnchor(
+  journey: JourneyAnchorMap | undefined,
+  language: LanguageCode,
+  cefr: CefrLevel,
+  now: number,
+): JourneyAnchorMap {
+  const existing = ownAnchor(journey, language);
+  const anchoredAt = existing?.cefr === cefr ? existing.anchoredAt : now;
+  return (
+    mergeJourneyAnchors(journey, { [language]: { cefr, anchoredAt, source: 'placement' } }) ?? {}
+  );
+}
+
+/**
+ * A `self` anchor follows a band edit: a new CEFR floor starts a new stage at `now`; the same
+ * floor keeps it. Verified anchors and missing anchors are left alone (same reference returned).
+ */
+export function followBandEdit(
+  journey: JourneyAnchorMap | undefined,
+  language: LanguageCode,
+  band: string,
+  now: number,
+): JourneyAnchorMap | undefined {
+  const existing = ownAnchor(journey, language);
+  const cefr = mapBandToCefrFloor(language, band);
+  if (existing?.source !== 'self' || existing.cefr === cefr) {
+    return journey;
+  }
+  return { ...journey, [language]: { cefr, anchoredAt: now, source: 'self' } };
+}
+
+/**
+ * Anchor map after a setup-axis change (`selectSetupAxis`): a verified `placement` merges in;
+ * otherwise a `self` anchor of `language` follows `editedBand` (pass it only for an explicit band
+ * edit that changed the axis).
+ */
+export function journeyAfterAxis(
+  journey: JourneyAnchorMap | undefined,
+  placement: { language: LanguageCode; cefr: CefrLevel } | undefined,
+  language: LanguageCode,
+  editedBand: string | undefined,
+  now: number,
+): JourneyAnchorMap | undefined {
+  if (placement) {
+    return applyPlacementAnchor(journey, placement.language, placement.cefr, now);
+  }
+  return editedBand === undefined ? journey : followBandEdit(journey, language, editedBand, now);
+}
+
+/**
+ * Anchor map with a derived `self` anchor for `language` (fallback band = `preferredBand` when it
+ * is the preferred language), or `undefined` if the language already has an anchor.
+ */
+export function withSelfAnchor(
+  settings: Pick<AppSettings, 'speakingJourneyByLanguage' | 'preferredLanguage' | 'preferredBand'>,
+  sessions: ReadonlyArray<SessionRecord>,
+  language: LanguageCode,
+  now: number,
+): JourneyAnchorMap | undefined {
+  const journey = settings.speakingJourneyByLanguage;
+  if (ownAnchor(journey, language)) {
+    return undefined;
+  }
+  const fallbackBand = settings.preferredLanguage === language ? settings.preferredBand : undefined;
+  return { ...journey, [language]: deriveSelfAnchor(language, sessions, fallbackBand, now) };
 }
 
 export interface JourneySummary {
