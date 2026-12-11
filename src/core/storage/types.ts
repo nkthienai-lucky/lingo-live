@@ -35,6 +35,24 @@ export type TrainingMode =
 /** CEFR speaking proficiency levels (`A0..C2`) used alongside language-native catalog levels (`HSK 1..9`, `N5..N1+`, `TOPIK 1..6`). */
 export type CefrLevel = 'A0' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
+/** Where a per-language speaking-journey anchor came from (`WP-1.5c`); `checkpoint` > `placement` > `self`. */
+export type JourneySource = 'placement' | 'checkpoint' | 'self';
+
+/** Per-language speaking-journey anchor: current stage CEFR and the instant the stage started (`WP-1.5c`). */
+export interface JourneyAnchor {
+  cefr: CefrLevel;
+  anchoredAt: number;
+  source: JourneySource;
+}
+
+/** XP frozen onto a `SessionRecord` when it is saved so later rule changes never re-score it (`WP-1.5c`). */
+export interface SessionXpAward {
+  speaking: number;
+  completion: number;
+  mistakes: number;
+  rulesVersion: number;
+}
+
 /** Canonical 12 real-world communication domains in the M4 speaking catalog. */
 export type SpeakingDomainId =
   | 'daily_life'
@@ -180,6 +198,11 @@ export interface AppSettings {
   celebrationsEnabled?: boolean;
   weeklyGoalMinutes?: number;
   onboarding?: OnboardingProgress;
+  /**
+   * Per-language journey anchors (`WP-1.5c`). Optional: older clients/backups omit it and
+   * sync/restore merges it monotonically via `mergeJourneyAnchors()` (never erased or demoted).
+   */
+  speakingJourneyByLanguage?: Partial<Record<LanguageCode, JourneyAnchor>>;
   updatedAt: number;
 }
 
@@ -378,6 +401,8 @@ export interface SessionRecord {
   reflexMetrics?: ReflexMetrics;
   pronunciationMetrics?: PronunciationMetrics;
   usedPhraseIds?: string[];
+  /** XP frozen when the session was saved after scoring (`WP-1.5c`); absent on older sessions. */
+  xpAwarded?: SessionXpAward;
 }
 
 /** Local-only 16kHz mono WAV clip associated with a user turn (`audioBlobs` store). */

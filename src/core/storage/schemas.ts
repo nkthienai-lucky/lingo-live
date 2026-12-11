@@ -95,6 +95,21 @@ export const TrainingModeSchema = z.enum([
 
 export const CefrLevelSchema = z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
 
+/** Per-language speaking-journey anchor (`WP-1.5c`). */
+export const JourneyAnchorSchema = z.object({
+  cefr: CefrLevelSchema,
+  anchoredAt: z.number().finite().nonnegative(),
+  source: z.enum(['placement', 'checkpoint', 'self']),
+});
+
+/** XP frozen onto a saved session (`WP-1.5c`). */
+export const SessionXpAwardSchema = z.object({
+  speaking: z.number().finite().nonnegative(),
+  completion: z.number().finite().nonnegative(),
+  mistakes: z.number().finite().nonnegative(),
+  rulesVersion: z.number().int().nonnegative(),
+});
+
 export const SpeakingDomainIdSchema = z.enum([
   'daily_life',
   'food_shopping',
@@ -506,6 +521,9 @@ export const AppSettingsSchema: z.ZodType<AppSettings> = z.object({
     })
     .nullish()
     .transform((v) => v ?? undefined),
+  speakingJourneyByLanguage: safeRecord(JourneyAnchorSchema)
+    .nullish()
+    .transform((v) => v ?? undefined),
   updatedAt: z.number(),
 });
 
@@ -756,6 +774,7 @@ export const SessionRecordSchema: z.ZodType<SessionRecord> = z.object({
     .array(z.string())
     .nullish()
     .transform((v) => v ?? undefined),
+  xpAwarded: SessionXpAwardSchema.nullish().transform((v) => v ?? undefined),
 });
 
 export const MistakeEntrySchema: z.ZodType<MistakeEntry> = z.object({

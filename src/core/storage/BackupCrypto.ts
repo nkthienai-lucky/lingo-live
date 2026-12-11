@@ -17,6 +17,7 @@ import type {
   EncryptedVaultEnvelope,
   EvaluationResult,
   ExamPack,
+  JourneyAnchor,
   MistakeEntry,
   PhrasebookEntry,
   SessionRecord,
@@ -277,6 +278,20 @@ function sanitizeSettingsForBackup(settings: AppSettings): AppSettings {
   if (settings.onboarding !== undefined) {
     sanitized.onboarding = { ...settings.onboarding };
   }
+  // Journey anchors (`WP-1.5c`): per-language allow-listed copy, prototype keys skipped.
+  if (settings.speakingJourneyByLanguage !== undefined) {
+    const anchorsCopy: Record<string, JourneyAnchor> = {};
+    for (const [lang, anchor] of Object.entries(settings.speakingJourneyByLanguage)) {
+      if (anchor && typeof anchor === 'object') {
+        setSafeOwnProperty(anchorsCopy, lang, {
+          cefr: anchor.cefr,
+          anchoredAt: anchor.anchoredAt,
+          source: anchor.source,
+        });
+      }
+    }
+    sanitized.speakingJourneyByLanguage = anchorsCopy;
+  }
 
   return sanitized;
 }
@@ -464,6 +479,7 @@ export async function buildBackupPayload(
       ...(session.reflexMetrics !== undefined
         ? { reflexMetrics: { ...session.reflexMetrics } }
         : {}),
+      ...(session.xpAwarded !== undefined ? { xpAwarded: { ...session.xpAwarded } } : {}),
       ...(session.pronunciationMetrics !== undefined
         ? {
             pronunciationMetrics: {
