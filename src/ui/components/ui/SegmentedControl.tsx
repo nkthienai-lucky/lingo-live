@@ -41,6 +41,13 @@ interface ThumbRect {
 }
 
 /**
+ * The accent thumb is the selected-state indicator, and `--accent-solid-bg` is only ~2.3:1 on the
+ * light track. A 1px inset edge in `--accent-strong` (≥ 3:1, WCAG 1.4.11) marks it without changing
+ * geometry; text on the fill stays `--on-accent`.
+ */
+const ACCENT_EDGE = '[box-shadow:inset_0_0_0_1px_var(--accent-strong),var(--shadow-cta)]';
+
+/**
  * Accessible pill segmented selector (`role="group"` + `aria-pressed`, or `semantics="radio"` for
  * a roving-tabindex radiogroup) with GPU-composited sliding active thumb
  * (`transform: translate3d`) and graceful fallback when layout metrics are 0.
@@ -174,7 +181,7 @@ export function SegmentedControl<T extends string | number>({
 
   const thumbClasses =
     variant === 'accent'
-      ? 'bg-[var(--accent-solid-bg)] [box-shadow:var(--shadow-cta)]'
+      ? `bg-[var(--accent-solid-bg)] ${ACCENT_EDGE}`
       : 'bg-[var(--bg-surface)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]';
 
   const hasThumb = thumbRect !== null;
@@ -204,7 +211,7 @@ export function SegmentedControl<T extends string | number>({
         const active = option.value === value;
         const fallbackActiveClasses = !hasThumb
           ? variant === 'accent'
-            ? 'bg-[var(--accent-solid-bg)] text-[var(--on-accent)] [box-shadow:var(--shadow-cta)]'
+            ? `bg-[var(--accent-solid-bg)] text-[var(--on-accent)] ${ACCENT_EDGE}`
             : 'bg-[var(--bg-surface)] text-[var(--text-primary)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
           : variant === 'accent'
             ? 'text-[var(--on-accent)]'

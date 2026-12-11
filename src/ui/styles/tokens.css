@@ -643,8 +643,13 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
   }
 
   @media (hover: hover) {
-    .ll-card--sticker.ll-card--interactive:hover {
+    /* Keep the sticker border on hover; the ink card needs it to stay visible in dark. */
+    .ll-card--sticker.ll-card--interactive:hover,
+    .ll-card--ink.ll-card--interactive:hover {
       border-color: var(--sticker-border-color);
+    }
+
+    .ll-card--sticker.ll-card--interactive:hover {
       box-shadow: var(--shadow-sticker-lg);
     }
   }

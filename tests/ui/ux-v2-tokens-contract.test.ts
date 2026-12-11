@@ -539,6 +539,22 @@ describe('UX-1.5 sticker class contract (spec §5.3/§5.4, opt-in)', () => {
     expect(pressed?.body).toMatch(/box-shadow:\s*var\(--shadow-sticker-pressed\)/);
   });
 
+  it('keeps the sticker border colour on hover (button, sticker card and ink card)', () => {
+    const rules = leafRules(layer);
+    const hover = (sel: string) =>
+      rules
+        .filter((r) => r.selector.split(', ').includes(sel))
+        .map((r) => r.body)
+        .join('\n');
+    for (const sel of [
+      '.ll-btn--sticker:hover:not(:disabled)',
+      '.ll-card--sticker.ll-card--interactive:hover',
+      '.ll-card--ink.ll-card--interactive:hover',
+    ]) {
+      expect(hover(sel), sel).toMatch(/border-color:\s*var\(--sticker-border-color\)/);
+    }
+  });
+
   it('paints the ink card, the family chips and the highlight from their tokens', () => {
     const rules = leafRules(layer);
     const body = (sel: string) =>

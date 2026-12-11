@@ -164,6 +164,21 @@ describe('Badge / Card / Skeleton / EmptyState', () => {
     expect(screen.getByTestId('card')).toHaveClass('ll-card', 'll-card--interactive');
   });
 
+  it('keeps the exact default classes when no UX-1.5 look is passed (Stage/Debrief stay plain)', () => {
+    render(
+      <>
+        <Button>Nói</Button>
+        <Card data-testid="card">x</Card>
+        <Badge>Mới</Badge>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Nói' }).className).toBe(
+      'll-btn ll-btn--secondary ll-btn--md lingo-press lingo-focusable',
+    );
+    expect(screen.getByTestId('card').className).toBe('ll-card');
+    expect(screen.getByText('Mới').className).toBe('ll-badge ll-badge--neutral');
+  });
+
   it('Skeleton is hidden from assistive tech and reuses lingo-shimmer', () => {
     render(<Skeleton data-testid="sk" />);
     const sk = screen.getByTestId('sk');

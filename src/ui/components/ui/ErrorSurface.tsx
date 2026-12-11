@@ -159,7 +159,7 @@ export function ErrorSurface({ error, onAction, onDismiss, className = '' }: Err
       <button
         type="button"
         onClick={() => onAction(action)}
-        className="lingo-press lingo-focusable inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent-solid-bg)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+        className="lingo-press lingo-focusable inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--accent-solid-bg)] px-4 text-sm font-semibold text-[var(--on-accent)] hover:bg-[var(--accent-solid-hover)]"
       >
         {t(CTA_KEY[action])}
       </button>
