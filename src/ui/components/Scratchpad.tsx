@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { Lock, StickyNote } from 'lucide-react';
 import { t } from '../../locales';
 import {
@@ -38,6 +39,7 @@ export function Scratchpad() {
   const isReadOnly = examState.phase === 'speak' || !currentQuestion.hasScratchpad;
   const scratchpadKey = getExamScratchpadKey(currentQuestion);
   const value = readExamScratchpad(examState, currentQuestion);
+  // 16px: iOS Safari zooms the page on focus below that, which would push the clock off screen.
 
   return (
     <section
@@ -73,7 +75,7 @@ export function Scratchpad() {
             updateExamScratchpad(currentQuestion.qNum, e.target.value);
           }
         }}
-        className={`w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+        className={`w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-base text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] lingo-focusable ${
           isReadOnly ? 'cursor-not-allowed bg-[var(--bg-recessed)]' : ''
         }`}
       />

@@ -12,12 +12,16 @@ import type {
 } from '../core/gemini/CatalogAiGenerator';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
-  GeminiRestClient,
   isFallbackEligibleModelError,
   isGemini4Model,
   resolveModelFallbackCandidates,
   type DiscoveredModels,
-} from '../core/gemini/RestClient';
+} from '../core/gemini/modelFallback';
+import { markReturningVisitor } from './returningVisitor';
+import { t } from '../locales';
+import { applyUiLanguage } from '../locales/uiLanguage';
+import { createLazyRestClient } from '../core/gemini/lazyRestClient';
+import type { GeminiRestClient } from '../core/gemini/RestClient';
 import {
   deriveTrackFromCatalog,
   getAllowedBandsForTrack,
@@ -26,7 +30,7 @@ import {
   resolveSituationNativeLevel,
 } from '../core/languages/LanguageRegistry';
 import type { PackLoader } from '../core/packs/PackLoader';
-import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/MistakeBankManager';
+import { PHRASE_SRS_INTERVAL_DAYS } from '../core/scoring/phraseSrs';
 import {
   buildRedactedDiagnostics,
   type DiagnosticEvent,
@@ -37,6 +41,7 @@ import type { PlatformAdapters } from '../core/storage/ports';
 import type {
   ApiKeyProfile,
   AppSettings,
+  UiLanguage,
   BackupExportPayload,
   CatalogSituation,
   CefrLevel,
@@ -57,10 +62,10 @@ import type {
   TrackId,
   TrainingMode,
 } from '../core/storage/types';
-import { t } from '../locales';
 import { useToastStore } from './toastStore';
 
-export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings';
+export type AppScreen =
+  'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings' | 'explore' | 'review';
 export type AppTheme = 'system' | 'dark' | 'light';
 export type M1PracticeMode = Exclude<TrainingMode, 'placement'>;
 
@@ -94,7 +99,7 @@ export interface SetupAxisPatch {
   examId?: string;
   examPartFilter?: string;
   /**
-   * Set only by UI controls where the user picks the target band directly (QuickSetupBar): a
+   * Set only by UI controls where the user picks the target band directly (SetupSheet): a
    * `self` journey anchor follows such edits; bands from situations, lessons, replays or
    * placement do not move it (`WP-1.5c`).
    */
@@ -127,6 +132,14 @@ export interface CloudSyncResult {
   pulled: number;
   lwwConflicts: number;
   vaultPendingPassphrase?: boolean;
+  /** The synced vault was decrypted and imported in this run. */
+  vaultUnlocked?: boolean;
+  /** A vault exists on the server but no longer opens with the passphrase held in memory. */
+  vaultDecryptFailed?: boolean;
+  /** The vault was removed from the server (another device turned key sync off). */
+  vaultRemoved?: boolean;
+  /** Dry run only: ids and labels (never raw keys) of what an envelope contains. */
+  vaultPreview?: Array<{ id: string; label: string }>;
 }
 
 export interface GenerateAiCatalogBatchOptions {
@@ -198,8 +211,11 @@ export interface AppStoreState {
   googleAuthStatus: GoogleAuthStatus;
   googleUser: GoogleAuthUser | null;
   googleDbReady: boolean;
-  /** `true` once the account vault key was fetched, i.e. API keys are being synced (`UX-NAV-11`). */
-  googleKeySyncActive: boolean;
+  /**
+   * `true` while the user's Sync Passphrase is held in memory, i.e. API keys are being synced
+   * end-to-end encrypted (`UX-NAV-11`, `BR-35`, `ADR-005` §4.2). Never persisted; reset on reload.
+   */
+  keySyncUnlocked: boolean;
   googleAuthError: string | null;
   lastAppError: LingoAppError | null;
 
@@ -213,6 +229,8 @@ export interface AppStoreState {
   setActiveLibraryTab: (tab: LibraryTabId) => void;
   openLibraryTab: (tab: LibraryTabId) => void;
   setTheme: (theme: AppTheme) => void;
+  /** Switches the UI language (`WP-3.9`): loads it first, then persists; `false` when it can't load. */
+  setUiLanguage: (language: UiLanguage) => Promise<boolean>;
   clearLastError: () => void;
   setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
   triggerPwaUpdate: () => Promise<void>;
@@ -253,6 +271,8 @@ export interface AppStoreState {
     options?: CreateByoScenarioOptions,
   ) => Promise<CreateByoScenarioResult>;
   deleteCustomScenario: (id: string) => Promise<void>;
+  /** Undo of `deleteCustomScenario` (soft delete): clears the tombstone of a record taken before it. */
+  restoreCustomScenario: (record: CustomScenarioRecord) => Promise<void>;
   clearByoFallbackNotice: () => void;
   setDebateDraft: (patch: Partial<DebateSessionConfig>) => void;
   setActiveStudyPathLesson: (lessonId: string | null) => void;
@@ -273,7 +293,26 @@ export interface AppStoreState {
   clearGoogleAuthError: () => void;
   testCloudSync: () => Promise<{ ok: boolean; serverTime?: number; errorCode?: LingoErrorCode }>;
   runCloudSync: (passphrase?: string) => Promise<CloudSyncResult>;
+  /**
+   * Opt-in step 1 for syncing API keys (`BR-35`): pulls once and reports what the user must do —
+   * `create` a new Sync Passphrase (no keys on the server yet), `enter` the one they already set on
+   * another device, or `migrate` keys that an older version encrypted with a server-issued key.
+   */
+  startKeySync: () => Promise<KeySyncStart>;
+  /** Opt-in step 2: verifies/creates the Sync Passphrase, turns key sync on and keeps it in RAM only. */
+  enableKeySync: (passphrase: string, mode: KeySyncStartMode) => Promise<void>;
+  /** Turns key sync off (keys stay on this device); optionally overwrites the server copy. */
+  disableKeySync: (options?: { removeFromServer?: boolean }) => Promise<void>;
 }
+
+export type KeySyncStartMode = 'create' | 'enter' | 'migrate';
+export interface KeySyncStart {
+  mode: KeySyncStartMode;
+  /** `migrate` only: the keys (ids + labels) found in the old server-keyed envelope, for confirmation. */
+  legacyPreview?: Array<{ id: string; label: string }>;
+}
+/** Minimum Sync Passphrase length (the PBKDF2 `600.000` rounds do the rest). */
+export const MIN_SYNC_PASSPHRASE_LENGTH = 12;
 
 const DEFAULT_EXAM_ID = 'toeic-speaking-01';
 const MAX_CUSTOM_EXAMS = 8;
@@ -283,16 +322,14 @@ const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
 const loadXpEngine = () => import('../core/scoring/xpProgress');
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
-let googleAccountVaultSecret: string | null = null;
-let googleAccountVaultSecretChecked = false;
+/** In-memory only (`ADR-005` §4.2): the Sync Passphrase never reaches storage, backups or logs. */
+let keySyncPassphrase: string | null = null;
 
-async function fetchGoogleAccountVaultSecret(): Promise<string | null> {
-  if (googleAccountVaultSecret) {
-    return googleAccountVaultSecret;
-  }
-  if (googleAccountVaultSecretChecked) {
-    return null;
-  }
+/**
+ * Legacy (before E2EE key sync): older versions encrypted the synced key vault with a per-account
+ * secret issued by the server. Used only to read that envelope once and migrate it (`BR-35`).
+ */
+async function fetchLegacyAccountVaultSecret(): Promise<string | null> {
   if (typeof globalThis.fetch !== 'function') {
     return null;
   }
@@ -306,31 +343,28 @@ async function fetchGoogleAccountVaultSecret(): Promise<string | null> {
       return null;
     }
     const data = (await res.json()) as { vaultKey?: unknown };
-    if (typeof data.vaultKey === 'string' && data.vaultKey.trim().length >= 16) {
-      googleAccountVaultSecret = data.vaultKey.trim();
-      return googleAccountVaultSecret;
-    }
-    return null;
+    return typeof data.vaultKey === 'string' && data.vaultKey.trim().length >= 16
+      ? data.vaultKey.trim()
+      : null;
   } catch {
     return null;
-  } finally {
-    googleAccountVaultSecretChecked = true;
   }
 }
 
-function mapAuthErrorMessage(code: string): string {
+/** Maps the `?auth_error=` code of the Google OAuth redirect to a sentence in the active UI locale. */
+export function mapAuthErrorMessage(code: string): string {
   switch (code) {
     case 'not_configured':
-      return 'Máy chủ chưa gắn biến môi trường Google OAuth (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).';
+      return t('err.oauth.not_configured');
     case 'oauth_cancelled':
-      return 'Bạn đã hủy đăng nhập Google.';
+      return t('err.oauth.cancelled');
     case 'oauth_state_mismatch':
-      return 'Phiên xác thực Google đã hết hạn, vui lòng bấm đăng nhập lại.';
+      return t('err.oauth.state_mismatch');
     case 'oauth_token_exchange_failed':
     case 'oauth_userinfo_failed':
-      return 'Không thể xác minh tài khoản Google từ máy chủ, vui lòng thử lại.';
+      return t('err.oauth.verify_failed');
     default:
-      return 'Đăng nhập Google chưa hoàn tất, vui lòng thử lại.';
+      return t('err.oauth.incomplete');
   }
 }
 
@@ -350,6 +384,11 @@ function scheduleAutoGoogleSync(get: () => AppStoreState): void {
       void latest.runCloudSync().catch(() => undefined);
     }
   }, AUTO_SYNC_DEBOUNCE_MS);
+}
+
+/** For state modules outside the store (phrase status, dismissed mistakes): debounce a cloud sync. */
+export function requestAutoGoogleSync(): void {
+  scheduleAutoGoogleSync(useAppStore.getState);
 }
 
 /** Returns active BYO scenarios (`!c.pack.catalogMeta`), isolated from `#101+` AI Catalog situations. */
@@ -558,7 +597,7 @@ function createDefaultSettings(): AppSettings {
     preferredLanguage: 'en',
     preferredTrack: 'everyday',
     preferredBand: 'B1',
-    micMode: 'hands_free',
+    micMode: 'push_to_talk',
     a11yTapToTogglePtt: false,
     vadSilenceMs: 1200,
     slowModeRate: 1.0,
@@ -1057,12 +1096,12 @@ function buildInitialDataState() {
     googleAuthStatus: 'unknown' as GoogleAuthStatus,
     googleUser: null as GoogleAuthUser | null,
     googleDbReady: false,
-    googleKeySyncActive: false,
+    keySyncUnlocked: false,
     googleAuthError: null as string | null,
     lastAppError: null as LingoAppError | null,
 
     packLoader: createLazyPackLoader(),
-    restClient: new GeminiRestClient(),
+    restClient: createLazyRestClient(),
     languageRegistry: new LanguageRegistry(),
   };
 }
@@ -1071,13 +1110,14 @@ function buildInitialDataState() {
  * Root application, Key Vault, Library, Pack, PWA, and Cloud Sync Zustand store (`SPEC-P1-M1`).
  * Receives platform adapters via `bootstrap()` and depends strictly on `src/core/`.
  */
-export type SettingsFocusSection = 'backup' | 'model';
+export type SettingsFocusSection = 'backup' | 'model' | 'sync';
 
 function recoveryActionToSettingsSection(
   action: RecoveryAction | undefined,
 ): SettingsFocusSection | null {
   if (action === 'EXPORT_BACKUP') return 'backup';
   if (action === 'SELECT_MODEL') return 'model';
+  if (action === 'CONFIGURE_SYNC') return 'sync';
   return null;
 }
 
@@ -1101,38 +1141,41 @@ function clearPendingRecoverySection(): void {
 let recoveryIntentSubscribed = false;
 
 /**
- * Lazily subscribes to session errors. Deferred to runtime (bootstrap / first navigation) because
- * `sessionStore` statically imports this module; importing it at module load breaks the cycle.
+ * Subscribes to session errors so a recovery CTA can deep-link Settings. `sessionStore` calls this once
+ * when it loads (it imports this module, so the reverse static import would be a cycle); until then no
+ * session exists, hence nothing to observe — and the large store stays off the first-paint path.
  */
-function ensureRecoveryIntentSubscription(): void {
+export function attachRecoveryIntentSubscription(store: {
+  subscribe(
+    listener: (
+      state: { error: { recoveryAction?: unknown } | null },
+      prev: { error: { recoveryAction?: unknown } | null },
+    ) => void,
+  ): () => void;
+}): void {
   if (recoveryIntentSubscribed) return;
   recoveryIntentSubscribed = true;
-  void import('./sessionStore')
-    .then(({ useSessionStore }) => {
-      useSessionStore.subscribe((state, prev) => {
-        if (state.error && state.error !== prev.error) {
-          clearPendingRecoverySection();
-          activeErrorSection = recoveryActionToSettingsSection(state.error.recoveryAction);
-        } else if (!state.error && prev.error) {
-          clearPendingRecoverySection();
-          if (activeErrorSection) {
-            pendingRecoverySection = activeErrorSection;
-            pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
-          }
-          activeErrorSection = null;
-        }
-      });
-    })
-    .catch(() => {
-      recoveryIntentSubscribed = false;
-    });
+  store.subscribe((state, prev) => {
+    if (state.error && state.error !== prev.error) {
+      clearPendingRecoverySection();
+      activeErrorSection = recoveryActionToSettingsSection(
+        state.error.recoveryAction as Parameters<typeof recoveryActionToSettingsSection>[0],
+      );
+    } else if (!state.error && prev.error) {
+      clearPendingRecoverySection();
+      if (activeErrorSection) {
+        pendingRecoverySection = activeErrorSection;
+        pendingRecoveryTimer = setTimeout(clearPendingRecoverySection, 0);
+      }
+      activeErrorSection = null;
+    }
+  });
 }
 
 export const useAppStore = create<AppStoreState>()((set, get) => ({
   ...buildInitialDataState(),
 
   async bootstrap(adapters, options = {}) {
-    ensureRecoveryIntentSubscription();
     const packLoader = options.packLoader ?? get().packLoader;
     const restClient = options.restClient ?? get().restClient;
     const languageRegistry = options.languageRegistry ?? get().languageRegistry;
@@ -1140,9 +1183,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       options.isSecureContext ?? (adapters.target === 'capacitor' ? true : detectIsSecureContext());
     const appVersion = options.appVersion ?? get().appVersion;
 
+    // The manifest fetch does not depend on the database: start it now so the network round trip
+    // overlaps the DB open + snapshot read instead of following them (first paint waits for both).
+    const manifestRequest = packLoader.loadManifest().then(
+      (loaded) => ({ loaded, error: null as unknown }),
+      (error: unknown) => ({ loaded: null, error }),
+    );
     const { mode } = await adapters.localDb.open();
     try {
-      await globalThis.navigator?.storage?.persist?.();
+      // A hint only: never hold the first render for it (it can wait on a browser prompt).
+      void Promise.resolve(globalThis.navigator?.storage?.persist?.()).catch(() => undefined);
     } catch {
       // Optional persistent storage hint; safe to ignore when unavailable.
     }
@@ -1152,10 +1202,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     let lastAppError: LingoAppError | null =
       mode === 'versionless_fallback' ? createAppError('LL-DB-601') : null;
 
-    try {
-      manifest = await packLoader.loadManifest();
-    } catch (err) {
-      lastAppError = toAppError(err, 'LL-CNT-701');
+    const manifestResult = await manifestRequest;
+    if (manifestResult.loaded) {
+      manifest = manifestResult.loaded;
+    } else {
+      lastAppError = toAppError(manifestResult.error, 'LL-CNT-701');
     }
 
     const reconciled = await reconcileSnapshotState({
@@ -1198,13 +1249,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     });
     migrateLegacySystemTheme(get().settings.theme, get().setTheme);
 
+    markReturningVisitor();
+
     if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__?.cloudSync) {
       void get().refreshGoogleAuth();
     }
   },
 
   setActiveScreen(screen) {
-    ensureRecoveryIntentSubscription();
     if (screen !== 'settings') {
       clearPendingRecoverySection();
       set({ activeScreen: screen, settingsFocusSection: null });
@@ -1224,7 +1276,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   openLibraryTab(tab) {
-    set({ activeLibraryTab: tab, activeScreen: 'library' });
+    set({ activeLibraryTab: tab, activeScreen: 'review' });
   },
 
   setTheme(theme) {
@@ -1235,6 +1287,14 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     void get()
       .updateSettings({ theme })
       .catch(() => undefined);
+  },
+
+  async setUiLanguage(language) {
+    if (!(await applyUiLanguage(language))) {
+      return false;
+    }
+    await get().updateSettings({ uiLanguage: language });
+    return true;
   },
 
   clearLastError() {
@@ -1854,7 +1914,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         settings: nextSettings,
         lastAppError: null,
       });
-      if (googleAccountVaultSecret !== null) {
+      if (get().keySyncUnlocked) {
         scheduleAutoGoogleSync(get);
       }
       return { profile: savedRecord, discovered };
@@ -1919,7 +1979,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       set({ apiKeys: keys, activeKeyId: activeId, settings: nextSettings, lastAppError: null });
-      if (googleAccountVaultSecret !== null) {
+      if (get().keySyncUnlocked) {
         scheduleAutoGoogleSync(get);
       }
     } catch (err) {
@@ -1934,7 +1994,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const keys = await adapters.keyStorage.listKeys();
       const activeId = keys.find((k) => k.isActive)?.id ?? null;
       set({ apiKeys: keys, activeKeyId: activeId, lastAppError: null });
-      if (googleAccountVaultSecret !== null) {
+      if (get().keySyncUnlocked) {
         scheduleAutoGoogleSync(get);
       }
     } catch (err) {
@@ -2252,6 +2312,19 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     scheduleAutoGoogleSync(get);
   },
 
+  async restoreCustomScenario(record) {
+    const adapters = requireAdapters(get());
+    const restored: CustomScenarioRecord = { ...record, deletedAt: null, updatedAt: Date.now() };
+    await adapters.localDb.saveCustomScenario(restored);
+    set((state) => ({
+      customScenarios: [
+        ...state.customScenarios.filter((entry) => entry.id !== record.id),
+        restored,
+      ],
+    }));
+    scheduleAutoGoogleSync(get);
+  },
+
   clearByoFallbackNotice() {
     set({ byoFallbackNotice: null });
   },
@@ -2504,14 +2577,24 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         const currentUrl = new URL(window.location.href);
         const authParam = currentUrl.searchParams.get('auth');
         const authErrorParam = currentUrl.searchParams.get('auth_error');
-        const screenParam = currentUrl.searchParams.get('screen');
-        // Deep links (`/?screen=settings` after OAuth, `/?screen=library` for the Lighthouse route).
-        const deepLinkScreen =
-          screenParam === 'settings' || screenParam === 'library' ? screenParam : null;
+        // Loaded on demand so the entry chunk does not carry the link parser (`ADR-001`).
+        const { DEEP_LINK_PARAMS, applyDeepLinkToCatalogUi, parseDeepLink } =
+          await import('../ui/nav/deepLinks');
+        const link = parseDeepLink(currentUrl.search);
+        // Deep links (`/?screen=settings` after OAuth, `?tab=explore&level=B1&q=...`, `?situation=<id>`)
+        // only pre-select state; they never start a session (`ADR-002`).
+        const deepLinkScreen = link.screen;
         if (authParam || authErrorParam || deepLinkScreen) {
           if (deepLinkScreen) {
             set({ activeScreen: deepLinkScreen });
           }
+          if (link.libraryTab) {
+            set({ activeLibraryTab: link.libraryTab });
+          }
+          applyDeepLinkToCatalogUi(
+            link,
+            `${get().settings.preferredLanguage}|${get().settings.preferredBand}`,
+          );
           if (authParam === 'connected') {
             set({ activeScreen: 'settings' });
           }
@@ -2520,10 +2603,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
           }
           currentUrl.searchParams.delete('auth');
           currentUrl.searchParams.delete('auth_error');
-          currentUrl.searchParams.delete('screen');
+          for (const name of DEEP_LINK_PARAMS) {
+            currentUrl.searchParams.delete(name);
+          }
           const nextSearch = currentUrl.searchParams.toString();
           const cleanPath = `${currentUrl.pathname}${nextSearch ? `?${nextSearch}` : ''}${currentUrl.hash}`;
-          window.history.replaceState({}, '', cleanPath);
+          window.history.replaceState(window.history.state ?? {}, '', cleanPath);
         }
       } catch {
         // Ignore URL cleanup failures in restricted webviews
@@ -2572,16 +2657,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       });
 
       if (!authenticated) {
-        googleAccountVaultSecret = null;
-        googleAccountVaultSecretChecked = false;
-        set({ googleKeySyncActive: false });
+        keySyncPassphrase = null;
+        set({ keySyncUnlocked: false });
       }
 
       if (authenticated && dbReady && get().adapters && !get().syncBusy) {
-        if (googleAccountVaultSecret === null) {
-          googleAccountVaultSecretChecked = false;
-        }
-        set({ googleKeySyncActive: (await fetchGoogleAccountVaultSecret()) !== null });
         void get()
           .runCloudSync()
           .catch(() => undefined);
@@ -2599,8 +2679,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
   },
 
   async signOutGoogle() {
-    googleAccountVaultSecret = null;
-    googleAccountVaultSecretChecked = false;
+    keySyncPassphrase = null;
     if (autoSyncTimerId !== null) {
       clearTimeout(autoSyncTimerId);
       autoSyncTimerId = null;
@@ -2618,7 +2697,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     set({
       googleAuthStatus: 'signed_out',
       googleUser: null,
-      googleKeySyncActive: false,
+      keySyncUnlocked: false,
       googleAuthError: null,
       syncLastResult: null,
     });
@@ -2642,6 +2721,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       await get().signOutGoogle();
     }
     const { wipeLocalData } = await import('./eraseLocalData');
+    // The awaits above leave a window in which a session could have started: re-check (`BR-31`).
+    const latest = useSessionStore.getState().sessionState;
+    if (latest !== 'Idle' && latest !== 'Debrief') {
+      return false;
+    }
     await wipeLocalData(adapters);
     if (session.sessionState !== 'Idle') {
       session.resetToIdle();
@@ -2687,22 +2771,36 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
     set({ syncBusy: true, lastAppError: null });
     try {
-      const accountSecret =
-        passphrase === undefined && useSessionCookie
-          ? (googleAccountVaultSecret ?? (await fetchGoogleAccountVaultSecret()) ?? undefined)
-          : undefined;
-      const effectivePassphrase = passphrase ?? accountSecret;
+      // The Sync Passphrase is the user's own secret (RAM only). Without it the data still syncs and
+      // an envelope waiting on the server is reported as `vaultPendingPassphrase` (`BR-35`).
+      const memoryPassphrase = get().settings.syncIncludeApiKeys
+        ? (keySyncPassphrase ?? undefined)
+        : undefined;
+      const effectivePassphrase = passphrase ?? memoryPassphrase;
       const syncOpts =
         effectivePassphrase !== undefined || useSessionCookie
           ? {
               ...(effectivePassphrase !== undefined ? { passphrase: effectivePassphrase } : {}),
-              ...(accountSecret !== undefined && passphrase === undefined
-                ? { includeApiKeys: true }
-                : {}),
               ...(useSessionCookie ? { useSessionCookie: true } : {}),
+              // Background sync with the remembered passphrase never stalls all data on a vault that
+              // another device re-keyed: it is reported and the learner is asked again.
+              ...(passphrase === undefined && memoryPassphrase !== undefined
+                ? { lenientVault: true }
+                : {}),
             }
           : undefined;
       const result = await adapters.cloudSync.syncDelta(syncOpts);
+      if (result.vaultDecryptFailed || result.vaultRemoved) {
+        // The remembered passphrase no longer matches (re-keyed elsewhere) or the vault was removed on
+        // another device: lock here instead of re-pushing a vault the learner just turned off.
+        keySyncPassphrase = null;
+        set({ keySyncUnlocked: false });
+        if (result.vaultRemoved && get().settings.syncIncludeApiKeys) {
+          await get()
+            .updateSettings({ syncIncludeApiKeys: false })
+            .catch(() => undefined);
+        }
+      }
       const snapshot = await loadDomainSnapshot(adapters);
       const curState = get();
       const reconciled = await reconcileSnapshotState({
@@ -2739,14 +2837,164 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       set({ syncBusy: false });
     }
   },
+
+  async startKeySync() {
+    const adapters = requireAdapters(get());
+    if (get().googleAuthStatus !== 'signed_in') {
+      throw createAppError('LL-SYNC-801');
+    }
+    // Probe from the beginning (not from the saved cursor, which may already be past an envelope)
+    // so `create` vs `enter` reflects what is really on the server.
+    set({ syncBusy: true, lastAppError: null });
+    let probe: Awaited<ReturnType<typeof adapters.cloudSync.syncDelta>>;
+    try {
+      probe = await adapters.cloudSync.syncDelta({ useSessionCookie: true, fullPull: true });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-SYNC-802');
+      set({ lastAppError: appErr });
+      throw appErr;
+    } finally {
+      set({ syncBusy: false });
+    }
+    if (!probe.vaultPendingPassphrase) {
+      return { mode: 'create' };
+    }
+    // An older version used a server-issued secret. If it still opens the envelope, offer to migrate —
+    // but only show what is inside (ids + labels): nothing is imported until the learner confirms,
+    // because a hostile server could serve an envelope of its own keys under that same secret.
+    const legacySecret = await fetchLegacyAccountVaultSecret();
+    if (legacySecret) {
+      try {
+        const preview = await adapters.cloudSync.syncDelta({
+          passphrase: legacySecret,
+          useSessionCookie: true,
+          pushApiKeys: false,
+          vaultDryRun: true,
+        });
+        if (preview.vaultPreview) {
+          return { mode: 'migrate', legacyPreview: preview.vaultPreview };
+        }
+      } catch {
+        // Not a legacy envelope: it was encrypted with a passphrase the user must enter.
+      }
+    }
+    return { mode: 'enter' };
+  },
+
+  async enableKeySync(passphrase, mode) {
+    const adapters = requireAdapters(get());
+    if (get().googleAuthStatus !== 'signed_in') {
+      throw createAppError('LL-SYNC-801');
+    }
+    if (mode !== 'enter' && passphrase.length < MIN_SYNC_PASSPHRASE_LENGTH) {
+      // The UI blocks this earlier with a precise message; this is only the defensive floor.
+      throw createAppError('LL-SYNC-804');
+    }
+    set({ syncBusy: true, lastAppError: null });
+    try {
+      // Keys that exist only on this device must survive joining a vault: remember them first, put
+      // them back after the vault's keys are imported, then push the merged set.
+      const localKeys = await adapters.keyStorage.exportRawKeys();
+      const restoreLocalOnlyKeys = async (): Promise<boolean> => {
+        const current = await adapters.keyStorage.exportRawKeys();
+        const have = new Set(current.map((k) => k.id));
+        const missing = localKeys.filter((k) => !have.has(k.id));
+        if (missing.length === 0) {
+          return false;
+        }
+        await adapters.keyStorage.importRawKeys([...current, ...missing]);
+        return true;
+      };
+
+      let mergedLocalKeys = false;
+      if (mode === 'enter') {
+        // Prove the passphrase BEFORE anything is pushed: a wrong one throws `LL-SYNC-804` and leaves
+        // the server vault untouched. If the saved cursor already passed the envelope, read it again.
+        const base = { passphrase, useSessionCookie: true, pushApiKeys: false } as const;
+        let verified = (await adapters.cloudSync.syncDelta(base)).vaultUnlocked === true;
+        if (!verified) {
+          verified =
+            (await adapters.cloudSync.syncDelta({ ...base, fullPull: true })).vaultUnlocked ===
+            true;
+        }
+        if (!verified) {
+          // Nothing to unlock any more (removed elsewhere meanwhile): ask the learner to start over.
+          throw createAppError('LL-SYNC-805');
+        }
+        mergedLocalKeys = await restoreLocalOnlyKeys();
+      } else if (mode === 'migrate') {
+        // Confirmed in the dialog: read the old server-keyed vault (merging with local keys), then
+        // re-encrypt everything under the learner's own passphrase.
+        const legacySecret = await fetchLegacyAccountVaultSecret();
+        if (!legacySecret) {
+          throw createAppError('LL-SYNC-802');
+        }
+        await adapters.cloudSync.syncDelta({
+          passphrase: legacySecret,
+          useSessionCookie: true,
+          pushApiKeys: false,
+        });
+        mergedLocalKeys = await restoreLocalOnlyKeys();
+      }
+
+      await adapters.cloudSync.syncDelta({
+        passphrase,
+        useSessionCookie: true,
+        pushApiKeys: true,
+        forceVaultPush: mode !== 'enter' || mergedLocalKeys,
+      });
+      keySyncPassphrase = passphrase;
+      set({ keySyncUnlocked: true });
+      if (!get().settings.syncIncludeApiKeys) {
+        await get().updateSettings({ syncIncludeApiKeys: true });
+      }
+      const snapshot = await loadDomainSnapshot(adapters);
+      const keys = await adapters.keyStorage.listKeys();
+      set({
+        ...snapshot,
+        apiKeys: keys,
+        activeKeyId: keys.find((k) => k.isActive)?.id ?? get().activeKeyId,
+      });
+    } catch (err) {
+      const appErr = toAppError(err, 'LL-SYNC-804');
+      // A wrong passphrase is answered inside the dialog; only unexpected failures raise the global banner.
+      if (appErr.code !== 'LL-SYNC-804') {
+        set({ lastAppError: appErr });
+      }
+      throw appErr;
+    } finally {
+      set({ syncBusy: false });
+    }
+  },
+
+  async disableKeySync(options) {
+    const adapters = requireAdapters(get());
+    const removeFromServer = options?.removeFromServer === true;
+    if (removeFromServer) {
+      if (!adapters.cloudSync.removeRemoteVault) {
+        throw createAppError('LL-SYNC-802');
+      }
+      try {
+        await adapters.cloudSync.removeRemoteVault({ useSessionCookie: true });
+      } catch (err) {
+        const appErr = toAppError(err, 'LL-SYNC-802');
+        set({ lastAppError: appErr });
+        throw appErr;
+      }
+    }
+    keySyncPassphrase = null;
+    set({ keySyncUnlocked: false });
+    if (get().settings.syncIncludeApiKeys) {
+      await get().updateSettings({ syncIncludeApiKeys: false });
+    }
+  },
 }));
 
 /** Resets `useAppStore` back to clean initial defaults between test runs. */
 export function resetAppStoreForTesting(): void {
   clearPendingRecoverySection();
   activeErrorSection = null;
-  googleAccountVaultSecret = null;
-  googleAccountVaultSecretChecked = false;
+  keySyncPassphrase = null;
   if (autoSyncTimerId !== null) {
     clearTimeout(autoSyncTimerId);
     autoSyncTimerId = null;

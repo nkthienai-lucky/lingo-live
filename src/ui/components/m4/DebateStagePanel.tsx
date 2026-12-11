@@ -1,44 +1,33 @@
-import { Scale, Volume2 } from 'lucide-react';
+import '../../../locales/lazy/drill';
+import { Scale } from 'lucide-react';
 import { useState } from 'react';
-import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import type { LanguageCode } from '../../../core/storage/types';
+import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
-import { isRubyAstLanguage, speakSampleWithBrowserTts } from '../../utils/languageHelpers';
+import { isRubyAstLanguage } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
+import { useTimerAnnouncer } from '../../hooks/useTimerAnnouncer';
+import { PhaseAnnouncer } from '../mode/PhaseAnnouncer';
+import { PhaseBar, type PhaseAction } from '../mode/PhaseBar';
+import { isAdvancedDebateBand } from './debateBands';
 
 interface ConnectorChip {
   phrase: string;
   hintVi: string;
 }
 
-const DEBATE_STAGES = ['Mở bài', 'Phản biện', 'Kết luận'] as const;
+const DEBATE_STAGE_KEYS = [
+  'uxDrill.debate.stageOpening',
+  'uxDrill.debate.stageRebuttal',
+  'uxDrill.debate.stageClosing',
+] as const;
 
-function isAdvancedBand(targetBand: string): boolean {
-  const upper = targetBand.trim().toUpperCase();
-  if (
-    upper.includes('B2') ||
-    upper.includes('C1') ||
-    upper.includes('C2') ||
-    upper.includes('HSK 5') ||
-    upper.includes('HSK 6') ||
-    upper.includes('HSK 7') ||
-    upper.includes('N2') ||
-    upper.includes('N1') ||
-    upper.includes('J2') ||
-    upper.includes('J1') ||
-    upper.includes('TOPIK 4') ||
-    upper.includes('TOPIK 5') ||
-    upper.includes('TOPIK 6')
-  ) {
-    return true;
-  }
-  const num = Number.parseFloat(upper.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(num) && num >= 7.0 && num <= 9.0;
-}
+/** A debate round is about six learner turns (opening, rebuttals, closing); a guide, not a limit. */
+const DEBATE_TARGET_TURNS = 6;
 
 function getDiscourseConnectors(language: LanguageCode, targetBand: string): ConnectorChip[] {
-  const advanced = isAdvancedBand(targetBand);
+  const advanced = isAdvancedDebateBand(targetBand);
   switch (language) {
     case 'zh':
       return advanced
@@ -120,26 +109,54 @@ export function DebateStagePanel() {
 
   const [selectedChipIdx, setSelectedChipIdx] = useState<number | null>(null);
 
+  const [manualStageIdx, setManualStageIdx] = useState<number | null>(null);
+
+  // The stage follows the learner's turns until they move it by hand (`UX-MODE-28`): a manual
+  // choice sticks, so "Phản biện" can start earlier or "Mở bài" can be revisited. It is a guide for
+  // the learner; the AI partner is not told (no extra frame is sent).
+  const userTurnCount = turns.filter((turn) => turn.speaker === 'user').length;
+  const autoStageIdx = userTurnCount === 0 ? 0 : userTurnCount <= 2 ? 1 : 2;
+  const activeStageIdx = manualStageIdx ?? autoStageIdx;
+  const lastStageIdx = DEBATE_STAGE_KEYS.length - 1;
+  const announcement = useTimerAnnouncer({
+    phaseKey: String(activeStageIdx),
+    phaseLabel: t(DEBATE_STAGE_KEYS[activeStageIdx] ?? DEBATE_STAGE_KEYS[0]),
+    remainingSec: 0,
+  });
+
   if (activeMode !== 'debate') {
     return null;
   }
 
   const motion =
-    debateConfig?.motion?.trim() || activeScenario?.titleVi || 'Chủ đề tranh biện tự do';
+    debateConfig?.motion?.trim() || activeScenario?.titleVi || t('uxDrill.debate.motionFallback');
   const stance = debateConfig?.userStance ?? 'pro';
   const isPro = stance === 'pro';
 
-  const userTurnCount = turns.filter((turn) => turn.speaker === 'user').length;
-  const activeStageIdx = userTurnCount === 0 ? 0 : userTurnCount <= 2 ? 1 : 2;
-
   const isRubyAst = isRubyAstLanguage(languageRegistry, activeLanguage);
-  const bcp47 = languageRegistry.getProfile(activeLanguage)?.bcp47 ?? 'en-US';
   const connectors = getDiscourseConnectors(activeLanguage, activeTargetBand);
+  const stageName = (idx: number) => t(DEBATE_STAGE_KEYS[idx] ?? DEBATE_STAGE_KEYS[0]);
+  const previousStage: PhaseAction | undefined =
+    activeStageIdx > 0
+      ? {
+          label: t('uxDrill.debate.prevStage', { stage: stageName(activeStageIdx - 1) }),
+          onClick: () => setManualStageIdx(activeStageIdx - 1),
+          testId: 'debate-prev-stage-btn',
+        }
+      : undefined;
+  const nextStage: PhaseAction | undefined =
+    activeStageIdx < lastStageIdx
+      ? {
+          label: t('uxDrill.debate.nextStage', { stage: stageName(activeStageIdx + 1) }),
+          onClick: () => setManualStageIdx(activeStageIdx + 1),
+          testId: 'debate-next-stage-btn',
+        }
+      : undefined;
   const activeChip = selectedChipIdx !== null ? connectors[selectedChipIdx] : null;
 
   return (
     <section
-      aria-label="Bảng điều phối Tranh biện (Debate)"
+      aria-label={t('uxDrill.debate.title')}
       data-testid="debate-stage-panel"
       className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
     >
@@ -150,8 +167,8 @@ export function DebateStagePanel() {
             aria-hidden="true"
           />
           <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Chủ đề tranh biện
+            <span className="text-2xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              {t('uxDrill.debate.motionLabel')}
             </span>
             <p
               data-testid="debate-pinned-motion"
@@ -170,61 +187,51 @@ export function DebateStagePanel() {
               : 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
           }`}
         >
-          {isPro ? 'Ủng hộ (PRO)' : 'Phản đối (CON)'}
+          {isPro ? t('uxDrill.debate.pro') : t('uxDrill.debate.con')}
         </span>
       </div>
 
-      <ol
-        aria-label="Tiến trình tranh biện"
-        data-testid="debate-round-indicator"
-        className="grid grid-cols-3 gap-2"
-      >
-        {DEBATE_STAGES.map((stageLabel, idx) => {
-          const isCurrent = idx === activeStageIdx;
-          const isDone = idx < activeStageIdx;
-          return (
-            <li
-              key={stageLabel}
-              aria-current={isCurrent ? 'step' : undefined}
-              className={`rounded-xl border px-2.5 py-1.5 text-center text-xs font-semibold ${
-                isCurrent
-                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : isDone
-                    ? 'border-[var(--state-success)]/50 bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
-              }`}
-            >
-              {idx + 1}. {stageLabel}
-            </li>
-          );
-        })}
-      </ol>
+      <PhaseAnnouncer message={announcement} politeness="polite" />
+      <div data-testid="debate-round-indicator">
+        <PhaseBar
+          title={t('uxDrill.debate.stagesLabel')}
+          progress={{
+            label: t('uxDrill.debate.turnLabel'),
+            current: Math.min(userTurnCount + 1, DEBATE_TARGET_TURNS),
+            total: DEBATE_TARGET_TURNS,
+            testId: 'debate-turn-progress',
+          }}
+          secondaryActions={[previousStage, nextStage]}
+          steps={DEBATE_STAGE_KEYS.map((stageKey, idx) => ({
+            id: stageKey,
+            label: `${idx + 1}. ${t(stageKey)}`,
+            state: idx < activeStageIdx ? 'done' : idx === activeStageIdx ? 'active' : 'todo',
+          }))}
+        />
+      </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
-          Từ nối gợi ý ({activeTargetBand}) — chạm để nghe mẫu
+        <span className="text-2xs font-semibold text-[var(--text-secondary)]">
+          {t('uxDrill.debate.connectorsLabel', { band: activeTargetBand })}
         </span>
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {connectors.map((chip, idx) => {
             const isSelected = selectedChipIdx === idx;
-            const spokenPlain = isRubyAst ? stripJaRubyAnnotations(chip.phrase) : chip.phrase;
             return (
               <button
                 key={chip.phrase}
                 type="button"
                 data-testid={`debate-connector-chip-${idx}`}
                 aria-pressed={isSelected}
-                onClick={() => {
-                  setSelectedChipIdx(isSelected ? null : idx);
-                  speakSampleWithBrowserTts(spokenPlain, bcp47);
-                }}
-                className={`min-h-10 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] ${
+                // `UX-MODE-19`: text and meaning only. Browser TTS during a live session could be
+                // captured by the open mic and overlaps the AI audio outside the `isPlaying()` gate.
+                onClick={() => setSelectedChipIdx(isSelected ? null : idx)}
+                className={`min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-start gap-1.5 rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition-colors lingo-focusable ${
                   isSelected
                     ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
                     : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
                 }`}
               >
-                <Volume2 className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
                 <span lang={activeLanguage}>
                   {isRubyAst ? <RubyText text={chip.phrase} lang={activeLanguage} /> : chip.phrase}
                 </span>
@@ -233,7 +240,11 @@ export function DebateStagePanel() {
           })}
         </div>
 
-        {activeChip && <p className="text-xs text-[var(--state-success)]">{activeChip.hintVi}</p>}
+        {activeChip ? (
+          <p className="text-xs text-[var(--state-success)]">{activeChip.hintVi}</p>
+        ) : (
+          <p className="text-xs text-[var(--text-secondary)]">{t('uxDrill.debate.noAudioNote')}</p>
+        )}
       </div>
     </section>
   );

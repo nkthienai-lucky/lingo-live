@@ -8,6 +8,12 @@ import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import { KeyVaultModal } from '../../src/ui/components/KeyVaultModal';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 // Test-only model IDs: deliberately fake names, never real Gemini IDs (BR-01).
 const AUTO_LIVE = 'test-auto-live-model';
@@ -215,6 +221,15 @@ describe('HF-02/HF-03 Settings recovery entry points', () => {
       useAppStore.getState().setActiveScreen('settings');
 
       expect(useAppStore.getState().settingsFocusSection).toBe('model');
+    });
+
+    it('focuses the Data & Sync group when Settings is opened from a CONFIGURE_SYNC CTA (UX-XC-34)', async () => {
+      useAppStore.setState({ settingsFocusSection: 'sync', activeScreen: 'settings' });
+      render(<SettingsScreen />);
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { level: 2, name: /^Dữ liệu & Đồng bộ/ })).toHaveFocus();
+      });
+      expect(useAppStore.getState().settingsFocusSection).toBeNull();
     });
 
     it('does not focus the model section when Settings is opened via normal nav while a SELECT_MODEL error persists', async () => {

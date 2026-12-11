@@ -7,6 +7,8 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 const MOCK_KEY_PRIMARY = 'AIzaSyTEST_MOCK_KEY_E2E_PRIMARY_1111';
 const MOCK_KEY_SECOND = 'AIzaSyTEST_MOCK_KEY_E2E_SECOND_2222';
@@ -232,8 +234,13 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
 
-    // Key guard: Start is disabled until at least 1 API key exists, and no header Key Vault button
-    await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeDisabled();
+    // Key guard (Home v2: the CTA is never disabled): without any API key it opens the Key Vault
+    // instead of starting a session, and there is no header Key Vault button
+    await homeStartButton(page).click();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(wsMock.sessions).toHaveLength(0);
     await expect(page.getByRole('button', { name: /Key Vault/i })).toHaveCount(0);
 
     await page.getByTestId('empty-key-vault-cta').click();
@@ -284,15 +291,21 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await dialog.getByRole('button', { name: 'Đóng' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeEnabled();
+    await expect(homeStartButton(page)).toBeEnabled();
 
-    // Warmup "Về trang chủ" returns to Home cleanly
-    await page.getByRole('button', { name: /Warm-up 30s/i }).click();
+    // Warmup "Về trang chủ" returns to Home cleanly (Warm-up now starts from a Khám phá card)
+    await page
+      .getByRole('navigation', { name: 'Điều hướng chính' })
+      .getByRole('button', { name: 'Khám phá', exact: true })
+      .click();
+    await page.locator('[data-testid^="catalog-warmup-btn-"]').first().click();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hôm nay luyện nói gì?' })).toBeVisible();
 
     // ErrorFallback recovery for LL-NET-207 (SELECT_MODEL) after automatic Live fallback exhaustion
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    // The hero starts today's suggestion; pin the stored default axes (EN · A2 · Roleplay) first.
+    await setHomeAxes(page, {});
+    await homeStartButton(page).click();
     const wsErr0 = await wsMock.waitForSession(0);
     wsErr0.ws.close({ code: 1007, reason: 'Model not found' });
     const wsErr1 = await wsMock.waitForSession(1);
@@ -303,7 +316,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hôm nay luyện nói gì?' })).toBeVisible();
   });
 
   test('TC-05..07, 10..11, 15..16, 31, 38: Coach live controls, TPM warning, goAway reconnect, barge-in, hint, slow mode, and phrasebook pin', async ({
@@ -318,9 +331,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await seedActiveKeyViaUi(page, 'Key Live', MOCK_KEY_PRIMARY);
 
     // Select Coach mode (TC-38) and enter Stage via Warm-up "Bỏ qua"
-    await page.getByLabel('Chế độ').selectOption('coach');
-    await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-    await page.getByRole('button', { name: 'Bỏ qua' }).click();
+    await setHomeAxes(page, { mode: 'coach' });
+    await homeStartButton(page).click();
     await expect(page.getByText('R: Nói lại chậm hơn')).toBeVisible();
 
     const ws1 = await wsMock.waitForSession(0);
@@ -354,9 +366,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await micBtn.click();
     await expect(page.getByText('Micro rảnh tay đang bật')).toBeVisible();
 
-    // TC-06: TPM warning at >= 75% (49,000 / 65,000)
+    // TC-06: TPM warning at >= 75% (49.000 / 65.000)
     ws1.sendJson({ usageMetadata: { totalTokenCount: 49000 } });
-    await expect(page.getByText('49,000 / 65,000')).toBeVisible();
+    await expect(page.getByText('49.000 / 65.000')).toBeVisible();
     await expect(page.getByText(/Đã đạt 75% giới hạn TPM/)).toBeVisible();
 
     // TC-07: Valid handle preserved across resumable:false + goAway triggers reconnect
@@ -473,10 +485,13 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // Configure Push-to-Talk in Settings
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    // The hero starts today's suggestion; pin the stored default axes (EN · A2 · Roleplay) first.
+    await setHomeAxes(page, {});
+    await homeStartButton(page).click();
     const ws = await wsMock.waitForSession(0);
     const setupMsg = await ws.waitForSent((m) => 'setup' in m);
     expect(
@@ -531,10 +546,15 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     });
 
     await setupMockGeminiRest(page);
+    const wsMock = await setupMockLiveWs(page);
     await page.goto('/');
+    await seedActiveKeyViaUi(page);
 
-    await expect(page.getByRole('alert')).toContainText('LL-AUD-301');
-    await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeDisabled();
+    // Home v2: the CTA is never disabled; it explains LL-AUD-301 in a sheet and starts nothing.
+    await homeStartButton(page).click();
+    await expect(page.getByTestId('start-blocked-sheet')).toContainText('LL-AUD-301');
+    await expect(page.getByTestId('start-blocked-sheet')).toBeVisible();
+    expect(wsMock.sessions).toHaveLength(0);
   });
 
   test('TC-23: Lazy-loads pinyin-pro chunk only when switching to ZH and renders tone-marked Pinyin', async ({
@@ -569,7 +589,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await seedActiveKeyViaUi(page);
 
     // Start and end a quick EN session: zero pinyin-pro chunk loaded
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    // The hero starts today's suggestion; pin the stored default axes (EN · A2 · Roleplay) first.
+    await setHomeAxes(page, {});
+    await homeStartButton(page).click();
     const wsEn = await wsMock.waitForSession(0);
     wsEn.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
@@ -582,9 +604,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
     // Switch to ZH and enter Stage: pinyin-pro chunk loads on demand and Pinyin renders
-    await page.getByLabel('Ngôn ngữ').selectOption('zh');
-    await expect(page.getByLabel('Tình huống')).toContainText('nhà hàng');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { language: 'zh' });
+    await expect(page.getByTestId('home-hero-title')).toContainText('nhà hàng');
+    await homeStartButton(page).click();
 
     const wsZh = await wsMock.waitForSession(1);
     wsZh.sendJson({ setupComplete: {} });
@@ -614,9 +636,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await seedActiveKeyViaUi(page);
 
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await page.getByLabel('Phần thi TOEIC').selectOption('picture');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { track: 'exam', examPart: 'picture' });
+    await homeStartButton(page).click();
 
     const wsPic = await wsMock.waitForSession(0);
     const setupMsg = await wsPic.waitForSent((m) => 'setup' in m);
@@ -667,9 +688,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
     // Q8 Info Card HTML table + sharedPrepGroupId scratchpad Q8 -> Q9 readOnly persistence
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await page.getByLabel('Phần thi TOEIC').selectOption('info');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { track: 'exam', examPart: 'info' });
+    await homeStartButton(page).click();
 
     const wsInfo = await wsMock.waitForSession(1);
     wsInfo.sendJson({ setupComplete: {} });
@@ -712,8 +732,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     rest.setEvalScenario('toeic_partial');
 
-    // End Q9 early -> verify TOEIC partial-part warning badge in Debrief, then Q11 Opinion
-    await endStageSession(page);
+    // End Q9 early ("Nộp bài (nộp sớm)" replaces "Kết thúc phiên" in exams, WP-2.5) -> verify TOEIC
+    // partial-part warning badge in Debrief, then Q11 Opinion
+    await page.getByRole('button', { name: 'Nộp sớm' }).click();
     await page.getByRole('button', { name: 'Xác nhận chấm phần đã làm' }).click();
     await expect(page.getByRole('heading', { name: 'Tổng kết & Chấm điểm' })).toBeVisible();
     await expect(page.getByText('Ước lượng theo Part — mẫu nhỏ')).toBeVisible();
@@ -721,9 +742,8 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
     rest.setEvalScenario('default');
 
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await page.getByLabel('Phần thi TOEIC').selectOption('opinion');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { track: 'exam', examPart: 'opinion' });
+    await homeStartButton(page).click();
 
     const wsOpinion = await wsMock.waitForSession(2);
     wsOpinion.sendJson({ setupComplete: {} });
@@ -752,7 +772,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await seedActiveKeyViaUi(page);
 
     // TC-20: Empty session produces LL-EVAL-505 with 0 Evaluator REST requests
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    // The hero starts today's suggestion; pin the stored default axes (EN · A2 · Roleplay) first.
+    await setHomeAxes(page, {});
+    await homeStartButton(page).click();
     const wsEmpty = await wsMock.waitForSession(0);
     wsEmpty.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
@@ -763,11 +785,13 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     // Switch to PTT and configure Evaluator 429 for TC-19
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
     rest.setEvalMode('429');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, {});
+    await homeStartButton(page).click();
     const wsActive = await wsMock.waitForSession(1);
     wsActive.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
@@ -814,6 +838,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     // WP-2.4: Settings is organised in ordered groups; no legacy sync-token clutter
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
     const settingsGroups = [
       'Kết nối AI',
       'Luyện nói',
@@ -824,7 +849,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
       'Nâng cao',
       'Vùng nguy hiểm',
     ];
-    await expect(page.locator('section[id^="settings-group-"] > header > h2')).toHaveText(
+    await expect(page.locator('section[id^="settings-group-"] [id$="-name"]')).toHaveText(
       settingsGroups,
     );
     await expect(
@@ -881,7 +906,9 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await seedActiveKeyViaUi(page);
 
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    // The hero starts today's suggestion; pin the stored default axes (EN · A2 · Roleplay) first.
+    await setHomeAxes(page, {});
+    await homeStartButton(page).click();
     const ws = await wsMock.waitForSession(0);
     ws.sendJson({ setupComplete: {} });
     await expect(page.getByText('Đang lắng nghe bạn...')).toBeVisible();
@@ -997,22 +1024,27 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
 
     await expect(page.getByText('Đã kết nối Google')).toBeVisible();
     await expect(page.getByText('e2e@example.com')).toBeVisible();
     await expect(page.getByTestId('legacy-sync-token-details')).toHaveCount(0);
-    // WP-2.4 / OD-07: `/api/auth/vault-key` is not mocked here, so the copy must NOT claim the key is synced.
-    await expect(page.getByTestId('google-key-sync-badge')).toContainText('chưa đồng bộ được key');
+    // BR-35 / OD-07: key sync is opt-in (off by default), so signing in must NOT claim the key is synced.
+    await expect(page.getByTestId('google-key-sync-badge')).toContainText(
+      'Đồng bộ API key đang tắt',
+    );
+    await expect(page.getByTestId('key-sync-enable-btn')).toBeVisible();
 
     await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 1/)).toBeVisible();
 
     // TC-41: Verify 2-way delta pull persisted pulled phrasebook entry and renders in UI Phrasebook
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Sổ tay cụm câu' }).click();
     await expect(page.getByText('hit the ground running')).toBeVisible();
     await expect(page.getByText('bắt tay vào việc ngay lập tức và hiệu quả')).toBeVisible();
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await openAllSettingsGroups(page);
 
     const syncPanel = page.getByRole('region', { name: /Đồng bộ đám mây/i });
 
@@ -1026,7 +1058,7 @@ test.describe('M1 Core Web/PWA E2E Flows', () => {
     await page.getByTestId('google-sync-now-btn').click();
     await expect(syncPanel.getByRole('alert')).toContainText('LL-SYNC-802');
 
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
-    await expect(page.getByRole('heading', { name: 'Chọn cấu hình luyện nói' })).toBeVisible();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Hôm nay luyện nói gì?' })).toBeVisible();
   });
 });

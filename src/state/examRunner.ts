@@ -18,11 +18,81 @@ import {
   ensureActiveUserTurn,
   finalizeActiveUserTurn,
   recordDiagnostic,
+  shouldMicGateBeOpen,
   transitionReadySubState,
 } from './sessionStateOps';
 import type { ExamRuntimeState, SessionRuntime, SessionRuntimeDeps } from './sessionTypes';
 
 const EXAM_READING_WATCHDOG_MS = 15_000;
+
+/** Static `'self'` cue played before the mic opens for a timed answer (`UX-MODE-02`). */
+export const EXAM_BEEP_URL = '/audio/exam-beep.wav';
+const EXAM_BEEP_MAX_WAIT_MS = 1_500;
+
+/**
+ * Exam clock holds. One exam session exists at a time, so module state is enough and keeps
+ * `ExamRuntimeState` untouched. `modalPaused` is a practice-mode "Nộp bài" confirmation;
+ * `reconnectPausedSec` is how long the clock stood still while the connection was down.
+ */
+let examClockPausedByModal = false;
+let examReconnectPausedSec = 0;
+
+/** Clears both holds; called when an exam session is built. */
+export function resetExamClockHolds(): void {
+  examClockPausedByModal = false;
+  examReconnectPausedSec = 0;
+}
+
+/** Practice mode only: the clock stands still while the early-submit dialog is open (`UX-MODE-08`). */
+export function setExamClockPausedByModal(paused: boolean): void {
+  examClockPausedByModal = paused;
+}
+
+/** Seconds the clock was held because of a lost connection this session (`UX-MODE-07`). */
+export function getExamReconnectPausedSec(): number {
+  return examReconnectPausedSec;
+}
+
+/** True when this 1s tick must not count: not `Ready` (e.g. `Reconnecting`) or a practice dialog is open. */
+function holdExamClockTick(deps: SessionRuntimeDeps): boolean {
+  const { sessionState } = deps.get();
+  if (sessionState !== 'Ready') {
+    if (sessionState === 'Reconnecting') {
+      examReconnectPausedSec += 1;
+    }
+    return true;
+  }
+  return examClockPausedByModal;
+}
+
+/** Plays the speak cue with the gate still closed; resolves when done, failed or after a cap. */
+async function playExamBeep(rt: SessionRuntime): Promise<void> {
+  const audio = rt.adapters.audio;
+  if (typeof audio.playStaticAudioUrl !== 'function') {
+    return;
+  }
+  let capTimer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  try {
+    await Promise.race([
+      audio.playStaticAudioUrl(EXAM_BEEP_URL, { rate: 1.0 }),
+      new Promise<void>((resolve) => {
+        capTimer = setTimeout(() => {
+          timedOut = true;
+          resolve();
+        }, EXAM_BEEP_MAX_WAIT_MS);
+      }),
+    ]);
+  } catch {
+    // The cue is a convenience; a failed beep must never block the answer.
+  } finally {
+    clearTimeout(capTimer);
+    if (timedOut) {
+      // A stuck cue would keep `isPlaying()` true and the gate closed for good (BR-07).
+      audio.flushPlayback();
+    }
+  }
+}
 const MAX_PREFETCHED_STATIC_AUDIO = 24;
 const prefetchedStaticAudioCache = new Map<string, ArrayBuffer>();
 const prefetchedStaticAudioInFlight = new Set<string>();
@@ -156,6 +226,7 @@ export function buildInitialExamSetup(
       ? rawExamPack.questions.filter((q) => q.partId === examPartFilter)
       : rawExamPack.questions;
   const questions = filtered.length > 0 ? filtered : rawExamPack.questions;
+  resetExamClockHolds();
   return {
     examPack: { ...rawExamPack, questions },
     examState: {
@@ -230,6 +301,8 @@ export function enterExamSpeakPhase(
         }
       : null,
   }));
+  // The beep keeps the mic closed for up to 1.5 s: the answer clock must not run meanwhile.
+  let awaitingBeep = false;
   const isFlexiblePttWait = question.turnControlMode === 'flexible_ptt';
   if (isFlexiblePttWait) {
     rt.examActivityOpen = false;
@@ -238,14 +311,43 @@ export function enterExamSpeakPhase(
   } else {
     transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking');
     ensureActiveUserTurn(deps.get, rt);
-    rt.adapters.audio.setMicGate(true);
-    rt.wsClient.sendActivityStart();
-    rt.examActivityOpen = true;
+    const openSpeakMic = () => {
+      rt.adapters.audio.setMicGate(shouldMicGateBeOpen(deps.get(), rt));
+      rt.wsClient.sendActivityStart();
+      rt.examActivityOpen = true;
+    };
+    if (resumeRemainingSec !== undefined) {
+      openSpeakMic();
+    } else {
+      // BR-07: cue first with the gate closed, open the mic only after it has drained.
+      rt.adapters.audio.setMicGate(false);
+      const questionToken = rt.examQuestionToken;
+      const questionIndex = deps.get().examState?.questionIndex;
+      awaitingBeep = true;
+      void playExamBeep(rt).then(() => {
+        awaitingBeep = false;
+        const live = deps.get();
+        if (
+          rt.seq !== deps.getActiveSeq() ||
+          rt.examQuestionToken !== questionToken ||
+          live.sessionState !== 'Ready' ||
+          live.examState?.phase !== 'speak' ||
+          live.examState.questionIndex !== questionIndex ||
+          rt.examActivityOpen
+        ) {
+          return;
+        }
+        openSpeakMic();
+      });
+    }
   }
 
   rt.examTimer = setInterval(() => {
     if (rt.seq !== deps.getActiveSeq()) {
       clearExamTimer(rt);
+      return;
+    }
+    if (awaitingBeep || holdExamClockTick(deps)) {
       return;
     }
     const current = deps.get().examState;
@@ -332,6 +434,9 @@ export function startExamCountdownPhase(
   rt.examTimer = setInterval(() => {
     if (rt.seq !== deps.getActiveSeq()) {
       clearExamTimer(rt);
+      return;
+    }
+    if (holdExamClockTick(deps)) {
       return;
     }
     const current = deps.get().examState;

@@ -76,6 +76,24 @@ export default defineConfig(({ mode }) => {
           display: 'standalone',
           background_color: '#f6f0e4',
           theme_color: '#f6f0e4',
+          // Launcher shortcuts only pre-select a screen (`parseDeepLink`); starting a session still
+          // needs a tap (`ADR-002`).
+          shortcuts: [
+            {
+              name: 'Nói ngay',
+              short_name: 'Nói ngay',
+              description: 'Mở tab Nói để bắt đầu buổi luyện nói',
+              url: '/?tab=speak',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Ôn lỗi',
+              short_name: 'Ôn lỗi',
+              description: 'Mở Sổ lỗi trong tab Ôn tập',
+              url: '/?screen=review&tab=mistakes',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
           icons: [
             { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
             { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -94,7 +112,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,wav}'],
           globIgnores: ['404.html'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/worklets\//, /^\/packs\//],

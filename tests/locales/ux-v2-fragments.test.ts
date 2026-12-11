@@ -1,7 +1,8 @@
 /**
  * Locale fragment contract (WP-1.0, UX-XC-20).
  *
- * `fixtures/vi-flat-snapshot.json` is the frozen 573-string baseline of the pre-split `vi.json`.
+ * `fixtures/vi-flat-snapshot.json` is the frozen baseline of the pre-split `vi.json` (573 strings; the 135 legacy keys no UI reads were
+ * removed in WP-3.5, leaving 438).
  * Work packages may ADD keys to their own fragments, but must never lose a baseline key or silently
  * change its value. The only values rewritten on purpose are listed in `INTENTIONAL_COPY_CHANGES`
  * (the snapshot already carries the new value; the old text is kept here for the audit trail):
@@ -9,6 +10,7 @@
  * - `err.cnt.ai_generation_schema_mismatch` (WP-1.4, UX-XC-19): the 51-code `err.*` catalog was
  *   rewritten against the UI glossary (audit 06 section 4) to remove jargon; this is the only
  *   pre-existing `err.*` string whose text changed. Mapping to the other 50 codes is additive.
+ * - `screens.home.title` (WP-3.7, UX-NAV-17): the Home `h1` no longer says "Chọn cấu hình luyện nói".
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -66,6 +68,10 @@ const INTENTIONAL_COPY_CHANGES: Record<string, { was: string; reason: string }> 
   'err.cnt.ai_generation_schema_mismatch': {
     was: 'Dữ liệu AI sinh ra không khớp cấu trúc chuẩn. Đã giữ nguyên kho tĩnh an toàn.',
     reason: 'WP-1.4 / UX-XC-19: jargon-free err.* copy',
+  },
+  'screens.home.title': {
+    was: 'Chọn cấu hình luyện nói',
+    reason: 'WP-3.7 / UX-NAV-17: Home v2 has no configuration form; the h1 asks what to practise',
   },
 };
 
@@ -151,8 +157,8 @@ describe('vi locale fragments (WP-1.0, UX-XC-20)', () => {
     expect(Object.keys(flatten(viDictionary)).sort()).toEqual([...owner.keys()].sort());
   });
 
-  it('keeps every key of the original vi.json (573 strings) and only intentional copy changes differ', () => {
-    expect(Object.keys(snapshot)).toHaveLength(573);
+  it('keeps every key of the original vi.json  and only intentional copy changes differ', () => {
+    expect(Object.keys(snapshot)).toHaveLength(438);
     const current = flatten(viDictionary);
     for (const [key, value] of Object.entries(snapshot)) {
       expect(current, `baseline key lost: ${key}`).toHaveProperty([key]);

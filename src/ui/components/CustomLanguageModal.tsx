@@ -1,9 +1,11 @@
+import '../../locales/lazy/components';
 import '../../locales/lazy/settings';
 import { FileUp, Globe, Trash2 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
+import { formatLanguageName } from '../utils/languageHelpers';
 import { ModalShell } from './ModalShell';
 
 export interface CustomLanguageModalProps {
@@ -83,7 +85,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
       setFeedback({
         kind: 'success',
         message: t('components.customLanguageModal.registerSuccess', {
-          name: registered.nameVi,
+          name: formatLanguageName(registered),
           code: registered.code,
         }),
       });
@@ -126,7 +128,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
             <FileUp className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
             <span>{t('components.customLanguageModal.uploadLabel')}</span>
           </span>
-          <span className="rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]">
+          <span className="rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-2xs font-medium text-[var(--text-secondary)]">
             {t('uxSettings.content.chooseJson')}
           </span>
           <input
@@ -149,7 +151,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
             value={rawJson}
             onChange={(e) => setRawJson(e.target.value)}
             placeholder={SAMPLE_PROFILE_PLACEHOLDER}
-            className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] lingo-focusable"
           />
         </label>
 
@@ -170,7 +172,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
           <button
             type="submit"
             disabled={busy || !rawJson.trim()}
-            className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('components.customLanguageModal.registerBtn')}
           </button>
@@ -197,7 +199,9 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
                   <span className="rounded bg-[var(--tint-brand-bg)] px-2 py-0.5 font-bold uppercase text-[var(--accent-text)]">
                     {profile.code}
                   </span>
-                  <span className="font-medium text-[var(--text-primary)]">{profile.nameVi}</span>
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {formatLanguageName(profile)}
+                  </span>
                   <span className="text-[var(--text-secondary)]">({profile.bcp47})</span>
                 </div>
 
@@ -207,7 +211,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
                   onClick={() => {
                     void handleRemove(profile.code);
                   }}
-                  className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+                  className="min-h-11 inline-flex items-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t('components.customLanguageModal.deleteBtn')}</span>

@@ -270,8 +270,8 @@ function collectLocaleStrings(node, out = []) {
 }
 
 /**
- * Lazy locale fragments (`src/locales/lazy/*.ts`) must ship with their screen chunks, not in the
- * entry: the longest quote-free run of each fragment must be absent from every entry asset and
+ * Lazy locale fragments (`src/locales/lazy/*.ts`) and every non-default locale (`en.ts`, `en-lazy.ts`)
+ * must ship with their own chunks, not in the entry: the longest quote-free run of each fragment must be absent from every entry asset and
  * present in at least one other chunk. Exported for unit tests.
  */
 export function findLazyLocaleLeaks(lazyFragments, entryTexts, otherTexts) {
@@ -305,6 +305,18 @@ function assertLazyLocalesOutOfEntry(entryAbsPaths) {
     for (const match of source.matchAll(/from\s+'\.\.\/vi\/([\w.]+\.json)'/g)) {
       const json = JSON.parse(readFileSync(resolve(REPO_ROOT, 'src/locales/vi', match[1]), 'utf8'));
       lazyFragments.push({ name: match[1], strings: collectLocaleStrings(json) });
+    }
+  }
+  // `WP-3.9`: every non-default locale ships in its own chunks (`src/locales/<code>.ts` and
+  // `<code>-lazy.ts`), so none of its strings may sit in the entry chunk either.
+  const localesDir = resolve(REPO_ROOT, 'src/locales');
+  for (const file of readdirSync(localesDir).filter((name) =>
+    /^[a-z]{2}(?:-lazy)?\.ts$/.test(name),
+  )) {
+    const source = readFileSync(resolve(localesDir, file), 'utf8');
+    for (const match of source.matchAll(/from\s+'\.\/([a-z]{2})\/([\w.]+\.json)'/g)) {
+      const json = JSON.parse(readFileSync(resolve(localesDir, match[1], match[2]), 'utf8'));
+      lazyFragments.push({ name: `${match[1]}/${match[2]}`, strings: collectLocaleStrings(json) });
     }
   }
   const entrySet = new Set(entryAbsPaths);

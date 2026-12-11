@@ -13,6 +13,10 @@ export interface PhaseTimer {
   seconds: number;
   /** Count-up timers turn "over" past this many seconds. */
   softLimitSec?: number;
+  /** `lg` (default `md`) for the monologue clocks that are the main thing on screen. */
+  size?: 'md' | 'lg';
+  /** Keeps a stable test hook per mode (`diary-remaining-clock`, `drill432-clock`, ...). */
+  testId?: string;
 }
 export interface PhaseAction {
   label: string;
@@ -25,7 +29,7 @@ export interface PhaseBarProps {
   topic?: string;
   steps: ReadonlyArray<PhaseStep>;
   timer?: PhaseTimer;
-  progress?: { label: string; current: number; total: number };
+  progress?: { label: string; current: number; total: number; testId?: string };
   status?: 'ready' | 'running' | 'paused' | 'reconnecting' | 'done';
   /** Exactly one primary call to action (`UX-MODE-22`). */
   primaryAction?: PhaseAction;
@@ -59,16 +63,27 @@ export function PhaseBar({
           {status === 'reconnecting' && (
             <Badge tone="warning">{t('uxPrimitives.phaseBar.reconnecting')}</Badge>
           )}
+          {status === 'ready' && <Badge tone="info">{t('uxPrimitives.phaseBar.ready')}</Badge>}
+          {status === 'done' && <Badge tone="success">{t('uxPrimitives.phaseBar.done')}</Badge>}
           {progress && (
-            <Badge tone="neutral">{t('uxPrimitives.phaseBar.progress', progress)}</Badge>
+            <Badge tone="neutral" data-testid={progress.testId}>
+              {t('uxPrimitives.phaseBar.progress', {
+                label: progress.label,
+                current: progress.current,
+                total: progress.total,
+              })}
+            </Badge>
           )}
           {timer && timer.kind !== 'none' && (
             <span
               role="timer"
               aria-live="off"
               aria-label={t('uxPrimitives.phaseBar.timerLabel')}
+              data-testid={timer.testId}
               data-over={over || undefined}
-              className="tabular-nums text-base font-bold text-fg data-[over=true]:text-[var(--state-recording)]"
+              className={`tabular-nums font-bold text-fg data-[over=true]:text-[var(--state-recording)] ${
+                timer.size === 'lg' ? 'text-3xl leading-none' : 'text-base'
+              }`}
             >
               {formatClock(timer.seconds)}
             </span>

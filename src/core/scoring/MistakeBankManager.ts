@@ -6,13 +6,14 @@ import type {
   PhrasebookEntry,
   TrainingMode,
 } from '../storage/types';
+import { PHRASE_SRS_INTERVAL_DAYS } from './phraseSrs';
 
 const DEFAULT_INJECTION_LIMIT = 2;
 const RESOLVE_CONFIRMATION_THRESHOLD = 3;
 const ONE_DAY_MS = 86_400_000;
 
 export const MISTAKE_SRS_INTERVAL_DAYS = [1, 3, 7, 21] as const;
-export const PHRASE_SRS_INTERVAL_DAYS = [1, 3, 7, 14] as const;
+export { PHRASE_SRS_INTERVAL_DAYS };
 
 export interface MistakeSelectionOptions {
   now?: number;
@@ -27,7 +28,7 @@ export function isPhonologicalMistakeCategory(category: MistakeCategory): boolea
 
 /** Returns true when a non-deleted mistake is due for review/injection at `now`. */
 export function isMistakeDue(entry: MistakeEntry, now = Date.now()): boolean {
-  if (entry.deletedAt) {
+  if (entry.deletedAt || entry.dismissedAt) {
     return false;
   }
   return entry.status === 'open'
@@ -71,7 +72,7 @@ export function findMistakeByExtractedPattern(
   const targetKey = makeMistakeKey(language, category, patternSummary);
   let resolvedMatch: MistakeEntry | undefined;
   for (const entry of mistakes) {
-    if (entry.deletedAt) {
+    if (entry.deletedAt || entry.dismissedAt) {
       continue;
     }
     if (makeMistakeKey(entry.language, entry.category, entry.patternSummary) !== targetKey) {
@@ -122,6 +123,10 @@ export function applyResolvedMistakes(
   for (const resolvedId of uniqueResolvedIds) {
     const target = byId.get(resolvedId);
     if (!target || target.deletedAt) {
+      continue;
+    }
+
+    if (target.dismissedAt) {
       continue;
     }
 
@@ -176,7 +181,11 @@ export function selectTopInjectedMistakes(
   }
 
   const openMistakes = mistakes.filter(
-    (entry) => entry.language === language && entry.status === 'open' && !entry.deletedAt,
+    (entry) =>
+      entry.language === language &&
+      entry.status === 'open' &&
+      !entry.deletedAt &&
+      !entry.dismissedAt,
   );
 
   if (!opts?.preferDueSrs && !opts?.includeRetentionCheck) {
@@ -296,6 +305,11 @@ export function mergeEvaluationMistakes(
 
     const key = makeMistakeKey(language, extracted.category, trimmedSummary);
     const match = byPatternKey.get(key);
+
+    if (match?.dismissedAt) {
+      // The learner said "not a mistake": keep it out of the bank instead of re-opening it.
+      continue;
+    }
 
     if (match) {
       match.occurrences += 1;

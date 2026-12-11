@@ -17,6 +17,7 @@ export {
   closeExamActivity,
   completeFlexibleExamTurn,
   enterExamSpeakPhase,
+  getExamReconnectPausedSec,
 } from './examRunner';
 export {
   handleAttemptReconnect,

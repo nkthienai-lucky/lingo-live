@@ -1,0 +1,108 @@
+{
+  "pill": {
+    "idle": "Mic is off",
+    "connecting": "Connecting",
+    "reconnecting": "Reconnecting",
+    "error": "Disconnected",
+    "examLocked": "Mic locked — exam phase",
+    "examRecording": "Recording your exam",
+    "locked": "Mic temporarily locked",
+    "aiModel": "Playing the model sentence",
+    "betweenRounds": "Break between rounds",
+    "aiSpeaking": "AI is replying",
+    "aiFinishing": "AI is finishing…",
+    "waitingAi": "AI is thinking",
+    "paused": "Mic paused",
+    "listening": "Your turn",
+    "userSpeaking": "Recording your voice",
+    "pttIdle": "Hold to talk"
+  },
+  "aiSpeakingBargeIn": "AI is speaking — tap to interrupt",
+  "aiSpeakingBargeInSub": "Mic is paused while the AI speaks",
+  "clockLabel": "Speaking time: {{time}}",
+  "announce": {
+    "user": "Your turn",
+    "ai": "AI's turn"
+  },
+  "connect": {
+    "stepsLabel": "Connection progress",
+    "stepOpen": "Opening connection",
+    "stepSetup": "Configuring session",
+    "timeout": "{{sec}}/10 seconds"
+  },
+  "reconnect": {
+    "attempt": "Reconnecting ({{attempt}}/3)",
+    "generic": "Reconnecting the session",
+    "micSwitch": "Switching mic mode — reconnecting (~1 second)",
+    "directionSwap": "Switching translation direction — reconnecting",
+    "tpmRollover": "Refreshing the session to keep the conversation going",
+    "endNow": "End & grade what you've said",
+    "counter": "Attempt {{attempt}}/3"
+  },
+  "waveform": {
+    "regionLabel": "Turn status",
+    "finishing": "AI is finishing…",
+    "tooQuiet": "Too quiet — move closer to the mic",
+    "signalClear": "Clear voice signal",
+    "recording": "Recording from the mic",
+    "aiLive": "Live reply",
+    "setupChannel": "Setting up the audio channel",
+    "evaluating": "Putting the evaluation together",
+    "keepContext": "Keeping the conversation intact"
+  },
+  "endConfirm": {
+    "title": "End & grade?",
+    "body": "The session will be graded on what you've said so far. Press Enter to end, Esc to stay.",
+    "confirm": "End & grade",
+    "cancel": "Keep practicing"
+  },
+  "nudge": {
+    "stuck": "Stuck for ideas? Open the hint [{{key}}] or quickly look up Vietnamese → target language.",
+    "openHint": "Open hint [{{key}}]"
+  },
+  "modeSwitch": {
+    "title": "Change mic mode?",
+    "body": "Changing the mode reconnects the session (~1 second). The mic is paused meanwhile.",
+    "confirm": "Change mode",
+    "cancel": "Keep current"
+  },
+  "micModes": {
+    "label": "Mic mode",
+    "handsFree": "Hands-free",
+    "pttHold": "Press and hold",
+    "pttToggle": "Tap to toggle",
+    "menuItem": "Mic: {{mode}}"
+  },
+  "micLost": {
+    "message": "The mic was disconnected (headphones unplugged or device changed). Turn it back on to keep talking.",
+    "restart": "Turn the mic back on"
+  },
+  "permission": {
+    "deniedIntro": "The browser is blocking the mic, so it can't ask again. Turn it on manually:",
+    "ios": "Settings › LingoLive › Microphone (or Settings › Safari › Microphone if you use the browser), switch it on, then return to the app.",
+    "android": "App info › Permissions › Microphone › Allow, then return to the app.",
+    "safari": "Safari › Settings for This Website › Microphone › Allow for this site.",
+    "chrome": "Click the lock icon next to the address bar › Microphone › Allow, then reload if asked.",
+    "retry": "I've allowed it, try again"
+  },
+  "bargeInHoldHint": "Hold the mic button for about 0.3 seconds to interrupt the AI.",
+  "flushTurn": "Send to AI now",
+  "tpm": {
+    "ringLabel": "Session usage {{pct}}%",
+    "endAndGrade": "End & grade",
+    "continue": "Continue"
+  },
+  "shortcuts": {
+    "escape": "Esc: Close / End session",
+    "hintAlt": "Alt+H: Open hint",
+    "replayAlt": "Alt+R: Say it again, slower",
+    "transcriptAlt": "Alt+T: Change text display level"
+  },
+  "stage": {
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "twistActive": "Surprise twist activated",
+    "twistHidden": "Hidden twist (waiting for turn 2)",
+    "twistTrigger": "Trigger the twist!"
+  }
+}

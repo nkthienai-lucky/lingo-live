@@ -1,17 +1,20 @@
+import '../../locales/lazy/components';
 import { AlertTriangle, Cloud, LogOut, RefreshCw, ShieldAlert } from 'lucide-react';
+import { formatDateTime } from '../utils/format';
 import { useState } from 'react';
 import { createAppError, LingoAppError, type LingoErrorCode } from '../../core/errors/AppError';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
-import { formatUiError } from '../utils/formatUiError';
+import { formatUiError, resolveErrorMessage } from '../utils/formatUiError';
 import { ConfirmDialog } from './settings/ConfirmDialog';
+import { KeySyncControl } from './settings/KeySyncControl';
 import { KeySyncNotice } from './settings/KeySyncNotice';
 
 function formatSyncTime(ts: number | null | undefined): string {
   if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) {
     return t('components.cloudSyncSettingsPanel.neverSynced');
   }
-  return new Date(ts).toLocaleString('vi-VN');
+  return formatDateTime(ts);
 }
 
 function GoogleMarkIcon() {
@@ -83,10 +86,7 @@ export function CloudSyncSettingsPanel() {
   const avatarLetter = (googleUser?.name?.trim()[0] || googleUser?.email?.[0] || 'G').toUpperCase();
 
   return (
-    <section
-      aria-label={t('uxSettings.sync.region')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
-    >
+    <section aria-label={t('uxSettings.sync.region')} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
@@ -137,7 +137,7 @@ export function CloudSyncSettingsPanel() {
           <button
             type="button"
             onClick={() => clearGoogleAuthError()}
-            className="lingo-press lingo-focusable min-h-9 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)]"
+            className="lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 rounded-lg px-2 font-semibold hover:bg-[var(--bg-surface)]"
           >
             {t('uxSettings.sync.close')}
           </button>
@@ -197,6 +197,7 @@ export function CloudSyncSettingsPanel() {
           </div>
 
           <KeySyncNotice testId="google-key-sync-badge" />
+          <KeySyncControl onError={(err) => reportError(err, 'LL-SYNC-802')} />
 
           {syncBusy && (
             <div
@@ -251,7 +252,7 @@ export function CloudSyncSettingsPanel() {
           )}
           <div className="flex flex-col gap-0.5">
             <span className="font-semibold">{syncError.code}</span>
-            <span>{syncError.userMessageVi}</span>
+            <span>{resolveErrorMessage(syncError)}</span>
           </div>
         </div>
       )}

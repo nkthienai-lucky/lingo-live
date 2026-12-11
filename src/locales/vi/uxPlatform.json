@@ -1,1 +1,21 @@
-{}
+{
+  "wakeLock": {
+    "denied": "Không giữ được màn hình sáng. Hãy tắt chế độ tiết kiệm pin hoặc tăng thời gian khóa màn hình để phiên không bị ngắt."
+  },
+  "hotkey": {
+    "footer": "Ctrl/Cmd+Shift+Space: Nói khi đang ở cửa sổ khác",
+    "failed": "Không đăng ký được phím tắt toàn cục {{shortcut}} (có thể ứng dụng khác đang dùng). Bạn vẫn dùng được phím Space trong ứng dụng."
+  },
+  "bluetooth": {
+    "title": "Có vẻ bạn đang dùng mic Bluetooth",
+    "body": "Mic tai nghe Bluetooth thường thu chất lượng điện thoại, nên điểm phát âm có thể kém chính xác. Hãy thử mic điện thoại kèm tai nghe có dây hoặc loa. Đây chỉ là suy đoán theo tên thiết bị, độ tin cậy trung bình."
+  },
+  "openSettings": "Mở cài đặt ứng dụng",
+  "install": {
+    "title": "Cài LingoLive để mở nhanh hơn",
+    "body": "Ứng dụng chạy toàn màn hình và dùng lại được khi mạng yếu.",
+    "action": "Cài đặt",
+    "later": "Để sau",
+    "iosSteps": "Trên Safari: chạm nút Chia sẻ, rồi chọn “Thêm vào MH chính”."
+  }
+}

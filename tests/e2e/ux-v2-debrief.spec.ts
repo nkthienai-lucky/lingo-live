@@ -6,6 +6,8 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
+import { setupEvaluatorRest } from './helpers/mockEvaluator';
 
 /**
  * UX v2 Debrief (`WP-2.3`): the waiting screen shows real steps, the finished Debrief reads
@@ -22,95 +24,11 @@ function onlyMobileProjects(testInfo: TestInfo): void {
   );
 }
 
-interface EvalController {
-  setEvalDelayMs(ms: number): void;
-}
-
-async function setupEvaluatorRest(page: Page): Promise<EvalController> {
-  let evalDelayMs = 0;
-
-  await page.route('https://generativelanguage.googleapis.com/v1beta/**', async (route) => {
-    const url = route.request().url();
-
-    if (url.includes('/v1beta/models?') || url.endsWith('/v1beta/models')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          models: [
-            { name: 'models/gemini-4-live', supportedGenerationMethods: ['bidiGenerateContent'] },
-            { name: 'models/gemini-3.6-flash', supportedGenerationMethods: ['generateContent'] },
-          ],
-        }),
-      });
-      return;
-    }
-
-    if (url.includes(':generateContent')) {
-      if (evalDelayMs > 0) {
-        await new Promise((resolve) => setTimeout(resolve, evalDelayMs));
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify({
-                      overallBand: '6.5',
-                      cefrEquivalent: 'B2',
-                      dimensions: [
-                        { key: 'fluency', labelVi: 'Độ trôi chảy', score: 7, maxScore: 9 },
-                        { key: 'lexical', labelVi: 'Từ vựng', score: 6, maxScore: 9 },
-                        { key: 'grammar', labelVi: 'Ngữ pháp', score: 5, maxScore: 9 },
-                        { key: 'pronunciation', labelVi: 'Phát âm', score: 7, maxScore: 9 },
-                      ],
-                      audioPronunciationNotesVi: 'Nói khá trôi chảy. Âm cuối cần rõ hơn.',
-                      contextualFillerCount: 1,
-                      upgradeLadder: [
-                        {
-                          userSaid: 'I go to work by bus yesterday.',
-                          naturalTargetBand: 'I went to work by bus yesterday.',
-                          plusOneBand: 'I took the bus to work yesterday.',
-                          whyBetterVi: 'Dùng thì quá khứ đơn.',
-                        },
-                      ],
-                      extractedMistakes: [
-                        {
-                          category: 'grammar_tense',
-                          patternSummary: 'Quên chia quá khứ',
-                          userUtterance: 'I go to work by bus yesterday.',
-                          correctedUtterance: 'I went to work by bus yesterday.',
-                          explanationVi: 'Mốc thời gian yesterday cần động từ quá khứ.',
-                        },
-                      ],
-                      resolvedMistakeIds: [],
-                    }),
-                  },
-                ],
-              },
-            },
-          ],
-        }),
-      });
-      return;
-    }
-
-    await route.abort();
-  });
-
-  return {
-    setEvalDelayMs(ms) {
-      evalDelayMs = ms;
-    },
-  };
-}
-
 async function speakOneTurnAndEnd(page: Page, wsMock: Awaited<ReturnType<typeof setupMockLiveWs>>) {
-  await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+  // The hero starts today's suggestion (a Voice Diary for a new learner); pin the stored default
+  // axes (Roleplay) so the Turn Pill starts in "Lượt của bạn".
+  await setHomeAxes(page, {});
+  await homeStartButton(page).click();
   const ws = await wsMock.waitForSession(0);
   ws.sendJson({ setupComplete: {} });
   // On a phone the Turn Pill replaces the waveform orb (`UX-STG-15`), so the listening state is its label.

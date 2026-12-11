@@ -176,7 +176,7 @@ export function SegmentedControl<T extends string | number>({
       : `inline-flex flex-nowrap ${fullWidth ? 'w-full' : ''}`;
   const sizeClasses =
     size === 'sm'
-      ? 'min-h-9 px-2 sm:px-2.5 py-1 text-xs'
+      ? 'min-h-9 max-sm:min-h-11 px-2 sm:px-2.5 py-1 text-xs'
       : 'min-h-10 max-sm:min-h-11 px-2.5 sm:px-3 py-1.5 text-xs';
 
   const thumbClasses =

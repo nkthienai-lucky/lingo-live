@@ -141,14 +141,29 @@ jobs:
           DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
           set -euo pipefail
-          curl -sfL "${DEPLOY_URL}/manifest.webmanifest" | grep -q '"LingoLive"'
-          curl -sfI "${DEPLOY_URL}/icons/icon-192.png" | grep -qi "200"
-          curl -sfI "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
-          curl -sfL "${DEPLOY_URL}/sw.js" | grep -q "workbox"
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errors -L "${DEPLOY_URL}/manifest.webmanifest" | grep -q '"LingoLive"'
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errors -I "${DEPLOY_URL}/icons/icon-192.png" | grep -qi "200"
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errors -I "${DEPLOY_URL}/icons/icon-512.png" | grep -qi "200"
+          curl -sf --retry 6 --retry-delay 5 --retry-all-errors -L "${DEPLOY_URL}/sw.js" | grep -q "workbox"
+
+      - name: Cache Playwright browsers
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
 
       - name: Install Playwright Chromium for Post-Deploy Smoke
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
-        run: npx playwright install --with-deps chromium
+        run: |
+          # apt mirrors on shared runners occasionally fail (exit 100); retry before failing the job.
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "playwright install attempt $attempt failed; retrying"
+            sudo apt-get update >/dev/null 2>&1 || true
+            sleep 10
+          done
+          exit 1
 
       - name: Post-Deploy Playwright Live PWA Smoke Check
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
@@ -203,11 +218,22 @@ jobs:
           ROUTES=("/" "/?screen=library" "/?screen=settings")
           for r in 0 1 2; do
             for i in 1 2 3 4 5; do
-              npx --yes lighthouse@12.8.2 "${DEPLOY_URL}${ROUTES[$r]}" \
-                --only-categories=performance,accessibility \
-                --output=json \
-                --output-path="/tmp/lighthouse-report-${r}-${i}.json" \
-                --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"
+              # Chrome occasionally fails to start on a shared runner ("waiting for dynamic debugging
+              # port"); that is infrastructure, not the page, so retry the run instead of failing the job.
+              ok=0
+              for attempt in 1 2 3; do
+                if npx --yes lighthouse@12.8.2 "${DEPLOY_URL}${ROUTES[$r]}" \
+                  --only-categories=performance,accessibility \
+                  --output=json \
+                  --output-path="/tmp/lighthouse-report-${r}-${i}.json" \
+                  --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage"; then
+                  ok=1
+                  break
+                fi
+                echo "Lighthouse run ${r}-${i} attempt ${attempt} failed to launch; retrying"
+                sleep 5
+              done
+              [ "$ok" = 1 ] || { echo "Lighthouse could not run for ${ROUTES[$r]}"; exit 1; }
             done
           done
           node -e '
@@ -223,6 +249,11 @@ jobs:
               for (let i = 1; i <= 5; i += 1) {
                 const report = JSON.parse(fs.readFileSync(`/tmp/lighthouse-report-${r}-${i}.json`, "utf8"));
                 perfs.push(report.categories?.performance?.score ?? 0);
+                const au = report.audits ?? {};
+                const num = (k) => Math.round(au[k]?.numericValue ?? -1);
+                console.log(
+                  `  ${route} run${i}: FCP=${num("first-contentful-paint")} LCP=${num("largest-contentful-paint")} TBT=${num("total-blocking-time")} CLS=${(au["cumulative-layout-shift"]?.numericValue ?? -1).toFixed(3)} SI=${num("speed-index")} reqs=${au["network-requests"]?.details?.items?.length ?? -1} bytes=${num("total-byte-weight")}`,
+                );
                 a11ys.push(report.categories?.accessibility?.score ?? 0);
               }
               const medPerf = median(perfs);

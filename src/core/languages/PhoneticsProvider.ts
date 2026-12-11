@@ -1,6 +1,5 @@
 import type { LanguageProfile } from '../storage/types';
 import { type JaRubyParseResult, parseJaRuby, stripJaRubyAnnotations } from './JaRubyParser';
-import { romanizeKorean } from './KoRomanizer';
 
 /** Subset of `pinyin-pro` exports required for tone-marked Mandarin Pinyin rendering. */
 export interface PinyinProModule {
@@ -157,6 +156,7 @@ export class KoRomanizerProvider implements PhoneticsProvider {
     if (trimmed.length === 0) {
       return undefined;
     }
+    const { romanizeKorean } = await import('./KoRomanizer');
     const romanized = romanizeKorean(trimmed);
     return romanized.length > 0 ? romanized : undefined;
   }

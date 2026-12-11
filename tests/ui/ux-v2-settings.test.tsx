@@ -8,8 +8,14 @@ import { CloudSyncSettingsPanel } from '../../src/ui/components/CloudSyncSetting
 import { GeminiApiKeyPanel } from '../../src/ui/components/GeminiApiKeyPanel';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
 import { seriousAxeViolations } from './helpers/axeScan';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
 
-const FORBIDDEN_WHEN_SYNCED = /chỉ lưu cục bộ|đầu-cuối|đầu cuối|end-to-end|E2EE/i;
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
+
+const FORBIDDEN_WHEN_SYNCED = /chỉ lưu cục bộ|chỉ trên máy này/i;
 
 function makeKey(overrides: Partial<ApiKeyProfile> = {}): ApiKeyProfile {
   return {
@@ -26,13 +32,14 @@ function makeKey(overrides: Partial<ApiKeyProfile> = {}): ApiKeyProfile {
 }
 
 function signedIn(extra: Record<string, unknown> = {}) {
-  useAppStore.setState({
+  useAppStore.setState((s) => ({
     googleAuthStatus: 'signed_in',
     googleDbReady: true,
-    googleKeySyncActive: true,
+    keySyncUnlocked: true,
+    settings: { ...s.settings, syncIncludeApiKeys: true },
     googleUser: { id: 'g:1', email: 'lan@example.com', name: 'Lan Pham' },
     ...extra,
-  });
+  }));
 }
 
 describe('WP-2.4 Settings v2', () => {
@@ -49,7 +56,9 @@ describe('WP-2.4 Settings v2', () => {
   describe('group order & structure (UX-NAV-46)', () => {
     it('renders the eight groups in priority order as h2 headings', () => {
       render(<SettingsScreen />);
-      const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+      const h2 = screen
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.querySelector('[id$="-name"]')?.textContent);
       expect(h2).toEqual([
         'Kết nối AI',
         'Luyện nói',
@@ -60,6 +69,42 @@ describe('WP-2.4 Settings v2', () => {
         'Nâng cao',
         'Vùng nguy hiểm',
       ]);
+    });
+
+    it('shows a "minutes of speaking to tokens" table next to the key (UX-BM-07)', () => {
+      render(<SettingsScreen />);
+      const table = within(screen.getByTestId('settings-token-table')).getByRole('table');
+      expect(within(table).getAllByRole('row')).toHaveLength(4);
+      expect(table).toHaveTextContent('10 phút');
+      expect(table).toHaveTextContent('≈ 15.000');
+      expect(screen.getByTestId('settings-token-table')).toHaveTextContent('chưa tính phần AI');
+    });
+
+    it('is ONE surface: every row carries a summary of its current values and there is no jump nav', () => {
+      useSettingsGroupsStore.setState({ open: {}, initialized: true });
+      useAppStore.setState({ apiKeys: [], activeKeyId: null });
+      render(<SettingsScreen />);
+      expect(screen.queryByRole('navigation', { name: /nhóm cài đặt/i })).toBeNull();
+      const summary = (id: string) => screen.getByTestId(`settings-group-summary-${id}`);
+      expect(summary('connect')).toHaveTextContent('Chưa có key');
+      expect(summary('speaking')).toHaveTextContent(/Nhấn và giữ · \d+ phút\/ngày/);
+      expect(summary('a11y')).toHaveTextContent('Mặc định');
+      expect(summary('appearance')).toHaveTextContent(/Tiếng Việt/);
+      expect(summary('data')).toHaveTextContent('Chỉ trên máy này');
+      expect(summary('content')).toHaveTextContent('Chưa có nội dung');
+      expect(summary('advanced')).toHaveTextContent('Model tự động');
+      // Row and content share a card: the heading's section is the only container of its own panel.
+      const section = document.getElementById('settings-group-speaking') as HTMLElement;
+      expect(section.querySelector('#settings-group-speaking-panel')).not.toBeNull();
+    });
+
+    it('counts changed accessibility options in the summary', () => {
+      useSettingsGroupsStore.setState({ open: {}, initialized: true });
+      useAppStore.setState((s) => ({
+        settings: { ...s.settings, hapticsEnabled: false, transcriptFontScale: 'lg' },
+      }));
+      render(<SettingsScreen />);
+      expect(screen.getByTestId('settings-group-summary-a11y')).toHaveTextContent('2 tuỳ chỉnh');
     });
 
     it('has no serious/critical axe violations', async () => {
@@ -93,6 +138,18 @@ describe('WP-2.4 Settings v2', () => {
       fireEvent.click(within(group).getByRole('radio', { name: /Thong thả/i }));
 
       expect(updateSettings).toHaveBeenCalledWith({ vadSilenceMs: 2500 });
+    });
+
+    it('writes the live correction level from a radio group (UX-BM-03)', () => {
+      const updateSettings = vi.fn(async () => undefined);
+      useAppStore.setState({ updateSettings });
+      render(<SettingsScreen />);
+
+      const group = screen.getByRole('radiogroup', { name: /Sửa lỗi trong lúc nói/i });
+      expect(within(group).getAllByRole('radio')).toHaveLength(3);
+      expect(within(group).getByRole('radio', { name: 'Nhẹ nhàng' })).toBeChecked();
+      fireEvent.click(within(group).getByRole('radio', { name: 'Không sửa' }));
+      expect(updateSettings).toHaveBeenCalledWith({ correctionLevel: 'none' });
     });
 
     it('writes the daily goal from the Speaking group', () => {
@@ -161,27 +218,36 @@ describe('WP-2.4 Settings v2', () => {
       );
     });
 
-    it('describes the server-issued key accurately and never claims local-only or end-to-end when the key is synced', () => {
+    it('says the synced key is encrypted with the learner\'s own passphrase, never "only on this device"', () => {
       signedIn({ apiKeys: [makeKey()], activeKeyId: 'key-1' });
       render(<SettingsScreen />);
 
       const note = screen.getByTestId('key-vault-sync-note');
-      expect(note).toHaveTextContent(/khóa do máy chủ LingoLive cấp/i);
-      expect(note).toHaveTextContent(/có khả năng giải mã/i);
-      const badge = screen.getByTestId('google-key-sync-badge');
-      expect(badge).toHaveTextContent(/máy chủ LingoLive/i);
-      expect(badge).toHaveTextContent(/có khả năng giải mã/i);
+      expect(note).toHaveTextContent(/cụm mật khẩu của bạn/i);
+      expect(note).toHaveTextContent(/máy chủ không đọc được/i);
+      expect(screen.getByTestId('google-key-sync-badge')).toHaveTextContent(
+        /cụm mật khẩu của bạn/i,
+      );
       expect(note.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
-      expect(badge.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
-      expect(document.body.textContent).not.toMatch(FORBIDDEN_WHEN_SYNCED);
+      expect(document.body.textContent).not.toMatch(/có khả năng giải mã|khóa do máy chủ/i);
     });
 
-    it('does not claim sync when signed in but the vault key was not obtained', () => {
-      signedIn({ googleKeySyncActive: false });
+    it('offers an opt-in (off by default) instead of syncing the key just because Google is signed in', () => {
+      signedIn({ keySyncUnlocked: false });
+      useAppStore.setState((s) => ({ settings: { ...s.settings, syncIncludeApiKeys: false } }));
       render(<CloudSyncSettingsPanel />);
-      expect(screen.queryByTestId('google-key-sync-badge')).toHaveTextContent(
-        /chưa đồng bộ được key/i,
+      expect(screen.getByTestId('google-key-sync-badge')).toHaveTextContent(
+        /đồng bộ api key đang tắt/i,
       );
+      expect(screen.getByTestId('key-sync-enable-btn')).toBeEnabled();
+    });
+
+    it('asks for the passphrase when key sync is on but locked in this session', () => {
+      signedIn({ keySyncUnlocked: false });
+      render(<CloudSyncSettingsPanel />);
+      expect(screen.getByTestId('google-key-sync-badge')).toHaveTextContent(/cần cụm mật khẩu/i);
+      expect(screen.getByTestId('key-sync-unlock-btn')).toBeInTheDocument();
+      expect(screen.getByTestId('key-sync-disable-btn')).toBeInTheDocument();
     });
 
     it('explains that Google sync is web-only on native builds', () => {
@@ -287,5 +353,21 @@ describe('WP-2.4 Settings v2', () => {
       expect(await screen.findByRole('alert')).toBeInTheDocument();
       expect(useAppStore.getState().lastAppError).toBeNull();
     });
+  });
+});
+
+describe('Settings groups are collapsible (short list instead of one endless page)', () => {
+  it('starts with only "Kết nối AI" open, opens a group on tap', async () => {
+    useSettingsGroupsStore.setState({ open: {}, initialized: false });
+    render(<SettingsScreen />);
+    const toggle = (id: string) => screen.getByTestId(`settings-group-toggle-${id}`);
+    expect(toggle('connect')).toHaveAttribute('aria-expanded', 'true');
+    for (const id of ['speaking', 'a11y', 'appearance', 'data', 'content', 'advanced', 'danger']) {
+      expect(toggle(id)).toHaveAttribute('aria-expanded', 'false');
+    }
+    fireEvent.click(toggle('speaking'));
+    expect(toggle('speaking')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle('speaking'));
+    expect(toggle('speaking')).toHaveAttribute('aria-expanded', 'false');
   });
 });

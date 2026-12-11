@@ -1,7 +1,21 @@
 import type { LanguageRegistry } from '../../core/languages/LanguageRegistry';
 import type { LanguageCode, LanguageProfile, TrainingMode } from '../../core/storage/types';
 import { t } from '../../locales';
-import { useSessionStore } from '../../state/sessionStore';
+import { sessionShellActions, useSessionPhase } from '../../state/sessionPhase';
+import { speakSample, type TtsStatus } from '../components/debrief/playback/tts';
+
+const BUILTIN_LANGUAGE_NAME_CODES: ReadonlySet<string> = new Set(['en', 'zh', 'ja', 'ko']);
+
+/**
+ * Display name of a language in the active UI locale. The four built-in languages resolve through
+ * `uxShell.languageName.*`; custom profiles keep the learner-supplied `nameVi`.
+ */
+export function formatLanguageName(profile: Pick<LanguageProfile, 'code' | 'nameVi'>): string {
+  const code = profile.code.toLowerCase();
+  return BUILTIN_LANGUAGE_NAME_CODES.has(code)
+    ? t(`uxShell.languageName.${code as 'en' | 'zh' | 'ja' | 'ko'}`)
+    : profile.nameVi;
+}
 
 /** Translates a `LearningTrack` identifier into a localized Vietnamese display label. */
 export function formatTrackLabel(track: string): string {
@@ -110,28 +124,24 @@ export function formatSpeedUnit(
 const SAMPLE_TTS_HOLD_TIMEOUT_MS = 45_000;
 
 /**
- * Speaks a short target-language sample phrase via browser `speechSynthesis` when supported.
+ * Speaks a short target-language sample phrase through `tts.speakSample` (one playback slot, and a
+ * clear `no_voice` / `unsupported` result instead of silence).
  *
  * `speechSynthesis` bypasses `AudioEngine`, so `isPlaying()` is false while it speaks and the
  * sample would leak into the Turn WAV (`BR-07`, `UX-STG-08`, `UX-MODE-19`). In a `Ready` session
  * the capture gate is therefore held closed until `end`/`error` (or a safety timeout) through
- * `suspendMicGate`, which re-syncs the gate to whatever the session state dictates afterwards.
- * Outside a live session nothing about the mic is touched.
+ * `suspendMicGate`, which re-syncs the gate to whatever the session state dictates afterwards, and
+ * is released at once when nothing is spoken. Outside a live session nothing about the mic is touched.
  */
 export function speakSampleWithBrowserTts(
   text: string,
   bcp47: string,
   options: { rate?: number } = {},
-): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
-    return;
-  }
-  const UtteranceCtor = window.SpeechSynthesisUtterance ?? globalThis.SpeechSynthesisUtterance;
-  if (typeof UtteranceCtor !== 'function') {
-    return;
-  }
-  const session = useSessionStore.getState();
-  const releaseMic = session.sessionState === 'Ready' ? session.suspendMicGate('sample_tts') : null;
+): TtsStatus {
+  const releaseMic =
+    useSessionPhase.getState().sessionState === 'Ready'
+      ? sessionShellActions.suspendMicGate('sample_tts')
+      : null;
   let safetyTimer: ReturnType<typeof setTimeout> | null = null;
   let released = false;
   const release = () => {
@@ -145,21 +155,21 @@ export function speakSampleWithBrowserTts(
     }
     releaseMic?.();
   };
+  let status: TtsStatus;
   try {
-    window.speechSynthesis.cancel();
-    const utterance = new UtteranceCtor(text);
-    utterance.lang = bcp47;
-    if (options.rate !== undefined) {
-      utterance.rate = options.rate;
-    }
-    if (releaseMic) {
-      utterance.onend = release;
-      utterance.onerror = release;
-      safetyTimer = setTimeout(release, SAMPLE_TTS_HOLD_TIMEOUT_MS);
-    }
-    window.speechSynthesis.speak(utterance);
+    status = speakSample({
+      text,
+      bcp47,
+      ...(options.rate !== undefined ? { rate: options.rate } : {}),
+      onEnd: release,
+    });
   } catch {
-    // Gracefully ignore speechSynthesis failures on unsupported environments.
-    release();
+    status = 'unsupported';
   }
+  if (status !== 'started') {
+    release();
+  } else if (releaseMic) {
+    safetyTimer = setTimeout(release, SAMPLE_TTS_HOLD_TIMEOUT_MS);
+  }
+  return status;
 }

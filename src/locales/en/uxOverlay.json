@@ -1,0 +1,9 @@
+{
+  "modal": {
+    "close": "Close"
+  },
+  "select": {
+    "closeList": "Close list",
+    "options": "Options"
+  }
+}

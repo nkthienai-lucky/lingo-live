@@ -326,10 +326,15 @@ export async function seedActiveKeyViaUi(
     return;
   }
 
-  await page.getByRole('button', { name: 'Cài đặt' }).click();
+  // On a slow WebKit run the first tap can land before the nav is interactive: repeat it until the
+  // Settings screen (key form) is really there instead of waiting out the whole test timeout.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Cài đặt' }).click();
+    await expect(page.getByLabel('Tên gợi nhớ')).toBeVisible({ timeout: 4_000 });
+  }).toPass({ timeout: 45_000 });
   await page.getByLabel('Tên gợi nhớ').fill(label);
   await page.getByRole('textbox', { name: 'Gemini API Key', exact: true }).fill(rawKey);
   await page.getByRole('button', { name: 'Kiểm tra & Lưu Key' }).click();
   await expect(page.getByText('Đang dùng', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Trang chủ' }).click();
+  await page.getByRole('button', { name: 'Nói', exact: true }).click();
 }

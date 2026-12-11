@@ -3,22 +3,26 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-03` |
-| **Phiên bản** | `v1.2` |
+| **Phiên bản** | `v1.3` *(UX v2: IA 4 tab, Home v2, Stage v2 với Turn Pill, Exam Focus, Debrief v2, luồng first-run ≤ 5 chạm, hành vi Back; `WaitingAI` là trạng thái hiển thị, **không đổi state machine**; trước đó `v1.2`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-04` |
-| **Tài liệu liên quan** | [ui-ux-spec.md](specs/ui-ux-spec.md) · [functional-spec.md](specs/functional-spec.md) |
+| **Cập nhật lần cuối** | `2026-12-09` |
+| **Tài liệu liên quan** | [ui-ux-spec.md](specs/ui-ux-spec.md) · [functional-spec.md](specs/functional-spec.md) · [2026-12-09-ui-ux-v2-implementation.md](superpowers/plans/2026-12-09-ui-ux-v2-implementation.md) |
 
 Thiết kế giao diện tuân theo triết lý **"Mở lên là nói"**: tối giản, không nhân vật 3D nặng máy, thao tác một tay thoải mái trên điện thoại và cực nhanh bằng phím tắt trên máy tính.
 
 ---
 
-## 1. Cấu trúc 5 Màn hình Lõi (Minimalist Screen Inventory)
+## 1. Cấu trúc Màn hình & Điều hướng 4 tab (Screen Inventory, UX v2)
 
-1. **Quick Setup / Home**: Chọn nhanh 4 trục (`Ngôn ngữ` × `Track` × `Band` × `Chế độ`), nhớ cấu hình gần nhất để bấm **Bắt đầu ngay** trong 1 chạm. Hiện thêm thẻ *Hôm nay ôn lại 2 lỗi từ Mistake Bank*.
-2. **Warm-up Cue Card (Tùy chọn — 30s)**: Hiện 5–8 từ/cụm câu ăn điểm (kèm phiên âm, nghĩa Việt), nút bấm **Vào nói luôn** hoặc **Bỏ qua**.
-3. **Live Speaking Stage**: Màn hình nói tối giản (Sóng âm, Mic PTT/Hands-free, Transcript 4 mức, Phao câu A0 / Thẻ đề thi + Đồng hồ + Scratchpad, nút Hint & Nói chậm lại).
-4. **Debrief & Self-Playback**: Điểm Band tổng + 4 tiêu chí, nghe lại từng lượt WAV sạch giọng mình, Band Upgrade Ladder, Mistake Bank vừa trích xuất.
-5. **Library & Key Vault**: Tab *Sổ lỗi sai (Mistake Bank)*, *Sổ tay cụm câu (Phrasebook)*, *Lịch sử buổi học*, và *Quản lý API Key / Model / Backup JSON*.
+Điều hướng chính là **4 tab** `Nói · Khám phá · Ôn tập · Cài đặt` (`OD-05`): thanh dưới ở mobile/tablet dọc, thanh dọc bên trái ở `>= 1024px` (`SPEC-UX-01` §4.11). Stage/Warm-up/Debrief là màn của một buổi nói và **không** là tab.
+
+1. **Nói (Home v2)**: *Hero một CTA* — bài sẽ nói (tên + cấp + chế độ + `~N phút`) và nút **Nói ngay**; chip cấu hình (`EN · B1 · Roleplay`) mở *Tùy chỉnh buổi nói* (bottom-sheet); nút *Đổi bài* → tab Khám phá; thẻ *Ôn nhanh* (lỗi + cụm đến hạn); *Gợi ý khác*; vòng mục tiêu ngày + mục tiêu tuần. Khi `0` phiên: thẻ *Buổi nói đầu tiên* (checklist 3 bước). Home **không** còn form 4 trục, ô chọn tình huống hay kho 2.900 bài.
+2. **Warm-up Cue Card (tùy chọn — 30s)**: 5–8 cụm + phiên âm + nghe mẫu + kiểm tra mic; **một** CTA chính *Vào nói* (+ link *Về trang chủ*); dùng được khi chưa có key (chỉ *Vào nói* cần key → mở KeyVault, `pendingIntent`).
+3. **Live Speaking Stage**: Sóng âm (ẩn ở mobile, Turn Pill thay thế), Mic PTT/Hands-free, Transcript `role="log"` 4 mức, Phao câu A0 / Thẻ đề thi + Đồng hồ + Scratchpad (Exam Focus Layout), Hint = bottom-sheet ở mobile.
+4. **Debrief & Self-Playback**: điểm + mức tin cậy → `<= 2` lỗi chính → **Next Best Action** (1 CTA chính) → accordion (*Nâng câu*, *Điểm theo tiêu chí*, *Nghe lại giọng mình*); màn *Chờ chấm* có 4 bước thật.
+5. **Khám phá**: *Kho tình huống* (mặc định theo band, tìm mọi cấp không dấu), *Lộ trình*, *Đề thi*.
+6. **Ôn tập**: *Sổ lỗi* (đến hạn trước, *Ôn ngay*), *Cụm câu*, *Tiến độ* (biểu đồ truy cập được, mục tiêu tuần), *Lịch sử* (nhóm theo ngày, *Nói lại*).
+7. **Cài đặt**: 8 nhóm (*Kết nối AI → Luyện nói → Trợ năng → Giao diện → Dữ liệu & Đồng bộ → Nội dung của tôi → Nâng cao → Vùng nguy hiểm*), gồm Key Vault, Sao lưu/Khôi phục, Đồng bộ Google.
 
 ---
 
@@ -79,6 +83,8 @@ MOBILE (Tối ưu vùng ngón cái dưới đáy màn hình)
 +---------------------------------------+--------------------------------------+
 ```
 
+> **Exam Focus Layout (UX v2)**: thanh pha sticky (`ExamPhaseBar`) gồm tiêu đề, `Câu x / y · Qn`, stepper theo cấu hình thật (`Nghe đề → Chuẩn bị → Trả lời`), đồng hồ lớn và **một** nút *Nộp bài*. Pha đọc đề hiện *"Đang đọc đề…"* thay vì `00:00`. Chế độ **`strict`** ẩn Gợi ý/Transcript/đồng hồ nói; **`practice`** giữ và có badge *Chế độ luyện*. Bíp báo bắt đầu nói được phát khi mic còn đóng, mic mở sau bíp; mất kết nối giữa lúc đang đếm giờ thì đồng hồ **dừng** (*"Đang nối lại — đồng hồ tạm dừng"*). Chi tiết: `SPEC-UX-01` §4.9.
+
 ### 2.3. Màn hình `Debrief & Self-Playback`
 
 ```text
@@ -99,6 +105,76 @@ MOBILE (Tối ưu vùng ngón cái dưới đáy màn hình)
 |    [ending_sound] Thiếu bật âm /d/ trong "delayed" | [tense] Quá khứ đơn     |
 +------------------------------------------------------------------------------+
 ```
+
+### 2.4. Màn hình `Home v2` (Nói) — một CTA chính
+
+```text
+MOBILE 360x640 (Nói ngay nằm trong màn hình đầu, không bị thanh tab che)
++-----------------------------------+
+| LingoLive                  [Ngoại tuyến?]|
++-----------------------------------+
+|  Bài hôm nay · ~8 phút            |
+|  Gọi đồ uống & sửa món            |
+|  EN · B1 · Roleplay               |
+|  [        Nói ngay        ]       |   <- đúng 1 nút primary
+|  [EN · B1 · Roleplay ▾]  Đổi bài  |   <- chip mở SetupSheet / sang Khám phá
++-----------------------------------+
+|  ( 7/10 phút )  Streak 5  Tuần 3/5|
+|  Ôn nhanh: 3 lỗi · 2 cụm (~2 ph.) |
+|            [ Ôn ngay ]            |
+|  Gợi ý khác: Bài lộ trình #4 ...  |
++-----------------------------------+
+| [Nói]  [Khám phá]  [Ôn tập] [Cài đặt]|
++-----------------------------------+
+```
+
+Khi bấm **Nói ngay** mà chưa đủ điều kiện, nút **không bị vô hiệu hóa** mà mở giải thích: thiếu key → KeyVault (rồi *Tiếp tục: {bài}*); HTTP → `LL-AUD-301` + *Mở bản HTTPS*; offline → *Cần có mạng để nói với AI*; tổ hợp sai → lý do + *Sửa cấu hình*.
+
+### 2.5. Luồng first-run (≤ 5 chạm tới `Connecting`) & nói thử không key
+
+```text
+Home trống (0 phiên, chưa key)
+  [Thiết lập nhanh] [Thêm Gemini key] [Nói thử không cần key] [Để sau]
+        |
+        v  Thiết lập nhanh (mỗi bước có "Bỏ qua")
+  1 chọn ngôn ngữ -> 2 "Dán từ clipboard" -> 3 "Kiểm tra & Lưu Key"
+  -> 4 chọn trình độ -> 5 "Nói ngay"  ==> Connecting
+  (lưu key chỉ chuyển bước, không tự khởi động phiên; AudioContext mở trong click "Nói ngay")
+
+Nói thử không cần key (0 request mạng)
+  nghe câu mẫu (speechSynthesis) -> thu <= 20s (TurnWavRecorder) -> nghe lại
+```
+
+### 2.6. Hành vi nút Back / `popstate` (web PWA & Android)
+
+```text
+Back ưu tiên:  (1) đóng dialog trên cùng
+               (2) đang Connecting/SetupPending/Ready/Reconnecting
+                   -> hỏi "Rời khỏi buổi nói?"  [Ở lại] [Kết thúc buổi nói]
+                   (Back KHÔNG tự kết thúc phiên, KHÔNG reload — BR-31)
+               (3) Evaluating -> bỏ qua
+               (4) còn lại -> màn trước; từ mọi tab về "Nói"; ở "Nói" -> thoát app (Android)
+```
+
+### 2.7. Stage v2 (mobile) & Debrief v2 (mobile)
+
+```text
+STAGE MOBILE 360x640                      DEBRIEF MOBILE 360x640
++-----------------------------------+     +-----------------------------------+
+| EN · B1 · Roleplay  Thời gian nói |     | [EN] Chủ đề              [Về nhà] |
+|   00:42            [Kết thúc]     |     +-----------------------------------+
++-----------------------------------+     |  Band 6.5 (ước lượng audio)       |
+| AI: "Could you walk me through…"  |     |  Tin cậy: Audio · mục tiêu 7.0    |
+| Bạn: "Actually our API…"          |     +-----------------------------------+
+|        (transcript role=log)      |     |  Lỗi chính: "delay" -> "delayed"  |
++-----------------------------------+     |  [Nghe mẫu] [Luyện nói lại câu này]|
+|  [ Đến lượt bạn · Turn Pill 40px ]|     +-----------------------------------+
+|  [Gợi ý] [Chậm] ((MIC 64px)) [⋯]  |     | Next Best Action: Luyện lại 4 câu |
+|  Giữ để nói · Chế độ micro · TPM ○|     |  [   Luyện lại   ]   [Khác (2)]   |
++-----------------------------------+     +-----------------------------------+
+```
+
+`Turn Pill` hiển thị chủ lượt (bạn / AI / hệ thống) bằng icon + chữ; trạng thái `WaitingAI`/`ai_finishing` chỉ là **trạng thái hiển thị** suy ra từ `selectMicUiState`, không phải trạng thái mới của máy trạng thái (§3).
 
 ---
 
@@ -143,6 +219,8 @@ stateDiagram-v2
     Debrief --> Idle: Xong / Luyện lại
 ```
 
+> **Ghi chú UX v2 (không đổi máy trạng thái):** `WaitingAI` và `SilenceNudge` là trạng thái đã có; UI chỉ **hiển thị** thêm `waiting_ai`/`ai_finishing` (Turn Pill). Pha `ready` của Nhật ký/4-3-2 là pha **con** của runner (cổng mic đóng tới khi bấm *Bắt đầu nói*), không phải `SessionState` mới. `Evaluating` cho phép người học về tab *Nói* (chấm tiếp ở nền). *Nói thử không key* chạy ngoài máy trạng thái (không mở WebSocket).
+
 ---
 
 ## 4. Xử lý các Tình huống Biên (Edge-Case UX States)
@@ -154,6 +232,10 @@ stateDiagram-v2
 | **WebSocket `goAway` (sắp quá 10 phút)** | Hiển thị chấm trạng thái nhỏ *"Đang làm mới kết nối..."*, ngầm tái kết nối bằng `sessionResumption` handle mà không xóa lịch sử hội thoại trên màn hình. |
 | **Mở trên Mobile bằng HTTP (không phải localhost)** | Kiểm tra `window.isSecureContext` ngay màn hình Home; nếu `false` cảnh báo rõ cần mở qua HTTPS để trình duyệt cho phép bật Micro. |
 | **Không đeo tai nghe (Speaker Echo)** | Nhắc nhẹ 1 dòng khi vào buổi *"Nên dùng tai nghe để chấm phát âm chuẩn nhất"*; đồng thời khóa gate ghi WAV `Self-Playback` trong lúc loa AI đang phát. |
+| **Bấm *Nói ngay* khi thiếu key / HTTP / offline / tổ hợp sai** | Nút không bị vô hiệu hóa: mở KeyVault kèm *Tiếp tục: {bài}* / `StartBlockedSheet` giải thích (`LL-AUD-301`, *Cần có mạng để nói với AI*, lý do tổ hợp sai). |
+| **Nhấn Back (hoặc vuốt Back) giữa buổi nói** | Hỏi *"Rời khỏi buổi nói?"* (*Ở lại* / *Kết thúc buổi nói*); không mất phiên, không reload (`BR-31`). |
+| **Mất mạng 5–10s giữa pha `speak` của Exam Sim** | Đồng hồ dừng, không nhảy câu; hiện *"Đang nối lại — đồng hồ tạm dừng"*; khi nối lại thông báo *"Tiếp tục câu N · còn M:SS"*. |
+| **Đang chấm nền (`Evaluating`) mà người học về *Nói*** | Cho về (không `resetToIdle`); không bắt đầu phiên mới cho tới khi chấm xong; xong thì toast *"Đã chấm xong…"*. |
 | **Bộ nhớ Audio gần chạm 50MB / 15 phiên** | Tự động xóa clip WAV của phiên cũ nhất theo FIFO khi lưu phiên mới, nhưng **giữ vĩnh viễn** transcript, điểm số và Mistake Bank. |
 
 ---
@@ -164,5 +246,7 @@ stateDiagram-v2
 - `H`: Mở thẻ **Hint / Cứu nguy**.
 - `R`: Yêu cầu AI **Nói lại chậm hơn**.
 - `T`: Xoay vòng 4 mức **Transcript** (Ẩn → Gốc → Phiên âm → Chi tiết).
-- `Esc`: Kết thúc buổi và chuyển sang **Debrief** (có xác nhận nhanh nếu đang thi Exam Sim).
+- `Esc`: mở **xác nhận kết thúc phiên** (`Enter` xác nhận, `Esc` ở lại; tắt được bằng `confirmEndSession`); ở Exam Sim là hộp thoại *Nộp bài*. `Esc` trong menu/dialog chỉ đóng chính nó.
+- Tắt phím một phím (WCAG 2.1.4): Cài đặt › Trợ năng › *Phím tắt một phím*; khi tắt dùng `Alt+H/R/T`. `Space` vẫn là PTT khi focus ở nút do chuột (không `:focus-visible`).
+- Desktop Tauri: `Ctrl/Cmd+Shift+Space` (phím toàn cục) — nếu bị app khác chiếm sẽ có toast.
 - Mobile: Nút Mic/PTT tối thiểu `64×64px` đặt ở 25% dưới màn hình, rung phản hồi nhẹ (`navigator.vibrate(15)`) khi chạm giữ PTT.

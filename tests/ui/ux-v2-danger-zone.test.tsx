@@ -5,6 +5,12 @@ import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import { CloudSyncSettingsPanel } from '../../src/ui/components/CloudSyncSettingsPanel';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 describe('WP-2.4 Danger Zone (UX-NAV-47, BR-31)', () => {
   beforeEach(() => {
@@ -97,7 +103,7 @@ describe('WP-2.4 Google sign-out confirmation (UX-NAV-47)', () => {
     useAppStore.setState({
       googleAuthStatus: 'signed_in',
       googleDbReady: true,
-      googleKeySyncActive: true,
+      keySyncUnlocked: false,
       googleUser: { id: 'g:1', email: 'lan@example.com', name: 'Lan Pham' },
     });
   });

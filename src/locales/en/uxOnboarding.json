@@ -1,0 +1,121 @@
+{
+  "wizard": {
+    "title": "Quick setup",
+    "step": "Step {{current}}/{{total}}",
+    "skip": "Skip",
+    "language": {
+      "title": "Which language do you want to practice speaking?",
+      "hint": "Tap a language to continue. You can change it any time.",
+      "en": "English",
+      "zh": "Chinese",
+      "ja": "Japanese",
+      "ko": "Korean"
+    },
+    "key": {
+      "title": "Connect your Gemini key",
+      "body": "LingoLive uses your own key to call Gemini. Create a free key in Google AI Studio (it doesn't count toward the 5 taps), then paste it here.",
+      "openStudio": "Open Google AI Studio",
+      "paste": "Paste from clipboard",
+      "pasteFailed": "Couldn't read the clipboard. Paste it manually into the field below.",
+      "formatOk": "The key format looks valid.",
+      "formatBad": "Gemini keys usually start with “AIza” and are 39 characters long.",
+      "tryInstead": "No key yet? Try speaking first"
+    },
+    "level": {
+      "title": "What's your current level?",
+      "hint": "A rough guess is enough. You can take the 3-minute test later.",
+      "a0": "Just starting",
+      "a2": "Simple conversations",
+      "b1": "Can talk about familiar topics",
+      "b2": "Fairly fluent",
+      "placement": "3-minute level check"
+    },
+    "ready": {
+      "title": "Ready to speak",
+      "summary": "{{language}} · {{band}}",
+      "body": "Tap “Speak now” to allow the mic and begin. Making mistakes is fine.",
+      "cta": "Speak now",
+      "noKey": "You haven't connected a key, so you can't talk with the AI yet. Go back to the key step, or try speaking first."
+    }
+  },
+  "trial": {
+    "title": "Try speaking (no key needed)",
+    "intro": "Listen to a sample sentence, repeat it and play back your own voice. Everything runs on your device — nothing is sent to Google or any server.",
+    "phraseLabel": "Sample sentence",
+    "listen": "Listen to the sample",
+    "noVoice": "This device has no voice for this language, so the sample can't be played. You can still read along and record yourself.",
+    "record": "Start speaking",
+    "stop": "Stop",
+    "recording": "Recording... say the sample sentence, then tap Stop (up to {{seconds}} seconds).",
+    "playback": "Play back your voice",
+    "playing": "Playing...",
+    "again": "Try again",
+    "result": "You spoke for {{seconds}} seconds. Play it back and compare it with the sample.",
+    "noAudio": "No audio was captured. Speak closer to the mic and try again.",
+    "denied": "Mic permission wasn't granted. Allow the mic in your browser, then try again.",
+    "error": "Couldn't turn on the mic on this device.",
+    "ctaKey": "Add a Gemini key to talk with the AI",
+    "close": "Close"
+  },
+  "checklist": {
+    "title": "3 steps to get started",
+    "stepKey": "Connect your Gemini key",
+    "stepLevel": "Check your level",
+    "stepSpeak": "Speak your first 60 seconds",
+    "done": "done",
+    "current": "in progress",
+    "todo": "to do"
+  },
+  "keyVault": {
+    "saved": "Key saved.",
+    "continue": "Continue: {{label}}",
+    "continueHint": "Tap once more to start speaking (the browser needs a fresh tap to turn on the mic).",
+    "done": "Done",
+    "costLine": "Estimated cost: a 10-minute speaking session ≈ {{tokens}} tokens."
+  },
+  "data": {
+    "title": "Where does your data go?",
+    "local": "Your history, mistakes, phrases and recordings (WAV) stay on your device; LingoLive doesn't upload recordings to any server.",
+    "google": "When you talk with the AI, your voice and transcript go straight from your device to Google (the Gemini API) using your key, not through LingoLive servers.",
+    "freeTier": "With a free key (billing not enabled), Google may use content to improve its products and human reviewers may read it; don't share sensitive or personal information. With a billing-enabled key, content isn't used that way. In the EEA, Switzerland and the UK, the paid-tier data terms apply to the free tier too. This is only a summary — read Google's terms.",
+    "termsLink": "Gemini API terms of service"
+  },
+  "tpm": {
+    "minutesLeft": "≈ {{minutes}} min of speaking",
+    "minutesLeftLabel": "About {{minutes}} minutes of speaking left in this minute's quota"
+  },
+  "warmup": {
+    "micCheck": {
+      "button": "Check mic",
+      "buttonChecking": "Checking the mic (3s)...",
+      "checking": "Checking the mic for 3 seconds...",
+      "ready": "The mic is ready to record.",
+      "quiet": "The mic is connected but the signal is a bit quiet — speak closer to it.",
+      "noCapture": "No live capture is available; permission will be checked when you start speaking.",
+      "permissionError": "Couldn't check mic permission in this browser.",
+      "denied": "Mic permission wasn't granted. Allow access in your browser.",
+      "granted": "Mic permission granted, ready to record.",
+      "noMeter": "Mic permission granted (the test level couldn't be measured)."
+    },
+    "startLive": "Start speaking",
+    "showPhrase": "Show phrase",
+    "listened": "Listened to {{done}}/{{total}} phrases",
+    "recallL2": "Recall it yourself",
+    "goalLabel": "Goal: ",
+    "starterLabel": "Opening line: ",
+    "twist": "Twist: {{twist}}",
+    "hydrating": "Generating warm-up phrases for this situation...",
+    "staticFallback": "Using a sample opening line and strategy at level {{level}} (offline or API limit). You can jump straight into the live conversation.",
+    "prev": "Back",
+    "cardOf": "Card {{current}} / {{total}}",
+    "strategyTitle": "Communication strategy ({{level}})",
+    "pin": "Pin to phrasebook",
+    "pinnedLabel": "Pinned",
+    "lookupHint": "Tap to look up the meaning",
+    "viewModeLabel": "Warm-up phrase view",
+    "viewList": "All",
+    "viewDeck": "One by one",
+    "next": "Next",
+    "defaultUserRole": "You"
+  }
+}

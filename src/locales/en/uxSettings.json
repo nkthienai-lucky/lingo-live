@@ -1,0 +1,251 @@
+{
+  "page": {
+    "subtitle": "Connect the AI, set up speaking, accessibility, your data and your content."
+  },
+  "cost": {
+    "title": "About how many tokens does a speaking session use?",
+    "minutes": "Time you speak",
+    "tokens": "Estimated tokens",
+    "row": "{{minutes}} min",
+    "approx": "≈ {{tokens}}",
+    "note": "Estimated at {{rate}} tokens per second of audio you speak; it doesn't include the AI's replies or the grading step. Use it to compare against your key's quota, not as a bill."
+  },
+  "groups": {
+    "connect": {
+      "title": "Connect AI",
+      "desc": "Your Gemini API key, models and how your data is handled."
+    },
+    "speaking": {
+      "title": "Speaking",
+      "desc": "Daily goal, mic, AI speed and how much of the transcript is shown."
+    },
+    "a11y": {
+      "title": "Accessibility",
+      "desc": "Options for keyboards, screen readers, motion and anyone who needs more time."
+    },
+    "appearance": {
+      "title": "Appearance",
+      "desc": "Interface language and light or dark theme."
+    },
+    "data": {
+      "title": "Data & sync",
+      "desc": "Back up, restore and optionally sync with your Google account. Recordings always stay on your device."
+    },
+    "content": {
+      "title": "My content",
+      "desc": "BYO lessons, AI-generated situations and custom languages."
+    },
+    "advanced": {
+      "title": "Advanced",
+      "desc": "Pick the discovered Gemini model used for each task."
+    },
+    "danger": {
+      "title": "Danger zone",
+      "desc": "Actions that can't be undone. Export a backup first."
+    }
+  },
+  "privacy": {
+    "summary": "Where does your data go?",
+    "whyKey": "The API key is what lets LingoLive call Gemini on your behalf. You create it yourself in Google AI Studio and can revoke it there at any time.",
+    "quota": "Free keys have a quota: when it runs out, Gemini returns a 429 error. Wait a while or use another key.",
+    "local": "Your history, mistakes, phrases, settings and recordings (WAV) stay on your device. Recordings are never uploaded to LingoLive servers.",
+    "google": "When you practice speaking, your voice and transcript go straight from your device to Google (the Gemini API), not through LingoLive servers.",
+    "freeTier": "On the free Gemini API tier (billing not enabled), Google may use content to improve its products and human reviewers may read it; don't share sensitive or personal information. With billing enabled, content isn't used that way. In the EEA, Switzerland and the UK, the paid-tier data terms apply to the free tier too. This is only a summary — read Google's terms.",
+    "termsLink": "Gemini API terms of service"
+  },
+  "key": {
+    "bannerTitle": "You only need 1 Gemini API key",
+    "bannerBody": "The app picks the best Gemini models for you. Where your key is stored is shown on the “Stored” line below.",
+    "show": "Show API key",
+    "hide": "Hide API key",
+    "optional": "(optional)",
+    "noKeyYet": "No key yet?",
+    "getKey": "Get a free key at Google AI Studio",
+    "autoModel": "Automatic Gemini model:"
+  },
+  "keySync": {
+    "native": "Saved only on this device. Sync is available in the web app only.",
+    "local": "Saved only on this device. To use your key on another device, sign in with Google and turn on API key sync.",
+    "off": "Saved only on this device. API key sync is off.",
+    "locked": "API key sync is on, but it needs your passphrase in this session. Your key still works normally on this device.",
+    "synced": "Saved on this device and as an encrypted copy on the LingoLive server. The key is encrypted on your device with your own passphrase; the server cannot read it.",
+    "enableBtn": "Turn on API key sync",
+    "unlockBtn": "Enter passphrase",
+    "disableBtn": "Turn off key sync",
+    "starting": "Checking synced data…",
+    "cancel": "Cancel",
+    "createTitle": "Create a sync passphrase",
+    "createBody": "Your API key is encrypted on this device with a passphrase you choose before it is sent to the server. The server only stores the encrypted copy and cannot read it. Use a unique passphrase of at least {{count}} characters.",
+    "createWarning": "LingoLive does not store this passphrase and cannot recover it. If you forget it, just turn sync off and enter your key again from Google AI Studio.",
+    "createSubmit": "Turn on sync",
+    "enterTitle": "Enter your sync passphrase",
+    "enterBody": "Enter the passphrase you set when you turned on key sync on another device. It is kept in memory only until you close or reload the app.",
+    "enterSubmit": "Unlock",
+    "migrateTitle": "Upgrade key sync security",
+    "migrateBody": "Your key is currently encrypted with a key issued by the server, so the server operator could in principle decrypt it. Set your own passphrase (at least {{count}} characters) so only you can open the synced copy.",
+    "migrateSubmit": "Upgrade and turn on sync",
+    "passphraseLabel": "Sync passphrase",
+    "confirmLabel": "Re-enter passphrase",
+    "tooShort": "The passphrase needs at least {{count}} characters.",
+    "mismatch": "The two passphrases do not match.",
+    "disableTitle": "Turn off API key sync?",
+    "disableBody": "The key stays on this device. Other devices will no longer receive key changes from this one.",
+    "disableRemove": "Also delete the encrypted copy on the server",
+    "disableConfirm": "Turn off sync",
+    "migratePreview": "The old synced vault contains {{count}} key(s):",
+    "migrateUnknown": "If you don't recognise these keys, press Cancel: nothing is imported until you confirm."
+  },
+  "sync": {
+    "title": "Google account & cloud sync",
+    "region": "Google account & cloud sync",
+    "descSignedOut": "Sync your history, progress, mistake bank and phrasebook across devices. Your Gemini API key is only synced if you turn it on and set your own passphrase. Recordings are never synced.",
+    "descSignedIn": "Syncing your history, progress, mistake log and phrasebook through your Google account. Recordings are never synced.",
+    "connected": "Google connected",
+    "disconnected": "Not signed in",
+    "close": "Close",
+    "syncNow": "Sync now",
+    "signOut": "Sign out",
+    "signInPrompt": "Sign in with Google for automatic backup",
+    "signInHint": "Just one tap to authorize Google; every device signed in to the same account will sync automatically.",
+    "unconfigured": "Waiting for Google OAuth to be activated on the Cloudflare Pages server. Your data is still stored safely on this device.",
+    "nativeUnavailable": "Sync is only available in the Web version. Your data stays on this device; use a backup to move to another device.",
+    "signInBtn": "Sign in with Google",
+    "signOutTitle": "Sign out of Google?",
+    "signOutBody": "Your key and data on this device are kept. The synced copy on the server isn't deleted either; sign in again to keep syncing. After you sign out, this device stops syncing.",
+    "signOutConfirm": "Sign out",
+    "signOutCancel": "Stay signed in"
+  },
+  "backup": {
+    "never": "No backup has been made on this device yet.",
+    "last": "Last backup: {{time}}"
+  },
+  "speaking": {
+    "goalLabel": "Daily goal",
+    "goalOption": "{{minutes}} min",
+    "micHandsFreeDesc": "Records continuously and ends your sentence automatically when you stop talking.",
+    "micPushToTalkDesc": "Press and hold the Mic button or the Space key while you speak.",
+    "slowNormalDesc": "Natural conversational speed, like a native speaker.",
+    "slowSlowDesc": "15% slower so you can hear final sounds and intonation clearly.",
+    "level0Desc": "Hide the text entirely to focus on listening and reacting.",
+    "level1Desc": "Show text only, and tap a word to look it up.",
+    "level2Desc": "Show text and phonetics (ZH/JA/KO).",
+    "level3Desc": "Split the text into large, easy-to-tap word buttons.",
+    "vadLabel": "Silence threshold",
+    "vadHint": "How long you stay silent before the AI treats your turn as finished (hands-free mode).",
+    "vadFast": "Fast (1.2 seconds)",
+    "vadRelaxed": "Relaxed (2.5 seconds)",
+    "correctionLabel": "Corrections while speaking",
+    "correctionNone": "No corrections",
+    "correctionLight": "Gentle",
+    "correctionThorough": "Thorough",
+    "correctionHint": "Applies to Roleplay and Coach. Everything else is always in the summary after your session."
+  },
+  "a11y": {
+    "tapToggle": "Tap once to turn the mic on/off",
+    "tapToggleHint": "Instead of holding the Mic button or Space key in press-and-hold mode.",
+    "singleKey": "Single-key shortcuts",
+    "singleKeyHint": "Turn off if you use voice control or often press keys by accident.",
+    "haptics": "Haptic feedback",
+    "hapticsHint": "A light vibration on supported devices when turns change or results arrive.",
+    "confirmEnd": "Confirm before ending a session",
+    "confirmEndHint": "Asks again before ending so you don't tap it by accident.",
+    "motion": "Reduce motion",
+    "motionSystem": "Follow device",
+    "motionReduce": "Always reduce",
+    "fontScale": "Transcript text size",
+    "fontSm": "Small",
+    "fontMd": "Medium",
+    "fontLg": "Large",
+    "srLevel": "Turn status announcements",
+    "srOff": "Off",
+    "srShort": "Short",
+    "srFull": "Full",
+    "timeExtension": "Extra practice time",
+    "timeExtensionHint": "Applies to Voice Diary and the 4-3-2 Fluency Drill. Doesn't apply to mock exams.",
+    "timeNormal": "Normal",
+    "timeX15": "×1.5",
+    "timeX2": "×2",
+    "celebrations": "Celebrate progress",
+    "celebrationsHint": "Shows a short congratulation on the results screen when you reach a new milestone (day streak, mastered mistake)."
+  },
+  "advanced": {
+    "summary": "Discovered models",
+    "hint": "The list comes from the key in use. To type a model ID by hand, use the “Manual model ID” field in the Connect AI group.",
+    "needKey": "Add a Gemini API key to see the model list.",
+    "live": "Live speaking model",
+    "evaluator": "Grading model (Evaluator)",
+    "translate": "Translation model (Translate)"
+  },
+  "content": {
+    "byoTitle": "My BYO lessons",
+    "byoEmpty": "No BYO lessons yet. Create one from content you want to practice speaking.",
+    "byoCreate": "Create a BYO lesson",
+    "practice": "Practice",
+    "practiceAria": "Practice lesson {{title}}",
+    "delete": "Delete",
+    "deleteAria": "Delete lesson {{title}}",
+    "deleteConfirm": "Confirm delete",
+    "deleteKeep": "Keep it",
+    "deleteError": "Couldn't delete this lesson.",
+    "aiTitle": "AI-generated situations",
+    "aiCount_other": "{{count}} AI-generated situations.",
+    "aiCount_one": "{{count}} AI-generated situation.",
+    "aiHint": "Open the situation catalog to view or delete each one.",
+    "langTitle": "Custom languages",
+    "langCount_other": "{{count}} languages registered.",
+    "langCount_one": "{{count}} language registered.",
+    "langManage": "Manage custom languages",
+    "chooseJson": "Choose .json"
+  },
+  "danger": {
+    "eraseTitle": "Erase all data on this device",
+    "eraseDesc": "Deletes your history, recordings, mistake log, phrasebook, BYO lessons, settings and every API key stored on this device.",
+    "eraseBtn": "Erase all data on this device",
+    "blocked": "A speaking session is running. End the session before erasing data.",
+    "dialogTitle": "Erase all data on this device?",
+    "dialogBody": "This deletes your speaking history and recordings, mistake log, phrasebook, BYO lessons, custom languages, settings and every API key stored on this device. It can't be undone.",
+    "dialogCloud": "If you're signed in with Google, you'll be signed out. The synced copy on the server isn't deleted.",
+    "dialogBackup": "Export a backup before erasing.",
+    "exportFirst": "Export a backup first",
+    "keep": "Keep my data",
+    "confirm": "Erase everything",
+    "working": "Erasing…",
+    "done": "All data on this device has been erased.",
+    "refused": "Can't erase right now: end the running speaking session, then try again."
+  },
+  "byo": {
+    "limitNear": "90% of the {{max}}-character limit used.",
+    "limitReached": "Reached the {{max}}-character limit.",
+    "cancel": "Cancel"
+  },
+  "appearance": {
+    "systemDesc": "Automatically follows your device's Light/Dark appearance.",
+    "darkDesc": "A dark background that's easy on the eyes when practicing in low light.",
+    "lightDesc": "A high-contrast light background that's crisp in daylight.",
+    "languageLabel": "Interface language",
+    "languageHint": "Changes the app's interface text only. Lesson content and the language you practice stay the same.",
+    "languageVi": "Tiếng Việt",
+    "languageEn": "English",
+    "languageLoading": "Loading translation…",
+    "languageLoadFailed": "Couldn't load the translation. Keeping the current language."
+  },
+  "summary": {
+    "noKey": "No key yet",
+    "micHandsFree": "Hands-free",
+    "micPushToTalk": "Push-to-talk",
+    "speaking": "{{mic}} · {{minutes}} min/day",
+    "a11yDefault": "Default",
+    "a11yChanged_one": "{{count}} change",
+    "a11yChanged_other": "{{count}} changes",
+    "themeSystem": "System",
+    "themeDark": "Dark",
+    "themeLight": "Light",
+    "appearance": "{{theme}} · {{language}}",
+    "dataLocal": "This device only",
+    "dataSignedIn": "Signed in with Google",
+    "contentEmpty": "Nothing yet",
+    "content": "{{byo}} custom lessons · {{ai}} AI-made",
+    "advancedAuto": "Automatic models",
+    "advancedCustom": "Custom models"
+  }
+}

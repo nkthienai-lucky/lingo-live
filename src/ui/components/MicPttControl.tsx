@@ -4,10 +4,13 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { canOpenAppSettings, openAppSettings } from '../../adapters/shared/appSettings';
+import '../../locales/lazy/platform';
 import { t } from '../../locales';
 import { selectMicUiState } from '../../state/selectMicUiState';
 import { useSessionStore } from '../../state/sessionStore';
@@ -19,12 +22,29 @@ import { SegmentedControl, type SegmentedOption } from './ui/SegmentedControl';
 
 type MicModeOptionValue = 'hands_free' | 'ptt_hold' | 'ptt_toggle';
 
+const MIC_MODE_LABEL_KEYS: Record<MicModeOptionValue, () => string> = {
+  hands_free: () => t('uxMic.micModes.handsFree'),
+  ptt_hold: () => t('uxMic.micModes.pttHold'),
+  ptt_toggle: () => t('uxMic.micModes.pttToggle'),
+};
+
 /** Touch/pen must hold this long to interrupt the AI, so a stray tap while it talks does nothing. */
 const BARGE_IN_TOUCH_HOLD_MS = 300;
 
+export interface MicModeMenuItem {
+  id: string;
+  label: string;
+  checked: boolean;
+  testId: string;
+  onSelect: () => void;
+}
+
 export interface MicPttControlProps {
   leftSlot?: ReactNode;
-  rightSlot?: ReactNode;
+  /** Receives the mic-mode choices when `modeSwitch="menu"` so the dock's `⋯` menu can list them. */
+  rightSlot?: ReactNode | ((micModeItems: ReadonlyArray<MicModeMenuItem>) => ReactNode);
+  /** `inline` shows the segmented switch under the mic; `menu` moves it into the `⋯` menu (`UX-STG-12`). */
+  modeSwitch?: 'inline' | 'menu';
 }
 
 /**
@@ -32,7 +52,11 @@ export interface MicPttControlProps {
  * Guarantees `>= 64x64px` touch target (`min-w-16 min-h-16`) and handles Hold-PTT,
  * A11y Tap-to-Toggle PTT, Hands-Free pause/resume, and mic permission recovery.
  */
-export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) {
+export function MicPttControl({
+  leftSlot,
+  rightSlot: rightSlotProp,
+  modeSwitch = 'inline',
+}: MicPttControlProps = {}) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
   const activeMode = useSessionStore((s) => s.activeMode);
@@ -98,9 +122,9 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
 
   // Tapping the mic while the AI talks interrupts it (`UX-STG-01`, `UX-BM-09`). Keyboard and mouse act
   // at once; touch/pen need a short hold so a stray tap does not cut the AI off.
-  const handleMicClick = () => {
+  const handleMicClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (!micUi.canBargeIn) {
-      handleClick();
+      handleClick(event);
       return;
     }
     const press = pressRef.current;
@@ -126,7 +150,10 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     (error?.code === 'LL-AUD-302' || error?.code === 'LL-AUD-303');
   const isMicLost = sessionState === 'Ready' && error?.code === 'LL-AUD-306';
   const permissionState = useMicPermissionState(isMicError && error?.code === 'LL-AUD-302');
-  const isPermissionDenied = error?.code === 'LL-AUD-302' && permissionState === 'denied';
+  // The WebView Permissions API is unreliable in native shells, where a refusal cannot be re-asked
+  // either: treat LL-AUD-302 as "denied" there so the app-settings shortcut is offered (`UX-XC-28`).
+  const isPermissionDenied =
+    error?.code === 'LL-AUD-302' && (permissionState === 'denied' || canOpenAppSettings());
   const micErrorGuidance =
     error?.code === 'LL-AUD-302'
       ? t('components.micPttControl.micPermissionDenied')
@@ -209,6 +236,18 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
     applyMicMode(next);
   };
 
+  const micModeMenuItems: ReadonlyArray<MicModeMenuItem> =
+    modeSwitch === 'menu' && !isMicModeSelectorLocked
+      ? micModeOptions.map((option) => ({
+          id: option.testId ?? option.value,
+          label: t('uxMic.micModes.menuItem', { mode: MIC_MODE_LABEL_KEYS[option.value]() }),
+          checked: option.value === currentMicModeValue,
+          testId: option.testId ?? option.value,
+          onSelect: () => handleMicModeChange(option.value),
+        }))
+      : [];
+  const rightSlot =
+    typeof rightSlotProp === 'function' ? rightSlotProp(micModeMenuItems) : rightSlotProp;
   const hasSideSlots = Boolean(leftSlot || rightSlot);
   const micOrb = (
     <div className="relative inline-flex items-center justify-center">
@@ -273,7 +312,7 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         {subStatus && (
           <span
             id={subStatusId}
-            className="max-w-full truncate text-center text-[11px] leading-tight text-[var(--text-secondary)]"
+            className="max-w-full truncate text-center text-2xs leading-tight text-[var(--text-secondary)]"
           >
             {subStatus}
           </span>
@@ -294,17 +333,19 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
         )}
       </div>
 
-      <SegmentedControl
-        ariaLabel={t('uxMic.micModes.label')}
-        testId="mic-mode-pill-group"
-        size="sm"
-        variant="accent"
-        fullWidth
-        options={micModeOptions}
-        value={currentMicModeValue}
-        onChange={handleMicModeChange}
-        className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-[11px] sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
-      />
+      {modeSwitch === 'inline' && (
+        <SegmentedControl
+          ariaLabel={t('uxMic.micModes.label')}
+          testId="mic-mode-pill-group"
+          size="sm"
+          variant="accent"
+          fullWidth
+          options={micModeOptions}
+          value={currentMicModeValue}
+          onChange={handleMicModeChange}
+          className="max-w-sm rounded-full lg:w-auto lg:max-w-xs [&>span]:rounded-full min-h-11 [&_button]:min-h-11 [&_button]:rounded-full [&_button]:px-1.5 [&_button]:text-2xs sm:[&_button]:px-2.5 sm:[&_button]:text-xs"
+        />
+      )}
 
       {isMicLost && (
         <div
@@ -352,7 +393,19 @@ export function MicPttControl({ leftSlot, rightSlot }: MicPttControlProps = {}) 
               </p>
             </div>
           )}
-          <div className="flex justify-end">
+          <div className="flex flex-col justify-end gap-2 sm:flex-row">
+            {isPermissionDenied && canOpenAppSettings() && (
+              <button
+                type="button"
+                data-testid="mic-open-app-settings-btn"
+                onClick={() => {
+                  void openAppSettings();
+                }}
+                className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
+              >
+                <span>{t('uxPlatform.openSettings')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

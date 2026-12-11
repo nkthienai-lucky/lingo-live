@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.5` *(UX-1.5: §2.7 XP nỗ lực & Chặng hành trình — nguồn XP, hệ số chế độ, trần ngày, `xpAwarded` ổn định, 7 chặng + bước `100 XP`; **không đổi công thức chấm điểm** §1–§2.6; trước đó `v1.4` UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
+| **Phiên bản** | `v1.6` *(UX-1.5 (gộp sau UX-3): §2.9 XP nỗ lực & Chặng hành trình — nguồn XP, hệ số chế độ, trần ngày, `xpAwarded` ổn định, 7 chặng + bước `100 XP` (soạn là §2.7 trên nhánh, đánh lại số vì `main` đã dùng §2.7/§2.8); **không đổi công thức chấm điểm** §1–§2.8; trước đó `v1.5` — UX-3: §2.7 xu hướng band & tiến độ **chỉ từ phiên audio**, mục tiêu tuần, celebration có điều kiện; §2.8 `turnIndex` tùy chọn trong phản hồi Evaluator; `practice_weakest` chỉ khi có drill đúng trục; **không đổi công thức chấm điểm**; trước đó `v1.4` — UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; **không đổi công thức chấm điểm**; trước đó `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
@@ -101,7 +101,7 @@
 | 3 | `retry_drill` | `trustLevel === 'audio'` và có câu sai/nâng câu luyện được | *Luyện lại N câu* (`mode: 'pronunciation'`, tối đa `5` câu — `NBA_MAX_DRILL_SENTENCES`; bổ sung câu *Nâng câu* để đạt tối thiểu `3` — `NBA_MIN_DRILL_SENTENCES` — khi có). Xếp theo `occurrences` giảm dần, ưu tiên lỗi phát âm khi bằng nhau. Truyền `targetMistakeIds` (`BR-19`) |
 | 4 | `review_due` | `dailyPlan.dueMistakesCount > 0` | *Ôn N lỗi đến hạn* |
 | 5 | `replay_twist` | phát lại được và **chưa** đạt mục tiêu phút | *Nói lại với biến cố mới* (hiện số phút còn lại tới mục tiêu) |
-| 6 | `practice_weakest` | `dailyPlan.weakestAxis` | *Luyện kỹ năng yếu nhất* |
+| 6 | `practice_weakest` | `dailyPlan.weakestAxis` **và** `quickDrills` có mục đúng trục `plan-drill-weakness-<axis>` (không nhặt nhầm `upgrade-transfer`; nếu không có thì rơi xuống `plan_primary`/`rest`) | *Luyện kỹ năng yếu nhất* |
 | 7 | `plan_primary` | `dailyPlan.primary` (Study Path hiện chưa nạp ở Debrief nên luôn `null`) | *Bài chính của kế hoạch hôm nay* |
 | 8 | `replay_twist` | đã đạt mục tiêu nhưng điểm chỉ là chấm bằng chữ | *Nói lại* (phương án phụ) |
 | 9 | `rest` | không còn gì | *Hôm nay đủ rồi*, không nút |
@@ -114,9 +114,22 @@
 - Vòng điểm chỉ vẽ khi `trustLevel === 'audio'` và ước được tiến độ; `estimateRingProgressPct` mặc định `null` (không có giá trị mặc định kiểu `70/72%`). Nhãn tiêu chí: **Tốt** `>= 75%`, **Khá** `>= 60%`, còn lại **Cần luyện**.
 - Mức tối thiểu (`UX-DBF-05/08`): chưa có biểu đồ so sánh, chưa có bảng điều kiện đầy đủ, chưa trích dẫn bằng chứng/nút nghe đúng câu (`UX-BM-05`).
 
-### 2.7. XP nỗ lực & Chặng hành trình (`UX-1.5`, `WP-1.5c`, `BR-36..38`)
+### 2.7. Xu hướng band & tiến độ (`src/core/scoring/progressSeries.ts`, `SpeakingStreakCalculator.ts`, UX-3)
+Các hàm thuần, không đổi công thức §1–§2.3:
+- `buildBandSeries` chỉ gán `band` cho phiên có `getEvaluationTrustLevel(session) === 'audio'` (§2.4); phiên `estimated`/`placeholder`/`unscored` trả điểm rỗng (`band: null`) và `fillerCount: null` — UI vẽ chấm rỗng `○` nét đứt và hiển thị `—`; `averageFiller` bỏ qua các phiên này. **Không bao giờ vẽ điểm placeholder như điểm thật.**
+- `computeBandDelta` so với phiên **audio** liền trước cùng `language + track`; `null` nếu phiên hiện tại không phải audio (chip Δ ở Lịch sử chỉ hiện khi có tiền nhiệm audio). `computeProgressKpis` so 14 ngày gần nhất với 14 ngày trước (phút nói, ngày đạt mục tiêu, số phiên). `groupSessionsByPeriod`: *Hôm nay / 7 ngày gần nhất / Cũ hơn*.
+- `computeWeeklySpeakingGoal`: tuần bắt đầu **thứ Hai**, mục tiêu tuần = mục tiêu ngày × `5` (nghỉ `2` ngày vẫn đạt); `describeStreakContext` trả `hidden | counted | needMore` (không dùng ngôn từ mất mát). Streak vẫn tính theo `SPEC-P4-M4` (`>= 60s` active speaking/ngày).
+- `pickDebriefCelebration` (ưu tiên): lỗi lên `3/3` (`BR-19`) → đạt mục tiêu ngày do chính phiên này vượt (chỉ phiên kết thúc hôm nay) → kỷ lục tốc độ (cần `>= 3` phiên trước cùng ngôn ngữ + đơn vị); không có gì thì `null`. `AppSettings.celebrationsEnabled === false` tắt hẳn. Không confetti, không đếm ngược, không league, không bán streak freeze (`UX-AV-01/02`).
+- Chia sẻ tóm tắt (`buildShareSummaryText`): band chỉ khi `audio`/`estimated`; placeholder **không** thành điểm; không transcript và không câu của người học mặc định.
 
-Engine thuần `src/core/scoring/xpProgress.ts` (không UI, không I/O, chunk lazy — **không** vào entry). Nguyên tắc: **XP = công sức nói thật, Chặng = trình độ đã xác minh** (`SPEC-UX-VIS-01` §5.5, `OD-11`). Ở `UX-1.5` chưa có giao diện XP/chặng (thanh XP, `StageTrack`, chip "Bước n/N" thuộc `WP-2.9`; Checkpoint thuộc `WP-3.6`).
+### 2.8. `turnIndex` tùy chọn trong phản hồi Evaluator (UX-3)
+- `upgradeLadder[]` và `extractedMistakes[]` có thể mang `turnIndex?: integer >= 1` — chỉ số **1-based** của dòng `[n]` (lượt `user`) trong transcript `formatTranscript` gửi cho Evaluator. **Không** nằm trong `required` của `responseSchema`; prompt có *Turn Index Rule* (*"dùng số `[n]` của dòng USER chứa câu trích, bỏ trống nếu không chắc"*). Zod: `.nullish().catch(undefined)` — giá trị sai (`0`, âm, số lẻ, chuỗi, `null`) bị bỏ chứ **không** làm hỏng cả kết quả.
+- Debrief dùng `turnIndex` làm nguồn chọn clip của A/B và chip lỗi trên đúng lượt: tin cậy khi trỏ vào lượt `user` và văn bản lượt đó giống câu trích `>= 0,3`; nếu không thì so khớp mờ (Dice bigram, bỏ `{kanji|kana}` và dấu câu) ngưỡng `0,6`; khác → **ẩn A/B** (không đoán lượt cuối). Độ chính xác nhãn `turnIndex` của Gemini **chưa được đo**.
+- Không đổi số clip, `MAX_AUDIO_BASE64_BYTES` hay cấu trúc request (`ADR-003`).
+
+### 2.9. XP nỗ lực & Chặng hành trình (`UX-1.5`, `WP-1.5c`, `BR-36..38`)
+
+Engine thuần `src/core/scoring/xpProgress.ts` (không UI, không I/O, chunk lazy — **không** vào entry). Nguyên tắc: **XP = công sức nói thật, Chặng = trình độ đã xác minh** (`SPEC-UX-VIS-01` §5.5, `OD-11`). Ở `UX-1.5` chưa có giao diện XP/chặng (thanh XP, `StageTrack`, chip "Bước n/N" thuộc `WP-2.9`; Checkpoint thuộc `WP-3.10`).
 
 **Hằng số** (`XP_RULES_VERSION = 1`): `SPEAKING_XP_PER_10_SEC = 1`, `SPEAKING_XP_DAILY_CAP = 120`, `MIN_SESSION_COMPLETION_SEC = 60`, `COMPLETION_XP_PER_MIN = 2`, `COMPLETION_XP_MAX = 20` (mỗi phiên), `COMPLETION_XP_DAILY_CAP = 20` (mỗi ngày, mỗi ngôn ngữ), `MISTAKE_RESOLVED_XP = 25`, `STEP_XP = 100`. **Hệ số chế độ** `m` (`MODE_XP_MULTIPLIER`): `shadowing`, `pronunciation`, `interpret` = `0.5` (nhắc lại theo mẫu; `interpret` chưa tách được phần tiếng Việt); `placement` = `0`; chế độ khác = `1`.
 
@@ -158,7 +171,7 @@ Engine thuần `src/core/scoring/xpProgress.ts` (không UI, không I/O, chunk la
 - **Chặng hiện tại** = `speakingJourneyByLanguage[lang].cefr` (mốc hành trình, `BR-38`; CEFR lạ rơi về chặng 1). `verified = source !== 'self'`; `nativeLabel = mapCefrToTargetBand(language, cefr)` (luôn hiện mã CEFR và nhãn thang bản địa HSK/JLPT/TOPIK cạnh tên chặng).
 - `lifetimeXp` = tổng mọi phiên còn sống của ngôn ngữ; `xpInStage` = tổng các phiên có `createdAt >= anchoredAt`, không bao giờ bị cắt; `checkpointUnlocked = xpInStage >= ngưỡng`; `overflowXp` = phần vượt ngưỡng khi đã mở (hiển thị "Đầy · +N XP dư", không vẽ thanh quá 100%); `stepIndex` = số bước **đã xong** (0 khi 0 XP, tối đa `stepsTotal`) — UI hiện bước đang đi là `min(stepIndex + 1, stepsTotal)`.
 - **C2**: `xpToCheckpoint = null`, `checkpointUnlocked = false`, `overflowXp = 0`, `stepsTotal = 0`, `stepIndex = floor(xpInStage / 100)` không trần (UI không vẽ "n/0").
-- Chỉ Checkpoint chấm audio mới đổi chặng (`BR-37`); trạng thái "mở Checkpoint" ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false` cho tới `WP-3.6`.
+- Chỉ Checkpoint chấm audio mới đổi chặng (`BR-37`); trạng thái "mở Checkpoint" ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false` cho tới `WP-3.10`.
 - **Ngưỡng tăng dần**: người nói ~4 phút thật mỗi ngày đạt ~32 XP/ngày. Đã bỏ "+10 đạt mục tiêu ngày" (áp lực theo ngày, trái mục tiêu tuần khoan dung `WP-3.3`).
 
 ---

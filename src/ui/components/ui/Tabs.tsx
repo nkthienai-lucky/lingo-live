@@ -90,7 +90,7 @@ export function Tabs<T extends string>({
               <>
                 <span
                   aria-hidden="true"
-                  className={`shrink-0 tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                  className={`shrink-0 tabular-nums rounded-full px-1.5 py-0.5 text-2xs font-semibold leading-none ${
                     selected ? BADGE_ON : BADGE_OFF
                   }`}
                 >

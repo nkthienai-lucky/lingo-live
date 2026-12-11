@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-ERR-01` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: §3.9 cập nhật bề mặt/CTA của `LL-AUD-302/303/306/307/308` trên Stage và `LL-EVAL-502/503/505/506` ở Debrief (đếm lùi `60s` sau `429`, mã chỉ trong *Chi tiết kỹ thuật*); **không đổi mã/severity/retry/`recoveryAction`/`messageKey`**; trước đó `v1.3` UX-1: `ErrorSurface` theo severity, `err.*` làm nguồn duy nhất, bảng §3.9, `LL-DB-606`; đính chính tổng 51 mã)* |
+| **Phiên bản** | `v1.5` *(UX-2 lượt B + UX-3: §3.9 thêm bề mặt `LL-AUD-301` ở Home (`StartBlockedSheet`), `LL-AUD-302` có *Mở cài đặt ứng dụng* trên Capacitor, `LL-CNT-707`/`LL-NET-207` ở Khám phá, thông báo không-mã (hotkey Tauri, wake lock, Bluetooth); **không đổi mã/severity/retry/`recoveryAction`/`messageKey`**; trước đó `v1.4` — UX-2 lượt A: §3.9 cập nhật bề mặt/CTA của `LL-AUD-302/303/306/307/308` trên Stage và `LL-EVAL-502/503/505/506` ở Debrief (đếm lùi `60s` sau `429`, mã chỉ trong *Chi tiết kỹ thuật*); **không đổi mã/severity/retry/`recoveryAction`/`messageKey`**; trước đó `v1.3` UX-1: `ErrorSurface` theo severity, `err.*` làm nguồn duy nhất, bảng §3.9, `LL-DB-606`; đính chính tổng 51 mã)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-09` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](interface-and-protocol-spec.md) · [functional-spec.md](functional-spec.md) · [sdlc-and-cicd-spec.md](sdlc-and-cicd-spec.md) · [ui-ux-spec.md](ui-ux-spec.md) |
@@ -67,7 +67,7 @@ Ngoại lệ có chủ đích so với bảng trên: `LL-DB-601` (`DEGRADED`) hi
 
 ### 2.1. `ErrorSurface` — bề mặt lỗi toàn cục (`SPEC-UX-01` §5.4)
 
-- **Thông điệp**: lấy từ `src/locales/vi/err.json` theo `messageKey` (`err.<domain>.<name>`), **một nguồn duy nhất** — `ERROR_CATALOG[code].userMessageVi` đọc từ file này, không nhân đôi chuỗi trong bundle. `AppError` có `userMessageVi` ghi đè (khác catalog) giữ nguyên thông điệp ghi đè sau `scrubSecrets`. Lỗi **không** phải `AppError` hiển thị `errors.generic` (không lộ `err.message` thô như "Failed to fetch").
+- **Thông điệp**: lấy từ `src/locales/vi/err.json` theo `messageKey` (`err.<domain>.<name>`), **một nguồn duy nhất** — `ERROR_CATALOG[code].userMessageVi` đọc từ file này, không nhân đôi chuỗi trong bundle. `resolveErrorMessage(err: AppError)` luôn trả câu theo **ngôn ngữ giao diện đang chọn** (`WP-3.9`): dùng `err.*` của `messageKey` (nếu đối tượng `AppError` thuần không mang `messageKey` thì lấy theo `code` trong catalog), nên người dùng `en` không còn thấy `userMessageVi` tiếng Việt. `AppError` có `userMessageVi` ghi đè (khác catalog) **không** kèm `messageKey` riêng giữ nguyên thông điệp ghi đè sau `scrubSecrets`; ghi đè **kèm** `messageKey` riêng (vd. `err.platform.unsupported_target`, `err.oauth.*` cho thông điệp OAuth Google) được dịch qua khóa đó, còn `userMessageVi` (tiếng Việt, lấy từ `vi/err.json`) chỉ là phương án cuối. `ErrorSurface`, `CloudSyncSettingsPanel` và `KeySyncControl` đều đi qua `resolveErrorMessage`. Lỗi **không** phải `AppError` hiển thị `errors.generic` (không lộ `err.message` thô như "Failed to fetch").
 - **Định dạng**: thông điệp trước, mã sau (`"<thông điệp> (Mã: LL-…)"`); mã `LL-*` hiển thị nhỏ kèm nút **Sao chép**. `formatUiError()` trả chuỗi này; `formatUiErrorParts()` và `resolveErrorMessage()` trả từng phần.
 - **Ngôn ngữ thông điệp** theo UI Glossary (`DOC-00` §4.1): dùng "Sao lưu", "Sổ lỗi", "Tải lại"; **không** dùng `SYNC_TOKEN`, `LWW`, `D1`, `WebSocket`, `TPM`, `SQLite`, `IndexedDB`, `WAV` ở copy chính.
 - **CTA**: ánh xạ 1-1 với `recoveryAction` qua `onAction(action)`; do `App.handleErrorAction` xử lý: `SWITCH_KEY`/`SELECT_MODEL` → mở KeyVault; `EXPORT_BACKUP`/`CONFIGURE_SYNC` → màn Cài đặt (chỉ khi không trong phiên); `OPEN_HTTPS` → chuyển sang `https:` khi `Idle`/`Debrief`; `RELOAD_PWA` → `reloadApp()`; còn lại xóa lỗi. `RELOAD_PWA` **ẩn khi phiên đang chạy** (`BR-31`).
@@ -161,7 +161,7 @@ Ngoại lệ có chủ đích so với bảng trên: `LL-DB-601` (`DEGRADED`) hi
 | `LL-SYNC-801` | `RECOVERABLE` | `false` | `SYNC_TOKEN` sai hoặc bị thu hồi (`POST /api/sync` trả `401`) | `CONFIGURE_SYNC` |
 | `LL-SYNC-802` | `DEGRADED` | `true` | Mất mạng / timeout `10s` / `503 SYNC_NOT_CONFIGURED` / lỗi D1 `500` → giữ hoạt động 100% Local-First | `RETRY` |
 | `LL-SYNC-803` | `INFO` | `false` | Phát hiện xung đột timestamp giữa 2 thiết bị, đã tự hợp nhất theo `LWW` | `NONE` |
-| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 | `CONFIGURE_SYNC` |
+| `LL-SYNC-804` | `RECOVERABLE` | `false` | Sai Sync Passphrase khi giải mã `encryptedKeyVault` từ D1 (hộp thoại *Nhập cụm mật khẩu* trả lời tại chỗ, không bật banner lỗi toàn cục; cũng dùng làm sàn phòng thủ khi passphrase mới ngắn hơn `12` ký tự) | `CONFIGURE_SYNC` |
 | `LL-SYNC-805` | `RECOVERABLE` | `false` | Payload sync sai schema, chứa audio/key thô hoặc vượt giới hạn (`400` / `413`) | `NONE` |
 
 ### 3.9. Ánh xạ Mã → Bề mặt & CTA toàn cục (UX-1)
@@ -212,6 +212,15 @@ Bảng chỉ mô tả **cách `App` hiển thị** (banner toàn cục); không 
 | `LL-SYNC-802` | DEG | Banner vàng | Thử lại | Local-First: học bình thường |
 | `LL-SYNC-803` | INFO | Pill | — | |
 | `LL-SYNC-805` | REC | Banner | — | |
+
+**Bổ sung UX-2 lượt B & UX-3 (không đổi mã):**
+- **`LL-AUD-301`** còn có bề mặt giải thích ở Home: `StartBlockedSheet` (*Mở bản HTTPS* chỉ khi `canReloadNow()`, `BR-31`) khi bấm *Nói ngay* trên `http:` ngoài `localhost`; nút bắt đầu **không** bị `disabled`. Offline (`navigator.onLine === false`) dùng sheet *Cần có mạng để nói với AI* (không có mã `LL-*` mới; `LL-NET-201` vẫn là mã của lỗi mạng khi gọi API).
+- **`LL-AUD-302`** trên build `capacitor`: luôn coi là bị từ chối (Permissions API của WebView không đáng tin) và `MicPttControl` thêm CTA *Mở cài đặt ứng dụng* (`LingoAudioPlugin.openAppSettings()`); iOS có hộp thoại quyền tiếng Việt (`InfoPlist.strings`).
+- **`LL-CNT-707`** (AI sinh sai schema) và **`LL-NET-207`** ở *Khám phá*: lỗi tải Kho/`+10` hiện `role="alert"` + *Thử lại*, **không** lộ chuỗi thô hay mã trong thân thông báo (`UX-NAV-29`); xóa tình huống AI có *Hoàn tác* `5s`.
+- **Thông báo không mang mã `LL-*`** (toast `info`/`warning`, không qua `ErrorSurface`): `uxPlatform.hotkey.failed` (phím toàn cục Tauri bị chiếm), `uxPlatform.wakeLock.denied` (wake lock bị từ chối — tối đa một lần/phiên), `uxMic.deviceChanged` (đổi thiết bị âm thanh), banner Bluetooth (`bluetooth-input-warning`, heuristic). Không log nhãn thiết bị.
+- **Mã fallback khi khởi tạo adapter thất bại**: `LL-DB-606` trên mọi target (đã ghi ở bảng trên); `AppErrorBoundary` trong phiên có *Kết thúc phiên* (`resetToIdle()`, không chấm) và không reload (`BR-31`).
+- **Redaction**: không log `apiKey`, transcript, nhãn thiết bị audio, nội dung chia sẻ tóm tắt hay bản ghi *Nói thử*.
+
 
 Lỗi phát sinh **trong form Key Vault** (`addAndTestApiKey`, `switchActiveKey`, `deleteApiKey`) **không** ghi `lastAppError` (không lên banner toàn cục); chỉ hiện trong form (`UX-NAV-13`). Mã và `recoveryAction` không đổi.
 

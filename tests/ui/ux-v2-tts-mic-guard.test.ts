@@ -65,6 +65,22 @@ describe('UX-STG-08 / UX-MODE-19: sample TTS never reaches the mic (BR-07)', () 
     expect(release).toHaveBeenCalledTimes(1);
   });
 
+  it('reports no_voice, speaks nothing and gives the gate back at once (UX-BM-02)', () => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        cancel: vi.fn(),
+        speak: (u: FakeUtterance) => spoken.push(u),
+        getVoices: () => [{ lang: 'fr-FR' }],
+      },
+    });
+    useSessionStore.setState({ sessionState: 'Ready' });
+    expect(speakSampleWithBrowserTts('Hello', 'en-US')).toBe('no_voice');
+    expect(spoken).toHaveLength(0);
+    expect(suspend).toHaveBeenCalledWith('sample_tts');
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
   it('releases the gate on error as well', () => {
     useSessionStore.setState({ sessionState: 'Ready' });
     speakSampleWithBrowserTts('Hello', 'en-US');

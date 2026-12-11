@@ -1,4 +1,4 @@
-import type { ExamQuestionItem } from '../core/storage/types';
+import type { ExamQuestionItem, ExamStrictness, TrackId } from '../core/storage/types';
 import type { ExamRuntimeState, SessionStoreState } from './sessionTypes';
 
 /** Computes the scratchpad storage key for an exam question (`sharedPrepGroupId` or `qNum`). */
@@ -39,4 +39,36 @@ export function isFlexibleExamSpeakActive(state: SessionStoreState): boolean {
   }
   const currentQ = state.examState.questions[state.examState.questionIndex];
   return currentQ?.turnControlMode === 'flexible_ptt';
+}
+
+export type ExamStepId = 'info' | 'reading' | 'prep' | 'speak';
+
+/**
+ * Steps of one question in the order the runner really visits them (`info?` -> `reading` -> `prep?`
+ * -> `speak`), skipping 0-length ones, so the stepper never moves backwards (`UX-MODE-05`).
+ */
+export function buildExamSteps(
+  question: Pick<ExamQuestionItem, 'infoReadingSeconds' | 'prepSeconds'>,
+): ExamStepId[] {
+  const steps: ExamStepId[] = [];
+  if ((question.infoReadingSeconds ?? 0) > 0) {
+    steps.push('info');
+  }
+  steps.push('reading');
+  if (question.prepSeconds > 0) {
+    steps.push('prep');
+  }
+  steps.push('speak');
+  return steps;
+}
+
+/** Effective exam rigor: the Beginner track is always `practice` (`UX-MODE-06`). */
+export function resolveExamStrictness(state: {
+  examStrictness?: ExamStrictness;
+  activeTrack: TrackId;
+}): ExamStrictness {
+  if (state.activeTrack === 'beginner') {
+    return 'practice';
+  }
+  return state.examStrictness === 'strict' ? 'strict' : 'practice';
 }

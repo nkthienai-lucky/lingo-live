@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-00` |
-| **Phiên bản** | `v1.5` *(UX-1.5: UI Glossary §4.1 thêm XP, Chặng, Bước, Checkpoint, Mốc hành trình, Bóng, Mục tiêu; ma trận truy vết `FR-22`/`FR-26` (`M5`) với `BR-36..38`, `ADR-006`, `TC-91..97`; dải ID `BR-38`, `ADR-006`, `TC-97`; trước đó `v1.4` UX-2 lượt A: UI Glossary §4.1 thêm 6 thuật ngữ, ma trận truy vết `TC-66..74`; `v1.3` UX-1: UI Glossary §4.1, ma trận truy vết `TC-59..65`; `v1.2`: `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
+| **Phiên bản** | `v1.6` *(UX-1.5 (gộp sau UX-2 lượt B/UX-3): UI Glossary §4.1 thêm XP, Chặng, Bước, Checkpoint, Mốc hành trình, Bóng, Mục tiêu; ma trận truy vết ghi chú `FR-22` (lớp v3) và thêm `FR-26` (`M5`) với `BR-36..38`, `ADR-006`, `TC-91..97`; dải ID `FR-26`, `BR-38`, `ADR-006`, `TC-97`; trước đó `v1.5` — UX-2 lượt B + UX-3: UI Glossary §4.1 thêm thuật ngữ Home v2/Ôn tập/Onboarding/Exam, ma trận truy vết `TC-75..90`, `FR-22..25`, `UC-12..14`, dải `TC` đến `TC-90`; trước đó `v1.4` — UX-2 lượt A: UI Glossary §4.1 thêm 6 thuật ngữ, ma trận truy vết `TC-66..74`, dải `TC` đến `TC-74`; trước đó `v1.3` UX-1: UI Glossary §4.1, ma trận truy vết `TC-59..65`, dải `TC` đến `TC-65`; trước đó `v1.2`: `ADR-005`, `UC-10..11`, `TC-43..50` & Phase Specs split)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [README.md](../README.md) · [PROJECT_STATE.md](PROJECT_STATE.md) · [01-product-prd.md](01-product-prd.md) · [functional-spec.md](specs/functional-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
@@ -37,16 +37,18 @@ Bộ tài liệu dự án **LingoLive** được chuẩn hóa thành 4 tầng r�
 
 | Tiền tố / Kiểu | Phạm vi sử dụng | Ví dụ chuẩn |
 | :--- | :--- | :--- |
-| `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) | `FR-01` → `FR-21`; UI v2 (`M5`): `FR-22`, `FR-26` (`FR-23..25` giữ chỗ cho đề xuất của `PLAN-UX-V2`) |
+| `FR-xx` | Yêu cầu Chức năng trong PRD (`DOC-01`) và `STATE-01` | `FR-01` → `FR-26` *(`FR-22..26` là UI/UX v2 — `M5`; `FR-26` thêm ở `UX-1.5`; xem `STATE-01` §4)* |
 | `NFR-xx` | Yêu cầu Phi chức năng | `NFR-01` (Bundle < 180KB), `NFR-02` (Time-to-Speak < 5s) |
-| `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-11` |
+| `UC-xx` | Ca sử dụng chính thức trong SRS (`SPEC-FUNC-01`) | `UC-01` → `UC-14` |
 | `BR-xx` | Quy tắc Nghiệp vụ bất biến (`SPEC-FUNC-01`, `SPEC-OPS-01`) | `BR-01` → `BR-38` |
 | `SPEC-*-01` | Mã tài liệu Đặc tả chính thức | `SPEC-FUNC-01`, `SPEC-SCORE-01`, `SPEC-UX-01`, `SPEC-API-01`, `SPEC-ERR-01`, `SPEC-QA-01`, `SPEC-OPS-01`, `SPEC-FLOW-01` |
 | `STATE-01` | Tài liệu Trạng thái & Tiến độ Dự án | `docs/PROJECT_STATE.md` |
 | `LL-<DOM>-<NNN>` | Mã lỗi chuẩn hóa (`SPEC-ERR-01`) | `LL-AUTH-102`, `LL-NET-205`, `LL-AUD-301`, `LL-EVAL-503`, `LL-SYNC-802` |
 | `ADR-xxx` | Quyết định Kiến trúc | `ADR-001` → `ADR-006` |
-| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-74`, `TC-91` → `TC-97` (`TC-75..90` giữ chỗ cho lượt 2.B/`UX-3`) |
+| `TC-xx` | Kịch bản Kiểm thử (`SPEC-QA-01`) | `TC-01` → `TC-97` *(`TC-75..90` UX-2 lượt B/`UX-3`, `TC-91..97` `UX-1.5`)* |
 | `R-xx` | Mã Rủi ro trong Risk Register (`DOC-07`) | `R-01` → `R-07` |
+| `UX-<NHÓM>-<nn>` | ID phát hiện của 7 báo cáo audit UI/UX (`AUDIT-UX-01..07`) dùng trong kế hoạch/delta/`CHANGELOG` | `UX-STG-02`, `UX-DBF-13`, `UX-NAV-17`, `UX-MODE-06`, `UX-XC-41`, `UX-BM-03`, `UX-AV-07` |
+| `WP-x.y` / `OD-nn` / `D-n` | Gói công việc UX v2 (`PLAN-UX-V2`); quyết định mở của chủ sản phẩm (`STATE-01` §5); quyết định riêng cần chủ sản phẩm duyệt (`PLAN-UX-V2` §7) | `WP-2.8`, `OD-07`, `D-1` |
 | `LanguageCode` | Mã ngôn ngữ chuẩn ISO 639-1 (lowercase) | `'en' \| 'zh' \| 'ja' \| 'ko' \| string` |
 | `TrackId` | Mã Lộ trình học (snake/lowercase) | `'beginner' \| 'everyday' \| 'workplace' \| 'exam' \| 'byo'` |
 | `TrainingMode` | Mã Chế độ luyện (snake_case) | `'roleplay' \| 'coach' \| 'exam_sim' \| 'shadowing' \| 'placement' \| 'diary' \| 'drill_432' \| 'debate' \| 'interpret'` |
@@ -98,6 +100,18 @@ Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ d
 | **Nhấn giữ** / **Chạm bật-tắt** | `Push-to-Talk`, `PTT` |
 | **Lượt của bạn** / **Đến lượt AI** | `Listening`/`AiSpeaking`, `turnOwner` |
 | **Cách tính** | `trustLevel`, `scoring formula` |
+| **Lời thoại** | `Transcript`, `TranscriptPane` |
+| **Nói ngay** · **Đổi bài** · **Tùy chỉnh buổi nói** | `Start`/`Bắt đầu ngay`, `Catalog`/`QuickSetupBar`, `Setup sheet` |
+| **Bài hôm nay** · **Ôn nhanh** · **Gợi ý khác** | `plan.primary`, `Quick review`, `More suggestions` |
+| **Khám phá** · **Ôn tập** | `Catalog`/`Explore`, `Library`/`Review` (tên tab; mã nội bộ `explore`, `review`, `library → review`) |
+| **Thiết lập nhanh** · **Nói thử** | `FirstRunWizard`, `Trial`/`TryWithoutKey` (nói thử không cần key) |
+| **phút nói** | `token`, `TPM` (ước lượng *"≈ X phút nói"*) |
+| **Nộp bài** · **Thi nghiêm ngặt** / **Luyện tập** · **Chế độ luyện** | `Submit early`/`Nộp sớm`, `examStrictness = strict / practice` |
+| **Bắt đầu nói** · **Ôn ngay** | pha `ready` của Nhật ký/4-3-2 (`startDrillSpeaking`), `plan-drill-mistakes` |
+| **Không phải lỗi** · **Đã báo sai** | `dismissedAt` |
+| **Mới / Đang luyện / Dùng được** | `PhrasebookEntry.mastery = new / practicing / usable` |
+| **Mục tiêu tuần** | `weeklyGoalMinutes`, `computeWeeklySpeakingGoal` |
+| **Chấm tạm thời** (điểm ước lượng) · **Ước lượng từ chữ** | `isLocalPlaceholder`, `trustLevel = placeholder / estimated` |
 | **XP** (điểm công sức nói) | `xpAwarded`, `SessionXpAward`, `rulesVersion` |
 | **Chặng** (Khởi động · Làm quen · Bắt nhịp · Tự tin · Trôi chảy · Linh hoạt · Về đích = A0…C2) | `stageIndex`, `JOURNEY_STAGES`, "level" |
 | **Bước** (mỗi `100 XP` trong chặng, chip "Bước n/N") | `STEP_XP`, `stepIndex`, `stepsTotal` |
@@ -105,6 +119,8 @@ Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ d
 | **Mốc hành trình** / **chưa xác minh** | `JourneyAnchor`, `speakingJourneyByLanguage`, `source: 'self'` |
 | **Bóng** (linh vật bong bóng thoại; chỉ trang trí) | `BongWave`/`BongSleep`…, `ll-mascot` |
 | **Mục tiêu** (band người học nhắm tới, khác Chặng) | `preferredBand`, `targetBand` |
+
+*(Bản dịch tiếng Anh `src/locales/en/*.json` (`WP-3.9`) dùng cặp thuật ngữ tương ứng, ví dụ Sổ lỗi → *Mistake log*, Sổ cụm từ → *Phrasebook*, Tổng kết → *Summary*, Cách tính → *How it's scored*; xem `SPEC-UX-01` §5.)*
 
 *(Từ điển còn được mở rộng ở các đợt UX-2/UX-3; nguồn chân lý là `src/locales/vi/*.json`, được kiểm bởi `npm run check:locales`.)*
 
@@ -134,7 +150,12 @@ Chuỗi giao diện và thông điệp lỗi (`src/locales/vi/err.json`) chỉ d
 | `FR-18` Native Mobile & Desktop Apps | `UC-01`, `UC-08`, `UC-11` | `BR-07`, `BR-24`, `BR-33` | `ADR-001`, `ADR-002` | `TC-43` → `TC-46` | `M3` |
 | `FR-19` Optional Cloud Sync (Cloudflare D1) | `UC-09` | `BR-35` | `ADR-005` | `TC-41`, `TC-42`, `TC-44` | `M1`/`M3` |
 | `SPEC-OPS-01` PLM, CI/CD & Diagnostics | `UC-08` | `BR-31` | `ADR-001` | `TC-36`, `TC-40`, `TC-50` | `M1`–`M3` |
-| `SPEC-UX-V2` đợt `UX-1` Nền tảng UI/UX v2 *(chưa gắn `FR-xx`; xem `STATE-01`)* | — | `BR-07`, `BR-17`, `BR-31` | `ADR-001`, `ADR-002` | `TC-59` → `TC-65` | — *(không thuộc `M0..M4`)* |
-| `FR-22` Design System & A11y (UI v2; `UX-1.5` a1/a2/a3/b: token v3, font Nunito, guard màu, primitive v3, Bóng) | — | `BR-08`, `BR-10` | `ADR-004`, `ADR-006` | `TC-91` → `TC-95` | `M5` |
-| `FR-26` Hành trình nói: XP, Chặng, Checkpoint (`UX-1.5` c: engine + mốc; Checkpoint `WP-3.6`) | `UC-02` | `BR-36`, `BR-37`, `BR-38`, `BR-35` | `ADR-005` | `TC-96`, `TC-97` | `M5` |
-| `SPEC-UX-V2` đợt `UX-2` lượt A Trải nghiệm lõi (Mic/Stage, Transcript, Debrief, Cài đặt) *(chưa gắn `FR-xx`; xem `STATE-01`)* | `UC-04`, `UC-06`, `UC-08` | `BR-07`, `BR-08`, `BR-17`, `BR-19`, `BR-22`, `BR-31`, `BR-33`, `BR-35` | `ADR-002`, `ADR-005` | `TC-66` → `TC-74` | — *(không thuộc `M0..M4`)* |
+| `FR-20` Kho 2.900 Tình huống `A0..C2`, 14 Đề & Speaking-First Home *(Home nay là Home v2: kho ở tab Khám phá, `FR-24`)* | `UC-03` | `BR-09`, `BR-27` | `ADR-001` | `TC-51` → `TC-54` | `M4` |
+| `FR-21` Chế độ Speaking Sâu (`reflex`, `pronunciation`, `retell`) & Retry Drill | `UC-04`, `UC-07` | `BR-08`, `BR-19` | `ADR-002`, `ADR-003` | `TC-55` → `TC-58` | `M4` |
+| `FR-22` Design System & A11y *(UX v2 — `M5`; `UX-1.5` a1/a2/a3/b thêm lớp v3 "Sticker ấm": token v3 sáng mặc định, font Nunito, lớp sticker, guard màu, primitive v3, Bóng)* | — | `BR-07`, `BR-08`, `BR-10`, `BR-17`, `BR-31` | `ADR-001`, `ADR-002`, `ADR-004`, `ADR-006` | `TC-59` → `TC-65`, `TC-90`, `TC-91` → `TC-95` | `M5` |
+| `FR-23` Stage & chế độ v2 (mic/lượt, transcript, Exam Focus, Drill, native) *(UX v2 — `M5`)* | `UC-04`, `UC-05`, `UC-10` | `BR-05`, `BR-07`, `BR-08`, `BR-19`, `BR-29`, `BR-33` | `ADR-002`, `ADR-003` | `TC-66` → `TC-70`, `TC-75` → `TC-78`, `TC-88`, `TC-89` | `M5` |
+| `FR-24` IA 4 tab, Home v2, Onboarding & Cài đặt *(UX v2 — `M5`)* | `UC-03`, `UC-08`, `UC-12`, `UC-13`, `UC-14` | `BR-09`, `BR-22`, `BR-31`, `BR-35` | `ADR-002`, `ADR-005` | `TC-73`, `TC-74`, `TC-79` → `TC-84` | `M5` |
+| `FR-25` Ôn tập, Debrief & tiến độ *(UX v2 — `M5`)* | `UC-06`, `UC-07` | `BR-17`, `BR-18`, `BR-19`, `BR-28` | `ADR-003` | `TC-71`, `TC-72`, `TC-85` → `TC-87` | `M5` |
+| `FR-26` Hành trình nói: XP, Chặng, Checkpoint (`UX-1.5` c: engine + mốc; Checkpoint `WP-3.10`) | `UC-02` | `BR-35`, `BR-36`, `BR-37`, `BR-38` | `ADR-005` | `TC-96`, `TC-97` | `M5` |
+| `SPEC-UX-V2` đợt `UX-1` Nền tảng UI/UX v2 *(nay gắn `FR-22..25`, xem `STATE-01` §4)* | — | `BR-07`, `BR-17`, `BR-31` | `ADR-001`, `ADR-002` | `TC-59` → `TC-65` | `M5` |
+| `SPEC-UX-V2` đợt `UX-2` lượt A Trải nghiệm lõi (Mic/Stage, Transcript, Debrief, Cài đặt) *(nay gắn `FR-22..25`, xem `STATE-01` §4)* | `UC-04`, `UC-06`, `UC-08` | `BR-07`, `BR-08`, `BR-17`, `BR-19`, `BR-22`, `BR-31`, `BR-33`, `BR-35` | `ADR-002`, `ADR-005` | `TC-66` → `TC-74` | `M5` |

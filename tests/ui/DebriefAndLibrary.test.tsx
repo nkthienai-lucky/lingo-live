@@ -21,7 +21,15 @@ import { MistakeBankPanel } from '../../src/ui/components/MistakeBankPanel';
 import { PhrasebookPanel } from '../../src/ui/components/PhrasebookPanel';
 import { DebriefScreen } from '../../src/ui/screens/DebriefScreen';
 import { LibraryScreen } from '../../src/ui/screens/LibraryScreen';
+import { StudyPathPanel } from '../../src/ui/components/m3/StudyPathPanel';
+import { useUiEphemeralStore } from '../../src/state/uiEphemeralStore';
 import { SettingsScreen } from '../../src/ui/screens/SettingsScreen';
+import { useSettingsGroupsStore } from '../../src/ui/components/settings/groupsStore';
+
+// These tests drive controls inside several groups: start with every group open (the page itself collapses all but one).
+beforeEach(() => {
+  useSettingsGroupsStore.setState({ open: {}, initialized: true });
+});
 
 function makeDefaultSettings(overrides: Partial<AppSettings> = {}): AppSettings {
   return {
@@ -1003,7 +1011,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
       // Navigate to lazy LibraryScreen (4 study tabs, separated from Settings)
-      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ôn tập' }));
       await waitFor(() => {
         expect(screen.getByRole('tablist')).toBeInTheDocument();
       });
@@ -1016,7 +1024,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       });
 
       // Return to LibraryScreen and switch to Debrief via past session -> lazy DebriefScreen loads
-      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ôn tập' }));
       await waitFor(() => {
         expect(screen.getByRole('tab', { name: /Lịch sử buổi học/i })).toBeInTheDocument();
       });
@@ -1105,7 +1113,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         useSessionStore.setState({ sessionState: 'ErrorFallback' });
       });
       const nav = screen.getByRole('navigation');
-      fireEvent.click(within(nav).getByRole('button', { name: /Trang chủ/i }));
+      fireEvent.click(within(nav).getByRole('button', { name: 'Nói' }));
 
       expect(useSessionStore.getState().sessionState).toBe('Idle');
       expect(useAppStore.getState().activeScreen).toBe('home');
@@ -1123,7 +1131,7 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       act(() => {
         useSessionStore.setState({ sessionState: 'ErrorFallback' });
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Thư viện' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ôn tập' }));
       await waitFor(() => {
         expect(screen.getByRole('tablist')).toBeInTheDocument();
       });
@@ -1215,7 +1223,15 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
         expect(screen.getByRole('table', { name: /Bảng điểm Radar kỹ năng/i })).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /Lộ trình 15 bài/i }));
+      // The 15-lesson path moved to Khám phá (UX-NAV-40): Tiến độ only links to it.
+      expect(screen.queryByRole('button', { name: /^Lộ trình 15 bài$/i })).toBeNull();
+      fireEvent.click(screen.getByTestId('review-open-study-path-btn'));
+      expect(useUiEphemeralStore.getState().exploreTab).toBe('path');
+      expect(setScreenSpy).toHaveBeenCalledWith('explore');
+      setScreenSpy.mockClear();
+
+      cleanup();
+      render(<StudyPathPanel language="en" />);
       await waitFor(() => {
         expect(screen.getByTestId('study-path-panel')).toBeInTheDocument();
         expect(screen.getByTestId('study-lesson-en-sp-15')).toBeInTheDocument();

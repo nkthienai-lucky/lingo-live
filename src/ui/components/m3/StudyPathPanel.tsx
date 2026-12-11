@@ -1,4 +1,6 @@
+import '../../../locales/lazy/components';
 import { Check, CheckCircle2, ChevronDown, Circle, Compass, Loader2, Play } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useEffect, useMemo, useState } from 'react';
 import type { StudyPathLesson, StudyPathPack } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -134,7 +136,11 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       const containsNext = slice.some((lesson) => lesson.id === nextLessonId);
       groups.push({
         stageIndex,
-        title: `Chặng ${stageIndex} · Bài ${firstOrder}–${lastOrder}`,
+        title: t('components.studyPath.stage_title', {
+          stage: stageIndex,
+          first: firstOrder,
+          last: lastOrder,
+        }),
         startOrder: firstOrder,
         lessons: slice,
         doneCount,
@@ -184,16 +190,12 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       lesson.mode === 'placement',
     );
     if (launchesDirectStage && !hasActiveKey) {
-      setLoadError(
-        'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi bắt đầu bài học.',
-      );
+      setLoadError(t('components.studyPath.error_no_key'));
       onOpenKeyVault?.();
       return;
     }
     if (launchesDirectStage && !isSecureContext) {
-      setLoadError(
-        'Trình duyệt đang chạy HTTP không an toàn (LL-AUD-301). Cần HTTPS hoặc localhost để bật Micro.',
-      );
+      setLoadError(t('components.quickSetupBar.insecureContextBanner'));
       return;
     }
 
@@ -309,9 +311,9 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
       </div>
 
       {loadError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {loadError}
-        </p>
+        </InlineAlert>
       )}
 
       {isLoading ? (
@@ -353,14 +355,14 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                       [overrideKey]: !isExpanded,
                     }))
                   }
-                  className="lingo-press lingo-focusable flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-elevated)]/70"
+                  className="lingo-press lingo-focusable flex min-h-10 max-sm:min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-elevated)]/70"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                       {group.title}
                     </h3>
                     <span
-                      className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`tabular-nums rounded-full px-2 py-0.5 text-2xs font-semibold ${
                         isStageComplete
                           ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                           : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -424,13 +426,13 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               )}
                             </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
-                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <div className="flex flex-wrap items-center gap-1.5 text-2xs">
                                 <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">
                                   {t('components.studyPath.lessonOrder', { order: lesson.order })}
                                 </span>
                                 {isNext && (
                                   <span className="rounded bg-accent-solid px-2 py-0.5 font-semibold text-on-accent">
-                                    Tiếp theo
+                                    {t('components.studyPath.nextUp')}
                                   </span>
                                 )}
                                 <span className="rounded bg-[var(--bg-surface)] px-2 py-0.5 text-[var(--text-secondary)]">
@@ -453,29 +455,7 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                               </p>
                             </div>
 
-                            <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:shrink-0 md:items-center">
-                              <button
-                                type="button"
-                                aria-pressed={isDone}
-                                onClick={() => void handleToggleCompleted(lesson.id)}
-                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-medium md:w-auto ${
-                                  isDone
-                                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                                    : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {isDone ? (
-                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                ) : (
-                                  <Circle className="h-3.5 w-3.5" aria-hidden="true" />
-                                )}
-                                <span>
-                                  {isDone
-                                    ? t('components.studyPath.markUndone')
-                                    : t('components.studyPath.markDone')}
-                                </span>
-                              </button>
-
+                            <div className="grid w-full grid-cols-[1fr_auto] gap-2 md:flex md:w-auto md:shrink-0 md:items-center">
                               <button
                                 type="button"
                                 disabled={launchingId !== null}
@@ -491,6 +471,28 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
                                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                                 )}
                                 <span>{t('components.studyPath.startLesson')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={isDone}
+                                onClick={() => void handleToggleCompleted(lesson.id)}
+                                data-testid={`study-lesson-mark-${lesson.id}`}
+                                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium md:w-auto ${
+                                  isDone
+                                    ? 'text-[var(--state-success)]'
+                                    : 'text-[var(--text-secondary)] underline decoration-dotted underline-offset-4 hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {isDone ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <Circle className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                                <span>
+                                  {isDone
+                                    ? t('components.studyPath.markUndone')
+                                    : t('components.studyPath.markDone')}
+                                </span>
                               </button>
                             </div>
                           </li>

@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import { ArrowDown } from 'lucide-react';
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
@@ -36,7 +37,9 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
   const retellState = useSessionStore((s) => s.retellState);
   const turns = useSessionStore((s) => s.turns);
   const hasLiveDraft = useSessionStore((s) => Boolean(s.interimUserText || s.aiDraftText));
+  const activeTargetPhrases = useSessionStore((s) => s.activeTargetPhrases);
   const transcriptLevel = useSessionStore((s) => s.transcriptLevel);
+  const readySubState = useSessionStore((s) => s.readySubState);
   const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const canReplayAiTurn = useSessionStore((s) => s.canReplayAiTurn);
@@ -252,9 +255,10 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
       aria-label={t('components.transcriptPane.title')}
       className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-3 [box-shadow:var(--shadow-card)] sm:p-4"
     >
-      <div className="flex flex-col gap-2 border-b border-[var(--border-subtle)]/80 pb-2.5 xl:flex-row xl:items-center xl:justify-between xl:pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+      <div className="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-subtle)]/80 pb-2 xl:pb-3">
+        <div className="flex items-center gap-2">
+          {/* The region is already named by `aria-label`; on phones the title only costs a row. */}
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)] max-sm:sr-only">
             {t('components.transcriptPane.title')}
           </h2>
           {headerAction}
@@ -264,7 +268,6 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
           ariaLabel={t('uxStage.transcript.levelAria')}
           size="sm"
           variant="accent"
-          fullWidth
           options={levelOptions.map((lvl) => ({
             value: lvl,
             label: levelLabel(lvl),
@@ -273,7 +276,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
           onChange={(lvl) => {
             void setTranscriptLevel(lvl);
           }}
-          className="w-full xl:inline-flex xl:w-auto [&_button]:px-1.5 [&_button]:text-[11px] xl:[&_button]:flex-none xl:[&_button]:px-2.5 xl:[&_button]:text-xs"
+          className="inline-flex w-auto shrink-0 [&_button]:px-1.5 [&_button]:text-2xs xl:[&_button]:px-2.5 xl:[&_button]:text-xs"
         />
       </div>
 
@@ -300,11 +303,15 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
             role="log"
             tabIndex={0}
             aria-label={t('uxStage.transcript.logLabel')}
-            aria-live={srAnnouncements === 'off' ? 'off' : 'polite'}
+            // An AI turn is committed at `turnComplete`, while its audio may still be playing: stay silent
+            // until then so a screen reader never talks over the AI (`UX-XC-01`, `A-16`).
+            aria-live={
+              srAnnouncements === 'off' || readySubState === 'AiSpeaking' ? 'off' : 'polite'
+            }
             aria-relevant="additions"
             data-font-scale={fontScale}
             onScroll={handleScroll}
-            className="flex flex-1 flex-col gap-3 overflow-y-auto pe-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+            className="flex flex-1 flex-col gap-3 overflow-y-auto pe-1 lingo-focusable"
           >
             {turns.length === 0 && !hasLiveDraft && (
               <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
@@ -337,6 +344,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
                   storyRevealed={showStoryText}
                   scaffoldVi={scaffoldVi}
                   onWordClick={hasWordClick ? stableWordClick : undefined}
+                  targetPhrases={activeTargetPhrases}
                   onToggleStory={toggleStory}
                   onRevealStory={revealStory}
                   replayLastAiTurn={replayLastAiTurn}
@@ -369,7 +377,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
             <button
               type="button"
               onClick={scrollToLatest}
-              className="absolute bottom-2 right-2 inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-card)] hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] sm:min-h-9"
+              className="absolute bottom-2 right-2 inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] [box-shadow:var(--shadow-card)] hover:bg-[var(--bg-elevated)] lingo-focusable sm:min-h-9"
             >
               <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t('uxStage.transcript.jumpLatest')}</span>

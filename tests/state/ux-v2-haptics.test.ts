@@ -30,7 +30,7 @@ describe('haptic feedback honours the Settings switch (P2-f)', () => {
     setHaptics(undefined);
     vibrateShort();
     expect(vibrate).toHaveBeenCalledTimes(1);
-    expect(vibrate).toHaveBeenCalledWith(10);
+    expect(vibrate).toHaveBeenCalledWith(15);
 
     vibrate.mockClear();
     setHaptics(false);
@@ -51,19 +51,12 @@ describe('haptic feedback honours the Settings switch (P2-f)', () => {
     expect(() => vibrateShort()).not.toThrow();
   });
 
-  it('buzzes when the mic opens and closes under push-to-talk, once per change', () => {
+  it('does not buzz when isPttPressed changes by itself (session end, mode switch)', () => {
     setHaptics(true);
     useSessionStore.setState({ isPttPressed: true });
-    expect(vibrate).toHaveBeenCalledTimes(1);
-    useSessionStore.setState({ tpmTokens: 5 }); // unrelated change
-    expect(vibrate).toHaveBeenCalledTimes(1);
     useSessionStore.setState({ isPttPressed: false });
-    expect(vibrate).toHaveBeenCalledTimes(2);
-  });
-
-  it('stays silent for the mic when haptics are off', () => {
-    setHaptics(false);
-    useSessionStore.setState({ isPttPressed: true });
+    // The mic button already buzzes on the user's own press (`useHoldPttPointer`); a store
+    // subscription buzzed a second time per press and also with no user action.
     expect(vibrate).not.toHaveBeenCalled();
   });
 });

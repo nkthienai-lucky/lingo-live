@@ -154,8 +154,8 @@ describe('Bóng on empty states', () => {
     expect(mascots[0]).toHaveAttribute('aria-hidden', 'true');
     expect(mascots[0].querySelector('path')).toHaveAttribute('fill', 'var(--bg-canvas)');
     expect(mascots[0]).not.toHaveClass('ll-mascot--bounce');
-    expect(screen.getByText('Sổ lỗi sai đang trống sạch')).toBeInTheDocument();
-    expect(screen.getByText(t('components.mistakeBankPanel.empty'))).toBeInTheDocument();
+    expect(screen.getByText(t('uxReview.bank.emptyTitle'))).toBeInTheDocument();
+    expect(screen.getByText(t('uxReview.bank.emptyBody'))).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: t('components.mistakeBankPanel.emptyCta') }),
     ).toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('Bóng on empty states', () => {
     expect(mascots[0]).toHaveAttribute('aria-hidden', 'true');
     expect(mascots[0].querySelector('path')).toHaveAttribute('fill', 'var(--bg-canvas)');
     expect(mascots[0]).not.toHaveClass('ll-mascot--bounce');
-    expect(screen.getByText('Sổ tay cụm câu đắt giá đang sẵn sàng')).toBeInTheDocument();
+    expect(screen.getByText(t('uxReview.phrase.emptyTitle'))).toBeInTheDocument();
     expect(screen.getByText(t('components.phrasebookPanel.empty'))).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: t('components.phrasebookPanel.emptyCta') }),

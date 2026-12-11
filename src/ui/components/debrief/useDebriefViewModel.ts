@@ -15,6 +15,7 @@ import {
 } from '../../../core/scoring/SpeakingStreakCalculator';
 import type { MistakeEntry, SessionRecord } from '../../../core/storage/types';
 import { useAppStore } from '../../../state/appStore';
+import { useStudyPathPack } from '../../hooks/useStudyPathPack';
 import {
   getEvaluationTrustLevel,
   getTrustedBandDisplay,
@@ -353,6 +354,10 @@ export function useDebriefViewModel(params: {
   const goalMinutes = settings.dailySpeakingGoalMinutes ?? DEFAULT_DAILY_SPEAKING_GOAL_MINUTES;
   const hasActiveKey = apiKeys.some((k) => k.id === activeKeyId || k.isActive);
   const canReplay = isSecureContext && hasActiveKey && session.mode !== 'interpret';
+  // The path is what makes `plan_primary` ("next lesson") possible here (`§0.5 #10`).
+  const { pack: studyPathPack, isBuiltinPathLang } = useStudyPathPack(session.language);
+  const completedLessonIds =
+    settings.studyPathProgress?.[session.language.toLowerCase()]?.completedLessonIds;
 
   const dailyPlan = useMemo(() => {
     if (session.mode === 'interpret') {
@@ -365,11 +370,20 @@ export function useDebriefViewModel(params: {
       sessions,
       mistakes,
       phrasebook,
-      studyPathPack: null,
-      completedLessonIds: [],
+      studyPathPack: isBuiltinPathLang ? studyPathPack : null,
+      completedLessonIds: isBuiltinPathLang ? (completedLessonIds ?? []) : [],
       catalogSituations: catalogsByLanguage[session.language] ?? [],
     });
-  }, [catalogsByLanguage, mistakes, phrasebook, session, sessions]);
+  }, [
+    catalogsByLanguage,
+    completedLessonIds,
+    isBuiltinPathLang,
+    mistakes,
+    phrasebook,
+    session,
+    sessions,
+    studyPathPack,
+  ]);
 
   return useMemo(
     () =>

@@ -2,6 +2,14 @@
   "page": {
     "subtitle": "Kết nối AI, luyện nói, trợ năng, dữ liệu và nội dung của bạn."
   },
+  "cost": {
+    "title": "Một buổi nói tốn khoảng bao nhiêu token?",
+    "minutes": "Thời gian bạn nói",
+    "tokens": "Token ước tính",
+    "row": "{{minutes}} phút",
+    "approx": "≈ {{tokens}}",
+    "note": "Ước tính theo {{rate}} token mỗi giây âm thanh bạn nói; chưa tính phần AI trả lời và bước chấm điểm. Dùng để so với hạn mức của key, không phải hóa đơn."
+  },
   "groups": {
     "connect": {
       "title": "Kết nối AI",
@@ -17,7 +25,7 @@
     },
     "appearance": {
       "title": "Giao diện",
-      "desc": "Chủ đề sáng hoặc tối."
+      "desc": "Ngôn ngữ giao diện và chủ đề sáng hoặc tối."
     },
     "data": {
       "title": "Dữ liệu & Đồng bộ",
@@ -42,11 +50,10 @@
     "quota": "Key miễn phí có hạn mức: khi hết, Gemini báo lỗi 429. Hãy chờ một lúc hoặc dùng key khác.",
     "local": "Lịch sử, lỗi sai, cụm từ, cài đặt và ghi âm (WAV) nằm trên máy của bạn. Ghi âm không bao giờ được tải lên máy chủ LingoLive.",
     "google": "Khi luyện nói, giọng nói và lời thoại đi thẳng từ máy bạn tới Google (Gemini API), không qua máy chủ LingoLive.",
-    "freeTier": "Với gói miễn phí của Gemini API, Google có thể dùng nội dung để cải thiện sản phẩm và có thể có người duyệt; gói trả phí thì không (EEA, Thụy Sĩ và Anh áp dụng điều khoản như gói trả phí). Hãy đọc điều khoản của Google để chắc chắn.",
+    "freeTier": "Với gói miễn phí của Gemini API (chưa bật thanh toán), Google có thể dùng nội dung để cải thiện sản phẩm và người duyệt có thể đọc; đừng nói thông tin nhạy cảm hay cá nhân. Khi bật thanh toán thì không bị dùng như vậy. Ở EEA, Thụy Sĩ và Anh, điều khoản dữ liệu của gói trả phí áp dụng cho cả gói miễn phí. Đây chỉ là bản tóm tắt, hãy đọc điều khoản của Google.",
     "termsLink": "Điều khoản dịch vụ của Gemini API"
   },
   "key": {
-    "sectionDesc": "Kết nối trực tiếp với Google Gemini. Nơi lưu key được ghi rõ ở dòng “Đang lưu” bên dưới.",
     "bannerTitle": "Chỉ cần 1 Gemini API Key",
     "bannerBody": "App tự chọn model Gemini tối ưu. Nơi lưu key được ghi ở dòng “Đang lưu” bên dưới.",
     "show": "Hiện API Key",
@@ -58,14 +65,40 @@
   },
   "keySync": {
     "native": "Đang lưu: chỉ trên máy này. Đồng bộ chỉ khả dụng trên bản Web.",
-    "local": "Đang lưu: chỉ trên máy này. Nếu bạn đăng nhập Google, key sẽ được đồng bộ lên máy chủ LingoLive để dùng trên máy khác.",
-    "synced": "Đang lưu: trên máy này và bản đồng bộ trên máy chủ LingoLive. Key được mã hóa AES-GCM bằng khóa do máy chủ LingoLive cấp riêng cho tài khoản Google của bạn, nên bên vận hành máy chủ có khả năng giải mã.",
-    "pending": "Đã đăng nhập Google nhưng chưa đồng bộ được key (máy chủ chưa sẵn sàng hoặc chưa cấp khóa mã hóa). Key hiện chỉ nằm trên máy này."
+    "local": "Đang lưu: chỉ trên máy này. Muốn dùng key trên máy khác, hãy đăng nhập Google rồi bật đồng bộ API key.",
+    "off": "Đang lưu: chỉ trên máy này. Đồng bộ API key đang tắt.",
+    "locked": "Đồng bộ key đang bật nhưng cần cụm mật khẩu của bạn trong phiên này. Key vẫn dùng bình thường trên máy này.",
+    "synced": "Đang lưu: trên máy này và bản đã mã hóa trên máy chủ LingoLive. Key được mã hóa ngay trên máy bạn bằng cụm mật khẩu của bạn; máy chủ không đọc được.",
+    "enableBtn": "Bật đồng bộ API key",
+    "unlockBtn": "Nhập cụm mật khẩu",
+    "disableBtn": "Tắt đồng bộ key",
+    "starting": "Đang kiểm tra bản đồng bộ…",
+    "cancel": "Hủy",
+    "createTitle": "Tạo cụm mật khẩu đồng bộ",
+    "createBody": "API key sẽ được mã hóa ngay trên máy này bằng cụm mật khẩu bạn tự đặt, rồi mới gửi lên máy chủ. Máy chủ chỉ giữ bản đã mã hóa và không đọc được. Hãy dùng một cụm mật khẩu riêng, dài ít nhất {{count}} ký tự.",
+    "createWarning": "LingoLive không lưu và không thể khôi phục cụm mật khẩu này. Nếu quên, bạn chỉ cần tắt đồng bộ và nhập lại key từ Google AI Studio.",
+    "createSubmit": "Bật đồng bộ",
+    "enterTitle": "Nhập cụm mật khẩu đồng bộ",
+    "enterBody": "Nhập cụm mật khẩu bạn đã đặt khi bật đồng bộ key ở một thiết bị khác. Cụm mật khẩu chỉ được giữ trong bộ nhớ tới khi bạn đóng hoặc tải lại ứng dụng.",
+    "enterSubmit": "Mở khóa",
+    "migrateTitle": "Nâng cấp bảo mật đồng bộ key",
+    "migrateBody": "Key của bạn đang được mã hóa bằng khóa do máy chủ cấp, nên bên vận hành máy chủ về nguyên tắc có thể giải mã. Hãy đặt cụm mật khẩu của riêng bạn (ít nhất {{count}} ký tự) để chỉ bạn mở được bản đồng bộ.",
+    "migrateSubmit": "Nâng cấp và bật đồng bộ",
+    "passphraseLabel": "Cụm mật khẩu đồng bộ",
+    "confirmLabel": "Nhập lại cụm mật khẩu",
+    "tooShort": "Cụm mật khẩu cần ít nhất {{count}} ký tự.",
+    "mismatch": "Hai cụm mật khẩu chưa khớp.",
+    "disableTitle": "Tắt đồng bộ API key?",
+    "disableBody": "Key vẫn nằm trên máy này. Các máy khác sẽ không nhận thêm thay đổi key từ máy này.",
+    "disableRemove": "Xóa luôn bản đã mã hóa trên máy chủ",
+    "disableConfirm": "Tắt đồng bộ",
+    "migratePreview": "Gói đồng bộ cũ đang chứa {{count}} key:",
+    "migrateUnknown": "Nếu bạn không nhận ra các key này, hãy Hủy: không có gì được nhập cho tới khi bạn xác nhận."
   },
   "sync": {
     "title": "Tài khoản Google & Đồng bộ đám mây",
     "region": "Tài khoản Google & Đồng bộ đám mây",
-    "descSignedOut": "Đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ giữa các thiết bị. Khi đăng nhập, Gemini API Key cũng được đồng bộ, mã hóa bằng khóa do máy chủ LingoLive cấp nên máy chủ có khả năng giải mã. Ghi âm không bao giờ được đồng bộ.",
+    "descSignedOut": "Đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ giữa các thiết bị. Gemini API key chỉ được đồng bộ khi bạn tự bật và đặt cụm mật khẩu riêng. Ghi âm không bao giờ được đồng bộ.",
     "descSignedIn": "Đang đồng bộ lịch sử, tiến độ, sổ lỗi và sổ cụm từ qua tài khoản Google. Ghi âm không bao giờ được đồng bộ.",
     "connected": "Đã kết nối Google",
     "disconnected": "Chưa đăng nhập",
@@ -100,7 +133,12 @@
     "vadLabel": "Ngưỡng im lặng",
     "vadHint": "Thời gian im lặng trước khi AI coi bạn đã nói xong (chế độ rảnh tay).",
     "vadFast": "Nhanh (1,2 giây)",
-    "vadRelaxed": "Thong thả (2,5 giây)"
+    "vadRelaxed": "Thong thả (2,5 giây)",
+    "correctionLabel": "Sửa lỗi trong lúc nói",
+    "correctionNone": "Không sửa",
+    "correctionLight": "Nhẹ nhàng",
+    "correctionThorough": "Kỹ hơn",
+    "correctionHint": "Áp dụng cho Nhập vai và Huấn luyện. Phần còn lại luôn có trong Debrief sau buổi nói."
   },
   "a11y": {
     "tapToggle": "Chạm một lần để bật/tắt mic",
@@ -126,7 +164,9 @@
     "timeExtensionHint": "Áp dụng cho Nhật ký giọng nói và Luyện trôi chảy 4-3-2. Không áp dụng cho Thi thử.",
     "timeNormal": "Bình thường",
     "timeX15": "×1,5",
-    "timeX2": "×2"
+    "timeX2": "×2",
+    "celebrations": "Ghi nhận khi có tiến bộ",
+    "celebrationsHint": "Hiện lời chúc ngắn trên màn kết quả khi bạn đạt mốc mới (chuỗi ngày, lỗi đã vững)."
   },
   "advanced": {
     "summary": "Model đã khám phá",
@@ -149,11 +189,9 @@
     "deleteError": "Không xóa được bài này.",
     "aiTitle": "Tình huống do AI tạo",
     "aiCount_other": "{{count}} tình huống do AI tạo.",
-    "aiNone": "Chưa có tình huống nào do AI tạo.",
     "aiHint": "Mở Danh mục tình huống để xem hoặc xóa từng mục.",
     "langTitle": "Ngôn ngữ tùy chỉnh",
     "langCount_other": "{{count}} ngôn ngữ đã đăng ký.",
-    "langNone": "Chưa đăng ký ngôn ngữ tùy chỉnh nào.",
     "langManage": "Quản lý ngôn ngữ tùy chỉnh",
     "chooseJson": "Chọn .json"
   },
@@ -181,6 +219,30 @@
   "appearance": {
     "systemDesc": "Tự động theo giao diện Sáng/Tối của thiết bị.",
     "darkDesc": "Nền tối dịu mắt khi luyện tập thiếu sáng.",
-    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày."
+    "lightDesc": "Nền sáng tương phản cao, rõ nét ban ngày.",
+    "languageLabel": "Ngôn ngữ giao diện",
+    "languageHint": "Chỉ đổi chữ trên giao diện. Nội dung bài học và ngôn ngữ bạn luyện nói không đổi.",
+    "languageVi": "Tiếng Việt",
+    "languageEn": "English",
+    "languageLoading": "Đang tải bản dịch…",
+    "languageLoadFailed": "Không tải được bản dịch. Giữ nguyên ngôn ngữ hiện tại."
+  },
+  "summary": {
+    "noKey": "Chưa có key",
+    "micHandsFree": "Rảnh tay",
+    "micPushToTalk": "Nhấn và giữ",
+    "speaking": "{{mic}} · {{minutes}} phút/ngày",
+    "a11yDefault": "Mặc định",
+    "a11yChanged_other": "{{count}} tuỳ chỉnh",
+    "themeSystem": "Theo hệ thống",
+    "themeDark": "Tối",
+    "themeLight": "Sáng",
+    "appearance": "{{theme}} · {{language}}",
+    "dataLocal": "Chỉ trên máy này",
+    "dataSignedIn": "Đã đăng nhập Google",
+    "contentEmpty": "Chưa có nội dung",
+    "content": "{{byo}} bài BYO · {{ai}} do AI tạo",
+    "advancedAuto": "Model tự động",
+    "advancedCustom": "Model tuỳ chỉnh"
   }
 }

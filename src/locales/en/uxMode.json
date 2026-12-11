@@ -1,0 +1,87 @@
+{
+  "exam": {
+    "practiceBadge": "Practice mode",
+    "submit": "Submit",
+    "submitEarlyHint": "submit early",
+    "reading": "Reading the prompt...",
+    "reconnecting": "Reconnecting — timer paused",
+    "stepsLabel": "Exam question progress",
+    "stepOf": "Step {{current}}/{{total}} · {{label}}",
+    "steps": {
+      "info": "Read the table",
+      "readingAudio": "Listen to the prompt",
+      "readingText": "Read the prompt",
+      "prep": "Prepare",
+      "speak": "Speak"
+    },
+    "phase": {
+      "info": "Question {{current}}/{{total}} · Reading the table {{sec}} seconds",
+      "reading": "Question {{current}}/{{total}} · Reading the prompt",
+      "prep": "Question {{current}}/{{total}} · Prepare {{sec}} seconds",
+      "speak": "Question {{current}}/{{total}} · Start speaking — {{sec}} seconds",
+      "speakFlexible": "Question {{current}}/{{total}} · Your turn to answer — tap the mic to start"
+    },
+    "resumed": "Resuming question {{current}} · {{time}} left",
+    "lock": {
+      "auto": "The mic turns on automatically on your turn",
+      "flexible": "Tap the mic to answer, tap Done when you finish",
+      "audioPlaying": "Playing the audio prompt",
+      "audioReady": "Audio prompt"
+    },
+    "finishAnswer": "Done answering",
+    "skipPrep": "Skip prep",
+    "hskk": {
+      "maskBanner": "Listening to the audio prompt (text hidden like the real exam)",
+      "showText": "Show text (practice)",
+      "hideText": "Hide text like the real exam"
+    },
+    "stimulus": {
+      "storyboardTitle": "4-picture sequence",
+      "storyboardHint": "A structure suggestion — not the prompt",
+      "panelTitles": {
+        "1": "Opening scene",
+        "2": "What happens",
+        "3": "How it's handled",
+        "4": "Result / Conclusion"
+      },
+      "panelGuides": {
+        "1": "Introduce the characters, the place and the opening situation.",
+        "2": "Describe the problem or unexpected event that occurs.",
+        "3": "Say how the characters solve it or talk it through.",
+        "4": "Wrap up the story and give the final outcome."
+      },
+      "chartLabel": "Data chart {{title}}",
+      "dataColumn": "Data",
+      "pictureAlt": "Picture for question {{qNum}}",
+      "zoomOpen": "Enlarge the prompt image",
+      "zoomHint": "Tap to enlarge",
+      "zoomTitle": "Prompt image",
+      "zoomClose": "Close image",
+      "zoomIn": "Zoom 2x",
+      "zoomOut": "Fit to frame",
+      "showTable": "View the data table"
+    },
+    "confirm": {
+      "body": "Finished {{completed}}/{{total}}. Question {{current}}, which you're partway through, will be graded on what was recorded.",
+      "strictClock": "The clock keeps running — {{time}} left.",
+      "practiceClock": "The clock and mic are paused until you choose to continue."
+    },
+    "phaseLabel": {
+      "info": "Read the table",
+      "prep": "Prepare",
+      "speak": "Answering"
+    },
+    "partChange": {
+      "partN": "Part {{n}}",
+      "title": "Moving on to {{part}}",
+      "hint": "Not timed yet · {{steps}}"
+    }
+  },
+  "dock": {
+    "hint": "Hint",
+    "more": "More options",
+    "moreShort": "More",
+    "menuSubtitles": "Change subtitle level",
+    "menuEnd": "End session"
+  }
+}

@@ -1,6 +1,8 @@
-import { CheckCircle2, Gauge, Play, Repeat, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
+import '../../../locales/lazy/drill';
+import { CheckCircle2, Gauge, Play, Repeat, RotateCcw, Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { romanizeKoreanWithRules } from '../../../core/languages/KoRomanizer';
+import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
 import {
@@ -9,19 +11,29 @@ import {
   isRubyAstLanguage,
 } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
+import { useTimerAnnouncer } from '../../hooks/useTimerAnnouncer';
+import { PhaseAnnouncer } from '../mode/PhaseAnnouncer';
+import { PhaseBar, type PhaseStep } from '../mode/PhaseBar';
 
-function phaseLabel(phase: 'model_audio' | 'user_speak' | 'ai_feedback' | 'done'): string {
+type DrillPhase = 'model_audio' | 'user_speak' | 'ai_feedback' | 'done';
+
+/** Phase hint; the Mic wording follows the Tap-to-Toggle setting (`UX-MODE-25`). */
+function phaseLabel(phase: DrillPhase, tapToToggle: boolean): string {
   switch (phase) {
     case 'model_audio':
-      return 'Đang nghe câu mẫu';
+      return t('uxDrill.pronunciation.phaseModel');
     case 'user_speak':
-      return 'Nhấn giữ nút Mic để đọc theo';
+      return tapToToggle
+        ? t('uxDrill.pronunciation.phaseSpeakToggle')
+        : t('uxDrill.pronunciation.phaseSpeakHold');
     case 'ai_feedback':
-      return 'AI đang nhận xét trọng tâm';
+      return t('uxDrill.pronunciation.phaseFeedback');
     case 'done':
-      return 'Đã hoàn thành lượt luyện';
+      return t('uxDrill.pronunciation.phaseDone');
   }
 }
+
+const PHASE_ORDER: ReadonlyArray<DrillPhase> = ['model_audio', 'user_speak', 'ai_feedback', 'done'];
 
 /**
  * Lazy-loaded Stage panel for `pronunciation` drill & `Retry Drill` (`SPEC-P4-M4` §4.1–§4.2):
@@ -34,6 +46,8 @@ export function PronunciationDrillPanel() {
   const pronunciationState = useSessionStore((s) => s.pronunciationState);
   const turnAudioBlobsById = useSessionStore((s) => s.turnAudioBlobsById);
   const activeSessionRecord = useSessionStore((s) => s.activeSessionRecord);
+  const a11yTapToTogglePtt = useSessionStore((s) => s.a11yTapToTogglePtt);
+  const endSession = useSessionStore((s) => s.endSession);
   const playPronunciationModel = useSessionStore((s) => s.playPronunciationModel);
   const retryCurrentPronunciationSentence = useSessionStore(
     (s) => s.retryCurrentPronunciationSentence,
@@ -49,6 +63,7 @@ export function PronunciationDrillPanel() {
   const [userAudioUrl, setUserAudioUrl] = useState<string | null>(null);
   const [isPlayingSelf, setIsPlayingSelf] = useState(false);
   const [isAbComparing, setIsAbComparing] = useState(false);
+  const [useSlowRate, setUseSlowRate] = useState(false);
   const [resolvedPhoneticsByKey, setResolvedPhoneticsByKey] = useState<Record<string, string>>({});
   const userAudioRef = useRef<HTMLAudioElement | null>(null);
   const abTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -259,6 +274,14 @@ export function PronunciationDrillPanel() {
     };
   }, []);
 
+  const announcement = useTimerAnnouncer({
+    phaseKey: pronunciationState?.phase ?? '',
+    phaseLabel: pronunciationState
+      ? phaseLabel(pronunciationState.phase, a11yTapToTogglePtt)
+      : undefined,
+    remainingSec: 0,
+  });
+
   if (!pronunciationState || pronunciationState.sentences.length === 0 || !currentSentence) {
     return null;
   }
@@ -276,6 +299,19 @@ export function PronunciationDrillPanel() {
       ? koPhonology.romanized
       : undefined);
   const koRules = koPhonology?.rules ?? [];
+  const phaseIdx = PHASE_ORDER.indexOf(pronunciationState.phase);
+  const steps: PhaseStep[] = (
+    [
+      ['model_audio', 'uxDrill.pronunciation.stepModel'],
+      ['user_speak', 'uxDrill.pronunciation.stepSpeak'],
+      ['ai_feedback', 'uxDrill.pronunciation.stepFeedback'],
+      ['done', 'uxDrill.pronunciation.stepDone'],
+    ] as const
+  ).map(([id, key], idx) => ({
+    id,
+    label: t(key),
+    state: idx < phaseIdx ? 'done' : idx === phaseIdx ? 'active' : 'todo',
+  }));
 
   const stopSelfPlayback = () => {
     if (userAudioRef.current) {
@@ -320,20 +356,46 @@ export function PronunciationDrillPanel() {
 
   return (
     <section
-      aria-label="Luyện Phát âm & Nhịp"
+      aria-label={t('uxDrill.pronunciation.title')}
       data-testid="pronunciation-drill-panel"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-3"
     >
+      <PhaseAnnouncer message={announcement} />
+      <PhaseBar
+        title={t('uxDrill.pronunciation.title')}
+        steps={steps}
+        status={isReady ? 'running' : 'reconnecting'}
+        primaryAction={
+          pronunciationState.phase === 'done'
+            ? {
+                label: t('uxDrill.common.finishToDebrief'),
+                onClick: () => {
+                  void endSession();
+                },
+                testId: 'pronunciation-finish-btn',
+              }
+            : {
+                label: t('uxDrill.pronunciation.next'),
+                onClick: () => nextPronunciationSentence(),
+                disabled: !isReady,
+                testId: 'pronunciation-next-btn',
+              }
+        }
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="pronunciation-progress"
             className="rounded-lg bg-[var(--tint-brand-bg)] px-2.5 py-1 tabular-nums text-xs font-bold text-[var(--accent-text)]"
           >
-            Câu {pronunciationState.currentIndex + 1} / {total}
+            {t('uxDrill.pronunciation.progress', {
+              current: pronunciationState.currentIndex + 1,
+              total,
+            })}
           </span>
           <span className="text-xs font-medium text-[var(--text-secondary)]">
-            {phaseLabel(pronunciationState.phase)}
+            {phaseLabel(pronunciationState.phase, a11yTapToTogglePtt)}
           </span>
         </div>
 
@@ -342,7 +404,7 @@ export function PronunciationDrillPanel() {
             data-testid="pronunciation-attempts"
             className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
           >
-            {attempts} lượt thử
+            {t('uxDrill.pronunciation.attempts', { count: attempts })}
           </span>
 
           {current.decisionPending && (
@@ -350,7 +412,7 @@ export function PronunciationDrillPanel() {
               data-testid="pronunciation-decision-pending"
               className="rounded-lg border border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] px-2.5 py-1 text-xs font-medium text-[var(--state-ai-speaking)]"
             >
-              Đang chấm phát âm...
+              {t('uxDrill.pronunciation.grading')}
             </span>
           )}
 
@@ -364,8 +426,8 @@ export function PronunciationDrillPanel() {
               }`}
             >
               {current.decisionPassed
-                ? `AI Decision: Đạt · ${Math.round((current.decisionConfidence ?? 0) * 100)}% (${current.decisionScore ?? 0}/4)`
-                : `AI Decision: Cần thử lại · ${current.decisionScore ?? 0}/4`}
+                ? `${t('uxDrill.pronunciation.scorePass', { score: current.decisionScore ?? 0 })} · ${t('uxDrill.pronunciation.confidence', { percent: Math.round((current.decisionConfidence ?? 0) * 100) })}`
+                : t('uxDrill.pronunciation.scoreRetry', { score: current.decisionScore ?? 0 })}
             </span>
           )}
 
@@ -375,7 +437,7 @@ export function PronunciationDrillPanel() {
               className="inline-flex items-center gap-1 rounded-lg border border-[var(--state-success)] bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-success)]"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Đã đạt</span>
+              <span>{t('uxDrill.pronunciation.passed')}</span>
             </span>
           )}
 
@@ -385,7 +447,7 @@ export function PronunciationDrillPanel() {
               className="inline-flex items-center gap-1 rounded-lg border border-[var(--state-success)] bg-[var(--tint-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--state-success)]"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Đã tránh lỗi mục tiêu</span>
+              <span>{t('uxDrill.pronunciation.avoidedMistake')}</span>
             </span>
           )}
         </div>
@@ -419,7 +481,7 @@ export function PronunciationDrillPanel() {
             {koRules.map((note) => (
               <span
                 key={note.rule}
-                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-text)]"
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-medium text-[var(--accent-text)]"
               >
                 {note.labelVi}
               </span>
@@ -430,7 +492,12 @@ export function PronunciationDrillPanel() {
         {current.feedbackVi && (
           <p
             data-testid="pronunciation-feedback"
-            className="mt-2 text-xs font-medium text-[var(--state-waiting)]"
+            data-result={isPassed || current.decisionPassed ? 'pass' : 'retry'}
+            className={`mt-2 text-xs font-medium ${
+              isPassed || current.decisionPassed
+                ? 'text-[var(--state-success)]'
+                : 'text-[var(--state-waiting)]'
+            }`}
           >
             {current.feedbackVi}
           </p>
@@ -441,30 +508,42 @@ export function PronunciationDrillPanel() {
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            data-testid="pronunciation-play-1x-btn"
+            data-testid="pronunciation-play-btn"
             disabled={!isReady}
             onClick={() => {
               stopSelfPlayback();
-              playPronunciationModel(current.index, 1.0);
+              playPronunciationModel(current.index, useSlowRate ? 0.85 : 1.0);
             }}
-            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-text)] bg-[var(--tint-brand-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-95 lingo-focusable disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Nghe mẫu (1.0x)</span>
+            <span>
+              {t('uxDrill.pronunciation.playModel')} (
+              {useSlowRate
+                ? t('uxDrill.pronunciation.speedSlow')
+                : t('uxDrill.pronunciation.speedNormal')}
+              )
+            </span>
           </button>
 
           <button
             type="button"
-            data-testid="pronunciation-play-slow-btn"
-            disabled={!isReady}
-            onClick={() => {
-              stopSelfPlayback();
-              playPronunciationModel(current.index, 0.85);
-            }}
-            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            data-testid="pronunciation-speed-toggle"
+            aria-pressed={useSlowRate}
+            aria-label={t('uxDrill.pronunciation.speedLabel')}
+            onClick={() => setUseSlowRate((prev) => !prev)}
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold lingo-focusable ${
+              useSlowRate
+                ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
+                : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+            }`}
           >
-            <Gauge className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
-            <span>Nghe chậm (0.85x)</span>
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {useSlowRate
+                ? t('uxDrill.pronunciation.speedSlow')
+                : t('uxDrill.pronunciation.speedNormal')}
+            </span>
           </button>
 
           {lastUserTurnId && (
@@ -474,12 +553,16 @@ export function PronunciationDrillPanel() {
               disabled={!userAudioUrl}
               aria-pressed={isPlayingSelf}
               onClick={handlePlaySelfRecording}
-              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--state-ai-speaking)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50 ${
                 hasUserAudio ? '' : 'col-span-2'
               }`}
             >
               <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isPlayingSelf ? 'Dừng phát lại' : 'Nghe lại giọng mình'}</span>
+              <span>
+                {isPlayingSelf
+                  ? t('uxDrill.pronunciation.stopSelf')
+                  : t('uxDrill.pronunciation.playSelf')}
+              </span>
             </button>
           )}
 
@@ -489,47 +572,42 @@ export function PronunciationDrillPanel() {
               data-testid="pronunciation-ab-compare-btn"
               disabled={!isReady || isAbComparing}
               onClick={handleAbCompare}
-              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+              className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50 ${
                 lastUserTurnId ? '' : 'col-span-2'
               }`}
             >
               <Repeat className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-              <span>{isAbComparing ? 'Đang phát A/B...' : 'A/B So sánh'}</span>
+              <span>
+                {isAbComparing
+                  ? t('uxDrill.pronunciation.abPlaying')
+                  : t('uxDrill.pronunciation.abCompare')}
+              </span>
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             data-testid="pronunciation-retry-btn"
             disabled={!isReady}
             onClick={() => retryCurrentPronunciationSentence()}
-            className="order-1 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+            className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] lingo-focusable disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Thử lại câu này</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="pronunciation-next-btn"
-            disabled={!isReady || pronunciationState.phase === 'done'}
-            onClick={() => nextPronunciationSentence()}
-            className="order-3 col-span-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-3.5 py-1.5 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 disabled:shadow-none sm:order-2 sm:col-span-1"
-          >
-            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Câu tiếp</span>
+            <span>{t('uxDrill.pronunciation.retry')}</span>
           </button>
 
           <button
             type="button"
             data-testid="pronunciation-self-pass-btn"
             disabled={attempts < 1 && !isPassed}
-            title={attempts < 1 && !isPassed ? 'Đọc ít nhất 1 lần' : undefined}
+            title={
+              attempts < 1 && !isPassed ? t('uxDrill.pronunciation.selfPassNeedAttempt') : undefined
+            }
             aria-pressed={isPassed}
             onClick={() => togglePronunciationSelfPassed(current.index)}
-            className={`order-2 min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 sm:order-3 ${
+            className={`min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold lingo-focusable disabled:cursor-not-allowed disabled:opacity-50 ${
               isPassed
                 ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                 : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -538,17 +616,21 @@ export function PronunciationDrillPanel() {
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {isPassed
-                ? 'Đã đánh dấu đạt'
+                ? t('uxDrill.pronunciation.selfPassed')
                 : attempts < 1
-                  ? 'Đọc ít nhất 1 lần'
-                  : 'Tự đánh dấu đạt'}
+                  ? t('uxDrill.pronunciation.selfPassNeedAttempt')
+                  : t('uxDrill.pronunciation.selfPass')}
             </span>
           </button>
         </div>
       </div>
 
       {total > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          role="group"
+          aria-label={t('uxDrill.pronunciation.sentenceNav')}
+          className="flex flex-wrap items-center gap-1.5"
+        >
           {pronunciationState.sentences.map((item, idx) => {
             const active = idx === pronunciationState.currentIndex;
             const itemPassed = Boolean(
@@ -562,7 +644,7 @@ export function PronunciationDrillPanel() {
                 aria-current={active ? 'step' : undefined}
                 data-testid={`pronunciation-pill-${idx}`}
                 onClick={() => selectPronunciationSentence(idx)}
-                className={`min-h-10 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                className={`min-h-10 max-sm:min-h-11 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold lingo-focusable disabled:opacity-50 ${
                   active
                     ? 'border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)]'
                     : itemPassed

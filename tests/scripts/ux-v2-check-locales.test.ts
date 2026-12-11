@@ -37,7 +37,11 @@ interface CheckLocalesResult {
     expected: string[];
     actual: string[];
   }>;
-  localeMismatches: Array<{ locale: string; key: string; kind: 'missing' | 'placeholders' }>;
+  localeMismatches: Array<{
+    locale: string;
+    key: string;
+    kind: 'missing' | 'placeholders' | 'extra';
+  }>;
   unused: string[];
 }
 
@@ -152,6 +156,33 @@ describe('check-locales (WP-1.0, UX-XC-18)', () => {
     });
   });
 
+  it('flags keys a translation invents but allows extra plural forms of a vi key (WP-3.9)', async () => {
+    const checkLocales = await loadCheckLocales();
+    const root = createTempRepo({
+      ...BASE_FILES,
+      'src/locales/en/app.json': JSON.stringify({
+        name: 'LingoLive',
+        unusedKey: 'Unused',
+        invented: 'Not in vi',
+      }),
+      'src/locales/en/exam.json': JSON.stringify({
+        progress: 'Question {{current}} / {{total}}',
+        items_other: '{{count}} items',
+        items_one: '{{count}} item',
+        rows_one: '{{count}} row',
+        group: { a: 'A', b: 'B' },
+      }),
+    });
+    const { localeMismatches } = checkLocales(root);
+    expect(localeMismatches).toEqual(
+      expect.arrayContaining([
+        { locale: 'en', key: 'app.invented', kind: 'extra' },
+        { locale: 'en', key: 'exam.rows_one', kind: 'extra' },
+      ]),
+    );
+    expect(localeMismatches).toHaveLength(2);
+  });
+
   it('passes on the real repository with zero missing keys and zero placeholder drift', async () => {
     const checkLocales = await loadCheckLocales();
     const result = checkLocales(path.resolve(nodeProcess.cwd()));
@@ -159,5 +190,15 @@ describe('check-locales (WP-1.0, UX-XC-18)', () => {
     expect(result.missing).toEqual([]);
     expect(result.placeholderMismatches).toEqual([]);
     expect(result.localeMismatches).toEqual([]);
+    expect(result.unused).toEqual([]);
+  });
+
+  it('counts casted template keys (`ns.group.${x}` as ...) as dynamic usage', async () => {
+    const checkLocales = await loadCheckLocales();
+    const root = createTempRepo({
+      ...BASE_FILES,
+      'src/ui/C.tsx': "const l = t(`exam.group.${part}` as 'exam.group.a');",
+    });
+    expect(checkLocales(root).unused).not.toContain('exam.group.a');
   });
 });

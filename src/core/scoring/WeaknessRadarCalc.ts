@@ -248,3 +248,36 @@ export function computeWeaknessRadar(
     textOnlyPronunciation: validSessions.every((s) => s.evaluationMode === 'text_fallback'),
   };
 }
+
+/** How many of the latest sessions the "earlier" radar leaves out (`UX-DBF-32`). */
+export const RADAR_COMPARE_SKIP_SESSIONS = 5;
+
+/**
+ * The radar as it was before the latest `skip` evaluated sessions of the language, or `null` when
+ * what remains is too small (`< 3` sessions) to be a fair baseline.
+ */
+export function computeEarlierWeaknessRadar(
+  sessions: ReadonlyArray<SessionRecord>,
+  language: LanguageCode,
+  skip: number = RADAR_COMPARE_SKIP_SESSIONS,
+): WeaknessRadarSummary | null {
+  const target = language.trim().toLowerCase();
+  const recent = sessions
+    .filter(
+      (s) =>
+        s.deletedAt == null &&
+        s.language.trim().toLowerCase() === target &&
+        s.mode !== 'interpret' &&
+        s.turns.length > 0 &&
+        s.evaluation != null &&
+        s.evaluation.dimensions.length > 0,
+    )
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, skip);
+  const skipIds = new Set(recent.map((s) => s.id));
+  const earlier = computeWeaknessRadar(
+    sessions.filter((s) => !skipIds.has(s.id)),
+    language,
+  );
+  return earlier.eligible ? earlier : null;
+}

@@ -1,4 +1,5 @@
-import { Globe, Play, Plus, Trash2 } from 'lucide-react';
+import { Globe, Library, Play, Plus, Trash2 } from 'lucide-react';
+import { InlineAlert } from '../ui/InlineAlert';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '../../../locales';
 import { selectAiCatalogScenarios, selectByoScenarios, useAppStore } from '../../../state/appStore';
@@ -49,14 +50,20 @@ export function MyContentSection() {
   return (
     <SettingsGroup
       id="content"
+      icon={Library}
+      summary={
+        byo.length + aiCount === 0
+          ? t('uxSettings.summary.contentEmpty')
+          : t('uxSettings.summary.content', { byo: byo.length, ai: aiCount })
+      }
       title={t('uxSettings.groups.content.title')}
       description={t('uxSettings.groups.content.desc')}
     >
-      <div className="flex flex-col gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <div className="flex flex-col gap-5">
         {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {error}
-          </p>
+          </InlineAlert>
         )}
 
         <div className="flex flex-col gap-2">
@@ -128,32 +135,29 @@ export function MyContentSection() {
           )}
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-4">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('uxSettings.content.aiTitle')}
-          </h3>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {aiCount > 0
-              ? t('uxSettings.content.aiCount', { count: aiCount })
-              : t('uxSettings.content.aiNone')}{' '}
-            {t('uxSettings.content.aiHint')}
-          </p>
-        </div>
+        {aiCount > 0 && (
+          <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-4">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('uxSettings.content.aiTitle')}
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {t('uxSettings.content.aiCount', { count: aiCount })} {t('uxSettings.content.aiHint')}
+            </p>
+          </div>
+        )}
 
-        <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t('uxSettings.content.langTitle')}
-          </h3>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {customLanguageProfiles.length > 0
-              ? t('uxSettings.content.langCount', { count: customLanguageProfiles.length })
-              : t('uxSettings.content.langNone')}
-          </p>
-          <button
-            type="button"
-            onClick={() => setLangOpen(true)}
-            className={`${SECONDARY_BTN} self-start`}
-          >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4">
+          <div className="flex min-w-0 flex-col">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t('uxSettings.content.langTitle')}
+            </h3>
+            {customLanguageProfiles.length > 0 && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('uxSettings.content.langCount', { count: customLanguageProfiles.length })}
+              </p>
+            )}
+          </div>
+          <button type="button" onClick={() => setLangOpen(true)} className={SECONDARY_BTN}>
             <Globe className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
             <span>{t('uxSettings.content.langManage')}</span>
           </button>

@@ -12,7 +12,7 @@ import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/se
 import { DebriefScoreCard } from '../../src/ui/components/DebriefScoreCard';
 import { MicPttControl } from '../../src/ui/components/MicPttControl';
 import { MistakeBankPanel } from '../../src/ui/components/MistakeBankPanel';
-import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
+import { SetupSheet } from '../../src/ui/components/setup/SetupSheet';
 import { ObjectiveChecklistPanel } from '../../src/ui/components/m4/ObjectiveChecklistPanel';
 import { PronunciationDrillPanel } from '../../src/ui/components/m4/PronunciationDrillPanel';
 import { ReflexStageBar } from '../../src/ui/components/m4/ReflexStageBar';
@@ -136,7 +136,7 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     vi.restoreAllMocks();
   });
 
-  it('exposes reflex, pronunciation, and retell in QuickSetupBar Mode select and updates Partner Controls via SpeakingPartnerBar', async () => {
+  it('exposes reflex, pronunciation, and retell in the SetupSheet Mode select and updates Partner Controls via SpeakingPartnerBar', async () => {
     const updateSettings = vi.fn(async (patch) => {
       useAppStore.setState((prev) => ({
         settings: { ...prev.settings, ...patch },
@@ -144,7 +144,7 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     });
     useAppStore.setState({ updateSettings });
 
-    render(<QuickSetupBar />);
+    render(<SetupSheet isOpen onClose={vi.fn()} onChangeLesson={vi.fn()} onOpenAiExam={vi.fn()} />);
 
     const modeSelect = screen.getByLabelText('Chế độ');
     expect(within(modeSelect).getByRole('option', { name: 'Phản xạ nhanh' })).toHaveValue('reflex');
@@ -276,10 +276,16 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
       'Cần nhấn rõ âm cuối của clarify.',
     );
 
-    fireEvent.click(screen.getByTestId('pronunciation-play-1x-btn'));
+    // UX-MODE-25: one play button + a speed toggle instead of two play buttons.
+    fireEvent.click(screen.getByTestId('pronunciation-play-btn'));
     expect(playPronunciationModel).toHaveBeenCalledWith(0, 1.0);
 
-    fireEvent.click(screen.getByTestId('pronunciation-play-slow-btn'));
+    fireEvent.click(screen.getByTestId('pronunciation-speed-toggle'));
+    expect(screen.getByTestId('pronunciation-speed-toggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByTestId('pronunciation-play-btn'));
     expect(playPronunciationModel).toHaveBeenCalledWith(0, 0.85);
 
     fireEvent.click(screen.getByTestId('pronunciation-retry-btn'));
@@ -635,6 +641,8 @@ describe('M4-B Speaking Modes UI, Retry Drill, MicPttControl & Progress Chart', 
     expect(startSession).toHaveBeenCalledWith({
       language: 'en',
       mode: 'coach',
+      track: useAppStore.getState().settings.preferredTrack,
+      targetBand: useAppStore.getState().settings.preferredBand,
       targetMistakeIds: ['mistake-en-1'],
       targetSentences: ['Yesterday I went to work late.'],
     });

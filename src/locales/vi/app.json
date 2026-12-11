@@ -1,5 +1,12 @@
 {
   "name": "LingoLive",
-  "loading": "Đang tải màn hình...",
-  "versionLabel": "Phiên bản {{version}}"
+  "versionLabel": "Phiên bản {{version}}",
+  "debate": {
+    "stance_pro": "Ủng hộ (PRO)",
+    "stance_con": "Phản đối (CON)",
+    "objective_stance": "Nêu rõ lập trường {{stance}} và luận điểm mở đầu về: \"{{motion}}\"",
+    "objective_evidence": "Đưa ra ít nhất 1 dẫn chứng hoặc ví dụ thực tế bảo vệ quan điểm của bạn",
+    "objective_rebut": "Phản biện trực tiếp luận điểm trái chiều của AI và tóm tắt kết luận",
+    "title": "Tranh biện: {{motion}}"
+  }
 }

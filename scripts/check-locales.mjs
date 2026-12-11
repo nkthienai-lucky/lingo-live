@@ -162,6 +162,7 @@ function parseObjectLiteralKeys(source, start) {
 }
 
 const T_CALL_RE = /(?<![\w.$])t\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*([,)])/g;
+const TEMPLATE_PREFIX_RE = /`([A-Za-z][\w-]*(?:\.[\w-]+)*\.)\$\{/g;
 const STRING_LITERAL_RE = /(['"`])([A-Za-z][\w-]*(?:\.[\w-]+)+)\1/g;
 
 /**
@@ -169,7 +170,8 @@ const STRING_LITERAL_RE = /(['"`])([A-Za-z][\w-]*(?:\.[\w-]+)+)\1/g;
  * - `missing`: static keys used in `t('…')` that do not exist in `vi` (error).
  * - `placeholderMismatches`: `{{var}}` set differs from the call's object literal (error).
  * - `duplicateKeys`: the same key defined by two fragments of one locale (error).
- * - `localeMismatches`: another `src/locales/<code>/` lacks a `vi` key or drifts placeholders (error).
+ * - `localeMismatches`: another `src/locales/<code>/` lacks a `vi` key, defines a key `vi` does not have
+ *   (except extra plural forms of a `vi` key) or drifts placeholders (error).
  * - `unused`: `vi` keys never referenced as a string literal or dynamic prefix (warning only).
  */
 export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
@@ -189,6 +191,10 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
 
     for (const match of source.matchAll(STRING_LITERAL_RE)) {
       usedKeys.add(match[2]);
+    }
+    // Keys built as `ns.group.${x}` (also through `as 'ns.group.y'` casts) count as usage of the prefix.
+    for (const match of source.matchAll(TEMPLATE_PREFIX_RE)) {
+      dynamicPrefixes.add(match[1]);
     }
 
     T_CALL_RE.lastIndex = 0;
@@ -239,6 +245,21 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
         localeMismatches.push({ locale, key, kind: 'placeholders' });
       }
     }
+    // A translation may not invent keys. The one exception is an extra plural form (`<key>_one`,
+    // `<key>_few`...) of a key `vi` defines, because `vi` only needs `_other` while `en` needs `_one`.
+    for (const [key, template] of dict) {
+      if (base.has(key)) {
+        continue;
+      }
+      const pluralBase = key.replace(PLURAL_SUFFIX_RE, '');
+      const reference =
+        pluralBase !== key ? (base.get(pluralBase) ?? base.get(`${pluralBase}_other`)) : undefined;
+      if (reference === undefined) {
+        localeMismatches.push({ locale, key, kind: 'extra' });
+      } else if (placeholdersOf(template).join('|') !== placeholdersOf(reference).join('|')) {
+        localeMismatches.push({ locale, key, kind: 'placeholders' });
+      }
+    }
   }
 
   const unused = [...base.keys()].filter((key) => {
@@ -268,13 +289,16 @@ export function checkLocales(repoRoot = DEFAULT_REPO_ROOT) {
 }
 
 function runCli() {
+  const strict = process.argv.includes('--strict');
   const result = checkLocales(DEFAULT_REPO_ROOT);
   if (result.unused.length > 0) {
-    console.warn(
-      `[check-locales] WARN: ${result.unused.length} unused key(s) (frozen legacy keys are removed in WP-3.5):\n  ${result.unused.join('\n  ')}`,
+    const log = strict ? console.error : console.warn;
+    log(
+      `[check-locales] ${strict ? 'FAILED' : 'WARN'}: ${result.unused.length} unused key(s):\n  ${result.unused.join('\n  ')}`,
     );
   }
   if (
+    (strict && result.unused.length > 0) ||
     result.missing.length > 0 ||
     result.placeholderMismatches.length > 0 ||
     result.localeMismatches.length > 0 ||
@@ -286,7 +310,7 @@ function runCli() {
     process.exit(1);
   }
   console.log(
-    `[check-locales] OK: ${result.keyCount} keys, 0 missing, 0 placeholder mismatches, ${result.unused.length} unused (warning only).`,
+    `[check-locales] OK: ${result.keyCount} keys, 0 missing, 0 placeholder mismatches, ${result.unused.length} unused.`,
   );
 }
 

@@ -1,11 +1,28 @@
+import { Accessibility } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { resolveUxSettings } from '../../../core/storage/uxSettingsDefaults';
+import { InlineAlert } from '../ui/InlineAlert';
+import {
+  resolveUxSettings,
+  UX_V2_SETTINGS_DEFAULTS,
+} from '../../../core/storage/uxSettingsDefaults';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SettingsGroup } from './SettingsGroup';
 import { SwitchRow } from './SwitchRow';
 import { usePreferenceUpdate } from './usePreferenceUpdate';
+
+/** The accessibility preferences that have a default; a row counts as "changed" when it differs. */
+const A11Y_KEYS = [
+  'singleKeyShortcuts',
+  'transcriptFontScale',
+  'hapticsEnabled',
+  'motionPreference',
+  'drillTimeExtension',
+  'srAnnouncements',
+  'confirmEndSession',
+  'celebrationsEnabled',
+] as const;
 
 function ChoiceRow({
   label,
@@ -33,18 +50,27 @@ export function AccessibilitySection() {
   const settings = useAppStore((s) => s.settings);
   const ux = resolveUxSettings(settings);
   const { apply, error } = usePreferenceUpdate();
+  const changed =
+    (settings.a11yTapToTogglePtt ? 1 : 0) +
+    A11Y_KEYS.filter((key) => ux[key] !== UX_V2_SETTINGS_DEFAULTS[key]).length;
 
   return (
     <SettingsGroup
       id="a11y"
+      icon={Accessibility}
+      summary={
+        changed === 0
+          ? t('uxSettings.summary.a11yDefault')
+          : t('uxSettings.summary.a11yChanged', { count: changed })
+      }
       title={t('uxSettings.groups.a11y.title')}
       description={t('uxSettings.groups.a11y.desc')}
     >
-      <div className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <div className="flex flex-col gap-4">
         {error && (
-          <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+          <InlineAlert tone="danger" className="text-xs">
             {error}
-          </p>
+          </InlineAlert>
         )}
 
         <SwitchRow
@@ -64,6 +90,12 @@ export function AccessibilitySection() {
           hint={t('uxSettings.a11y.hapticsHint')}
           checked={ux.hapticsEnabled}
           onChange={(next) => void apply({ hapticsEnabled: next })}
+        />
+        <SwitchRow
+          label={t('uxSettings.a11y.celebrations')}
+          hint={t('uxSettings.a11y.celebrationsHint')}
+          checked={ux.celebrationsEnabled}
+          onChange={(next) => void apply({ celebrationsEnabled: next })}
         />
         <SwitchRow
           label={t('uxSettings.a11y.confirmEnd')}

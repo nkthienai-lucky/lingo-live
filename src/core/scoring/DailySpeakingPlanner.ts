@@ -22,6 +22,7 @@ import {
 } from './MistakeBankManager';
 import { computeWeaknessRadar, type WeaknessAxisId } from './WeaknessRadarCalc';
 import { mapTargetBandToCefr } from './WpmSpmCpmCalculator';
+import { t } from '../../locales';
 
 export interface DailyPlanItem {
   id: string;
@@ -68,19 +69,14 @@ const AXIS_MODE_MAP: Record<WeaknessAxisId, TrainingMode> = {
   lexical: 'retell',
 };
 
-const AXIS_LABEL_VI: Record<WeaknessAxisId, string> = {
-  pronunciation: 'Phát âm & Ngữ điệu',
-  fluency: 'Độ lưu loát & Phản xạ',
-  grammar: 'Ngữ pháp & Cấu trúc',
-  lexical: 'Vốn từ & Diễn đạt',
-};
+/** Resolved per call so the plan follows the active UI locale (`uxHome.plan.axis.*`, eager fragment). */
+function axisLabel(axis: WeaknessAxisId): string {
+  return t(`uxHome.plan.axis.${axis}.label`);
+}
 
-const AXIS_SUBTITLE_VI: Record<WeaknessAxisId, string> = {
-  pronunciation: 'Luyện đọc chậm và chỉnh phát âm từng câu trọng tâm.',
-  fluency: 'Bài tập 4-3-2 giúp tăng tốc độ và giảm ngập ngừng.',
-  grammar: 'Luyện sửa ngữ pháp trực tiếp với AI Coach.',
-  lexical: 'Nghe & kể lại để mở rộng vốn từ diễn đạt tự nhiên.',
-};
+function axisSubtitle(axis: WeaknessAxisId): string {
+  return t(`uxHome.plan.axis.${axis}.subtitle`);
+}
 
 function selectNextCatalogSituation(
   situations: ReadonlyArray<CatalogSituation>,
@@ -175,7 +171,7 @@ export function buildDailySpeakingPlan(input: {
       primary = {
         id: `plan-lesson-${nextLesson.id}`,
         kind: 'study_lesson',
-        titleVi: `Bài ${nextLesson.order}: ${nextLesson.titleVi}`,
+        titleVi: t('uxHome.plan.lesson', { order: nextLesson.order, title: nextLesson.titleVi }),
         subtitleVi: nextLesson.goalVi,
         mode: nextLesson.mode,
         language: input.language,
@@ -274,7 +270,7 @@ export function buildDailySpeakingPlan(input: {
       candidateDrills.push({
         id: 'plan-drill-mistakes',
         kind: 'mistake_drill',
-        titleVi: `Ôn ${drillMistakes.length} lỗi đến hạn SRS`,
+        titleVi: t('uxHome.plan.mistakes.title', { count: drillMistakes.length }),
         subtitleVi: patternHints,
         mode: 'pronunciation',
         language: input.language,
@@ -286,8 +282,8 @@ export function buildDailySpeakingPlan(input: {
       candidateDrills.push({
         id: 'plan-drill-mistakes',
         kind: 'mistake_drill',
-        titleVi: `Ôn ${drillMistakes.length} lỗi đến hạn SRS`,
-        subtitleVi: `Gợi nhớ chủ động: ${patternHints} — tự nói lại mẫu câu đúng với Coach.`,
+        titleVi: t('uxHome.plan.mistakes.title', { count: drillMistakes.length }),
+        subtitleVi: t('uxHome.plan.mistakes.subtitle_active', { hints: patternHints }),
         mode: 'coach',
         language: input.language,
         targetBand: input.preferredBand,
@@ -301,7 +297,7 @@ export function buildDailySpeakingPlan(input: {
     candidateDrills.push({
       id: 'plan-drill-phrases',
       kind: 'phrase_drill',
-      titleVi: `Ôn ${drillPhrases.length} cụm câu Sổ tay`,
+      titleVi: t('uxHome.plan.phrases.title', { count: drillPhrases.length }),
       subtitleVi: drillPhrases
         .map((p) => p.phrase)
         .slice(0, 2)
@@ -318,8 +314,11 @@ export function buildDailySpeakingPlan(input: {
     candidateDrills.push({
       id: `plan-drill-weakness-${weakestAxis}`,
       kind: 'weakness_drill',
-      titleVi: `Cải thiện ${AXIS_LABEL_VI[weakestAxis]} (${weakestScorePct}%)`,
-      subtitleVi: AXIS_SUBTITLE_VI[weakestAxis],
+      titleVi: t('uxHome.plan.weakness.title', {
+        axis: axisLabel(weakestAxis),
+        percent: weakestScorePct,
+      }),
+      subtitleVi: axisSubtitle(weakestAxis),
       mode: AXIS_MODE_MAP[weakestAxis],
       language: input.language,
       targetBand: input.preferredBand,
@@ -366,7 +365,7 @@ export function buildDailySpeakingPlan(input: {
       candidateDrills.push({
         id: 'upgrade-transfer',
         kind: 'weakness_drill',
-        titleVi: 'Nâng cấp diễn đạt buổi trước',
+        titleVi: t('uxHome.plan.upgrade.title'),
         subtitleVi: unpinnedUpgrades.join(' · '),
         mode: 'coach',
         language: input.language,
@@ -382,10 +381,12 @@ export function buildDailySpeakingPlan(input: {
     candidateDrills.push({
       id: 'plan-drill-exam-readiness',
       kind: 'study_lesson',
-      titleVi: examLesson ? `Luyện đề: ${examLesson.titleVi}` : 'Luyện đề thi Speaking chuẩn giờ',
+      titleVi: examLesson
+        ? t('uxHome.plan.exam.title', { title: examLesson.titleVi })
+        : t('uxHome.plan.exam.title_default'),
       subtitleVi: examLesson
         ? examLesson.goalVi
-        : `Ôn phản xạ & trả lời đúng cấu trúc đề ${input.preferredBand}.`,
+        : t('uxHome.plan.exam.subtitle_default', { band: input.preferredBand }),
       mode: 'exam_sim',
       language: input.language,
       track: 'exam',

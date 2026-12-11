@@ -7,6 +7,8 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 const MOCK_KEY_M3 = 'AIzaSyTEST_MOCK_KEY_M3_PRIMARY_1111';
 
@@ -168,14 +170,17 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
     // 1. Daily Voice Diary 120s
-    await page.getByLabel('Chế độ').selectOption('diary');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { mode: 'diary' });
+    await homeStartButton(page).click();
 
     const wsDiary = await wsMock.waitForSession(0);
     wsDiary.sendJson({ setupComplete: {} });
 
     await expect(page.getByTestId('diary-timer-bar')).toBeVisible();
-    await expect(page.getByTestId('diary-remaining-clock')).toContainText('02:00');
+    // UX-MODE-20: the clock waits in `ready` until the learner taps "Bắt đầu nói".
+    await expect(page.getByTestId('diary-timer-bar').getByRole('timer')).toContainText('02:00');
+    await page.getByTestId('diary-start-btn').click();
+    await expect(page.getByTestId('diary-finish-early-btn')).toBeVisible();
     await expect(page.getByRole('button', { name: /H: Mở gợi ý/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /R: Nói lại chậm hơn/i })).toHaveCount(0);
 
@@ -202,14 +207,15 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
     // 2. 4-3-2 Fluency Drill (180s -> 120s -> 90s)
-    await page.getByLabel('Chế độ').selectOption('drill_432');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { mode: 'drill_432' });
+    await homeStartButton(page).click();
 
     const wsDrill = await wsMock.waitForSession(1);
     wsDrill.sendJson({ setupComplete: {} });
 
     await expect(page.getByTestId('drill432-panel')).toBeVisible();
-    await expect(page.getByTestId('drill432-clock')).toHaveText('03:00');
+    await expect(page.getByTestId('drill432-panel').getByRole('timer')).toHaveText('03:00');
+    await page.getByTestId('drill432-start-btn').click();
 
     wsDrill.sendJson({
       serverContent: { inputTranscription: { text: 'Round one explanation of daily routine' } },
@@ -218,14 +224,14 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await expect(page.getByTestId('drill432-tips')).toContainText('Nói liền mạch cụm 4-5 từ');
 
     await page.getByTestId('drill432-next-round-btn').click();
-    await expect(page.getByTestId('drill432-clock')).toHaveText('02:00');
+    await expect(page.getByTestId('drill432-panel').getByRole('timer')).toHaveText('02:00');
     wsDrill.sendJson({
       serverContent: { inputTranscription: { text: 'Round two faster explanation' } },
     });
     await page.getByTestId('drill432-complete-round-btn').click();
 
     await page.getByTestId('drill432-next-round-btn').click();
-    await expect(page.getByTestId('drill432-clock')).toHaveText('01:30');
+    await expect(page.getByTestId('drill432-panel').getByRole('timer')).toHaveText('01:30');
     wsDrill.sendJson({
       serverContent: { inputTranscription: { text: 'Round three crisp summary' } },
     });
@@ -238,16 +244,20 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
 
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
 
-    // 3. Debate setup & opposing stance propagation
-    await page.getByLabel('Chế độ').selectOption('debate');
-    const debateSetup = page.getByTestId('debate-setup-bar');
+    // 3. Debate setup & opposing stance propagation (the Debate bar now lives in the setup sheet)
+    await page.getByTestId('home-config-chip').click();
+    const setupSheet = page.getByTestId('setup-sheet');
+    await setupSheet.getByLabel('Chế độ', { exact: true }).selectOption('debate');
+    const debateSetup = setupSheet.getByTestId('debate-setup-bar');
     await expect(debateSetup).toBeVisible();
     await debateSetup
       .getByLabel('Luận đề tranh biện (Motion)')
       .fill('Remote engineering beats open offices');
     await debateSetup.getByLabel('Lập trường của bạn').selectOption('con');
+    await setupSheet.getByTestId('setup-apply-btn').click();
+    await expect(setupSheet).toBeHidden();
 
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await homeStartButton(page).click();
     const wsDebate = await wsMock.waitForSession(2);
     const setupMsg = await wsDebate.waitForSent((m) => 'setup' in m);
     expect(JSON.stringify(setupMsg.setup)).toContain('Remote engineering beats open offices');
@@ -268,8 +278,8 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await page.goto('/');
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
-    await page.getByLabel('Chế độ').selectOption('interpret');
-    await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
+    await setHomeAxes(page, { mode: 'interpret' });
+    await homeStartButton(page).click();
 
     const ws0 = await wsMock.waitForSession(0);
     const setup0 = await ws0.waitForSent((m) => 'setup' in m);
@@ -277,7 +287,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     ws0.sendJson({ setupComplete: {} });
 
     await expect(page.getByTestId('interpret-controls')).toBeVisible();
-    await expect(page.getByTestId('interpret-direction-label')).toHaveText('VI → EN');
+    await expect(page.getByTestId('interpret-direction-label')).toHaveText('VI ➜ EN');
     await expect(page.getByRole('button', { name: /H: Mở gợi ý/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /R: Nói lại chậm hơn/i })).toHaveCount(0);
 
@@ -307,7 +317,7 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     expect((setup1.setup as Record<string, unknown>).sessionResumption).toEqual({});
     expect(JSON.stringify(setup1.setup)).toContain('vi-VN');
     ws1.sendJson({ setupComplete: {} });
-    await expect(page.getByTestId('interpret-direction-label')).toHaveText('EN → VI');
+    await expect(page.getByTestId('interpret-direction-label')).toHaveText('EN ➜ VI');
 
     // End Interpret session -> Summary-only Debrief with 0 REST evaluator calls
     await endStageSession(page);
@@ -465,21 +475,29 @@ test.describe('Phase 3 Track M3-A Advanced Modes & Library E2E (TC-47..49)', () 
     await seedActiveKeyViaUi(page, MOCK_KEY_M3);
 
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+
+    await openAllSettingsGroups(page);
     await expect(page.getByText(/Đẩy lên: \d+ · Kéo về: 5/)).toBeVisible();
     await page.getByTestId('google-sync-now-btn').click();
     await expect(page.getByTestId('google-sync-now-btn')).toBeEnabled();
 
     // Open Thư viện -> Lộ trình & Radar tab
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Lộ trình & Radar' }).click();
     await expect(page.getByTestId('weakness-radar-panel')).toBeVisible();
     await expect(page.getByRole('img', { name: /Biểu đồ Radar 4 kỹ năng cho EN/i })).toBeVisible();
     await expect(page.getByRole('table', { name: /Bảng điểm Radar kỹ năng/i })).toBeVisible();
-    await page.getByRole('button', { name: /Lộ trình 15 bài/i }).click();
+    // The 15-lesson path lives in Khám phá; Tiến độ links to it (UX-NAV-40).
+    await page.getByTestId('review-open-study-path-btn').click();
+    await expect(page.getByRole('tab', { name: /Lộ trình/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(page.getByTestId('study-path-panel')).toBeVisible();
     await expect(page.getByTestId('study-lesson-en-sp-15')).toBeVisible();
 
-    // Export Anki CSV for Mistakes & verify OWASP neutralization
+    // Export Anki CSV for Mistakes & verify OWASP neutralization (back to Ôn tập from Khám phá)
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Sổ lỗi sai' }).click();
     const [mistakesDownload] = await Promise.all([
       page.waitForEvent('download'),

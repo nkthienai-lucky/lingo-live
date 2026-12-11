@@ -1,20 +1,26 @@
-import { ArrowRight, CheckCircle2, Download, Flame, Play, Trash2, Volume2 } from 'lucide-react';
+import '../../locales/lazy/components';
+import { Download } from 'lucide-react';
+import { InlineAlert } from './ui/InlineAlert';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
-import { isMistakeDue, isPhonologicalMistakeCategory } from '../../core/scoring/MistakeBankManager';
+import { isMistakeDue } from '../../core/scoring/MistakeBankManager';
+import { compareMistakesForReview } from '../../core/scoring/mistakeReviewOrder';
 import type { MistakeCategory } from '../../core/storage/types';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
-import { isRubyAstLanguage, speakSampleWithBrowserTts } from '../utils/languageHelpers';
+import { isRubyAstLanguage } from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
 import { BongSleep } from './mascot/BongSleep';
-import { RubyText } from './RubyText';
+import { MistakeCard } from './mistakes/MistakeCard';
+import { MistakeDueBar } from './mistakes/MistakeDueBar';
+import { SrsLegend } from './mistakes/SrsLegend';
+import { useMistakeActions } from './mistakes/useMistakeActions';
+import { useMistakeDuePlan } from './mistakes/useMistakeDuePlan';
 import { SelectField } from './ui/SelectField';
+import '../../locales/lazy/uxReview';
 
-type LanguageFilter = string;
-type StatusFilter = 'all' | 'due' | 'open' | 'resolved';
+type StatusFilter = 'all' | 'due' | 'open' | 'resolved' | 'dismissed';
 
 const ALL_MISTAKE_CATEGORIES: ReadonlyArray<MistakeCategory> = [
   'ending_sound',
@@ -27,53 +33,65 @@ const ALL_MISTAKE_CATEGORIES: ReadonlyArray<MistakeCategory> = [
   'fluency_filler',
 ];
 
+const CHIP =
+  'lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium';
+const CHIP_ON = 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]';
+const CHIP_OFF =
+  'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
+
 export interface MistakeBankPanelProps {
   onOpenKeyVault?: () => void;
 }
 
 /**
- * Mistake Bank management panel (`SPEC-UX-01` §4).
- * Filters by language, due/resolution status, and category; supports TTS & smart drill dispatch;
- * and deletes via accessible 2-step confirmation (zero native `window.confirm`).
+ * Mistake Bank (`SPEC-UX-01` §4): due-first order, a "review now" bar, per-card errors, "not a
+ * mistake" with 5 s undo, and a shared Retry Drill launcher that keeps the original level.
  */
 export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {}) {
   const mistakes = useAppStore((s) => s.mistakes);
-  const apiKeys = useAppStore((s) => s.apiKeys);
-  const activeKeyId = useAppStore((s) => s.activeKeyId);
   const languageRegistry = useAppStore((s) => s.languageRegistry);
   const customLanguageProfiles = useAppStore((s) => s.customLanguageProfiles);
-  const deleteMistake = useAppStore((s) => s.deleteMistake);
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
 
   void customLanguageProfiles.length;
   const languageProfiles = languageRegistry.listProfiles();
-  const hasActiveKey = apiKeys.some((item) => item.id === activeKeyId || item.isActive);
 
-  const [languageFilter, setLanguageFilter] = useState<LanguageFilter>('all');
+  const [languageFilter, setLanguageFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<MistakeCategory | 'all'>('all');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
-  const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
+  const plan = useMistakeDuePlan(languageFilter);
+  const actions = useMistakeActions(mistakes, plan, onOpenKeyVault);
+  const { confirmDeleteId, deletingId, itemError, panelError, setPanelError, undoId } = actions;
 
   useEffect(() => {
     if (confirmDeleteId) {
-      confirmCancelBtnRef.current?.focus();
+      cancelDeleteRef.current?.focus();
     }
   }, [confirmDeleteId]);
 
   const activeMistakes = useMemo(() => mistakes.filter((m) => m.deletedAt == null), [mistakes]);
+  const dismissedCount = activeMistakes.filter((m) => m.dismissedAt != null).length;
+  const reviewable = useMemo(
+    () => activeMistakes.filter((m) => m.dismissedAt == null),
+    [activeMistakes],
+  );
 
   const availableCategories = useMemo(() => {
-    const present = new Set<MistakeCategory>(activeMistakes.map((m) => m.category));
+    const present = new Set<MistakeCategory>(reviewable.map((m) => m.category));
     return ALL_MISTAKE_CATEGORIES.filter((cat) => present.has(cat));
-  }, [activeMistakes]);
+  }, [reviewable]);
 
-  const filteredMistakes = useMemo(
-    () =>
-      activeMistakes.filter((item) => {
+  const now = Date.now();
+  const filteredMistakes = useMemo(() => {
+    const at = Date.now();
+    const pool =
+      statusFilter === 'dismissed'
+        ? activeMistakes.filter((m) => m.dismissedAt != null)
+        : reviewable;
+    return pool
+      .filter((item) => {
         if (languageFilter !== 'all' && item.language !== languageFilter) {
           return false;
         }
@@ -86,32 +104,13 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
         ) {
           return false;
         }
-        if (categoryFilter !== 'all' && item.category !== categoryFilter) {
-          return false;
-        }
-        return true;
-      }),
-    [activeMistakes, languageFilter, statusFilter, categoryFilter],
-  );
-
-  const handleConfirmDelete = async (id: string) => {
-    if (deletingId !== null) {
-      return;
-    }
-    setDeleteError(null);
-    setDeletingId(id);
-    try {
-      await deleteMistake(id);
-      setConfirmDeleteId(null);
-    } catch (err) {
-      setDeleteError(formatUiError(err));
-    } finally {
-      setDeletingId(null);
-    }
-  };
+        return categoryFilter === 'all' || item.category === categoryFilter;
+      })
+      .sort((a, b) => compareMistakesForReview(a, b, at));
+  }, [activeMistakes, reviewable, languageFilter, statusFilter, categoryFilter]);
 
   const handleExportAnkiCsv = async () => {
-    setDeleteError(null);
+    setPanelError(null);
     setExportNotice(null);
     try {
       const [{ exportMistakesToAnkiCsv }, { exportDownloadFile }] = await Promise.all([
@@ -123,7 +122,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
       await exportDownloadFile(csv, filename, 'text/csv;charset=utf-8');
       setExportNotice(t('components.mistakeBankPanel.exportAnkiSuccess', { filename }));
     } catch (err) {
-      setDeleteError(formatUiError(err));
+      setPanelError(formatUiError(err));
     }
   };
 
@@ -135,11 +134,17 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
     setActiveScreen('home');
   };
 
-  const handleResetFilters = () => {
-    setLanguageFilter('all');
-    setStatusFilter('all');
-    setCategoryFilter('all');
-  };
+  const statusTabs: Array<[StatusFilter, string]> = [
+    ['all', t('components.mistakeBankPanel.filterAll')],
+    ['due', t('uxReview.bank.filterDue')],
+    ['open', t('components.mistakeBankPanel.filterOpen')],
+    ['resolved', t('components.mistakeBankPanel.filterResolved')],
+    ...(dismissedCount > 0
+      ? ([['dismissed', t('uxReview.bank.filterDismissed', { count: dismissedCount })]] as Array<
+          [StatusFilter, string]
+        >)
+      : []),
+  ];
 
   return (
     <section
@@ -151,29 +156,27 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           <h2 className="text-lg font-semibold text-[var(--text-primary)]">
             {t('components.mistakeBankPanel.title')}
           </h2>
-
           <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
             <SelectField
               aria-label={t('components.mistakeBankPanel.languageFilterLabel')}
               wrapperClassName="w-full sm:w-auto sm:min-w-[184px]"
               value={languageFilter}
-              onChange={(e) => setLanguageFilter(e.target.value as LanguageFilter)}
+              onChange={(e) => setLanguageFilter(e.target.value)}
             >
               <option value="all">{t('components.mistakeBankPanel.languageAll')}</option>
               {languageProfiles.map((profile) => (
                 <option key={profile.code} value={profile.code}>
-                  Ngôn ngữ: {profile.code.toUpperCase()}
+                  {t('uxReview.bank.languageOption', { code: profile.code.toUpperCase() })}
                 </option>
               ))}
             </SelectField>
-
             {activeMistakes.length > 0 && (
               <button
                 type="button"
                 data-testid="export-anki-mistakes-btn"
                 disabled={filteredMistakes.length === 0}
                 onClick={() => void handleExportAnkiCsv()}
-                className="lingo-press lingo-focusable h-11 inline-flex w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="lingo-press lingo-focusable inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 text-xs font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('components.mistakeBankPanel.exportAnkiCsv')}</span>
@@ -182,73 +185,59 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           </div>
         </div>
 
+        {plan && plan.dueCount > 0 && (
+          <MistakeDueBar plan={plan} onStart={() => void actions.startDue()} />
+        )}
+
         {activeMistakes.length > 0 && (
-          <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto sm:grid-cols-4">
-            {(
-              [
-                ['all', t('components.mistakeBankPanel.filterAll')],
-                ['due', 'Đến hạn ôn'],
-                ['open', t('components.mistakeBankPanel.filterOpen')],
-                ['resolved', t('components.mistakeBankPanel.filterResolved')],
-              ] as const
-            ).map(([value, label]) => {
-              const active = statusFilter === value;
-              return (
+          <>
+            <SrsLegend />
+            <div className="no-scrollbar scroll-fade-x flex gap-1 overflow-x-auto rounded-xl border border-[var(--border-chip)] bg-[var(--bg-elevated)] p-1 sm:inline-flex sm:self-start">
+              {statusTabs.map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
-                  aria-pressed={active}
+                  aria-pressed={statusFilter === value}
                   onClick={() => setStatusFilter(value)}
-                  className={`lingo-press lingo-focusable min-h-11 min-w-0 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium sm:min-h-10 ${
-                    active
-                      ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
+                  className={`lingo-press lingo-focusable min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-medium sm:min-h-10 ${
+                    statusFilter === value
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-text)] ring-1 ring-[var(--border-subtle)] [box-shadow:var(--shadow-pill-active)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {label}
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
       {availableCategories.length > 1 && (
         <div
           role="group"
-          aria-label="Lọc theo nhóm lỗi"
+          aria-label={t('uxReview.bank.categoryFilter')}
           className="no-scrollbar scroll-fade-x flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
         >
           <button
             type="button"
             aria-pressed={categoryFilter === 'all'}
             onClick={() => setCategoryFilter('all')}
-            className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium ${
-              categoryFilter === 'all'
-                ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
+            className={`${CHIP} ${categoryFilter === 'all' ? CHIP_ON : CHIP_OFF}`}
           >
-            Tất cả nhóm lỗi
+            {t('uxReview.bank.allCategories')}
           </button>
-          {availableCategories.map((cat) => {
-            const active = categoryFilter === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategoryFilter(cat)}
-                className={`lingo-press lingo-focusable min-h-9 shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                  active
-                    ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                    : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {getMistakeCategoryLabel(cat)}
-              </button>
-            );
-          })}
+          {availableCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              aria-pressed={categoryFilter === cat}
+              onClick={() => setCategoryFilter(cat)}
+              className={`${CHIP} ${categoryFilter === cat ? CHIP_ON : CHIP_OFF}`}
+            >
+              {getMistakeCategoryLabel(cat)}
+            </button>
+          ))}
         </div>
       )}
 
@@ -257,22 +246,38 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           {exportNotice}
         </p>
       )}
-
-      {deleteError && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
-          {deleteError}
-        </p>
+      {panelError && (
+        <InlineAlert tone="danger" className="text-xs">
+          {panelError}
+        </InlineAlert>
+      )}
+      {undoId && (
+        <div
+          role="status"
+          data-testid="mistake-undo-toast"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)]"
+        >
+          <span>{t('uxReview.bank.dismissedToast')}</span>
+          <button
+            type="button"
+            data-testid="mistake-undo-btn"
+            onClick={() => void actions.restore(undoId)}
+            className="lingo-press lingo-focusable min-h-11 rounded-lg px-3 font-semibold text-[var(--accent-text)]"
+          >
+            {t('uxReview.bank.undo')}
+          </button>
+        </div>
       )}
 
       {activeMistakes.length === 0 ? (
-        <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[linear-gradient(165deg,var(--tint-wait-bg)_0%,var(--bg-elevated)_48%,var(--bg-surface)_100%)] p-8 text-center">
+        <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8 text-center">
           <BongSleep size={88} />
           <div className="flex max-w-md flex-col gap-1">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
-              Sổ lỗi sai đang trống sạch
+              {t('uxReview.bank.emptyTitle')}
             </p>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              {t('components.mistakeBankPanel.empty')}
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+              {t('uxReview.bank.emptyBody')}
             </p>
           </div>
           <button
@@ -290,229 +295,37 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           </p>
           <button
             type="button"
-            onClick={handleResetFilters}
+            onClick={() => {
+              setLanguageFilter('all');
+              setStatusFilter('all');
+              setCategoryFilter('all');
+            }}
             className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
-            Đặt lại bộ lọc
+            {t('uxReview.bank.resetFilters')}
           </button>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
-          {filteredMistakes.map((mistake) => {
-            const categoryLabel = getMistakeCategoryLabel(mistake.category);
-            const isConfirming = confirmDeleteId === mistake.id;
-            const isResolved = mistake.status === 'resolved';
-            const isDue = isMistakeDue(mistake);
-            const isRubyAst = isRubyAstLanguage(languageRegistry, mistake.language);
-            const bcp47 = languageRegistry.getProfile(mistake.language)?.bcp47 ?? mistake.language;
-            const spokenSample = (
-              isRubyAst
-                ? stripJaRubyAnnotations(mistake.correctedUtterance)
-                : mistake.correctedUtterance
-            ).trim();
-            const clampedResolved = Math.max(0, Math.min(3, mistake.resolvedCount));
-
-            return (
-              <li
-                key={mistake.id}
-                className={`lingo-card-hover flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 ${
-                  isDue ? 'border-l-4 border-l-[var(--state-waiting)]' : ''
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-[var(--tint-brand-bg)] px-2 py-0.5 text-xs font-bold uppercase text-[var(--accent-text)]">
-                      {mistake.language}
-                    </span>
-                    <span className="rounded-md bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-medium text-[var(--state-waiting)]">
-                      {categoryLabel}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${
-                        isResolved
-                          ? 'bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {isResolved ? (
-                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      ) : (
-                        <Flame className="h-3 w-3 text-[var(--state-waiting)]" aria-hidden="true" />
-                      )}
-                      <span>
-                        {t('components.mistakeBankPanel.resolvedProgress', {
-                          count: mistake.resolvedCount,
-                        })}
-                      </span>
-                    </span>
-                    <div
-                      className="flex items-center gap-1"
-                      aria-hidden="true"
-                      title={`${clampedResolved}/3`}
-                    >
-                      {[0, 1, 2].map((seg) => (
-                        <span
-                          key={seg}
-                          className={`h-1.5 w-4 rounded-full ${
-                            seg < clampedResolved
-                              ? 'bg-[var(--state-success)]'
-                              : 'bg-[var(--bg-recessed)]'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                      {t('components.mistakeBankPanel.occurrencesCount', {
-                        count: mistake.occurrences,
-                      })}
-                    </span>
-                    {(mistake.drillCount ?? 0) > 0 && (
-                      <span className="rounded-md bg-[var(--bg-surface)] px-2 py-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
-                        Đã drill {mistake.drillCount} lần
-                      </span>
-                    )}
-                    {isMistakeDue(mistake) ? (
-                      <span className="rounded-md bg-[var(--tint-wait-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--state-waiting)]">
-                        Đến hạn ôn
-                      </span>
-                    ) : mistake.dueAt ? (
-                      <span className="rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 tabular-nums text-xs font-medium text-[var(--state-success)]">
-                        Ôn lại sau{' '}
-                        {Math.max(1, Math.ceil((mistake.dueAt - Date.now()) / 86_400_000))} ngày
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="grid w-full grid-cols-2 gap-2 border-t border-[var(--border-subtle)]/70 pt-2.5 sm:flex sm:w-auto sm:border-t-0 sm:pt-0">
-                    {spokenSample && (
-                      <button
-                        type="button"
-                        onClick={() => speakSampleWithBrowserTts(spokenSample, bcp47)}
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t('components.warmupCard.listenSample')}</span>
-                      </button>
-                    )}
-
-                    {!isResolved && (
-                      <button
-                        type="button"
-                        data-testid={`mistake-retry-drill-${mistake.id}`}
-                        onClick={() => {
-                          if (!hasActiveKey) {
-                            setDeleteError(
-                              'Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi luyện nói sửa lỗi.',
-                            );
-                            onOpenKeyVault?.();
-                            return;
-                          }
-                          const targetSentences = [mistake.correctedUtterance]
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          const drillMode = isPhonologicalMistakeCategory(mistake.category)
-                            ? 'pronunciation'
-                            : 'coach';
-                          void useSessionStore.getState().startSession({
-                            language: mistake.language,
-                            mode: drillMode,
-                            targetMistakeIds: [mistake.id],
-                            ...(targetSentences.length > 0 ? { targetSentences } : {}),
-                          });
-                          setActiveScreen('stage');
-                        }}
-                        className="lingo-press lingo-focusable col-span-2 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--bg-canvas)] sm:col-span-1"
-                      >
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Luyện nói sửa lỗi này</span>
-                      </button>
-                    )}
-
-                    {!isConfirming && (
-                      <button
-                        type="button"
-                        disabled={deletingId !== null}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setConfirmDeleteId(mistake.id);
-                        }}
-                        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--state-recording)] hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t('components.mistakeBankPanel.deleteBtn')}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {isRubyAst ? (
-                    <RubyText text={mistake.patternSummary} lang={mistake.language} />
-                  ) : (
-                    mistake.patternSummary
-                  )}
-                </h3>
-
-                <div
-                  lang={mistake.language}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm"
-                >
-                  <del className="text-[var(--state-recording)] decoration-[var(--state-recording)]/70">
-                    {isRubyAst ? <RubyText text={mistake.userUtterance} /> : mistake.userUtterance}
-                  </del>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]"
-                    aria-hidden="true"
-                  />
-                  <span className="font-medium text-[var(--state-success)]">
-                    {isRubyAst ? (
-                      <RubyText text={mistake.correctedUtterance} />
-                    ) : (
-                      mistake.correctedUtterance
-                    )}
-                  </span>
-                </div>
-
-                <p className="text-xs text-[var(--text-secondary)]">{mistake.explanationVi}</p>
-
-                {isConfirming && (
-                  <div
-                    role="alertdialog"
-                    aria-label={t('components.mistakeBankPanel.deleteConfirm')}
-                    className="lingo-panel-in flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3.5 py-2.5 text-xs"
-                  >
-                    <span className="font-medium text-[var(--state-recording)]">
-                      {t('components.mistakeBankPanel.deleteConfirm')}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={deletingId !== null}
-                        onClick={() => {
-                          void handleConfirmDelete(mistake.id);
-                        }}
-                        className="lingo-press lingo-focusable min-h-11 rounded-lg bg-[var(--state-recording-btn)] px-3 py-1.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {t('components.mistakeBankPanel.confirmDeleteBtn')}
-                      </button>
-                      <button
-                        ref={confirmCancelBtnRef}
-                        type="button"
-                        disabled={deletingId !== null}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="lingo-press lingo-focusable min-h-11 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {t('components.mistakeBankPanel.cancelDeleteBtn')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {filteredMistakes.map((mistake) => (
+            <MistakeCard
+              key={mistake.id}
+              mistake={mistake}
+              isRubyAst={isRubyAstLanguage(languageRegistry, mistake.language)}
+              bcp47={languageRegistry.getProfile(mistake.language)?.bcp47 ?? mistake.language}
+              now={now}
+              actionError={itemError?.id === mistake.id ? itemError.message : null}
+              isConfirmingDelete={confirmDeleteId === mistake.id}
+              deleteBusy={deletingId !== null}
+              cancelDeleteRef={cancelDeleteRef}
+              onRetry={() => actions.retry(mistake.id)}
+              onDismiss={() => void actions.dismiss(mistake.id)}
+              onRestore={() => void actions.restore(mistake.id)}
+              onAskDelete={() => actions.askDelete(mistake.id)}
+              onConfirmDelete={() => void actions.confirmDelete(mistake.id)}
+              onCancelDelete={actions.cancelDelete}
+            />
+          ))}
         </ul>
       )}
     </section>

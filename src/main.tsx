@@ -2,9 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { t } from './locales';
+import { prepareBootLocale } from './locales/uiLanguage';
 import { useAppStore } from './state/appStore';
 import { useToastStore } from './state/toastStore';
 import './ui/styles/fonts.css';
+import { captureInstallEvent } from './ui/components/pwa/installEvent';
 import './ui/styles/tokens.css';
 
 interface PwaNeedRefreshDetail {
@@ -35,6 +37,9 @@ if (typeof document !== 'undefined') {
 }
 
 if (!isNativeTarget && typeof window !== 'undefined') {
+  // `UX-XC-45`: keep the browser's install event for the lazy install card (shown after 2 sessions).
+  captureInstallEvent();
+
   // Optional hook for Playwright E2E BR-31 verification without modifying SW internals.
   window.addEventListener('lingo:pwa-need-refresh', (event) => {
     const customEvent = event as CustomEvent<PwaNeedRefreshDetail>;
@@ -68,8 +73,18 @@ if (!rootEl) {
   throw new Error('Root element #root not found');
 }
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const mountApp = () =>
+  createRoot(rootEl).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+
+// A saved non-default UI language is loaded before first paint so it never flashes `vi` (`WP-3.9`);
+// the default (`vi`) mounts synchronously exactly as before.
+const bootLocale = prepareBootLocale();
+if (bootLocale === null) {
+  mountApp();
+} else {
+  void bootLocale.then(mountApp);
+}

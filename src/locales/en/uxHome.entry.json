@@ -1,0 +1,81 @@
+{
+  "connectKey": {
+    "title": "Connect your Gemini key to start speaking",
+    "body": "LingoLive uses your Gemini key to talk with the AI. The key is stored on this device.",
+    "cta": "Connect Gemini key"
+  },
+  "hubLoading": "Loading today's suggestions",
+  "firstRun": {
+    "title": "Start speaking in 5 taps",
+    "body": "Pick a language, paste your Gemini key and say your first sentence. No key yet? You can still try speaking right away — your voice never leaves your device.",
+    "wizardCta": "Quick setup",
+    "tryCta": "Try speaking without a key",
+    "later": "Later"
+  },
+  "plan": {
+    "lesson": "Lesson {{order}}: {{title}}",
+    "mistakes": {
+      "title": "Review {{count}} mistakes due for SRS",
+      "title_one": "Review {{count}} mistake due for SRS",
+      "subtitle_active": "Active recall: {{hints}} — say the correct pattern again with the Coach."
+    },
+    "phrases": {
+      "title": "Review {{count}} phrasebook phrases",
+      "title_one": "Review {{count}} phrasebook phrase"
+    },
+    "weakness": {
+      "title": "Improve {{axis}} ({{percent}}%)"
+    },
+    "axis": {
+      "pronunciation": {
+        "label": "Pronunciation & intonation",
+        "subtitle": "Read slowly and fix your pronunciation sentence by sentence."
+      },
+      "fluency": {
+        "label": "Fluency & reflexes",
+        "subtitle": "The 4-3-2 drill builds speed and cuts hesitation."
+      },
+      "grammar": {
+        "label": "Grammar & structure",
+        "subtitle": "Fix your grammar live with the AI Coach."
+      },
+      "lexical": {
+        "label": "Vocabulary & expression",
+        "subtitle": "Listen and retell to widen your natural vocabulary."
+      }
+    },
+    "upgrade": {
+      "title": "Upgrade your phrasing from last time"
+    },
+    "exam": {
+      "title": "Exam practice: {{title}}",
+      "title_default": "Timed Speaking exam practice",
+      "subtitle_default": "Practice quick reactions and answering in the {{band}} exam format."
+    }
+  },
+  "placement": {
+    "rung1": {
+      "label": "Step 1 · Greetings & introductions (20s)",
+      "hint": "Say your name, job or where you live in 1–2 short sentences."
+    },
+    "rung2": {
+      "label": "Step 2 · Daily routine (30s)",
+      "hint": "Tell us what you usually do in the morning or on weekends."
+    },
+    "rung3": {
+      "label": "Step 3 · Telling a past story (45s)",
+      "hint": "Briefly describe a memorable recent experience or trip."
+    },
+    "rung4": {
+      "label": "Step 4 · Short opinion (60s)",
+      "hint": "Give your view and 1 reason about study habits or working remotely."
+    },
+    "rationale": {
+      "skipped": "You skipped the quick check; we placed you on the Beginner A0 path so you can get comfortable step by step.",
+      "too_short": "Not enough speech was captured in steps 1–2 (< 2 seconds). We placed you on Beginner A0 with suggested sentence frames.",
+      "heuristic": "Local estimate from {{sec}}s of actual speaking: suggested level {{level}}.",
+      "offline": "Could not reach the online Evaluator; provisional level {{level}} estimated from speaking time.",
+      "calibrated": "{{base}} (calibrated by Gemini Decision 1: {{cefr}} · {{pct}}% confidence)"
+    }
+  }
+}

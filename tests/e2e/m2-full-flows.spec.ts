@@ -7,6 +7,8 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { expectHomeAxes, setHomeAxes } from './helpers/homeSetup';
+import { openAllSettingsGroups } from './helpers/settingsGroups';
 
 const MOCK_KEY_PRIMARY = 'AIzaSyTEST_MOCK_KEY_M2_PRIMARY_1111';
 
@@ -358,14 +360,13 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
     await page.getByRole('button', { name: 'Cài đặt' }).click();
+
+    await openAllSettingsGroups(page);
     await page.getByLabel('Chế độ Micro').selectOption('push_to_talk');
-    await page.getByRole('button', { name: 'Trang chủ' }).click();
+    await page.getByRole('button', { name: 'Nói', exact: true }).click();
 
     // 1. Japanese (JA): <ruby> XSS safety + CPM
-    await page.getByLabel('Ngôn ngữ').selectOption('ja');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ja');
-    await page.getByLabel('Chủ đề').selectOption('everyday');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+    await setHomeAxes(page, { language: 'ja', track: 'everyday' });
     await page.getByTestId('start-session-btn').click();
 
     const wsJa = await wsMock.waitForSession(0);
@@ -391,6 +392,9 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     });
 
     const transcriptRegion = page.getByRole('region', { name: 'Hội thoại' });
+    // Applying a beginner-band setup defaults the transcript to level 3 (tap-to-lookup, UX-BM-12),
+    // which tokenises words and drops punctuation; level 2 keeps ruby and the raw text this check inspects.
+    await transcriptRegion.getByRole('button', { name: /^2: Phiên âm/ }).click();
     await expect(transcriptRegion.locator('ruby rt', { hasText: 'かいぎ' })).toBeVisible();
     await expect(transcriptRegion).toContainText('<img src=x onerror=alert(1)>');
     await expect(transcriptRegion.locator('img')).toHaveCount(0);
@@ -402,10 +406,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     // 2. Korean (KO): Revised Romanization + SPM
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Ngôn ngữ').selectOption('ko');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ko');
-    await page.getByLabel('Chủ đề').selectOption('everyday');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+    await setHomeAxes(page, { language: 'ko', track: 'everyday' });
     await page.getByTestId('start-session-btn').click();
 
     const wsKo = await wsMock.waitForSession(1);
@@ -452,10 +453,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     const initialRestCalls = rest.getGenerateContentCount();
 
     // 1. Capture < 2s on JA -> assigns A0 locally with 0 REST generateContent calls (LL-AUD-307)
-    await page.getByLabel('Ngôn ngữ').selectOption('ja');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ja');
-    await page.getByLabel('Chủ đề').selectOption('everyday');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+    await setHomeAxes(page, { language: 'ja', track: 'everyday' });
     await page.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }).click();
 
     const placementDialog = page.getByRole('dialog');
@@ -470,16 +468,14 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     await placementDialog.getByRole('button', { name: 'Áp dụng & Đóng' }).click();
     await expect(placementDialog).toBeHidden();
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
-    await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A0');
+    await expectHomeAxes(page, { track: 'beginner', band: 'A0' });
 
     // 2. Non-silent >= 2s capture on EN -> invokes REST Evaluator and assigns A1 -> beginner / A1
-    await page.getByLabel('Ngôn ngữ').selectOption('en');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('en');
+    await setHomeAxes(page, { language: 'en' });
     await page.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }).click();
     await expect(placementDialog).toBeVisible();
     await placementDialog.getByRole('button', { name: 'Bắt đầu nói nấc này' }).click();
-    await expect(placementDialog.getByText(/00:0[2-9]/)).toBeVisible({ timeout: 5000 });
+    await expect(placementDialog.getByText(/00:(0\d|1[0-8])/)).toBeVisible({ timeout: 5000 });
     await page.waitForTimeout(100);
     await placementDialog.getByText('Thêm ghi chú bằng chữ (tùy chọn)').click();
     await placementDialog.getByLabel(/Ghi chú câu trả lời/i).fill('Hello I am Minh from Hanoi.');
@@ -489,31 +485,25 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(placementDialog.getByText('Trình độ đề xuất: A1')).toBeVisible();
     expect(rest.getGenerateContentCount()).toBe(initialRestCalls + 1);
     await placementDialog.getByRole('button', { name: 'Áp dụng & Đóng' }).click();
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
-    await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A1');
+    await expectHomeAxes(page, { track: 'beginner', band: 'A1' });
 
     // 3. Skip [Bỏ qua — Xếp A0] on KO -> assigns A0 with 0 REST calls & updates Home axis to beginner / A0
     const restBeforeSkip = rest.getGenerateContentCount();
-    await page.getByLabel('Ngôn ngữ').selectOption('ko');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ko');
-    await page.getByLabel('Chủ đề').selectOption('everyday');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('everyday');
+    await setHomeAxes(page, { language: 'ko', track: 'everyday' });
     await page.getByRole('button', { name: /Kiểm tra trình độ \(3 phút\)/i }).click();
 
     await expect(placementDialog).toBeVisible();
-    await placementDialog.getByRole('button', { name: 'Bỏ qua — Xếp A0' }).click();
+    await placementDialog.getByRole('button', { name: 'Tôi mới bắt đầu (xếp A0)' }).click();
     await expect(placementDialog.getByText('Trình độ đề xuất: A0')).toBeVisible();
     await expect(placementDialog.getByText('Xếp trình độ cục bộ (0 REST call)')).toBeVisible();
     expect(rest.getGenerateContentCount()).toBe(restBeforeSkip);
 
     await placementDialog.getByRole('button', { name: 'Áp dụng & Đóng' }).click();
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
-    await expect(page.getByLabel('Trình độ mục tiêu')).toHaveValue('A0');
+    await expectHomeAxes(page, { track: 'beginner', band: 'A0' });
 
     // Switch back to JA beginner A0 to verify GuidedTemplatesBar + <ruby> + anti-accent-bleed prompt
-    await page.getByLabel('Ngôn ngữ').selectOption('ja');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ja');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('beginner');
+    await setHomeAxes(page, { language: 'ja' });
+    await expectHomeAxes(page, { track: 'beginner' });
     await page.getByTestId('start-session-btn').click();
 
     const wsBeg = await wsMock.waitForSession(0);
@@ -560,12 +550,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
     // 1. IELTS Speaking (Part 1 flexible_ptt + Part 2 60s prep & cueCardBullets)
-    await page.getByLabel('Ngôn ngữ').selectOption('en');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('en');
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
-    await page.getByLabel('Đề thi chuẩn').selectOption('ielts-speaking-01');
-    await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('ielts-speaking-01');
+    await setHomeAxes(page, { language: 'en', track: 'exam', examId: 'ielts-speaking-01' });
     await page.getByTestId('start-session-btn').click();
 
     const wsIelts = await wsMock.waitForSession(0);
@@ -579,7 +564,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       );
       await expect(page.getByText('Đang đọc đề...')).toBeVisible();
       wsIelts.sendJson({ serverContent: { turnComplete: true } });
-      await expect(page.getByText('Trả lời linh hoạt (PTT)')).toBeVisible();
+      await expect(page.getByText('Bấm micro để trả lời, bấm Xong khi trả lời xong')).toBeVisible();
       const finishTurnBtn = page.getByRole('button', { name: 'Xong câu trả lời' });
       await expect(finishTurnBtn).toBeVisible();
       if (q === 1) {
@@ -616,12 +601,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     // 2. HSKK Basic (.m4a static_audio <= 40KB + mic locked before speak)
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Ngôn ngữ').selectOption('zh');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('zh');
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
-    await page.getByLabel('Đề thi chuẩn').selectOption('hskk-basic-01');
-    await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('hskk-basic-01');
+    await setHomeAxes(page, { language: 'zh', track: 'exam', examId: 'hskk-basic-01' });
     await page.getByTestId('start-session-btn').click();
 
     const wsHskk = await wsMock.waitForSession(1);
@@ -647,12 +627,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     // 3. TOPIK Speaking (Q1–Q6 + Cấp 1–6 badge + -15% honorifics banmal penalty)
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Ngôn ngữ').selectOption('ko');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ko');
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
-    await page.getByLabel('Đề thi chuẩn').selectOption('topik-speaking-01');
-    await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('topik-speaking-01');
+    await setHomeAxes(page, { language: 'ko', track: 'exam', examId: 'topik-speaking-01' });
     await page.getByTestId('start-session-btn').click();
 
     const wsTopik = await wsMock.waitForSession(2);
@@ -677,12 +652,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     // 4. BJT Business Japanese (J5–J1+ & {kanji|kana} <ruby> rendering)
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Ngôn ngữ').selectOption('ja');
-    await expect(page.getByLabel('Ngôn ngữ')).toHaveValue('ja');
-    await page.getByLabel('Chủ đề').selectOption('exam');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('exam');
-    await page.getByLabel('Đề thi chuẩn').selectOption('bjt-01');
-    await expect(page.getByLabel('Đề thi chuẩn')).toHaveValue('bjt-01');
+    await setHomeAxes(page, { language: 'ja', track: 'exam', examId: 'bjt-01' });
     await page.getByTestId('start-session-btn').click();
 
     const wsBjt = await wsMock.waitForSession(3);
@@ -732,8 +702,10 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(byoDialog).toBeHidden();
     expect(rest.getByoRequestCount()).toBe(1);
     expect(JSON.stringify(rest.getLastByoPayload())).toContain('<untrusted_user_content>');
-    await expect(page.getByLabel('Chủ đề')).toHaveValue('byo');
-    await expect(page.getByLabel('Tình huống')).toContainText('BYO: Sprint Planning Discussion');
+    await expectHomeAxes(page, { track: 'byo' });
+    await expect(page.getByTestId('home-hero-title')).toContainText(
+      'BYO: Sprint Planning Discussion',
+    );
 
     rest.setByoMode('429');
     await page.getByRole('button', { name: /Tạo bài từ nội dung của bạn/i }).click();
@@ -745,7 +717,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await expect(byoDialog.getByTestId('byo-fallback-notice')).toContainText('LL-EVAL-503');
     await byoDialog.getByRole('button', { name: 'Đóng & Mở bài học' }).click();
     await expect(byoDialog).toBeHidden();
-    await expect(page.getByTestId('quicksetup-byo-fallback')).toBeVisible();
+    await expect(page.getByTestId('home-hero-title')).toContainText('BYO');
     await expect(page.getByTestId('start-session-btn')).toBeEnabled();
   });
 
@@ -763,8 +735,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
 
     await seedActiveKeyViaUi(page, 'M2 Key', MOCK_KEY_PRIMARY);
 
-    await page.getByLabel('Chế độ').selectOption('shadowing');
-    await expect(page.getByLabel('Chế độ')).toHaveValue('shadowing');
+    await setHomeAxes(page, { mode: 'shadowing' });
     await page.getByTestId('start-session-btn').click();
 
     const ws = await wsMock.waitForSession(0);
@@ -776,7 +747,8 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     const shadowingRegion = page.getByRole('region', { name: /Luyện Shadowing/i });
     await expect(shadowingRegion).toBeVisible();
     const playModelBtn = shadowingRegion.getByRole('button', { name: 'Nghe mẫu' });
-    const pttBtn = page.getByTestId('shadowing-ptt-button');
+    // WP-2.6: the dedicated shadowing PTT button is gone; the main Mic control drives the turn.
+    const pttBtn = page.getByTestId('mic-ptt-button');
     const abBtn = shadowingRegion.getByRole('button', { name: 'So sánh A/B' });
     const stopBtn = shadowingRegion.getByRole('button', { name: 'Dừng' });
 
@@ -801,9 +773,19 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
     await pttBtn.scrollIntoViewIfNeeded();
     const box = await pttBtn.boundingBox();
     expect(box).not.toBeNull();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await expect(pttBtn).toContainText('Đang thu');
+    // The button is enabled at `turnComplete`, but a press is ignored while the model audio is still
+    // playing (the mic gate stays closed, BR-07). On a slow runner that window is longer, so keep
+    // pressing until the hold registers; the assertions below still require the hold and the audio.
+    await expect(async () => {
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await page.mouse.down();
+      try {
+        await expect(pttBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
+      } catch (error) {
+        await page.mouse.up();
+        throw error;
+      }
+    }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
     await expect
       .poll(
         () =>
@@ -816,7 +798,7 @@ test.describe('M2 Full 4-Lang, Beginner A0, Exams, BYO & Shadowing E2E Flows', (
       )
       .toBeGreaterThanOrEqual(3);
     await page.mouse.up();
-    await expect(pttBtn).toContainText('Giữ để nhại lại');
+    await expect(pttBtn).not.toHaveAttribute('aria-pressed', 'true');
 
     await expect(abBtn).toBeEnabled({ timeout: 5000 });
     await expect(playModelBtn).toBeEnabled();

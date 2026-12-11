@@ -11,19 +11,20 @@ permissions:
   contents: read
   deployments: write
 
-jobs:
-  ci:
-    name: Validate, Test, Bundle & E2E
-    permissions:
-      contents: read
-      pull-requests: read # gitleaks-action lists the PR's commits
-    runs-on: ubuntu-latest
+# A new push to a pull request supersedes the previous run (they used to pile up and slow each other
+# down). Runs on `main` are never cancelled: every merge must finish its production deploy.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
+  # Static gates: seconds each, so they fail fast and let the preview deploy start early.
+  quality:
+    name: Docs, Packs, Locales, Lint & Typecheck
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -43,6 +44,9 @@ jobs:
       - name: Check Locale Keys & Placeholders
         run: npm run check:locales
 
+      - name: Check every E2E spec is in a WebKit group
+        run: node scripts/check-ci-e2e-groups.mjs
+
       - name: Lint
         run: npm run lint
 
@@ -55,8 +59,40 @@ jobs:
       - name: Typecheck Cloudflare Functions
         run: npm run typecheck:functions
 
+  unit:
+    name: Unit & Contract Tests (Vitest + Coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Unit & Contract Tests (Vitest + Coverage)
         run: npx vitest run --coverage --maxWorkers=2
+
+  bundle:
+    name: Production Build & Bundle Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Production Build
         run: npm run build
@@ -66,28 +102,91 @@ jobs:
       - name: Bundle Size & CSP Gate (< 180 KiB gzip-9)
         run: npm run check:bundle
 
-      - name: Install Playwright Browsers (Chromium & WebKit)
-        run: npx playwright install --with-deps chromium webkit
+  # One job per browser project (WebKit is 2-3x slower than Chromium, so it is split into balanced groups):
+  # they used to run back to back inside a single job (~25 min), now the slowest shard decides.
+  e2e:
+    name: E2E (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chromium, project: chromium, browser: chromium, args: '' }
+          - { name: mobile-chromium, project: mobile-chromium, browser: chromium, args: '' }
+          # WebKit is 2-3x slower than Chromium: its specs are split into groups of ~equal measured
+          # duration (by file; `--shard` and `--grep-invert` left most real tests in one group).
+          # `scripts/check-ci-e2e-groups.mjs` (quality job) fails when a spec is in no group.
+          - { name: webkit axe, project: webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts tests/e2e/ux-v2-a11y-smoke.spec.ts' }
+          - { name: webkit m1, project: webkit, browser: webkit, args: 'tests/e2e/m1-core-flows.spec.ts' }
+          - { name: webkit m2, project: webkit, browser: webkit, args: 'tests/e2e/m2-full-flows.spec.ts tests/e2e/m4-decision-engine.spec.ts tests/e2e/ux-v2-first-run.spec.ts tests/e2e/ux-v2-stage-desktop-dock.spec.ts tests/e2e/ux-v2-stage-transcript.spec.ts tests/e2e/ux-v2-voice-preview.spec.ts tests/e2e/ux-v2-progress.spec.ts tests/e2e/ux-v2-key-sync.spec.ts tests/e2e/ux-v2-en-locale.spec.ts' }
+          - { name: webkit m3, project: webkit, browser: webkit, args: 'tests/e2e/m3-advanced-modes.spec.ts tests/e2e/m4-catalog-speaking.spec.ts tests/e2e/m4-speaking-modes.spec.ts tests/e2e/ux-v2-catalog.spec.ts tests/e2e/ux-v2-debrief.spec.ts tests/e2e/ux-v2-exam-mobile.spec.ts tests/e2e/ux-v2-home-mobile.spec.ts tests/e2e/ux-v2-nav.spec.ts tests/e2e/ux-v2-settings.spec.ts tests/e2e/ux-v2-stage-mic.spec.ts tests/e2e/ux-v2-visual.spec.ts' }
+          - { name: mobile-webkit axe, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-a11y.spec.ts' }
+          - { name: mobile-webkit settings, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-settings.spec.ts tests/e2e/ux-v2-a11y-smoke.spec.ts tests/e2e/ux-v2-voice-preview.spec.ts tests/e2e/ux-v2-progress.spec.ts tests/e2e/ux-v2-stage-desktop-dock.spec.ts tests/e2e/ux-v2-visual.spec.ts tests/e2e/ux-v2-key-sync.spec.ts' }
+          - { name: mobile-webkit debrief, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-debrief.spec.ts tests/e2e/ux-v2-exam-mobile.spec.ts tests/e2e/ux-v2-catalog.spec.ts' }
+          - { name: mobile-webkit stage, project: mobile-webkit, browser: webkit, args: 'tests/e2e/ux-v2-stage-mic.spec.ts tests/e2e/ux-v2-home-mobile.spec.ts tests/e2e/ux-v2-first-run.spec.ts tests/e2e/ux-v2-nav.spec.ts tests/e2e/ux-v2-stage-transcript.spec.ts tests/e2e/ux-v2-en-locale.spec.ts' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: E2E Tests (Playwright Chromium)
-        run: npx playwright test --project=chromium
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: E2E Tests (Playwright WebKit)
-        run: npx playwright test --project=webkit
+      - name: Install dependencies
+        run: npm ci
 
-      - name: UX v2 Mobile E2E + axe smoke (Pixel 7 Chromium)
-        run: npx playwright test --project=mobile-chromium
+      - name: Production Build
+        run: npm run build
+        env:
+          VITE_APP_COMMIT_SHA: ${{ github.sha }}
 
-      - name: UX v2 Mobile E2E + axe smoke (iPhone 14 WebKit)
-        run: npx playwright test --project=mobile-webkit
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browser (${{ matrix.browser }})
+        run: |
+          # apt mirrors on shared runners occasionally fail (exit 100); retry before failing the job.
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+            echo "playwright install attempt $attempt failed; retrying"
+            sudo apt-get update >/dev/null 2>&1 || true
+            sleep 10
+          done
+          exit 1
+
+      - name: Playwright ${{ matrix.name }}
+        run: npx playwright test --project=${{ matrix.project }} ${{ matrix.args }}
 
       - name: Upload Playwright Report on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 7
+
+  security:
+    name: Dependency Audit & Secret Scan
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action lists the PR's commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Runtime Dependency Audit
         run: npm audit --omit=dev --audit-level=high
@@ -97,17 +196,45 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  deploy-web:
-    needs: [ci]
+  # Single required check: keeps the historical name so branch protection keeps working.
+  ci:
+    name: Validate, Test, Bundle & E2E
+    if: always()
+    needs: [quality, unit, bundle, e2e, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All gates must have passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A required gate failed or was cancelled."
+            exit 1
+          fi
+
+  # Preview deploys only need the static gates: they run in parallel with the E2E matrix.
+  deploy-preview:
+    needs: [quality]
     if: >-
-      (github.ref == 'refs/heads/main' &&
-       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       deployments: write
     uses: ./.github/workflows/deploy-web.yml
     with:
-      deploy-environment: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      deploy-environment: preview
+    secrets: inherit
+
+  # Production waits for every gate.
+  deploy-web:
+    needs: [ci]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      deploy-environment: production
     secrets: inherit

@@ -1,10 +1,13 @@
 import '../../locales/lazy/debrief';
 import '../../locales/lazy/debriefTrust';
-import { Home } from 'lucide-react';
+import '../../locales/lazy/progress';
+import { Home, Share2 } from 'lucide-react';
+import { useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
 import { DebriefScoreCard } from '../components/DebriefScoreCard';
+import { ShareSummaryPanel } from '../components/debrief/ShareSummary';
 import { Button } from '../components/ui/Button';
 
 export interface DebriefScreenProps {
@@ -22,8 +25,12 @@ export function DebriefScreen({ onOpenKeyVault }: DebriefScreenProps = {}) {
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
   const sessionState = useSessionStore((s) => s.sessionState);
   const resetToIdle = useSessionStore((s) => s.resetToIdle);
+  const record = useSessionStore((s) => s.activeSessionRecord);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const isEvaluating = sessionState === 'Evaluating';
+  // A summary needs a finished session with a stored result; nothing to share while grading runs.
+  const canShare = !isEvaluating && record !== null && !!record.evaluation;
 
   const handleHome = () => {
     if (!isEvaluating) {
@@ -61,6 +68,22 @@ export function DebriefScreen({ onOpenKeyVault }: DebriefScreenProps = {}) {
       </header>
 
       <DebriefScoreCard {...(onOpenKeyVault ? { onOpenKeyVault } : {})} />
+
+      {canShare && (
+        <div className="flex flex-col gap-3">
+          <Button
+            variant="secondary"
+            data-testid="debrief-share-toggle"
+            aria-expanded={shareOpen}
+            onClick={() => setShareOpen((open) => !open)}
+            className="self-start whitespace-nowrap"
+          >
+            <Share2 className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+            {t('uxProgress.share.button')}
+          </Button>
+          {shareOpen && record && <ShareSummaryPanel session={record} />}
+        </div>
+      )}
     </main>
   );
 }

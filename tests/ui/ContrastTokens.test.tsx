@@ -146,11 +146,11 @@ describe('HF-08 success solid tokens meet WCAG AA (UX-DS-01)', () => {
     });
   }
 
-  it('KeyVault "Hoàn tất & Bắt đầu" button uses the solid success token pair', () => {
+  it('KeyVault saved-banner "Xong" button uses the solid success token pair', () => {
     render(<KeyVaultModal isOpen onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'stub-save-key' }));
 
-    const btn = screen.getByRole('button', { name: 'Hoàn tất & Bắt đầu' });
+    const btn = screen.getByTestId('key-vault-done-btn');
     expect(btn.className).toContain('bg-[var(--state-success-solid)]');
     expect(btn.className).toContain('text-[var(--on-success)]');
     expect(btn.className).toContain('hover:bg-[var(--state-success-solid-hover)]');

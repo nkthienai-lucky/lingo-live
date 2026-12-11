@@ -5,13 +5,13 @@ import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
   resolveModelFallbackCandidates,
   runWithEvalModelFallback,
-  selectAndTrimEvaluatorClips,
-  type GeminiRestClient,
-} from '../core/gemini/RestClient';
+} from '../core/gemini/modelFallback';
+import { selectAndTrimEvaluatorClips, type GeminiRestClient } from '../core/gemini/RestClient';
 import { ActiveSpeakingCalculator } from '../core/scoring/ActiveSpeakingCalculator';
 import { mapCefrToTargetBand } from '../core/languages/LanguageRegistry';
 import { PLACEMENT_RUNGS, type PlacementOutcome } from '../core/scoring/PlacementEvaluator';
 import type { TrackId } from '../core/storage/types';
+import { t } from '../locales';
 import { useAppStore, type SetupAxisPatch } from './appStore';
 import {
   appendPlacementTurn,
@@ -460,7 +460,11 @@ export async function executePlacementEvaluation(params: {
       recommendedTrack,
       usedRestCall: true,
       ...(outcome.fallbackUsed ? { fallbackUsed: undefined } : {}),
-      rationaleVi: `${outcome.rationaleVi} (Gemini Decision 1 hiệu chuẩn: ${decisionResult.cefr} · ${pct}% tin cậy)`,
+      rationaleVi: t('uxHome.placement.rationale.calibrated', {
+        base: outcome.rationaleVi,
+        cefr: decisionResult.cefr,
+        pct,
+      }),
     };
   }
 

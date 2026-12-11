@@ -1,28 +1,28 @@
-import {
-  BookOpen,
-  CheckCircle2,
-  Clock,
-  Headphones,
-  Lightbulb,
-  Mic,
-  Play,
-  RotateCcw,
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
-import type { RetellPhase } from '../../../state/sessionTypes';
+import '../../../locales/lazy/drill';
+import { Lightbulb } from 'lucide-react';
+import { useState } from 'react';
+import { t } from '../../../locales';
+import { useAppStore } from '../../../state/appStore';
 import { useSessionStore } from '../../../state/sessionStore';
-import { formatClock } from '../../utils/formatClock';
+import type { RetellPhase } from '../../../state/sessionTypes';
+import { Badge } from '../ui/Badge';
+import { useTimerAnnouncer } from '../../hooks/useTimerAnnouncer';
+import { PhaseAnnouncer } from '../mode/PhaseAnnouncer';
+import { PhaseBar, type PhaseAction, type PhaseStep } from '../mode/PhaseBar';
 
-const RETELL_PHASES: ReadonlyArray<{ id: RetellPhase; label: string }> = [
-  { id: 'listen_story', label: 'Pha 1: Nghe đoạn mẫu' },
-  { id: 'user_retell', label: 'Pha 2: Tự kể 60–90s' },
-  { id: 'qa', label: 'Pha 3: Hỏi đáp chi tiết' },
+const RETELL_PHASES: ReadonlyArray<{ id: RetellPhase; labelKey: string }> = [
+  { id: 'listen_story', labelKey: 'uxDrill.retell.stepListen' },
+  { id: 'user_retell', labelKey: 'uxDrill.retell.stepRetell' },
+  { id: 'qa', labelKey: 'uxDrill.retell.stepQa' },
 ];
+const RETELL_MIN_SEC = 60;
+const RETELL_MAX_SEC = 90;
+const RETELL_QA_QUESTIONS = 2;
 
 /**
- * Lazy-loaded Stage phase bar for `retell` (`Nghe & Kể lại`, `SPEC-P4-M4` §4.1):
- * displays the 3-phase flow (`listen_story -> user_retell -> qa`), key-point target count,
- * 0.85x story replay, and phase transition buttons (`startRetellSpeaking` / `finishRetellSpeaking`).
+ * Lazy-loaded Stage phase bar for `retell` (`Nghe & Kể lại`, `SPEC-P4-M4` §4.1) on the shared
+ * `PhaseBar` (`UX-MODE-21/22/23`): 3 phases, elapsed time from the store (amber at 60s, red at 90s,
+ * both with text), `Câu hỏi n/2` and a single primary "Kết thúc & xem Debrief" after 2 Q&A turns.
  */
 export function RetellPhaseBar() {
   const sessionState = useSessionStore((s) => s.sessionState);
@@ -30,26 +30,25 @@ export function RetellPhaseBar() {
   const replayRetellStory = useSessionStore((s) => s.replayRetellStory);
   const startRetellSpeaking = useSessionStore((s) => s.startRetellSpeaking);
   const finishRetellSpeaking = useSessionStore((s) => s.finishRetellSpeaking);
+  const endSession = useSessionStore((s) => s.endSession);
+  const factor = useAppStore((s) => s.settings.drillTimeExtension ?? 1);
 
-  const [retellElapsedSec, setRetellElapsedSec] = useState(0);
   const [showKeyPointsHint, setShowKeyPointsHint] = useState(false);
 
   const currentPhase = retellState?.phase ?? null;
-
-  useEffect(() => {
-    if (currentPhase !== 'user_retell') {
-      setRetellElapsedSec(0);
-      setShowKeyPointsHint(false);
-      return;
-    }
-    setRetellElapsedSec(0);
-    const interval = setInterval(() => {
-      setRetellElapsedSec((prev) => prev + 1);
-    }, 1000);
-    return () => {
-      clearInterval(interval);
-    };
-  }, [currentPhase]);
+  const elapsedSec = retellState?.elapsedSec ?? 0;
+  const minSec = Math.round(RETELL_MIN_SEC * factor);
+  const maxSec = Math.round(RETELL_MAX_SEC * factor);
+  const announcement = useTimerAnnouncer({
+    phaseKey: currentPhase ?? '',
+    phaseLabel:
+      currentPhase === 'user_retell'
+        ? t('uxDrill.retell.announceRetell')
+        : currentPhase === 'qa'
+          ? t('uxDrill.retell.announceQa')
+          : '',
+    remainingSec: 0,
+  });
 
   if (!retellState || !currentPhase) {
     return null;
@@ -57,139 +56,135 @@ export function RetellPhaseBar() {
 
   const isReady = sessionState === 'Ready';
   const currentIdx = RETELL_PHASES.findIndex((p) => p.id === currentPhase);
+  const qaDone = retellState.qaTurnsCompleted >= RETELL_QA_QUESTIONS;
+  const steps: PhaseStep[] = RETELL_PHASES.map((phase, idx) => ({
+    id: phase.id,
+    label: t(phase.labelKey as 'uxDrill.retell.stepListen'),
+    state: idx < currentIdx ? 'done' : idx === currentIdx ? 'active' : 'todo',
+  }));
+
+  const primaryAction: PhaseAction | undefined =
+    currentPhase === 'listen_story'
+      ? {
+          label: t('uxDrill.retell.startRetell'),
+          onClick: () => startRetellSpeaking(),
+          disabled: !isReady,
+          testId: 'retell-start-speaking-btn',
+        }
+      : currentPhase === 'user_retell'
+        ? {
+            label: t('uxDrill.retell.finishRetell'),
+            onClick: () => finishRetellSpeaking(),
+            disabled: !isReady,
+            testId: 'retell-finish-speaking-btn',
+          }
+        : qaDone
+          ? {
+              label: t('uxDrill.common.finishToDebrief'),
+              onClick: () => {
+                void endSession();
+              },
+              testId: 'retell-finish-session-btn',
+            }
+          : undefined;
+  const secondaryActions =
+    currentPhase === 'listen_story'
+      ? ([
+          {
+            label: t('uxDrill.retell.replaySlow'),
+            onClick: () => replayRetellStory(0.85),
+            disabled: !isReady,
+            testId: 'retell-replay-slow-btn',
+          },
+        ] as const)
+      : currentPhase === 'qa' && !qaDone
+        ? ([
+            {
+              label: t('uxDrill.common.finishToDebrief'),
+              onClick: () => {
+                void endSession();
+              },
+              testId: 'retell-finish-session-early-btn',
+            },
+          ] as const)
+        : undefined;
+
+  const tone = elapsedSec >= maxSec ? 'danger' : elapsedSec >= minSec ? 'warning' : null;
 
   return (
     <section
-      aria-label="Tiến trình Nghe & Kể lại"
+      aria-label={t('uxDrill.retell.title')}
       data-testid="retell-phase-bar"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <BookOpen className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-          <span className="text-sm font-bold text-[var(--text-primary)]">
-            {retellState.passage.titleVi || 'Nghe & Kể lại'}
-          </span>
-        </div>
+      <PhaseAnnouncer message={announcement} />
+      <PhaseBar
+        title={retellState.passage.titleVi || t('uxDrill.retell.title')}
+        steps={steps}
+        {...(currentPhase === 'user_retell'
+          ? {
+              timer: {
+                kind: 'up' as const,
+                seconds: elapsedSec,
+                softLimitSec: maxSec,
+                size: 'lg' as const,
+                testId: 'retell-elapsed-clock',
+              },
+            }
+          : {})}
+        {...(currentPhase === 'qa'
+          ? {
+              progress: {
+                label: t('uxDrill.retell.qaLabel'),
+                current: Math.min(retellState.qaTurnsCompleted + 1, RETELL_QA_QUESTIONS),
+                total: RETELL_QA_QUESTIONS,
+                testId: 'retell-qa-question',
+              },
+            }
+          : {})}
+        status={sessionState === 'Reconnecting' ? 'reconnecting' : 'running'}
+        {...(primaryAction ? { primaryAction } : {})}
+        {...(secondaryActions ? { secondaryActions } : {})}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            data-testid="retell-keypoint-count"
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-2.5 py-1 tabular-nums text-xs font-semibold text-[var(--accent-text)]"
-          >
-            {retellState.passage.keyPoints.length} ý chính
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span
+          data-testid="retell-keypoint-count"
+          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-2.5 py-1 tabular-nums font-semibold text-[var(--accent-text)]"
+        >
+          {t('uxDrill.retell.keyPoints', { count: retellState.passage.keyPoints.length })}
+        </span>
+        {retellState.fallbackUsed && (
+          <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-1 text-[var(--text-secondary)]">
+            {t('uxDrill.retell.fallbackPassage')}
           </span>
-          {retellState.fallbackUsed && (
-            <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-1 text-xs text-[var(--text-secondary)]">
-              Đoạn mẫu sẵn có
-            </span>
-          )}
-        </div>
+        )}
+        {currentPhase === 'user_retell' && tone && (
+          <Badge tone={tone} data-testid="retell-elapsed-note">
+            {tone === 'danger' ? t('uxDrill.retell.shouldFinish') : t('uxDrill.retell.minReached')}
+          </Badge>
+        )}
       </div>
 
-      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {RETELL_PHASES.map((phase, idx) => {
-          const isCurrent = phase.id === currentPhase;
-          const isDone = idx < currentIdx;
-          return (
-            <li
-              key={phase.id}
-              aria-current={isCurrent ? 'step' : undefined}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                isCurrent
-                  ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                  : isDone
-                    ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-recessed)] text-[var(--text-secondary)]'
-              }`}
-            >
-              {isDone ? (
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              ) : phase.id === 'listen_story' ? (
-                <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              ) : (
-                <Mic className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              )}
-              <span>{phase.label}</span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {currentPhase === 'listen_story' && (
-        <div className="lingo-panel-in grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            data-testid="retell-replay-slow-btn"
-            disabled={!isReady}
-            onClick={() => replayRetellStory(0.85)}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] disabled:opacity-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-text)]" aria-hidden="true" />
-            <span>Nghe lại mẫu (0.85x)</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="retell-start-speaking-btn"
-            disabled={!isReady}
-            onClick={() => startRetellSpeaking()}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none"
-          >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Bắt đầu kể lại</span>
-          </button>
-        </div>
-      )}
-
       {currentPhase === 'user_retell' && (
-        <div className="lingo-panel-in flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                data-testid="retell-elapsed-timer"
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--bg-surface)] px-2.5 py-1 tabular-nums text-xs font-bold text-[var(--accent-text)]"
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{formatClock(retellElapsedSec)} / 01:30</span>
+        <div className="lingo-panel-in flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--tint-brand-bg)] px-3.5 py-2.5">
+          <p className="text-xs text-[var(--text-primary)]">{t('uxDrill.retell.retellHint')}</p>
+          {retellState.passage.keyPoints.length > 0 && (
+            <button
+              type="button"
+              data-testid="retell-keypoints-toggle"
+              aria-expanded={showKeyPointsHint}
+              onClick={() => setShowKeyPointsHint((prev) => !prev)}
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] sm:w-auto"
+            >
+              <Lightbulb className="h-3.5 w-3.5 text-[var(--state-waiting)]" aria-hidden="true" />
+              <span>
+                {showKeyPointsHint
+                  ? t('uxDrill.retell.hideKeyPoints')
+                  : t('uxDrill.retell.showKeyPoints')}
               </span>
-              <span className="text-xs text-[var(--text-primary)]">
-                Hãy kể lại toàn bộ nội dung bằng lời của bạn (60–90s), đủ các ý chính vừa nghe.
-              </span>
-            </div>
-
-            <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
-              {retellState.passage.keyPoints.length > 0 && (
-                <button
-                  type="button"
-                  data-testid="retell-keypoints-toggle"
-                  aria-expanded={showKeyPointsHint}
-                  onClick={() => setShowKeyPointsHint((prev) => !prev)}
-                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
-                >
-                  <Lightbulb
-                    className="h-3.5 w-3.5 text-[var(--state-waiting)]"
-                    aria-hidden="true"
-                  />
-                  <span>{showKeyPointsHint ? 'Ẩn gợi ý ý chính' : 'Xem gợi ý ý chính'}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                data-testid="retell-finish-speaking-btn"
-                disabled={!isReady}
-                onClick={() => finishRetellSpeaking()}
-                className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-50 disabled:shadow-none ${
-                  retellState.passage.keyPoints.length > 0 ? '' : 'sm:col-span-2'
-                }`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Kể xong — Sang Pha 3</span>
-              </button>
-            </div>
-          </div>
-
+            </button>
+          )}
           {showKeyPointsHint && retellState.passage.keyPoints.length > 0 && (
             <ul
               data-testid="retell-keypoints-list"
@@ -205,12 +200,12 @@ export function RetellPhaseBar() {
 
       {currentPhase === 'qa' && (
         <div className="lingo-panel-in flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
-          <span>Nhấn giữ nút Mic để trả lời câu hỏi kiểm tra chi tiết từ AI.</span>
+          <span>{t('uxDrill.retell.qaHint')}</span>
           <span
             data-testid="retell-qa-count"
             className="tabular-nums font-semibold text-[var(--text-primary)]"
           >
-            Đã trả lời: {retellState.qaTurnsCompleted} lượt
+            {t('uxDrill.retell.qaCount', { count: retellState.qaTurnsCompleted })}
           </span>
         </div>
       )}

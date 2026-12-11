@@ -1,3 +1,4 @@
+import '../../locales/lazy/components';
 import type { MistakeCategory } from '../../core/storage/types';
 import { t } from '../../locales';
 

@@ -213,7 +213,7 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
         id="settings-backup"
         aria-labelledby="settings-backup-title"
         aria-busy={isBusy}
-        className="flex scroll-mt-24 flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
+        className="flex scroll-mt-24 flex-col gap-4"
       >
         <div className="flex items-start gap-2.5">
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">

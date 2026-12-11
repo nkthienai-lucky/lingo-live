@@ -1,4 +1,7 @@
-import { AlertTriangle, Award, CheckCircle2, Clock, Mic, SkipForward, Square } from 'lucide-react';
+import '../../locales/lazy/components';
+import '../../locales/lazy/drill';
+import { InlineAlert } from './ui/InlineAlert';
+import { AlertTriangle, Award, CheckCircle2, Clock, Mic, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
@@ -30,7 +33,9 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   const skipPlacement = useSessionStore((s) => s.skipPlacement);
   const finishPlacement = useSessionStore((s) => s.finishPlacement);
   const resetPlacement = useSessionStore((s) => s.resetPlacement);
+  const startSession = useSessionStore((s) => s.startSession);
 
+  const [confirmClose, setConfirmClose] = useState(false);
   const [localTranscriptDraft, setLocalTranscriptDraft] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -51,8 +56,19 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
     resetPlacement();
     setLocalTranscriptDraft('');
     setLocalError(null);
+    setConfirmClose(false);
     onClose();
   }, [resetPlacement, onClose]);
+
+  // `UX-MODE-31`: closing mid-way discards every captured rung, so ask once there is >= 1.
+  const requestClose = useCallback(() => {
+    const current = useSessionStore.getState().placementState;
+    if (current && current.status !== 'completed' && current.turns.length >= 1) {
+      setConfirmClose(true);
+      return;
+    }
+    handleClose();
+  }, [handleClose]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -99,6 +115,10 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   const isRecordingTurn = placementState.isRecordingTurn;
   const isCompleted = placementState.status === 'completed' && placementState.outcome !== null;
   const effectiveTranscriptDraft = placementState.transcriptDraft ?? localTranscriptDraft;
+  // `UX-NAV-15`/`UX-MODE-31`: "Hoàn tất" needs >= 1 clip (a turn still recording counts once it is
+  // saved) and is the primary action only on the last rung.
+  const canFinish = placementState.turns.length >= 1 || isRecordingTurn;
+  const finishIsPrimary = placementState.currentRungIndex >= totalRungs - 1;
 
   const handleToggleTurnCapture = async () => {
     if (!activeRung || isEvaluating) {
@@ -112,6 +132,12 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
     const draft = effectiveTranscriptDraft;
     updateTranscriptDraft('');
     await stopPlacementTurnRecording(draft);
+  };
+
+  // `UX-NAV-14`: `startSession` calls `initOnUserGesture` first, so it must run inside this click.
+  const handleStartFirstSession = () => {
+    void startSession();
+    handleClose();
   };
 
   const handleSkip = async () => {
@@ -151,7 +177,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
   return (
     <ModalShell
       isOpen={isOpen}
-      onClose={handleClose}
+      onClose={requestClose}
       title={t('components.quickPlacementModal.title')}
       icon={<Mic className="h-5 w-5 text-[var(--accent-text)]" aria-hidden="true" />}
       headerBadge={
@@ -170,18 +196,43 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
           className="flex items-start gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3 text-xs text-[var(--state-waiting)]"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            Chưa có API key hoạt động — bạn vẫn có thể chọn{' '}
-            <strong>{t('components.quickPlacementModal.skipBtn')}</strong> (0 REST call) hoặc thêm
-            key trong Key Vault để AI chấm trực tiếp.
-          </span>
+          <span>{t('uxDrill.placement.noKeyHint')}</span>
         </div>
       )}
 
       {(localError || placementState.error) && (
-        <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+        <InlineAlert tone="danger" className="text-xs">
           {localError ?? formatUiError(placementState.error)}
-        </p>
+        </InlineAlert>
+      )}
+
+      {confirmClose && (
+        <div
+          role="alert"
+          data-testid="placement-confirm-close"
+          className="flex flex-col gap-2 rounded-xl border border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] p-3 text-xs text-[var(--text-primary)]"
+        >
+          <p className="font-semibold">{t('uxDrill.placement.confirmCloseTitle')}</p>
+          <p>{t('uxDrill.placement.confirmCloseBody', { count: placementState.turns.length })}</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              data-testid="placement-confirm-keep-btn"
+              onClick={() => setConfirmClose(false)}
+              className="lingo-focusable min-h-11 rounded-xl bg-accent-solid px-3 py-2 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
+            >
+              {t('uxDrill.placement.confirmCloseKeep')}
+            </button>
+            <button
+              type="button"
+              data-testid="placement-confirm-discard-btn"
+              onClick={handleClose}
+              className="lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
+            >
+              {t('uxDrill.placement.confirmCloseDiscard')}
+            </button>
+          </div>
+        </div>
       )}
 
       {isCompleted && placementState.outcome ? (
@@ -213,11 +264,27 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
             </span>
           )}
 
-          <div className="flex justify-end pt-1">
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row-reverse">
+            {hasActiveKey ? (
+              <button
+                type="button"
+                data-testid="placement-first-session-btn"
+                onClick={handleStartFirstSession}
+                className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable"
+              >
+                {t('uxDrill.placement.firstSession', {
+                  level: placementState.outcome.recommendedLevel,
+                })}
+              </button>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('uxDrill.placement.needKeyForSession')}
+              </p>
+            )}
             <button
               type="button"
               onClick={handleClose}
-              className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+              className="lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
             >
               {t('components.quickPlacementModal.applyCloseBtn')}
             </button>
@@ -235,7 +302,19 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               </span>
               <span className="tabular-nums inline-flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span aria-live="off">{formatClock(placementState.recordingElapsedSec)}</span>
+                <span aria-live="off">
+                  {formatClock(
+                    Math.max(
+                      0,
+                      (activeRung?.durationLimitSec ?? 0) - placementState.recordingElapsedSec,
+                    ),
+                  )}
+                </span>
+                {activeRung && (
+                  <span className="sr-only">
+                    {t('uxDrill.placement.limit', { seconds: activeRung.durationLimitSec })}
+                  </span>
+                )}
               </span>
             </div>
 
@@ -272,10 +351,10 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                 onClick={() => {
                   void handleToggleTurnCapture();
                 }}
-                className={`min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50 ${
+                className={`min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors lingo-focusable disabled:opacity-50 ${
                   isRecordingTurn
                     ? 'bg-[var(--state-recording-btn)] text-white'
-                    : 'border border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--accent-text)] hover:bg-[var(--bg-canvas)]'
+                    : 'bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                 }`}
               >
                 {isRecordingTurn ? (
@@ -293,7 +372,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
 
               <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-3 py-2">
                 <summary className="lingo-focusable cursor-pointer text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                  Thêm ghi chú bằng chữ (tùy chọn)
+                  {t('uxDrill.placement.transcriptToggle')}
                 </summary>
                 <label className="mt-2 flex flex-col gap-1.5 text-xs">
                   <span className="text-[var(--text-secondary)]">
@@ -304,37 +383,42 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                     value={effectiveTranscriptDraft}
                     onChange={(e) => updateTranscriptDraft(e.target.value)}
                     placeholder={t('components.quickPlacementModal.transcriptPlaceholder')}
-                    className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                    className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] lingo-focusable"
                   />
                 </label>
               </details>
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+          <div className="flex flex-col gap-2 pt-1">
             <button
               type="button"
-              disabled={isEvaluating}
-              onClick={() => {
-                void handleSkip();
-              }}
-              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-canvas)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
-            >
-              <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('components.quickPlacementModal.skipBtn')}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isEvaluating}
+              data-testid="placement-finish-btn"
+              disabled={isEvaluating || !canFinish}
+              title={canFinish ? undefined : t('uxDrill.placement.finishNeedsClip')}
               onClick={() => {
                 void handleFinish();
               }}
-              className="min-h-11 inline-flex w-full items-center justify-center rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] disabled:opacity-50"
+              className={`min-h-11 inline-flex w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors lingo-focusable disabled:opacity-50 ${
+                finishIsPrimary
+                  ? 'bg-accent-solid text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
+                  : 'border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+              }`}
             >
               {isEvaluating
                 ? t('components.quickPlacementModal.evaluating')
                 : t('components.quickPlacementModal.finishBtn')}
+            </button>
+            <button
+              type="button"
+              data-testid="placement-skip-btn"
+              disabled={isEvaluating}
+              onClick={() => {
+                void handleSkip();
+              }}
+              className="lingo-focusable min-h-11 self-center rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)] disabled:opacity-50"
+            >
+              {t('uxDrill.placement.skipLink')}
             </button>
           </div>
         </>

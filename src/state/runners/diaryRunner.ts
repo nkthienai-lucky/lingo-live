@@ -56,6 +56,21 @@ function startDiaryInterval(deps: SessionRuntimeDeps, rt: SessionRuntime): void 
 }
 
 /**
+ * Enters the `ready` phase (`UX-MODE-20`): topic and rules are visible, the clock is frozen, the mic
+ * gate stays closed and nothing is sent until the learner taps "Bắt đầu nói".
+ */
+export function initDiaryReady(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  clearDiaryTimers(rt);
+  const totalSeconds = extendDrillSeconds(DIARY_DURATION_SECONDS);
+  deps.set(() => ({
+    diaryState: { totalSeconds, remainingSec: totalSeconds, phase: 'ready' },
+    isMicPaused: false,
+  }));
+  transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');
+  syncMicGate(deps.get, rt);
+}
+
+/**
  * Starts the 120s Daily Voice Diary monologue loop (`FR-16`, `TC-47`):
  * forces `activityStart` regardless of `hands_free`/`push_to_talk`, keeps AI audio suppressed,
  * decrements while mic is unpaused, and drains up to 600ms of final transcription before Debrief.

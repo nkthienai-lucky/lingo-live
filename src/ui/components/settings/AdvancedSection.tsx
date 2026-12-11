@@ -1,4 +1,6 @@
+import { SlidersHorizontal } from 'lucide-react';
 import { t } from '../../../locales';
+import { InlineAlert } from '../ui/InlineAlert';
 import { useAppStore } from '../../../state/appStore';
 import { SelectField } from '../ui/SelectField';
 import { SettingsGroup } from './SettingsGroup';
@@ -40,19 +42,25 @@ export function AdvancedSection() {
   return (
     <SettingsGroup
       id="advanced"
+      icon={SlidersHorizontal}
+      summary={t(
+        settings.liveModelId || settings.evaluatorModelId || settings.translateModelId
+          ? 'uxSettings.summary.advancedCustom'
+          : 'uxSettings.summary.advancedAuto',
+      )}
       title={t('uxSettings.groups.advanced.title')}
       description={t('uxSettings.groups.advanced.desc')}
     >
-      <details className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]">
+      <details>
         <summary className="lingo-focusable min-h-11 cursor-pointer rounded-lg py-2 text-sm font-semibold text-[var(--text-primary)]">
           {t('uxSettings.advanced.summary')}
         </summary>
         <div className="mt-3 flex flex-col gap-4">
           <p className="text-xs text-[var(--text-secondary)]">{t('uxSettings.advanced.hint')}</p>
           {error && (
-            <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+            <InlineAlert tone="danger" className="text-xs">
               {error}
-            </p>
+            </InlineAlert>
           )}
           {rows.length === 0 ? (
             <p className="text-xs text-[var(--text-secondary)]">

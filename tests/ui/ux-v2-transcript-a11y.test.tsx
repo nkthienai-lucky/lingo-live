@@ -81,6 +81,19 @@ describe('Transcript v2 accessibility (UX-XC-01/02/05/11, UX-STG-16/17/18/19/21,
     expect(screen.getByRole('log')).toHaveAttribute('aria-live', 'off');
   });
 
+  it('stays silent while the AI audio is still playing, polite otherwise (A-16)', () => {
+    seed();
+    act(() => {
+      useSessionStore.setState({ readySubState: 'AiSpeaking' });
+    });
+    render(<TranscriptPane onWordClick={vi.fn()} />);
+    expect(screen.getByRole('log')).toHaveAttribute('aria-live', 'off');
+    act(() => {
+      useSessionStore.setState({ readySubState: 'Listening' });
+    });
+    expect(screen.getByRole('log')).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('gives every turn one tab stop and keeps word buttons out of the tab order', () => {
     seed();
     const { container } = render(<TranscriptPane onWordClick={vi.fn()} />);
@@ -255,5 +268,42 @@ describe('Transcript v2 accessibility (UX-XC-01/02/05/11, UX-STG-16/17/18/19/21,
     seed();
     const { container } = render(<TranscriptPane onWordClick={vi.fn()} />);
     expect(await seriousAxeViolations(container)).toEqual([]);
+  });
+
+  describe('target phrase marks (UX-BM-13)', () => {
+    const phrase = (id: string, text: string, extra: Record<string, unknown> = {}) =>
+      ({
+        id,
+        language: 'en',
+        phrase: text,
+        meaningVi: 'nghĩa',
+        createdAt: 1,
+        updatedAt: 1,
+        ...extra,
+      }) as never;
+
+    it('shows a labelled status chip under a user turn that says a target phrase', () => {
+      seed({
+        activeTargetPhrases: [
+          phrase('p1', 'with sugar'),
+          phrase('p2', 'yes please', { practiceCount: 2 }),
+          phrase('p3', 'anything else', { mastery: 'usable' }),
+        ],
+      });
+      render(<TranscriptPane onWordClick={vi.fn()} />);
+      const marks = screen.getByTestId('transcript-phrase-marks-t-user-1');
+      const items = within(marks).getAllByRole('listitem');
+      expect(items.map((li) => li.getAttribute('data-mastery'))).toEqual(['new', 'practicing']);
+      expect(items[0]).toHaveTextContent('with sugar · Mới');
+      expect(items[1]).toHaveTextContent('yes please · Đang luyện');
+      // AI turns never carry marks, even when they contain a target phrase.
+      expect(screen.queryByTestId('transcript-phrase-marks-t-ai-2')).toBeNull();
+    });
+
+    it('renders nothing when no target phrase was said', () => {
+      seed({ activeTargetPhrases: [phrase('p9', 'completely different')] });
+      render(<TranscriptPane onWordClick={vi.fn()} />);
+      expect(screen.queryByTestId('transcript-phrase-marks-t-user-1')).toBeNull();
+    });
   });
 });

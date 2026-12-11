@@ -1,4 +1,6 @@
+import '../../locales/lazy/components';
 import { AlertTriangle, MessageSquare, RefreshCw } from 'lucide-react';
+import { InlineAlert } from './ui/InlineAlert';
 import { useState } from 'react';
 import type { SessionRecord } from '../../core/storage/types';
 import { t } from '../../locales';
@@ -14,7 +16,8 @@ import {
   DebriefCriteriaAccordion,
   DebriefPlaybackAccordion,
 } from './debrief/DebriefDiagnosticsGrid';
-import { DebriefHeroCard, DebriefHeroDetails } from './debrief/DebriefHeroCard';
+import { DebriefHeroCard } from './debrief/DebriefHeroCard';
+import { DebriefHeroDetails } from './debrief/DebriefHeroDetails';
 import { DebriefModeSummary } from './debrief/DebriefModeSummary';
 import { EvaluatingProgress } from './debrief/EvaluatingProgress';
 import { NextBestAction } from './debrief/NextBestAction';
@@ -160,6 +163,10 @@ function DebriefBody({
   };
 
   const handleOpenLibrary = (tab: 'mistakes') => {
+    // Leaving now would drop the re-graded result that is still being written (`§0.5 #11`).
+    if (sessionState === 'Evaluating') {
+      return;
+    }
     resetToIdle();
     setActiveLibraryTab(tab);
     setActiveScreen('library');
@@ -254,9 +261,9 @@ function DebriefBody({
             </p>
           )}
           {activeRetryError && (
-            <p role="alert" className="text-xs font-medium text-[var(--state-recording)]">
+            <InlineAlert tone="danger" className="text-xs">
               {activeRetryError}
-            </p>
+            </InlineAlert>
           )}
           {!canRetryAudio && (
             <>
@@ -297,8 +304,8 @@ function DebriefBody({
         mistakes={mistakes}
         isRubyAst={isRubyAst}
         rankedMistakes={viewModel.rankedMistakes}
-        onLaunchRetryDrill={(sentences, mistakeIds) => {
-          launchRetryDrill(session, sentences, mistakeIds);
+        onLaunchRetryDrill={(sentences, mistakeIds, options) => {
+          launchRetryDrill(session, sentences, mistakeIds, options);
         }}
       />
 
@@ -341,11 +348,12 @@ function DebriefBody({
 
       <DebriefCoachingSection
         part="ladder"
+        compact={compact}
         session={session}
         mistakes={mistakes}
         isRubyAst={isRubyAst}
-        onLaunchRetryDrill={(sentences, mistakeIds) => {
-          launchRetryDrill(session, sentences, mistakeIds);
+        onLaunchRetryDrill={(sentences, mistakeIds, options) => {
+          launchRetryDrill(session, sentences, mistakeIds, options);
         }}
       />
 

@@ -1,6 +1,4 @@
 {
-  "aiSpeakingMicClosed": "AI đang nói — micro tạm đóng",
-  "aiSpeakingSub": "Micro tự mở lại khi AI nói xong",
   "examRecording": "Đang ghi bài thi",
   "examRecordingSub": "Tự dừng khi hết giờ",
   "reconnecting": "Đang nối lại phiên — micro tạm đóng",
@@ -13,6 +11,5 @@
   "retellSub": "Pha 2: Kể lại liên tục — bấm Kể xong khi hoàn tất",
   "betweenRounds": "Micro tạm đóng giữa các vòng",
   "slowBtn": "Chậm",
-  "hintBtn": "Gợi ý",
   "subtitlesBtn": "Phụ đề"
 }

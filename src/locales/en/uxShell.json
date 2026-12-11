@@ -1,0 +1,71 @@
+{
+  "skipToContent": "Skip to main content",
+  "navLabel": "Main navigation",
+  "loadingScreen": "Loading screen...",
+  "signIn": "Sign in",
+  "signInGoogle": "Sign in with Google",
+  "googleAccount": "Google account: {{name}}",
+  "themeToLight": "Dark theme is on. Tap to switch to Light",
+  "themeToSystem": "Light theme is on. Tap to follow the System",
+  "themeToDark": "System theme is on. Tap to switch to Dark",
+  "themeDefaultLight": "The new default look is Light — change it in Settings › Appearance",
+  "title": {
+    "home": "Home",
+    "warmup": "Warm-up",
+    "stage": "Practicing speaking",
+    "debrief": "Summary",
+    "library": "Library",
+    "settings": "Settings",
+    "explore": "Explore",
+    "review": "Review"
+  },
+  "offline": {
+    "pill": "Offline",
+    "banner": "You're offline. History, your mistake log and the Library still work; you need a connection to talk with the AI."
+  },
+  "error": {
+    "code": "Code: {{code}}",
+    "copyCode": "Copy error code",
+    "copy": "Copy",
+    "copied": "Copied",
+    "dismiss": "Dismiss notification"
+  },
+  "errorCta": {
+    "switchKey": "Switch API key",
+    "selectModel": "Choose another model",
+    "retry": "Try again",
+    "configureSync": "Open sync settings",
+    "openHttps": "Open the HTTPS version",
+    "requestMic": "I've allowed it, try again",
+    "reloadPwa": "Reload the app",
+    "exportBackup": "Back up now"
+  },
+  "boundary": {
+    "home": "Back to home",
+    "close": "Close",
+    "endSession": "End session",
+    "busyHint": "A speaking session is in progress, so the app can't reload yet. You can try showing this screen again."
+  },
+  "chunk": {
+    "unavailable": "This part couldn't load right now. Your practice session is kept intact.",
+    "reloadPrompt": "Part of the app couldn't load, possibly because of a new update or a weak connection.",
+    "reload": "Reload"
+  },
+  "pwa": {
+    "later": "Later",
+    "offlineReady": "The app is ready to use offline."
+  },
+  "languageName": {
+    "en": "English",
+    "zh": "Chinese",
+    "ja": "Japanese",
+    "ko": "Korean"
+  },
+  "examType": {
+    "hskk_basic": "HSKK Basic",
+    "hskk_inter": "HSKK Intermediate",
+    "hskk_adv": "HSKK Advanced",
+    "practice": "Speaking practice",
+    "free_topic": "Free speaking practice"
+  }
+}

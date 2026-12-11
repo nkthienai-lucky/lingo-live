@@ -1,0 +1,79 @@
+{
+  "auth": {
+    "no_active_key": "You haven't added a Gemini API key yet. Add a free key to start practicing speaking.",
+    "invalid_key": "The API key is invalid or has been revoked. Check it or switch to another key.",
+    "webcrypto_failed": "The browser couldn't decrypt the saved key. Back up your learning data, then enter the key again.",
+    "native_keystore_failed": "Couldn't read the device's secure key store. Try again or re-enter the key.",
+    "wrong_backup_passphrase": "The backup passphrase is incorrect. Please enter it again."
+  },
+  "net": {
+    "offline": "You're offline. History and the library still work; check your connection and try again.",
+    "ws_disconnected": "Lost connection to the AI. Your transcript has been kept.",
+    "goaway_timeout": "Reconnecting the session took too long. Your transcript has been kept.",
+    "rest_timeout": "The server is responding slowly. Please try again.",
+    "rate_limit": "This key has hit its request limit (429). Wait about a minute or switch to another key.",
+    "server_overloaded": "Google's servers are temporarily overloaded. Try again in a few minutes.",
+    "model_not_found": "The selected AI model is no longer available. Choose another model."
+  },
+  "aud": {
+    "insecure_context": "The mic only works over a secure connection (HTTPS). Open the HTTPS version of the app.",
+    "mic_denied": "LingoLive isn't allowed to use the mic. Grant mic permission, then try again.",
+    "mic_not_found": "No mic found. Plug in a headset with a mic or check your device.",
+    "context_interrupted": "Audio is paused. Tap to continue.",
+    "worklet_load_failed": "Couldn't load the audio processor. Reload the app.",
+    "system_interruption": "Audio was interrupted by a call or another app. Resume the session.",
+    "empty_turn": "I couldn't hear you clearly — speak closer to the mic.",
+    "turn_max_duration": "Your turn ran past 3 minutes, so it was wrapped up automatically."
+  },
+  "live": {
+    "setup_timeout": "The AI wasn't ready after 10 seconds. Try again or choose another model.",
+    "proactive_silence": "The AI hasn't replied since you stopped speaking. You can keep talking or nudge the AI to answer.",
+    "tpm_warning": "This session has used 75% of its quota. Wrap up within a few minutes to keep your grading.",
+    "tpm_exceeded": "This session's quota is used up. End it to get graded or switch to another key.",
+    "resumption_not_resumable": "The session can't be resumed automatically right now; the current state is kept as is.",
+    "malformed_server_frame": "A data packet from the server couldn't be read and was safely skipped."
+  },
+  "eval": {
+    "audio_trimmed": "Some long recordings were shortened for grading.",
+    "schema_mismatch": "The audio grading result was malformed, so it was graded on the transcript. You can grade it again.",
+    "rate_limited_fallback": "The key is rate-limited, so grading used the transcript. Your recordings are kept.",
+    "audio_unsupported": "The grading model doesn't accept audio. Choose a Flash model.",
+    "no_valid_turns": "This session has no turns to grade yet.",
+    "unavailable_fallback": "The grading server is busy, so grading used the transcript. Your recordings are kept."
+  },
+  "db": {
+    "versionless_rollback": "Opened your data in compatibility mode.",
+    "blocked": "LingoLive is open in another tab. Close that tab, then try again.",
+    "quota_exceeded": "Device storage is full. Clear some old recordings or back up your data.",
+    "fifo_cleaned": "Cleared some old recordings to save space.",
+    "invalid_import_schema": "The backup file is invalid or from an incompatible version. Choose another file.",
+    "sqlite_init_failed": "Couldn't open the data on this device. Please try again.",
+    "missing_core_stores": "The local data is missing important parts. Back up before continuing."
+  },
+  "cnt": {
+    "pack_fetch_failed": "Couldn't load the lesson. Check your network and try again.",
+    "pack_schema_invalid": "This lesson has corrupted data. Choose another lesson.",
+    "asset_missing": "The image or audio for this exam is missing. You can reload the assets or continue without them.",
+    "byo_limit_exceeded": "Your own content is longer than 4,000 characters. Please shorten it.",
+    "furigana_parse_fallback": "The reading-annotation text has invalid syntax, so it's shown as plain text.",
+    "pwa_sw_failed": "Couldn't update the app. Reload the page when you're not practicing.",
+    "ai_generation_schema_mismatch": "The AI-generated content wasn't valid, so the existing lesson set was kept. You can generate it again."
+  },
+  "sync": {
+    "unauthorized": "Your sync sign-in has expired. Sign in with Google again.",
+    "unavailable_local_first": "Couldn't sync yet. Your data is still safely stored on this device.",
+    "lww_merged": "Merged changes from another device.",
+    "wrong_passphrase": "That sync passphrase is not correct. Please try again.",
+    "invalid_payload": "The sync data was invalid, so it was skipped this time."
+  },
+  "oauth": {
+    "not_configured": "The server has no Google OAuth environment variables set (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).",
+    "cancelled": "You cancelled Google sign-in.",
+    "state_mismatch": "Your Google sign-in session expired. Please sign in again.",
+    "verify_failed": "Could not verify your Google account with the server. Please try again.",
+    "incomplete": "Google sign-in did not finish. Please try again."
+  },
+  "platform": {
+    "unsupported_target": "This platform is not supported."
+  }
+}

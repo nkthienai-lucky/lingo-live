@@ -11,13 +11,19 @@ import type {
   SpeakingDomainId,
   StudyPathPack,
 } from '../../src/core/storage/types';
-import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import {
+  resetAppStoreForTesting,
+  selectAiCatalogScenarios,
+  selectByoScenarios,
+  useAppStore,
+} from '../../src/state/appStore';
+import { resetUiEphemeralStoreForTesting } from '../../src/state/uiEphemeralStore';
 import {
   resetSessionStoreForTesting,
   useSessionStore,
   type StartSessionParams,
 } from '../../src/state/sessionStore';
-import { QuickSetupBar } from '../../src/ui/components/QuickSetupBar';
+import { HomeScreen } from '../../src/ui/screens/HomeScreen';
 import { WarmupCard } from '../../src/ui/components/WarmupCard';
 import { StudyPathPanel } from '../../src/ui/components/m3/StudyPathPanel';
 import { AiExamGeneratorModal } from '../../src/ui/components/m4/AiExamGeneratorModal';
@@ -200,6 +206,7 @@ function makeManifest(): PackManifest {
 describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-2 Fixes', () => {
   beforeEach(() => {
     resetAppStoreForTesting();
+    resetUiEphemeralStoreForTesting();
     resetSessionStoreForTesting();
     useAppStore.setState({
       isSecureContext: true,
@@ -209,6 +216,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       catalogsByLanguage: {
         en: makeCatalogSituations(25),
       },
+      // The catalog now opens on the learner's band (`UX-NAV-26`); these fixtures are all A1.
+      settings: { ...useAppStore.getState().settings, preferredBand: 'A1' },
     });
   });
 
@@ -230,6 +239,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         settings: {
           ...useAppStore.getState().settings,
           preferredLanguage: 'en',
+          preferredBand: 'TOEIC 140+',
           dailySpeakingGoalMinutes: 10,
           studyPathProgress: {
             en: { completedLessonIds: ['en-sp-01'], updatedAt: 1000 },
@@ -250,11 +260,17 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(screen.getByTestId('speaking-streak-count')).toHaveTextContent('0 ngày');
       expect(screen.getByTestId('daily-goal-summary')).toHaveTextContent('0.8 / 10 phút');
 
+      // Hero shows the planner's pick for the learner's level (UX v2: one CTA, exact lesson);
+      // the next Study Path lesson moves to "Gợi ý khác".
       await waitFor(() => {
-        expect(screen.getByText(/Bài #2: Đặt cà phê sáng/)).toBeInTheDocument();
+        expect(screen.getByTestId('home-hero-title')).toHaveTextContent(
+          /Bài 3: Thi thử TOEIC Speaking/,
+        );
       });
+      expect(screen.getByTestId('continue-study-path-btn')).toHaveTextContent(/Đặt cà phê sáng/);
 
-      // Change goal to 20 minutes
+      // Goal picker now lives in the ring popover; change goal to 20 minutes
+      fireEvent.click(screen.getByTestId('home-goal-toggle'));
       fireEvent.click(screen.getByRole('button', { name: 'Mục tiêu 20 phút mỗi ngày' }));
       expect(setDailySpeakingGoal).toHaveBeenCalledWith(20);
 
@@ -265,7 +281,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       rerender(<HomeSpeakingHub />);
       expect(screen.getByTestId('speaking-streak-count')).toHaveTextContent('1 ngày');
 
-      // Clicking continue launches situationId lesson
+      // Clicking the next-lesson row launches the situationId lesson
       const startSessionMock = vi.fn(async () => undefined);
       useSessionStore.setState({ startSession: startSessionMock });
       fireEvent.click(screen.getByTestId('continue-study-path-btn'));
@@ -389,6 +405,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
 
       // Expand +10 tình huống AI
+      fireEvent.click(screen.getByTestId('catalog-ai-open-btn'));
       fireEvent.change(screen.getByLabelText('Từ khóa gợi ý kịch bản AI'), {
         target: { value: 'bán hàng B2B' },
       });
@@ -590,7 +607,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
   });
 
   describe('AiExamGeneratorModal & HIGH-2 Integration Fixes', () => {
-    it('generates, counts (x/8), deletes, and launches custom AI exams from AiExamGeneratorModal & QuickSetupBar', async () => {
+    it('generates, counts (x/8), deletes, and launches custom AI exams from AiExamGeneratorModal & the Home setup sheet', async () => {
       const generatedExam: ExamPack = {
         id: 'custom-toeic-1',
         examType: 'toeic_speaking',
@@ -635,8 +652,11 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       });
       useSessionStore.setState({ startSession: startSessionMock });
 
-      render(<QuickSetupBar />);
-      fireEvent.click(screen.getByTestId('open-ai-exam-btn'));
+      const selectSetupAxisSpy = vi.fn(async () => undefined);
+      useAppStore.setState({ selectSetupAxis: selectSetupAxisSpy });
+      render(<HomeScreen />);
+      fireEvent.click(await screen.findByTestId('home-config-chip'));
+      fireEvent.click(await screen.findByTestId('open-ai-exam-btn'));
 
       const modal = await screen.findByTestId('ai-exam-modal');
       expect(within(modal).getByTestId('ai-exam-count')).toHaveTextContent('0/8');
@@ -655,12 +675,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(within(modal).getByTestId('ai-exam-created-banner')).toBeInTheDocument();
         expect(within(modal).getByTestId('ai-exam-count')).toHaveTextContent('1/8');
       });
-
-      // Custom exam appears in QuickSetupBar dropdown
-      const examSelect = screen.getByLabelText(/Đề thi chuẩn/i);
-      expect(
-        within(examSelect).getByRole('option', { name: 'AI TOEIC Remote Tech' }),
-      ).toBeInTheDocument();
+      // UX-NAV-24: generating alone never rewrites the learner's setup.
+      expect(selectSetupAxisSpy).not.toHaveBeenCalled();
 
       // Launch immediately
       fireEvent.click(within(modal).getByTestId('ai-exam-launch-now-btn'));
@@ -672,6 +688,13 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         examPack: generatedExam,
       });
       expect(setActiveScreenMock).toHaveBeenCalledWith('stage');
+
+      // The new exam is selectable from the setup sheet's exam dropdown
+      fireEvent.click(await screen.findByTestId('home-config-chip'));
+      const examSelect = await screen.findByLabelText(/Đề thi chuẩn/i);
+      expect(
+        within(examSelect).getByRole('option', { name: 'AI TOEIC Remote Tech' }),
+      ).toBeInTheDocument();
 
       // Delete custom exam in modal standalone & verify cross-language BJT launch band ('J3')
       cleanup();
@@ -702,6 +725,9 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       render(<AiExamGeneratorModal isOpen onClose={vi.fn()} />);
       const bjtRow = screen.getByTestId('custom-exam-item-custom-bjt-1');
       fireEvent.click(within(bjtRow).getByRole('button', { name: /Thi ngay/i }));
+      // Another language than the one being practiced needs an explicit yes (UX-NAV-24).
+      expect(startSessionMock).toHaveBeenCalledTimes(1);
+      fireEvent.click(await screen.findByTestId('ai-exam-switch-yes'));
       expect(startSessionMock).toHaveBeenLastCalledWith({
         language: 'ja',
         track: 'exam',
@@ -714,7 +740,7 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       expect(deleteCustomExamPack).toHaveBeenCalledWith('custom-toeic-1');
     });
 
-    it('excludes catalogMeta from BYO track in QuickSetupBar & LibraryScreen, and launches situationId in StudyPathPanel', async () => {
+    it('excludes catalogMeta from the BYO selector & LibraryScreen, and launches situationId in StudyPathPanel', async () => {
       const aiSituation = makeCatalogSituations(1)[0]!;
       const aiRecord: CustomScenarioRecord = {
         id: 'en-a1-101',
@@ -768,13 +794,13 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         },
       });
 
-      const { unmount } = render(<QuickSetupBar />);
-      const scenarioSelect = screen.getByLabelText(/Tình huống/i);
-      expect(within(scenarioSelect).getByText(/BYO Real Presentation/)).toBeInTheDocument();
+      const byoIds = selectByoScenarios(useAppStore.getState().customScenarios, 'en').map(
+        (c) => c.id,
+      );
+      expect(byoIds).toEqual(['byo-real-1']);
       expect(
-        within(scenarioSelect).queryByText(/AI Catalog Item Should Not Be BYO/),
-      ).not.toBeInTheDocument();
-      unmount();
+        selectAiCatalogScenarios(useAppStore.getState().customScenarios, 'en').map((c) => c.id),
+      ).toEqual(['en-a1-101']);
 
       render(<LibraryScreen />);
       expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(4);
@@ -811,43 +837,6 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
         expect(selectCatalogSituation).toHaveBeenCalledWith('en-a1-001');
         expect(setActiveScreen).toHaveBeenCalledWith('warmup');
       });
-    });
-
-    it('lists active-level catalog situations inside QuickSetupBar Tình huống dropdown and jump-to-catalog button', () => {
-      const selectCatalogSituation = vi.fn(async () => undefined);
-      const [a1Sit1, a1Sit2] = makeCatalogSituations(2);
-      const b2Sit1: CatalogSituation = {
-        ...a1Sit1!,
-        id: 'en-b2-001',
-        level: 'B2',
-        titleVi: 'Thuyết trình báo cáo B2',
-      };
-
-      useAppStore.setState({
-        catalogsByLanguage: {
-          en: [a1Sit1!, a1Sit2!, b2Sit1],
-        },
-        selectCatalogSituation,
-        settings: {
-          ...useAppStore.getState().settings,
-          preferredLanguage: 'en',
-          preferredTrack: 'everyday',
-          preferredBand: 'A1',
-        },
-      });
-
-      render(<QuickSetupBar />);
-
-      const jumpBtn = screen.getByTestId('jump-to-catalog-btn');
-      expect(jumpBtn).toHaveTextContent('Kho 3 tình huống (A0–C2)');
-
-      const scenarioSelect = screen.getByLabelText(/Tình huống/i);
-      expect(within(scenarioSelect).getByText(/#001 Tình huống mẫu 001/)).toBeInTheDocument();
-      expect(within(scenarioSelect).getByText(/#002 Tình huống mẫu 002/)).toBeInTheDocument();
-      expect(within(scenarioSelect).queryByText(/Thuyết trình báo cáo B2/)).not.toBeInTheDocument();
-
-      fireEvent.change(scenarioSelect, { target: { value: a1Sit2!.id } });
-      expect(selectCatalogSituation).toHaveBeenCalledWith(a1Sit2!.id, null);
     });
   });
 });

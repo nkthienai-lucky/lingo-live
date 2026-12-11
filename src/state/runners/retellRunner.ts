@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import {
   DEFAULT_GEMINI4_EVAL_FALLBACK_MODEL,
-  type GeminiRestClient,
   resolveModelFallbackCandidates,
   runWithEvalModelFallback,
-} from '../../core/gemini/RestClient';
+} from '../../core/gemini/modelFallback';
+import type { GeminiRestClient } from '../../core/gemini/RestClient';
 import { stripJaRubyAnnotations } from '../../core/languages/JaRubyParser';
 import type { LanguageCode, RetellPassage, ScenarioPack } from '../../core/storage/types';
 import {
@@ -248,6 +248,39 @@ export async function prepareRetellPassage(
   };
 }
 
+/** Ticks `retellState.elapsedSec` once per second while the learner retells (not while paused). */
+function startRetellElapsedInterval(deps: SessionRuntimeDeps, rt: SessionRuntime): void {
+  if (rt.monologueTimer !== null) {
+    clearInterval(rt.monologueTimer);
+  }
+  rt.monologueTimer = setInterval(() => {
+    if (rt.seq !== deps.getActiveSeq() || rt.isEnding || rt.intentionalDisconnect) {
+      clearRetellElapsedInterval(rt);
+      return;
+    }
+    const state = deps.get();
+    if (state.retellState?.phase !== 'user_retell') {
+      clearRetellElapsedInterval(rt);
+      return;
+    }
+    if (state.isMicPaused || state.sessionState !== 'Ready') {
+      return;
+    }
+    deps.set((prev) => ({
+      retellState: prev.retellState
+        ? { ...prev.retellState, elapsedSec: (prev.retellState.elapsedSec ?? 0) + 1 }
+        : null,
+    }));
+  }, 1_000);
+}
+
+function clearRetellElapsedInterval(rt: SessionRuntime): void {
+  if (rt.monologueTimer !== null) {
+    clearInterval(rt.monologueTimer);
+    rt.monologueTimer = null;
+  }
+}
+
 /** Sends Phase 1 (`listen_story`) `<read_aloud>` story prompt or replays cached story audio. */
 export function replayRetellStoryOps(
   deps: SessionRuntimeDeps,
@@ -294,6 +327,7 @@ export function replayRetellStoryOps(
   rt.pendingTurnComplete = false;
   rt.aiCache.discardCurrentTurn();
   rt.awaitingRetellStory = true;
+  rt.retellStoryTurnOpen = true;
 
   transitionReadySubState(deps.set, deps.get, rt.nowFn, 'ReadingPrompt', {
     isPttPressed: false,
@@ -370,6 +404,7 @@ export function startRetellSpeakingOps(deps: SessionRuntimeDeps, rt: SessionRunt
           phase: 'user_retell',
           isSpeakingRetell: true,
           storyTurnCount: prev.turns.filter((turn) => turn.speaker === 'ai').length,
+          elapsedSec: 0,
         }
       : null,
   }));
@@ -377,6 +412,7 @@ export function startRetellSpeakingOps(deps: SessionRuntimeDeps, rt: SessionRunt
   transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking');
   syncMicGate(deps.get, rt);
   rt.wsClient.sendActivityStart();
+  startRetellElapsedInterval(deps, rt);
 }
 
 /** Phase 2 -> Phase 3 (`qa`): locks mic, sends `activityEnd`, finalizes retell turn, awaits AI Q&A. */
@@ -389,6 +425,7 @@ export function finishRetellSpeakingOps(deps: SessionRuntimeDeps, rt: SessionRun
     return;
   }
 
+  clearRetellElapsedInterval(rt);
   rt.adapters.audio.setMicGate(false);
   rt.wsClient.sendActivityEnd();
   finalizeActiveUserTurn(deps, rt);
@@ -449,6 +486,7 @@ export function resumeRetellAfterReconnect(deps: SessionRuntimeDeps, rt: Session
     transitionReadySubState(deps.set, deps.get, rt.nowFn, 'UserSpeaking');
     syncMicGate(deps.get, rt);
     rt.wsClient.sendActivityStart();
+    startRetellElapsedInterval(deps, rt);
     return;
   }
   transitionReadySubState(deps.set, deps.get, rt.nowFn, 'Listening');

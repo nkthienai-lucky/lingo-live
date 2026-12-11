@@ -1,9 +1,24 @@
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import '../../locales/lazy/components';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardPaste,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import { formatDateTime } from '../utils/format';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { formatUiError } from '../utils/formatUiError';
 import { KeySyncNotice } from './settings/KeySyncNotice';
+import '../../locales/lazy/onboarding';
+
+/** Shape of a Google AI Studio key (`AIza` + 35 URL-safe characters); a hint only, the server decides. */
+const GEMINI_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{35}$/;
 
 export interface GeminiApiKeyPanelProps {
   /** Incrementing this counter resets transient form inputs, errors, and delete confirmations. */
@@ -12,13 +27,15 @@ export interface GeminiApiKeyPanelProps {
   showLocalSecurityBanner?: boolean;
   /** Optional callback fired right after a new key passes verification and is saved. */
   onKeyAdded?: () => void;
+  /** Lets a host dialog focus the key field first (`UX-NAV-12`: opened to add the first key). */
+  keyInputRef?: RefObject<HTMLInputElement | null>;
 }
 
 function formatTimestamp(ts: number): string {
   if (!Number.isFinite(ts) || ts <= 0) {
     return '—';
   }
-  return new Date(ts).toLocaleString('vi-VN');
+  return formatDateTime(ts);
 }
 
 /** Normalizes a user-typed model ID (`models/` prefix optional). Never supplies a default. */
@@ -41,6 +58,7 @@ export function GeminiApiKeyPanel({
   resetKey = 0,
   showLocalSecurityBanner = true,
   onKeyAdded,
+  keyInputRef: externalKeyInputRef,
 }: GeminiApiKeyPanelProps) {
   const apiKeys = useAppStore((s) => s.apiKeys);
   const activeKeyId = useAppStore((s) => s.activeKeyId);
@@ -57,6 +75,9 @@ export function GeminiApiKeyPanel({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const confirmCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const ownKeyInputRef = useRef<HTMLInputElement | null>(null);
+  const keyInputRef = externalKeyInputRef ?? ownKeyInputRef;
+  const [pasteFailed, setPasteFailed] = useState(false);
   const [modelInput, setModelInput] = useState('');
   const [modelBusy, setModelBusy] = useState(false);
   const [modelFeedback, setModelFeedback] = useState<{
@@ -139,6 +160,26 @@ export function GeminiApiKeyPanel({
     }
   };
 
+  /** BR-03: the pasted value goes straight into the input; it is never logged or echoed anywhere else. */
+  const handlePasteKey = async () => {
+    setPasteFailed(false);
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        setPasteFailed(true);
+        return;
+      }
+      setRawKeyInput(text);
+      keyInputRef.current?.focus();
+    } catch {
+      setPasteFailed(true);
+    }
+  };
+
+  const trimmedKey = rawKeyInput.trim();
+  const keyFormat: 'empty' | 'ok' | 'bad' =
+    trimmedKey === '' ? 'empty' : GEMINI_KEY_PATTERN.test(trimmedKey) ? 'ok' : 'bad';
+
   const handleSubmitNewKey = async (event: FormEvent) => {
     event.preventDefault();
     setErrorMessage(null);
@@ -208,9 +249,14 @@ export function GeminiApiKeyPanel({
             </span>
             <div className="relative flex items-center">
               <input
+                ref={keyInputRef}
                 type={showRawKey ? 'text' : 'password'}
+                inputMode="text"
                 autoComplete="off"
+                spellCheck={false}
                 aria-label={t('components.keyVaultModal.keyField')}
+                aria-invalid={keyFormat === 'bad' || undefined}
+                aria-describedby="gemini-key-format-hint"
                 value={rawKeyInput}
                 placeholder={t('components.keyVaultModal.addPlaceholder')}
                 onChange={(e) => setRawKeyInput(e.target.value)}
@@ -248,6 +294,40 @@ export function GeminiApiKeyPanel({
               className="lingo-field min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 py-2 text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] [box-shadow:var(--shadow-control)]"
             />
           </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="key-paste-btn"
+            onClick={() => {
+              void handlePasteKey();
+            }}
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3 text-sm font-medium text-[var(--text-primary)]"
+          >
+            <ClipboardPaste className="h-4 w-4" aria-hidden="true" />
+            <span>{t('uxOnboarding.wizard.key.paste')}</span>
+          </button>
+          <p
+            id="gemini-key-format-hint"
+            data-testid="key-format-hint"
+            aria-live="polite"
+            className={`text-xs ${
+              keyFormat === 'bad'
+                ? 'text-[var(--state-waiting)]'
+                : keyFormat === 'ok'
+                  ? 'text-[var(--state-success)]'
+                  : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {pasteFailed
+              ? t('uxOnboarding.wizard.key.pasteFailed')
+              : keyFormat === 'ok'
+                ? t('uxOnboarding.wizard.key.formatOk')
+                : keyFormat === 'bad'
+                  ? t('uxOnboarding.wizard.key.formatBad')
+                  : ''}
+          </p>
         </div>
 
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-3 sm:flex-row sm:items-center sm:justify-between">
@@ -379,7 +459,7 @@ export function GeminiApiKeyPanel({
       {activeKey && settings.liveModelId && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
           <span>{t('uxSettings.key.autoModel')}</span>
-          <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
+          <span className="inline-flex items-center rounded-full border border-[var(--border-chip)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono text-2xs font-medium text-[var(--text-primary)]">
             {settings.liveModelId}
           </span>
           {isModelOverridden && (

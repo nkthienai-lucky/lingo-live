@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-API-01` |
-| **Phiên bản** | `v1.5` *(UX-1.5: §2.3 hai trường tùy chọn mới đi qua backup/sync — `AppSettings.speakingJourneyByLanguage`, `SessionRecord.xpAwarded` — và luật gộp mốc hành trình; **không đổi giao thức WebSocket/REST/`/api/sync`**, không migration; trước đó `v1.4` UX-2 lượt A: `LocalDbAdapter.eraseAllData?()` (tùy chọn), `AbortSignal` cho `generateContent` của Evaluator; `v1.3` UX-1: trường tùy chọn mới của backup/sync (`AppSettings` ×12, `EvaluationResult.isLocalPlaceholder`); `v1.2`: WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
+| **Phiên bản** | `v1.6` *(UX-1.5: §2.3 hai trường tùy chọn mới đi qua backup/sync — `AppSettings.speakingJourneyByLanguage`, `SessionRecord.xpAwarded` — và luật gộp mốc hành trình; **không đổi giao thức WebSocket/REST/`/api/sync`**, không migration; trước đó `v1.5` — UX-2 lượt B + UX-3: `turnIndex?` trong phản hồi Evaluator, `AudioEngineAdapter.getOutputLevel?()`, `LingoAudioPlugin.openAppSettings()`, `CloudSyncAdapter.resetLocalState?()`, `GlobalHotkeyAdapter.onUnavailable`, tài nguyên `public/audio/exam-beep.wav`, deep link & Back (Capacitor `@capacitor/app`), trường tùy chọn `reconnectPausedSec`/`imageAltVi`/`dismissedAt`/`mastery`; **không đổi giao thức WebSocket/REST/`/api/sync`**; trước đó `v1.4` — UX-2 lượt A: `LocalDbAdapter.eraseAllData?()` (tùy chọn), `AbortSignal` cho `generateContent` của Evaluator (hủy chấm → bản nhanh từ chữ); **không đổi giao thức WebSocket/REST/`/api/sync`**; trước đó `v1.3` UX-1: trường tùy chọn mới của backup/sync (`AppSettings` ×12, `EvaluationResult.isLocalPlaceholder`); trước đó `v1.2`: WS binary decoding, `interrupted -> turnComplete` guard, exact clip trim math, D1 Sync v1.2 & full Adapter interfaces)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
 | **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [04-architecture-and-audio-engine.md](../04-architecture-and-audio-engine.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [error-codes-and-logging-spec.md](error-codes-and-logging-spec.md) · [ADR-002](../adr/ADR-002-audio-engine-and-turn-wav.md) · [ADR-005](../adr/ADR-005-optional-cloud-sync-d1.md) |
@@ -123,6 +123,7 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
   - WAV 16kHz 16-bit mono = `32,000 bytes/s` → Base64 (+33.33%) = **`~42,667 bytes/s` (~2.56 MB/phút)**.
   - Thuật toán `selectAndTrimEvaluatorClips()`: mặc định `1 <= clips.length <= 5` (riêng chế độ `pronunciation` mở trần lên **`MAX_EVAL_CLIPS = 8`** clip, ưu tiên giữ bản thu mới nhất của từng câu mục tiêu qua `partId: "sentence-<i>"`), với trần cứng **`MAX_AUDIO_BASE64_BYTES = 5_500_000`** (~128 giây audio), để tổng payload cộng transcript + JSON schema luôn nằm an toàn dưới **`<= 6 MB`**. Nếu một clip đơn lẻ vượt `5_500_000` Base64 bytes (~`4_125_000` bytes WAV thô = `4_124_956` bytes PCM 16kHz), tự động chia làm **3 cửa sổ bằng nhau (đầu / giữa / cuối)** tổng `4_124_956` bytes (căn chẵn 2 bytes theo mẫu Int16) + 44-byte RIFF header (`LL-EVAL-501`) thay vì fail toàn batch. Ở các kỳ thi nhiều phần (`IELTS`, `HSKK`), phân tầng chọn tối thiểu 1 clip mỗi phần.
   - `generationConfig.responseMimeType`: `"application/json"` + `responseSchema` chuẩn theo `DOC-05`.
+- **`turnIndex` tùy chọn (UX-3)**: `EVALUATOR_RESPONSE_SCHEMA` thêm `turnIndex: { type: 'INTEGER' }` vào item của `upgradeLadder[]` và `extractedMistakes[]`, **không** thuộc `required`; prompt thêm *Turn Index Rule* (dùng số `[n]` của dòng USER chứa câu trích, bỏ trống nếu không chắc). Client parse bằng `.nullish().catch(undefined)` nên giá trị sai bị bỏ; thiếu/không khớp → Debrief ẩn A/B (`SPEC-SCORE-01` §2.8). Tương thích ngược: bản ghi cũ không có trường.
 - **Hủy bởi người dùng (UX-2 lượt A)**: client truyền `AbortSignal` xuống lời gọi `generateContent` của Evaluator. Hủy → `LL-EVAL-506` với `reason: 'aborted'` (hành động của người dùng, không phải lỗi hiển thị), **không** retry `503` và **không** rơi sang model-fallback; Debrief chấm bằng transcript (`text_fallback`) và giữ WAV (`BR-17`). Chỉ là phía client: không đổi URL, header, payload hay phản hồi.
 
 ### 2.3. Hợp đồng Cloud Sync Tùy chọn (`POST /api/sync` — `functions/api/sync.ts` + `wrangler.toml` + `migrations/`)
@@ -131,6 +132,8 @@ Client thiết lập `ws.binaryType = 'arraybuffer'`, giải mã mọi frame (`s
 - **Giới hạn Payload & Chống Lạm dụng**: Max HTTP body **`1_048_576` bytes (`413`)**, tối đa **`100` `upserts`/request**, mỗi `payloadJson <= 262_144` bytes (`400`), pull `limit <= 200` bản ghi/lần qua composite cursor `(serverUpdatedAt, entityType, entityId)`.
 - **Request Body (`SyncDeltaRequest`)**: `{ cursor: string | null, limit?: number, upserts: SyncEntityEnvelope[] }` (xem schema `DOC-05`).
 - **Trường tùy chọn mới của UX-1 (backup & sync)**: `AppSettings` có thêm 12 trường tùy chọn (`singleKeyShortcuts`, `transcriptFontScale`, `hapticsEnabled`, `motionPreference`, `drillTimeExtension`, `srAnnouncements`, `confirmEndSession`, `examStrictnessDefault`, `correctionLevel`, `celebrationsEnabled`, `weeklyGoalMinutes`, `onboarding`) và `EvaluationResult.isLocalPlaceholder?: true` (`DOC-05`). Các trường nằm trong schema Zod nên đi qua Backup/Import và Sync (giá trị `null` từ D1 → `undefined`). **Không đổi** `BackupExportPayload.schemaVersion` (=`1`) hay `DB_VERSION`; bản app cũ bỏ qua trường lạ khi parse, bản ghi cũ thiếu trường được đọc qua mặc định `resolveUxSettings()`.
+- **Trường tùy chọn mới của `WP-3.9` (backup & sync)**: `AppSettings.uiLanguage?: 'vi' | 'en'` (ngôn ngữ giao diện, thiếu = `vi`). Parse bằng `z.string().nullish()` rồi chỉ giữ `vi`/`en` (giá trị lạ từ bản mới hơn → `undefined`, không làm hỏng bản ghi); nằm trong allow-list của `BackupCrypto` và đi cùng `settings` LWW như `theme`. **Không đổi** `schemaVersion`, `DB_VERSION`, giao thức `/api/sync` hay `functions/api/sync.ts` (settings đồng bộ nguyên bản ghi qua schema Zod, không có whitelist theo trường). Thiết bị nhận sẽ đổi ngôn ngữ giao diện theo bản ghi (`App` đối chiếu `settings.uiLanguage` với locale đang bật).
+- **Trường tùy chọn mới của UX-2 lượt B & UX-3 (backup & sync)**: `SessionRecord.reconnectPausedSec?` (int `>= 0`), `ExamQuestionItem.imageAltVi?` (`1–240` ký tự, trong `ExamPack`), `MistakeEntry.dismissedAt?: number | null`, `PhrasebookEntry.mastery?: 'new' | 'practicing' | 'usable'`, `EvaluationResult.upgradeLadder[].turnIndex?`/`extractedMistakes[].turnIndex?`. Đều có trong schema Zod (Zod lược bỏ khóa lạ nên **phải** khai báo), đi qua Backup/Import và Sync; không đổi `schemaVersion` (`1`) hay version IndexedDB; bản app cũ bỏ qua trường lạ.
 - **Trường tùy chọn mới của UX-1.5 (backup & sync, `BR-38`)**: `AppSettings.speakingJourneyByLanguage?: Partial<Record<LanguageCode, { cefr: CefrLevel; anchoredAt: number; source: 'placement' | 'checkpoint' | 'self' }>>` (mốc hành trình theo ngôn ngữ) và `SessionRecord.xpAwarded?: { speaking: number; completion: number; mistakes: number; rulesVersion: number }` (XP đã trao, `SPEC-SCORE-01` §2.7). Zod: `safeRecord(JourneyAnchorSchema).nullish()` (khóa prototype bị từ chối; `anchoredAt` hữu hạn `>= 0`) và `SessionXpAwardSchema.nullish()` (3 số không âm, `rulesVersion` nguyên không âm); `null` từ D1 → không có. **Không migration**, không đổi `schemaVersion`/`DB_VERSION`; `functions/api/sync.ts` lưu payload nguyên vẹn, không lọc trường mới.
   - **Luật gộp mốc** (`mergeJourneyAnchors(local, incoming)` trong `settingsSync.ts`, gọi ở **cả hai** hàm gộp `mergeMonotonicSettingsFields` và `mergeLocalSyncFields`, nên mọi đường gộp của `IndexedDbAdapter`/`CapacitorSqliteAdapter` — khôi phục backup, áp bản ghi từ xa, hòa, bản đến cũ hơn — đều đi qua): theo từng ngôn ngữ; map hoặc mục bị thiếu ở một phía **không bao giờ xóa** phía kia; mốc xác minh (`checkpoint`/`placement`) luôn thắng `self`; giữa hai mốc xác minh CEFR cao hơn thắng (không hạ cấp), cùng mức thì `checkpoint` > `placement`, cùng nguồn cùng mức giữ `anchoredAt` sớm hơn; giữa hai `self` cùng mức giữ `anchoredAt` sớm hơn, khác mức thì mốc mới hơn thắng (trùng thời điểm: mức cao hơn); mục sai dạng và khóa `FORBIDDEN_RECORD_KEYS` bị bỏ; trả bản sao mới. Phép gộp giao hoán và lũy đẳng; chỉ kết hợp khi không có hai mốc `self` cùng mức. Mốc vừa gộp từ máy khác chỉ được đẩy lại ở lần ghi settings cục bộ kế tiếp (`updatedAt` không tăng — như `studyPathProgress`).
   - **Backup** (`BackupCrypto.sanitizeSettingsForBackup`): chép mốc từng ngôn ngữ qua `setSafeOwnProperty` (chỉ `cefr`/`anchoredAt`/`source`, bỏ khóa prototype, không chia sẻ tham chiếu); bản xuất phiên chép riêng `xpAwarded`. Backup cũ nhập vào không tự sinh mốc; client cũ sau rollback chỉ mất mốc `self` (tính lại được).
@@ -198,16 +201,26 @@ export interface LocalDbAdapter {
 }
 
 export interface CloudSyncAdapter {
-  syncDelta(options?: { passphrase?: string }): Promise<{
+  syncDelta(options?: {
+    passphrase?: string; // Sync Passphrase của người dùng (chỉ RAM, BR-35); thiếu => gói key đang chờ được báo qua vaultPendingPassphrase
+    useSessionCookie?: boolean;
+    includeApiKeys?: boolean; // tương thích cũ: bật đẩy gói key kể cả khi settings.syncIncludeApiKeys = false
+    pushApiKeys?: boolean; // ghi đè quyết định đẩy gói key (false = chỉ ĐỌC gói, dùng khi nâng cấp gói cũ)
+    forceVaultPush?: boolean; // mã hóa lại + đẩy gói key kể cả khi key không đổi (passphrase mới/nâng cấp); updatedAt = max(revision, now) để thắng LWW
+  }): Promise<{
     pushed: number;
     pulled: number;
     lwwConflicts: number;
     vaultPendingPassphrase?: boolean;
   }>;
+  /** Tắt đồng bộ key: ghi đè bản trên máy chủ bằng tombstone (deletedAt + phong bì ngẫu nhiên hợp lệ). */
+  removeRemoteVault?(options?: { useSessionCookie?: boolean }): Promise<void>;
   testConnection(): Promise<{ ok: boolean; serverTime?: number }>;
   getLastStatus(): { lastSyncedAt: number | null; lastErrorCode?: string };
 }
 ```
+*(Ghi chú đồng bộ key — `ADR-005` §4.2 (2026-12-10): `encryptedKeyVault` luôn được mã hóa bằng **Sync Passphrase do người dùng đặt** (`PBKDF2` `600.000` + `AES-256-GCM`); `GET /api/auth/vault-key` là endpoint **legacy**, chỉ dùng một lần để đọc gói cũ khi nâng cấp. Tombstone của `encryptedKeyVault` mang payload là phong bì hợp lệ về cấu trúc (server vẫn xác thực `isValidEncryptedVaultEnvelope`) nhưng toàn byte ngẫu nhiên; thiết bị nhận tombstone bỏ phong bì đang chờ passphrase.)*
+
 *(Ghi chú `eraseAllData?()` — UX-2 lượt A: xóa mọi session, WAV, lỗi, cụm từ, kịch bản tùy chỉnh, cài đặt và con trỏ đồng bộ; **không** xóa API key (do `SecureKeyStorageAdapter.deleteKey`/`deleteLocalSecret('sync_token')` làm) và không gọi mạng. Web (IndexedDB): xóa `settings, sessions, audioBlobs, mistakes, phrasebook, customScenarios` trong **một** transaction. Capacitor (SQLite): `DELETE` `7` bảng trong transaction + xóa file `.wav` + reset cache `sync_meta`. Người gọi (`appStore.eraseAllLocalData`) phải đã kiểm `SessionState ∈ {Idle, Debrief}` (`BR-31`); nếu adapter không có hàm này, `wipeLocalData` ném `erase_all_unsupported` — **sau** bước xóa key (hai adapter thật, IndexedDB và SQLite, đều có hàm).)*
 
 *(Ghi chú triển khai `M3`: Mobile Native lưu file `.wav` qua `@capacitor/filesystem` tại `Directory.Data/audio/` với tên file sanitize từ `${sessionId}:${turnId}` và giữ metadata + `filePath` trong `@capacitor-community/sqlite`, xóa vật lý file `.wav` khi `enforceAudioFifo()`.)*
@@ -231,6 +244,7 @@ export interface LingoAudioPlugin {
   }): Promise<void>; // Dùng cho cả stream 24kHz & WAV 16kHz kèm >= 40ms jitter pre-roll
   playAudioAsset(options: { url: string; rate?: 0.85 | 1.0; generation: number }): Promise<void>; // HSKK /packs/audio/*.m4a trong cùng native session
   flushPlayback(): Promise<void>;
+  openAppSettings?(): Promise<void>; // UX-3: Android ACTION_APPLICATION_DETAILS_SETTINGS / iOS openSettingsURLString; nút *Mở cài đặt ứng dụng* khi LL-AUD-302
   dispose(): Promise<void>;
 
   addListener(
@@ -260,3 +274,12 @@ export interface LingoAudioPlugin {
 }
 ```
 - **Turn WAV ở Shared Core**: Cả Web lẫn Native đẩy luồng chunk `16kHz, 16-bit LE mono` về module `TurnWavRecorder` ở tầng Core để đóng gói WAV 16kHz thống nhất; `NativeCapacitorAudioEngine` đồng bộ `playing = false` khi nhận `onPlaybackDrained` khớp `playbackGeneration` và kích hoạt listener `AudioEngineAdapter.onPlaybackDrained`.
+
+### 4.3. Hợp đồng bổ sung UX v2 (tùy chọn, tương thích ngược)
+- **`AudioEngineAdapter.getOutputLevel?(): number | null`** (`src/core/audio/AudioEngineAdapter.ts`): RMS `0..1` của audio AI đang phát để vẽ sóng; `null` khi không có nguồn Web Audio (vd Slow Mode `0.85x` dùng HTML-audio) hoặc native chưa hỗ trợ → UI rơi về animation CSS cố định. `WebAudioEngine` đưa playback qua `AnalyserNode` tạo lười; mock cũ không có hàm vẫn biên dịch. Không đổi state machine `AiSpeaking → Listening`.
+- **`onRouteChange` (web)**: `WebAudioEngine` gộp chuỗi `devicechange` trong `500 ms` thành **một** sự kiện route; `sessionStore` đẩy toast `uxMic.deviceChanged` (không kèm tên thiết bị).
+- **`LocalDbAdapter.eraseAllData?()`** (`src/core/storage/ports.ts`; IndexedDB: một transaction trên `settings, sessions, audioBlobs, mistakes, phrasebook, customScenarios`; SQLite: `DELETE` 7 bảng + xóa file WAV + reset cache `sync_meta`) và **`CloudSyncAdapter.resetLocalState?()`** (xóa watermark/vault trong bộ nhớ, để đăng nhập lại không tái dùng mốc cũ).
+- **`GlobalHotkeyAdapter` (Tauri)**: `TauriHotkeyAdapter` nhận `onUnavailable(shortcut)`; mặc định `notifyHotkeyUnavailable` → toast `warning`. Menu Edit/Quit/About (Rust) chưa làm.
+- **Tài nguyên tĩnh `'self'`**: `public/audio/exam-beep.wav` (`880 Hz`, `150 ms`, `4,8 KB`) phát qua `playStaticAudioUrl`; **chưa** nằm trong `workbox.globPatterns` (offline lần đầu không có bíp). `public/theme-boot.js` (UX-1).
+- **Điều hướng (không phải giao thức mạng)**: deep link `?screen=`, `?tab=`, `?level=&q=`, `?situation=` (`src/ui/nav/deepLinks.ts`) chỉ **chọn sẵn**, không tự `startSession` (`ADR-002`); `history.pushState({llScreen, llDepth})`/`replaceState` ở `NavHistory`; Capacitor Android đăng ký `@capacitor/app` `backButton` (chỉ build `capacitor`, `import()` động) cùng thứ tự ưu tiên: đóng dialog → hỏi xác nhận khi phiên chạy → màn trước/thoát app. Web manifest `shortcuts` *Nói ngay*, *Ôn lỗi*.
+- **Plugin native mới (`import()` động, chỉ build `capacitor`)**: `@capacitor/app@^7.1.2`, `@capacitor/haptics@^7.0.5`, `@capacitor-community/keep-awake@^7.1.0`; web/Tauri dùng `navigator.wakeLock` và `navigator.vibrate`.

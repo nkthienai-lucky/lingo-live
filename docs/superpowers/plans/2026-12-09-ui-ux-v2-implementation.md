@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `PLAN-UX-V2` |
-| **Phiên bản** | `v1.2` *(chèn đợt nền **`UX-1.5`** "Sticker ấm" + engine hành trình (`SPEC-UX-VIS-01`, kế hoạch `PLAN-UX-VIS-01`, `OD-12`) giữa lượt 2.A và 2.B; thêm `WP-2.9` (card chặng), tách `WP-3.3` → `WP-3.3a/b`, thêm `WP-3.6` (Checkpoint), đổi cỡ `WP-3.5`; cột `UX-1.5` ở §1.3; cờ `JOURNEY_CHECKPOINT_ENABLED`; chunk `StageScreen` `31 KiB`; trước đó `v1.1`: thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A)* |
+| **Phiên bản** | `v1.3` *(chèn đợt nền **`UX-1.5`** "Sticker ấm" + engine hành trình (`SPEC-UX-VIS-01`, kế hoạch `PLAN-UX-VIS-01`, `OD-12`) — dự kiến giữa lượt 2.A và 2.B nhưng thực tế gộp **sau** `UX-2` lượt B/`UX-3` (`M5`); thêm `WP-2.9` (card chặng, gói tiếp nối sau đợt này), tách `WP-3.3` → `WP-3.3a/b`, thêm `WP-3.10` (Checkpoint), đổi cỡ `WP-3.5`; cột `UX-1.5` ở §1.3; cờ `JOURNEY_CHECKPOINT_ENABLED`; chunk `StageScreen` `31 KiB`; trước đó `v1.2` — đã gộp delta `WP-1.0..3.4` vào tài liệu chính ở cả 3 cổng; mọi mục còn tồn đọng (§0.5, §6, §7 và phần "Hoãn" của các delta) được phân loại A/B/C trong `ux-v2-deltas/OPEN-ITEMS.md` — đầu vào của `WP-3.5`; trước đó `v1.1`: thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A; nội dung gói không đổi)* |
 | **Trạng thái** | `DRAFT` — sẵn sàng giao cho agent thực thi theo đợt |
 | **Ngày** | `2026-12-09` |
 | **Commit gốc** | `293818e` (`main`, đã gồm `UX-0` = `HF-01..08` tại `4381c29`) |
@@ -98,9 +98,11 @@ Mục dưới đây **chưa làm hoặc chỉ làm mức tối thiểu**; không
 | **1** | `UX-1` Nền tảng | 1.0 (tuần tự) → 1.A | `WP-1.0` → `WP-1.1`, `WP-1.2`, `WP-1.3`, `WP-1.4` | Hạ tầng (i18n fragment, axe, viewport mobile, hợp đồng dữ liệu), token v2, primitive, overlay, ErrorSurface |
 | **1.5** | **`UX-1.5`** Nền thị giác & hành trình (`SPEC-UX-VIS-01`, kế hoạch [`PLAN-UX-VIS-01`](2026-12-11-ux-1.5-visual-foundation.md)) — chèn sau 2.A, trước 2.B | `WP-1.5-0` (tài liệu) → `WP-1.5a1` → (`WP-1.5a2` ∥ `WP-1.5a3` ∥ `WP-1.5c`) → `WP-1.5b` → `Gate UX-1.5` | `WP-1.5a1`, `WP-1.5a2`, `WP-1.5a3`, `WP-1.5b`, `WP-1.5c` | Token v3 sáng mặc định + Nunito + hợp đồng class sticker; quét màu cứng; primitive v3 (`Highlight`, `XpBar`, `StageTrack`, prop opt-in); linh vật Bóng; engine XP/chặng + mốc hành trình + `xpAwarded`. **Không đổi bố cục, chưa có UI hành trình** |
 | **2** | `UX-2` Trải nghiệm lõi | 2.A → **`UX-1.5`** → 2.B (tuần tự) | 2.A: `WP-2.1`, `WP-2.2`, `WP-2.3`, `WP-2.4` · 2.B: `WP-2.5`, `WP-2.6`, `WP-2.7`, `WP-2.8`, **`WP-2.9`** | Stage v2 + Mic/Turn, Transcript, Debrief v2, Settings v2 · ModeShell/Exam, Drill, IA 4 tab + Back, Home v2 theo phong cách sticker, card chặng |
-| **3** | `UX-3` Khác biệt hóa & nền tảng | 3.A → 3.5 (tuần tự) | `WP-3.1`, `WP-3.2`, `WP-3.3a`, `WP-3.3b`, `WP-3.4`, `WP-3.6` → `WP-3.5` | First-run + nói thử không key (+ Bóng đang nghe), vòng ôn lỗi, tiến độ & động lực, XP ở Debrief + bản đồ chặng, Checkpoint, native/PWA; quét cuối (+ sticker các bề mặt còn lại) |
+| **3** | `UX-3` Khác biệt hóa & nền tảng | 3.A → 3.5 (tuần tự) | `WP-3.1`, `WP-3.2`, `WP-3.3a`, `WP-3.3b`, `WP-3.4`, `WP-3.10` → `WP-3.5` | First-run + nói thử không key (+ Bóng đang nghe), vòng ôn lỗi, tiến độ & động lực, XP ở Debrief + bản đồ chặng, Checkpoint, native/PWA; quét cuối (+ sticker các bề mặt còn lại) |
 
-**Tổng: 26 gói** (trước `v1.2`: 18): 18 gói gốc + 5 gói `UX-1.5` (`WP-1.5a1`, `a2`, `a3`, `b`, `c`; `WP-1.5-0` chỉ là điều kiện tiên quyết tài liệu) + `WP-2.9` + `WP-3.3b` (tách từ `WP-3.3`) + `WP-3.6`. Gói tuần tự: `WP-1.0`, `WP-1.5a1`, `WP-3.5`. Đợt 2 chia 2 lượt; lượt 2.B nay có 5 gói nên `WP-2.9` chạy sau `WP-2.8` (cùng sở hữu Home) để không quá 4 gói cùng lúc.
+**Tổng: 26 gói** (trước `v1.2`: 18): 18 gói gốc + 5 gói `UX-1.5` (`WP-1.5a1`, `a2`, `a3`, `b`, `c`; `WP-1.5-0` chỉ là điều kiện tiên quyết tài liệu) + `WP-2.9` + `WP-3.3b` (tách từ `WP-3.3`) + `WP-3.10`. Gói tuần tự: `WP-1.0`, `WP-1.5a1`, `WP-3.5`. Đợt 2 chia 2 lượt; lượt 2.B nay có 5 gói nên `WP-2.9` chạy sau `WP-2.8` (cùng sở hữu Home) để không quá 4 gói cùng lúc.
+
+> **Thứ tự thực tế (ghi khi gộp `main`, `v1.3`, 2026-12-11):** `UX-1.5` được lên kế hoạch chèn giữa lượt 2.A và 2.B (`OD-12`), nhưng `UX-2` lượt B (`WP-2.5..2.8`) và `UX-3` (`WP-3.1..3.5`, cùng các gói bổ sung `WP-3.6..3.9` của `main`: mục hoãn của `WP-3.5`, mục `A` của `OPEN-ITEMS`, *Nghe thử* giọng AI, bản dịch tiếng Anh) đã vào `main` **trước**; `UX-1.5` gộp **sau** chúng và quét lớp v3 (chữ `--on-accent` trên nền accent, chỉ báo `--accent-strong`) lên các thành phần mới đó. Gói Checkpoint của `UX-1.5` (soạn là `WP-3.6`) đổi số thành **`WP-3.10`** vì `main` đã dùng `WP-3.6..3.9`. Các gói hành trình còn lại — `WP-2.9` (card chặng), `WP-3.3b` (XP ở Debrief), `WP-3.10` (Checkpoint) và phần sticker cho màn của `WP-3.5` — là **gói tiếp nối sau đợt này**; đồ thị §4.1 giữ nguyên như bản kế hoạch.
 
 ### 1.2. Nguyên tắc chia gói
 
@@ -347,7 +349,7 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 
 #### `WP-2.9` — Card chặng (`UX-1.5` → lượt 2.B, `SPEC-UX-VIS-01` §5.7–§5.8) *(mới ở `v1.2`)*
 
-- **Mục tiêu:** card chặng là xương sống dài hạn của Home: `StageTrack` + `XpBar` + chip "Bước n/N", ghi rõ "XP = công sức · Chặng = trình độ đã xác minh", cờ "chưa xác minh" với mốc `self`, mời "Kiểm tra trình độ 3 phút" **một lần** (đóng được). Trạng thái "mở Checkpoint" **ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false`** cho tới khi `WP-3.6` merge (không tạo ngõ cụt "thanh đầy mà không có gì mở").
+- **Mục tiêu:** card chặng là xương sống dài hạn của Home: `StageTrack` + `XpBar` + chip "Bước n/N", ghi rõ "XP = công sức · Chặng = trình độ đã xác minh", cờ "chưa xác minh" với mốc `self`, mời "Kiểm tra trình độ 3 phút" **một lần** (đóng được). Trạng thái "mở Checkpoint" **ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false`** cho tới khi `WP-3.10` merge (không tạo ngõ cụt "thanh đầy mà không có gì mở").
 - **File sở hữu:** `src/ui/components/home/JourneyCard.tsx` (mới), `src/locales/vi/uxJourney.json`, test mới `tests/ui/ux-v2-journey-card.test.tsx`; đọc engine qua `import()` (không import tĩnh `xpProgress` từ đồ thị entry — kiểm `grep -l XP_RULES_VERSION dist/assets/index-*.js` rỗng).
 - **TDD/nghiệm thu:** trạng thái chưa có key / 0 phiên / mốc `self` / C2 "Về đích" / đổi ngôn ngữ / backup cũ không có mốc / người dùng cũ tràn thanh ngày đầu ("Đầy · +N XP dư", không vẽ quá 100%); bước đang đi = `min(stepIndex + 1, stepsTotal)`, C2 không vẽ "n/0"; `XpBar` thêm `ariaLabel` nếu cần tên khác nhãn; `StageTrack` `srLabel` không nhắc lại "đang ở đây"; nơi gọi `BongCelebrate` đầu tiên gắn `animate` theo `celebrationsEnabled !== false` và có test.
 - **Tồn đọng từ `WP-1.5c` (phải quyết trước khi hiện UI chặng):** mốc `self` lật band qua lại (B1 → B2 → B1) đặt lại `anchoredAt` mỗi lần đổi mức, nên XP trong chặng về 0 dù người dùng quay lại mức cũ. `WP-2.9` phải quyết có nhớ thời điểm bắt đầu theo từng mức hay không (xem delta `WP-1.5c` §2).
@@ -391,10 +393,10 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 #### `WP-3.3b` — XP ở Debrief, ăn mừng, bản đồ chặng *(tách từ `WP-3.3` ở `v1.2`, `SPEC-UX-VIS-01` §5.8)*
 
 - **Mục tiêu:** XP ở Debrief theo từng dòng (`lastSessionBreakdown`: nói / xong buổi / sửa lỗi), ăn mừng khi lên chặng hoặc sửa lỗi **3/3** (Bóng ăn mừng, tắt được bằng `celebrationsEnabled`, tôn trọng giảm chuyển động), bản đồ 7 chặng và XP trọn đời ở Ôn tập, sticker cho Debrief/Ôn tập. `WP-3.3` cũ đổi tên thành **`WP-3.3a`** (phạm vi cũ: tiến độ & lịch sử).
-- **Ràng buộc:** +25 của engine là "lần xác nhận thứ 3" (khác huy hiệu 3/3 của Sổ lỗi, `SPEC-SCORE-01` §2.7) — không suy từ trạng thái Sổ lỗi; UI xác nhận xóa phiên phải nói XP của phiên mất theo; không Bóng trên kết quả họ `exam`.
+- **Ràng buộc:** +25 của engine là "lần xác nhận thứ 3" (khác huy hiệu 3/3 của Sổ lỗi, `SPEC-SCORE-01` §2.9) — không suy từ trạng thái Sổ lỗi; UI xác nhận xóa phiên phải nói XP của phiên mất theo; không Bóng trên kết quả họ `exam`.
 - **Bundle:** chunk lazy; entry 0. **Phụ thuộc:** `WP-2.9`, `WP-3.3a`. **Cỡ:** M. **Model:** sonnet.
 
-#### `WP-3.6` — Checkpoint *(mới ở `v1.2`, `SPEC-UX-VIS-01` §5.6, `BR-37`)*
+#### `WP-3.10` — Checkpoint *(mới ở `v1.2`, `SPEC-UX-VIS-01` §5.6, `BR-37`)*
 
 - **Mục tiêu:** mở khi thanh đầy hoặc đường tắt (≥ 2 phiên chấm audio đạt band chặng kế tiếp trong 14 ngày); bộ đề theo cấp đích (không dùng 4 nấc placement), dừng sớm khi đã rõ đạt; chỉ xác minh khi gửi clip và được chấm (`clips.length > 0`, không `fallbackUsed`) — chấm bằng chữ là **không kết luận**; đậu → mốc `checkpoint` + màn "Lên chặng!" (đề nghị nhảy cóc có xác nhận); chưa đậu → Bóng động viên, nhận xét "gần đạt", nhiệm vụ tập trung 3 buổi trong ≥ 2 ngày rồi mới thi lại; lưu lịch sử lần thi (`DOC-05`). **Bật `JOURNEY_CHECKPOINT_ENABLED`.** Cần cơ chế ghi đè tường minh cho hạ cấp do người dùng xác nhận (phép gộp đồng bộ không bao giờ hạ mức xác minh).
 - **Phụ thuộc:** `WP-2.9`, `WP-3.3b`. **Cỡ:** M+. **Model:** sonnet.
@@ -419,7 +421,8 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 - **Nghiệm thu:** toàn bộ cổng §4 xanh; entry ≤ `159.970 B`.
 - **Bundle:** dự kiến giảm (chuỗi class ngắn hơn).
 - **Rủi ro/bất biến:** codemod làm vỡ `getByText`/`getByRole(name)` (`R2` audit 06) → chạy theo lô từng thư mục, test sau mỗi lô.
-- **Phụ thuộc:** `WP-3.1..3.4`, `WP-3.6`. **Cỡ:** ~~M~~ → **Sonnet M+ có điểm tách** (`v1.2`, `SPEC-UX-VIS-01` §5.8): thêm sticker cho Cài đặt, Thư viện, modal và các bề mặt còn lại; **điểm tách:** sticker cho modal chuyển gói sau nếu vượt cỡ. **Model:** sonnet (haiku cho phần codemod/chuỗi cơ học).
+- **Phụ thuộc:** `WP-3.1..3.4` (bản `v1.2` trên nhánh `UX-1.5` thêm `WP-3.10` Checkpoint). **Cỡ:** ~~M~~ → **Sonnet M+ có điểm tách** (`v1.2`, `SPEC-UX-VIS-01` §5.8): thêm sticker cho Cài đặt, Thư viện, modal và các bề mặt còn lại; **điểm tách:** sticker cho modal chuyển gói sau nếu vượt cỡ. **Model:** sonnet (haiku cho phần codemod/chuỗi cơ học).
+- **Ghi chú gộp `main` (`v1.3`, 2026-12-11):** `WP-3.5` (cùng `WP-3.6..3.9`) đã xong trên `main` **trước** khi `UX-1.5` vào, nên phần sticker cho Cài đặt/Thư viện/modal **không** nằm trong `WP-3.5` đã đóng — nó thành việc tiếp nối sau đợt `UX-1.5`, cùng `WP-2.9`, `WP-3.3b` và `WP-3.10`.
 
 ---
 
@@ -772,7 +775,7 @@ WP-1.0 ─┬─► WP-1.1 ┐
                                                                                     └─► WP-3.4 ┘
 ```
 
-Từ `v1.2` (`UX-1.5` chèn giữa Cổng 2A và lượt 2.B; `WP-2.9`, `WP-3.3a/b`, `WP-3.6`):
+Từ `v1.2` (`UX-1.5` chèn giữa Cổng 2A và lượt 2.B; `WP-2.9`, `WP-3.3a/b`, `WP-3.10`):
 
 ```
 [Cổng 2A] ─► WP-1.5-0 ─► WP-1.5a1 ─┬─► WP-1.5a2 ┐
@@ -782,7 +785,7 @@ Từ `v1.2` (`UX-1.5` chèn giữa Cổng 2A và lượt 2.B; `WP-2.9`, `WP-3.3a
                ├─► WP-2.6 ┤
                ├─► WP-2.7 ┼─► [Cổng 2] ─┬─► WP-3.1 ┐
                └─► WP-2.8 ─► WP-2.9 ┘   ├─► WP-3.2 ┤
-                                        ├─► WP-3.3a ─► WP-3.3b ─► WP-3.6 ┼─► WP-3.5 ─► [Cổng 3]
+                                        ├─► WP-3.3a ─► WP-3.3b ─► WP-3.10 ┼─► WP-3.5 ─► [Cổng 3]
                                         └─► WP-3.4 ┘
 ```
 
@@ -919,6 +922,8 @@ Audit 07 dẫn điều khoản Gemini API (free tier có thể dùng nội dung 
 ### D-5 (`UX-XC-20`) — Phạm vi bản dịch tiếng Anh
 
 `WP-1.0` chỉ làm hạ tầng nạp locale động (không tăng entry). Có ra mắt `en.json` trong `M5` không, và ai dịch/duyệt? Nếu có, thêm một gói haiku sau Cổng 3.
+
+> **Đã giải quyết (`D-5` = làm, `WP-3.9`)**: xem `ux-v2-deltas/WP-3.9-en-locale.md` và `OPEN-ITEMS.md` C-05.
 
 ### D-6 — Giá trị mặc định đã giả định (chủ sản phẩm có thể đổi mà không cần sửa kế hoạch)
 

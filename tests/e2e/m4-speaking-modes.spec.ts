@@ -7,6 +7,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { endStageSession } from './helpers/endStageSession';
+import { setHomeAxes } from './helpers/homeSetup';
 
 const MOCK_KEY_M4B = 'AIzaSyTEST_MOCK_KEY_M4B_PRIMARY_2222';
 
@@ -176,15 +177,23 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     await seedActiveKeyViaUi(page, 'M4B Key', MOCK_KEY_M4B);
 
     // 1. Configure SpeakingPartnerBar + select Reflex mode
-    await page.getByTestId('toggle-speaking-partner-btn').click();
+    // The partner bar now lives inside the setup sheet (WP-2.8), next to the mode picker.
+    await page.getByTestId('home-config-chip').click();
+    const setupSheet = page.getByTestId('setup-sheet');
+    await expect(setupSheet).toBeVisible();
+    await setupSheet.getByTestId('toggle-speaking-partner-btn').click();
     const partnerBar = page.getByTestId('speaking-partner-bar');
     await expect(partnerBar).toBeVisible();
     await partnerBar.getByTestId('partner-correction-strict').click();
     await partnerBar.getByTestId('partner-pace-fast_challenging').click();
     await partnerBar.getByTestId('partner-mood-skeptical').click();
     await partnerBar.getByTestId('partner-voice-select').selectOption('Fenrir');
+    await page.getByTestId('partner-sheet').getByRole('button', { name: 'Xong' }).click();
+    await expect(partnerBar).toBeHidden();
 
-    await page.getByLabel('Chế độ').selectOption('reflex');
+    await setupSheet.getByLabel('Chế độ', { exact: true }).selectOption('reflex');
+    await setupSheet.getByTestId('setup-apply-btn').click();
+    await expect(setupSheet).toBeHidden();
     await page.getByTestId('start-session-btn').click();
 
     const wsReflex = await wsMock.waitForSession(0);
@@ -285,7 +294,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
 
     // 3. Back Home -> Retell 3-phase flow
     await page.getByRole('button', { name: 'Về trang chủ' }).click();
-    await page.getByLabel('Chế độ').selectOption('retell');
+    await setHomeAxes(page, { mode: 'retell' });
     await page.getByTestId('start-session-btn').click();
 
     const wsRetell = await wsMock.waitForSession(2);
@@ -351,7 +360,7 @@ test.describe('M4-B Speaking Partner Controls, Reflex, Pronunciation Retry Drill
     expect(rest.getEvalCalls()).toBeGreaterThanOrEqual(3);
 
     // 4. Open Library -> Tiến độ (Lộ trình & Radar) tab -> verify SpeakingProgressChart
-    await page.getByRole('button', { name: 'Thư viện' }).click();
+    await page.getByRole('button', { name: 'Ôn tập', exact: true }).click();
     await page.getByRole('tab', { name: 'Lộ trình & Radar' }).click();
     await expect(page.getByTestId('speaking-progress-chart')).toBeVisible();
     await expect(page.getByTestId('speaking-minutes-14d-svg')).toBeVisible();

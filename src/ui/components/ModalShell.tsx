@@ -8,7 +8,12 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../locales';
-import { useDialogFocus } from '../hooks/useDialogFocus';
+import { closeTopDialog, useDialogFocus } from '../hooks/useDialogFocus';
+
+/** Back handling closes the top dialog through this wrapper so `useDialogFocus` stays in this chunk (`WP-2.7`). */
+export function closeTopModal(): boolean {
+  return closeTopDialog();
+}
 
 export interface ModalShellProps {
   isOpen: boolean;
@@ -97,7 +102,7 @@ export function ModalShell({
           onClose();
         }
       }}
-      className={`lingo-backdrop-in fixed inset-0 z-50 flex justify-center bg-[var(--scrim,rgb(2_6_23/0.7))] p-3 backdrop-blur-sm max-sm:backdrop-blur-none sm:p-4 ${
+      className={`lingo-backdrop-in fixed inset-0 z-50 flex justify-center bg-[var(--scrim)] p-3 backdrop-blur-sm max-sm:backdrop-blur-none sm:p-4 ${
         isSheet ? 'items-end max-sm:p-0 sm:items-center' : 'items-center'
       }`}
     >

@@ -1,0 +1,8 @@
+{
+  "generic": "Something went wrong. Please try again.",
+  "httpsRequired": "A secure HTTPS connection is required to use the mic.",
+  "retry": "Try again",
+  "selectModel": "Choose a model again",
+  "reloadApp": "Reload the app",
+  "exportBackup": "Export a backup"
+}
