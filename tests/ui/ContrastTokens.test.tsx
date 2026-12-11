@@ -215,6 +215,15 @@ describe('UX-DS-23 contrast pairs from scripts/contrast-pairs.json (WCAG 2.2 AA)
     expect(declarations(SHARED_BODY).get('--on-accent')).toBe('#1e2a44');
   });
 
+  for (const theme of ['dark', 'dark (system)'] as const) {
+    it(`${theme}: --ink card sits one step above the canvas (spec 5.1 dark sticker variant)`, () => {
+      const tokens = themeTokens(theme);
+      expect(luminance(parseColor(resolveVar(tokens, '--ink')))).toBeGreaterThan(
+        luminance(parseColor(resolveVar(tokens, '--bg-canvas'))),
+      );
+    });
+  }
+
   for (const theme of Object.keys(THEME_BLOCKS) as ThemeName[]) {
     it(`${theme}: accent hover is lighter than the CTA fill (relative luminance >= 0.274)`, () => {
       const tokens = themeTokens(theme);

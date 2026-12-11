@@ -34,6 +34,18 @@ function ruleBody(css: string, selector: string): string {
   return css.slice(open + 1, css.indexOf('}', open));
 }
 
+/** WCAG relative luminance of a `#rrggbb` token value. */
+function hexLuminance(value: string | undefined): number {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value ?? '');
+  if (!hex) throw new Error(`not a #rrggbb colour: ${value}`);
+  const n = parseInt(hex[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 const sharedRoot = (() => {
   const idx = CSS.search(/^:root\s*\{/m);
   return idx === -1 ? new Map<string, string>() : declarations(ruleBody(CSS.slice(idx), ':root'));
@@ -135,8 +147,11 @@ describe('UX-DS-12/17/19/21 token scales (theme-independent :root block)', () =>
       '1px 1px 0 var(--sticker-shadow-color)',
     );
     // A black offset shadow is invisible on navy: dark uses a lighter ink and a cream border.
-    expect(darkBlock.get('--sticker-shadow-color')).not.toBe('#1e2a44');
-    expect(darkBlock.get('--sticker-border-color')).not.toBe('#1e2a44');
+    const darkCanvas = hexLuminance(darkBlock.get('--bg-canvas'));
+    expect(hexLuminance(darkBlock.get('--sticker-shadow-color'))).toBeGreaterThan(darkCanvas);
+    expect(hexLuminance(darkBlock.get('--sticker-border-color'))).toBeGreaterThan(
+      hexLuminance(darkBlock.get('--bg-surface')),
+    );
   });
 
   it('uses the v3 light palette values (global constraints)', () => {
