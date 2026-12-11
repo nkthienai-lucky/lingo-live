@@ -147,6 +147,7 @@ Ví dụ: 600 giây nhập vai → 60 + 20 + 0 = 80. 59 giây → 5 + 0. 180 gi�
 - **Lần lưu đầu thất bại**: `finalSession` (đã mang `xpAwarded`) vẫn thành `activeSessionRecord`, nên lần chấm lại **giữ** award tính ở lần lưu hỏng, không tính lại. Phiên cũ chưa có `xpAwarded` (hoặc phiên mà phép tính XP lỗi) được engine dựng lại tại chỗ (`resolveSessionXp`).
 - **Sửa band thủ công vẫn đặt lại chặng `self`**: đổi sang band có mức CEFR khác ở `QuickSetupBar` đặt `anchoredAt = now`, XP trong chặng hiển thị về 0 (XP trọn đời không mất). Đây là chủ ý (đổi mức là chặng mới). Nơi mới nào cho người dùng chọn thẳng band (ví dụ ô band ở Settings sau này) phải truyền `bandEditedByUser: true`; nơi suy band từ nội dung thì không.
 - **`UX-3` (Checkpoint)**: một lần hạ cấp do người dùng xác nhận sẽ bị đồng bộ khôi phục lại, vì phép gộp không bao giờ hạ mức đã xác minh. `UX-3` cần cơ chế ghi đè tường minh (dấu hạ cấp, hoặc `checkpoint` mới hơn có cờ).
+- **Tồn đọng (chuyển `WP-2.9`) — lật band qua lại làm mất XP trong chặng**: mốc `self` lật B1 → B2 → B1 đặt lại `anchoredAt` ở mỗi lần đổi mức, nên quay về B1 cũng bắt đầu chặng mới và XP trong chặng về 0 (XP trọn đời không mất). `WP-2.9` phải quyết có nhớ thời điểm bắt đầu theo từng mức hay không **trước khi** hiện UI chặng.
 - **Ghi chú cho `WP-2.9` (giao diện)**:
   - `stepIndex` là số bước **đã xong**; chip "Bước n/N" cho bước đang đi nên hiển thị `min(stepIndex + 1, stepsTotal)` khi chưa mở Checkpoint.
   - C2 có `stepsTotal = 0` (không giới hạn): không vẽ "n/0", dùng số bước hoặc trạng thái "Về đích".

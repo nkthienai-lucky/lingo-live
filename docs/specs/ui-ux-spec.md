@@ -30,7 +30,7 @@ Tỉ lệ ghi là **giá trị thấp nhất** của chữ trên `--bg-canvas`/`
 | `--text-primary` | `#1e2a44` (mực) | `#f6f0e4` | `>= 12.5` / `>= 10.8` | Chữ gốc hội thoại, tiêu đề |
 | `--text-secondary` | `#475069` | `#c4c0b6` | `>= 7.0` / `>= 6.8` | Pinyin/Furigana/Romanization, ghi chú |
 | `--accent-text` | `#c2410c` | `#ffa47a` | `>= 4.56` / `>= 6.3` | Liên kết, eyebrow, nhấn mạnh thương hiệu (kiểm cả trên `--bg-recessed` `4.69` và `--tint-brand-bg` `4.68`) |
-| `--state-recording` | `#b91c1c` | `#f87171` | `>= 5.7` / `>= 5.1` trên canvas/surface (**`4.47` trên `--bg-elevated` tối**, xem ghi chú) | Trạng thái đang thu / PTT active (chữ) |
+| `--state-recording` | `#b91c1c` | `#f97f7f` | `>= 5.7` / `>= 4.9` (tối: canvas `7.04`, surface `5.69`, elevated `4.93`) | Trạng thái đang thu / PTT active (chữ) |
 | `--state-recording-btn` | `#dc2626` | `#dc2626` | chữ trắng `4.83` | Nền nút thu (`--on-danger` trắng) |
 | `--state-ai-speaking` | `#0369a1` | `#38bdf8` | `>= 5.2` / `>= 5.7` | Sóng âm AI đang phát 24kHz |
 | `--state-waiting` | `#92400e` | `#fbbf24` | `>= 6.2` / `>= 7.4` | Cảnh báo `75% TPM`, `Silence Nudge`, Prep |
@@ -40,7 +40,7 @@ Tỉ lệ ghi là **giá trị thấp nhất** của chữ trên `--bg-canvas`/`
 | `--border-chip` | `rgb(30 42 68 / 0.14)` | `rgb(232 223 204 / 0.16)` | trang trí | Viền badge/chip |
 | `--border-control` / `-hover` | `α .2` / `α .34` (mực `30 42 68`) | `α .24` / `α .4` (kem `232 223 204`) | `~1.5–1.9:1` — **chỉ trang trí/đường kẻ** | Viền không mang chức năng |
 
-- **Ghi chú `--state-recording` tối**: `#f87171` trên `--bg-elevated` tối `#263453` chỉ đạt `4.47:1` (cặp này không có trong `contrast-pairs.json`; trước `UX-1.5` elevated tối là `#171c28`). Chữ "đang thu" chỉ nên đặt trên canvas/surface/tint; cặp này là việc còn mở (thêm cặp vào `contrast-pairs.json` và làm sáng `--state-recording` tối, hoặc cấm dùng trên elevated).
+- **Ghi chú `--state-recording` tối**: giá trị cũ `#f87171` chỉ đạt `4.47:1` trên `--bg-elevated` tối `#263453`; đã làm sáng thành `#f97f7f` (`4.93:1` trên elevated, tương phản trên mọi nền tối khác đều tăng) và thêm cặp `--state-recording` / `--bg-elevated` (`text`, `>= 4.5`) vào `contrast-pairs.json` — cặp chạy cho cả hai theme (sáng `#b91c1c` trên `#fbf7ef` đạt `6.05`).
 - **Bảng màu `v1.4` (xanh dương, tối mặc định)** đã được thay toàn bộ ở `UX-1.5`; số đo lịch sử xem `CHANGELOG.md` và delta `ux-v2-deltas/WP-1.5a1.md`.
 
 ### 1.2. Token dùng chung (không đổi theo theme)

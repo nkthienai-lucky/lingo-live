@@ -12,10 +12,10 @@ Chỉ đổi class string. Không đổi bố cục, `data-testid`, chuỗi hi�
 
 | Mục | Trước | Sau |
 | :-- | --: | --: |
-| `text-white` trong `src/ui` ngoài `components/ui/` | 64 dòng / 38 file | 17 dòng (đều nằm trên nền đỏ, xem §1.3) |
+| `text-white` trong `src/ui` ngoài `components/ui/` | 63 dòng / 37 file | 17 dòng (đều nằm trên nền đỏ, xem §1.3) |
 | `bg-white` trong `src/ui` ngoài `components/ui/` | 1 dòng | 0 dòng |
 | Dòng dùng `--accent-solid-bg` làm chỉ báo | 12 dòng | 0 dòng (đã chuyển sang `--accent-strong`) |
-| `text-[var(--on-accent)]` | 0 (rải rác từ Task trước) | 0 (đổi sang alias `text-on-accent`) |
+| `text-[var(--on-accent)]` | 8 dòng (từ Task trước) | 3 dòng (cả 3 trong `components/ui/`, giữ cho test contract khóa chuỗi; còn lại đổi sang alias `text-on-accent`) |
 
 ### 1.2 Quy tắc áp dụng
 
@@ -35,9 +35,9 @@ Không có ngoại lệ theo từng file (`WHITE_EXCEPTIONS` rỗng). Nếu sau 
 
 ### 1.4 Guard `tests/ui/ux-v15-color-guard.test.ts`
 
-- Quét mọi `src/ui/**/*.tsx`, kể cả `components/ui/`.
+- Quét mọi `src/ui/**/*.tsx`, kể cả `components/ui/`. Vòng sửa cuối của đợt mở rộng ra mọi `src/**/*.tsx` (bắt được 3 chỗ `text-white` trên accent trong `src/App.tsx`).
 - Gom giá trị `className` theo từng phần tử JSX. Mỗi nhánh của biểu thức ba ngôi hoặc `&&` được tách thành một nhóm (class tĩnh + một nhánh), để nhánh đỏ và nhánh accent trong cùng một `className` không bị gộp nhầm.
-- Bốn test: phạm vi quét; không có `text-white`/`bg-white` trên nền accent; `text-white` chỉ trên allowlist; không `bg-white` ngoài ngoại lệ; chữ trên nền accent dùng một trong hai dạng `text-on-accent` hoặc `text-[var(--on-accent)]`; `tokens.css` có alias `--color-on-accent` và `--color-surface`.
+- Bảy test (6 lúc gói xong, thêm 1 ở vòng sửa cuối): phạm vi quét (gồm `src/App.tsx`); không có `text-white`/`bg-white` trên nền accent (`accent-solid-bg`, `accent-solid-hover` hoặc alias `bg-accent-solid`, kể cả biến thể `hover:`/`focus:`); `text-white` chỉ trên allowlist; mọi dòng nguồn có `text-white` phải nêu nền allowlist ngay trên dòng đó (bắt chuỗi class giữ trong biến, ví dụ `buttonColorClass` của `MicPttControl.tsx`; thêm ở vòng sửa cuối); không `bg-white` ngoài ngoại lệ; chữ trên nền accent dùng một trong hai dạng `text-on-accent` hoặc `text-[var(--on-accent)]`; `tokens.css` có alias `--color-on-accent` và `--color-surface`.
 - Chưa bắt quy tắc 3 (chỉ báo dùng accent đậm). Việc này để review thực thi, đã được chấp nhận.
 
 ## 2. Mục cần sửa trong tài liệu (Task 12)
@@ -56,14 +56,14 @@ Không có ngoại lệ theo từng file (`WHITE_EXCEPTIONS` rỗng). Nếu sau 
 | Chênh lệch | +26 | +26 | -1 | +10 |
 
 - Trần chunk `stage` 30.720 B: còn **3 B**. Gate `check:bundle` PASS.
-- Entry tổng 155.041 B **vượt mục tiêu cuối đợt 155.000 B** trong ràng buộc chung. Vượt từ WP-1.5a3 (155.015 B), gói này chỉ làm tăng thêm 26 B. Gate của script là 180 KiB và vẫn PASS. Cần quyết định ở cấp đợt, không xử lý trong gói này.
+- Entry tổng 155.041 B nằm trong mục tiêu đợt **≤ 156.000 B** theo phán quyết cấp đợt (mục tiêu gốc 155.000 B được nâng vì baseline thật cao hơn giả định). Gói này chỉ làm tăng 26 B so với WP-1.5a3 (155.015 B). Gate của script là 180 KiB và vẫn PASS.
 - `woff2`: không đổi (22.744 B), không có thay đổi font.
 
 Để giữ trần `stage`, ba thay đổi rút gọn được áp dụng: `text-[var(--on-accent)]` đổi sang `text-on-accent`, `bg-[var(--bg-surface)]` đổi sang `bg-surface`, và `bg-[var(--accent-solid-bg)]` đổi sang `bg-accent-solid` (alias sẵn có). Riêng đợt đổi thứ ba (`bg-accent-solid`) vượt phạm vi ủy quyền ban đầu; nó được đưa vào sau khi đo `stage` vẫn vượt 9 B.
 
 ## 4. Test
 
-- **Vitest** (`npm test`): 123 file / **1.295 test** PASS, gồm 4 test guard mới và các test contract `components/ui` không đổi.
+- **Vitest** (`npm test`): 123 file / **1.295 test** PASS, gồm 6 test guard mới và các test contract `components/ui` không đổi.
 - **Typecheck**, **format:check**: PASS. **Lint**: 0 lỗi, 188 cảnh báo đã có trước gói (chuỗi tiếng Việt viết cứng trong JSX).
 - **Build** và **check:bundle**: PASS.
 - **E2E** `mobile-chromium` (`ux-v2-a11y-smoke`, `ux-v2-stage-mic`): 8/8 PASS.
