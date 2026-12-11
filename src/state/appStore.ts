@@ -36,6 +36,7 @@ import {
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
 import { isValidSyncEndpointUrl } from '../core/storage/constants';
+import { mergeJourneyAnchors, type JourneyAnchorMap } from '../core/storage/journeyAnchors';
 import { UX_V2_SETTINGS_DEFAULTS } from '../core/storage/uxSettingsDefaults';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
@@ -320,6 +321,13 @@ const MAX_LOCAL_WARMUP_ENTRIES = 200;
 const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
 const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
+let axisSelectionsInFlight = 0;
+/**
+ * Verified placement anchors (`BR-38`) an axis write could not carry: the lazy XP chunk failed or a
+ * newer `selectSetupAxis` superseded the request. The next axis write merges them in; the last
+ * request to settle saves any left on their own (silent, `mergeJourneyAnchors` never demotes).
+ */
+let pendingJourneyAnchors: JourneyAnchorMap | undefined;
 const loadXpEngine = () => import('../core/scoring/xpProgress');
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
 /** In-memory only (`ADR-005` §4.2): the Sync Passphrase never reaches storage, backups or logs. */
@@ -586,6 +594,21 @@ function migrateLegacySystemTheme(theme: AppTheme | undefined, setTheme: (next: 
   }
   setTheme('light');
   useToastStore.getState().push({ tone: 'info', message: t('uxShell.themeDefaultLight') });
+}
+
+/** Queues a placement anchor for a later write; same level keeps `anchoredAt` (like the XP chunk). */
+function queueJourneyAnchor(
+  anchor: NonNullable<SetupAxisPatch['journeyAnchor']>,
+  journey: JourneyAnchorMap | undefined,
+): void {
+  const existing =
+    journey && Object.prototype.hasOwnProperty.call(journey, anchor.language)
+      ? journey[anchor.language]
+      : undefined;
+  const anchoredAt = existing?.cefr === anchor.cefr ? existing.anchoredAt : Date.now();
+  pendingJourneyAnchors = mergeJourneyAnchors(pendingJourneyAnchors, {
+    [anchor.language]: { cefr: anchor.cefr, anchoredAt, source: 'placement' },
+  });
 }
 
 function createDefaultSettings(): AppSettings {
@@ -1364,6 +1387,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async selectSetupAxis(patch) {
     const requestSeq = ++axisSelectionSeq;
+    axisSelectionsInFlight += 1;
+    let anchorWritten = !patch.journeyAnchor;
     const state = get();
     let manifest = state.manifest;
     try {
@@ -1417,13 +1442,18 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       }
 
       const latest = get();
+      if (!journeyOps && patch.journeyAnchor) {
+        anchorWritten = true;
+        queueJourneyAnchor(patch.journeyAnchor, latest.settings.speakingJourneyByLanguage);
+      }
+      const queuedAnchors = pendingJourneyAnchors;
       const axisChanged =
         clamped.language !== latest.settings.preferredLanguage ||
         clamped.track !== latest.settings.preferredTrack ||
         clamped.band !== latest.settings.preferredBand;
 
       const journey = latest.settings.speakingJourneyByLanguage;
-      const nextJourney = journeyOps
+      const axisJourney = journeyOps
         ? journeyOps.journeyAfterAxis(
             journey,
             patch.journeyAnchor,
@@ -1432,6 +1462,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
             Date.now(),
           )
         : journey;
+      const nextJourney = queuedAnchors
+        ? mergeJourneyAnchors(axisJourney, queuedAnchors)
+        : axisJourney;
       const settingsChanged = axisChanged || nextJourney !== journey;
 
       const nextSettings: AppSettings = settingsChanged
@@ -1467,6 +1500,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         examPartFilter: nextExamPartFilter,
         lastAppError: null,
       });
+      anchorWritten = true;
+      if (pendingJourneyAnchors === queuedAnchors) {
+        pendingJourneyAnchors = undefined;
+      }
     } catch (err) {
       if (requestSeq !== axisSelectionSeq) {
         return;
@@ -1474,6 +1511,28 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const appErr = toAppError(err, 'LL-CNT-701');
       set({ lastAppError: appErr });
       throw appErr;
+    } finally {
+      axisSelectionsInFlight -= 1;
+      if (!anchorWritten && patch.journeyAnchor) {
+        queueJourneyAnchor(patch.journeyAnchor, get().settings.speakingJourneyByLanguage);
+      }
+      const leftover = pendingJourneyAnchors;
+      if (leftover && axisSelectionsInFlight === 0) {
+        pendingJourneyAnchors = undefined;
+        void get()
+          .updateSettings(
+            {
+              speakingJourneyByLanguage: mergeJourneyAnchors(
+                get().settings.speakingJourneyByLanguage,
+                leftover,
+              ),
+            },
+            { silent: true },
+          )
+          .catch(() => {
+            pendingJourneyAnchors = mergeJourneyAnchors(pendingJourneyAnchors, leftover);
+          });
+      }
     }
   },
 

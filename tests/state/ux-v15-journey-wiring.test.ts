@@ -179,6 +179,26 @@ describe('placement journey anchor (WP-1.5c)', () => {
     expect(journey()?.en).toBeUndefined();
   });
 
+  it('keeps a verified placement anchor when a newer axis selection supersedes the request', async () => {
+    const { saveSettings } = setupApp({ preferredBand: 'A2' });
+    const store = useAppStore.getState();
+
+    const anchored = store.selectSetupAxis({
+      band: 'B1',
+      journeyAnchor: { language: 'en', cefr: 'B1', source: 'placement' },
+    });
+    const newer = store.selectSetupAxis({ band: 'B2' });
+    await Promise.all([anchored, newer]);
+
+    await vi.waitFor(() =>
+      expect(journey()?.en).toEqual({ cefr: 'B1', anchoredAt: NOW, source: 'placement' }),
+    );
+    expect(useAppStore.getState().settings.preferredBand).toBe('B2');
+    const lastWrite = saveSettings.mock.calls.at(-1)![0];
+    expect(lastWrite.preferredBand).toBe('B2');
+    expect(lastWrite.speakingJourneyByLanguage?.en?.source).toBe('placement');
+  });
+
   it('keeps the evaluated level for a custom language (no band floor) and maps B1+ to B1', () => {
     const outcome: PlacementOutcome = {
       recommendedLevel: 'B2',
