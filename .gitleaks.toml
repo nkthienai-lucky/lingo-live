@@ -10,4 +10,6 @@ paths = [
 ]
 regexes = [
   '''AIzaSyTEST_MOCK_KEY_[A-Za-z0-9_-]*''',
+  # Locale keys for journey stage names (`nameKey: 'uxJourney.stage.a0'`), not secrets.
+  '''^uxJourney\.stage\.[a-z][0-9]$''',
 ]

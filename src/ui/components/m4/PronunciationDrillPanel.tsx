@@ -11,6 +11,7 @@ import {
   isRubyAstLanguage,
 } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
+import { ACCENT_EDGE } from '../ui/accentEdge';
 import { useTimerAnnouncer } from '../../hooks/useTimerAnnouncer';
 import { PhaseAnnouncer } from '../mode/PhaseAnnouncer';
 import { PhaseBar, type PhaseStep } from '../mode/PhaseBar';
@@ -646,7 +647,7 @@ export function PronunciationDrillPanel() {
                 onClick={() => selectPronunciationSentence(idx)}
                 className={`min-h-10 max-sm:min-h-11 min-w-10 rounded-lg border px-2.5 py-1 tabular-nums text-xs font-semibold lingo-focusable disabled:opacity-50 ${
                   active
-                    ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+                    ? `border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent ${ACCENT_EDGE}`
                     : itemPassed
                       ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)]'
                       : 'border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

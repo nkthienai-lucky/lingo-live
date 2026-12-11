@@ -45,7 +45,7 @@ export function CatalogLoadError({ onRetry }: { onRetry: () => void }) {
         type="button"
         data-testid="catalog-retry-btn"
         onClick={onRetry}
-        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white"
+        className="lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent"
       >
         {t('uxNav.catalog.error.retry')}
       </button>
@@ -103,7 +103,7 @@ export function CatalogEmpty({
             data-testid="catalog-empty-generate"
             disabled={generateDisabled}
             onClick={onGenerate}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:opacity-50"
+            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('uxNav.catalog.empty.generateAi', { query })}</span>

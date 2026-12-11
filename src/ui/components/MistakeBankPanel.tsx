@@ -1,5 +1,5 @@
 import '../../locales/lazy/components';
-import { Download, Sparkles } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { InlineAlert } from './ui/InlineAlert';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isMistakeDue } from '../../core/scoring/MistakeBankManager';
@@ -11,6 +11,7 @@ import { useSessionStore } from '../../state/sessionStore';
 import { formatUiError } from '../utils/formatUiError';
 import { isRubyAstLanguage } from '../utils/languageHelpers';
 import { getMistakeCategoryLabel } from '../utils/mistakeLabels';
+import { BongSleep } from './mascot/BongSleep';
 import { MistakeCard } from './mistakes/MistakeCard';
 import { MistakeDueBar } from './mistakes/MistakeDueBar';
 import { SrsLegend } from './mistakes/SrsLegend';
@@ -270,9 +271,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
 
       {activeMistakes.length === 0 ? (
         <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)]">
-            <Sparkles className="h-6 w-6" aria-hidden="true" />
-          </div>
+          <BongSleep size={88} />
           <div className="flex max-w-md flex-col gap-1">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
               {t('uxReview.bank.emptyTitle')}
@@ -284,7 +283,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
           <button
             type="button"
             onClick={handleGoHomeToPractice}
-            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
           >
             {t('components.mistakeBankPanel.emptyCta')}
           </button>

@@ -22,9 +22,9 @@ const groups = [...ci.matchAll(/project:\s*(\S+),[^}]*args:\s*'([^']*)'/g)].map(
 const problems = [];
 for (const project of ['webkit', 'mobile-webkit']) {
   const covered = new Set(groups.filter((g) => g.project === project).flatMap((g) => [...g.files]));
-  // `mobile-webkit` only matches the `ux-v2-*` specs (see playwright.config.ts `testMatch`).
+  // `mobile-webkit` only matches the `ux-v2-*` and `ux-v15-*` specs (playwright.config.ts `testMatch`).
   const expected =
-    project === 'mobile-webkit' ? specs.filter((f) => f.startsWith('ux-v2-')) : specs;
+    project === 'mobile-webkit' ? specs.filter((f) => /^ux-v(2|15)-/.test(f)) : specs;
   for (const spec of expected) {
     if (!covered.has(spec)) problems.push(`${project}: ${spec} is in no group of ci.yml`);
   }

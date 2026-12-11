@@ -8,6 +8,7 @@
   "themeToLight": "Dark theme is on. Tap to switch to Light",
   "themeToSystem": "Light theme is on. Tap to follow the System",
   "themeToDark": "System theme is on. Tap to switch to Dark",
+  "themeDefaultLight": "The new default look is Light — change it in Settings › Appearance",
   "title": {
     "home": "Home",
     "warmup": "Warm-up",

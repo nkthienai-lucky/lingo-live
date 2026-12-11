@@ -93,6 +93,9 @@ export function SetupSheet({
       }
     };
   }, []);
+  // The band the learner picked in the target-level select (`WP-1.5c`): only that edit lets a `self`
+  // journey anchor follow; a band the draft reconciled from a language/track change does not.
+  const pickedBandRef = useRef<string | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
 
@@ -117,6 +120,9 @@ export function SetupSheet({
         language: draft.language,
         track: draft.track,
         band: draft.band,
+        ...(pickedBandRef.current !== null && pickedBandRef.current === draft.band
+          ? { bandEditedByUser: true as const }
+          : {}),
         ...(isExamTrack
           ? { examId: draft.examId, examPartFilter: draft.examPartFilter }
           : { mode: draft.mode }),
@@ -198,7 +204,12 @@ export function SetupSheet({
           draft={draft}
           options={options}
           profiles={profiles}
-          onChange={(patch) => setDraft((prev) => reconcileDraft(prev, patch, ctx))}
+          onChange={(patch) => {
+            if (patch.band !== undefined) {
+              pickedBandRef.current = patch.band;
+            }
+            setDraft((prev) => reconcileDraft(prev, patch, ctx));
+          }}
         />
 
         {isExamTrack && (

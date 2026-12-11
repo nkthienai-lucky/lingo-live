@@ -178,7 +178,7 @@ const CEFR_TO_NATIVE_FALLBACK: Record<string, Partial<Record<CefrLevel, string>>
   },
 };
 
-const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
+export const CEFR_TO_BAND_BY_LANGUAGE: Record<string, Record<CefrLevel, string>> = {
   en: {
     A0: 'A0',
     A1: 'A1',
@@ -236,9 +236,8 @@ export function resolveSituationNativeLevel(
   return fallbackTable?.[situation.level] ?? situation.level;
 }
 
-/** Maps any target band label (`HSK 4`, `HSK 8`, `N2`, `J1+`, `TOPIK 3`, `IELTS 6.5`, etc.) to a catalog level key. */
-export function mapBandToCatalogLevel(language: LanguageCode, band: string): string {
-  const lang = language.trim().toLowerCase();
+/** Matches a band label to a catalog level key, or `null` when the label is not recognised. */
+export function matchBandToCatalogLevel(lang: string, band: string): string | null {
   const norm = band
     .trim()
     .toUpperCase()
@@ -251,7 +250,7 @@ export function mapBandToCatalogLevel(language: LanguageCode, band: string): str
     if (norm === 'B2' || norm === 'IELTS 6.5') return 'B2';
     if (norm === 'C1' || norm === 'IELTS 7.5' || norm === 'TOEIC 180+') return 'C1';
     if (norm === 'C2' || norm === 'IELTS 8.5' || norm.includes('8.0')) return 'C2';
-    return 'B1';
+    return null;
   }
   if (lang === 'zh') {
     if (norm === 'A0') return 'A0';
@@ -270,7 +269,7 @@ export function mapBandToCatalogLevel(language: LanguageCode, band: string): str
     ) {
       return 'HSK 7-9';
     }
-    return 'HSK 3';
+    return null;
   }
   if (lang === 'ja') {
     if (norm === 'A0') return 'A0';
@@ -280,7 +279,7 @@ export function mapBandToCatalogLevel(language: LanguageCode, band: string): str
     if (norm === 'N2' || norm === 'J2' || norm === 'B2') return 'N2';
     if (norm === 'N1' || norm === 'J1' || norm === 'C1') return 'N1';
     if (norm === 'N1+' || norm === 'J1+' || norm === 'C2') return 'N1+';
-    return 'N3';
+    return null;
   }
   if (lang === 'ko') {
     if (norm === 'A0') return 'A0';
@@ -290,7 +289,7 @@ export function mapBandToCatalogLevel(language: LanguageCode, band: string): str
     if (norm === 'TOPIK 4' || norm === 'TOPIK II') return 'TOPIK 4';
     if (norm === 'TOPIK 5' || norm === 'B2') return 'TOPIK 5';
     if (norm === 'TOPIK 6' || norm === 'C1' || norm === 'C2') return 'TOPIK 6';
-    return 'TOPIK 3';
+    return null;
   }
   if (
     norm === 'A0' ||
@@ -303,7 +302,13 @@ export function mapBandToCatalogLevel(language: LanguageCode, band: string): str
   ) {
     return norm;
   }
-  return 'B1';
+  return null;
+}
+
+/** Maps any target band label (`HSK 4`, `HSK 8`, `N2`, `J1+`, `TOPIK 3`, `IELTS 6.5`, etc.) to a catalog level key. */
+export function mapBandToCatalogLevel(language: LanguageCode, band: string): string {
+  const lang = language.trim().toLowerCase();
+  return matchBandToCatalogLevel(lang, band) ?? CEFR_TO_BAND_BY_LANGUAGE[lang]?.B1 ?? 'B1';
 }
 
 /** Maps a language's catalog level key back to its target band setting, preserving HSK 7/8/9 selection when applicable. */

@@ -267,7 +267,7 @@ export function ExamVisualStimulus({
                       className="h-3.5 w-full overflow-hidden rounded bg-[var(--bg-recessed)]"
                     >
                       <div
-                        className="h-full rounded bg-[var(--accent-solid-bg)]"
+                        className="h-full rounded bg-[var(--accent-strong)]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>

@@ -136,7 +136,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
             className={`lingo-press lingo-focusable min-h-11 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
               isBlank
                 ? 'border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                : 'bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
+                : 'bg-accent-solid text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
             }`}
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -169,7 +169,7 @@ export function ByoContentModal({ isOpen, onClose, onCreated }: ByoContentModalP
               <button
                 type="button"
                 onClick={handleCloseAfterFallback}
-                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+                className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('components.byoModal.closeAndOpenLessonBtn')}</span>

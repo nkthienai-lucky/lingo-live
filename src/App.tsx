@@ -67,7 +67,7 @@ const NAV_ITEMS = [
 ] as const;
 
 const THEME_MIRROR_KEY = 'lingo.theme.v1';
-const CANVAS_FALLBACK = { dark: '#090b10', light: '#f6f7fa' } as const;
+const CANVAS_FALLBACK = { dark: '#121829', light: '#f6f0e4' } as const;
 
 function isStageSessionState(
   state: SessionState,
@@ -268,24 +268,22 @@ export function App() {
   }, [motionPreference]);
 
   useEffect(() => {
-    if (!bootstrapped && theme === 'system') {
-      // The store default must not clobber the theme the pre-paint script in index.html applied
-      // before the saved settings load; an explicit choice (header button) still applies at once.
+    if (!bootstrapped && theme === 'light') {
+      // The store default ('light') must not clobber the theme the pre-paint script
+      // (public/theme-boot.js) applied before the saved settings load; an explicit choice (header
+      // button) still applies at once.
       return;
     }
     const mql =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-color-scheme: light)')
+        ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
 
     const applyTheme = () => {
       const root = document.documentElement;
-      if (theme === 'dark' || theme === 'light') {
-        root.dataset.theme = theme;
-      } else {
-        delete root.dataset.theme;
-      }
-      const resolvedIsLight = theme === 'light' || (theme === 'system' && Boolean(mql?.matches));
+      // Light is the `:root` default; `system` lets the dark-OS media query in tokens.css decide.
+      root.dataset.theme = theme;
+      const resolvedIsLight = theme === 'light' || (theme === 'system' && !mql?.matches);
       const canvas =
         getComputedStyle(root).getPropertyValue('--bg-canvas').trim() ||
         CANVAS_FALLBACK[resolvedIsLight ? 'light' : 'dark'];
@@ -516,7 +514,7 @@ export function App() {
         <a
           href="#main-content"
           onClick={skipToMain}
-          className="lingo-focusable sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-[var(--accent-solid-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+          className="lingo-focusable sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-[var(--accent-solid-bg)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
         >
           {t('uxShell.skipToContent')}
         </a>
@@ -567,7 +565,7 @@ export function App() {
                 >
                   <span
                     aria-hidden="true"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-[11px] font-bold text-white"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent-solid-bg)] text-[11px] font-bold text-on-accent"
                   >
                     {googleAvatarInitial}
                   </span>
@@ -669,7 +667,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => reloadApp()}
-                      className="lingo-press lingo-focusable inline-flex min-h-11 items-center rounded-xl bg-[var(--accent-solid-bg)] px-4 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+                      className="lingo-press lingo-focusable inline-flex min-h-11 items-center rounded-xl bg-[var(--accent-solid-bg)] px-4 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
                     >
                       {t('uxShell.chunk.reload')}
                     </button>

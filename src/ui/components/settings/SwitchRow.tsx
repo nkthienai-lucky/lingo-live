@@ -35,12 +35,12 @@ export function SwitchRow({ label, hint, checked, onChange }: SwitchRowProps) {
           aria-hidden="true"
           className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors motion-reduce:transition-none ${
             checked
-              ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)]'
+              ? 'border-[var(--accent-strong)] bg-[var(--accent-strong)]'
               : 'border-[var(--border-control)] bg-[var(--bg-recessed)]'
           }`}
         >
           <span
-            className={`h-4 w-4 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${
+            className={`h-4 w-4 rounded-full bg-surface shadow transition-transform motion-reduce:transition-none ${
               checked ? 'translate-x-6' : 'translate-x-1'
             }`}
           />

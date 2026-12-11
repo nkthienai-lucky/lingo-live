@@ -17,7 +17,7 @@ const FIELD =
 const BTN_SECONDARY =
   'lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] [box-shadow:var(--shadow-control)] hover:bg-[var(--surface-control-hover)] disabled:opacity-50';
 const BTN_PRIMARY =
-  'lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-60';
+  'lingo-press lingo-focusable min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-60';
 
 type KeySyncFailure = (err: unknown) => void;
 

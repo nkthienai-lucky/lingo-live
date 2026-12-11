@@ -987,8 +987,10 @@ describe('Task 6 UI: Debrief, MistakeBank, Phrasebook, Library & App Shell', () 
       await waitFor(() => {
         expect(adapters.localDb.open).toHaveBeenCalledTimes(1);
       });
-      // System theme omits data-theme attribute so prefers-color-scheme media query applies
-      expect(document.documentElement.dataset.theme).toBeUndefined();
+      // Settings without a theme fall back to the light default (UX-1.5), mirrored on <html>.
+      await waitFor(() => {
+        expect(document.documentElement.dataset.theme).toBe('light');
+      });
 
       act(() => {
         useAppStore.getState().setTheme('dark');

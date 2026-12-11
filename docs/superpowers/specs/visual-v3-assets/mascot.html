@@ -1,0 +1,57 @@
+<h2>Có linh vật không, và nếu có thì là ai?</h2>
+<p class="subtitle">Đã chốt phong cách A · Sticker ấm. Mỗi hướng dưới đây hiện ở 4 khoảnh khắc: chào ở Trang chủ, đang nghe bạn nói, ăn mừng ở Debrief, màn trống. Tất cả là SVG vẽ tay (mỗi hình vài KB), chỉ tải khi cần.</p>
+
+<style>
+  .mrow { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:10px 0 6px; }
+  .mcell { background:#F6F0E4; border:2.5px solid #1E2A44; box-shadow:3px 3px 0 #1E2A44; border-radius:16px; padding:10px; text-align:center; font:600 11.5px system-ui,sans-serif; color:#1E2A44; }
+  .mcell svg { width:100%; height:110px; display:block; }
+  .opt-title { font:800 17px system-ui,sans-serif; color:#1E2A44; margin-top:4px; }
+  .opt-desc { font:500 13px system-ui,sans-serif; color:#475069; margin:4px 0 2px; }
+  .optbox { padding:16px; margin-bottom:18px; }
+</style>
+
+<div class="options">
+
+<div class="option optbox" data-choice="bong" onclick="toggleSelect(this)">
+  <div class="letter">1</div>
+  <div class="content" style="width:100%">
+    <div class="opt-title">"Bóng" — bong bóng thoại biết nói</div>
+    <div class="opt-desc">Gắn thẳng với việc <b>nói</b>. Đổi biểu cảm bằng mắt, miệng và sóng âm. Dễ vẽ thêm tư thế, dễ giữ đồng bộ.</div>
+    <div class="mrow">
+      <div class="mcell"><svg viewBox="0 0 120 110"><path d="M20 12h80a10 10 0 0 1 10 10v46a10 10 0 0 1-10 10H52l-22 18V78H20a10 10 0 0 1-10-10V22a10 10 0 0 1 10-10z" fill="#FFC94D" stroke="#1E2A44" stroke-width="3"/><circle cx="46" cy="40" r="5" fill="#1E2A44"/><circle cx="74" cy="40" r="5" fill="#1E2A44"/><path d="M46 54q14 12 28 0" stroke="#1E2A44" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="36" cy="52" r="5" fill="#FF9B7A" opacity=".7"/><circle cx="84" cy="52" r="5" fill="#FF9B7A" opacity=".7"/><path d="M108 30l8-8M110 44h8" stroke="#1E2A44" stroke-width="3" stroke-linecap="round"/></svg>Xin chào!</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><path d="M20 12h80a10 10 0 0 1 10 10v46a10 10 0 0 1-10 10H52l-22 18V78H20a10 10 0 0 1-10-10V22a10 10 0 0 1 10-10z" fill="#C9F2D6" stroke="#1E2A44" stroke-width="3"/><circle cx="46" cy="42" r="6" fill="#fff" stroke="#1E2A44" stroke-width="3"/><circle cx="74" cy="42" r="6" fill="#fff" stroke="#1E2A44" stroke-width="3"/><circle cx="47" cy="43" r="2.5" fill="#1E2A44"/><circle cx="75" cy="43" r="2.5" fill="#1E2A44"/><ellipse cx="60" cy="60" rx="5" ry="4" fill="#1E2A44"/><g stroke="#1E2A44" stroke-width="3" stroke-linecap="round"><path d="M30 30v8M36 26v16M84 26v16M90 30v8"/></g></svg>Đang nghe…</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><g fill="#FF7A45"><rect x="8" y="8" width="6" height="6" transform="rotate(20 11 11)"/><rect x="104" y="14" width="6" height="6" transform="rotate(-15 107 17)"/></g><circle cx="98" cy="96" r="3.5" fill="#6D9BFF"/><circle cx="16" cy="90" r="3.5" fill="#FFC94D" stroke="#1E2A44" stroke-width="1.5"/><path d="M20 16h80a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H52l-22 18V80H20a10 10 0 0 1-10-10V26a10 10 0 0 1 10-10z" fill="#FFD6E5" stroke="#1E2A44" stroke-width="3"/><path d="M40 42q6-8 12 0M68 42q6-8 12 0" stroke="#1E2A44" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M44 54q16 18 32 0z" fill="#1E2A44"/><path d="M52 60q8 5 16 0" fill="#FF7A45"/></svg>Lên chặng!</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><path d="M20 22h80a10 10 0 0 1 10 10v40a10 10 0 0 1-10 10H52l-22 16V82H20a10 10 0 0 1-10-10V32a10 10 0 0 1 10-10z" fill="#E9E3D4" stroke="#1E2A44" stroke-width="3"/><path d="M40 50q6 4 12 0M68 50q6 4 12 0" stroke="#1E2A44" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M54 64h12" stroke="#1E2A44" stroke-width="3" stroke-linecap="round"/><text x="92" y="18" font-family="system-ui" font-weight="800" font-size="14" fill="#1E2A44">z</text><text x="102" y="10" font-family="system-ui" font-weight="800" font-size="10" fill="#1E2A44">z</text></svg>Chưa có lỗi nào</div>
+    </div>
+  </div>
+</div>
+
+<div class="option optbox" data-choice="vet" onclick="toggleSelect(this)">
+  <div class="letter">2</div>
+  <div class="content" style="width:100%">
+    <div class="opt-title">"Vẹt nhỏ" — một nhân vật con vật</div>
+    <div class="opt-desc">Ấm áp, dễ thương nhất, gần cách làm của StudyChill. Vẹt là loài "bắt chước tiếng nói" nên hợp chủ đề, nhưng nhiều app ngôn ngữ đã dùng chim. Vẽ đẹp và nhất quán khó hơn hẳn, nên cần người vẽ hoặc một bộ hình chuyên nghiệp.</div>
+    <div class="mrow">
+      <div class="mcell"><svg viewBox="0 0 120 110"><ellipse cx="60" cy="66" rx="32" ry="34" fill="#7FD49B" stroke="#1E2A44" stroke-width="3"/><ellipse cx="60" cy="76" rx="18" ry="20" fill="#FFF3D6"/><circle cx="48" cy="54" r="5" fill="#1E2A44"/><circle cx="72" cy="54" r="5" fill="#1E2A44"/><path d="M54 62q6 10 12 0z" fill="#FFC94D" stroke="#1E2A44" stroke-width="2.5"/><path d="M50 32q10-18 20 0" fill="#FF7A45" stroke="#1E2A44" stroke-width="3"/><path d="M92 58q16-10 14-24" stroke="#1E2A44" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Xin chào!</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><ellipse cx="60" cy="66" rx="32" ry="34" fill="#7FD49B" stroke="#1E2A44" stroke-width="3"/><ellipse cx="60" cy="76" rx="18" ry="20" fill="#FFF3D6"/><circle cx="48" cy="54" r="6" fill="#fff" stroke="#1E2A44" stroke-width="3"/><circle cx="72" cy="54" r="6" fill="#fff" stroke="#1E2A44" stroke-width="3"/><circle cx="49" cy="55" r="2.5" fill="#1E2A44"/><circle cx="73" cy="55" r="2.5" fill="#1E2A44"/><path d="M55 64h10l-5 7z" fill="#FFC94D" stroke="#1E2A44" stroke-width="2.5"/><path d="M50 32q10-18 20 0" fill="#FF7A45" stroke="#1E2A44" stroke-width="3"/><g stroke="#1E2A44" stroke-width="3" stroke-linecap="round"><path d="M16 56v10M22 50v22M98 50v22M104 56v10"/></g></svg>Đang nghe…</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><ellipse cx="60" cy="68" rx="32" ry="34" fill="#7FD49B" stroke="#1E2A44" stroke-width="3"/><ellipse cx="60" cy="78" rx="18" ry="20" fill="#FFF3D6"/><path d="M42 56q6-8 12 0M66 56q6-8 12 0" stroke="#1E2A44" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M52 64q8 14 16 0z" fill="#FFC94D" stroke="#1E2A44" stroke-width="2.5"/><path d="M28 54q-18-16-14-34M92 54q18-16 14-34" stroke="#1E2A44" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="10" y="10" width="6" height="6" fill="#FF7A45" transform="rotate(20 13 13)"/><circle cx="104" cy="96" r="3.5" fill="#6D9BFF"/></svg>Lên chặng!</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><ellipse cx="60" cy="70" rx="32" ry="30" fill="#A9DDB9" stroke="#1E2A44" stroke-width="3"/><ellipse cx="60" cy="80" rx="18" ry="16" fill="#FFF3D6"/><path d="M42 62q6 4 12 0M66 62q6 4 12 0" stroke="#1E2A44" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M55 70h10l-5 6z" fill="#FFC94D" stroke="#1E2A44" stroke-width="2.5"/><text x="90" y="28" font-family="system-ui" font-weight="800" font-size="14" fill="#1E2A44">z</text><text x="100" y="18" font-family="system-ui" font-weight="800" font-size="10" fill="#1E2A44">z</text></svg>Chưa có lỗi nào</div>
+    </div>
+  </div>
+</div>
+
+<div class="option optbox" data-choice="none" onclick="toggleSelect(this)">
+  <div class="letter">3</div>
+  <div class="content" style="width:100%">
+    <div class="opt-title">Không linh vật — chỉ dùng sticker biểu tượng</div>
+    <div class="opt-desc">Micro, sóng âm, ngôi sao, cờ chặng theo cùng phong cách sticker. Nhẹ nhất, trung tính, hợp với người lớn đi làm. Nhưng thiếu một "người bạn" tạo cảm xúc.</div>
+    <div class="mrow">
+      <div class="mcell"><svg viewBox="0 0 120 110"><rect x="44" y="14" width="32" height="52" rx="16" fill="#FFC94D" stroke="#1E2A44" stroke-width="3"/><path d="M32 52q0 26 28 26t28-26M60 78v16M44 96h32" stroke="#1E2A44" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Nói ngay</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><g stroke="#1E2A44" stroke-width="5" stroke-linecap="round"><path d="M20 50v10M32 38v34M44 28v54M56 42v26M68 22v66M80 36v38M92 46v18"/></g><circle cx="100" cy="20" r="8" fill="#C9F2D6" stroke="#1E2A44" stroke-width="2.5"/></svg>Đang nghe…</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><path d="M60 10l13 27 30 4-22 21 5 30-26-14-26 14 5-30-22-21 30-4z" fill="#FFC94D" stroke="#1E2A44" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="12" width="6" height="6" fill="#FF7A45"/><circle cx="106" cy="94" r="3.5" fill="#6D9BFF"/></svg>Lên chặng!</div>
+      <div class="mcell"><svg viewBox="0 0 120 110"><path d="M36 20v76" stroke="#1E2A44" stroke-width="4" stroke-linecap="round"/><path d="M38 22h46l-10 14 10 14H38z" fill="#C9F2D6" stroke="#1E2A44" stroke-width="3" stroke-linejoin="round"/></svg>Chưa có lỗi nào</div>
+    </div>
+  </div>
+</div>
+
+</div>

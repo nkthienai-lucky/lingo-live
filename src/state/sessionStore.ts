@@ -356,7 +356,7 @@ async function runPlacementWithGuard(
     },
   }));
   try {
-    const { executePlacementEvaluation } = await loadPlacementRunner();
+    const { executePlacementEvaluation, placementJourneyAnchor } = await loadPlacementRunner();
     const { outcome, nextState } = await executePlacementEvaluation({
       state: current,
       skipped,
@@ -365,10 +365,12 @@ async function runPlacementWithGuard(
     if (reqSeq !== placementRequestSeq) {
       return outcome;
     }
+    const journeyAnchor = placementJourneyAnchor(current, skipped, outcome);
     await useAppStore.getState().selectSetupAxis({
       language: current.language,
       track: outcome.recommendedTrack,
       band: outcome.recommendedBand,
+      ...(journeyAnchor ? { journeyAnchor } : {}),
     });
     if (reqSeq !== placementRequestSeq) {
       return outcome;

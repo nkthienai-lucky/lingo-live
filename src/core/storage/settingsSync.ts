@@ -7,6 +7,7 @@ import {
   SessionRecordSchema,
   parseWithSchema,
 } from './schemas';
+import { mergeJourneyAnchors, type JourneyAnchorMap } from './journeyAnchors';
 import type { AppSettings, SyncEntityEnvelope } from './types';
 import {
   UX_V2_SETTINGS_DEFAULTS,
@@ -20,6 +21,7 @@ export type SyncableEntityType =
   'settings' | 'sessions' | 'mistakes' | 'phrasebook' | 'customScenarios';
 
 export { UX_V2_SETTINGS_DEFAULTS, resolveUxSettings };
+export { mergeJourneyAnchors, type JourneyAnchorMap };
 export type { ResolvedUxSettings };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -35,7 +37,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   vadSilenceMs: 1200,
   slowModeRate: 1.0,
   transcriptLevel: 2,
-  theme: 'system',
+  theme: 'light',
   voiceByLanguage: {},
   audioQuotaMb: 50,
   maxAudioSessions: 15,
@@ -115,8 +117,9 @@ export function mergeCompletedSituationIds(
 }
 
 /**
- * Merges monotonic `studyPathProgress` and `completedSituationIds` into `existingSettings`
- * when an incoming settings record is older or tied in LWW; returns `null` if unchanged.
+ * Merges monotonic `studyPathProgress`, `completedSituationIds` and `speakingJourneyByLanguage`
+ * into `existingSettings` when an incoming settings record is older or tied in LWW; returns
+ * `null` if unchanged.
  */
 export function mergeMonotonicSettingsFields(
   existingSettings: AppSettings,
@@ -130,24 +133,34 @@ export function mergeMonotonicSettingsFields(
     existingSettings.completedSituationIds,
     incomingSettings.completedSituationIds,
   );
+  const mergedAnchors = mergeJourneyAnchors(
+    existingSettings.speakingJourneyByLanguage,
+    incomingSettings.speakingJourneyByLanguage,
+  );
   const progressChanged = !areRecordsEquivalent(existingSettings.studyPathProgress, unionProgress);
   const completedChanged = !areRecordsEquivalent(
     existingSettings.completedSituationIds,
     unionCompleted,
   );
-  if (!progressChanged && !completedChanged) {
+  const anchorsChanged = !areRecordsEquivalent(
+    existingSettings.speakingJourneyByLanguage,
+    mergedAnchors,
+  );
+  if (!progressChanged && !completedChanged && !anchorsChanged) {
     return null;
   }
   return {
     ...existingSettings,
     ...(unionProgress !== undefined ? { studyPathProgress: unionProgress } : {}),
     ...(unionCompleted !== undefined ? { completedSituationIds: unionCompleted } : {}),
+    ...(mergedAnchors !== undefined ? { speakingJourneyByLanguage: mergedAnchors } : {}),
   };
 }
 
 /**
  * Preserves local-only sync endpoint/cursor/toggle fields and unions monotonic
- * `studyPathProgress` + `completedSituationIds` when applying incoming remote/backup settings.
+ * `studyPathProgress` + `completedSituationIds` + `speakingJourneyByLanguage` when applying
+ * incoming remote/backup settings.
  */
 export function mergeLocalSyncFields(
   incoming: AppSettings,
@@ -162,6 +175,10 @@ export function mergeLocalSyncFields(
     localBase.completedSituationIds,
     incoming.completedSituationIds,
   );
+  const mergedAnchors = mergeJourneyAnchors(
+    localBase.speakingJourneyByLanguage,
+    incoming.speakingJourneyByLanguage,
+  );
   const merged: AppSettings = {
     ...incoming,
     id: 'default',
@@ -170,6 +187,7 @@ export function mergeLocalSyncFields(
     ...(mergedCompletedSituations !== undefined
       ? { completedSituationIds: mergedCompletedSituations }
       : {}),
+    ...(mergedAnchors !== undefined ? { speakingJourneyByLanguage: mergedAnchors } : {}),
   };
   if (resetCursorAndLastSynced) {
     merged.syncCursor = null;

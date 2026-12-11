@@ -1,0 +1,165 @@
+<h2>Phong cách nào làm việc luyện nói thấy vui nhất?</h2>
+<p class="subtitle">Cùng một màn Trang chủ (mobile), ba cách khoác áo. Font vẫn là font hệ thống, linh vật chỉ là hình tạm. Hai việc đó mình hỏi riêng sau. Bấm để chọn, hoặc nói "A nhưng lấy X của C".</p>
+
+<style>
+  .phones { display:flex; gap:28px; flex-wrap:wrap; justify-content:center; margin-top:18px; }
+  .phone { width:300px; border-radius:30px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.18); font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; position:relative; }
+  .phone * { box-sizing:border-box; }
+  .ph-in { padding:14px 14px 74px; min-height:600px; }
+  .ph-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .logo { font-weight:800; font-size:16px; display:flex; gap:6px; align-items:center; }
+  .streak { font-weight:700; font-size:12px; padding:4px 10px; border-radius:999px; }
+  .hero { padding:14px; border-radius:20px; margin-bottom:12px; position:relative; }
+  .eyebrow { font-size:10px; letter-spacing:.12em; font-weight:800; text-transform:uppercase; }
+  .hero h4 { padding-right:52px; margin:6px 0 8px; font-size:21px; line-height:1.15; font-weight:850; }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:12px; }
+  .chip { font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:999px; }
+  .cta { width:100%; border:0; font-weight:800; font-size:15px; padding:12px; border-radius:14px; display:flex; justify-content:center; gap:8px; align-items:center; }
+  .stage { padding:12px; border-radius:18px; margin-bottom:12px; }
+  .stage-h { display:flex; justify-content:space-between; font-size:12px; font-weight:800; margin-bottom:8px; }
+  .dots { display:flex; align-items:center; margin:6px 0 10px; }
+  .dot { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; flex:none; }
+  .line { height:3px; flex:1; }
+  .xp { height:8px; border-radius:999px; overflow:hidden; }
+  .xp > i { display:block; height:100%; width:60%; border-radius:999px; }
+  .xp-t { font-size:10.5px; margin-top:5px; font-weight:600; }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mode { padding:10px; border-radius:16px; min-height:74px; }
+  .mode b { display:block; font-size:13px; margin-top:4px; }
+  .mode span { font-size:10.5px; }
+  .tabs { position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-around; padding:10px 6px 14px; font-size:10.5px; font-weight:700; }
+  .tabs div { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .ti { width:18px; height:18px; border-radius:6px; }
+  .bubble { position:absolute; right:12px; top:-6px; width:58px; height:52px; }
+  .mark { padding:0 4px; border-radius:4px; }
+  .lbl { text-align:center; margin-top:10px; font-weight:800; }
+  .lbl small { display:block; font-weight:500; opacity:.75; max-width:300px; margin:4px auto 0; }
+
+  /* A — Sticker ấm */
+  .A { background:#F6F0E4; color:#1E2A44; }
+  .A .streak { background:#FFE2B8; color:#7A3B00; border:2px solid #1E2A44; }
+  .A .hero { background:#fff; border:2.5px solid #1E2A44; box-shadow:4px 4px 0 #1E2A44; }
+  .A .eyebrow { color:#C2410C; }
+  .A .mark { background:#FFC94D; }
+  .A .chip { background:#EEF2FF; border:1.5px solid #1E2A44; }
+  .A .cta { background:#FF7A45; color:#1E2A44; border:2.5px solid #1E2A44; box-shadow:3px 3px 0 #1E2A44; }
+  .A .stage { background:#1E2A44; color:#fff; }
+  .A .dot { background:#33415f; color:#c7d2fe; } .A .dot.on { background:#FFC94D; color:#1E2A44; } .A .dot.cur { background:#FF7A45; color:#1E2A44; box-shadow:0 0 0 3px #fff; }
+  .A .line { background:#33415f; } .A .line.on { background:#FFC94D; }
+  .A .xp { background:#33415f; } .A .xp > i { background:#FFC94D; }
+  .A .mode { border:2px solid #1E2A44; box-shadow:3px 3px 0 #1E2A44; }
+  .A .m1 { background:#C9F2D6; } .A .m2 { background:#FFD6E5; }
+  .A .tabs { background:#fff; border-top:2.5px solid #1E2A44; } .A .ti { background:#d9d2c3; } .A .tabs .on { color:#C2410C; } .A .tabs .on .ti { background:#FF7A45; }
+
+  /* B — Năng lượng tươi */
+  .B { background:#FFFFFF; color:#1B1446; }
+  .B .streak { background:linear-gradient(90deg,#FF8A00,#FF3D77); color:#fff; }
+  .B .hero { background:linear-gradient(135deg,#6D4CFF,#9B5CFF 55%,#FF5CA8); color:#fff; box-shadow:0 10px 22px rgba(109,76,255,.35); }
+  .B .eyebrow { color:#FFE16B; }
+  .B .mark { background:rgba(255,255,255,.25); }
+  .B .chip { background:rgba(255,255,255,.2); color:#fff; }
+  .B .cta { background:#FFE16B; color:#1B1446; border-bottom:4px solid #E0B400; }
+  .B .stage { background:#F4F1FF; }
+  .B .dot { background:#E3DDFF; color:#6D4CFF; } .B .dot.on { background:#6D4CFF; color:#fff; } .B .dot.cur { background:#FF3D77; color:#fff; transform:scale(1.15); }
+  .B .line { background:#E3DDFF; } .B .line.on { background:#6D4CFF; }
+  .B .xp { background:#E3DDFF; } .B .xp > i { background:linear-gradient(90deg,#00C2A8,#6D4CFF); }
+  .B .mode { color:#fff; border-bottom:4px solid rgba(0,0,0,.18); }
+  .B .m1 { background:#00B894; } .B .m2 { background:#FF8A00; }
+  .B .tabs { background:#fff; box-shadow:0 -4px 16px rgba(27,20,70,.08); } .B .ti { background:#E3DDFF; } .B .tabs .on { color:#6D4CFF; } .B .tabs .on .ti { background:#6D4CFF; }
+
+  /* C — Dịu & sóng âm */
+  .C { background:linear-gradient(180deg,#FDF3EC 0%,#EEF0FF 60%,#E9F6F3 100%); color:#2A2F45; }
+  .C .streak { background:rgba(255,255,255,.7); color:#B45309; border:1px solid rgba(180,83,9,.2); }
+  .C .hero { background:rgba(255,255,255,.72); border:1px solid rgba(255,255,255,.9); box-shadow:0 8px 24px rgba(80,90,160,.12); backdrop-filter:blur(8px); }
+  .C .eyebrow { color:#7C6FD6; }
+  .C .mark { background:linear-gradient(transparent 55%,#FFD8C2 55%); border-radius:0; }
+  .C .chip { background:#F1EEFF; color:#5B50B8; }
+  .C .cta { background:linear-gradient(90deg,#7C6FD6,#5CB8B2); color:#fff; border-radius:999px; box-shadow:0 6px 16px rgba(124,111,214,.35); }
+  .C .stage { background:rgba(255,255,255,.6); border:1px solid rgba(255,255,255,.9); }
+  .C .dot { background:#E6E3F8; color:#8A84B8; } .C .dot.on { background:#B9B1F0; color:#fff; } .C .dot.cur { background:#7C6FD6; color:#fff; box-shadow:0 0 0 4px rgba(124,111,214,.2); }
+  .C .line { background:#E6E3F8; } .C .line.on { background:#B9B1F0; }
+  .C .xp { background:#E6E3F8; } .C .xp > i { background:linear-gradient(90deg,#FFB38A,#7C6FD6); }
+  .C .mode { background:rgba(255,255,255,.65); border:1px solid rgba(255,255,255,.9); }
+  .C .m1 b { color:#2F8F86; } .C .m2 b { color:#C2410C; }
+  .C .tabs { background:rgba(255,255,255,.8); backdrop-filter:blur(8px); } .C .ti { background:#E6E3F8; border-radius:50%; } .C .tabs .on { color:#7C6FD6; } .C .tabs .on .ti { background:#7C6FD6; }
+</style>
+
+<div class="phones">
+  <!-- A -->
+  <div class="card" data-choice="A" onclick="toggleSelect(this)" style="background:none;border:0;box-shadow:none">
+    <div class="phone A"><div class="ph-in">
+      <div class="ph-top"><div class="logo">◖◗ LingoLive</div><div class="streak">🔥 3 ngày</div></div>
+      <div class="hero">
+        <svg class="bubble" viewBox="0 0 60 54"><path d="M8 4h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H26l-12 10v-10H8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z" fill="#FFC94D" stroke="#1E2A44" stroke-width="2.5"/><circle cx="22" cy="20" r="3" fill="#1E2A44"/><circle cx="38" cy="20" r="3" fill="#1E2A44"/><path d="M22 28q8 6 16 0" stroke="#1E2A44" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+        <div class="eyebrow">Hôm nay · Roleplay</div>
+        <h4>Gọi đồ uống ở quán <span class="mark">cà phê</span></h4>
+        <div class="chips"><span class="chip">A2</span><span class="chip">3 phút</span><span class="chip">+30 XP</span></div>
+        <button class="cta">🎙 Nói ngay</button>
+      </div>
+      <div class="stage">
+        <div class="stage-h"><span>Chặng 2 · Bắt nhịp</span><span>A2</span></div>
+        <div class="dots"><div class="dot on">A0</div><div class="line on"></div><div class="dot on">A1</div><div class="line on"></div><div class="dot cur">A2</div><div class="line"></div><div class="dot">B1</div><div class="line"></div><div class="dot">B2</div></div>
+        <div class="xp"><i></i></div><div class="xp-t">120 / 200 XP tới checkpoint B1</div>
+      </div>
+      <div class="modes">
+        <div class="mode m1">💬<b>Roleplay</b><span>Đóng vai đời thường</span></div>
+        <div class="mode m2">🎯<b>Phát âm</b><span>Sửa từng âm</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div class="on"><i class="ti"></i>Nói</div><div><i class="ti"></i>Khám phá</div><div><i class="ti"></i>Ôn tập</div><div><i class="ti"></i>Cài đặt</div></div>
+    </div>
+    <div class="lbl">A · Sticker ấm<small>Nền kem, viền mực đậm, bóng lệch cứng, nhấn cam và vàng. Như cuốn sổ tay dán sticker: thân thiện, có cá tính.</small></div>
+  </div>
+
+  <!-- B -->
+  <div class="card" data-choice="B" onclick="toggleSelect(this)" style="background:none;border:0;box-shadow:none">
+    <div class="phone B"><div class="ph-in">
+      <div class="ph-top"><div class="logo" style="color:#6D4CFF">◖◗ LingoLive</div><div class="streak">🔥 3 ngày</div></div>
+      <div class="hero">
+        <svg class="bubble" viewBox="0 0 60 54"><path d="M8 4h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H26l-12 10v-10H8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z" fill="#fff"/><circle cx="22" cy="20" r="3.4" fill="#6D4CFF"/><circle cx="38" cy="20" r="3.4" fill="#6D4CFF"/><path d="M22 28q8 6 16 0" stroke="#FF3D77" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+        <div class="eyebrow">Hôm nay · Roleplay</div>
+        <h4>Gọi đồ uống ở quán <span class="mark">cà phê</span></h4>
+        <div class="chips"><span class="chip">A2</span><span class="chip">3 phút</span><span class="chip">+30 XP</span></div>
+        <button class="cta">🎙 Nói ngay</button>
+      </div>
+      <div class="stage">
+        <div class="stage-h"><span>Chặng 2 · Bắt nhịp</span><span style="color:#6D4CFF">A2</span></div>
+        <div class="dots"><div class="dot on">A0</div><div class="line on"></div><div class="dot on">A1</div><div class="line on"></div><div class="dot cur">A2</div><div class="line"></div><div class="dot">B1</div><div class="line"></div><div class="dot">B2</div></div>
+        <div class="xp"><i></i></div><div class="xp-t">120 / 200 XP tới checkpoint B1</div>
+      </div>
+      <div class="modes">
+        <div class="mode m1">💬<b>Roleplay</b><span>Đóng vai đời thường</span></div>
+        <div class="mode m2">🎯<b>Phát âm</b><span>Sửa từng âm</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div class="on"><i class="ti"></i>Nói</div><div><i class="ti"></i>Khám phá</div><div><i class="ti"></i>Ôn tập</div><div><i class="ti"></i>Cài đặt</div></div>
+    </div>
+    <div class="lbl">B · Năng lượng tươi<small>Nền trắng, gradient tím-hồng, màu bão hòa, nút dày có gờ dưới. Giống game: nhiều năng lượng, kích thích.</small></div>
+  </div>
+
+  <!-- C -->
+  <div class="card" data-choice="C" onclick="toggleSelect(this)" style="background:none;border:0;box-shadow:none">
+    <div class="phone C"><div class="ph-in">
+      <div class="ph-top"><div class="logo" style="color:#5B50B8">◖◗ LingoLive</div><div class="streak">🔥 3 ngày</div></div>
+      <div class="hero">
+        <svg class="bubble" viewBox="0 0 60 54"><defs><linearGradient id="gc" x1="0" x2="1"><stop offset="0" stop-color="#FFB38A"/><stop offset="1" stop-color="#B9B1F0"/></linearGradient></defs><path d="M8 4h44a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H26l-12 10v-10H8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z" fill="url(#gc)"/><circle cx="22" cy="20" r="3" fill="#2A2F45"/><circle cx="38" cy="20" r="3" fill="#2A2F45"/><path d="M22 28q8 6 16 0" stroke="#2A2F45" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+        <div class="eyebrow">Hôm nay · Roleplay</div>
+        <h4>Gọi đồ uống ở quán <span class="mark">cà phê</span></h4>
+        <div class="chips"><span class="chip">A2</span><span class="chip">3 phút</span><span class="chip">+30 XP</span></div>
+        <button class="cta">🎙 Nói ngay</button>
+      </div>
+      <div class="stage">
+        <div class="stage-h"><span>Chặng 2 · Bắt nhịp</span><span style="color:#7C6FD6">A2</span></div>
+        <div class="dots"><div class="dot on">A0</div><div class="line on"></div><div class="dot on">A1</div><div class="line on"></div><div class="dot cur">A2</div><div class="line"></div><div class="dot">B1</div><div class="line"></div><div class="dot">B2</div></div>
+        <div class="xp"><i></i></div><div class="xp-t">120 / 200 XP tới checkpoint B1</div>
+      </div>
+      <div class="modes">
+        <div class="mode m1">💬<b>Roleplay</b><span>Đóng vai đời thường</span></div>
+        <div class="mode m2">🎯<b>Phát âm</b><span>Sửa từng âm</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div class="on"><i class="ti"></i>Nói</div><div><i class="ti"></i>Khám phá</div><div><i class="ti"></i>Ôn tập</div><div><i class="ti"></i>Cài đặt</div></div>
+    </div>
+    <div class="lbl">C · Dịu &amp; sóng âm<small>Gradient pastel đào-tím-ngọc, card kính mờ, nút bo tròn. Thư thái, ít áp lực khi nói, cảm giác cao cấp.</small></div>
+  </div>
+</div>

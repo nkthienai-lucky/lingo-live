@@ -133,7 +133,7 @@ export function ShareSummaryPanel({ session }: ShareSummaryPanelProps) {
           checked={includeTranscript}
           aria-describedby={hintId}
           onChange={(event) => setIncludeTranscript(event.target.checked)}
-          className="lingo-focusable mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent-solid-bg)]"
+          className="lingo-focusable mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent-strong)]"
         />
         <div className="flex flex-col">
           <label htmlFor={checkboxId} className="text-sm font-medium text-[var(--text-primary)]">

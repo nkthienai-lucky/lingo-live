@@ -4,6 +4,7 @@ import '../../../locales/lazy/nav';
 import type { SpeakingDomainId } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import type { CatalogStatusFilter } from '../../../state/uiEphemeralStore';
+import { ACCENT_EDGE } from '../ui/accentEdge';
 import { SelectField } from '../ui/SelectField';
 import { SPEAKING_DOMAINS } from './catalogDisplay';
 import { formatDomainLabel } from './catalogLabels';
@@ -34,7 +35,7 @@ export function CatalogLevelTabs({
             onClick={() => onSelect(spec.key)}
             className={`lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
               active
-                ? 'border-[var(--accent-solid-bg)] bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+                ? `border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent ${ACCENT_EDGE}`
                 : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
             }`}
           >
@@ -113,7 +114,7 @@ export function CatalogSearchRow({
         aria-haspopup="dialog"
         disabled={isSessionLocked}
         onClick={onOpenAi}
-        className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] lg:w-auto lg:justify-self-end"
+        className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] lg:w-auto lg:justify-self-end"
       >
         <Sparkles className="h-4 w-4" aria-hidden="true" />
         <span>{t('uxNav.catalog.ai.open')}</span>

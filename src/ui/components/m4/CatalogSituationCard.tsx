@@ -221,7 +221,7 @@ export function CatalogSituationCard({
           disabled={!canStartLive}
           title={!hasActiveKey ? t('components.catalogBrowser.needKey') : undefined}
           onClick={() => onStart(sit)}
-          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-2xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
+          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-2xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
         >
           <Mic className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.catalogBrowser.speakNow')}</span>

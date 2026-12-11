@@ -83,7 +83,7 @@ export function PwaUpdateBanner() {
           onClick={() => {
             void handleReload();
           }}
-          className="lingo-press lingo-focusable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--accent-solid-bg)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+          className="lingo-press lingo-focusable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent-solid px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('components.pwaUpdateBanner.reloadAction')}</span>

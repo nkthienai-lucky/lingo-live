@@ -13,6 +13,8 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 720 },
 } as const;
 const SCHEMES: Scheme[] = ['light', 'dark'];
+// No service worker: its one-off "ready offline" toast (timing-dependent) would cover part of a picture.
+test.use({ serviceWorkers: 'block' });
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`UX v2 visual baseline (${viewportName})`, () => {

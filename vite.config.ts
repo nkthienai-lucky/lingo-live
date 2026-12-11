@@ -74,8 +74,8 @@ export default defineConfig(({ mode }) => {
           start_url: '/',
           scope: '/',
           display: 'standalone',
-          background_color: '#090b10',
-          theme_color: '#090b10',
+          background_color: '#f6f0e4',
+          theme_color: '#f6f0e4',
           // Launcher shortcuts only pre-select a screen (`parseDeepLink`); starting a session still
           // needs a tap (`ADR-002`).
           shortcuts: [
@@ -112,7 +112,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,wav}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,wav}'],
           globIgnores: ['404.html'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/worklets\//, /^\/packs\//],

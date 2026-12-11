@@ -256,6 +256,7 @@ describe('App shell (WP-1.4)', () => {
     useAppStore.setState({ bootstrapped: true, theme: 'system' });
     render(<App />);
     const darkColor = meta.getAttribute('content');
+    expect(document.documentElement.dataset.theme).toBe('system');
     expect(listeners.length).toBeGreaterThan(0);
     act(() => {
       dark = false;
@@ -264,6 +265,26 @@ describe('App shell (WP-1.4)', () => {
     expect(meta.getAttribute('content')).not.toBe(darkColor);
     expect(window.localStorage.getItem('lingo.theme.v1')).toBe('system');
     meta.remove();
+  });
+
+  it('keeps the pre-paint theme until bootstrap: the light store default does not clobber it (UX-1.5)', () => {
+    document.documentElement.dataset.theme = 'dark';
+    window.localStorage.setItem('lingo.theme.v1', 'dark');
+    useAppStore.setState({
+      bootstrapped: false,
+      bootstrap: vi.fn(() => new Promise<void>(() => undefined)),
+    });
+    expect(useAppStore.getState().theme).toBe('light');
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('lingo.theme.v1')).toBe('dark');
+
+    act(() => {
+      useAppStore.setState({ bootstrapped: true });
+    });
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('lingo.theme.v1')).toBe('light');
+    delete document.documentElement.dataset.theme;
   });
 
   it('renders a global lastAppError through ErrorSurface with its recovery CTA', () => {

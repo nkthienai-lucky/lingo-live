@@ -1,9 +1,10 @@
 import '../../../locales/lazy/components';
-import { Bookmark, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { LanguageProfile } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { SelectField } from '../ui/SelectField';
+import { BongSleep } from '../mascot/BongSleep';
 import type { MasteryFilter } from './filterPhrases';
 
 /** Small presentational pieces of the Phrasebook panel (filters and empty states). */
@@ -74,9 +75,7 @@ export function PhraseSearchField({
 export function PhrasebookEmpty({ onGoHome }: { onGoHome: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[linear-gradient(165deg,var(--tint-success-bg)_0%,var(--bg-elevated)_48%,var(--bg-surface)_100%)] p-8 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-1 ring-[var(--state-success)]/25">
-        <Bookmark className="h-6 w-6" aria-hidden="true" />
-      </div>
+      <BongSleep size={88} />
       <div className="flex max-w-md flex-col gap-1">
         <p className="text-sm font-semibold text-[var(--text-primary)]">
           {t('uxReview.phrase.emptyTitle')}
@@ -88,7 +87,7 @@ export function PhrasebookEmpty({ onGoHome }: { onGoHome: () => void }) {
       <button
         type="button"
         onClick={onGoHome}
-        className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
+        className="lingo-press lingo-focusable min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]"
       >
         {t('components.phrasebookPanel.emptyCta')}
       </button>

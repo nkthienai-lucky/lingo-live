@@ -13,6 +13,8 @@ import {
 import { ExamScorerRegistry } from '../core/scoring/ExamScorer';
 import { stripJaRubyAnnotations } from '../core/languages/JaRubyParser';
 import { mergeEvaluationMistakes } from '../core/scoring/MistakeBankManager';
+// Static is fine here: this runner is itself a lazy chunk, so the engine stays out of the entry.
+import { computeSessionXpAward } from '../core/scoring/xpProgress';
 import type { PlatformAdapters } from '../core/storage/ports';
 import { EvaluationResultSchema, parseWithSchema } from '../core/storage/schemas';
 import { BUILTIN_LANGUAGE_CODES } from '../core/storage/schemas';
@@ -55,6 +57,30 @@ export interface RunEvaluatorParams {
   injectedMistakes: MistakeEntry[];
   nowFn: () => number;
   isPartialExam: boolean;
+}
+
+/**
+ * Adds `xpAwarded` on a session's first save only (`WP-1.5c`): a re-save (re-grade) keeps the
+ * stored award. Priors are the store's sessions minus this id. Never throws: if the computation
+ * fails the session is saved without an award (`resolveSessionXp` rebuilds it later).
+ */
+function withXpAward(session: SessionRecord): SessionRecord {
+  if (session.xpAwarded) {
+    return session;
+  }
+  try {
+    const priors = useAppStore.getState().sessions.filter((x) => x.id !== session.id);
+    return { ...session, xpAwarded: computeSessionXpAward(session, priors) };
+  } catch {
+    return session;
+  }
+}
+
+/** Best-effort `self` journey anchor after a saved session; never blocks the Debrief. */
+function ensureJourneyAnchorInBackground(session: SessionRecord): void {
+  void Promise.resolve()
+    .then(() => useAppStore.getState().ensureJourneyAnchor?.(session.language))
+    .catch(() => undefined);
 }
 
 /**
@@ -101,11 +127,11 @@ async function runEvaluation(
 
   if (baseSession.mode === 'interpret') {
     const updatedAt = nowFn();
-    const interpretSession: SessionRecord = {
+    const interpretSession = withXpAward({
       ...baseSession,
       updatedAt,
       evaluationMode: 'interpret_summary',
-    };
+    });
     let saveError: LingoAppError | null = null;
     try {
       await adapters.localDb.saveSessionWithAudio(interpretSession, wavBlobsToPersist);
@@ -115,6 +141,7 @@ async function runEvaluation(
       useAppStore
         .getState()
         .recordCompletedSession(interpretSession, useAppStore.getState().mistakes);
+      ensureJourneyAnchorInBackground(interpretSession);
     } catch (err) {
       if (isStale()) {
         return;
@@ -371,7 +398,7 @@ async function runEvaluation(
     ]),
   );
 
-  const finalSession: SessionRecord = {
+  const finalSession = withXpAward({
     ...baseSession,
     updatedAt,
     ...(maxRawScore !== undefined ? { maxRawScore } : {}),
@@ -380,7 +407,7 @@ async function runEvaluation(
     fillerCount: evaluation.contextualFillerCount ?? 0,
     evaluation,
     evaluationMode,
-  };
+  });
 
   const mergedMistakes =
     evalError === null
@@ -411,6 +438,7 @@ async function runEvaluation(
       }
     }
     useAppStore.getState().recordCompletedSession(finalSession, mergedMistakes);
+    ensureJourneyAnchorInBackground(finalSession);
   } catch (err) {
     if (isStale()) {
       return;

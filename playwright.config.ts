@@ -40,11 +40,12 @@ export default defineConfig({
         ...devices['Desktop Safari'],
       },
     },
-    // UX v2 mobile viewports (`UX-XC-51`): only `ux-v2-*` specs run here so the legacy suites keep
-    // their desktop contract. `mobile-webkit` is configured for CI; it cannot run on every dev box.
+    // UX v2 mobile viewports (`UX-XC-51`): only `ux-v2-*` specs (and the opt-in `ux-v15-*` visual
+    // snapshots) run here so the legacy suites keep their desktop contract. `mobile-webkit` is
+    // configured for CI; it cannot run on every dev box.
     {
       name: 'mobile-chromium',
-      testMatch: /ux-v2-.*\.spec\.ts/,
+      testMatch: /ux-v(2|15)-.*\.spec\.ts/,
       use: {
         ...devices['Pixel 7'],
         hasTouch: true,
@@ -57,7 +58,7 @@ export default defineConfig({
     {
       name: 'mobile-webkit',
       timeout: 60_000,
-      testMatch: /ux-v2-.*\.spec\.ts/,
+      testMatch: /ux-v(2|15)-.*\.spec\.ts/,
       use: {
         ...devices['iPhone 14'],
       },

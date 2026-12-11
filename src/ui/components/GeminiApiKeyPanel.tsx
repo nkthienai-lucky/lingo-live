@@ -347,7 +347,7 @@ export function GeminiApiKeyPanel({
           <button
             type="submit"
             disabled={busy}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-60 sm:w-auto"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] disabled:opacity-60 sm:w-auto"
           >
             {busy && (
               <Loader2

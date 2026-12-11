@@ -9,6 +9,7 @@ import {
 } from './mockGemini';
 import { setupEvaluatorRest } from './mockEvaluator';
 import { stubMicrophoneOnWebkit } from './stubMicrophone';
+import { applyThemeInApp, seedThemeMirror } from './theme';
 
 /**
  * Shared "scenes" for the cross-screen specs (`ux-v2-a11y`, `ux-v2-visual`, WP-3.5): each scene
@@ -32,18 +33,43 @@ export interface Scene {
   scope?: string;
 }
 
-/** Boots the app with mocks, the colour scheme and (optionally) a saved key; lands on Home. */
+/**
+ * Headless browsers grant or deny the screen wake lock at random; a denial shows a toast that
+ * outlives the session and covers part of the Debrief picture. Grant it, so every run is the same.
+ */
+async function grantWakeLock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const sentinel = {
+      released: false,
+      release: async () => undefined,
+      addEventListener: () => undefined,
+    };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: async () => sentinel },
+    });
+  });
+}
+
+/**
+ * Boots the app with mocks, the colour scheme and (optionally) a saved key; lands on Home. The
+ * scheme is applied in the app (saved setting + pre-paint mirror), not only as the OS preference:
+ * the default theme is `'light'` since UX-1.5, so `emulateMedia` alone would render every scheme light.
+ */
 export async function bootApp(
   page: Page,
   scheme: Scheme,
   options: { withKey: boolean },
 ): Promise<SceneContext> {
-  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedThemeMirror(page, scheme);
+  await grantWakeLock(page);
   await stubMicrophoneOnWebkit(page);
   await installMockAudioAdapter(page, { rmsEnergy: 0.12 });
   await setupEvaluatorRest(page);
   const ws = await setupMockLiveWs(page);
   await page.goto('/');
+  await applyThemeInApp(page, scheme);
   if (options.withKey) {
     await seedActiveKeyViaUi(page);
     await expect(homeStartButton(page)).toBeVisible();
@@ -120,6 +146,11 @@ export const SCENES: Scene[] = [
     withKey: true,
     run: async ({ page }) => {
       await openTab(page, 'Cài đặt');
+      // With a key the groups start collapsed: open "Kết nối AI" so its form is scanned too.
+      const connect = page.getByRole('button', { name: /^Kết nối AI/ });
+      if ((await connect.getAttribute('aria-expanded')) === 'false') {
+        await connect.click();
+      }
       await expect(page.getByRole('textbox', { name: 'Gemini API Key' })).toBeVisible();
     },
   },
@@ -187,6 +218,8 @@ export const SCENES: Scene[] = [
 export async function enterScene(page: Page, scheme: Scheme, scene: Scene): Promise<SceneContext> {
   const ctx = await bootApp(page, scheme, { withKey: scene.withKey === true });
   await scene.run(ctx);
+  // Proves the scheme is the one rendered (dark and light baselines must differ).
+  await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
   await freezeMotion(page);
   await page.evaluate(() => document.fonts.ready);
   return ctx;

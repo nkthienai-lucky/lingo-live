@@ -8,6 +8,7 @@
   "themeToLight": "Đang dùng giao diện Tối. Bấm để chuyển sang Sáng",
   "themeToSystem": "Đang dùng giao diện Sáng. Bấm để theo Hệ thống",
   "themeToDark": "Đang dùng giao diện Hệ thống. Bấm để chuyển sang Tối",
+  "themeDefaultLight": "Giao diện mới mặc định sáng — đổi trong Cài đặt › Giao diện",
   "title": {
     "home": "Trang chủ",
     "warmup": "Khởi động",

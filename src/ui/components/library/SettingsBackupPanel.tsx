@@ -271,7 +271,7 @@ export const SettingsBackupPanel = forwardRef<HTMLButtonElement>(
             onClick={() => {
               void handleExportBackup();
             }}
-            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-60 sm:w-auto sm:self-start"
+            className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:opacity-60 sm:w-auto sm:self-start"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>{t('settingsRecovery.exportBtn')}</span>

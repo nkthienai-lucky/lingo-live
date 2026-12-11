@@ -219,7 +219,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               type="button"
               data-testid="placement-confirm-keep-btn"
               onClick={() => setConfirmClose(false)}
-              className="lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-focusable min-h-11 rounded-xl bg-accent-solid px-3 py-2 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
             >
               {t('uxDrill.placement.confirmCloseKeep')}
             </button>
@@ -270,7 +270,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                 type="button"
                 data-testid="placement-first-session-btn"
                 onClick={handleStartFirstSession}
-                className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable"
+                className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable"
               >
                 {t('uxDrill.placement.firstSession', {
                   level: placementState.outcome.recommendedLevel,
@@ -329,7 +329,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                       isDone
                         ? 'bg-[var(--state-success)]'
                         : isCurrent
-                          ? 'bg-[var(--accent-solid-bg)]'
+                          ? 'bg-[var(--accent-strong)]'
                           : 'bg-[var(--bg-recessed)]'
                     }`}
                   />
@@ -354,7 +354,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
                 className={`min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors lingo-focusable disabled:opacity-50 ${
                   isRecordingTurn
                     ? 'bg-[var(--state-recording-btn)] text-white'
-                    : 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
+                    : 'bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]'
                 }`}
               >
                 {isRecordingTurn ? (
@@ -401,7 +401,7 @@ export function QuickPlacementModal({ isOpen, onClose }: QuickPlacementModalProp
               }}
               className={`min-h-11 inline-flex w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors lingo-focusable disabled:opacity-50 ${
                 finishIsPrimary
-                  ? 'bg-[var(--accent-solid-bg)] text-white hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
+                  ? 'bg-accent-solid text-on-accent hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)]'
                   : 'border border-[var(--border-control)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
               }`}
             >

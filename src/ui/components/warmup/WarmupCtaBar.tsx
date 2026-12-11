@@ -23,7 +23,7 @@ export function WarmupCtaBar({ isSecureContext, onStart, onGoHome }: WarmupCtaBa
         disabled={!isSecureContext}
         title={!isSecureContext ? t('errors.httpsRequired') : undefined}
         onClick={onStart}
-        className="lingo-press lingo-focusable min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-5 py-2.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:w-auto"
+        className="lingo-press lingo-focusable min-h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-accent-solid px-5 py-2.5 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none md:w-auto"
       >
         <Mic className="h-4 w-4" aria-hidden="true" />
         <span>{t('uxOnboarding.warmup.startLive')}</span>

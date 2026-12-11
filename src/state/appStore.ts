@@ -36,6 +36,7 @@ import {
   type DiagnosticEvent,
 } from '../core/storage/DiagnosticsScrubber';
 import { isValidSyncEndpointUrl } from '../core/storage/constants';
+import { mergeJourneyAnchors, type JourneyAnchorMap } from '../core/storage/journeyAnchors';
 import { UX_V2_SETTINGS_DEFAULTS } from '../core/storage/uxSettingsDefaults';
 import type { PlatformAdapters } from '../core/storage/ports';
 import type {
@@ -62,6 +63,7 @@ import type {
   TrackId,
   TrainingMode,
 } from '../core/storage/types';
+import { useToastStore } from './toastStore';
 
 export type AppScreen =
   'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings' | 'explore' | 'review';
@@ -97,6 +99,14 @@ export interface SetupAxisPatch {
   scenarioId?: string | null;
   examId?: string;
   examPartFilter?: string;
+  /**
+   * Set only by UI controls where the user picks the target band directly (SetupSheet): a
+   * `self` journey anchor follows such edits; bands from situations, lessons, replays or
+   * placement do not move it (`WP-1.5c`).
+   */
+  bandEditedByUser?: true;
+  /** Verified placement anchor, written in the same settings write as the axis (`WP-1.5c`). */
+  journeyAnchor?: { language: LanguageCode; cefr: CefrLevel; source: 'placement' };
 }
 
 export interface PinPhraseInput {
@@ -225,7 +235,8 @@ export interface AppStoreState {
   clearLastError: () => void;
   setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
   triggerPwaUpdate: () => Promise<void>;
-  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  /** `silent`: a failed save still throws but does not set `lastAppError` (no error banner). */
+  updateSettings: (patch: Partial<AppSettings>, options?: { silent?: boolean }) => Promise<void>;
   selectSetupAxis: (patch: SetupAxisPatch) => Promise<void>;
   loadCatalogForLanguage: (lang: LanguageCode) => Promise<CatalogSituation[]>;
   selectCatalogSituation: (situationId: string, twistIndex?: number | null) => Promise<void>;
@@ -238,6 +249,8 @@ export interface AppStoreState {
   markSituationCompleted: (id: string) => Promise<void>;
   toggleFavoriteSituation: (id: string) => Promise<void>;
   setDailySpeakingGoal: (minutes: 5 | 10 | 15 | 20 | 30) => Promise<void>;
+  /** Persists a `self` journey anchor for `language` unless one exists (`WP-1.5c`). */
+  ensureJourneyAnchor: (language: LanguageCode) => Promise<void>;
   addAndTestApiKey: (
     label: string,
     rawKey: string,
@@ -308,6 +321,14 @@ const MAX_LOCAL_WARMUP_ENTRIES = 200;
 const WARMUP_LOCAL_CACHE_KEY = 'lingo_live_catalog_warmup_v1';
 const AUTO_SYNC_DEBOUNCE_MS = 2500;
 let axisSelectionSeq = 0;
+let axisSelectionsInFlight = 0;
+/**
+ * Verified placement anchors (`BR-38`) an axis write could not carry: the lazy XP chunk failed or a
+ * newer `selectSetupAxis` superseded the request. The next axis write merges them in; the last
+ * request to settle saves any left on their own (silent, `mergeJourneyAnchors` never demotes).
+ */
+let pendingJourneyAnchors: JourneyAnchorMap | undefined;
+const loadXpEngine = () => import('../core/scoring/xpProgress');
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
 /** In-memory only (`ADR-005` §4.2): the Sync Passphrase never reaches storage, backups or logs. */
 let keySyncPassphrase: string | null = null;
@@ -545,6 +566,51 @@ function writeWarmupToLocalStorage(situationId: string, data: SituationWarmupDat
   }
 }
 
+/**
+ * localStorage flag of the one-time UX-1.5 switch to the light default (`SPEC-UX-VIS-01` §5.1 D9).
+ * Kept by "Xóa toàn bộ dữ liệu" like `lingo.theme.v1`: a display marker, no learner data.
+ */
+export const THEME_DEFAULT_MIGRATION_KEY = 'lingo.themeDefaultLight.v1';
+
+/**
+ * A `'system'` theme saved before UX-1.5 is almost always the old default (the theme picker came
+ * later), so it becomes `'light'` once, with one toast. An explicit `'dark'` is kept, and `'system'`
+ * picked again afterwards is respected. Runs on every bootstrap but acts only while the flag is
+ * missing; the flag is set on any first run (fresh installs too) so a later `'system'` choice is
+ * never migrated. Blocked storage skips it entirely, so the toast can never repeat.
+ */
+function migrateLegacySystemTheme(theme: AppTheme | undefined, setTheme: (next: AppTheme) => void) {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage || storage.getItem(THEME_DEFAULT_MIGRATION_KEY) !== null) {
+      return;
+    }
+    storage.setItem(THEME_DEFAULT_MIGRATION_KEY, '1');
+  } catch {
+    return;
+  }
+  if (theme !== 'system') {
+    return;
+  }
+  setTheme('light');
+  useToastStore.getState().push({ tone: 'info', message: t('uxShell.themeDefaultLight') });
+}
+
+/** Queues a placement anchor for a later write; same level keeps `anchoredAt` (like the XP chunk). */
+function queueJourneyAnchor(
+  anchor: NonNullable<SetupAxisPatch['journeyAnchor']>,
+  journey: JourneyAnchorMap | undefined,
+): void {
+  const existing =
+    journey && Object.prototype.hasOwnProperty.call(journey, anchor.language)
+      ? journey[anchor.language]
+      : undefined;
+  const anchoredAt = existing?.cefr === anchor.cefr ? existing.anchoredAt : Date.now();
+  pendingJourneyAnchors = mergeJourneyAnchors(pendingJourneyAnchors, {
+    [anchor.language]: { cefr: anchor.cefr, anchoredAt, source: 'placement' },
+  });
+}
+
 function createDefaultSettings(): AppSettings {
   return {
     id: 'default',
@@ -559,7 +625,7 @@ function createDefaultSettings(): AppSettings {
     vadSilenceMs: 1200,
     slowModeRate: 1.0,
     transcriptLevel: 2,
-    theme: 'system',
+    theme: 'light',
     voiceByLanguage: {},
     audioQuotaMb: 50,
     maxAudioSessions: 15,
@@ -1015,7 +1081,7 @@ function buildInitialDataState() {
     activeScreen: 'home' as AppScreen,
     activeLibraryTab: 'mistakes' as LibraryTabId,
     settingsFocusSection: null as SettingsFocusSection | null,
-    theme: 'system' as AppTheme,
+    theme: 'light' as AppTheme,
     appVersion: detectDefaultAppVersion(),
 
     settings: createDefaultSettings(),
@@ -1194,7 +1260,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       ...snapshot,
       customLanguageProfiles: reconciled.customLanguageProfiles,
       byoFallbackNotice: null,
-      theme: reconciled.settings.theme ?? 'system',
+      theme: reconciled.settings.theme ?? 'light',
       settings: reconciled.settings,
       selectedMode: reconciled.selectedMode,
       manifest,
@@ -1204,6 +1270,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       selectedExamId: reconciled.selectedExamId,
       lastAppError,
     });
+    migrateLegacySystemTheme(get().settings.theme, get().setTheme);
 
     markReturningVisitor();
 
@@ -1276,7 +1343,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
   },
 
-  async updateSettings(patch) {
+  async updateSettings(patch, options) {
     const current = get().settings;
     if (patch.syncEndpointUrl !== undefined && !isValidSyncEndpointUrl(patch.syncEndpointUrl)) {
       const appErr = createAppError('LL-SYNC-802', {
@@ -1303,7 +1370,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         await adapters.localDb.saveSettings(next);
       } catch (err) {
         const appErr = toAppError(err, 'LL-DB-603');
-        set({ lastAppError: appErr });
+        if (!options?.silent) {
+          set({ lastAppError: appErr });
+        }
         throw appErr;
       }
     }
@@ -1318,6 +1387,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async selectSetupAxis(patch) {
     const requestSeq = ++axisSelectionSeq;
+    axisSelectionsInFlight += 1;
+    let anchorWritten = !patch.journeyAnchor;
     const state = get();
     let manifest = state.manifest;
     try {
@@ -1360,27 +1431,54 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         explicitNullScenario: patch.scenarioId === null,
         requestedExamId: patch.examId ?? latestBeforeLoad.selectedExamId,
       });
+      // Journey anchors (`WP-1.5c`, lazy XP chunk): a verified placement merges in; otherwise a
+      // `self` anchor follows a band the user picked. A failed chunk load skips the anchor only.
+      const journeyOps =
+        patch.journeyAnchor || (patch.bandEditedByUser && get().settings.speakingJourneyByLanguage)
+          ? await loadXpEngine().catch(() => null)
+          : null;
       if (requestSeq !== axisSelectionSeq) {
         return;
       }
 
       const latest = get();
+      if (!journeyOps && patch.journeyAnchor) {
+        anchorWritten = true;
+        queueJourneyAnchor(patch.journeyAnchor, latest.settings.speakingJourneyByLanguage);
+      }
+      const queuedAnchors = pendingJourneyAnchors;
       const axisChanged =
         clamped.language !== latest.settings.preferredLanguage ||
         clamped.track !== latest.settings.preferredTrack ||
         clamped.band !== latest.settings.preferredBand;
 
-      const nextSettings: AppSettings = axisChanged
+      const journey = latest.settings.speakingJourneyByLanguage;
+      const axisJourney = journeyOps
+        ? journeyOps.journeyAfterAxis(
+            journey,
+            patch.journeyAnchor,
+            clamped.language,
+            patch.bandEditedByUser && clamped.band,
+            Date.now(),
+          )
+        : journey;
+      const nextJourney = queuedAnchors
+        ? mergeJourneyAnchors(axisJourney, queuedAnchors)
+        : axisJourney;
+      const settingsChanged = axisChanged || nextJourney !== journey;
+
+      const nextSettings: AppSettings = settingsChanged
         ? {
             ...latest.settings,
             preferredLanguage: clamped.language,
             preferredTrack: clamped.track,
             preferredBand: clamped.band,
+            ...(nextJourney ? { speakingJourneyByLanguage: nextJourney } : {}),
             updatedAt: Date.now(),
           }
         : latest.settings;
 
-      if (axisChanged && latest.adapters) {
+      if (settingsChanged && latest.adapters) {
         await latest.adapters.localDb.saveSettings(nextSettings);
         if (requestSeq !== axisSelectionSeq) {
           return;
@@ -1402,6 +1500,10 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         examPartFilter: nextExamPartFilter,
         lastAppError: null,
       });
+      anchorWritten = true;
+      if (pendingJourneyAnchors === queuedAnchors) {
+        pendingJourneyAnchors = undefined;
+      }
     } catch (err) {
       if (requestSeq !== axisSelectionSeq) {
         return;
@@ -1409,6 +1511,28 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       const appErr = toAppError(err, 'LL-CNT-701');
       set({ lastAppError: appErr });
       throw appErr;
+    } finally {
+      axisSelectionsInFlight -= 1;
+      if (!anchorWritten && patch.journeyAnchor) {
+        queueJourneyAnchor(patch.journeyAnchor, get().settings.speakingJourneyByLanguage);
+      }
+      const leftover = pendingJourneyAnchors;
+      if (leftover && axisSelectionsInFlight === 0) {
+        pendingJourneyAnchors = undefined;
+        void get()
+          .updateSettings(
+            {
+              speakingJourneyByLanguage: mergeJourneyAnchors(
+                get().settings.speakingJourneyByLanguage,
+                leftover,
+              ),
+            },
+            { silent: true },
+          )
+          .catch(() => {
+            pendingJourneyAnchors = mergeJourneyAnchors(pendingJourneyAnchors, leftover);
+          });
+      }
     }
   },
 
@@ -1769,6 +1893,16 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
   async setDailySpeakingGoal(minutes) {
     await get().updateSettings({ dailySpeakingGoalMinutes: minutes });
+  },
+
+  async ensureJourneyAnchor(language) {
+    const { withSelfAnchor } = await loadXpEngine();
+    const { settings, sessions } = get();
+    const next = withSelfAnchor(settings, sessions, language, Date.now());
+    if (next) {
+      // Background bookkeeping: a failed save must not raise the error banner (`WP-1.5c`).
+      await get().updateSettings({ speakingJourneyByLanguage: next }, { silent: true });
+    }
   },
 
   async addAndTestApiKey(label, rawKey, customLiveModelId) {

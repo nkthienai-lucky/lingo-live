@@ -274,7 +274,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
                 resetToIdle();
                 setActiveScreen('settings');
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               <span>{t('components.waveformStage.openKeyVaultBtn')}</span>
@@ -285,7 +285,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
               onClick={() => {
                 window.location.reload();
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               <span>{t('errors.reloadApp')}</span>
@@ -297,7 +297,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
                 resetToIdle();
                 setActiveScreen('settings');
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <span>{t('errors.exportBackup')}</span>
             </button>
@@ -307,7 +307,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
               onClick={() => {
                 void reconnectSession();
               }}
-              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+              className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               <span>

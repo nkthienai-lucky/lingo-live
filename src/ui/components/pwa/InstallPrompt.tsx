@@ -159,7 +159,7 @@ export default function InstallPrompt() {
             onClick={() => {
               void install();
             }}
-            className="lingo-press lingo-focusable inline-flex min-h-11 items-center rounded-lg bg-[var(--accent-solid-bg)] px-3 text-xs font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+            className="lingo-press lingo-focusable inline-flex min-h-11 items-center rounded-lg bg-accent-solid px-3 text-xs font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
           >
             {t('uxPlatform.install.action')}
           </button>

@@ -123,7 +123,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
       closeButtonRef={closeButtonRef}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3.5">
-        <label className="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs transition-colors hover:border-[var(--accent-solid-bg)]">
+        <label className="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--border-control)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs transition-colors hover:border-[var(--accent-strong)]">
           <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
             <FileUp className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
             <span>{t('components.customLanguageModal.uploadLabel')}</span>
@@ -172,7 +172,7 @@ export function CustomLanguageModal({ isOpen, onClose }: CustomLanguageModalProp
           <button
             type="submit"
             disabled={busy || !rawJson.trim()}
-            className="min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-solid-hover)] [box-shadow:var(--shadow-cta)] lingo-focusable disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('components.customLanguageModal.registerBtn')}
           </button>

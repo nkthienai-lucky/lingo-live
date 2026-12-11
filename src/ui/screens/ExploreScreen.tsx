@@ -107,7 +107,7 @@ function ExamsPanel() {
         type="button"
         data-testid="explore-exams-go-speak"
         onClick={() => setActiveScreen('home')}
-        className="lingo-press lingo-focusable min-h-11 self-start rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-white"
+        className="lingo-press lingo-focusable min-h-11 self-start rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-4 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent"
       >
         {t('uxNav.explore.exams.goSpeak')}
       </button>

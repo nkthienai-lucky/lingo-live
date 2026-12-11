@@ -252,7 +252,7 @@ export function ExamControlHeader({ onRequestEndExam }: ExamControlHeaderProps) 
             <button
               type="button"
               onClick={() => completeFlexibleExamTurn()}
-              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-3.5 py-1.5 text-sm font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] lingo-focusable lg:w-auto"
+              className="min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-3.5 py-1.5 text-sm font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] lingo-focusable lg:w-auto"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span>{t('uxMode.exam.finishAnswer')}</span>

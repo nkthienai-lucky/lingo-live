@@ -357,7 +357,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
               className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]"
             >
               <div
-                className="h-full rounded-full bg-[var(--accent-solid-bg)] transition-all"
+                className="h-full rounded-full bg-[var(--accent-strong)] transition-all"
                 style={{ width: `${emptyProgressPct}%` }}
               />
             </div>
@@ -365,7 +365,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
           <button
             type="button"
             onClick={() => useAppStore.getState().setActiveScreen('home')}
-            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
+            className="lingo-press lingo-focusable min-h-11 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)]"
           >
             {t('uxProgress.radar.goHome')}
           </button>
@@ -595,7 +595,7 @@ export function WeaknessRadarSvg({ language, onOpenKeyVault }: WeaknessRadarSvgP
                     });
                     setActiveScreen('stage');
                   }}
-                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-xs font-semibold text-white [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] sm:w-auto"
+                  className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent [box-shadow:var(--shadow-cta)] hover:bg-[var(--accent-solid-hover)] sm:w-auto"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>

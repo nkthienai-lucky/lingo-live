@@ -6,6 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
+import { ACCENT_EDGE } from './accentEdge';
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -174,7 +175,7 @@ export function SegmentedControl<T extends string | number>({
 
   const thumbClasses =
     variant === 'accent'
-      ? 'bg-[var(--accent-solid-bg)] [box-shadow:var(--shadow-cta)]'
+      ? `bg-[var(--accent-solid-bg)] ${ACCENT_EDGE}`
       : 'bg-[var(--bg-surface)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]';
 
   const hasThumb = thumbRect !== null;
@@ -204,10 +205,10 @@ export function SegmentedControl<T extends string | number>({
         const active = option.value === value;
         const fallbackActiveClasses = !hasThumb
           ? variant === 'accent'
-            ? 'bg-[var(--accent-solid-bg)] text-white [box-shadow:var(--shadow-cta)]'
+            ? `bg-[var(--accent-solid-bg)] text-[var(--on-accent)] ${ACCENT_EDGE}`
             : 'bg-[var(--bg-surface)] text-[var(--text-primary)] [box-shadow:var(--shadow-pill-active)] ring-1 ring-[var(--border-subtle)]'
           : variant === 'accent'
-            ? 'text-white'
+            ? 'text-[var(--on-accent)]'
             : 'text-[var(--text-primary)]';
 
         return (

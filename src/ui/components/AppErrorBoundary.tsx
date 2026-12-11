@@ -76,7 +76,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
                 <button
                   type="button"
                   onClick={this.handleReload}
-                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   <span>{t('errors.reloadApp')}</span>
@@ -95,7 +95,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
                 <button
                   type="button"
                   onClick={this.handleRetry}
-                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-solid-bg)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-solid-hover)]"
+                  className="lingo-press lingo-focusable inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent hover:bg-[var(--accent-solid-hover)]"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   <span>{t('errors.retry')}</span>

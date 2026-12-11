@@ -5,6 +5,7 @@ import { t } from './locales';
 import { prepareBootLocale } from './locales/uiLanguage';
 import { useAppStore } from './state/appStore';
 import { useToastStore } from './state/toastStore';
+import './ui/styles/fonts.css';
 import { captureInstallEvent } from './ui/components/pwa/installEvent';
 import './ui/styles/tokens.css';
 
