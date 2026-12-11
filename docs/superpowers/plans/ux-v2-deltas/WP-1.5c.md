@@ -2,11 +2,11 @@
 
 Nhánh `feat/ux-1.5-visual-foundation`. Gói gồm 3 task:
 
-| Task | Nội dung                                                                                   | Commit                                      |
-| :--- | :----------------------------------------------------------------------------------------- | :------------------------------------------ |
-| 9    | Kiểu `JourneyAnchor` / `SessionXpAward`, schema, backup, gộp đồng bộ, `mapBandToCefrFloor` | `67c4fcc`, sửa vòng 1 `403a609`             |
-| 10   | Bộ máy thuần `src/core/scoring/xpProgress.ts`                                              | `d4c5d54`, sửa theo phán quyết `80afc69`    |
-| 11   | Nối dây vào tầng state: mốc `placement`, mốc `self`, `xpAwarded` khi lưu phiên             | `977f5bb` (sửa engine), `c242b90` (nối dây) |
+| Task | Nội dung                                                                                   | Commit                                                                                                                             |
+| :--- | :----------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| 9    | Kiểu `JourneyAnchor` / `SessionXpAward`, schema, backup, gộp đồng bộ, `mapBandToCefrFloor` | `67c4fcc`, sửa vòng 1 `403a609`                                                                                                    |
+| 10   | Bộ máy thuần `src/core/scoring/xpProgress.ts`                                              | `d4c5d54`, sửa theo phán quyết `80afc69`                                                                                           |
+| 11   | Nối dây vào tầng state: mốc `placement`, mốc `self`, `xpAwarded` khi lưu phiên             | `977f5bb` (sửa engine), `c242b90` (nối dây), `c0b47cb` (`bandEditedByUser`), sửa vòng 1 (XP không chặn lưu phiên, ghi mốc im lặng) |
 
 Theo ràng buộc chung, gói **không sửa trực tiếp** `docs/specs/*`, `PROJECT_STATE.md`, `CHANGELOG.md`: các mục ở §3 để Task 12 gộp.
 
@@ -121,6 +121,7 @@ Ví dụ: 600 giây nhập vai → 60 + 20 + 0 = 80. 59 giây → 5 + 0. 180 gi�
   - Mốc đi trong patch `selectSetupAxis({ language, track, band, journeyAnchor })` (trường mới `SetupAxisPatch.journeyAnchor`) và được ghi **trong cùng một lần `saveSettings`** với trục cài đặt. Kể cả khi trục không đổi (band khuyến nghị trùng band hiện tại), mốc vẫn được ghi.
   - Gộp bằng `mergeJourneyAnchors`: không bao giờ hạ mốc đã xác minh. Mốc mới **cùng mức** với mốc hiện có (kể cả `self`) giữ `anchoredAt` cũ; khác mức thì chặng bắt đầu lúc `now`.
   - Logic số thứ tự yêu cầu (`reqSeq`, `axisSelectionSeq`) không đổi: kết quả cũ bị bỏ thì mốc cũng bị bỏ.
+  - **Phần dư chấp nhận**: bài kiểm tra bị hủy **trong lúc** `selectSetupAxis` đang `await` vẫn có thể ghi trục và mốc (giống hành vi ghi trục có sẵn). Các cuộc đua đọc-sửa-ghi settings tự lành: phép gộp mốc là đơn điệu, và `ensureJourneyAnchor` tạo lại mốc `self` nếu bị mất.
 - **Mốc `self`**:
   - Action mới `ensureJourneyAnchor(language)`: tạo mốc bằng `deriveSelfAnchor` **chỉ khi** ngôn ngữ chưa có mốc nào, rồi lưu bằng `updateSettings`. `fallbackBand` = `preferredBand` nếu đó là ngôn ngữ đang chọn.
   - `evaluationRunner` gọi nó sau khi lưu phiên thành công (cả nhánh `interpret`), chạy nền, lỗi bị nuốt, không chặn Debrief.
@@ -129,7 +130,9 @@ Ví dụ: 600 giây nhập vai → 60 + 20 + 0 = 80. 59 giây → 5 + 0. 180 gi�
     - Band đến từ **chọn tình huống catalog, phát lại phiên, bài học lộ trình / Home hub, hay bài kiểm tra trình độ không xác minh** (bỏ qua, AI lỗi) vẫn đổi `preferredBand` (mục tiêu) như cũ, nhưng **không** dời mốc `self`. Nếu không, XP trong chặng đang hiển thị sẽ bị xóa liên tục.
     - Không bao giờ đụng mốc `placement`/`checkpoint`, không tạo mốc mới từ việc sửa band, không đổi mốc khi chỉ đổi ngôn ngữ hoặc track.
 - **`xpAwarded`** (`evaluationRunner.ts`): tính bằng `computeSessionXpAward(phiên, sessions của store trừ chính id này)` **chỉ ở lần lưu đầu**. Phiên đã có `xpAwarded` (lưu lại khi chấm lại) giữ nguyên. Áp cho cả nhánh `interpret`.
-- **Chunk**: `xpProgress` (kèm `bandCefrFloor`, `settingsSync`) là chunk lazy riêng. `appStore` nạp bằng `import()` (một hàm `loadXpEngine` dùng chung) chỉ khi cần: có `journeyAnchor`, hoặc có `band` tường minh và settings đã có map mốc. Lỗi nạp chunk chỉ bỏ qua mốc, không làm hỏng việc đổi trục. `evaluationRunner` import **tĩnh** vì nó đã là chunk lazy (`sessionStore` nạp bằng `import()`); như vậy đường lưu phiên không thêm `await` nào. Đã kiểm `grep -l XP_RULES_VERSION dist/assets/index-*.js`: không có kết quả.
+  - Phép tính **không bao giờ chặn việc lưu phiên**: `withXpAward` bắt mọi ngoại lệ và lưu phiên không có `xpAwarded` (engine dựng lại sau bằng `resolveSessionXp`), vẫn tới Debrief. Không ghi log nội dung phiên.
+- **Ghi mốc `self` im lặng**: `ensureJourneyAnchor` lưu qua `updateSettings(patch, { silent: true })` (tùy chọn mới). Lưu lỗi vẫn ném (người gọi nền nuốt lỗi) nhưng **không** đặt `lastAppError`, nên không hiện banner lỗi cho một việc chạy nền; lần lưu phiên sau sẽ thử lại.
+- **Chunk**: `xpProgress` (kèm `bandCefrFloor`, `settingsSync`) là chunk lazy riêng. `appStore` nạp bằng `import()` (một hàm `loadXpEngine` dùng chung) chỉ khi cần: có `journeyAnchor`, hoặc có cờ `bandEditedByUser` và settings đã có map mốc. Lỗi nạp chunk chỉ bỏ qua mốc, không làm hỏng việc đổi trục. `evaluationRunner` import **tĩnh** vì nó đã là chunk lazy (`sessionStore` nạp bằng `import()`); như vậy đường lưu phiên không thêm `await` nào. Đã kiểm `grep -l XP_RULES_VERSION dist/assets/index-*.js`: không có kết quả.
 
 ## 2. Lưu ý và giới hạn đã biết
 
@@ -141,7 +144,7 @@ Ví dụ: 600 giây nhập vai → 60 + 20 + 0 = 80. 59 giây → 5 + 0. 180 gi�
 
 - **Xóa phiên có thể trả +25 lần nữa**: `xpAwarded` không ghi id lỗi đã được trả. Xóa một phiên xác nhận trước đó làm số lần xác nhận giảm, nên phiên sau có thể lại là "lần thứ 3" và nhận +25. Xóa phiên đã là thao tác chủ động mất XP (spec §5.5), nên chấp nhận.
 - **`xpAwarded` đã ghi có thể vượt trần ngày khi gộp nhiều thiết bị**: mỗi máy tính trần theo phiên nó biết lúc lưu. Sau đồng bộ, tổng trong ngày có thể vượt 120 / 20. Theo luật "XP ổn định (không tự giảm)", engine giữ nguyên giá trị đã ghi.
-- **Phiên lưu đầu không chấm** (lỗi lưu) chưa có `xpAwarded`; lần chấm lại sẽ tính, theo ngữ cảnh lúc đó. Phiên cũ chưa có `xpAwarded` được engine dựng lại tại chỗ (`resolveSessionXp`).
+- **Lần lưu đầu thất bại**: `finalSession` (đã mang `xpAwarded`) vẫn thành `activeSessionRecord`, nên lần chấm lại **giữ** award tính ở lần lưu hỏng, không tính lại. Phiên cũ chưa có `xpAwarded` (hoặc phiên mà phép tính XP lỗi) được engine dựng lại tại chỗ (`resolveSessionXp`).
 - **Sửa band thủ công vẫn đặt lại chặng `self`**: đổi sang band có mức CEFR khác ở `QuickSetupBar` đặt `anchoredAt = now`, XP trong chặng hiển thị về 0 (XP trọn đời không mất). Đây là chủ ý (đổi mức là chặng mới). Nơi mới nào cho người dùng chọn thẳng band (ví dụ ô band ở Settings sau này) phải truyền `bandEditedByUser: true`; nơi suy band từ nội dung thì không.
 - **`UX-3` (Checkpoint)**: một lần hạ cấp do người dùng xác nhận sẽ bị đồng bộ khôi phục lại, vì phép gộp không bao giờ hạ mức đã xác minh. `UX-3` cần cơ chế ghi đè tường minh (dấu hạ cấp, hoặc `checkpoint` mới hơn có cờ).
 - **Ghi chú cho `WP-2.9` (giao diện)**:
@@ -179,9 +182,10 @@ Ví dụ: 600 giây nhập vai → 60 + 20 + 0 = 80. 59 giây → 5 + 0. 180 gi�
 | Sau Task 10 (`80afc69`)    |            154.549 |                        155.076 |               30.716 |
 | Sau sửa engine (`977f5bb`) |            154.549 |                        155.076 |               30.716 |
 | Sau Task 11 (`c242b90`)    |            154.828 |                        155.355 |               30.714 |
-| Sau sửa `bandEditedByUser` |        **154.846** |                    **155.373** |               30.716 |
+| Sau sửa `bandEditedByUser` |            154.846 |                        155.373 |               30.716 |
+| Sau sửa vòng 1             |        **154.849** |                    **155.376** |               30.720 |
 
-- Cả gói: entry **+338 B** (Task 9 +41, Task 11 +297 gồm cả bản sửa `bandEditedByUser`; trần mỗi task ≤ 300 B), còn 627 B tới trần đợt ≤ 156.000 B.
+- Cả gói: entry **+341 B** (Task 9 +41, Task 11 **+300** gồm cả hai bản sửa, đúng trần mỗi task ≤ 300 B), còn 624 B tới trần đợt ≤ 156.000 B.
 - Task 11 trong entry: phần mốc của `selectSetupAxis`, `ensureJourneyAnchor`, hàm nạp `xpProgress` và 2 tên chunk mới trong bảng preload của Vite. Bản nối dây đầu tiên tốn +677 B; tách `mapBandToCefrFloor` khỏi `LanguageRegistry`, dồn logic mốc vào `xpProgress` và điều kiện `placement` vào `placementRunner` đưa về +279 B; cờ `bandEditedByUser` ở `QuickSetupBar` (entry) thêm 18 B.
 - Chunk lazy sau Task 11 (gzip-9): `xpProgress` 2.284, `settingsSync` 1.805 (mới tách ra vì nay dùng chung giữa `IndexedDbAdapter` và `xpProgress`; `IndexedDbAdapter` 7.062 → 5.799), `evaluationRunner` 4.295, `placementRunner` 4.756, `SpeakingStreakCalculator` 1.117.
 - CSS chunk 19.427 B và woff2 22.744 B không đổi.
@@ -194,6 +198,7 @@ Ví dụ: 600 giây nhập vai → 60 + 20 + 0 = 80. 59 giây → 5 + 0. 180 gi�
   - `ux-v15-xp-progress.test.ts` +1 test hòa `createdAt` (RED: `expected 20 to be 100`), nay 28 test. Các test cũ dùng `createdAt` bằng nhau được cho phiên đang tính `createdAt` muộn hơn (helper `cur`), để không phụ thuộc id ngẫu nhiên.
   - `tests/state/ux-v15-journey-wiring.test.ts` (mới, 17 test): mốc `placement` ghi trong **đúng 1** lần `saveSettings` cùng trục, kể cả khi trục không đổi; 5 trường hợp không ghi (`skipped`, `fallbackUsed`, `LL-AUD-307`, 0 clip, không gọi REST); không hạ `checkpoint` C1; cùng mức giữ `anchoredAt`; thay mốc `self` khác mức; ngôn ngữ tự thêm giữ mức thật và `B1+` → `B1`; `ensureJourneyAnchor` chỉ tạo một lần; mốc `self` sau phiên đầu (zh, HSK 4 → B1); mốc `self` đi theo band, mốc xác minh thì không; không tạo mốc từ việc sửa band; `xpAwarded` = (60, 20, 25) với hai phiên trước đã xác nhận `m1`, phiên Phát âm = (30, 20, 0); lưu lại giữ `xpAwarded` cũ, phiên không tự làm "phiên trước" của mình.
   - Sửa theo phán quyết (`bandEditedByUser`): +4 test trong file wiring (band từ tình huống catalog / bài học lộ trình / phát lại phiên không dời mốc `self`; bỏ qua hoặc AI lỗi ở bài kiểm tra trình độ không dời mốc `self`), các test "đi theo band" truyền cờ; `tests/ui/ux-v15-band-edit-flag.test.tsx` (mới, 1 test): đổi ô "Trình độ mục tiêu" gọi `selectSetupAxis({ band: 'B2', bandEditedByUser: true })`. RED: test UI đỏ; với điều kiện cũ (`patch.band`) 4 test mới đỏ. GREEN: wiring 21/21, UI 1/1.
+  - Sửa vòng 1 (review): +3 test. `computeSessionXpAward` ném lỗi (mock) thì phiên thường và phiên `interpret` vẫn được lưu (không có `xpAwarded`) và tới Debrief không lỗi; `ensureJourneyAnchor` lưu lỗi thì không có `lastAppError` và không có mốc. RED: 3/24 FAIL (`Error: boom`, `lastAppError` là `LL-DB-603`). GREEN: 24/24.
   - RED: 9/16 FAIL (`ensureJourneyAnchor is not a function`, mốc và `xpAwarded` `undefined`); 7 test "không ghi" xanh sẵn, đúng kỳ vọng trước khi nối dây.
-- **Toàn bộ**: `npm test` trên mã nguồn cuối: 128 file / 1.379 test PASS (trước khi thêm test ngôn ngữ tự thêm; test đó xanh khi chạy riêng, file wiring 17/17). Lần chạy lại sau đó trùng lúc máy bị tiến trình ngoài chiếm CPU (tải ~70) nên 7 test nhạy thời gian đỏ; 2 test mic vẫn đỏ ở mã nguồn trước Task 11 dưới cùng tải, tức không do gói này. `typecheck` sạch; `lint` 0 lỗi (188 cảnh báo có từ trước); Prettier sạch; `validate:docs` OK.
+- **Toàn bộ**: `npm test` trên máy rảnh, mã nguồn cuối: 129 file / **1.388 test PASS** (1.385 sau `c0b47cb` + 3 test của vòng sửa 1). Giữa chừng từng có vài lần chạy đỏ vì tiến trình ngoài chiếm CPU, không liên quan gói. `typecheck` sạch; `lint` 0 lỗi (188 cảnh báo có từ trước); Prettier sạch; `validate:docs` OK.
 - **E2E** (`chromium` + `mobile-chromium`, sau `npm run build`): `ux-v2-debrief` và `m1-core-flows` 14 PASS, 5 skip (có sẵn: 5 test Debrief chỉ chạy trên viewport mobile; `m1-core-flows` không thuộc `testMatch` của `mobile-chromium`). Thêm `m2-full-flows` trên `chromium` (gồm TC-30/TC-37 Quick Placement): 5/5 PASS.
