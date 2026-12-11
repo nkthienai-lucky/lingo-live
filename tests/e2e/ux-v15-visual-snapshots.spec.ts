@@ -7,6 +7,7 @@ import {
   setupMockLiveWs,
 } from './helpers/mockGemini';
 import { stubMicrophoneOnWebkit } from './helpers/stubMicrophone';
+import { applyThemeInApp, seedThemeMirror } from './helpers/theme';
 
 /**
  * UX-1.5 visual snapshots (`WP-1.5-0`, `SPEC-UX-VIS-01` §6.0): full-page screenshots of Home,
@@ -23,7 +24,6 @@ const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 type Screen = 'home' | 'library' | 'settings' | 'stage' | 'debrief';
 
-const THEME_MIRROR_KEY = 'lingo.theme.v1';
 const SNAPSHOT_DIR = `.ux-snapshots/${process.env.UX_SNAPSHOT_LABEL ?? 'unlabeled'}`;
 const MOCK_KEY = 'AIzaSyTEST_MOCK_KEY_E2E_SNAPSHOTS_5555';
 
@@ -87,40 +87,6 @@ async function mockGeminiRest(page: Page): Promise<void> {
   });
 }
 
-/**
- * Seeds the pre-paint mirror before every navigation and emulates the matching OS preference, so
- * the boot shell already shows `theme`. After bootstrap the stored setting wins (a fresh install is
- * `'light'` since UX-1.5), so `pickTheme` then selects the theme in the app itself.
- */
-async function forceTheme(page: Page, theme: Theme): Promise<void> {
-  await page.emulateMedia({ colorScheme: theme });
-  await page.addInitScript(
-    ({ key, value }) => {
-      try {
-        window.localStorage.setItem(key, value);
-      } catch {
-        // Storage blocked: the emulated colour scheme still selects the theme.
-      }
-    },
-    { key: THEME_MIRROR_KEY, value: theme },
-  );
-}
-
-/** Cycles the header theme button (light → system → dark) until `<html data-theme>` is `theme`. */
-async function pickTheme(page: Page, theme: Theme): Promise<void> {
-  // Bootstrap applies the stored setting, so wait for it before reading the current theme.
-  await expect(page.getByTestId('app-boot-skeleton')).toHaveCount(0);
-  const toggle = page.getByRole('button', { name: /^Đang dùng giao diện/ });
-  const current = () => page.evaluate(() => document.documentElement.dataset.theme ?? '');
-  for (let i = 0; i < 3; i += 1) {
-    const before = await current();
-    if (before === theme) return;
-    await toggle.click();
-    await expect.poll(current).not.toBe(before);
-  }
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-}
-
 async function snap(page: Page, testInfo: TestInfo, theme: Theme, screen: Screen): Promise<void> {
   // Let CSS transitions settle so the picture does not catch a half-faded surface.
   await page.evaluate(() =>
@@ -143,9 +109,10 @@ async function goHome(page: Page): Promise<void> {
 for (const theme of THEMES) {
   test.describe(`UX-1.5 snapshots (${theme})`, () => {
     test('Home, Library and Settings', async ({ page }, testInfo) => {
-      await forceTheme(page, theme);
+      await seedThemeMirror(page, theme);
+      await page.goto('/');
+      await applyThemeInApp(page, theme);
       await goHome(page);
-      await pickTheme(page, theme);
       await snap(page, testInfo, theme, 'home');
 
       await page.getByRole('button', { name: 'Thư viện' }).click();
@@ -159,12 +126,12 @@ for (const theme of THEMES) {
     });
 
     test('Stage (roleplay, listening)', async ({ page }, testInfo) => {
-      await forceTheme(page, theme);
+      await seedThemeMirror(page, theme);
       await mockGeminiRest(page);
       await stubMicrophoneOnWebkit(page);
       const wsMock = await setupMockLiveWs(page);
       await page.goto('/');
-      await pickTheme(page, theme);
+      await applyThemeInApp(page, theme);
       await seedActiveKeyViaUi(page, 'Key Snapshots', MOCK_KEY);
       await page.getByLabel('Chế độ').selectOption('roleplay');
       await page.getByRole('button', { name: /Warm-up 30s/i }).click();
@@ -180,14 +147,14 @@ for (const theme of THEMES) {
     });
 
     test('Debrief (graded)', async ({ page, browserName }, testInfo) => {
-      await forceTheme(page, theme);
+      await seedThemeMirror(page, theme);
       await installWebKitAudioMockIfNeeded(page, browserName);
       // Turn WAV clips only exist when the mic gate opened, so the score is audio-graded.
       await installMockAudioAdapter(page, { rmsEnergy: 0.12 });
       await mockGeminiRest(page);
       const wsMock = await setupMockLiveWs(page);
       await page.goto('/');
-      await pickTheme(page, theme);
+      await applyThemeInApp(page, theme);
       await seedActiveKeyViaUi(page);
 
       await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
