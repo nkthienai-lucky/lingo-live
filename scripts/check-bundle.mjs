@@ -19,6 +19,8 @@ export const CHUNK_BUDGET_BYTES = {
   css: 20 * 1024,
   modal: 10 * 1024,
 };
+/** Total self-hosted `woff2` ceiling (raw bytes; woff2 is already Brotli-compressed), spec §5.2. */
+export const FONT_BUDGET_BYTES = 45 * 1024;
 const REQUIRED_DIST_FILES = IS_NATIVE_TARGET
   ? ['index.html', '404.html', 'worklets/pcm-processor.js']
   : [
@@ -222,6 +224,39 @@ function collectDistChunks() {
     }));
 }
 
+/** Pure font budget check over `{ name, bytes }` files; only `.woff2` counts. Exported for unit tests. */
+export function findFontBudgetProblems(files) {
+  const fonts = files.filter((file) => file.name.endsWith('.woff2'));
+  const total = fonts.reduce((sum, file) => sum + file.bytes, 0);
+  if (total <= FONT_BUDGET_BYTES) {
+    return [];
+  }
+  return [
+    `woff2 total ${total} B > ${FONT_BUDGET_BYTES} B (${fonts
+      .map((file) => `${file.name}=${file.bytes}`)
+      .join(', ')})`,
+  ];
+}
+
+function assertFontBudget() {
+  const assetsDir = resolve(DIST_DIR, 'assets');
+  const files = existsSync(assetsDir)
+    ? readdirSync(assetsDir)
+        .filter((name) => name.endsWith('.woff2'))
+        .map((name) => ({ name, bytes: statSync(resolve(assetsDir, name)).size }))
+    : [];
+  const total = files.reduce((sum, file) => sum + file.bytes, 0);
+  console.log(
+    `[check-bundle] fonts: ${files.length} woff2, ${total} B (<= ${FONT_BUDGET_BYTES} B / 45 KiB)${files
+      .map((file) => ` ${file.name}=${file.bytes}`)
+      .join(',')}`,
+  );
+  const problems = findFontBudgetProblems(files);
+  if (problems.length > 0) {
+    throw new Error(`Font budget exceeded: ${problems.join('; ')}`);
+  }
+}
+
 /** Leaf strings of a JSON locale fragment. */
 function collectLocaleStrings(node, out = []) {
   for (const value of Object.values(node)) {
@@ -355,6 +390,7 @@ function checkBundle() {
 
   assertLazyLocalesOutOfEntry(entryAbsPaths);
   assertChunkBudgets();
+  assertFontBudget();
 
   console.log(
     `[check-bundle] OK (${TARGET}): ${totalGzipBytes} B gzip-9 (< ${MAX_ENTRY_JS_GZIP_BYTES} B / 180 KiB) across ${assetSummaries.length} entry JS assets [${assetSummaries.join(', ')}]; strict CSP & ${IS_NATIVE_TARGET ? 'clean native' : 'PWA/worklet'} artifacts verified; 0 pinyin-pro in entry JS.`,

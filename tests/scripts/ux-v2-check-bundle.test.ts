@@ -28,6 +28,8 @@ const url = nodeProcess.getBuiltinModule('node:url');
 async function loadBudgets(): Promise<{
   evaluateChunkBudgets: (chunks: ChunkBudgetInput[]) => ChunkBudgetResult;
   CHUNK_BUDGET_BYTES: { stage: number; css: number; modal: number };
+  FONT_BUDGET_BYTES: number;
+  findFontBudgetProblems: (files: Array<{ name: string; bytes: number }>) => string[];
 }> {
   const href = url.pathToFileURL(path.resolve(nodeProcess.cwd(), 'scripts/check-bundle.mjs')).href;
   return (await import(/* @vite-ignore */ href)) as Awaited<ReturnType<typeof loadBudgets>>;
@@ -63,5 +65,40 @@ describe('check-bundle chunk budgets (WP-1.0, UX-XC-18)', () => {
       'css:assets/index-abc.css',
       'modal:assets/KeyVaultModal-abc.js',
     ]);
+  });
+});
+
+describe('check-bundle font budget (WP-1.5a1, spec §5.2)', () => {
+  it('caps the total self-hosted woff2 at 45 KiB', async () => {
+    const { FONT_BUDGET_BYTES } = await loadBudgets();
+    expect(FONT_BUDGET_BYTES).toBe(45 * 1024);
+  });
+
+  it('flags woff2 files whose total exceeds the budget', async () => {
+    const { findFontBudgetProblems } = await loadBudgets();
+    expect(
+      findFontBudgetProblems([
+        { name: 'a.woff2', bytes: 30_000 },
+        { name: 'b.woff2', bytes: 20_000 },
+      ]),
+    ).toHaveLength(1);
+    expect(findFontBudgetProblems([{ name: 'a.woff2', bytes: 30_000 }])).toEqual([]);
+  });
+
+  it('passes exactly at the budget and with no fonts', async () => {
+    const { findFontBudgetProblems } = await loadBudgets();
+    expect(findFontBudgetProblems([{ name: 'a.woff2', bytes: 45 * 1024 }])).toEqual([]);
+    expect(findFontBudgetProblems([{ name: 'a.woff2', bytes: 45 * 1024 + 1 }])).toHaveLength(1);
+    expect(findFontBudgetProblems([])).toEqual([]);
+  });
+
+  it('only counts .woff2 files', async () => {
+    const { findFontBudgetProblems } = await loadBudgets();
+    expect(
+      findFontBudgetProblems([
+        { name: 'a.woff2', bytes: 30_000 },
+        { name: 'index.css', bytes: 99_999 },
+      ]),
+    ).toEqual([]);
   });
 });

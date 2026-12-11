@@ -4,7 +4,8 @@
   Design tokens v2 (WP-1.1). Three tiers: theme-independent tokens (`:root` below), per-theme
   semantic tokens (light default + one dark palette), then Tailwind `@theme inline` aliases.
   Every solid fill has an `--on-*` text token; pairs are checked by tests/ui/ContrastTokens.test.tsx
-  against scripts/contrast-pairs.json (text >= 4.5:1, non-text >= 3:1). No light-dark(), no webfonts.
+  against scripts/contrast-pairs.json (text >= 4.5:1, non-text >= 3:1). No light-dark(); the only
+  webfont is the Latin/Vietnamese Nunito display face in fonts.css (never CJK).
 */
 :root {
   /* Solid fills + their text (AA): ink on #ff7a45 5.53 (white only 2.59, forbidden), #fff on
@@ -40,6 +41,8 @@
   --dur-slow: 240ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Latin/Vietnamese display face (fonts.css); CJK keeps the unlayered :lang() stacks below. */
+  --font-display: 'Nunito', 'Nunito Fallback', system-ui, sans-serif;
 }
 
 /* Light palette: the default (D9), also when JS never runs or nothing is stored. */
@@ -272,6 +275,14 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Inside @layer on purpose: the unlayered :lang(zh|ja|ko) font stacks always win over it. */
+  h1,
+  h2,
+  h3,
+  .ll-display {
+    font-family: var(--font-display);
+  }
+
   select {
     appearance: none;
     -webkit-appearance: none;
@@ -452,6 +463,7 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
   .ll-btn--primary {
     background-color: var(--accent-solid-bg);
     color: var(--on-accent);
+    font-family: var(--font-display);
   }
 
   .ll-btn--primary:hover:not(:disabled) {

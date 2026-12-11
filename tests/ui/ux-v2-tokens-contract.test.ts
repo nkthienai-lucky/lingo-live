@@ -14,6 +14,10 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
 const TOKENS_CSS = read('src/ui/styles/tokens.css');
 const INDEX_HTML = read('index.html');
 const VITE_CONFIG = read('vite.config.ts');
+const FONTS_CSS_PATH = 'src/ui/styles/fonts.css';
+const FONTS_CSS = existsSync(resolve(ROOT, FONTS_CSS_PATH))
+  ? read(FONTS_CSS_PATH).replace(/\/\*[\s\S]*?\*\//g, '')
+  : '';
 
 /** Strip comments so assertions never match documentation text. */
 const CSS = TOKENS_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -32,6 +36,38 @@ function ruleBody(css: string, selector: string): string {
   if (start === -1) throw new Error(`rule not found: ${selector}`);
   const open = css.indexOf('{', start);
   return css.slice(open + 1, css.indexOf('}', open));
+}
+
+/** Every innermost rule with its enclosing at-rule / block preludes (outermost first). */
+function leafRules(css: string): Array<{ selector: string; body: string; ancestors: string[] }> {
+  const out: Array<{ selector: string; body: string; ancestors: string[] }> = [];
+  const stack: Array<{ prelude: string; start: number; leaf: boolean }> = [];
+  let mark = 0;
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css[i];
+    if (ch === '{') {
+      if (stack.length > 0) stack[stack.length - 1].leaf = false;
+      stack.push({
+        prelude: css.slice(mark, i).replace(/\s+/g, ' ').trim(),
+        start: i + 1,
+        leaf: true,
+      });
+      mark = i + 1;
+    } else if (ch === '}') {
+      const block = stack.pop();
+      if (block?.leaf) {
+        out.push({
+          selector: block.prelude,
+          body: css.slice(block.start, i),
+          ancestors: stack.map((b) => b.prelude),
+        });
+      }
+      mark = i + 1;
+    } else if (ch === ';' && (stack.length === 0 || !stack[stack.length - 1].leaf)) {
+      mark = i + 1;
+    }
+  }
+  return out;
 }
 
 /** WCAG relative luminance of a `#rrggbb` token value. */
@@ -170,10 +206,110 @@ describe('UX-DS-12/17/19/21 token scales (theme-independent :root block)', () =>
     }
   });
 
-  it('does not use light-dark() or @font-face (WebView + ADR-004)', () => {
+  it('keeps tokens.css and index.html free of light-dark() and @font-face', () => {
     expect(CSS).not.toContain('light-dark(');
     expect(CSS).not.toContain('@font-face');
     expect(INDEX_HTML).not.toContain('@font-face');
+    expect(FONTS_CSS).not.toContain('light-dark(');
+  });
+});
+
+describe('WP-1.5a1 Nunito display font (spec §5.2, ADR-004 exception)', () => {
+  const faces = [...FONTS_CSS.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+  const nunitoFaces = faces.filter((body) => /font-family:\s*'Nunito';/.test(body));
+
+  it('declares only Nunito faces, Latin/Vietnamese ranges, in fonts.css', () => {
+    const families = [...FONTS_CSS.matchAll(/font-family:\s*'([^']+)'/g)].map((m) => m[1]);
+    expect(new Set(families)).toEqual(new Set(['Nunito', 'Nunito Fallback']));
+    expect(FONTS_CSS).toMatch(/font-display:\s*swap/);
+    expect(FONTS_CSS).not.toMatch(/U\+(4E00|3040|30A0|AC00)/i); // no CJK / kana / hangul
+  });
+
+  it('ships exactly one weight (800, normal) as two self-hosted woff2 subsets', () => {
+    expect(nunitoFaces).toHaveLength(2);
+    const urls = nunitoFaces.map((body) => /url\('([^']+)'\)\s*format\('woff2'\)/.exec(body)?.[1]);
+    expect(urls).toEqual([
+      '../../assets/fonts/nunito-latin-800-normal.woff2',
+      '../../assets/fonts/nunito-vietnamese-800-normal.woff2',
+    ]);
+    for (const body of nunitoFaces) {
+      expect(body).toMatch(/font-weight:\s*800;/);
+      expect(body).toMatch(/font-style:\s*normal;/);
+      expect(body).toMatch(/font-display:\s*swap;/);
+      expect(body).not.toMatch(/https?:/); // self-hosted only (CSP default-src 'self')
+    }
+    for (const url of urls) {
+      expect(existsSync(resolve(ROOT, 'src/ui/styles', url ?? '')), url).toBe(true);
+    }
+    expect(existsSync(resolve(ROOT, 'src/assets/fonts/OFL.txt'))).toBe(true);
+  });
+
+  it('uses the fontsource latin + vietnamese unicode-ranges verbatim (no latin-ext)', () => {
+    // fontsource 5.3.1 unicode.json values (Prettier only re-wraps them; compare without spaces).
+    const ranges = nunitoFaces.map((body) =>
+      /unicode-range:\s*([^;]+);/.exec(body)?.[1].replace(/\s+/g, ''),
+    );
+    expect(ranges).toEqual([
+      'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+      'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB',
+    ]);
+  });
+
+  it('has a metric-matched local Arial fallback and no preload', () => {
+    const fallback = faces.find((body) => /font-family:\s*'Nunito Fallback';/.test(body)) ?? '';
+    expect(fallback).toMatch(/src:\s*local\('Arial'\);/);
+    for (const prop of ['size-adjust', 'ascent-override', 'descent-override']) {
+      expect(fallback, prop).toMatch(new RegExp(`${prop}:\\s*[\\d.]+%;`));
+    }
+    expect(INDEX_HTML).not.toMatch(/rel="preload"[^>]*font|as="font"/);
+  });
+
+  it('is imported before tokens.css in main.tsx', () => {
+    const main = read('src/main.tsx');
+    const fonts = main.indexOf("import './ui/styles/fonts.css';");
+    expect(fonts).toBeGreaterThan(-1);
+    expect(fonts).toBeLessThan(main.indexOf("import './ui/styles/tokens.css';"));
+  });
+
+  it('exposes --font-display in the shared :root block', () => {
+    expect(sharedRoot.get('--font-display')).toBe(
+      "'Nunito', 'Nunito Fallback', system-ui, sans-serif",
+    );
+  });
+
+  it('applies the display font to headings, .ll-display and the primary button', () => {
+    const base = /@layer base\s*\{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+    expect(base).toMatch(
+      /h1,\s*h2,\s*h3,\s*\.ll-display\s*\{[^}]*font-family:\s*var\(--font-display\)/,
+    );
+    const components = /@layer components\s*\{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+    expect(ruleBody(components, '.ll-btn--primary {')).toContain(
+      'font-family: var(--font-display)',
+    );
+  });
+
+  it('never applies the display font to CJK', () => {
+    expect(CSS).toMatch(/:lang\(zh\)[^{]*\{[^}]*font-family/); // existing CJK rule still wins
+    // Unlayered declarations beat every @layer, whatever the specificity: the display font must
+    // only be set inside a layer, and every CJK :lang() font-family rule must stay unlayered so it
+    // wins for h1/h2/h3/.ll-display/.ll-btn--primary inside zh / zh-Hant / ja / ko content.
+    const rules = leafRules(CSS);
+    const display = rules.filter((r) => r.body.includes('var(--font-display)'));
+    expect(display.map((r) => r.selector)).toEqual(['h1, h2, h3, .ll-display', '.ll-btn--primary']);
+    for (const rule of display) {
+      expect(
+        rule.ancestors.some((a) => a.startsWith('@layer')),
+        rule.selector,
+      ).toBe(true);
+    }
+    for (const lang of ['zh', 'zh-Hant', 'ja', 'ko']) {
+      const cjk = rules.find(
+        (r) => r.selector.includes(`:lang(${lang})`) && /font-family:/.test(r.body),
+      );
+      expect(cjk, lang).toBeDefined();
+      expect(cjk?.ancestors, lang).toEqual([]);
+      expect(cjk?.body, lang).not.toContain('--font-display');
+    }
   });
 });
 
@@ -221,8 +357,11 @@ describe('UX-DS-14/15 CJK typography and ruby', () => {
     for (const lang of ['zh', 'ja', 'ko']) expect(CSS).toContain(`:lang(${lang})`);
   });
 
-  it('adds only system font names and disables synthetic bold/italic for CJK', () => {
+  it('adds only system font names (plus --font-display) and disables synthetic bold/italic for CJK', () => {
     expect(CSS).toMatch(/:lang\(zh\)[^}]*Noto Sans SC/);
+    // The only webfont is the Latin/Vietnamese display face; named CJK fonts are system-only.
+    expect(FONTS_CSS).not.toMatch(/Noto|PingFang|Hiragino|YaHei|Gothic|Han Sans|Malgun/);
+    expect(CSS.match(/var\(--font-display\)/g)?.length ?? 0).toBeGreaterThan(0);
     expect(CSS).toMatch(/:lang\(ja\)[^}]*line-height:\s*1\.8/);
     expect(CSS).toMatch(/font-synthesis:\s*none/);
   });

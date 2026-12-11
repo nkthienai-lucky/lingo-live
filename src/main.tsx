@@ -4,6 +4,7 @@ import { App } from './App';
 import { t } from './locales';
 import { useAppStore } from './state/appStore';
 import { useToastStore } from './state/toastStore';
+import './ui/styles/fonts.css';
 import './ui/styles/tokens.css';
 
 interface PwaNeedRefreshDetail {
