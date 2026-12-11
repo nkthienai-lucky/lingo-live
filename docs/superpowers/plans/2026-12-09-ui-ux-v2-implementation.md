@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `PLAN-UX-V2` |
-| **Phiên bản** | `v1.1` *(thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A; nội dung gói không đổi)* |
+| **Phiên bản** | `v1.2` *(chèn đợt nền **`UX-1.5`** "Sticker ấm" + engine hành trình (`SPEC-UX-VIS-01`, kế hoạch `PLAN-UX-VIS-01`, `OD-12`) giữa lượt 2.A và 2.B; thêm `WP-2.9` (card chặng), tách `WP-3.3` → `WP-3.3a/b`, thêm `WP-3.6` (Checkpoint), đổi cỡ `WP-3.5`; cột `UX-1.5` ở §1.3; cờ `JOURNEY_CHECKPOINT_ENABLED`; chunk `StageScreen` `31 KiB`; trước đó `v1.1`: thêm §0.5 "Tồn đọng chuyển đợt sau" sau `UX-2` lượt A)* |
 | **Trạng thái** | `DRAFT` — sẵn sàng giao cho agent thực thi theo đợt |
 | **Ngày** | `2026-12-09` |
 | **Commit gốc** | `293818e` (`main`, đã gồm `UX-0` = `HF-01..08` tại `4381c29`) |
@@ -85,7 +85,7 @@ Mục dưới đây **chưa làm hoặc chỉ làm mức tối thiểu**; không
 | 16 | Dọn khóa locale và chuỗi cứng | Khóa cũ không dùng: `stageMic.aiSpeakingMicClosed/aiSpeakingSub`, `shortcuts.escape`, `screens.stage.activeClock`, `components.debriefScoreCard.textFallbackBanner` (xóa ở `WP-3.5`); còn 13 cảnh báo `no-restricted-syntax` ở mã Debrief có từ trước (`DebriefCoachingSection`, `DebriefDiagnosticsGrid`, `DebriefModeSummary`) và 4 chuỗi cứng ở `WordLookupModal` | `WP-3.5` |
 | 17 | E2E mobile mới | **Đã đóng (2026-12-11, `WP-1.5-0`)**: CI của PR `#3` (`#48345769248`) chạy `chromium`, `webkit`, `mobile-chromium`, `mobile-webkit` và xanh; cục bộ lúc merge Chromium + `mobile-chromium` `38` passed | — |
 | 18a | Thiết bị thật — **audio/mic** (`SPEC-QA-01` §3 mục *UX-2 lượt A*, phần âm thanh) | Chưa làm, **làm ngay** (không phụ thuộc thị giác): *Bật lại micro* sau khi rút tai nghe (resume `AudioContext` trong click), PTT/chen lời giữ `300ms`, Hands-Free không thu lại vùng live, rút/cắm Bluetooth giữa phiên (`LL-AUD-306` → khôi phục), đổi Rảnh tay↔PTT giữa phiên, quyền micro `denied` (Chrome Android), mic im khi gõ ô *Bí từ?* với bàn phím ảo, loa ngoài Hands-Free: *Nghe mẫu* không kích Turn WAV/`UserSpeaking`; VoiceOver/TalkBack đọc `role="log"` chỉ lượt đã chốt | Trước khi đóng `Gate UX-2.A-Device` |
-| 18b | Thiết bị thật — **thị giác + safe-area** (`SPEC-QA-01` §3 mục *UX-2 lượt A*, phần bố cục) | Dời **sau `Gate UX-1.5`** vì token/viền sticker đổi hình ảnh: layout `360×640` (Pill + mic trong màn đầu), safe-area notch/thanh home, `:focus-visible` sau chạm, thanh sóng `rAF` và `content-visibility` trên máy yếu (transcript `30+` lượt ZH/JA), Debrief mobile đầu màn, công tắc/radio Cài đặt với VoiceOver/TalkBack | Sau `Gate UX-1.5` |
+| 18b | Thiết bị thật — **thị giác + safe-area** (`SPEC-QA-01` §3 mục *UX-2 lượt A*, phần bố cục) | Dời **sau `Gate UX-1.5`** vì token/viền sticker đổi hình ảnh: layout `360×640` (Pill + mic trong màn đầu), safe-area notch/thanh home, `:focus-visible` sau chạm, thanh sóng `rAF` và `content-visibility` trên máy yếu (transcript `30+` lượt ZH/JA), Debrief mobile đầu màn, công tắc/radio Cài đặt với VoiceOver/TalkBack. **Thêm từ `Gate UX-1.5`**: iOS PWA standalone với `apple-mobile-web-app-status-bar-style=black` trên nền kem mặc định (cân nhắc `default`), nháy sáng khi boot với người dùng tối, Nunito/`Nunito Fallback` trên iOS/Android (Android không có Arial), viền `--accent-strong` của `SegmentedControl` trên Stage, Bóng ngủ ở màn trống | Sau `Gate UX-1.5` (nay mở) |
 
 ---
 
@@ -96,10 +96,11 @@ Mục dưới đây **chưa làm hoặc chỉ làm mức tối thiểu**; không
 | Đợt | Giai đoạn spec | Lượt | Gói (song song tối đa 4) | Mục tiêu |
 | :-- | :--- | :--- | :--- | :--- |
 | **1** | `UX-1` Nền tảng | 1.0 (tuần tự) → 1.A | `WP-1.0` → `WP-1.1`, `WP-1.2`, `WP-1.3`, `WP-1.4` | Hạ tầng (i18n fragment, axe, viewport mobile, hợp đồng dữ liệu), token v2, primitive, overlay, ErrorSurface |
-| **2** | `UX-2` Trải nghiệm lõi | 2.A → 2.B (tuần tự giữa 2 lượt) | 2.A: `WP-2.1`, `WP-2.2`, `WP-2.3`, `WP-2.4` · 2.B: `WP-2.5`, `WP-2.6`, `WP-2.7`, `WP-2.8` | Stage v2 + Mic/Turn, Transcript, Debrief v2, Settings v2 · ModeShell/Exam, Drill, IA 4 tab + Back, Home v2 |
-| **3** | `UX-3` Khác biệt hóa & nền tảng | 3.A → 3.5 (tuần tự) | `WP-3.1`, `WP-3.2`, `WP-3.3`, `WP-3.4` → `WP-3.5` | First-run + nói thử không key, vòng ôn lỗi, tiến độ & động lực, native/PWA; quét cuối |
+| **1.5** | **`UX-1.5`** Nền thị giác & hành trình (`SPEC-UX-VIS-01`, kế hoạch [`PLAN-UX-VIS-01`](2026-12-11-ux-1.5-visual-foundation.md)) — chèn sau 2.A, trước 2.B | `WP-1.5-0` (tài liệu) → `WP-1.5a1` → (`WP-1.5a2` ∥ `WP-1.5a3` ∥ `WP-1.5c`) → `WP-1.5b` → `Gate UX-1.5` | `WP-1.5a1`, `WP-1.5a2`, `WP-1.5a3`, `WP-1.5b`, `WP-1.5c` | Token v3 sáng mặc định + Nunito + hợp đồng class sticker; quét màu cứng; primitive v3 (`Highlight`, `XpBar`, `StageTrack`, prop opt-in); linh vật Bóng; engine XP/chặng + mốc hành trình + `xpAwarded`. **Không đổi bố cục, chưa có UI hành trình** |
+| **2** | `UX-2` Trải nghiệm lõi | 2.A → **`UX-1.5`** → 2.B (tuần tự) | 2.A: `WP-2.1`, `WP-2.2`, `WP-2.3`, `WP-2.4` · 2.B: `WP-2.5`, `WP-2.6`, `WP-2.7`, `WP-2.8`, **`WP-2.9`** | Stage v2 + Mic/Turn, Transcript, Debrief v2, Settings v2 · ModeShell/Exam, Drill, IA 4 tab + Back, Home v2 theo phong cách sticker, card chặng |
+| **3** | `UX-3` Khác biệt hóa & nền tảng | 3.A → 3.5 (tuần tự) | `WP-3.1`, `WP-3.2`, `WP-3.3a`, `WP-3.3b`, `WP-3.4`, `WP-3.6` → `WP-3.5` | First-run + nói thử không key (+ Bóng đang nghe), vòng ôn lỗi, tiến độ & động lực, XP ở Debrief + bản đồ chặng, Checkpoint, native/PWA; quét cuối (+ sticker các bề mặt còn lại) |
 
-**Tổng: 18 gói** (2 gói tuần tự `WP-1.0`, `WP-3.5`; 16 gói chạy song song theo lượt ≤ 4). Đợt 2 chia 2 lượt vì có 8 gói; không lúc nào quá 4 gói chạy cùng lúc.
+**Tổng: 26 gói** (trước `v1.2`: 18): 18 gói gốc + 5 gói `UX-1.5` (`WP-1.5a1`, `a2`, `a3`, `b`, `c`; `WP-1.5-0` chỉ là điều kiện tiên quyết tài liệu) + `WP-2.9` + `WP-3.3b` (tách từ `WP-3.3`) + `WP-3.6`. Gói tuần tự: `WP-1.0`, `WP-1.5a1`, `WP-3.5`. Đợt 2 chia 2 lượt; lượt 2.B nay có 5 gói nên `WP-2.9` chạy sau `WP-2.8` (cùng sở hữu Home) để không quá 4 gói cùng lúc.
 
 ### 1.2. Nguyên tắc chia gói
 
@@ -113,36 +114,38 @@ Mục dưới đây **chưa làm hoặc chỉ làm mức tối thiểu**; không
 
 ### 1.3. File chia sẻ và quy tắc sở hữu theo lượt
 
-| File chia sẻ | 1.0 | 1.A | 2.A | 2.B | 3.A | 3.5 |
-| :--- | :-- | :-- | :-- | :-- | :-- | :-- |
-| `src/locales/vi.json` → tách thành `src/locales/vi/*.json` | `WP-1.0` (tách) | xem 1.4 | xem 1.4 | xem 1.4 | xem 1.4 | `WP-3.5` |
-| `src/locales/index.ts` | `WP-1.0` | — | — | — | — | `WP-3.5` |
-| `src/state/appStore.ts` | `WP-1.0` (chỉ default settings) | — (cấm) | `WP-2.4` | `WP-2.7` | — (cấm; dùng store mới) | `WP-3.5` |
-| `src/state/sessionStore.ts`, `sessionTypes.ts`, `sessionStateOps.ts`, `liveEventHandler.ts` | `WP-1.0` (hợp đồng) | — (cấm) | `WP-2.1` | `WP-2.6` | — (cấm) | `WP-3.5` |
-| `src/core/storage/types.ts`, `schemas.ts`, `settingsSync.ts`, `BackupCrypto.ts` | `WP-1.0` | — | `WP-2.3` | `WP-2.5` | `WP-3.2` | `WP-3.5` |
-| `src/core/gemini/PromptBuilder.ts` | — | — | — | `WP-2.6` | `WP-3.2` (không dùng; để trống) | — |
-| `src/App.tsx` | — | `WP-1.4` | `WP-2.3` (chỉ khóa điều hướng khi `Evaluating`) | `WP-2.7` | `WP-3.4` | `WP-3.5` |
-| `src/ui/screens/StageScreen.tsx` | — | — | `WP-2.1` | `WP-2.5` | `WP-3.4` | `WP-3.5` |
-| `src/ui/screens/HomeScreen.tsx` | — | — | — | `WP-2.8` | `WP-3.1` | `WP-3.5` |
-| `src/ui/styles/tokens.css`, `index.html` | `WP-1.0` (không) | `WP-1.1` | — (cấm; cần CSS mới thì dùng class Tailwind/biến có sẵn) | — | — | `WP-3.5` |
-| `vite.config.ts` | — | `WP-1.1` (manifest) | — | `WP-2.7` (manifest `shortcuts`) | — | — |
-| `package.json`, `package-lock.json` | `WP-1.0` | — | — | `WP-2.7` (`@capacitor/app`) | `WP-3.4` | — |
-| `playwright.config.ts`, `eslint.config.js`, `scripts/check-bundle.mjs`, `.github/workflows/*` | `WP-1.0` | — | — | — | — | `WP-3.5` |
-| `src/ui/utils/languageHelpers.ts` | — | — | `WP-2.2` | `WP-2.6` | — | — |
-| `src/ui/components/GeminiApiKeyPanel.tsx`, `KeyVaultModal.tsx` | — | — | `WP-2.4` | — | `WP-3.1` | — |
-| `src/ui/components/TranscriptPane.tsx` | — | — | `WP-2.2` | — | — | `WP-3.5` |
-| `src/ui/components/debrief/*`, `DebriefScoreCard.tsx`, `DebriefScreen.tsx` | — | — | `WP-2.3` | — | `WP-3.2` (Coaching, Diagnostics) · `WP-3.3` (HeroCard, DebriefScreen) | — |
-| `src/ui/components/m4/HomeSpeakingHub.tsx` | — | — | — | `WP-2.8` | `WP-3.3` | — |
-| `src/ui/components/MicPttControl.tsx`, `src/ui/hooks/useStageShortcuts.ts`, `useHoldPttPointer.ts` | — | — | `WP-2.1` | — | `WP-3.4` | — |
-| `src/ui/components/TpmGuardMeter.tsx` | — | — | `WP-2.1` | — | `WP-3.1` | — |
-| E2E có sẵn: `m1-core-flows.spec.ts` | — | — | `WP-2.4` | `WP-2.7` | `WP-3.1` | `WP-3.5` |
-| E2E có sẵn: `m2-full-flows.spec.ts` | — | — | — | `WP-2.5` | — | `WP-3.5` |
-| E2E có sẵn: `m3-advanced-modes.spec.ts`, `m4-speaking-modes.spec.ts` | — | — | — | `WP-2.6` | — | `WP-3.5` |
-| E2E có sẵn: `m4-catalog-speaking.spec.ts` | — | — | — | `WP-2.8` | — | `WP-3.5` |
-| E2E có sẵn: `m4-decision-engine.spec.ts` | — | — | `WP-2.3` | — | — | `WP-3.5` |
-| `tests/ui` có sẵn | — | `ContrastTokens` → 1.1 | `StageScreen`, `MicPttControlState`, `StageShortcutsMicUi` → 2.1 · `RetellStoryMask` → 2.2 · `DebriefTrust`, `DebriefAndLibrary` → 2.3 · `SettingsRecovery` → 2.4 | `M4SpeakingModes`, `M2Features` → 2.6 · `HomeAndVault`, `M4CatalogHome` → 2.8 | — | `WP-3.5` |
-| `tests/state` có sẵn | `evaluationTrust`, `selectMicUiState` → 1.0 | — | `sessionStore`, `selectMicUiState` → 2.1 | `m4Runners`, `sessionStore` → 2.6 | — | — |
-| Tài liệu dùng chung (`docs/specs/*`, `CHANGELOG.md`, `PROJECT_STATE.md`, ADR) | **Không gói nào sửa trực tiếp.** Mỗi gói viết delta (1.5); người tích hợp gộp ở cổng | | | | | `WP-3.5` |
+| File chia sẻ | 1.0 | 1.A | 2.A | UX-1.5 | 2.B | 3.A | 3.5 |
+| :--- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| `src/locales/vi.json` → tách thành `src/locales/vi/*.json` | `WP-1.0` (tách) | xem 1.4 | xem 1.4 | `WP-1.5a1` (tạo `uxVisual.json`, `uxJourney.json`) | xem 1.4 | xem 1.4 | `WP-3.5` |
+| `src/locales/index.ts` | `WP-1.0` | — | — | `WP-1.5a1` | — | — | `WP-3.5` |
+| `src/state/appStore.ts` | `WP-1.0` (chỉ default settings) | — (cấm) | `WP-2.4` | `WP-1.5a1` (mặc định `theme` + migrate một lần) → `WP-1.5c` (mặc định + mốc `self`) | `WP-2.7` | — (cấm; dùng store mới) | `WP-3.5` |
+| `src/state/sessionStore.ts`, `sessionTypes.ts`, `sessionStateOps.ts`, `liveEventHandler.ts` | `WP-1.0` (hợp đồng) | — (cấm) | `WP-2.1` | `WP-1.5c` (chỉ hook placement; không đụng #11) | `WP-2.6` | — (cấm) | `WP-3.5` |
+| `src/core/storage/types.ts`, `schemas.ts`, `settingsSync.ts`, `BackupCrypto.ts` | `WP-1.0` | — | `WP-2.3` | `WP-1.5c` (`settingsSync.ts` cũng `WP-1.5a1`: mặc định `theme`) | `WP-2.5` | `WP-3.2` | `WP-3.5` |
+| `src/core/gemini/PromptBuilder.ts` | — | — | — | — | `WP-2.6` | `WP-3.2` (không dùng; để trống) | — |
+| `src/App.tsx` | — | `WP-1.4` | `WP-2.3` (chỉ khóa điều hướng khi `Evaluating`) | `WP-1.5a1` (chỉ `CANVAS_FALLBACK` + phản chiếu theme) | `WP-2.7` | `WP-3.4` | `WP-3.5` |
+| `src/ui/screens/StageScreen.tsx` | — | — | `WP-2.1` | — (chỉ đổi màu qua token) | `WP-2.5` | `WP-3.4` | `WP-3.5` |
+| `src/ui/screens/HomeScreen.tsx` | — | — | — | — | `WP-2.8` | `WP-3.1` | `WP-3.5` |
+| `src/ui/styles/tokens.css`, `index.html` | `WP-1.0` (không) | `WP-1.1` | — (cấm; cần CSS mới thì dùng class Tailwind/biến có sẵn) | `WP-1.5a1` (cả `public/theme-boot.js`, CSS font) — sau đợt **khóa lại** cho lượt B (chỉ gắn class đã định nghĩa) | — | — | `WP-3.5` |
+| `vite.config.ts` | — | `WP-1.1` (manifest) | — | `WP-1.5a1` (manifest + `globPatterns` `woff2`) | `WP-2.7` (manifest `shortcuts`) | — | — |
+| `package.json`, `package-lock.json` | `WP-1.0` | — | — | — (font lấy bằng `npm pack`, không đổi) | `WP-2.7` (`@capacitor/app`) | `WP-3.4` | — |
+| `playwright.config.ts`, `eslint.config.js`, `scripts/check-bundle.mjs`, `.github/workflows/*` | `WP-1.0` | — | — | `WP-1.5-0` (`testMatch` mobile `ux-v(2\|15)-`) · `WP-1.5a1` (`check-bundle` font) · `WP-1.5c` (chunk `StageScreen` `31 KiB`) | — | — | `WP-3.5` |
+| `src/ui/utils/languageHelpers.ts` | — | — | `WP-2.2` | — | `WP-2.6` | — | — |
+| `src/ui/components/GeminiApiKeyPanel.tsx`, `KeyVaultModal.tsx` | — | — | `WP-2.4` | `WP-1.5a2` (chỉ class màu) | — | `WP-3.1` | — |
+| `src/ui/components/TranscriptPane.tsx` | — | — | `WP-2.2` | — (dùng `SegmentedControl` accent của `WP-1.5a3`) | — | — | `WP-3.5` |
+| `src/ui/components/debrief/*`, `DebriefScoreCard.tsx`, `DebriefScreen.tsx` | — | — | `WP-2.3` | `WP-1.5a2` (chỉ class màu, `DebriefDiagnosticsGrid`) | — | `WP-3.2` (Coaching, Diagnostics) · `WP-3.3` (HeroCard, DebriefScreen) | — |
+| `src/ui/components/m4/HomeSpeakingHub.tsx` | — | — | — | `WP-1.5a2` (chỉ class màu) | `WP-2.8` | `WP-3.3` | — |
+| `src/ui/components/MicPttControl.tsx`, `src/ui/hooks/useStageShortcuts.ts`, `useHoldPttPointer.ts` | — | — | `WP-2.1` | — | — | `WP-3.4` | — |
+| `src/ui/components/TpmGuardMeter.tsx` | — | — | `WP-2.1` | — | — | `WP-3.1` | — |
+| E2E có sẵn: `m1-core-flows.spec.ts` | — | — | `WP-2.4` | — | `WP-2.7` | `WP-3.1` | `WP-3.5` |
+| E2E có sẵn: `m2-full-flows.spec.ts` | — | — | — | — | `WP-2.5` | — | `WP-3.5` |
+| E2E có sẵn: `m3-advanced-modes.spec.ts`, `m4-speaking-modes.spec.ts` | — | — | — | — | `WP-2.6` | — | `WP-3.5` |
+| E2E có sẵn: `m4-catalog-speaking.spec.ts` | — | — | — | — | `WP-2.8` | — | `WP-3.5` |
+| E2E có sẵn: `m4-decision-engine.spec.ts` | — | — | `WP-2.3` | — | — | — | `WP-3.5` |
+| `tests/ui` có sẵn | — | `ContrastTokens` → 1.1 | `StageScreen`, `MicPttControlState`, `StageShortcutsMicUi` → 2.1 · `RetellStoryMask` → 2.2 · `DebriefTrust`, `DebriefAndLibrary` → 2.3 · `SettingsRecovery` → 2.4 | `ContrastTokens`, `ux-v2-tokens-contract`, `ux-v2-app-shell`, `DebriefAndLibrary` → 1.5a1 · `ux-v2-primitives` → 1.5a3 (chỉ thêm) | `M4SpeakingModes`, `M2Features` → 2.6 · `HomeAndVault`, `M4CatalogHome` → 2.8 | — | `WP-3.5` |
+| `tests/state` có sẵn | `evaluationTrust`, `selectMicUiState` → 1.0 | — | `sessionStore`, `selectMicUiState` → 2.1 | — | `m4Runners`, `sessionStore` → 2.6 | — | — |
+| Tài liệu dùng chung (`docs/specs/*`, `CHANGELOG.md`, `PROJECT_STATE.md`, ADR) | **Không gói nào sửa trực tiếp.** Mỗi gói viết delta (1.5); người tích hợp gộp ở cổng | | | | | Người tích hợp ở `Gate UX-1.5` (Task 12) | `WP-3.5` |
+
+**Sở hữu riêng của `UX-1.5`** (file mới hoặc chỉ đợt này đụng): `src/ui/components/ui/*` (`SegmentedControl`, `ErrorSurface`, `EmptyState` slot, `Highlight`, `XpBar`, `StageTrack` mới) → `WP-1.5a3`; 34 file `.tsx` ngoài `components/ui/` có `text-white`/accent (chỉ class màu) + `tests/ui/ux-v15-color-guard.test.ts` → `WP-1.5a2`; `src/ui/components/mascot/*` (mới) + markup màn trống `MistakeBankPanel`/`PhrasebookPanel` → `WP-1.5b`; `src/core/scoring/xpProgress.ts`, `modeFamily.ts`, `src/core/languages/bandCefrFloor.ts`, `BackupCrypto.ts`, `evaluationRunner.ts` (chỉ ghi `xpAwarded`), `placementRunner.ts` → `WP-1.5c`; `scripts/contrast-pairs.json` → `WP-1.5a1`.
 
 ### 1.4. Quy tắc i18n (file chia sẻ `vi.json`)
 
@@ -167,9 +170,16 @@ Mỗi gói tạo `docs/superpowers/plans/ux-v2-deltas/WP-x.y.md` (không bắt b
 | `WP-2.4` | +0,3 KiB | setter `appStore` |
 | `WP-2.6` | +0,5 KiB | runner được `sessionStore` import |
 | `WP-2.7` | +1,0 KiB | `NavHistory`; `@capacitor/app` chỉ `import()` động trên native |
+| `WP-1.5a1` | 0 JS (CSS ≤ +1,5 KB gz; `woff2` ≤ 45 KiB) | Thực tế entry **+161 B** (migrate theme một lần cần `t`/toast, nhánh `system` của `theme-boot.js`); CSS +933 B; `woff2` `22.744 B` |
+| `WP-1.5a2` | 0 | Thực tế +26 B (hash/class) |
+| `WP-1.5a3` | ≤ +0,3 KiB | Thực tế +36 B; primitive mới bị tree-shake (chưa màn nào dùng) |
+| `WP-1.5b` | 0 | Thực tế −2 B; Bóng trong chunk `LibraryScreen` (+386 B); mỗi tư thế ≤ 3 KB gz |
+| `WP-1.5c` | ≤ +0,3 KiB (mỗi task) | Thực tế +341 B (Task 9 +41, Task 11 +300); `xpProgress` là chunk lazy |
+| **Cả đợt `UX-1.5`** | Mục tiêu entry **≤ 156.000 B** (phán quyết, thay `155.000 B` của `SPEC-UX-VIS-01`: baseline thật trước đợt `154.818 B`, spec giả định ~154,3k) | Đo `Gate UX-1.5`: **`155.376 B`** (entry `154.849` + `theme-boot.js` `527`); CSS `19.427 B` ≤ `20.480 B` |
 | `WP-2.8` | **≤ −2,0 KiB** (bắt buộc giảm) | `QuickSetupBar` ra khỏi entry, `SetupSheet` `lazy()` |
+| `WP-2.9` | 0 | Card chặng trong con lazy; engine `xpProgress` nạp bằng `import()` |
 | `WP-3.1`, `WP-3.4` | +0,5 KiB mỗi gói | wizard/trial/adapter đều `lazy()`/`import()` |
-| Các gói khác | 0 | Chỉ chunk lazy (Stage ≤ 30 KB, mỗi modal ≤ 10 KB, CSS ≤ 20 KB — ngưỡng chunk do `WP-1.0` đặt) |
+| Các gói khác | 0 | Chỉ chunk lazy (Stage ≤ 31 KiB — `30 KiB` tới `UX-1.5`, nâng vì hash làm chunk dao động ±13 B; mỗi modal ≤ 10 KB, CSS ≤ 20 KB — ngưỡng chunk do `WP-1.0` đặt; `woff2` ≤ 45 KiB từ `UX-1.5`) |
 | **Cộng dồn** | **≈ +6,8 KiB** (dư ≈ 5 KiB so với trần +12 KiB) | Trần tuyệt đối sau đợt 3: `159.970 B` |
 
 Mỗi gói ghi số đo `npm run build && npm run check:bundle` trước/sau vào delta. Vượt hạn mức → bắt buộc lazy-load hoặc giải trình trong delta để người tích hợp duyệt.
@@ -335,6 +345,13 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 - **Rủi ro/bất biến:** `ADR-002`; E2E `M1–M4` dựa vào `h1`/`home-stat-*` (`SPEC-P4-M4`); không thêm thư viện.
 - **Phụ thuộc:** đợt 1, lượt 2.A; song song `WP-2.7` (Home không sửa `App.tsx`; "Đổi bài" gọi `setActiveScreen('explore')` — hợp đồng tên màn do `WP-2.7` định nghĩa, ghi trong kế hoạch này). **Cỡ:** M+ (cận L). **Điểm tách:** `UX-NAV-25` + `UX-STG-34` (sheet đối tác AI) chuyển `WP-3.5`. **Model:** sonnet.
 
+#### `WP-2.9` — Card chặng (`UX-1.5` → lượt 2.B, `SPEC-UX-VIS-01` §5.7–§5.8) *(mới ở `v1.2`)*
+
+- **Mục tiêu:** card chặng là xương sống dài hạn của Home: `StageTrack` + `XpBar` + chip "Bước n/N", ghi rõ "XP = công sức · Chặng = trình độ đã xác minh", cờ "chưa xác minh" với mốc `self`, mời "Kiểm tra trình độ 3 phút" **một lần** (đóng được). Trạng thái "mở Checkpoint" **ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false`** cho tới khi `WP-3.6` merge (không tạo ngõ cụt "thanh đầy mà không có gì mở").
+- **File sở hữu:** `src/ui/components/home/JourneyCard.tsx` (mới), `src/locales/vi/uxJourney.json`, test mới `tests/ui/ux-v2-journey-card.test.tsx`; đọc engine qua `import()` (không import tĩnh `xpProgress` từ đồ thị entry — kiểm `grep -l XP_RULES_VERSION dist/assets/index-*.js` rỗng).
+- **TDD/nghiệm thu:** trạng thái chưa có key / 0 phiên / mốc `self` / C2 "Về đích" / đổi ngôn ngữ / backup cũ không có mốc / người dùng cũ tràn thanh ngày đầu ("Đầy · +N XP dư", không vẽ quá 100%); bước đang đi = `min(stepIndex + 1, stepsTotal)`, C2 không vẽ "n/0"; `XpBar` thêm `ariaLabel` nếu cần tên khác nhãn; `StageTrack` `srLabel` không nhắc lại "đang ở đây"; nơi gọi `BongCelebrate` đầu tiên gắn `animate` theo `celebrationsEnabled !== false` và có test.
+- **Bundle:** entry 0 (con lazy). **Phụ thuộc:** `UX-1.5`, chạy sau `WP-2.8` (cùng Home). **Cỡ:** M. **Model:** sonnet.
+
 ### Đợt 3 — `UX-3` Khác biệt hóa & nền tảng · Lượt 3.A
 
 #### `WP-3.1` — Onboarding: first-run wizard, nói thử không key, BYOK minh bạch
@@ -359,7 +376,7 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 - **Rủi ro/bất biến:** đổi `responseSchema` evaluator → giữ tương thích bản ghi cũ (A/B ẩn khi thiếu `turnIndex`); `ADR-003` (≤ 5 clip, `MAX_AUDIO_BASE64_BYTES`), `BR-19` (resolved chỉ sau 3 lần đúng), `ADR-002` cho CTA khởi động drill.
 - **Phụ thuộc:** đợt 2. **Cỡ:** M+ (cận L). **Điểm tách:** `UX-BM-13` (trạng thái cụm câu) chuyển `WP-3.5`. **Model:** sonnet.
 
-#### `WP-3.3` — Tiến độ, lịch sử & động lực lành mạnh
+#### `WP-3.3` (`WP-3.3a` từ `v1.2`) — Tiến độ, lịch sử & động lực lành mạnh
 
 - **Mục tiêu:** biểu đồ truy cập được, xu hướng **điểm thật** (chỉ phiên chấm audio), lịch sử có nhóm/lọc/Δ, mục tiêu tuần khoan dung, ghi nhận tiến bộ thật, chia sẻ tóm tắt client-side.
 - **ID:** `UX-DBF-25` (Radar), `UX-DBF-31`, `UX-DBF-32`, `UX-DBF-33`, `UX-DBF-34`, `UX-DBF-35`, `UX-DBF-36`, `UX-DBF-37`, `UX-DBF-38`, `UX-DBF-39`, `UX-DBF-40`, `UX-DBF-41`, `UX-DBF-45` (biểu đồ), `UX-NAV-38`, `UX-XC-07`, `UX-BM-14`, `UX-AV-01`, `UX-AV-02`.
@@ -369,6 +386,17 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 - **Bundle:** chunk Review/Debrief lazy; entry 0.
 - **Rủi ro/bất biến:** không log transcript (`SPEC-ERR-01`), `BR-35` (chia sẻ không qua `/api/sync`), SVG thuần.
 - **Phụ thuộc:** đợt 2. **Cỡ:** M+. **Điểm tách:** `UX-DBF-41` (chia sẻ) chuyển `WP-3.5`. **Model:** sonnet.
+
+#### `WP-3.3b` — XP ở Debrief, ăn mừng, bản đồ chặng *(tách từ `WP-3.3` ở `v1.2`, `SPEC-UX-VIS-01` §5.8)*
+
+- **Mục tiêu:** XP ở Debrief theo từng dòng (`lastSessionBreakdown`: nói / xong buổi / sửa lỗi), ăn mừng khi lên chặng hoặc sửa lỗi **3/3** (Bóng ăn mừng, tắt được bằng `celebrationsEnabled`, tôn trọng giảm chuyển động), bản đồ 7 chặng và XP trọn đời ở Ôn tập, sticker cho Debrief/Ôn tập. `WP-3.3` cũ đổi tên thành **`WP-3.3a`** (phạm vi cũ: tiến độ & lịch sử).
+- **Ràng buộc:** +25 của engine là "lần xác nhận thứ 3" (khác huy hiệu 3/3 của Sổ lỗi, `SPEC-SCORE-01` §2.7) — không suy từ trạng thái Sổ lỗi; UI xác nhận xóa phiên phải nói XP của phiên mất theo; không Bóng trên kết quả họ `exam`.
+- **Bundle:** chunk lazy; entry 0. **Phụ thuộc:** `WP-2.9`, `WP-3.3a`. **Cỡ:** M. **Model:** sonnet.
+
+#### `WP-3.6` — Checkpoint *(mới ở `v1.2`, `SPEC-UX-VIS-01` §5.6, `BR-37`)*
+
+- **Mục tiêu:** mở khi thanh đầy hoặc đường tắt (≥ 2 phiên chấm audio đạt band chặng kế tiếp trong 14 ngày); bộ đề theo cấp đích (không dùng 4 nấc placement), dừng sớm khi đã rõ đạt; chỉ xác minh khi gửi clip và được chấm (`clips.length > 0`, không `fallbackUsed`) — chấm bằng chữ là **không kết luận**; đậu → mốc `checkpoint` + màn "Lên chặng!" (đề nghị nhảy cóc có xác nhận); chưa đậu → Bóng động viên, nhận xét "gần đạt", nhiệm vụ tập trung 3 buổi trong ≥ 2 ngày rồi mới thi lại; lưu lịch sử lần thi (`DOC-05`). **Bật `JOURNEY_CHECKPOINT_ENABLED`.** Cần cơ chế ghi đè tường minh cho hạ cấp do người dùng xác nhận (phép gộp đồng bộ không bao giờ hạ mức xác minh).
+- **Phụ thuộc:** `WP-2.9`, `WP-3.3b`. **Cỡ:** M+. **Model:** sonnet.
 
 #### `WP-3.4` — Nền tảng native, PWA & desktop
 
@@ -390,7 +418,7 @@ Quy ước mỗi gói: **Mục tiêu · ID · File sở hữu · TDD (test đầ
 - **Nghiệm thu:** toàn bộ cổng §4 xanh; entry ≤ `159.970 B`.
 - **Bundle:** dự kiến giảm (chuỗi class ngắn hơn).
 - **Rủi ro/bất biến:** codemod làm vỡ `getByText`/`getByRole(name)` (`R2` audit 06) → chạy theo lô từng thư mục, test sau mỗi lô.
-- **Phụ thuộc:** `WP-3.1..3.4`. **Cỡ:** M. **Model:** haiku cho codemod/chuỗi (cơ học); chuyển sonnet nếu vi phạm axe cần sửa cấu trúc.
+- **Phụ thuộc:** `WP-3.1..3.4`, `WP-3.6`. **Cỡ:** ~~M~~ → **Sonnet M+ có điểm tách** (`v1.2`, `SPEC-UX-VIS-01` §5.8): thêm sticker cho Cài đặt, Thư viện, modal và các bề mặt còn lại; **điểm tách:** sticker cho modal chuyển gói sau nếu vượt cỡ. **Model:** sonnet (haiku cho phần codemod/chuỗi cơ học).
 
 ---
 
@@ -743,6 +771,20 @@ WP-1.0 ─┬─► WP-1.1 ┐
                                                                                     └─► WP-3.4 ┘
 ```
 
+Từ `v1.2` (`UX-1.5` chèn giữa Cổng 2A và lượt 2.B; `WP-2.9`, `WP-3.3a/b`, `WP-3.6`):
+
+```
+[Cổng 2A] ─► WP-1.5-0 ─► WP-1.5a1 ─┬─► WP-1.5a2 ┐
+                                   ├─► WP-1.5a3 ┼─► WP-1.5b ─► [Gate UX-1.5]
+                                   └─► WP-1.5c ─┘
+[Gate UX-1.5] ─┬─► WP-2.5 ┐
+               ├─► WP-2.6 ┤
+               ├─► WP-2.7 ┼─► [Cổng 2] ─┬─► WP-3.1 ┐
+               └─► WP-2.8 ─► WP-2.9 ┘   ├─► WP-3.2 ┤
+                                        ├─► WP-3.3a ─► WP-3.3b ─► WP-3.6 ┼─► WP-3.5 ─► [Cổng 3]
+                                        └─► WP-3.4 ┘
+```
+
 Hợp đồng trong cùng lượt (không cần chờ code của nhau): lớp `.ll-*` (`WP-1.1` ↔ `WP-1.3`); tên màn `'explore'`/`'review'` (`WP-2.7` ↔ `WP-2.8`). Hợp đồng giữa lượt: `StageContextRail` (`WP-2.2` → gắn bởi `WP-2.5`), `PhaseBar` (`WP-1.3` → `WP-2.5`, `WP-2.6`), `suspendMicGate` và các trường settings (`WP-1.0` → mọi gói).
 
 ### 4.2. Lệnh cổng (chạy trên nhánh tích hợp sau khi gộp mọi gói của lượt)
@@ -772,7 +814,8 @@ npx playwright test tests/e2e/ux-v2-a11y-smoke.spec.ts tests/e2e/ux-v2-a11y.spec
 | :--- | :--- |
 | **Cổng 1** (sau `WP-1.0..1.4`) | Mọi lệnh 4.2 xanh (WebKit: khuyến nghị, lỗi riêng WebKit được ghi lại và sửa ở lượt 2.A). Entry web ≤ **`153.000 B`**. `check-locales`: 0 thiếu. Axe Home/Settings: số vi phạm `serious/critical` **không tăng** so với baseline `WP-1.0` và 0 vi phạm cho mọi primitive (Vitest). Test tương phản xanh hai theme. Số test Vitest không giảm; coverage `src/core/*` ≥ 80%. Delta 1.0–1.4 đã gộp vào tài liệu (§5). |
 | **Cổng 2A** (sau `WP-2.1..2.4`) | Như cổng 1 + E2E `chromium` và `mobile-chromium` xanh, gồm: mic + Turn Pill trong màn đầu 360×640; Debrief mobile hiện điểm/trạng thái + lỗi chính + CTA NBA trong màn đầu; Settings có đủ Tap-to-Toggle, VAD, BYO, ngôn ngữ tùy chỉnh. Test ma trận `selectMicUiState` xanh; test `BR-07` (TTS treo mic) xanh; tồn đọng (a) và (b) có test xanh. |
-| **Cổng 2** (sau `WP-2.5..2.8`) | Mọi lệnh 4.2 xanh **kể cả WebKit**. Entry web ≤ **`157.000 B`**. Axe E2E 0 `serious/critical` trên Home, Khám phá, Ôn tập, Cài đặt, Stage (roleplay + exam qua mock), Debrief. E2E: Back/`popstate` (`ux-v2-nav.spec.ts`), Exam mobile thấy đồng hồ mọi pha, Home "Nói ngay" trong màn đầu, Pronunciation A0 contract test xanh. |
+| **`Gate UX-1.5`** (sau `WP-1.5a1..c`; `SPEC-UX-VIS-01` §9.2, `SPEC-QA-01` §4) | Mọi lệnh 4.2 xanh, E2E `chromium` + `mobile-chromium` + `mobile-webkit`; `TC-91..97` PASS; entry ≤ **`156.000 B`** (phán quyết), CSS ≤ `20.480 B`, `woff2` ≤ 45 KiB, không `@capacitor`/`@tauri-apps` trong entry web; axe ≤ ratchet (Home 1, Library 0, Settings 0) **cả hai theme**; Lighthouse trên preview (Perf ≥ 0,90 `/`, ≥ 0,80 route lười, A11y ≥ 0,90, CLS tăng ≤ 0,02, LCP tăng ≤ 100 ms so với baseline); ảnh trước/sau 5 màn × 2 theme × 2 viewport; `check-locales` 0 thiếu; delta đã gộp. **Kết quả 2026-12-11: BLOCKED ở LCP** (`+150 ms` mô phỏng do 2 file `woff2`; `optional` không giúp), mọi mục khác PASS — `SPEC-QA-01` §4. |
+| **Cổng 2** (sau `WP-2.5..2.9`) | Mọi lệnh 4.2 xanh **kể cả WebKit**. Entry web ≤ **`157.000 B`**. Axe E2E 0 `serious/critical` trên Home, Khám phá, Ôn tập, Cài đặt, Stage (roleplay + exam qua mock), Debrief. E2E: Back/`popstate` (`ux-v2-nav.spec.ts`), Exam mobile thấy đồng hồ mọi pha, Home "Nói ngay" trong màn đầu, Pronunciation A0 contract test xanh. |
 | **Cổng 3** (sau `WP-3.5`) | Mọi lệnh 4.2 xanh. Entry web ≤ **`159.970 B`** (trần +12 KiB); `capacitor`/`tauri` < `184.320 B`. ESLint i18n ở mức `error` xanh; `check-locales` 0 thiếu/0 thừa. Axe 0 `serious/critical` mọi màn + 7 modal × 2 theme. Visual baseline được duyệt thủ công. First-run ≤ 5 chạm (E2E). Trial: 0 request mạng (E2E). Lighthouse a11y ≥ 0,95 cho 3 route. |
 
 Gói nào làm đỏ cổng thì gói đó sửa trước khi mở lượt sau; người tích hợp không "sửa hộ" ngoài xung đột gộp.

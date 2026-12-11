@@ -3,14 +3,14 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-FUNC-01` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: ghi chú bổ sung `BR-07` (TTS mẫu, `restartMicCapture`, trường hiển thị), `BR-17` (hủy chấm giữ WAV, backoff `429`), `BR-19`, `BR-22`, `BR-31` (`Evaluating` cho về Home, xóa dữ liệu bị chặn trong phiên), `BR-33`, `BR-35` (copy trung thực) và cập nhật `UC-04`/`UC-06`/`UC-08`; **không đổi nội dung các `BR`**; trước đó `v1.3` UX-1: `suspendMicGate`, `vite:preloadError`, đính chính `BR-35`; `v1.2`: 35 BRs, 11 UCs)* |
+| **Phiên bản** | `v1.5` *(UX-1.5: thêm `BR-36` (nguồn XP, hệ số, trần, chống cày), `BR-37` (chỉ Checkpoint chấm audio đổi chặng, không hạ chặng), `BR-38` (ghi/ưu tiên/gộp mốc hành trình); ghi chú `UC-02` (mốc `placement`); trước đó `v1.4` UX-2 lượt A: ghi chú bổ sung `BR-07` (TTS mẫu, `restartMicCapture`, trường hiển thị), `BR-17` (hủy chấm giữ WAV, backoff `429`), `BR-19`, `BR-22`, `BR-31` (`Evaluating` cho về Home, xóa dữ liệu bị chặn trong phiên), `BR-33`, `BR-35` (copy trung thực) và cập nhật `UC-04`/`UC-06`/`UC-08`; `v1.3` UX-1: `suspendMicGate`, `vite:preloadError`, đính chính `BR-35`; `v1.2`: 35 BRs, 11 UCs)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-09` |
+| **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [00-glossary-and-conventions.md](../00-glossary-and-conventions.md) · [01-product-prd.md](../01-product-prd.md) · [scoring-and-rubric-spec.md](scoring-and-rubric-spec.md) · [qa-and-test-spec.md](qa-and-test-spec.md) |
 
 ---
 
-## 1. Danh mục Quy tắc Nghiệp vụ Bất biến (35 Business Rules: `BR-01` → `BR-35`)
+## 1. Danh mục Quy tắc Nghiệp vụ Bất biến (38 Business Rules: `BR-01` → `BR-38`)
 
 | Mã | Quy tắc Nghiệp vụ | Lý do / Kiểm chứng |
 | :--- | :--- | :--- |
@@ -49,6 +49,9 @@
 | **BR-33** | Chế độ `Push-to-Talk` luôn đặt `automaticActivityDetection.disabled = true`, phát `activityStart` khi nhấn giữ (hoặc chạm bật ở A11y Toggle) và `activityEnd` khi thả/tắt; chế độ `Slow Mode` chỉnh `playbackRate` (`0.85x / 1.0x`) ổn định ở Audio Playback. | Kiểm soát chính xác lượt nói và tốc độ nghe A0. |
 | **BR-34** | Người dùng có thể chạm bất kỳ từ/cụm nào trên Transcript để tra nghĩa (ưu tiên từ vựng bài trước, thiếu mới gọi REST) và lưu vào `Phrasebook` (`IndexedDB`). | Gắn kết trực tiếp thực hành nói với tích lũy từ vựng. |
 | **BR-35** | Cloud Sync (`POST /api/sync` + Cloudflare D1) luôn là **tùy chọn Local-First**: app phải chạy bình thường khi tắt Sync hoặc offline (`LL-SYNC-802`); chỉ đồng bộ JSON metadata (`LWW + deletedAt`), **không** upload `audioBlobs` WAV, **không** route Live Audio qua Cloudflare, và **bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn đồng bộ API key. | Giữ độ trễ audio tối thiểu, chi phí D1 gần 0 và bảo vệ key. |
+| **BR-36** | **Nguồn XP, hệ số, trần & chống cày** (`UX-1.5`): XP chỉ đến từ (1) nói thật `+1 / 10 giây activeSpeakingSec × hệ số chế độ` (trần `120 XP/ngày/ngôn ngữ`, không trần theo phiên), (2) xong buổi `floor(sec / 30)` khi `sec >= 60` (trần `20/phiên` **và** `20/ngày/ngôn ngữ`; `exam_sim` chỉ khi làm đủ mọi phần và có kết quả chấm), (3) `+25` một lần khi phiên là **lần xác nhận thứ 3** của một lỗi đã gài (loại đọc nhại của Phát âm). Hệ số: `shadowing`/`pronunciation`/`interpret` `0.5`, `placement` `0`, còn lại `1`. Một phiên dài **không bao giờ** được ít XP hơn cùng thời gian chia nhỏ trong ngày. XP đã trao được ghi `xpAwarded` khi lưu phiên lần đầu và **không tự giảm** khi đổi hằng số, cập nhật app hay đồng bộ (chỉ mất khi người dùng xóa phiên). Không thưởng XP cho mục tiêu ngày. | XP phản ánh công sức nói thật, không cày được bằng chia nhỏ phiên, lặp drill dễ hay đọc nhại (`SPEC-SCORE-01` §2.7). |
+| **BR-37** | **Chỉ Checkpoint chấm audio mới đổi chặng** (`UX-1.5`, hiệu lực đầy đủ ở `WP-3.6`): XP chỉ **mở** Checkpoint, không tự lên chặng. Một lần thi chỉ được kết luận khi thật sự gửi clip audio và được chấm (`clips.length > 0`, không `fallbackUsed`); rơi về chấm bằng chữ (`LL-EVAL-503`/`429`) là **không kết luận** ("thử lại sau"), không tính rớt. **Không bao giờ hạ chặng** tự động (kể cả qua Checkpoint, đồng bộ hay khôi phục); hạ cấp chỉ khi người dùng xác nhận (`UX-3`). Trạng thái "mở Checkpoint" ẩn sau `JOURNEY_CHECKPOINT_ENABLED = false` cho tới `WP-3.6`. | Chặng = trình độ đã xác minh; chặn thanh XP đầy mà không có gì mở. |
+| **BR-38** | **Ghi, ưu tiên và gộp mốc hành trình** (`AppSettings.speakingJourneyByLanguage`, `UX-1.5`): mỗi ngôn ngữ một mốc `{ cefr, anchoredAt, source: 'placement' \| 'checkpoint' \| 'self' }`. **`placement`** chỉ ghi khi bài kiểm tra trình độ **không** bị bỏ qua, có `usedRestCall`, không `fallbackUsed`, không `warningCode` (vd `LL-AUD-307`) và **thật sự gửi clip audio**; `cefr` = `recommendedLevel` (`B1+` → `B1`), ghi **trong cùng một** `saveSettings` với trục cài đặt. **`self`** (chưa xác minh) được tạo một lần sau phiên đầu của ngôn ngữ (`mapBandToCefrFloor(targetBand)`; ngôn ngữ tự thêm → `A0`) và chỉ đi theo band khi người dùng **chọn thẳng** band (`bandEditedByUser`, ô *Trình độ mục tiêu* của `QuickSetupBar`); band đến từ tình huống catalog, phát lại phiên, bài học lộ trình hay placement không xác minh **không** dời mốc. Gộp (đồng bộ/khôi phục) theo từng ngôn ngữ: mốc xác minh luôn thắng `self`; giữa hai mốc xác minh, CEFR cao hơn thắng (không hạ cấp), cùng mức thì `checkpoint` > `placement`; cùng mức thì giữ `anchoredAt` **sớm hơn** (XP trong chặng không mất); khác mức giữa hai `self` thì mốc mới hơn thắng. **Dữ liệu đến thiếu trường hay thiếu ngôn ngữ không bao giờ xóa mốc cục bộ** (client cũ có Zod bỏ trường lạ). | Chặng không nhảy khi đổi band/ngôn ngữ, không mất khi đồng bộ với thiết bị chạy bản cũ, mốc `self` không đè mốc xác minh. |
 
 
 ### Ghi chú bổ sung UX-1 (2026-12-09) — không đổi nội dung các `BR`
@@ -94,7 +97,8 @@ Câu "**bắt buộc** mã hóa đầu-cuối `PBKDF2-AES-GCM` nếu user chọn
 - **Tác nhân**: Người mới bắt đầu hoặc khi thêm ngôn ngữ mới.
 - **Luồng chính**: Chạy 4 nấc tăng dần (Chào hỏi → Thói quen → Quá khứ → Ý kiến ngắn) → thu tối đa 4 clip WAV → Evaluator chấm ước lượng quy đổi CEFR (`A0`, `A1`, `A2`, `B1+`) và cấp độ Track đề xuất → lưu vào `AppSettings`.
 - **Ngoại lệ**: Nếu bỏ qua hoặc im lặng ở Rung 1–2 → gán ngay `A0 (Mất gốc)` mở khóa `Track: beginner`.
-- **Quy tắc liên kết**: `BR-08`, `BR-16`.
+- **Mốc hành trình (`UX-1.5`)**: kết quả chấm audio hợp lệ (không bỏ qua, có REST, không fallback/`warningCode`, có clip) ghi thêm mốc `placement` của ngôn ngữ vào `AppSettings.speakingJourneyByLanguage` trong cùng lần lưu trục cài đặt (`BR-38`); bỏ qua hoặc AI lỗi **không** tạo mốc xác minh (chỉ đổi `preferredBand` như cũ).
+- **Quy tắc liên kết**: `BR-08`, `BR-16`, `BR-38`.
 
 ### `UC-03`: Thiết lập Nhanh, Khởi động Warm-up & Tạo Kịch bản BYO
 - **Tác nhân**: Người dùng.

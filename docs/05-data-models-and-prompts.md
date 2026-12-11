@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `DOC-05` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: **không đổi schema lưu bền** — chỉ ghi chú trạng thái runtime và khóa `localStorage` mới, và các trường `AppSettings` đã có nay được Cài đặt/Stage đọc; trước đó `v1.3` UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; trước đó `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
+| **Phiên bản** | `v1.5` *(UX-1.5: hai trường **tùy chọn** mới — `AppSettings.speakingJourneyByLanguage` (`JourneyAnchor` theo ngôn ngữ) và `SessionRecord.xpAwarded` (`SessionXpAward`); ghi `AppSettings.theme` mặc định `'light'`; **không migration**, không đổi `DB_VERSION`/`schemaVersion`; trước đó `v1.4` UX-2 lượt A: **không đổi schema lưu bền** — chỉ ghi chú trạng thái runtime và khóa `localStorage` mới; `v1.3` UX-1: 12 trường `AppSettings` tùy chọn của UX v2, `EvaluationResult.isLocalPlaceholder`, `examStrictness` runtime; `v1.2`: Store #8 `vaultMeta`, `updatedAt`/`deletedAt`, D1 chống clock-skew & `PBKDF2 600_000`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-09` |
+| **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [interface-and-protocol-spec.md](specs/interface-and-protocol-spec.md) · [scoring-and-rubric-spec.md](specs/scoring-and-rubric-spec.md) · [sdlc-and-cicd-spec.md](specs/sdlc-and-cicd-spec.md) |
 
 Tài liệu này định nghĩa chính xác các cấu trúc dữ liệu TypeScript, schema & index lưu trữ cục bộ `IndexedDB`, định dạng JSON cho `ScenarioPack` / `ExamPack` và bộ khuôn Prompt (`systemInstruction` + Structured Output JSON Schema).
@@ -99,8 +99,23 @@ export interface AppSettings {
   celebrationsEnabled?: boolean;            // Mặc định true
   weeklyGoalMinutes?: number;               // Không có mặc định; số nguyên 1..10080 (kiểu do triển khai chọn, kế hoạch không nêu)
   onboarding?: { completedAt?: number; skippedAt?: number; trialDoneAt?: number }; // epoch ms
+  theme?: 'system' | 'dark' | 'light';      // UX-1.5: mặc định 'light' (trước là 'system'); migrate một lần 'system' → 'light' (SPEC-UX-01 §5.8)
+  // --- UX-1.5 (WP-1.5c): TÙY CHỌN, không migration ---
+  speakingJourneyByLanguage?: Partial<Record<LanguageCode, JourneyAnchor>>; // Mốc hành trình theo ngôn ngữ (BR-38)
   updatedAt: number;
 }
+
+// UX-1.5 — Mốc hành trình (chặng hiện tại của từng ngôn ngữ, SPEC-SCORE-01 §2.7)
+export type JourneySource = 'placement' | 'checkpoint' | 'self';
+export interface JourneyAnchor {
+  cefr: CefrLevel;        // Chặng = CEFR này (A0..C2)
+  anchoredAt: number;     // epoch ms; XP trong chặng = XP các phiên có createdAt >= anchoredAt
+  source: JourneySource;  // 'placement'/'checkpoint' = đã xác minh (chấm audio); 'self' = suy từ band, chưa xác minh
+}
+// Ghi: 'placement' sau Quick Placement hợp lệ (cùng saveSettings với trục cài đặt); 'self' một lần sau phiên đầu
+// (mapBandToCefrFloor, src/core/languages/bandCefrFloor.ts) và chỉ đi theo band khi người dùng chọn thẳng
+// (SetupAxisPatch.bandEditedByUser); 'checkpoint' thuộc WP-3.6. Không bao giờ hạ cấp tự động.
+// Gộp sync/restore: mergeJourneyAnchors() trong settingsSync.ts (SPEC-API-01 §2.3); thiếu trường → không xóa mốc cục bộ.
 // Mặc định nằm ở src/core/storage/uxSettingsDefaults.ts (UX_V2_SETTINGS_DEFAULTS, không phụ thuộc zod để appStore
 // không kéo schema vào entry). Các trường trên có trong zod, đi qua BackupCrypto.sanitizeSettingsForBackup và Cloud
 // Sync (null từ D1 => undefined). Không đổi DB_VERSION IndexedDB và không đổi BackupExportPayload.schemaVersion (=1);
@@ -120,6 +135,10 @@ export interface AppSettings {
 // - `localStorage` mới: `lingo_live_last_backup_at` (dấu "Sao lưu lần cuối"); được xóa bởi "Xóa toàn bộ dữ liệu trên máy này"
 //   cùng `lingo_live_catalog_warmup_v1` và `lingo.wordLookupCache.v1`.
 // - `EvaluationResult`/`SessionRecord` không đổi: Next Best Action (`SPEC-SCORE-01` §2.5) đọc dữ liệu hiện có.
+//
+// UX-1.5 — `localStorage` mới: `lingo.themeDefaultLight.v1` (cờ đã migrate theme 'system' → 'light' một lần;
+//   "Xóa toàn bộ dữ liệu" giữ cờ này như `lingo.theme.v1`). Hai trường mới ở trên có trong zod
+//   (`safeRecord(JourneyAnchorSchema).nullish()`, `SessionXpAwardSchema.nullish()`), đi qua Backup/Import và Sync.
 
 // Store 3: `sessions`
 export interface SessionRecord {
@@ -147,6 +166,16 @@ export interface SessionRecord {
   turns: TurnRecord[];
   evaluation?: EvaluationResult;
   evaluationMode?: 'multimodal_audio' | 'text_fallback';
+  xpAwarded?: SessionXpAward;   // UX-1.5: XP đã trao, ghi ở lần lưu đầu sau chấm; không tính lại (BR-36)
+}
+
+// UX-1.5 — XP đã trao của một phiên (SPEC-SCORE-01 §2.7). Thiếu trường (phiên cũ hoặc phép tính lỗi) → engine
+// dựng lại tại chỗ theo rulesVersion hiện tại (resolveSessionXp). Đổi hằng số ở bản sau không đụng giá trị đã ghi.
+export interface SessionXpAward {
+  speaking: number;      // >= 0
+  completion: number;    // >= 0
+  mistakes: number;      // >= 0 (bội số của 25)
+  rulesVersion: number;  // số nguyên >= 0; hiện XP_RULES_VERSION = 1
 }
 
 export interface TurnRecord {

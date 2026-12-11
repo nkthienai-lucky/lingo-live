@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-VIS-01` |
-| **Phiên bản** | `v0.3` (`v0.2` + chốt D9 mặc định sáng) |
+| **Phiên bản** | `v0.4` (`v0.3` + phán quyết khi triển khai `UX-1.5`: mục tiêu entry `155.000` → `156.000 B`, trần chunk Stage `31 KiB`, trần ngày `20` cho XP xong buổi — xem `SPEC-SCORE-01` §2.7; `v0.3`: chốt D9 mặc định sáng) |
 | **Trạng thái** | `DRAFT` — chờ chủ sản phẩm duyệt |
 | **Ngày** | `2026-12-11` |
 | **Tài liệu liên quan** | `SPEC-UX-V2` (`2026-12-09-ui-ux-overhaul-design.md`), `PLAN-UX-V2` (`../plans/2026-12-09-ui-ux-v2-implementation.md`), `SPEC-UX-01`, `SPEC-SCORE-01`, `SPEC-FUNC-01`, `SPEC-API-01`, `SPEC-QA-01`, `SPEC-OPS-01`, `DOC-05`, `ADR-004` |
@@ -307,7 +307,7 @@ Việc tách gói kéo `PLAN-UX-V2` từ 18 lên khoảng 24 gói; cập nhật 
 | `WP-1.5a3` Primitive v3 | Sau a1, song song a2 | Sonnet / M | `src/ui/components/ui/*` (gồm `SegmentedControl`, `ErrorSurface`, `EmptyState` slot, `Highlight`, `XpBar`, `StageTrack` mới); test primitive mới | entry ≤ +0,3 KiB; primitive mới không vào entry |
 | `WP-1.5b` Bộ Bóng | Sau a2 + a3 | Sonnet / S | `src/ui/components/mascot/*` (mới), markup màn trống trong `MistakeBankPanel` / `PhrasebookPanel` (sau khi a2 trả file) | entry 0; mỗi tư thế ≤ 3 KB gz |
 | `WP-1.5c` Engine XP + mốc hành trình | Sau a1 (cùng sở hữu `appStore.ts`), song song a2/a3/b | Sonnet / M+ (**điểm tách**: `xpAwarded` + `evaluationRunner` chuyển sang `WP-3.3b` nếu vượt cỡ) | `src/core/scoring/xpProgress.ts` (mới), `mapBandToCefrFloor` trong `LanguageRegistry.ts`, `types.ts`, `schemas.ts`, `settingsSync.ts`, `BackupCrypto.ts`, `appStore.ts` (chỉ mặc định + ghi mốc `self`), `sessionStore.ts` (chỉ hook placement; **không** đụng tồn đọng #11), `evaluationRunner.ts` (chỉ ghi `xpAwarded`); test core mới | entry ≤ +0,3 KiB; `xpProgress` không vào entry |
-| **Cả đợt** | | | | **entry ≤ 155.000 B** gzip; CSS ≤ 20.480 B |
+| **Cả đợt** | | | | **entry ≤ 156.000 B** gzip (`v0.4`; trước là `155.000 B` — baseline thật trước đợt là `154.818 B`, không phải ~154,3k); CSS ≤ 20.480 B |
 
 Quy trình theo `PLAN-UX-V2`: TDD; mỗi gói viết delta `ux-v2-deltas/WP-1.5x.md` (gồm số đo bundle trước/sau); **không sửa trực tiếp tài liệu dùng chung**, người tích hợp gộp ở cổng; mỗi gói UI có kiểm tra axe; **mỗi gói là một PR revert được**. Thêm cột `UX-1.5` vào bảng sở hữu §1.3 của `PLAN-UX-V2`.
 
@@ -362,7 +362,7 @@ Mockup `visual-style.html`, `mascot.html`, `font.html` được commit vào `doc
 ### 9.2 `Gate UX-1.5`
 - [ ] Toàn bộ lệnh của `PLAN-UX-V2` §4.2 xanh, E2E trên `chromium`, `mobile-chromium`, `mobile-webkit`.
 - [ ] `TC-91..97` PASS.
-- [ ] Entry ≤ 155.000 B; CSS ≤ 20.480 B; `woff2` ≤ 45 KB; không `@capacitor` / `@tauri-apps` trong entry web.
+- [ ] Entry ≤ 156.000 B (`v0.4`, trước `155.000 B`); CSS ≤ 20.480 B; `woff2` ≤ 45 KB; không `@capacitor` / `@tauri-apps` trong entry web.
 - [ ] Axe serious + critical ≤ ratchet hiện tại (Home 1, Library 0, Settings 0), **cả hai theme**.
 - [ ] Lighthouse trên **preview** (trước merge): Performance ≥ 0.90 ở `/`, ≥ 0.80 route lazy, Accessibility ≥ 0.90; CLS tăng ≤ 0.02; LCP tăng ≤ 100 ms.
 - [ ] Ảnh trước/sau: Home, Thư viện, Cài đặt, Debrief, Stage × sáng/tối × 390/1440.

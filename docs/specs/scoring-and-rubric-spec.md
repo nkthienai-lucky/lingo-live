@@ -3,9 +3,9 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-SCORE-01` |
-| **Phiên bản** | `v1.4` *(UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; **không đổi công thức chấm điểm**; trước đó `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
+| **Phiên bản** | `v1.5` *(UX-1.5: §2.7 XP nỗ lực & Chặng hành trình — nguồn XP, hệ số chế độ, trần ngày, `xpAwarded` ổn định, 7 chặng + bước `100 XP`; **không đổi công thức chấm điểm** §1–§2.6; trước đó `v1.4` UX-2 lượt A: §2.5 `Next Best Action` & §2.6 giải thích "Cách tính"; `v1.3` UX-1: §2.4 Mức tin cậy kết quả & cờ lưu bền `isLocalPlaceholder`; `v1.2`: EMA noise floor, `.m4a` HSKK & Debrief `Live Interpret`)* |
 | **Trạng thái** | `Draft — Chờ duyệt` |
-| **Cập nhật lần cuối** | `2026-12-09` |
+| **Cập nhật lần cuối** | `2026-12-11` |
 | **Tài liệu liên quan** | [02-pedagogy-and-curriculum.md](../02-pedagogy-and-curriculum.md) · [05-data-models-and-prompts.md](../05-data-models-and-prompts.md) · [functional-spec.md](functional-spec.md) |
 
 ---
@@ -113,6 +113,53 @@
 - `ScoreExplanation` chỉ **mô tả lại** quy tắc đã có ở §1, không tính lại điểm: IELTS in phép tính trung bình 4 tiêu chí và quy tắc làm tròn thật (§1.1); TOEIC/HSKK/TOPIK/BJT mô tả thang (§1.2–1.4); nêu tiêu chí yếu nhất; luôn ghi *"Ước lượng bởi AI, không phải điểm chính thức"*. Điểm `placeholder`/`unscored` (§2.4) chỉ giải thích vì sao chưa có điểm.
 - Vòng điểm chỉ vẽ khi `trustLevel === 'audio'` và ước được tiến độ; `estimateRingProgressPct` mặc định `null` (không có giá trị mặc định kiểu `70/72%`). Nhãn tiêu chí: **Tốt** `>= 75%`, **Khá** `>= 60%`, còn lại **Cần luyện**.
 - Mức tối thiểu (`UX-DBF-05/08`): chưa có biểu đồ so sánh, chưa có bảng điều kiện đầy đủ, chưa trích dẫn bằng chứng/nút nghe đúng câu (`UX-BM-05`).
+
+### 2.7. XP nỗ lực & Chặng hành trình (`UX-1.5`, `WP-1.5c`, `BR-36..38`)
+
+Engine thuần `src/core/scoring/xpProgress.ts` (không UI, không I/O, chunk lazy — **không** vào entry). Nguyên tắc: **XP = công sức nói thật, Chặng = trình độ đã xác minh** (`SPEC-UX-VIS-01` §5.5, `OD-11`). Ở `UX-1.5` chưa có giao diện XP/chặng (thanh XP, `StageTrack`, chip "Bước n/N" thuộc `WP-2.9`; Checkpoint thuộc `WP-3.6`).
+
+**Hằng số** (`XP_RULES_VERSION = 1`): `SPEAKING_XP_PER_10_SEC = 1`, `SPEAKING_XP_DAILY_CAP = 120`, `MIN_SESSION_COMPLETION_SEC = 60`, `COMPLETION_XP_PER_MIN = 2`, `COMPLETION_XP_MAX = 20` (mỗi phiên), `COMPLETION_XP_DAILY_CAP = 20` (mỗi ngày, mỗi ngôn ngữ), `MISTAKE_RESOLVED_XP = 25`, `STEP_XP = 100`. **Hệ số chế độ** `m` (`MODE_XP_MULTIPLIER`): `shadowing`, `pronunciation`, `interpret` = `0.5` (nhắc lại theo mẫu; `interpret` chưa tách được phần tiếng Việt); `placement` = `0`; chế độ khác = `1`.
+
+**Mốc thời gian**: `SessionRecord` không có `startedAt`. Thứ tự phiên = (`createdAt`, `id`) — tie-break theo `id` để kết quả không phụ thuộc thứ tự đầu vào; "ngày" = ngày địa phương của `endedAt ?? createdAt` (như `SpeakingStreakCalculator`); bỏ phiên có `deletedAt`; mọi phép tính theo **từng ngôn ngữ**.
+
+Đặt `sec = max(0, activeSpeakingSec hữu hạn)`:
+
+| Nguồn | Công thức | Chống cày |
+| :--- | :--- | :--- |
+| Nói | `min(floor(sec / 10 × m), max(0, 120 − XP nói đã có trong ngày))` | Trần **120 XP/ngày/ngôn ngữ**, không trần theo phiên |
+| Xong buổi | `max(0, min(floor(sec × 2 / 60), 20, 20 − XP xong buổi đã có trong ngày))`, chỉ khi `sec >= 60` và `m > 0` (không nhân `m`) | Trần phiên `20` **và** trần ngày `20` (phán quyết 2026-12-11): thiếu trần ngày thì bất biến dưới đây sai sau `600 s/ngày` (`1.200 s`: 1 phiên = `140`, 20 × `60 s` = `160`). Hệ quả: thưởng xong buổi gần như **một lần/ngày/ngôn ngữ** — **cần chủ sản phẩm xác nhận** (phương án khác: trần ngày `40`, bỏ trần phiên) |
+| Sửa lỗi cũ | `25 ×` số lỗi mà phiên này là **lần xác nhận thứ 3** (đúng 2 lần trước trong các phiên còn sống cùng ngôn ngữ); mỗi lỗi trả **một lần** | Chỉ lỗi đã gài và được xác nhận, loại đọc nhại của Phát âm (dưới) |
+
+- **Làm tròn xong buổi**: `floor(sec × 2 / 60)` = `floor(sec / 30)` (trùng `2 × floor(sec / 60)` ở phút chẵn, khác ở phút lẻ: `90 s` → `3` so với `2`). Cả hai giữ bất biến vì `Σ floor(xᵢ) <= floor(Σ xᵢ)`.
+- **Quy ước họ thi** (`exam_sim`): XP xong buổi chỉ khi `(examPartFilter ?? 'all') === 'all'` **và** có `evaluation`; làm lẻ một phần hoặc không có kết quả chấm thì 0 (XP nói vẫn có).
+- **Bất biến bắt buộc** (`TC-96`): trong một ngày, **một phiên dài không bao giờ được ít XP hơn cùng thời gian chia nhỏ** (ví dụ `1.200 s` một phiên = `140` = 20 × `60 s`).
+- **`confirmedMistakeIds(phiên)`** = bỏ trùng(`decisionCalibration?.resolvedMistakeIdsConfirmed ?? evaluation.resolvedMistakeIds ?? []`) ∩ `injectedMistakeIds`, trừ mọi `pronunciationMetrics.sentences[].avoidedMistakeIds`; chế độ `pronunciation` luôn `[]`. Mảng `resolvedMistakeIdsConfirmed: []` rỗng vẫn được ưu tiên.
+- **+25 khác huy hiệu 3/3 của Sổ lỗi** (phán quyết): engine đếm "lần xác nhận thứ 3 từ trước tới nay" từ chính các phiên (tất định, trả một lần). `MistakeBankManager` có luật riêng (lỗi tái xuất hiện khi `resolved` về `open` với `resolvedCount = 0`; đang `open` thì giảm 1; Phát âm tăng tối đa tới 2). Vì vậy +25 có thể đến ở phiên khác lúc huy hiệu 3/3 hiện, hoặc khi huy hiệu đã bị đặt lại — **không** suy +25 từ chuyển trạng thái của Sổ lỗi.
+- Ví dụ: `600 s` nhập vai → `60 + 20 + 0 = 80`; `59 s` → `5 + 0`; `180 s` → `18 + 6`; `600 s` Phát âm → `30 + 20`; ba phiên `600 s` cùng ngày cùng xác nhận `m1` → (`60, 20, 0`), (`60, 0, 0`), (`0, 0, 25`).
+
+**XP ổn định (không tự giảm)**: khi lưu phiên sau chấm (**chỉ lần lưu đầu**), `evaluationRunner` ghi `SessionRecord.xpAwarded = { speaking, completion, mistakes, rulesVersion }` = `computeSessionXpAward(phiên, các phiên khác của store)`; phiên đã có `xpAwarded` (chấm lại) giữ nguyên. Engine (`resolveSessionXp`) dùng giá trị đã ghi; phiên cũ chưa có (trước `UX-1.5`, hoặc phép tính lỗi) được **dựng lại tại chỗ theo `rulesVersion` hiện tại**, gồm cả +25 nếu phiên đó là lần xác nhận thứ 3. Đổi hằng số ở bản sau **không** tính lại phiên đã ghi. Phép tính XP **không bao giờ chặn việc lưu phiên** (`withXpAward` bắt lỗi và lưu phiên không có `xpAwarded`). Giới hạn đã biết:
+- Xóa một phiên xác nhận trước đó có thể làm phiên sau thành "lần thứ 3" và **trả +25 lần nữa** (`xpAwarded` không ghi id lỗi đã trả); chấp nhận vì xóa phiên là thao tác chủ động mất XP.
+- `xpAwarded` gộp từ nhiều thiết bị có thể làm tổng trong ngày **vượt** `120`/`20` (mỗi máy tính trần theo phiên nó biết); theo luật ổn định, giữ nguyên.
+- Lần lưu đầu thất bại: award đã tính vẫn nằm trên `activeSessionRecord`, lần chấm lại giữ award đó.
+
+**Chặng & bước** (`JOURNEY_STAGES`, hằng số trong `rulesVersion`):
+
+| Chặng | CEFR | Tên (`uxJourney.stage.*`) | XP mở Checkpoint | `stepsTotal` (bước `100 XP`) |
+| :-: | :-: | :--- | --: | --: |
+| 1 | A0 | Khởi động | 150 | 2 |
+| 2 | A1 | Làm quen | 300 | 3 |
+| 3 | A2 | Bắt nhịp | 600 | 6 |
+| 4 | B1 | Tự tin | 1.100 | 11 |
+| 5 | B2 | Trôi chảy | 1.900 | 19 |
+| 6 | C1 | Linh hoạt | 3.000 | 30 |
+| 7 | C2 | Về đích | — (chặng cuối) | 0 |
+
+`computeJourney({ language, sessions, anchor })` trả `{ language, stageIndex, cefr, nativeLabel, stageNameKey, verified, xpInStage, xpToCheckpoint, stepIndex, stepsTotal, overflowXp, checkpointUnlocked, lifetimeXp, lastSessionBreakdown }`:
+- **Chặng hiện tại** = `speakingJourneyByLanguage[lang].cefr` (mốc hành trình, `BR-38`; CEFR lạ rơi về chặng 1). `verified = source !== 'self'`; `nativeLabel = mapCefrToTargetBand(language, cefr)` (luôn hiện mã CEFR và nhãn thang bản địa HSK/JLPT/TOPIK cạnh tên chặng).
+- `lifetimeXp` = tổng mọi phiên còn sống của ngôn ngữ; `xpInStage` = tổng các phiên có `createdAt >= anchoredAt`, không bao giờ bị cắt; `checkpointUnlocked = xpInStage >= ngưỡng`; `overflowXp` = phần vượt ngưỡng khi đã mở (hiển thị "Đầy · +N XP dư", không vẽ thanh quá 100%); `stepIndex` = số bước **đã xong** (0 khi 0 XP, tối đa `stepsTotal`) — UI hiện bước đang đi là `min(stepIndex + 1, stepsTotal)`.
+- **C2**: `xpToCheckpoint = null`, `checkpointUnlocked = false`, `overflowXp = 0`, `stepsTotal = 0`, `stepIndex = floor(xpInStage / 100)` không trần (UI không vẽ "n/0").
+- Chỉ Checkpoint chấm audio mới đổi chặng (`BR-37`); trạng thái "mở Checkpoint" ẩn sau hằng số build `JOURNEY_CHECKPOINT_ENABLED = false` cho tới `WP-3.6`.
+- **Ngưỡng tăng dần**: người nói ~4 phút thật mỗi ngày đạt ~32 XP/ngày. Đã bỏ "+10 đạt mục tiêu ngày" (áp lực theo ngày, trái mục tiêu tuần khoan dung `WP-3.3`).
 
 ---
 

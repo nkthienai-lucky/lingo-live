@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | :--- | :--- |
 | **Doc ID** | `SPEC-UX-V2` |
-| **Phiên bản** | `v0.3` *(ghi tiến độ `UX-2` lượt A và tồn đọng chuyển đợt sau — xem `PLAN-UX-V2` §0.5; trước đó `v0.2`: quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
+| **Phiên bản** | `v0.4` *(`UX-1.5`: P7/§7 mở **một** ngoại lệ font tiêu đề Nunito Latin/Việt tự host (`ADR-006`, `OD-10`), vẫn cấm webfont CJK; chèn đợt nền `UX-1.5` (`SPEC-UX-VIS-01`, `OD-12`) trước `UX-2` lượt B; trước đó `v0.3`: ghi tiến độ `UX-2` lượt A và tồn đọng chuyển đợt sau — xem `PLAN-UX-V2` §0.5; trước đó `v0.2`: quyết định `OD-04..08` đã chốt 2026-12-09 theo `PLAN-UX-V2` §0.1 và tiến độ `UX-1`; trạng thái giữ nguyên `DRAFT`)* |
 | **Trạng thái** | `DRAFT` — chờ chủ sản phẩm duyệt §9 (Quyết định cần chốt) trước khi mở milestone |
 | **Ngày** | `2026-12-09` |
 | **Commit tham chiếu** | `c9dbda5` (`main`) |
@@ -36,7 +36,7 @@ LingoLive có nền kỹ thuật rất chắc (state machine, audio, scoring) nh
 | P4 | **Không có ngõ cụt.** Mọi CTA khôi phục lỗi phải dẫn tới hành động thực hiện được. | Khôi phục Backup/Model override, `ErrorSurface` có CTA |
 | P5 | **Thi thật ≠ luyện.** `strict` (ít xao nhãng, không sửa) và `practice` (khoan dung). | `ModeShell` cờ `strict` |
 | P6 | **Một nguồn sự thật cho mỗi trạng thái.** UI, phím tắt, gate đọc cùng một selector. | Loại bỏ logic mic nhân bản |
-| P7 | **Nhẹ là tính năng.** Không webfont CJK, không thư viện UI nặng; primitive tự viết. | Trần +12 KiB, không đụng bất biến `AGENTS.md` §2.5 |
+| P7 | **Nhẹ là tính năng.** Không webfont CJK, không thư viện UI nặng; primitive tự viết. Ngoại lệ duy nhất (`UX-1.5`, `ADR-006`): font tiêu đề Nunito 800 Latin/Việt tự host, `woff2 <= 45 KiB`, không preload. | Trần +12 KiB, không đụng bất biến `AGENTS.md` §2.5 |
 | P8 | **A11y là tiêu chí nghiệm thu, không phải bước cuối.** | Axe trong CI, mobile viewport project |
 
 ---
@@ -167,7 +167,7 @@ Nói thử không key, chi phí theo phút nói, SRS đến hạn, biểu đồ 
 | Ràng buộc | Cách spec này tuân thủ |
 | :--- | :--- |
 | Bundle JS khởi tạo < 180 KiB gzip | Trần +12 KiB; primitive thay class lặp; chạy `check-bundle` ở mỗi PR; lazy-load Debrief chart/Stage panel nặng |
-| Không webfont CJK, không `kuromoji`, `<ruby>` qua React | Giữ nguyên; không thêm font |
+| Không webfont CJK, không `kuromoji`, `<ruby>` qua React | Giữ nguyên. Font: chỉ **một** ngoại lệ (`UX-1.5`, `ADR-006`) — Nunito 800 tự host, dải Latin + Việt, `woff2 <= 45 KiB`, `font-display: swap`, CJK luôn dùng font hệ thống; thêm font khác cần ADR mới |
 | `AudioContext` đồng bộ trong click; worklet tĩnh `'self'` | Không đổi; first-run "nói thử" tạo `AudioContext` trong handler click |
 | Không `MediaRecorder` song song; `TurnWavRecorder` chỉ khi `isMicGateOpen() && !isPlaying()` | Không đổi; phát âm mẫu đi qua `AudioEngine`, bỏ `speechSynthesis` trong phiên (`BR-07`) |
 | `AiSpeaking → Listening` chỉ khi `serverTurnComplete && !isPlaying()` (+150ms) | `WaitingAI` là trạng thái **hiển thị**, không đổi state machine |
