@@ -276,8 +276,8 @@ export function followBandEdit(
 
 /**
  * Anchor map after a setup-axis change (`selectSetupAxis`): a verified `placement` merges in;
- * otherwise a `self` anchor of `language` follows `editedBand` (pass it only for an explicit band
- * edit that changed the axis).
+ * otherwise a `self` anchor of `language` follows `editedBand` (pass it only when the user picked
+ * the band directly, `SetupAxisPatch.bandEditedByUser`).
  */
 export function journeyAfterAxis(
   journey: JourneyAnchorMap | undefined,

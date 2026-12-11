@@ -93,6 +93,12 @@ export interface SetupAxisPatch {
   scenarioId?: string | null;
   examId?: string;
   examPartFilter?: string;
+  /**
+   * Set only by UI controls where the user picks the target band directly (QuickSetupBar): a
+   * `self` journey anchor follows such edits; bands from situations, lessons, replays or
+   * placement do not move it (`WP-1.5c`).
+   */
+  bandEditedByUser?: true;
   /** Verified placement anchor, written in the same settings write as the axis (`WP-1.5c`). */
   journeyAnchor?: { language: LanguageCode; cefr: CefrLevel; source: 'placement' };
 }
@@ -1338,10 +1344,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         requestedExamId: patch.examId ?? latestBeforeLoad.selectedExamId,
       });
       // Journey anchors (`WP-1.5c`, lazy XP chunk): a verified placement merges in; otherwise a
-      // `self` anchor follows an explicit band edit. A failed chunk load skips the anchor only.
+      // `self` anchor follows a band the user picked. A failed chunk load skips the anchor only.
       const journeyOps =
-        patch.journeyAnchor ||
-        (patch.band !== undefined && get().settings.speakingJourneyByLanguage)
+        patch.journeyAnchor || (patch.bandEditedByUser && get().settings.speakingJourneyByLanguage)
           ? await loadXpEngine().catch(() => null)
           : null;
       if (requestSeq !== axisSelectionSeq) {
@@ -1360,7 +1365,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
             journey,
             patch.journeyAnchor,
             clamped.language,
-            axisChanged && patch.band ? clamped.band : undefined,
+            patch.bandEditedByUser && clamped.band,
             Date.now(),
           )
         : journey;

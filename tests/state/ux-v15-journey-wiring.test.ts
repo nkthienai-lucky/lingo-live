@@ -10,7 +10,11 @@ import type {
   SessionRecord,
   TurnAudioBlob,
 } from '../../src/core/storage/types';
-import { resetAppStoreForTesting, useAppStore } from '../../src/state/appStore';
+import {
+  resetAppStoreForTesting,
+  useAppStore,
+  type SetupAxisPatch,
+} from '../../src/state/appStore';
 import { runEvaluatorAndPersist } from '../../src/state/evaluationRunner';
 import {
   executePlacementEvaluation,
@@ -190,6 +194,25 @@ describe('placement journey anchor (WP-1.5c)', () => {
     ).toBe('B1');
   });
 
+  it('a skipped or failed placement leaves the self anchor alone', async () => {
+    const self: JourneyAnchor = { cefr: 'B2', anchoredAt: 100, source: 'self' };
+    setupApp({ preferredBand: 'B2', speakingJourneyByLanguage: { en: self } });
+    mockPlacement({
+      usedRestCall: false,
+      recommendedLevel: 'A0',
+      recommendedTrack: 'beginner',
+      recommendedBand: 'A0',
+    });
+    await runPlacement({ skipped: true });
+    expect(useAppStore.getState().settings.preferredBand).toBe('A0');
+    expect(journey()?.en).toEqual(self);
+
+    mockPlacement({ fallbackUsed: true, recommendedLevel: 'A2', recommendedBand: 'A2' });
+    await runPlacement({ clips: 3 });
+    expect(useAppStore.getState().settings.preferredBand).toBe('A2');
+    expect(journey()?.en).toEqual(self);
+  });
+
   it('never lowers a verified anchor via placement', async () => {
     const existing: JourneyAnchor = { cefr: 'C1', anchoredAt: 100, source: 'checkpoint' };
     setupApp({ speakingJourneyByLanguage: { en: existing } });
@@ -274,13 +297,13 @@ describe('self journey anchor (WP-1.5c)', () => {
     expect(journey()?.en).toBeUndefined();
   });
 
-  it('self anchor follows band edits until a verified anchor exists', async () => {
+  it('self anchor follows explicit user band edits until a verified anchor exists', async () => {
     setupApp({
       preferredBand: 'A2',
       speakingJourneyByLanguage: { en: { cefr: 'A2', anchoredAt: 100, source: 'self' } },
     });
 
-    await useAppStore.getState().selectSetupAxis({ band: 'B2' });
+    await useAppStore.getState().selectSetupAxis({ band: 'B2', bandEditedByUser: true });
     expect(journey()?.en).toEqual({ cefr: 'B2', anchoredAt: NOW, source: 'self' });
 
     // Same CEFR floor → keep the stage start.
@@ -291,7 +314,7 @@ describe('self journey anchor (WP-1.5c)', () => {
         speakingJourneyByLanguage: { en: { cefr: 'B1', anchoredAt: 100, source: 'self' } },
       },
     });
-    await useAppStore.getState().selectSetupAxis({ band: 'B1' });
+    await useAppStore.getState().selectSetupAxis({ band: 'B1', bandEditedByUser: true });
     expect(useAppStore.getState().settings.preferredBand).toBe('B1');
     expect(journey()?.en).toEqual({ cefr: 'B1', anchoredAt: 100, source: 'self' });
 
@@ -300,14 +323,28 @@ describe('self journey anchor (WP-1.5c)', () => {
     useAppStore.setState({
       settings: { ...useAppStore.getState().settings, speakingJourneyByLanguage: { en: verified } },
     });
-    await useAppStore.getState().selectSetupAxis({ band: 'C1' });
+    await useAppStore.getState().selectSetupAxis({ band: 'C1', bandEditedByUser: true });
     expect(useAppStore.getState().settings.preferredBand).toBe('C1');
     expect(journey()?.en).toEqual(verified);
   });
 
+  it.each<[string, SetupAxisPatch]>([
+    ['a catalog situation', { language: 'en', track: 'everyday', band: 'C1', scenarioId: 'sc-1' }],
+    ['a study-path lesson', { language: 'en', track: 'everyday', band: 'C1', mode: 'roleplay' }],
+    ['a session replay', { language: 'en', track: 'everyday', band: 'C1', mode: 'roleplay' }],
+  ])('leaves the self anchor alone for a band coming from %s (no user edit)', async (_l, patch) => {
+    const self: JourneyAnchor = { cefr: 'A2', anchoredAt: 100, source: 'self' };
+    setupApp({ preferredBand: 'A2', speakingJourneyByLanguage: { en: self } });
+
+    await useAppStore.getState().selectSetupAxis(patch);
+
+    expect(useAppStore.getState().settings.preferredBand).toBe('C1');
+    expect(journey()?.en).toEqual(self);
+  });
+
   it('does not create an anchor from a band edit, nor move one on a track/language-only change', async () => {
     setupApp({ preferredBand: 'A2' });
-    await useAppStore.getState().selectSetupAxis({ band: 'B2' });
+    await useAppStore.getState().selectSetupAxis({ band: 'B2', bandEditedByUser: true });
     expect(journey()).toBeUndefined();
 
     useAppStore.setState({

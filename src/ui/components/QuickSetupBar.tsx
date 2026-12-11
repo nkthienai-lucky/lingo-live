@@ -566,7 +566,7 @@ export function QuickSetupBar({
             value={settings.preferredBand}
             disabled={isSessionLocked}
             onChange={(e) => {
-              void selectSetupAxis({ band: e.target.value });
+              void selectSetupAxis({ band: e.target.value, bandEditedByUser: true });
             }}
           >
             {bandOptionsToRender.map((band) => (
