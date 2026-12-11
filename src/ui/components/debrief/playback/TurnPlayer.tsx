@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TurnRecord } from '../../../../core/storage/types';
 import { t } from '../../../../locales';
 import { formatClock } from '../../../utils/formatClock';
+import { ACCENT_EDGE } from '../../ui/accentEdge';
 import { claimPlayback } from './playbackCoordinator';
 import { useTurnBlob } from './turnAudio';
 import { WavWaveform } from './WavWaveform';
@@ -140,7 +141,7 @@ export function TurnPlayer({ sessionId, turn, turnNumber, storeBlob }: TurnPlaye
               onClick={() => setRate(value)}
               className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 min-w-9 rounded-md px-2 py-0.5 font-semibold ${
                 rate === value
-                  ? 'bg-accent-solid text-on-accent [box-shadow:var(--shadow-pill-active)]'
+                  ? `bg-accent-solid text-on-accent ${ACCENT_EDGE}`
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >

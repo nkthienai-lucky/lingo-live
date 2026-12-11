@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppError } from '../../src/core/errors/AppError';
 import { t } from '../../src/locales';
 import { resetSessionStoreForTesting } from '../../src/state/sessionStore';
+import { CatalogLevelTabs } from '../../src/ui/components/m4/CatalogFilters';
 import { Badge } from '../../src/ui/components/ui/Badge';
 import { Button } from '../../src/ui/components/ui/Button';
 import { Card } from '../../src/ui/components/ui/Card';
@@ -312,6 +313,25 @@ describe('components/ui accent colours (same rule as WP-1.5a2)', () => {
     const active = screen.getByRole('button', { name: 'Một' });
     expect(active.className).toContain('text-[var(--on-accent)]');
     expect(active.className).not.toMatch(/\btext-white\b/);
+  });
+
+  it('CatalogLevelTabs marks the selected level with an --accent-strong edge, not the fill alone', () => {
+    render(
+      <CatalogLevelTabs
+        levelSpecs={[
+          { key: 'a1', label: 'A1' },
+          { key: 'b1', label: 'B1' },
+        ]}
+        selectedLevelKey="b1"
+        onSelect={() => undefined}
+      />,
+    );
+    const selected = screen.getByRole('button', { name: 'B1' });
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+    expect(selected.className).toContain('bg-accent-solid');
+    // --accent-solid-bg is ~2.3:1 on the surface (WCAG 1.4.11 needs 3:1 for the indicator).
+    expect(selected.className).toContain('var(--accent-strong)');
+    expect(screen.getByRole('button', { name: 'A1' }).className).not.toContain('accent-strong');
   });
 
   it('SegmentedControl surface variant stays as today (no accent edge, no sticker shadow)', () => {

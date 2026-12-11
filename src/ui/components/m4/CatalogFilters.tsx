@@ -4,6 +4,7 @@ import '../../../locales/lazy/nav';
 import type { SpeakingDomainId } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import type { CatalogStatusFilter } from '../../../state/uiEphemeralStore';
+import { ACCENT_EDGE } from '../ui/accentEdge';
 import { SelectField } from '../ui/SelectField';
 import { SPEAKING_DOMAINS } from './catalogDisplay';
 import { formatDomainLabel } from './catalogLabels';
@@ -34,7 +35,7 @@ export function CatalogLevelTabs({
             onClick={() => onSelect(spec.key)}
             className={`lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
               active
-                ? 'border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent [box-shadow:var(--shadow-cta)]'
+                ? `border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent ${ACCENT_EDGE}`
                 : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
             }`}
           >

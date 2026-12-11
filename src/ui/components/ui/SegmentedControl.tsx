@@ -6,6 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
+import { ACCENT_EDGE } from './accentEdge';
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -39,13 +40,6 @@ interface ThumbRect {
   width: number;
   height: number;
 }
-
-/**
- * The accent thumb is the selected-state indicator, and `--accent-solid-bg` is only ~2.3:1 on the
- * light track. A 1px inset edge in `--accent-strong` (≥ 3:1, WCAG 1.4.11) marks it without changing
- * geometry; text on the fill stays `--on-accent`.
- */
-const ACCENT_EDGE = '[box-shadow:inset_0_0_0_1px_var(--accent-strong),var(--shadow-cta)]';
 
 /**
  * Accessible pill segmented selector (`role="group"` + `aria-pressed`, or `semantics="radio"` for
