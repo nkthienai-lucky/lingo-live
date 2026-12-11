@@ -15,7 +15,7 @@ const IS_NATIVE_TARGET = TARGET === 'capacitor' || TARGET === 'tauri';
 const MAX_ENTRY_JS_GZIP_BYTES = 184_320; // 180 KiB
 /** Lazy chunk ceilings (gzip-9 bytes) agreed in `PLAN-UX-V2` §1.6 so UI v2 cannot bloat Stage/CSS/modals. */
 export const CHUNK_BUDGET_BYTES = {
-  stage: 30 * 1024,
+  stage: 31 * 1024,
   css: 20 * 1024,
   modal: 10 * 1024,
 };

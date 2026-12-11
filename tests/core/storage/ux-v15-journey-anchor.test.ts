@@ -134,10 +134,28 @@ describe('mergeJourneyAnchors (WP-1.5c)', () => {
     expect(merged.hasOwnProperty).toEqual(self);
   });
 
-  it('is commutative, associative and idempotent over a mixed anchor set', () => {
+  it('keeps the earlier anchoredAt for two same-level self anchors (both argument orders)', () => {
+    const deviceA: JourneyAnchor = { cefr: 'B1', anchoredAt: 100, source: 'self' };
+    const deviceB: JourneyAnchor = { cefr: 'B1', anchoredAt: 300, source: 'self' };
+    expect(mergeJourneyAnchors({ en: deviceA }, { en: deviceB })).toEqual({ en: deviceA });
+    expect(mergeJourneyAnchors({ en: deviceB }, { en: deviceA })).toEqual({ en: deviceA });
+  });
+
+  it('rejects anchors with a negative anchoredAt like the schema does', () => {
+    const negative = { cefr: 'C2', anchoredAt: -1, source: 'checkpoint' } as JourneyAnchor;
+    expect(mergeJourneyAnchors({ en: placed }, { en: negative, zh: negative })).toEqual({
+      en: placed,
+    });
+  });
+
+  it('is commutative and idempotent; associative unless two self anchors share a level', () => {
+    // Narrowed property: same-level self anchors keep the EARLIER anchoredAt while different-level
+    // self anchors let the NEWER one win, so a chain like self B1@100 / B2@200 / B1@300 is not
+    // associative. Every triple without two same-level self anchors is.
     const pool: JourneyAnchor[] = [
       { cefr: 'A1', anchoredAt: 10, source: 'self' },
       { cefr: 'B2', anchoredAt: 20, source: 'self' },
+      { cefr: 'B2', anchoredAt: 3, source: 'self' },
       { cefr: 'B2', anchoredAt: 20, source: 'placement' },
       { cefr: 'B2', anchoredAt: 5, source: 'placement' },
       { cefr: 'B2', anchoredAt: 30, source: 'checkpoint' },
@@ -146,12 +164,18 @@ describe('mergeJourneyAnchors (WP-1.5c)', () => {
     ];
     const m = (a?: JourneyAnchor, b?: JourneyAnchor) =>
       mergeJourneyAnchors(a ? { en: a } : undefined, b ? { en: b } : undefined)?.en;
+    const hasSameLevelSelfPair = (...xs: JourneyAnchor[]) => {
+      const selves = xs.filter((x) => x.source === 'self');
+      return selves.some((x, i) => selves.some((y, j) => i !== j && x !== y && x.cefr === y.cefr));
+    };
     for (const a of pool) {
       expect(m(a, a)).toEqual(a);
       for (const b of pool) {
         expect(m(a, b)).toEqual(m(b, a));
         for (const c of pool) {
-          expect(m(m(a, b), c)).toEqual(m(a, m(b, c)));
+          if (!hasSameLevelSelfPair(a, b, c)) {
+            expect(m(m(a, b), c)).toEqual(m(a, m(b, c)));
+          }
         }
       }
     }

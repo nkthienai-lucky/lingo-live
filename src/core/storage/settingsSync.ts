@@ -147,17 +147,20 @@ function isJourneyAnchor(value: unknown): value is JourneyAnchor {
     Object.prototype.hasOwnProperty.call(CEFR_RANK, cefr) &&
     typeof anchoredAt === 'number' &&
     Number.isFinite(anchoredAt) &&
+    anchoredAt >= 0 &&
     typeof source === 'string' &&
     Object.prototype.hasOwnProperty.call(JOURNEY_SOURCE_RANK, source)
   );
 }
 
 /**
- * Total order used by `mergeJourneyAnchors` (so the merge is commutative, associative and
- * idempotent): a verified anchor (`checkpoint`/`placement`) always beats `self`; between verified
- * anchors the higher CEFR wins (never demote), then `checkpoint` > `placement`, then the earlier
- * `anchoredAt` (an equal anchor keeps its start so in-stage XP is not lost); between `self` anchors
- * the newer `anchoredAt` wins (self follows the band the user edits).
+ * Precedence used by `mergeJourneyAnchors` (commutative and idempotent): a verified anchor
+ * (`checkpoint`/`placement`) always beats `self`; between verified anchors the higher CEFR wins
+ * (never demote), then `checkpoint` > `placement`, then the earlier `anchoredAt`. Between `self`
+ * anchors a same-level pair keeps the earlier `anchoredAt` (spec §5.5: a same-level anchor keeps
+ * its start so in-stage XP is not lost) while different levels let the newer one win (self follows
+ * the band the user edits). That self rule makes chains like B1@100 / B2@200 / B1@300
+ * order-dependent; it is associative whenever no two self anchors share a level.
  */
 function journeyAnchorOutranks(a: JourneyAnchor, b: JourneyAnchor): boolean {
   const aVerified = a.source !== 'self';
@@ -166,6 +169,9 @@ function journeyAnchorOutranks(a: JourneyAnchor, b: JourneyAnchor): boolean {
     return aVerified;
   }
   if (!aVerified) {
+    if (a.cefr === b.cefr) {
+      return a.anchoredAt < b.anchoredAt;
+    }
     if (a.anchoredAt !== b.anchoredAt) {
       return a.anchoredAt > b.anchoredAt;
     }

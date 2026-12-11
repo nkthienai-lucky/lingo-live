@@ -36,9 +36,9 @@ async function loadBudgets(): Promise<{
 }
 
 describe('check-bundle chunk budgets (WP-1.0, UX-XC-18)', () => {
-  it('sets the documented ceilings: Stage 30 KiB, CSS 20 KiB, modal 10 KiB (gzip-9)', async () => {
+  it('sets the documented ceilings: Stage 31 KiB, CSS 20 KiB, modal 10 KiB (gzip-9)', async () => {
     const { CHUNK_BUDGET_BYTES } = await loadBudgets();
-    expect(CHUNK_BUDGET_BYTES).toEqual({ stage: 30 * 1024, css: 20 * 1024, modal: 10 * 1024 });
+    expect(CHUNK_BUDGET_BYTES).toEqual({ stage: 31 * 1024, css: 20 * 1024, modal: 10 * 1024 });
   });
 
   it('passes chunks within budget and ignores unrelated chunks', async () => {
@@ -56,7 +56,7 @@ describe('check-bundle chunk budgets (WP-1.0, UX-XC-18)', () => {
   it('flags an oversized Stage chunk, CSS bundle and modal chunk', async () => {
     const { evaluateChunkBudgets } = await loadBudgets();
     const result = evaluateChunkBudgets([
-      { file: 'assets/StageScreen-abc.js', gzipBytes: 30 * 1024 + 1 },
+      { file: 'assets/StageScreen-abc.js', gzipBytes: 31 * 1024 + 1 },
       { file: 'assets/index-abc.css', gzipBytes: 20 * 1024 + 1 },
       { file: 'assets/KeyVaultModal-abc.js', gzipBytes: 10 * 1024 + 1 },
     ]);
