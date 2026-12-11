@@ -1,0 +1,60 @@
+<h2>Font cho tiêu đề: giữ font hệ thống hay thêm một font có cá tính?</h2>
+<p class="subtitle">Chỉ áp cho tiêu đề và số lớn; chữ thường vẫn dùng font hệ thống. Font thêm vào là 1 độ đậm, cắt riêng bộ ký tự Latin và tiếng Việt, tự host (khoảng 20–30 KB). Font không tính vào ngân sách JS 180 KB, nhưng spec hiện ghi "không thêm font" nên nếu chọn 2 hoặc 3 thì phải sửa quy định đó. Không áp cho chữ Trung, Nhật, Hàn.</p>
+
+<!-- Mockup chỉ để xem: bản gốc nạp Be Vietnam Pro 800 và Nunito 800/900 từ Google Fonts. Đã bỏ link ngoài khi commit; nếu máy chưa cài các font này thì trình duyệt dùng font dự phòng. Ứng dụng tự host font (SPEC-UX-VIS-01), không dùng Google Fonts. -->
+<style>
+  .fwrap { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:14px; }
+  .fcard { background:#F6F0E4; border:2.5px solid #1E2A44; box-shadow:4px 4px 0 #1E2A44; border-radius:18px; padding:16px; color:#1E2A44; font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; position:relative; }
+  .fcard .eb { font-size:10px; letter-spacing:.12em; font-weight:800; color:#C2410C; text-transform:uppercase; }
+  .fcard .t1 { font-size:26px; line-height:1.12; margin:6px 0 10px; padding-right:54px; }
+  .fcard .mk { background:#FFC94D; padding:0 4px; border-radius:4px; }
+  .fcard .big { display:flex; gap:14px; align-items:baseline; margin:4px 0 8px; }
+  .fcard .big b { font-size:38px; line-height:1; }
+  .fcard .big span { font-size:12px; font-weight:600; }
+  .fcard .t2 { font-size:18px; margin:8px 0 4px; }
+  .fcard p { font-size:13px; margin:0; color:#475069; }
+  .fcard .bong { position:absolute; right:12px; top:12px; width:54px; }
+  .sys .h { font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; font-weight:850; letter-spacing:-.01em; }
+  .bvp .h { font-family:'Be Vietnam Pro',system-ui,sans-serif; font-weight:800; letter-spacing:-.02em; }
+  .nun .h { font-family:'Nunito',system-ui,sans-serif; font-weight:900; letter-spacing:-.01em; }
+  .flbl { margin-top:10px; font-weight:800; text-align:center; }
+  .flbl small { display:block; font-weight:500; opacity:.8; margin-top:3px; }
+</style>
+
+<div class="fwrap">
+  <div class="card" data-choice="system" onclick="toggleSelect(this)" style="background:none;border:0;box-shadow:none;padding:0">
+    <div class="fcard sys">
+      <svg class="bong" viewBox="0 0 120 110"><path d="M20 12h80a10 10 0 0 1 10 10v46a10 10 0 0 1-10 10H52l-22 18V78H20a10 10 0 0 1-10-10V22a10 10 0 0 1 10-10z" fill="#FFC94D" stroke="#1E2A44" stroke-width="4"/><circle cx="46" cy="40" r="6" fill="#1E2A44"/><circle cx="74" cy="40" r="6" fill="#1E2A44"/><path d="M46 54q14 12 28 0" stroke="#1E2A44" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg>
+      <div class="eb">Hôm nay · Roleplay</div>
+      <div class="t1 h">Gọi đồ uống ở quán <span class="mk">cà phê</span></div>
+      <div class="big"><b class="h">A2</b><span>Chặng 2 · Bắt nhịp</span></div>
+      <div class="t2 h">Lên chặng rồi! Giỏi quá 🎉</div>
+      <p>Bạn đã nói 12 phút, sửa được 3 lỗi cũ.</p>
+    </div>
+    <div class="flbl">1 · Font hệ thống (như hiện tại)<small>0 KB, không cần sửa quy định. Trên Windows là Segoe UI, trên iPhone là SF, trên Android là Roboto, nên mỗi máy trông hơi khác.</small></div>
+  </div>
+
+  <div class="card" data-choice="be-vietnam-pro" onclick="toggleSelect(this)" style="background:none;border:0;box-shadow:none;padding:0">
+    <div class="fcard bvp">
+      <svg class="bong" viewBox="0 0 120 110"><path d="M20 12h80a10 10 0 0 1 10 10v46a10 10 0 0 1-10 10H52l-22 18V78H20a10 10 0 0 1-10-10V22a10 10 0 0 1 10-10z" fill="#FFC94D" stroke="#1E2A44" stroke-width="4"/><circle cx="46" cy="40" r="6" fill="#1E2A44"/><circle cx="74" cy="40" r="6" fill="#1E2A44"/><path d="M46 54q14 12 28 0" stroke="#1E2A44" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg>
+      <div class="eb">Hôm nay · Roleplay</div>
+      <div class="t1 h">Gọi đồ uống ở quán <span class="mk">cà phê</span></div>
+      <div class="big"><b class="h">A2</b><span>Chặng 2 · Bắt nhịp</span></div>
+      <div class="t2 h">Lên chặng rồi! Giỏi quá 🎉</div>
+      <p>Bạn đã nói 12 phút, sửa được 3 lỗi cũ.</p>
+    </div>
+    <div class="flbl">2 · Be Vietnam Pro (đậm)<small>Thiết kế riêng cho tiếng Việt, dấu đẹp và cân. Hình học, gọn gàng, đậm chất "sticker". Khoảng 25 KB.</small></div>
+  </div>
+
+  <div class="card" data-choice="nunito" onclick="toggleSelect(this)" style="background:none;border:0;box-shadow:none;padding:0">
+    <div class="fcard nun">
+      <svg class="bong" viewBox="0 0 120 110"><path d="M20 12h80a10 10 0 0 1 10 10v46a10 10 0 0 1-10 10H52l-22 18V78H20a10 10 0 0 1-10-10V22a10 10 0 0 1 10-10z" fill="#FFC94D" stroke="#1E2A44" stroke-width="4"/><circle cx="46" cy="40" r="6" fill="#1E2A44"/><circle cx="74" cy="40" r="6" fill="#1E2A44"/><path d="M46 54q14 12 28 0" stroke="#1E2A44" stroke-width="4.5" fill="none" stroke-linecap="round"/></svg>
+      <div class="eb">Hôm nay · Roleplay</div>
+      <div class="t1 h">Gọi đồ uống ở quán <span class="mk">cà phê</span></div>
+      <div class="big"><b class="h">A2</b><span>Chặng 2 · Bắt nhịp</span></div>
+      <div class="t2 h">Lên chặng rồi! Giỏi quá 🎉</div>
+      <p>Bạn đã nói 12 phút, sửa được 3 lỗi cũ.</p>
+    </div>
+    <div class="flbl">3 · Nunito (rất đậm, bo tròn)<small>Đầu nét tròn nên mềm và vui nhất, hợp với linh vật Bóng. Có hỗ trợ tiếng Việt. Khoảng 25 KB.</small></div>
+  </div>
+</div>

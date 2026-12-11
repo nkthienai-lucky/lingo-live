@@ -35,3 +35,6 @@ Thumbs.db
 
 # Ảnh chụp trang bên thứ ba dùng tham khảo nội bộ, không commit
 docs/research/*/screens/
+
+# Ảnh chụp trước/sau của UX-1.5 (tests/e2e/ux-v15-visual-snapshots.spec.ts), không commit
+test-results/ux-snapshots/
