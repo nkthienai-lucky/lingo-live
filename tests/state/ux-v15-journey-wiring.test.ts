@@ -15,6 +15,7 @@ import {
   useAppStore,
   type SetupAxisPatch,
 } from '../../src/state/appStore';
+import { computeSessionXpAward } from '../../src/core/scoring/xpProgress';
 import { runEvaluatorAndPersist } from '../../src/state/evaluationRunner';
 import {
   executePlacementEvaluation,
@@ -23,6 +24,11 @@ import {
 import { createInitialPlacementState } from '../../src/state/sessionHelpers';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import type { PlacementRuntimeState } from '../../src/state/sessionTypes';
+
+vi.mock('../../src/core/scoring/xpProgress', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/scoring/xpProgress')>();
+  return { ...actual, computeSessionXpAward: vi.fn(actual.computeSessionXpAward) };
+});
 
 vi.mock('../../src/state/placementRunner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/state/placementRunner')>()),
@@ -283,6 +289,16 @@ describe('self journey anchor (WP-1.5c)', () => {
     expect(saveSettings).toHaveBeenCalledTimes(1);
   });
 
+  it('ensureJourneyAnchor fails silently (no error banner) when the anchor cannot be saved', async () => {
+    const { saveSettings } = setupApp({}, [makeSession()]);
+    saveSettings.mockRejectedValueOnce(new Error('quota'));
+
+    await expect(useAppStore.getState().ensureJourneyAnchor('en')).rejects.toBeTruthy();
+
+    expect(useAppStore.getState().lastAppError).toBeNull();
+    expect(journey()).toBeUndefined();
+  });
+
   it('persists a self anchor after the first saved session of a language', async () => {
     const { adapters } = setupApp({ preferredLanguage: 'zh', preferredBand: 'HSK 2' });
     const rest = { evaluateJson: vi.fn(async () => VALID_EVAL) } as unknown as GeminiRestClient;
@@ -508,5 +524,33 @@ describe('xpAwarded on save (WP-1.5c)', () => {
     const second = setupApp({}, [{ ...fresh, xpAwarded: undefined }]);
     await runEvaluatorAndPersist(evalParams(second.adapters, rest, fresh));
     expect(second.saveSessionWithAudio.mock.calls[0]![0].xpAwarded?.speaking).toBe(100);
+  });
+
+  it('still saves the session and reaches Debrief when the XP computation throws', async () => {
+    vi.mocked(computeSessionXpAward).mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    const { adapters, saveSessionWithAudio } = setupApp();
+    const rest = { evaluateJson: vi.fn(async () => VALID_EVAL) } as unknown as GeminiRestClient;
+
+    await runEvaluatorAndPersist(evalParams(adapters, rest, makeSession()));
+
+    expect(saveSessionWithAudio).toHaveBeenCalledTimes(1);
+    expect(saveSessionWithAudio.mock.calls[0]![0].xpAwarded).toBeUndefined();
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
+    expect(useSessionStore.getState().error).toBeNull();
+  });
+
+  it('still saves an interpret session when the XP computation throws', async () => {
+    vi.mocked(computeSessionXpAward).mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    const { adapters, saveSessionWithAudio } = setupApp();
+    const rest = { evaluateJson: vi.fn(async () => VALID_EVAL) } as unknown as GeminiRestClient;
+
+    await runEvaluatorAndPersist(evalParams(adapters, rest, makeSession({ mode: 'interpret' })));
+
+    expect(saveSessionWithAudio).toHaveBeenCalledTimes(1);
+    expect(useSessionStore.getState().sessionState).toBe('Debrief');
   });
 });

@@ -59,14 +59,19 @@ export interface RunEvaluatorParams {
 
 /**
  * Adds `xpAwarded` on a session's first save only (`WP-1.5c`): a re-save (re-grade) keeps the
- * stored award. Priors are the store's sessions minus this id.
+ * stored award. Priors are the store's sessions minus this id. Never throws: if the computation
+ * fails the session is saved without an award (`resolveSessionXp` rebuilds it later).
  */
 function withXpAward(session: SessionRecord): SessionRecord {
   if (session.xpAwarded) {
     return session;
   }
-  const priors = useAppStore.getState().sessions.filter((x) => x.id !== session.id);
-  return { ...session, xpAwarded: computeSessionXpAward(session, priors) };
+  try {
+    const priors = useAppStore.getState().sessions.filter((x) => x.id !== session.id);
+    return { ...session, xpAwarded: computeSessionXpAward(session, priors) };
+  } catch {
+    return session;
+  }
 }
 
 /** Best-effort `self` journey anchor after a saved session; never blocks the Debrief. */

@@ -216,7 +216,8 @@ export interface AppStoreState {
   clearLastError: () => void;
   setPwaUpdateReady: (applyFn: () => Promise<void>) => void;
   triggerPwaUpdate: () => Promise<void>;
-  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  /** `silent`: a failed save still throws but does not set `lastAppError` (no error banner). */
+  updateSettings: (patch: Partial<AppSettings>, options?: { silent?: boolean }) => Promise<void>;
   selectSetupAxis: (patch: SetupAxisPatch) => Promise<void>;
   loadCatalogForLanguage: (lang: LanguageCode) => Promise<CatalogSituation[]>;
   selectCatalogSituation: (situationId: string, twistIndex?: number | null) => Promise<void>;
@@ -1259,7 +1260,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     }
   },
 
-  async updateSettings(patch) {
+  async updateSettings(patch, options) {
     const current = get().settings;
     if (patch.syncEndpointUrl !== undefined && !isValidSyncEndpointUrl(patch.syncEndpointUrl)) {
       const appErr = createAppError('LL-SYNC-802', {
@@ -1286,7 +1287,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
         await adapters.localDb.saveSettings(next);
       } catch (err) {
         const appErr = toAppError(err, 'LL-DB-603');
-        set({ lastAppError: appErr });
+        if (!options?.silent) {
+          set({ lastAppError: appErr });
+        }
         throw appErr;
       }
     }
@@ -1778,7 +1781,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     const { settings, sessions } = get();
     const next = withSelfAnchor(settings, sessions, language, Date.now());
     if (next) {
-      await get().updateSettings({ speakingJourneyByLanguage: next });
+      // Background bookkeeping: a failed save must not raise the error banner (`WP-1.5c`).
+      await get().updateSettings({ speakingJourneyByLanguage: next }, { silent: true });
     }
   },
 
