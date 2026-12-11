@@ -1,18 +1,12 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { endStageSession } from './helpers/endStageSession';
-import {
-  installMockAudioAdapter,
-  installWebKitAudioMockIfNeeded,
-  seedActiveKeyViaUi,
-  setupMockLiveWs,
-} from './helpers/mockGemini';
-import { stubMicrophoneOnWebkit } from './helpers/stubMicrophone';
-import { applyThemeInApp, seedThemeMirror } from './helpers/theme';
+import { test, type Page, type TestInfo } from '@playwright/test';
+import { SCENES, enterScene, type Scheme } from './helpers/scenes';
 
 /**
  * UX-1.5 visual snapshots (`WP-1.5-0`, `SPEC-UX-VIS-01` §6.0): full-page screenshots of Home,
- * Library, Settings, Stage and Debrief in both themes, for a before/after comparison of the visual
- * work. Opt-in only (`UX_SNAPSHOT=1`): it asserts nothing about the pixels and never runs in CI.
+ * Review (Ôn tập), Settings, Stage and Debrief in both themes, for a before/after comparison of the
+ * visual work. Opt-in only (`UX_SNAPSHOT=1`): it asserts nothing about the pixels and never runs in
+ * CI. The screens are the shared scenes of `helpers/scenes.ts` (same mocks and in-app theme as the
+ * axe gate), so this spec follows the app's navigation instead of keeping its own copy.
  * Files: `.ux-snapshots/<UX_SNAPSHOT_LABEL>/<project>-<theme>-<screen>.png` at the repo root, outside
  * Playwright's `test-results/` (emptied on every run) so a baseline survives later runs.
  */
@@ -20,74 +14,20 @@ test.skip(!process.env.UX_SNAPSHOT, 'chỉ chạy khi UX_SNAPSHOT=1');
 // No service worker: its one-off "ready offline" toast would cover part of every picture.
 test.use({ serviceWorkers: 'block' });
 
-const THEMES = ['light', 'dark'] as const;
-type Theme = (typeof THEMES)[number];
-type Screen = 'home' | 'library' | 'settings' | 'stage' | 'debrief';
+const THEMES: Scheme[] = ['light', 'dark'];
+/** Screenshot name → scene of `helpers/scenes.ts`. */
+const SCREENS = {
+  home: 'home',
+  library: 'review',
+  settings: 'settings',
+  stage: 'stage',
+  debrief: 'debrief',
+} as const;
+type Screen = keyof typeof SCREENS;
 
 const SNAPSHOT_DIR = `.ux-snapshots/${process.env.UX_SNAPSHOT_LABEL ?? 'unlabeled'}`;
-const MOCK_KEY = 'AIzaSyTEST_MOCK_KEY_E2E_SNAPSHOTS_5555';
 
-const MODELS_BODY = JSON.stringify({
-  models: [
-    { name: 'models/gemini-4-live', supportedGenerationMethods: ['bidiGenerateContent'] },
-    { name: 'models/gemini-3.6-flash', supportedGenerationMethods: ['generateContent'] },
-  ],
-});
-
-const EVALUATION_TEXT = JSON.stringify({
-  overallBand: '6.5',
-  cefrEquivalent: 'B2',
-  dimensions: [
-    { key: 'fluency', labelVi: 'Độ trôi chảy', score: 7, maxScore: 9 },
-    { key: 'lexical', labelVi: 'Từ vựng', score: 6, maxScore: 9 },
-    { key: 'grammar', labelVi: 'Ngữ pháp', score: 5, maxScore: 9 },
-    { key: 'pronunciation', labelVi: 'Phát âm', score: 7, maxScore: 9 },
-  ],
-  audioPronunciationNotesVi: 'Nói khá trôi chảy. Âm cuối cần rõ hơn.',
-  contextualFillerCount: 1,
-  upgradeLadder: [
-    {
-      userSaid: 'I go to work by bus yesterday.',
-      naturalTargetBand: 'I went to work by bus yesterday.',
-      plusOneBand: 'I took the bus to work yesterday.',
-      whyBetterVi: 'Dùng thì quá khứ đơn.',
-    },
-  ],
-  extractedMistakes: [
-    {
-      category: 'grammar_tense',
-      patternSummary: 'Quên chia quá khứ',
-      userUtterance: 'I go to work by bus yesterday.',
-      correctedUtterance: 'I went to work by bus yesterday.',
-      explanationVi: 'Mốc thời gian yesterday cần động từ quá khứ.',
-    },
-  ],
-  resolvedMistakeIds: [],
-});
-
-/** Model discovery and the Evaluator REST call; everything else on the Gemini host is refused. */
-async function mockGeminiRest(page: Page): Promise<void> {
-  await page.route('https://generativelanguage.googleapis.com/v1beta/**', async (route) => {
-    const url = route.request().url();
-    if (url.includes('/v1beta/models?') || url.endsWith('/v1beta/models')) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: MODELS_BODY });
-      return;
-    }
-    if (url.includes(':generateContent')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          candidates: [{ content: { parts: [{ text: EVALUATION_TEXT }] } }],
-        }),
-      });
-      return;
-    }
-    await route.abort();
-  });
-}
-
-async function snap(page: Page, testInfo: TestInfo, theme: Theme, screen: Screen): Promise<void> {
+async function snap(page: Page, testInfo: TestInfo, theme: Scheme, screen: Screen): Promise<void> {
   // Let CSS transitions settle so the picture does not catch a half-faded surface.
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))),
@@ -99,82 +39,19 @@ async function snap(page: Page, testInfo: TestInfo, theme: Theme, screen: Screen
   });
 }
 
-async function goHome(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Bắt đầu ngay' })).toBeVisible();
-  await expect(page.getByTestId('home-stat-sessions')).toBeVisible();
-  await page.waitForLoadState('networkidle');
-}
-
 for (const theme of THEMES) {
   test.describe(`UX-1.5 snapshots (${theme})`, () => {
-    test('Home, Library and Settings', async ({ page }, testInfo) => {
-      await seedThemeMirror(page, theme);
-      await page.goto('/');
-      await applyThemeInApp(page, theme);
-      await goHome(page);
-      await snap(page, testInfo, theme, 'home');
-
-      await page.getByRole('button', { name: 'Thư viện' }).click();
-      await expect(page.getByRole('tablist').first()).toBeVisible();
-      await page.waitForLoadState('networkidle');
-      await snap(page, testInfo, theme, 'library');
-
-      await page.getByRole('button', { name: 'Cài đặt' }).click();
-      await expect(page.getByRole('textbox', { name: 'Gemini API Key' })).toBeVisible();
-      await snap(page, testInfo, theme, 'settings');
-    });
-
-    test('Stage (roleplay, listening)', async ({ page }, testInfo) => {
-      await seedThemeMirror(page, theme);
-      await mockGeminiRest(page);
-      await stubMicrophoneOnWebkit(page);
-      const wsMock = await setupMockLiveWs(page);
-      await page.goto('/');
-      await applyThemeInApp(page, theme);
-      await seedActiveKeyViaUi(page, 'Key Snapshots', MOCK_KEY);
-      await page.getByLabel('Chế độ').selectOption('roleplay');
-      await page.getByRole('button', { name: /Warm-up 30s/i }).click();
-      await page.getByRole('button', { name: 'Bỏ qua' }).click();
-      const ws = await wsMock.waitForSession(0);
-      ws.sendJson({ setupComplete: {} });
-      await expect(page.getByTestId('turn-pill')).toContainText('Lượt của bạn');
-      ws.sendJson({
-        serverContent: { inputTranscription: { text: 'I go to work by bus yesterday.' } },
+    for (const [screen, sceneName] of Object.entries(SCREENS) as [Screen, string][]) {
+      test(screen, async ({ page }, testInfo) => {
+        test.setTimeout(60_000);
+        const scene = SCENES.find((candidate) => candidate.name === sceneName);
+        if (!scene) {
+          throw new Error(`missing scene ${sceneName}`);
+        }
+        await enterScene(page, theme, scene);
+        await page.waitForLoadState('networkidle');
+        await snap(page, testInfo, theme, screen);
       });
-      await expect(page.getByText('I go to work by bus yesterday.')).toBeVisible();
-      await snap(page, testInfo, theme, 'stage');
-    });
-
-    test('Debrief (graded)', async ({ page, browserName }, testInfo) => {
-      await seedThemeMirror(page, theme);
-      await installWebKitAudioMockIfNeeded(page, browserName);
-      // Turn WAV clips only exist when the mic gate opened, so the score is audio-graded.
-      await installMockAudioAdapter(page, { rmsEnergy: 0.12 });
-      await mockGeminiRest(page);
-      const wsMock = await setupMockLiveWs(page);
-      await page.goto('/');
-      await applyThemeInApp(page, theme);
-      await seedActiveKeyViaUi(page);
-
-      await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
-      const ws = await wsMock.waitForSession(0);
-      ws.sendJson({ setupComplete: {} });
-      await expect(page.getByTestId('turn-pill')).toContainText('Lượt của bạn');
-      ws.sendJson({
-        serverContent: { inputTranscription: { text: 'I go to work by bus yesterday.' } },
-      });
-      await expect(page.getByText('I go to work by bus yesterday.')).toBeVisible();
-      await expect
-        .poll(() => ws.sent.filter((m) => m.json.realtimeInput !== undefined).length, {
-          message: 'mic audio frames reached the AI',
-        })
-        .toBeGreaterThanOrEqual(3);
-      await endStageSession(page);
-
-      await expect(page.getByTestId('debrief-hero-score')).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId('debrief-nba')).toBeVisible();
-      await snap(page, testInfo, theme, 'debrief');
-    });
+    }
   });
 }
