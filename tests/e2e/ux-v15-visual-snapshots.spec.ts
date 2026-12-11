@@ -12,7 +12,8 @@ import { stubMicrophoneOnWebkit } from './helpers/stubMicrophone';
  * UX-1.5 visual snapshots (`WP-1.5-0`, `SPEC-UX-VIS-01` §6.0): full-page screenshots of Home,
  * Library, Settings, Stage and Debrief in both themes, for a before/after comparison of the visual
  * work. Opt-in only (`UX_SNAPSHOT=1`): it asserts nothing about the pixels and never runs in CI.
- * Files: `test-results/ux-snapshots/<UX_SNAPSHOT_LABEL>/<project>-<theme>-<screen>.png`.
+ * Files: `.ux-snapshots/<UX_SNAPSHOT_LABEL>/<project>-<theme>-<screen>.png` at the repo root, outside
+ * Playwright's `test-results/` (emptied on every run) so a baseline survives later runs.
  */
 test.skip(!process.env.UX_SNAPSHOT, 'chỉ chạy khi UX_SNAPSHOT=1');
 // No service worker: its one-off "ready offline" toast would cover part of every picture.
@@ -23,7 +24,7 @@ type Theme = (typeof THEMES)[number];
 type Screen = 'home' | 'library' | 'settings' | 'stage' | 'debrief';
 
 const THEME_MIRROR_KEY = 'lingo.theme.v1';
-const SNAPSHOT_DIR = `test-results/ux-snapshots/${process.env.UX_SNAPSHOT_LABEL ?? 'unlabeled'}`;
+const SNAPSHOT_DIR = `.ux-snapshots/${process.env.UX_SNAPSHOT_LABEL ?? 'unlabeled'}`;
 const MOCK_KEY = 'AIzaSyTEST_MOCK_KEY_E2E_SNAPSHOTS_5555';
 
 const MODELS_BODY = JSON.stringify({
