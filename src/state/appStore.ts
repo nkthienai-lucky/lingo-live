@@ -57,6 +57,8 @@ import type {
   TrackId,
   TrainingMode,
 } from '../core/storage/types';
+import { t } from '../locales';
+import { useToastStore } from './toastStore';
 
 export type AppScreen = 'home' | 'warmup' | 'stage' | 'debrief' | 'library' | 'settings';
 export type AppTheme = 'system' | 'dark' | 'light';
@@ -505,6 +507,36 @@ function writeWarmupToLocalStorage(situationId: string, data: SituationWarmupDat
   }
 }
 
+/**
+ * localStorage flag of the one-time UX-1.5 switch to the light default (`SPEC-UX-VIS-01` §5.1 D9).
+ * Kept by "Xóa toàn bộ dữ liệu" like `lingo.theme.v1`: a display marker, no learner data.
+ */
+export const THEME_DEFAULT_MIGRATION_KEY = 'lingo.themeDefaultLight.v1';
+
+/**
+ * A `'system'` theme saved before UX-1.5 is almost always the old default (the theme picker came
+ * later), so it becomes `'light'` once, with one toast. An explicit `'dark'` is kept, and `'system'`
+ * picked again afterwards is respected. Runs on every bootstrap but acts only while the flag is
+ * missing; the flag is set on any first run (fresh installs too) so a later `'system'` choice is
+ * never migrated. Blocked storage skips it entirely, so the toast can never repeat.
+ */
+function migrateLegacySystemTheme(theme: AppTheme | undefined, setTheme: (next: AppTheme) => void) {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage || storage.getItem(THEME_DEFAULT_MIGRATION_KEY) !== null) {
+      return;
+    }
+    storage.setItem(THEME_DEFAULT_MIGRATION_KEY, '1');
+  } catch {
+    return;
+  }
+  if (theme !== 'system') {
+    return;
+  }
+  setTheme('light');
+  useToastStore.getState().push({ tone: 'info', message: t('uxShell.themeDefaultLight') });
+}
+
 function createDefaultSettings(): AppSettings {
   return {
     id: 'default',
@@ -519,7 +551,7 @@ function createDefaultSettings(): AppSettings {
     vadSilenceMs: 1200,
     slowModeRate: 1.0,
     transcriptLevel: 2,
-    theme: 'system',
+    theme: 'light',
     voiceByLanguage: {},
     audioQuotaMb: 50,
     maxAudioSessions: 15,
@@ -975,7 +1007,7 @@ function buildInitialDataState() {
     activeScreen: 'home' as AppScreen,
     activeLibraryTab: 'mistakes' as LibraryTabId,
     settingsFocusSection: null as SettingsFocusSection | null,
-    theme: 'system' as AppTheme,
+    theme: 'light' as AppTheme,
     appVersion: detectDefaultAppVersion(),
 
     settings: createDefaultSettings(),
@@ -1142,7 +1174,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       ...snapshot,
       customLanguageProfiles: reconciled.customLanguageProfiles,
       byoFallbackNotice: null,
-      theme: reconciled.settings.theme ?? 'system',
+      theme: reconciled.settings.theme ?? 'light',
       settings: reconciled.settings,
       selectedMode: reconciled.selectedMode,
       manifest,
@@ -1152,6 +1184,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       selectedExamId: reconciled.selectedExamId,
       lastAppError,
     });
+    migrateLegacySystemTheme(get().settings.theme, get().setTheme);
 
     if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__?.cloudSync) {
       void get().refreshGoogleAuth();

@@ -2,7 +2,7 @@
 
 /*
   Design tokens v2 (WP-1.1). Three tiers: theme-independent tokens (`:root` below), per-theme
-  semantic tokens (dark default + one light palette), then Tailwind `@theme inline` aliases.
+  semantic tokens (light default + one dark palette), then Tailwind `@theme inline` aliases.
   Every solid fill has an `--on-*` text token; pairs are checked by tests/ui/ContrastTokens.test.tsx
   against scripts/contrast-pairs.json (text >= 4.5:1, non-text >= 3:1). No light-dark(), no webfonts.
 */
@@ -36,101 +36,8 @@
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Light palette: the default (D9), also when JS never runs or nothing is stored. */
 :root,
-[data-theme='dark'] {
-  --bg-canvas: #090b10;
-  --bg-surface: #11141c;
-  --bg-elevated: #171c28;
-  --bg-recessed: #0c0f17;
-  --surface-control: #151a26;
-  --surface-control-hover: #1b2232;
-  --bg-ambient: rgb(59 130 246 / 0.11);
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --state-recording: #f87171;
-  --state-recording-btn: #dc2626;
-  --state-ai-speaking: #38bdf8;
-  --accent-solid-bg: #2563eb;
-  --accent-solid-hover: #1d4ed8;
-  --accent-text: #60a5fa;
-  --accent-coral: #fb7185;
-  --state-waiting: #fbbf24;
-  --state-success: #34d399;
-  --border-subtle: rgb(148 163 184 / 0.14);
-  --border-chip: rgb(148 163 184 / 0.16);
-  --border-control: rgb(148 163 184 / 0.24);
-  --border-control-hover: rgb(148 163 184 / 0.42);
-  /* Interactive control outlines (WCAG 1.4.11): 3.25:1 or better on every surface */
-  --border-control-strong: rgb(148 163 184 / 0.6);
-  --border-control-strong-hover: rgb(148 163 184 / 0.78);
-  --scrim: rgb(2 6 23 / 0.7);
-  --ring-inset-highlight: rgb(255 255 255 / 0.1);
-  --tint-brand-bg: #172542;
-  --tint-ai-bg: #122d42;
-  --tint-wait-bg: #2b2113;
-  --tint-success-bg: #112e26;
-  --tint-rec-bg: #2f161d;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.28);
-  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 18px rgb(0 0 0 / 0.36);
-  --shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.25);
-  --shadow-pill-active: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 2px 6px rgb(0 0 0 / 0.28);
-  --shadow-popover: 0 14px 32px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.06);
-  --shadow-cta: 0 4px 14px rgb(37 99 235 / 0.32);
-  --ring-soft: rgb(56 189 248 / 0.18);
-  color-scheme: dark;
-}
-
-/* Light palette. Declared twice (OS preference vs explicit choice) because a media query cannot be
-   OR-ed with a selector without light-dark(); tests/ui/ContrastTokens.test.tsx asserts both copies
-   are identical. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --bg-canvas: #f6f7fa;
-    --bg-surface: #ffffff;
-    --bg-elevated: #eef1f6;
-    --bg-recessed: #e7ebf2;
-    --surface-control: #f8fafc;
-    --surface-control-hover: #f1f5f9;
-    --bg-ambient: rgb(29 78 216 / 0.055);
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --state-recording: #b91c1c;
-    --state-recording-btn: #dc2626;
-    --state-ai-speaking: #0369a1;
-    --accent-solid-bg: #1d4ed8;
-    --accent-solid-hover: #1e40af;
-    --accent-text: #1d4ed8;
-    --accent-coral: #e11d48;
-    --state-waiting: #92400e;
-    --state-success: #046c4e;
-    --border-subtle: rgb(15 23 42 / 0.1);
-    --border-chip: rgb(15 23 42 / 0.11);
-    --border-control: rgb(15 23 42 / 0.18);
-    --border-control-hover: rgb(15 23 42 / 0.32);
-    --border-control-strong: rgb(15 23 42 / 0.5);
-    --border-control-strong-hover: rgb(15 23 42 / 0.7);
-    --scrim: rgb(15 23 42 / 0.45);
-    --ring-inset-highlight: rgb(15 23 42 / 0.08);
-    --tint-brand-bg: #dbeafe;
-    --tint-ai-bg: #e0f2fe;
-    --tint-wait-bg: #fef3c7;
-    --tint-success-bg: #d1fae5;
-    --tint-rec-bg: #fee2e2;
-    --shadow-card:
-      inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 3px rgb(15 23 42 / 0.06),
-      0 4px 12px rgb(15 23 42 / 0.04);
-    --shadow-card-hover:
-      inset 0 1px 0 rgb(255 255 255 / 1), 0 3px 10px rgb(15 23 42 / 0.08),
-      0 6px 16px rgb(15 23 42 / 0.05);
-    --shadow-control: 0 1px 2px rgb(15 23 42 / 0.05);
-    --shadow-pill-active: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 1px rgb(15 23 42 / 0.06);
-    --shadow-popover: 0 12px 28px rgb(15 23 42 / 0.14), 0 2px 6px rgb(15 23 42 / 0.06);
-    --shadow-cta: 0 4px 14px rgb(29 78 216 / 0.24);
-    --ring-soft: rgb(3 105 161 / 0.14);
-    color-scheme: light;
-  }
-}
-
 [data-theme='light'] {
   --bg-canvas: #f6f7fa;
   --bg-surface: #ffffff;
@@ -175,6 +82,97 @@
   --shadow-cta: 0 4px 14px rgb(29 78 216 / 0.24);
   --ring-soft: rgb(3 105 161 / 0.14);
   color-scheme: light;
+}
+
+/* Dark palette. Declared twice (explicit choice vs `system` on a dark OS) because a media query
+   cannot be OR-ed with a selector without light-dark(); tests/ui/ContrastTokens.test.tsx asserts
+   both copies are identical. */
+[data-theme='dark'] {
+  --bg-canvas: #090b10;
+  --bg-surface: #11141c;
+  --bg-elevated: #171c28;
+  --bg-recessed: #0c0f17;
+  --surface-control: #151a26;
+  --surface-control-hover: #1b2232;
+  --bg-ambient: rgb(59 130 246 / 0.11);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --state-recording: #f87171;
+  --state-recording-btn: #dc2626;
+  --state-ai-speaking: #38bdf8;
+  --accent-solid-bg: #2563eb;
+  --accent-solid-hover: #1d4ed8;
+  --accent-text: #60a5fa;
+  --accent-coral: #fb7185;
+  --state-waiting: #fbbf24;
+  --state-success: #34d399;
+  --border-subtle: rgb(148 163 184 / 0.14);
+  --border-chip: rgb(148 163 184 / 0.16);
+  --border-control: rgb(148 163 184 / 0.24);
+  --border-control-hover: rgb(148 163 184 / 0.42);
+  /* Interactive control outlines (WCAG 1.4.11): 3.25:1 or better on every surface */
+  --border-control-strong: rgb(148 163 184 / 0.6);
+  --border-control-strong-hover: rgb(148 163 184 / 0.78);
+  --scrim: rgb(2 6 23 / 0.7);
+  --ring-inset-highlight: rgb(255 255 255 / 0.1);
+  --tint-brand-bg: #172542;
+  --tint-ai-bg: #122d42;
+  --tint-wait-bg: #2b2113;
+  --tint-success-bg: #112e26;
+  --tint-rec-bg: #2f161d;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.28);
+  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 18px rgb(0 0 0 / 0.36);
+  --shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-pill-active: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 2px 6px rgb(0 0 0 / 0.28);
+  --shadow-popover: 0 14px 32px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-cta: 0 4px 14px rgb(37 99 235 / 0.32);
+  --ring-soft: rgb(56 189 248 / 0.18);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    --bg-canvas: #090b10;
+    --bg-surface: #11141c;
+    --bg-elevated: #171c28;
+    --bg-recessed: #0c0f17;
+    --surface-control: #151a26;
+    --surface-control-hover: #1b2232;
+    --bg-ambient: rgb(59 130 246 / 0.11);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --state-recording: #f87171;
+    --state-recording-btn: #dc2626;
+    --state-ai-speaking: #38bdf8;
+    --accent-solid-bg: #2563eb;
+    --accent-solid-hover: #1d4ed8;
+    --accent-text: #60a5fa;
+    --accent-coral: #fb7185;
+    --state-waiting: #fbbf24;
+    --state-success: #34d399;
+    --border-subtle: rgb(148 163 184 / 0.14);
+    --border-chip: rgb(148 163 184 / 0.16);
+    --border-control: rgb(148 163 184 / 0.24);
+    --border-control-hover: rgb(148 163 184 / 0.42);
+    /* Interactive control outlines (WCAG 1.4.11): 3.25:1 or better on every surface */
+    --border-control-strong: rgb(148 163 184 / 0.6);
+    --border-control-strong-hover: rgb(148 163 184 / 0.78);
+    --scrim: rgb(2 6 23 / 0.7);
+    --ring-inset-highlight: rgb(255 255 255 / 0.1);
+    --tint-brand-bg: #172542;
+    --tint-ai-bg: #122d42;
+    --tint-wait-bg: #2b2113;
+    --tint-success-bg: #112e26;
+    --tint-rec-bg: #2f161d;
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 12px rgb(0 0 0 / 0.28);
+    --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 18px rgb(0 0 0 / 0.36);
+    --shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.25);
+    --shadow-pill-active: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 2px 6px rgb(0 0 0 / 0.28);
+    --shadow-popover: 0 14px 32px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-cta: 0 4px 14px rgb(37 99 235 / 0.32);
+    --ring-soft: rgb(56 189 248 / 0.18);
+    color-scheme: dark;
+  }
 }
 
 /* Short utilities that replace ~2.700 arbitrary `text-[var(--...)]` classes (migration is incremental). */

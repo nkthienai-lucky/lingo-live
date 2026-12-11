@@ -3,7 +3,9 @@ import type { PlatformAdapters } from '../core/storage/ports';
 /**
  * Browser-side keys owned by the app (not in IndexedDB/SQLite): backup stamp, warm-up cache, word
  * lookups, sync watermarks. Deliberately kept: `lingo.theme.v1` (a display preference the boot script
- * reads before React; it carries no learner data) and `sessionStorage` PWA-banner postponement.
+ * reads before React; it carries no learner data), `lingo.themeDefaultLight.v1` (the one-time UX-1.5
+ * light-default migration flag, so its toast never repeats) and `sessionStorage` PWA-banner
+ * postponement.
  */
 const LOCAL_STORAGE_KEYS = [
   'lingo_live_last_backup_at',

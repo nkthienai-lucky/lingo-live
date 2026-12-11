@@ -38,8 +38,9 @@ const sharedRoot = (() => {
   const idx = CSS.search(/^:root\s*\{/m);
   return idx === -1 ? new Map<string, string>() : declarations(ruleBody(CSS.slice(idx), ':root'));
 })();
-const darkBlock = declarations(ruleBody(CSS, ":root,\n[data-theme='dark']"));
-const lightBlock = declarations(ruleBody(CSS, "[data-theme='light']"));
+// Light is the default palette (`:root`, also the explicit choice); dark is explicit or `system`.
+const lightBlock = declarations(ruleBody(CSS, ":root,\n[data-theme='light']"));
+const darkBlock = declarations(ruleBody(CSS, "[data-theme='dark']"));
 
 describe('UX-DS-12/17/19/21 token scales (theme-independent :root block)', () => {
   it('defines the layering scale', () => {
@@ -169,9 +170,16 @@ describe('UX-DS-14/15 CJK typography and ruby', () => {
 });
 
 describe('UX-DS-11/28 token hygiene', () => {
-  it('declares the two light blocks identically (drift guard)', () => {
-    const prefers = declarations(ruleBody(CSS, ":root:not([data-theme='dark'])"));
-    expect([...prefers.entries()]).toEqual([...lightBlock.entries()]);
+  it('declares the two dark blocks identically (drift guard)', () => {
+    const system = declarations(ruleBody(CSS, ":root[data-theme='system']"));
+    expect([...system.entries()]).toEqual([...darkBlock.entries()]);
+  });
+
+  it('applies the dark palette for `system` only under a dark OS preference', () => {
+    expect(CSS).toMatch(
+      /@media \(prefers-color-scheme: dark\) \{\s*:root\[data-theme='system'\] \{/,
+    );
+    expect(CSS).not.toContain('prefers-color-scheme: light');
   });
 
   it('does not repeat theme-independent tokens inside the theme blocks', () => {
@@ -263,16 +271,12 @@ describe('Tailwind @theme inline utilities (UX-DS-12, token shortening)', () => 
 describe('UX-DS-10/30, UX-XC-42/43 index.html boot shell', () => {
   const metaTags = INDEX_HTML.match(/<meta\b[^>]*>/g) ?? [];
 
-  it('has two media-scoped theme-color metas matching --bg-canvas (dark first)', () => {
+  it('has one theme-color meta matching the default (light) --bg-canvas, not media-scoped', () => {
+    // Light is the default even on a dark OS; theme-boot.js and App repaint it for dark / system.
     const themeMetas = metaTags.filter((m) => /name="theme-color"/.test(m));
-    expect(themeMetas).toHaveLength(2);
-    const dark = themeMetas.find((m) => m.includes('prefers-color-scheme: dark'));
-    const light = themeMetas.find((m) => m.includes('prefers-color-scheme: light'));
-    expect(dark).toBeDefined();
-    expect(light).toBeDefined();
-    expect(themeMetas[0]).toBe(dark);
-    expect(dark).toContain(`content="${darkBlock.get('--bg-canvas')}"`);
-    expect(light).toContain(`content="${lightBlock.get('--bg-canvas')}"`);
+    expect(themeMetas).toHaveLength(1);
+    expect(themeMetas[0]).not.toContain('media=');
+    expect(themeMetas[0]).toContain(`content="${lightBlock.get('--bg-canvas')}"`);
   });
 
   it('declares the keyboard-resize viewport hint and iOS standalone metas', () => {
@@ -315,14 +319,18 @@ describe('UX-DS-10/30, UX-XC-42/43 index.html boot shell', () => {
       '--ll-brand-fg': '--accent-text',
     };
     const style = /<style>([\s\S]*?)<\/style>/.exec(INDEX_HTML)?.[1] ?? '';
-    const darkBoot = declarations(ruleBody(style, ':root {'));
-    const lightBoot = declarations(ruleBody(style, ":root:not([data-theme='dark'])"));
-    const explicitLight = declarations(ruleBody(style, ":root[data-theme='light']"));
+    const lightBoot = declarations(ruleBody(style, ':root {'));
+    const darkBoot = declarations(ruleBody(style, ":root[data-theme='dark']"));
+    const systemDarkBoot = declarations(ruleBody(style, ":root[data-theme='system']"));
     for (const [bootVar, token] of Object.entries(map)) {
-      expect(darkBoot.get(bootVar), `dark ${bootVar}`).toBe(darkBlock.get(token));
       expect(lightBoot.get(bootVar), `light ${bootVar}`).toBe(lightBlock.get(token));
-      expect(explicitLight.get(bootVar), `explicit light ${bootVar}`).toBe(lightBlock.get(token));
+      expect(darkBoot.get(bootVar), `dark ${bootVar}`).toBe(darkBlock.get(token));
+      expect(systemDarkBoot.get(bootVar), `system dark ${bootVar}`).toBe(darkBlock.get(token));
     }
+    expect(style).toMatch(
+      /@media \(prefers-color-scheme: dark\) \{\s*:root\[data-theme='system'\] \{/,
+    );
+    expect(style).not.toContain('prefers-color-scheme: light');
     expect(style).toMatch(/\.ll-boot-shell\s*\{[^}]*100vh;[^}]*100dvh/);
     expect(style).toContain('safe-area-inset-top');
   });
@@ -332,10 +340,13 @@ describe('theme-boot.js (UX-DS-10: apply stored theme before first paint)', () =
   const bootPath = 'public/theme-boot.js';
   const source = existsSync(resolve(ROOT, bootPath)) ? read(bootPath) : '';
 
-  function run(stored: string | null | 'throw') {
+  function run(stored: string | null | 'throw', osDark = false) {
     const attrs = new Map<string, string>();
     const metas = [{ content: 'x' }, { content: 'y' }];
     const sandbox = {
+      matchMedia: (query: string) => ({
+        matches: query === '(prefers-color-scheme: dark)' ? osDark : !osDark,
+      }),
       localStorage: {
         getItem: (key: string) => {
           if (stored === 'throw') throw new Error('blocked');
@@ -352,7 +363,7 @@ describe('theme-boot.js (UX-DS-10: apply stored theme before first paint)', () =
   }
 
   it('sets data-theme and both theme-color metas for an explicit light theme', () => {
-    const { attrs, metas } = run('light');
+    const { attrs, metas } = run('light', true);
     expect(attrs.get('data-theme')).toBe('light');
     expect(metas.map((m) => m.content)).toEqual([
       lightBlock.get('--bg-canvas'),
@@ -366,11 +377,25 @@ describe('theme-boot.js (UX-DS-10: apply stored theme before first paint)', () =
     expect(metas.every((m) => m.content === darkBlock.get('--bg-canvas'))).toBe(true);
   });
 
-  it.each([['system'], [null], ['garbage']])('leaves the OS preference alone for %s', (v) => {
-    const { attrs, metas } = run(v as string | null);
-    expect(attrs.has('data-theme')).toBe(false);
-    expect(metas.map((m) => m.content)).toEqual(['x', 'y']);
+  it('sets data-theme=system for a stored system preference', () => {
+    expect(run('system').attrs.get('data-theme')).toBe('system');
+    expect(run('system', true).attrs.get('data-theme')).toBe('system');
   });
+
+  it('paints the theme-color metas for system from the OS preference', () => {
+    const canvas = (osDark: boolean) => run('system', osDark).metas.map((m) => m.content);
+    expect(canvas(true)).toEqual([darkBlock.get('--bg-canvas'), darkBlock.get('--bg-canvas')]);
+    expect(canvas(false)).toEqual([lightBlock.get('--bg-canvas'), lightBlock.get('--bg-canvas')]);
+  });
+
+  it.each([[null], ['garbage']])(
+    'leaves data-theme unset when nothing valid is stored (light default): %s',
+    (v) => {
+      const { attrs, metas } = run(v, true);
+      expect(attrs.has('data-theme')).toBe(false);
+      expect(metas.map((m) => m.content)).toEqual(['x', 'y']);
+    },
+  );
 
   it('never throws when localStorage is blocked', () => {
     expect(() => run('throw')).not.toThrow();

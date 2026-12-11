@@ -35,7 +35,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   vadSilenceMs: 1200,
   slowModeRate: 1.0,
   transcriptLevel: 2,
-  theme: 'system',
+  theme: 'light',
   voiceByLanguage: {},
   audioQuotaMb: 50,
   maxAudioSessions: 15,

@@ -218,24 +218,22 @@ export function App() {
   }, [motionPreference]);
 
   useEffect(() => {
-    if (!bootstrapped && theme === 'system') {
-      // The store default must not clobber the theme the pre-paint script in index.html applied
-      // before the saved settings load; an explicit choice (header button) still applies at once.
+    if (!bootstrapped && theme === 'light') {
+      // The store default ('light') must not clobber the theme the pre-paint script
+      // (public/theme-boot.js) applied before the saved settings load; an explicit choice (header
+      // button) still applies at once.
       return;
     }
     const mql =
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-color-scheme: light)')
+        ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
 
     const applyTheme = () => {
       const root = document.documentElement;
-      if (theme === 'dark' || theme === 'light') {
-        root.dataset.theme = theme;
-      } else {
-        delete root.dataset.theme;
-      }
-      const resolvedIsLight = theme === 'light' || (theme === 'system' && Boolean(mql?.matches));
+      // Light is the `:root` default; `system` lets the dark-OS media query in tokens.css decide.
+      root.dataset.theme = theme;
+      const resolvedIsLight = theme === 'light' || (theme === 'system' && !mql?.matches);
       const canvas =
         getComputedStyle(root).getPropertyValue('--bg-canvas').trim() ||
         CANVAS_FALLBACK[resolvedIsLight ? 'light' : 'dark'];

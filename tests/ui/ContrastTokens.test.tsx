@@ -39,10 +39,11 @@ function declarations(body: string): Map<string, string> {
   return map;
 }
 
+/** Light is the default (`:root`); dark is declared twice (explicit choice vs "system" on a dark OS). */
 const THEME_BLOCKS = {
-  dark: ":root,\n[data-theme='dark']",
-  'light (prefers-color-scheme)': ":root:not([data-theme='dark'])",
-  'light (explicit)': "[data-theme='light']",
+  light: ":root,\n[data-theme='light']",
+  dark: "[data-theme='dark']",
+  'dark (system)': ":root[data-theme='system']",
 } as const;
 
 /** `:root {` with no selector list: theme-independent tokens shared by every theme. */
@@ -54,13 +55,13 @@ const SHARED_BODY = (() => {
 
 type ThemeName = keyof typeof THEME_BLOCKS;
 
-/** Resolved cascade for a theme: shared tokens, then dark defaults, then the light overrides. */
+/** Resolved cascade for a theme: shared tokens, then light defaults, then the dark overrides. */
 function themeTokens(theme: ThemeName): Map<string, string> {
   const merged = new Map([
     ...declarations(SHARED_BODY),
-    ...declarations(blockBody(THEME_BLOCKS.dark)),
+    ...declarations(blockBody(THEME_BLOCKS.light)),
   ]);
-  if (theme !== 'dark') {
+  if (theme !== 'light') {
     for (const [k, v] of declarations(blockBody(THEME_BLOCKS[theme]))) merged.set(k, v);
   }
   return merged;
@@ -179,10 +180,19 @@ describe('UX-DS-23 contrast pairs from scripts/contrast-pairs.json (WCAG 2.2 AA)
     });
   }
 
-  it('the two light blocks (OS preference and explicit) declare identical tokens', () => {
-    const a = declarations(blockBody(THEME_BLOCKS['light (prefers-color-scheme)']));
-    const b = declarations(blockBody(THEME_BLOCKS['light (explicit)']));
-    expect([...a.entries()]).toEqual([...b.entries()]);
+  it('declares the two dark blocks identically (drift guard)', () => {
+    // Byte-identical apart from indentation (the `system` copy is nested in `@media`).
+    const normalise = (body: string) => body.replace(/\s+/g, ' ').trim();
+    expect(normalise(blockBody(THEME_BLOCKS.dark))).toBe(
+      normalise(blockBody(THEME_BLOCKS['dark (system)'])),
+    );
+  });
+
+  it('nests the system copy of the dark palette in a dark colour-scheme media query', () => {
+    expect(TOKENS_CSS).toMatch(
+      /@media \(prefers-color-scheme: dark\) \{\s*:root\[data-theme='system'\] \{/,
+    );
+    expect(TOKENS_CSS).not.toContain('prefers-color-scheme: light');
   });
 
   it('control borders are at least 3:1 on the input surface (WCAG 1.4.11)', () => {

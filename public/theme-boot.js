@@ -1,14 +1,17 @@
-/* Applies the saved theme before the app first renders (UX-DS-10). Loaded with `defer` (never parser-blocking: blocking it cost ~1.2s LCP). Static file: CSP script-src 'self'.
-   App.tsx mirrors the user's choice into localStorage 'lingo.theme.v1'; 'system' or unset keeps the OS preference. */
+/* Pre-paint theme (UX-DS-10). Static file (CSP script-src 'self'), loaded with `defer`: parser-blocking cost ~1.2s LCP.
+   Reads the mirror App.tsx writes to localStorage 'lingo.theme.v1'. Nothing stored keeps the light default;
+   'system' lets the dark-OS media query in tokens.css decide. */
 (function () {
   try {
     var theme = localStorage.getItem('lingo.theme.v1');
-    if (theme !== 'dark' && theme !== 'light') return;
+    if (theme !== 'dark' && theme !== 'light' && theme !== 'system') return;
     document.documentElement.setAttribute('data-theme', theme);
-    var color = theme === 'light' ? '#f6f7fa' : '#090b10';
+    var dark =
+      theme === 'dark' ||
+      (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     var metas = document.querySelectorAll('meta[name="theme-color"]');
-    for (var i = 0; i < metas.length; i++) metas[i].content = color;
+    for (var i = 0; i < metas.length; i++) metas[i].content = dark ? '#090b10' : '#f6f7fa';
   } catch (e) {
-    /* storage blocked: fall back to the OS preference */
+    /* storage blocked: keep the light default */
   }
 })();

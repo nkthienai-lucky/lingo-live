@@ -88,9 +88,9 @@ async function mockGeminiRest(page: Page): Promise<void> {
 }
 
 /**
- * The header button can only cycle themes, so the saved mirror is seeded before every navigation.
- * After bootstrap the app falls back to its stored `'system'` setting, so the OS preference is
- * emulated as well: both paths then resolve to the same theme.
+ * Seeds the pre-paint mirror before every navigation and emulates the matching OS preference, so
+ * the boot shell already shows `theme`. After bootstrap the stored setting wins (a fresh install is
+ * `'light'` since UX-1.5), so `pickTheme` then selects the theme in the app itself.
  */
 async function forceTheme(page: Page, theme: Theme): Promise<void> {
   await page.emulateMedia({ colorScheme: theme });
@@ -104,6 +104,21 @@ async function forceTheme(page: Page, theme: Theme): Promise<void> {
     },
     { key: THEME_MIRROR_KEY, value: theme },
   );
+}
+
+/** Cycles the header theme button (light → system → dark) until `<html data-theme>` is `theme`. */
+async function pickTheme(page: Page, theme: Theme): Promise<void> {
+  // Bootstrap applies the stored setting, so wait for it before reading the current theme.
+  await expect(page.getByTestId('app-boot-skeleton')).toHaveCount(0);
+  const toggle = page.getByRole('button', { name: /^Đang dùng giao diện/ });
+  const current = () => page.evaluate(() => document.documentElement.dataset.theme ?? '');
+  for (let i = 0; i < 3; i += 1) {
+    const before = await current();
+    if (before === theme) return;
+    await toggle.click();
+    await expect.poll(current).not.toBe(before);
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
 async function snap(page: Page, testInfo: TestInfo, theme: Theme, screen: Screen): Promise<void> {
@@ -130,6 +145,7 @@ for (const theme of THEMES) {
     test('Home, Library and Settings', async ({ page }, testInfo) => {
       await forceTheme(page, theme);
       await goHome(page);
+      await pickTheme(page, theme);
       await snap(page, testInfo, theme, 'home');
 
       await page.getByRole('button', { name: 'Thư viện' }).click();
@@ -148,6 +164,7 @@ for (const theme of THEMES) {
       await stubMicrophoneOnWebkit(page);
       const wsMock = await setupMockLiveWs(page);
       await page.goto('/');
+      await pickTheme(page, theme);
       await seedActiveKeyViaUi(page, 'Key Snapshots', MOCK_KEY);
       await page.getByLabel('Chế độ').selectOption('roleplay');
       await page.getByRole('button', { name: /Warm-up 30s/i }).click();
@@ -170,6 +187,7 @@ for (const theme of THEMES) {
       await mockGeminiRest(page);
       const wsMock = await setupMockLiveWs(page);
       await page.goto('/');
+      await pickTheme(page, theme);
       await seedActiveKeyViaUi(page);
 
       await page.getByRole('button', { name: 'Bắt đầu ngay' }).click();
