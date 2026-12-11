@@ -34,6 +34,24 @@ export interface Scene {
 }
 
 /**
+ * Headless browsers grant or deny the screen wake lock at random; a denial shows a toast that
+ * outlives the session and covers part of the Debrief picture. Grant it, so every run is the same.
+ */
+async function grantWakeLock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const sentinel = {
+      released: false,
+      release: async () => undefined,
+      addEventListener: () => undefined,
+    };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: { request: async () => sentinel },
+    });
+  });
+}
+
+/**
  * Boots the app with mocks, the colour scheme and (optionally) a saved key; lands on Home. The
  * scheme is applied in the app (saved setting + pre-paint mirror), not only as the OS preference:
  * the default theme is `'light'` since UX-1.5, so `emulateMedia` alone would render every scheme light.
@@ -45,6 +63,7 @@ export async function bootApp(
 ): Promise<SceneContext> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedThemeMirror(page, scheme);
+  await grantWakeLock(page);
   await stubMicrophoneOnWebkit(page);
   await installMockAudioAdapter(page, { rmsEnergy: 0.12 });
   await setupEvaluatorRest(page);
