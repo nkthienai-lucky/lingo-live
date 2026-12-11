@@ -19,6 +19,7 @@ import type {
   TrainingMode,
 } from '../storage/types';
 import { toLocalDateKey } from './SpeakingStreakCalculator';
+import { getEvaluationTrustLevel } from '../../state/evaluationHelpers';
 
 export const XP_RULES_VERSION = 1;
 export const SPEAKING_XP_PER_10_SEC = 1;
@@ -112,6 +113,12 @@ export function confirmedMistakeIds(session: SessionRecord): string[] {
   return [...new Set(confirmed)].filter((id) => injected.has(id) && !avoided.has(id));
 }
 
+/** Scored by the Evaluator (audio, or text-only / Decision-calibrated estimate), not a placeholder. */
+function hasRealScore(session: SessionRecord): boolean {
+  const trust = getEvaluationTrustLevel(session);
+  return trust === 'audio' || trust === 'estimated';
+}
+
 function computeAwardWithLedger(session: SessionRecord, ledger: XpLedger): SessionXpAward {
   const seconds = safeSeconds(session.activeSpeakingSec);
   const multiplier = MODE_XP_MULTIPLIER[session.mode] ?? 1;
@@ -121,9 +128,11 @@ function computeAwardWithLedger(session: SessionRecord, ledger: XpLedger): Sessi
   const usedToday = ledger.speakingByDay.get(day) ?? 0;
   const speaking = Math.max(0, Math.min(rawSpeaking, SPEAKING_XP_DAILY_CAP - usedToday));
 
+  // Exam completion needs a real scoring result: the runner always stores an evaluation, but the
+  // local text fallback is a placeholder (band = target band), not a score (`BR-36`).
   const examComplete =
     session.mode !== 'exam_sim' ||
-    ((session.examPartFilter ?? 'all') === 'all' && session.evaluation !== undefined);
+    ((session.examPartFilter ?? 'all') === 'all' && hasRealScore(session));
   const completionToday = ledger.completionByDay.get(day) ?? 0;
   const completion =
     multiplier > 0 && examComplete && seconds >= MIN_SESSION_COMPLETION_SEC

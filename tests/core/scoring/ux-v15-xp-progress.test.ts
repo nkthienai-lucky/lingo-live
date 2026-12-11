@@ -19,6 +19,7 @@ import type {
   SessionRecord,
   SessionXpAward,
 } from '../../../src/core/storage/types';
+import { TEXT_FALLBACK_NOTES_VI } from '../../../src/state/evaluationHelpers';
 
 /** Local noon so `createdAt`/`endedAt` stay on the same local day whatever the runner timezone. */
 const T0 = new Date(2026, 11, 11, 12, 0, 0).getTime();
@@ -137,6 +138,53 @@ describe('computeSessionXpAward', () => {
     expect(
       computeSessionXpAward(cur({ activeSpeakingSec: 600, mode: 'placement' }), []),
     ).toMatchObject({ speaking: 0, completion: 0 });
+  });
+
+  it('gives exam_sim completion XP only for a real scoring result, never the local placeholder', () => {
+    const exam = (o: Partial<SessionRecord>) =>
+      computeSessionXpAward(
+        s({ activeSpeakingSec: 600, mode: 'exam_sim', examPartFilter: 'all', ...o }),
+        [],
+      ).completion;
+    // The runner always stores an evaluation; the local text fallback is a placeholder (band = target).
+    expect(
+      exam({
+        evaluationMode: 'text_fallback',
+        evaluation: { ...EVAL, isLocalPlaceholder: true },
+      }),
+    ).toBe(0);
+    // Records saved before the persisted flag are recognised by the fallback note.
+    expect(
+      exam({
+        evaluationMode: 'text_fallback',
+        evaluation: { ...EVAL, audioPronunciationNotesVi: TEXT_FALLBACK_NOTES_VI },
+      }),
+    ).toBe(0);
+    // A text-only Evaluator result that really scored counts ("Ước lượng").
+    expect(exam({ evaluationMode: 'text_fallback', evaluation: EVAL })).toBe(20);
+    // So does a placeholder replaced by the Decision calibration.
+    expect(
+      exam({
+        evaluationMode: 'text_fallback',
+        evaluation: {
+          ...EVAL,
+          isLocalPlaceholder: true,
+          decisionCalibration: {} as NonNullable<EvaluationResult['decisionCalibration']>,
+        },
+      }),
+    ).toBe(20);
+    expect(exam({ evaluationMode: 'multimodal_audio', evaluation: EVAL })).toBe(20);
+    // Non-exam modes keep completion XP with any (or no) evaluation.
+    expect(
+      computeSessionXpAward(
+        s({
+          activeSpeakingSec: 600,
+          evaluationMode: 'text_fallback',
+          evaluation: { ...EVAL, isLocalPlaceholder: true },
+        }),
+        [],
+      ).completion,
+    ).toBe(20);
   });
 
   it('gives exam_sim completion XP only for the full exam with an evaluation', () => {
