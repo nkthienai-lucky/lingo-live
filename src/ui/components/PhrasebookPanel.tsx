@@ -23,6 +23,7 @@ import {
   isRubyAstLanguage,
   speakSampleWithBrowserTts,
 } from '../utils/languageHelpers';
+import { BongSleep } from './mascot/BongSleep';
 import { RubyText } from './RubyText';
 import { SelectField } from './ui/SelectField';
 
@@ -329,9 +330,7 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
       {activePhrases.length === 0 ? (
         <div className="flex flex-col items-center gap-3.5 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[linear-gradient(165deg,var(--tint-success-bg)_0%,var(--bg-elevated)_48%,var(--bg-surface)_100%)] p-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-1 ring-[var(--state-success)]/25">
-            <Bookmark className="h-6 w-6" aria-hidden="true" />
-          </div>
+          <BongSleep size={88} />
           <div className="flex max-w-md flex-col gap-1">
             <p className="text-sm font-semibold text-[var(--text-primary)]">
               Sổ tay cụm câu đắt giá đang sẵn sàng
