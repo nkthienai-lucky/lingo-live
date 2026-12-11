@@ -96,10 +96,15 @@
         justify-content: center;
         font-weight: 700;
       }
+      /* Same column as Home's <main> (max-w-3xl + px-4) so the React mount does not move it. */
       .ll-boot-main {
         margin: 0 auto;
-        max-width: 64rem;
+        max-width: 48rem;
         padding: 16px;
+      }
+      /* Placeholder for the lg nav rail (App.tsx: fixed, top-14, w-20, border-r). */
+      .ll-boot-rail {
+        display: none;
       }
       .ll-boot-h1 {
         margin: 0;
@@ -126,6 +131,21 @@
           font-size: 0.875rem;
         }
       }
+      @media (min-width: 1024px) {
+        .ll-boot-rail {
+          display: block;
+          position: fixed;
+          top: 56px;
+          bottom: 0;
+          left: 0;
+          width: 80px;
+          border-right: 1px solid var(--ll-border);
+          background: var(--ll-surface);
+        }
+        .ll-boot-body {
+          padding-left: 80px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -137,13 +157,16 @@
             <strong>LingoLive</strong>
           </div>
         </header>
-        <main class="ll-boot-main">
-          <h1 class="ll-boot-h1">Hôm nay luyện nói gì?</h1>
-          <p class="ll-boot-sub">
-            Thiết lập ngôn ngữ, mục tiêu, tình huống và bắt đầu hội thoại trực tiếp.
-          </p>
-          <div class="ll-boot-card" aria-hidden="true"></div>
-        </main>
+        <div class="ll-boot-rail" aria-hidden="true"></div>
+        <div class="ll-boot-body">
+          <main class="ll-boot-main">
+            <h1 class="ll-boot-h1">Hôm nay luyện nói gì?</h1>
+            <p class="ll-boot-sub">
+              Thiết lập ngôn ngữ, mục tiêu, tình huống và bắt đầu hội thoại trực tiếp.
+            </p>
+            <div class="ll-boot-card" aria-hidden="true"></div>
+          </main>
+        </div>
       </div>
     </div>
     <!-- Live regions (toasts) live outside #root so a modal's inert mask never silences them. -->

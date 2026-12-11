@@ -92,13 +92,25 @@ function SkeletonBlock({ className }: { className: string }) {
  * Screen-shaped placeholder shown while data (`!bootstrapped`) or a lazy chunk is loading, so a late
  * Home never flashes "no key yet" and CLS stays low (`UX-NAV-16`, `UX-NAV-52`, `UX-XC-39`).
  */
+/** Each screen's `<main>` column width, so the skeleton → screen swap does not move content. */
+const SCREEN_MAX_WIDTH: Record<AppScreen, string> = {
+  home: 'max-w-3xl',
+  debrief: 'max-w-3xl',
+  settings: 'max-w-2xl',
+  warmup: 'max-w-4xl',
+  stage: 'max-w-6xl',
+  library: 'max-w-5xl',
+  explore: 'max-w-5xl',
+  review: 'max-w-5xl',
+};
+
 function ScreenSkeleton({ screen, testId }: { screen: AppScreen; testId: string }) {
   return (
     <div
       role="status"
       aria-live="polite"
       data-testid={testId}
-      className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6"
+      className={`mx-auto flex w-full ${SCREEN_MAX_WIDTH[screen]} flex-col gap-4 px-4 py-6`}
     >
       <span className="sr-only">{t('uxShell.loadingScreen')}</span>
       {screen === 'review' || screen === 'explore' ? (
@@ -498,7 +510,9 @@ export function App() {
 
   const chunkReloadable = canReloadNow();
 
-  const isCompactStageHeader = (screen === 'stage' && isBusyLiveSession) || screen === 'warmup';
+  // Keyed on the screen only: tying it to the session state flipped the rail on/off mid-stage
+  // (hidden while connecting, back on ErrorFallback), shifting the whole Stage by 80px.
+  const isCompactStageHeader = screen === 'stage' || screen === 'warmup';
   const showPwaBanner =
     pwaUpdateAvailable && (sessionState === 'Idle' || sessionState === 'Debrief');
   const isGoogleSignedIn = googleAuthStatus === 'signed_in' && googleUser !== null;
