@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { attachAxeSummary, scanAxe } from './helpers/axe';
 import { openAllSettingsGroups } from './helpers/settingsGroups';
+import { readStoredSettings } from './helpers/storedSettings';
 
 /**
  * WP-2.4 — Settings v2 on the phone viewport projects: ordered groups, accessibility switches that
@@ -82,6 +83,13 @@ test.describe('Settings v2 (mobile)', () => {
     await tapToggle.click();
     await page.getByRole('radio', { name: /Thong thả/ }).click();
     await expect(tapToggle).toHaveAttribute('aria-checked', 'true');
+    // Reloading right after the click can beat the save: wait until both values are really stored.
+    await expect
+      .poll(async () => {
+        const stored = await readStoredSettings(page);
+        return [stored?.a11yTapToTogglePtt, stored?.vadSilenceMs];
+      })
+      .toEqual([true, 2500]);
 
     await page.reload();
     await page.getByRole('button', { name: 'Cài đặt' }).click();

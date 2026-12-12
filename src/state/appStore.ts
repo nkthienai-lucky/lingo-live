@@ -330,6 +330,12 @@ let axisSelectionsInFlight = 0;
 let pendingJourneyAnchors: JourneyAnchorMap | undefined;
 const loadXpEngine = () => import('../core/scoring/xpProgress');
 let autoSyncTimerId: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Preferences chosen before the database finished opening (a brand-new visitor can already use the
+ * header and Settings while `bootstrap` runs). They are applied on top of the stored settings once
+ * boot ends, instead of being shown for a moment and then lost.
+ */
+let pendingBootSettings: Partial<AppSettings> | null = null;
 /** In-memory only (`ADR-005` §4.2): the Sync Passphrase never reaches storage, backups or logs. */
 let keySyncPassphrase: string | null = null;
 
@@ -1248,6 +1254,11 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       lastAppError = reconciled.packError;
     }
 
+    // Preferences changed while the database was still opening win over the stored ones (no flicker).
+    const pending = pendingBootSettings;
+    pendingBootSettings = null;
+    const bootSettings = pending ? { ...reconciled.settings, ...pending } : reconciled.settings;
+
     set({
       adapters,
       bootstrapped: true,
@@ -1260,8 +1271,8 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       ...snapshot,
       customLanguageProfiles: reconciled.customLanguageProfiles,
       byoFallbackNotice: null,
-      theme: reconciled.settings.theme ?? 'light',
-      settings: reconciled.settings,
+      theme: bootSettings.theme ?? 'light',
+      settings: bootSettings,
       selectedMode: reconciled.selectedMode,
       manifest,
       scenariosByKey: reconciled.scenariosByKey,
@@ -1273,6 +1284,12 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     migrateLegacySystemTheme(get().settings.theme, get().setTheme);
 
     markReturningVisitor();
+
+    if (pending) {
+      void get()
+        .updateSettings(pending, { silent: true })
+        .catch(() => undefined);
+    }
 
     if (adapters.target === 'web' && !globalThis.__LINGO_TEST_ADAPTERS__?.cloudSync) {
       void get().refreshGoogleAuth();
@@ -1365,6 +1382,9 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
       updatedAt: Date.now(),
     };
     const adapters = get().adapters;
+    if (!adapters) {
+      pendingBootSettings = { ...pendingBootSettings, ...patch };
+    }
     if (adapters) {
       try {
         await adapters.localDb.saveSettings(next);
@@ -3051,6 +3071,7 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
 
 /** Resets `useAppStore` back to clean initial defaults between test runs. */
 export function resetAppStoreForTesting(): void {
+  pendingBootSettings = null;
   clearPendingRecoverySection();
   activeErrorSection = null;
   keySyncPassphrase = null;
