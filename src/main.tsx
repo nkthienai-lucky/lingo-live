@@ -48,23 +48,43 @@ if (!isNativeTarget && typeof window !== 'undefined') {
   });
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    void import('virtual:pwa-register')
-      .then(({ registerSW }) => {
-        const updateSW = registerSW({
-          immediate: false,
-          onOfflineReady() {
-            // `UX-XC-45`: one polite toast the first time the app shell is cached for offline use.
-            useToastStore
-              .getState()
-              .push({ tone: 'success', message: t('uxShell.pwa.offlineReady') });
-          },
-          onNeedRefresh() {
-            // BR-31: Never auto-call updateSW(true) during active sessions; defer to PwaUpdateBanner.
-            useAppStore.getState().setPwaUpdateReady(() => updateSW(true));
-          },
-        });
-      })
-      .catch(() => undefined);
+    // Registering installs the service worker, which precaches every asset: do it once the page has
+    // loaded and the browser is idle so the precache never competes with the first view.
+    const registerWhenIdle = (run: () => void) => {
+      // A floor after `load` keeps the precache clear of the first view even on an idle fast device.
+      const schedule = () =>
+        window.setTimeout(() => {
+          if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(run, { timeout: 4000 });
+          } else {
+            run();
+          }
+        }, 2000);
+      if (document.readyState === 'complete') {
+        schedule();
+      } else {
+        window.addEventListener('load', schedule, { once: true });
+      }
+    };
+    registerWhenIdle(() => {
+      void import('virtual:pwa-register')
+        .then(({ registerSW }) => {
+          const updateSW = registerSW({
+            immediate: false,
+            onOfflineReady() {
+              // `UX-XC-45`: one polite toast the first time the app shell is cached for offline use.
+              useToastStore
+                .getState()
+                .push({ tone: 'success', message: t('uxShell.pwa.offlineReady') });
+            },
+            onNeedRefresh() {
+              // BR-31: Never auto-call updateSW(true) during active sessions; defer to PwaUpdateBanner.
+              useAppStore.getState().setPwaUpdateReady(() => updateSW(true));
+            },
+          });
+        })
+        .catch(() => undefined);
+    });
   }
 }
 

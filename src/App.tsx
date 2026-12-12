@@ -26,6 +26,7 @@ import { goToTab } from './ui/nav/goToTab';
 import { canonicalScreen } from './ui/nav/navScreens';
 import { useOnlineStatus } from './ui/hooks/useOnlineStatus';
 import { isReturningVisitor } from './state/returningVisitor';
+import { afterFirstPaint } from './ui/utils/afterFirstPaint';
 import { FirstVisitHome, HomeScreen } from './ui/screens/HomeScreen';
 import { isPrefetchInFlight, prefetchNow, prefetchOnIdle } from './ui/utils/prefetch';
 import { canReloadNow, reloadApp } from './ui/utils/reloadApp';
@@ -228,6 +229,11 @@ export function App() {
 
     void (async () => {
       try {
+        if (firstVisit) {
+          // A brand-new visitor already sees the first-run card: let it paint before the adapter/database
+          // chunks start downloading, so they do not delay the LCP element on a slow connection.
+          await afterFirstPaint();
+        }
         const adapters: PlatformAdapters = hasAllOverrides
           ? (overrides as PlatformAdapters)
           : overrides
