@@ -197,6 +197,26 @@ describe('appStore', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps and persists preferences chosen before the database finished opening', async () => {
+    const { db, adapters, packLoader, restClient } = await createTestHarness();
+    openDbs.push(db);
+
+    // A brand-new visitor can already use the header/Settings while `bootstrap` has not run yet.
+    await useAppStore.getState().updateSettings({ theme: 'dark', micMode: 'push_to_talk' });
+    expect(useAppStore.getState().theme).toBe('dark');
+
+    await useAppStore.getState().bootstrap(adapters, { packLoader, restClient });
+    // Boot must not flip the choice back to the stored default ...
+    expect(useAppStore.getState().theme).toBe('dark');
+    expect(useAppStore.getState().settings.micMode).toBe('push_to_talk');
+    // ... and it is written to the database.
+    await vi.waitFor(async () => {
+      const stored = await db.getSettings();
+      expect(stored.theme).toBe('dark');
+      expect(stored.micMode).toBe('push_to_talk');
+    });
+  });
+
   it('bootstraps adapters, opens DB, loads state & manifest, and preloads active track scenarios', async () => {
     const { db, adapters, packLoader, restClient } = await createTestHarness({
       isSecureContext: false,
