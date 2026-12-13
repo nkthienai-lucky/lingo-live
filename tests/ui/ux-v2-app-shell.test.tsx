@@ -66,6 +66,7 @@ describe('App shell (WP-1.4)', () => {
     cleanup();
     globalThis.__LINGO_TEST_ADAPTERS__ = undefined;
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('renders a skeleton (and no "missing key" banner) until bootstrap finishes (UX-NAV-16)', () => {
@@ -238,7 +239,9 @@ describe('App shell (WP-1.4)', () => {
   it('follows the OS color scheme while theme=system and mirrors the theme to localStorage (UX-DS-10)', () => {
     const listeners: Array<() => void> = [];
     let dark = true;
-    vi.spyOn(window, 'matchMedia').mockImplementation(
+    // jsdom has no matchMedia, so there is nothing to spy on: stub the global.
+    vi.stubGlobal(
+      'matchMedia',
       (query: string) =>
         ({
           get matches() {

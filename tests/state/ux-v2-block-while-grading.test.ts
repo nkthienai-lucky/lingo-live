@@ -25,6 +25,8 @@ function installAdapters() {
       initOnUserGesture,
       setPlaybackRate: vi.fn(),
       setMicGate: vi.fn(),
+      flushPlayback: vi.fn(),
+      stopCapture: vi.fn(async () => undefined),
       onPlaybackDrained: vi.fn(() => () => undefined),
       onError: vi.fn(() => () => undefined),
       onInterruption: vi.fn(() => () => undefined),
@@ -57,7 +59,9 @@ describe('block new session while background grading (WP-2.3 delta, BR-17)', () 
     resetAppStoreForTesting();
     resetToastStoreForTesting();
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // The store lazy-imports its runtime: let it finish before the environment is torn down.
+    await vi.dynamicImportSettled();
     resetSessionStoreForTesting();
   });
 

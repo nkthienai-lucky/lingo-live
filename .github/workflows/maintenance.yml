@@ -29,6 +29,10 @@ jobs:
       - name: Run npm audit (high severity, production deps)
         run: npm audit --omit=dev --audit-level=high
 
+      # SPEC-OPS-01 Workflow 5: dev tooling is audited too (not a PR gate), so it cannot rot unnoticed.
+      - name: Run npm audit (high severity, including dev dependencies)
+        run: npm audit --audit-level=high
+
       - name: Validate Docs & Packs
         run: npm run validate:docs && npm run validate:packs
 

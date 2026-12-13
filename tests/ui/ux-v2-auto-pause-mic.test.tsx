@@ -1,19 +1,19 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { resetAppStoreForTesting } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import { useAutoPauseMicWhile } from '../../src/ui/hooks/useAutoPauseMicWhile';
 
 describe('useAutoPauseMicWhile (UX-STG-07)', () => {
-  let release: ReturnType<typeof vi.fn>;
-  let suspend: ReturnType<typeof vi.fn>;
+  let release: Mock<() => void>;
+  let suspend: Mock<(reason: string) => () => void>;
   let original: ReturnType<typeof useSessionStore.getState>['suspendMicGate'];
 
   beforeEach(() => {
     resetAppStoreForTesting();
     resetSessionStoreForTesting();
-    release = vi.fn();
+    release = vi.fn<() => void>();
     suspend = vi.fn(() => release);
     original = useSessionStore.getState().suspendMicGate;
     useSessionStore.setState({ sessionState: 'Ready', activeMode: 'roleplay' });

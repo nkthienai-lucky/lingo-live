@@ -4,6 +4,8 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 
 ## [Unreleased]
 ### CI
+- `fix(deps):` **Hết lỗ hổng high/critical ở công cụ phát triển**: Vitest `3` → `5.1.2` (kèm sửa test theo quy tắc mock mới), `tar` ép `^8` qua `overrides` (`@capacitor/cli` 7 còn khai `^7`). Coverage đo theo cách mới của Vitest nên con số nhánh giảm (`83,27%` → `80,00%`, ngưỡng `80%`).
+- `ci:` `maintenance.yml` audit thêm cả devDependencies (đúng `SPEC-OPS-01` Workflow 5); spec ghi lại đúng tên secret `GEMINI_CANARY_API_KEY`.
 - `ci:` **Nâng GitHub Actions lên bản chạy Node 24** (`checkout`/`setup-node` `v7`, `cache` `v6`, `upload-artifact` `v7`, `setup-java` `v6`, `wrangler-action` `v4`, `gitleaks-action` `v3`), hết cảnh báo "Node.js 20 is deprecated". Phiên bản wrangler vẫn ghim `4.171.0`.
 
 ### Khung tải không kéo webfont

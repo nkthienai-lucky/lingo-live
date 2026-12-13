@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { resetAppStoreForTesting } from '../../src/state/appStore';
 import { resetSessionStoreForTesting, useSessionStore } from '../../src/state/sessionStore';
 import { speakSampleWithBrowserTts } from '../../src/ui/utils/languageHelpers';
@@ -14,15 +14,15 @@ class FakeUtterance {
 
 describe('UX-STG-08 / UX-MODE-19: sample TTS never reaches the mic (BR-07)', () => {
   let spoken: FakeUtterance[];
-  let release: ReturnType<typeof vi.fn>;
-  let suspend: ReturnType<typeof vi.fn>;
+  let release: Mock<() => void>;
+  let suspend: Mock<(reason: string) => () => void>;
   let originalSuspend: ReturnType<typeof useSessionStore.getState>['suspendMicGate'];
 
   beforeEach(() => {
     resetAppStoreForTesting();
     resetSessionStoreForTesting();
     spoken = [];
-    release = vi.fn();
+    release = vi.fn<() => void>();
     suspend = vi.fn(() => release);
     originalSuspend = useSessionStore.getState().suspendMicGate;
     useSessionStore.setState({ suspendMicGate: suspend });

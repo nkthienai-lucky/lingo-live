@@ -101,23 +101,26 @@ function createMockAudioHarness(initialRate = 48000) {
     })),
   };
 
-  const AudioContextMock = vi.fn().mockImplementation(() => mockCtx);
+  const AudioContextMock = vi.fn().mockImplementation(function () {
+    return mockCtx;
+  });
 
-  const AudioWorkletNodeMock = vi
-    .fn()
-    .mockImplementation((_ctx: unknown, processorName: string) => {
-      const node = {
-        processorName,
-        port: {
-          onmessage: null as ((event: { data: unknown }) => void) | null,
-          postMessage: vi.fn(),
-        },
-        connect: vi.fn(),
-        disconnect: vi.fn(),
-      };
-      createdWorklets.push(node);
-      return node;
-    });
+  const AudioWorkletNodeMock = vi.fn().mockImplementation(function (
+    _ctx: unknown,
+    processorName: string,
+  ) {
+    const node = {
+      processorName,
+      port: {
+        onmessage: null as ((event: { data: unknown }) => void) | null,
+        postMessage: vi.fn(),
+      },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    createdWorklets.push(node);
+    return node;
+  });
 
   const mockTrack = {
     stop: vi.fn(),
@@ -568,7 +571,7 @@ describe('WebAudioEngine', () => {
     const trackB = { stop: vi.fn(), onended: null as (() => void) | null };
     const streamB = { getTracks: () => [trackB], getAudioTracks: () => [trackB] };
     harness.getUserMediaMock.mockResolvedValueOnce(streamB);
-    harness.AudioWorkletNodeMock.mockImplementationOnce(() => {
+    harness.AudioWorkletNodeMock.mockImplementationOnce(function () {
       throw new Error('worklet node failed');
     });
 
