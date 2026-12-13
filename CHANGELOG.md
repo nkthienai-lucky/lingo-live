@@ -3,6 +3,9 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### CI
+- `ci:` **Nâng GitHub Actions lên bản chạy Node 24** (`checkout`/`setup-node` `v7`, `cache` `v6`, `upload-artifact` `v7`, `setup-java` `v6`, `wrangler-action` `v4`, `gitleaks-action` `v3`), hết cảnh báo "Node.js 20 is deprecated". Phiên bản wrangler vẫn ghim `4.171.0`.
+
 ### Khung tải không kéo webfont
 - `perf(boot):` **Tiêu đề khung tải trong `index.html` dùng font hệ thống**: trước đây quy tắc `h1` của CSS app khiến khung boot yêu cầu cả 2 file `woff2` Nunito ngay lần vẽ đầu, tranh băng thông với JS entry. Đo bằng cách chặn JS app: `2` yêu cầu `woff2` trước, `0` sau. Nunito được tải khi React vẽ tiêu đề thật.
 
