@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type {
   ApiKeyProfile,
   CatalogSituation,
@@ -135,14 +135,16 @@ const STUDY_PATH: StudyPathPack = {
   ],
 };
 
+type AppState = ReturnType<typeof useAppStore.getState>;
+
 interface Mocks {
-  init: ReturnType<typeof vi.fn>;
-  startSession: ReturnType<typeof vi.fn>;
-  setActiveScreen: ReturnType<typeof vi.fn>;
-  selectCatalogSituation: ReturnType<typeof vi.fn>;
-  selectSetupAxis: ReturnType<typeof vi.fn>;
-  setActiveStudyPathLesson: ReturnType<typeof vi.fn>;
-  loadStudyPathPack: ReturnType<typeof vi.fn>;
+  init: Mock<() => Promise<undefined>>;
+  startSession: Mock<ReturnType<typeof useSessionStore.getState>['startSession']>;
+  setActiveScreen: Mock<AppState['setActiveScreen']>;
+  selectCatalogSituation: Mock<AppState['selectCatalogSituation']>;
+  selectSetupAxis: Mock<AppState['selectSetupAxis']>;
+  setActiveStudyPathLesson: Mock<AppState['setActiveStudyPathLesson']>;
+  loadStudyPathPack: Mock<NonNullable<AppState['packLoader']['loadStudyPathPack']>>;
 }
 
 function seedHome(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}): Mocks {

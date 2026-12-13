@@ -97,7 +97,7 @@ Vòng đời của **LingoLive** được quản trị xuyên suốt từ lúc c
 ### Workflow 5: `maintenance.yml` — Bảo trì & Canary Model Hàng tuần
 - **Trigger**: `schedule: cron '0 3 * * 1'` + `workflow_dispatch`.
 - **Permissions**: `permissions: { contents: read, issues: write }`.
-- **Nhiệm vụ**: Chạy full `npm audit` (gồm devDependencies); nếu cấu hình `CANARY_GEMINI_KEY`, kiểm tra `GET /v1beta/models` (qua header `x-goog-api-key`) đối chiếu với preset đang dùng và chỉ mở 1 GitHub Issue cảnh báo nếu **chưa có Issue trùng đang mở** (`R-01`).
+- **Nhiệm vụ**: Chạy full `npm audit` (gồm devDependencies); nếu cấu hình `GEMINI_CANARY_API_KEY`, kiểm tra `GET /v1beta/models` (qua header `x-goog-api-key`) đối chiếu với preset đang dùng và chỉ mở 1 GitHub Issue cảnh báo nếu **chưa có Issue trùng đang mở** (`R-01`).
 
 ---
 

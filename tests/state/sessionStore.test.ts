@@ -3667,6 +3667,8 @@ describe('sessionStore', () => {
     for (let i = 0; i < 12; i += 1) {
       await Promise.resolve();
     }
+    // The mode runner is a lazy import: settle it, a fixed number of microtasks is not enough.
+    await vi.dynamicImportSettled();
 
     expect(useSessionStore.getState().sessionState).toBe('Ready');
     // UX-MODE-20: `ready` first — frozen clock, closed gate, no activityStart until the learner taps.
@@ -3728,9 +3730,7 @@ describe('sessionStore', () => {
 
     // Early finish drains 600ms for late inputTranscription then moves to Evaluating -> Debrief
     const evalPromise = useSessionStore.getState().finishDiaryEarly();
-    for (let i = 0; i < 12; i += 1) {
-      await Promise.resolve();
-    }
+    await vi.dynamicImportSettled();
     expect(useSessionStore.getState().diaryState?.phase).toBe('draining');
     expect(h.audio.adapter.isMicGateOpen()).toBe(false);
 
@@ -3798,6 +3798,8 @@ describe('sessionStore', () => {
       for (let i = 0; i < 12; i += 1) {
         await Promise.resolve();
       }
+      // The mode runner is a lazy import: settle it, a fixed number of microtasks is not enough.
+      await vi.dynamicImportSettled();
       const state = useSessionStore.getState();
       if (mode === 'diary') {
         expect(state.diaryState).toMatchObject({
@@ -3837,6 +3839,8 @@ describe('sessionStore', () => {
     for (let i = 0; i < 12; i += 1) {
       await Promise.resolve();
     }
+    // The mode runner is a lazy import: settle it, a fixed number of microtasks is not enough.
+    await vi.dynamicImportSettled();
 
     // Round 1 (180s): waits in `ready` until the learner taps "Bắt đầu nói" (UX-MODE-20)
     expect(useSessionStore.getState().drill432State).toMatchObject({

@@ -88,9 +88,9 @@ describe('Transcript v2 performance (UX-STG-14/15, UX-XC-36)', () => {
 
   it('creates Intl.Segmenter once per language across turns, renders and level changes', () => {
     const Original = Intl.Segmenter;
-    const ctor = vi.fn(
-      (...args: ConstructorParameters<typeof Intl.Segmenter>) => new Original(...args),
-    );
+    const ctor = vi.fn(function (...args: ConstructorParameters<typeof Intl.Segmenter>) {
+      return new Original(...args);
+    });
     Object.defineProperty(Intl, 'Segmenter', { value: ctor, configurable: true, writable: true });
     try {
       act(() => {
