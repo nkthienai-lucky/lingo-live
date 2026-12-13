@@ -3,6 +3,9 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Khung tải không kéo webfont
+- `perf(boot):` **Tiêu đề khung tải trong `index.html` dùng font hệ thống**: trước đây quy tắc `h1` của CSS app khiến khung boot yêu cầu cả 2 file `woff2` Nunito ngay lần vẽ đầu, tranh băng thông với JS entry. Đo bằng cách chặn JS app: `2` yêu cầu `woff2` trước, `0` sau. Nunito được tải khi React vẽ tiêu đề thật.
+
 ### Sửa giật layout khung app
 - `fix(ui):` **Thanh điều hướng không còn bật/tắt giữa phiên nói**: ẩn suốt màn Stage/Warm-up theo màn, không theo `SessionState` — trước đây ẩn khi `Connecting…Reconnecting` rồi hiện lại ở `ErrorFallback`, đẩy cả Stage lệch `80px`.
 - `fix(ui):` **Khung tải không làm nội dung nhảy**: khung boot trong `index.html` giữ chỗ thanh dọc `lg` (`80px`) và cột Home `48rem`, nên lúc React mount nội dung đứng yên (đo `1440px`: `208 → 376px` trước, `376 → 376px` sau); `ScreenSkeleton` dùng đúng bề rộng cột của từng màn (`2xl`/`3xl`/`4xl`/`5xl`/`6xl`) thay vì luôn `5xl`.

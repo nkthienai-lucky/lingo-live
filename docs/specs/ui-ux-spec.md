@@ -429,6 +429,7 @@ Màn Cài đặt gồm **8 nhóm** theo thứ tự, mỗi nhóm `<section id="se
 ### 5.7. Trạng thái Tải (Skeleton)
 
 - `!bootstrapped` → skeleton theo màn (`data-testid="app-boot-skeleton"`), **không** render Home hay banner "chưa có key" trước khi dữ liệu nạp. `Suspense` fallback là skeleton theo màn (Library: thanh tab + 3 thẻ; Settings: 3 nhóm; còn lại: hero + 2 thẻ). Khởi tạo thất bại (`!bootstrapped && lastAppError`) hiện khối chặn chỉ có *Thử lại* (nạp lại adapter).
+- Khung boot tĩnh trong `index.html`: tiêu đề `.ll-boot-h1` dùng font hệ thống (`font-family: inherit`), để lần vẽ đầu không yêu cầu `woff2` nào; Nunito được tải khi React vẽ tiêu đề thật.
 
 ### 5.8. Theme & Meta
 

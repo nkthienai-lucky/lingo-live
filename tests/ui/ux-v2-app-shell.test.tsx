@@ -449,6 +449,10 @@ describe('index.html boot skeleton', () => {
     expect(lg).toMatch(/\.ll-boot-body \{[^}]*padding-left: 80px/);
     expect(html).toMatch(/\.ll-boot-main \{[^}]*max-width: 48rem/);
   });
+
+  it('keeps the skeleton heading on the system font, so first paint requests no webfont', () => {
+    expect(html).toMatch(/\.ll-boot-h1 \{[^}]*font-family: inherit;/);
+  });
 });
 
 describe('useOnlineStatus', () => {
