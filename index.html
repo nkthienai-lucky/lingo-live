@@ -106,7 +106,11 @@
       .ll-boot-rail {
         display: none;
       }
+      /* System font on purpose: the app CSS styles every h1 with Nunito (--font-display), and a
+         skeleton h1 would request both woff2 at first paint at top priority, competing with the
+         entry JS (slower LCP, +1 RTT in Lantern). The font loads once React renders real titles. */
       .ll-boot-h1 {
+        font-family: inherit;
         margin: 0;
         font-size: 1.25rem;
         font-weight: 700;
