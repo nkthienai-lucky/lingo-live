@@ -547,7 +547,7 @@ export function App() {
               onClick={() => goToTab('home')}
               className="lingo-press lingo-focusable min-h-10 sm:min-h-11 order-1 inline-flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 text-base font-bold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--tint-brand-bg)] text-[var(--accent-text)] ring-1 ring-inset ring-white/10">
+              <span className="inline-flex h-8 w-8 -rotate-6 items-center justify-center rounded-xl border-[length:var(--border-sticker)] border-[var(--sticker-border-color)] bg-accent-solid text-on-accent [box-shadow:var(--shadow-sticker-pressed)]">
                 <svg
                   viewBox="0 0 24 24"
                   className="h-4 w-4"
@@ -562,7 +562,7 @@ export function App() {
                   <path d="M19 9v6" />
                 </svg>
               </span>
-              <span className="tracking-tight">{t('app.name')}</span>
+              <span className="ll-display text-lg tracking-tight">{t('app.name')}</span>
             </button>
 
             <div className="order-3 ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -654,10 +654,10 @@ export function App() {
                 onClick={() => goToTab(id)}
                 onPointerEnter={load ? () => prefetchNow(load) : undefined}
                 onFocus={load ? () => prefetchNow(load) : undefined}
-                className={`lingo-press lingo-focusable min-h-12 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl px-1 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`lingo-press lingo-focusable min-h-12 inline-flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl border-[length:var(--border-sticker)] px-1 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50 ${
                   active
-                    ? 'bg-[var(--tint-brand-bg)] text-[var(--accent-text)] ring-1 ring-[var(--border-subtle)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                    ? 'border-[var(--sticker-border-color)] bg-[var(--highlight)] font-bold text-[var(--ink)] [box-shadow:var(--shadow-sticker-pressed)]'
+                    : 'border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />

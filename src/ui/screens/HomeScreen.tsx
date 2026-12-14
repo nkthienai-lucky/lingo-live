@@ -1,5 +1,14 @@
-import { Bookmark, Compass, FilePlus2, Flame, MessageSquare } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  Bookmark,
+  Compass,
+  FilePlus2,
+  Flame,
+  MessageSquare,
+  Moon,
+  Sun,
+  Sunrise,
+} from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../../locales';
 import type { LibraryTabId } from '../../core/storage/types';
 import { useAppStore } from '../../state/appStore';
@@ -40,6 +49,32 @@ function HubFallback() {
   );
 }
 
+/** Time-of-day greeting above the Home title: a small, friendly touch that costs no data. */
+function HomeHeading({ focusable = false }: { focusable?: boolean }) {
+  const hour = new Date().getHours();
+  const [greeting, Icon] =
+    hour < 11
+      ? [t('screens.home.greetingMorning'), Sunrise]
+      : hour < 18
+        ? [t('screens.home.greetingAfternoon'), Sun]
+        : [t('screens.home.greetingEvening'), Moon];
+  return (
+    <header className="flex flex-col gap-1 pt-1">
+      <p className="inline-flex items-center gap-1.5 self-start rounded-full border-[length:var(--border-sticker)] border-[var(--sticker-border-color)] bg-[var(--highlight)] px-2.5 py-0.5 text-xs font-bold text-[var(--ink)]">
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        {greeting}
+      </p>
+      <h1
+        tabIndex={focusable ? -1 : undefined}
+        className="text-2xl leading-tight tracking-tight text-[var(--text-primary)] sm:text-3xl focus:outline-none"
+      >
+        {t('screens.home.title')}
+      </h1>
+      <p className="text-sm text-[var(--text-secondary)]">{t('screens.home.subtitle')}</p>
+    </header>
+  );
+}
+
 /**
  * First paint of a brand-new visitor (`isReturningVisitor()` is false), shown while the database is
  * still opening: such a visitor has no key by definition, so the first-run card can appear without
@@ -49,9 +84,7 @@ export function FirstVisitHome() {
   const noop = () => undefined;
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-3.5 px-4 py-3 pb-24 sm:gap-4 sm:py-4 sm:pb-10 focus:outline-none">
-      <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-        {t('screens.home.title')}
-      </h1>
+      <HomeHeading />
       <HomeKeyCards
         showFirstRun
         inert
@@ -200,12 +233,7 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
         aria-hidden={isLocalModalBlocking || undefined}
         className="mx-auto flex w-full max-w-3xl flex-col gap-3.5 px-4 py-3 pb-24 sm:gap-4 sm:py-4 sm:pb-10 focus:outline-none"
       >
-        <h1
-          tabIndex={-1}
-          className="text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl focus:outline-none"
-        >
-          {t('screens.home.title')}
-        </h1>
+        <HomeHeading focusable />
 
         {!hasActiveKey && (
           <HomeKeyCards
@@ -226,54 +254,68 @@ export function HomeScreen({ onOpenKeyVault }: HomeScreenProps) {
 
         <section
           aria-label={t('screens.home.statsSummary')}
-          className="grid w-full grid-cols-3 divide-x divide-[var(--border-subtle)]/70 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 [box-shadow:var(--shadow-control)]"
+          className="grid w-full grid-cols-3 gap-2 sm:gap-3"
         >
-          {stats.map((stat) => (
+          {stats.map((stat, idx) => (
             <button
               key={stat.testId}
               type="button"
               onClick={() => openLibraryTab(stat.tab)}
-              className="lingo-press lingo-focusable flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-center hover:bg-[var(--bg-elevated)]"
+              className={`ll-card ll-card--interactive lingo-press lingo-focusable lingo-rise flex min-h-11 flex-col items-start gap-1.5 p-3 text-left sm:p-4 ${stat.tint}`}
+              style={{ '--i': idx } as CSSProperties}
             >
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${stat.tint}`}
-                >
-                  <stat.icon className={`h-3 w-3 ${stat.iconClass}`} aria-hidden="true" />
-                </span>
-                <span
-                  data-testid={stat.testId}
-                  className="text-sm font-bold tabular-nums text-[var(--text-primary)]"
-                >
-                  {stat.value}
-                </span>
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[length:var(--border-sticker)] border-[var(--sticker-border-color)] bg-[var(--bg-surface)]"
+                aria-hidden="true"
+              >
+                <stat.icon className={`h-4 w-4 ${stat.iconClass}`} />
               </span>
-              <span className="text-xs leading-tight text-[var(--text-secondary)]">
+              <span
+                data-testid={stat.testId}
+                className="ll-display text-2xl leading-none tabular-nums text-[var(--text-primary)] sm:text-3xl"
+              >
+                {stat.value}
+              </span>
+              <span className="text-xs font-semibold leading-tight text-[var(--text-secondary)]">
                 {stat.label}
               </span>
             </button>
           ))}
         </section>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div
+          role="group"
+          aria-label={t('screens.home.quickActions')}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
           <Button
-            variant="ghost"
-            className="justify-start"
+            variant="secondary"
+            className="justify-start rounded-2xl py-3"
             onClick={openPlacement}
             onPointerEnter={() => prefetchNow(loadPlacementModal)}
             onFocus={() => prefetchNow(loadPlacementModal)}
           >
-            <Compass className="h-4 w-4 text-[var(--state-ai-speaking)]" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--tint-ai-bg)]"
+            >
+              <Compass className="h-4 w-4 text-[var(--state-ai-speaking)]" />
+            </span>
             <span>{t('components.quickSetupBar.placementCta')}</span>
           </Button>
           <Button
-            variant="ghost"
-            className="justify-start"
+            variant="secondary"
+            className="justify-start rounded-2xl py-3"
             onClick={() => setIsByoOpen(true)}
             onPointerEnter={() => prefetchNow(loadByoModal)}
             onFocus={() => prefetchNow(loadByoModal)}
           >
-            <FilePlus2 className="h-4 w-4 text-[var(--state-success)]" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--tint-success-bg)]"
+            >
+              <FilePlus2 className="h-4 w-4 text-[var(--state-success)]" />
+            </span>
             <span>{t('components.quickSetupBar.byoCta')}</span>
           </Button>
         </div>

@@ -4,7 +4,12 @@
     "statsSummary": "Tổng quan luyện tập",
     "totalSessions": "Buổi luyện",
     "openMistakes": "Lỗi đang mở",
-    "pinnedPhrases": "Cụm đã ghim"
+    "pinnedPhrases": "Cụm đã ghim",
+    "greetingMorning": "Chào buổi sáng",
+    "greetingAfternoon": "Chào buổi chiều",
+    "greetingEvening": "Chào buổi tối",
+    "subtitle": "Mỗi ngày một chút, nói tự tin hơn mỗi tuần.",
+    "quickActions": "Lối tắt"
   },
   "warmup": {
     "title": "Khởi động nhanh",

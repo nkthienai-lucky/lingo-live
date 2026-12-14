@@ -4,7 +4,12 @@
     "statsSummary": "Practice overview",
     "totalSessions": "Sessions",
     "openMistakes": "Open mistakes",
-    "pinnedPhrases": "Pinned phrases"
+    "pinnedPhrases": "Pinned phrases",
+    "greetingMorning": "Good morning",
+    "greetingAfternoon": "Good afternoon",
+    "greetingEvening": "Good evening",
+    "subtitle": "A little every day, more confident every week.",
+    "quickActions": "Shortcuts"
   },
   "warmup": {
     "title": "Quick warm-up",

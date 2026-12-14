@@ -1,8 +1,9 @@
-import { Clock, MessageCircle, Play, SlidersHorizontal } from 'lucide-react';
+import { Clock, MessageCircle, Play, SlidersHorizontal, Sparkles } from 'lucide-react';
+import type { ModeFamily } from '../../../core/scoring/modeFamily';
 import { t } from '../../../locales';
+import { BongWave } from '../mascot/BongWave';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
 
 export interface HeroView {
   /** `plan`: today's planner suggestion; `setup`: the lesson currently selected in the store. */
@@ -10,6 +11,8 @@ export interface HeroView {
   title: string;
   levelLabel: string;
   modeLabel: string;
+  /** Mode family, colours the mode chip (identification only). */
+  family?: ModeFamily;
   minutes: number;
   /** "EN · B1 · Roleplay", the chip that opens the setup sheet. */
   configSummary: string;
@@ -48,38 +51,38 @@ export function HomeHero({
   const eyebrow =
     hero.source === 'plan' ? t('uxHome.hero.eyebrowPlan') : t('uxHome.hero.eyebrowSetup');
   return (
-    <Card
-      as="section"
+    <section
       aria-label={t('uxHome.hero.regionLabel')}
       data-testid="home-hero"
-      className="flex flex-col gap-3 p-4 sm:p-5"
+      className="ll-card ll-card--sticker relative flex flex-col gap-3.5 overflow-hidden bg-gradient-to-br from-[var(--tint-brand-bg)] via-[var(--bg-surface)] to-[var(--tint-wait-bg)] p-4 sm:p-6"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+      <span
+        aria-hidden="true"
+        className="ll-blob -right-12 -top-16 h-44 w-44 bg-[var(--accent-solid-bg)] opacity-20"
+      />
+      <span
+        aria-hidden="true"
+        className="ll-blob -bottom-20 -left-10 h-40 w-40 bg-[var(--highlight)] opacity-25"
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
+            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-strong)]" aria-hidden="true" />
             {eyebrow}
           </p>
           <h2
             data-testid="home-hero-title"
-            className="text-lg font-bold leading-snug text-[var(--text-primary)] sm:text-xl"
+            className="text-xl leading-snug text-[var(--text-primary)] sm:text-2xl"
           >
             {hero.title}
           </h2>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          data-testid="home-change-lesson-btn"
-          onClick={onChangeLesson}
-          className="shrink-0"
-        >
-          {t('uxHome.hero.changeLesson')}
-        </Button>
+        <BongWave size={76} className="lingo-float max-sm:hidden -mt-1 shrink-0" />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" data-testid="home-hero-meta">
+      <div className="relative flex flex-wrap items-center gap-2" data-testid="home-hero-meta">
         <Badge tone="info">{hero.levelLabel}</Badge>
-        <Badge tone="neutral">
+        <Badge tone="neutral" family={hero.family}>
           <MessageCircle className="mr-1 inline h-3 w-3" aria-hidden="true" />
           {hero.modeLabel}
         </Badge>
@@ -95,9 +98,14 @@ export function HomeHero({
         data-testid="start-session-btn"
         aria-disabled={isGrading || undefined}
         onClick={onStart}
-        className="ll-btn ll-btn--primary ll-btn--lg lingo-press lingo-focusable w-full"
+        className="ll-btn ll-btn--primary ll-btn--lg ll-btn--sticker lingo-press lingo-focusable relative w-full text-lg"
       >
-        <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--on-ink)]"
+        >
+          <Play className="h-3.5 w-3.5 translate-x-px" />
+        </span>
         <span>
           {isGrading
             ? t('uxDebrief.blockedWhileGrading.startLabel')
@@ -107,10 +115,12 @@ export function HomeHero({
         </span>
       </button>
       {needsKey && (
-        <p className="text-xs text-[var(--text-secondary)]">{t('uxHome.hero.needKeyHint')}</p>
+        <p className="relative text-xs text-[var(--text-secondary)]">
+          {t('uxHome.hero.needKeyHint')}
+        </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="relative flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           size="sm"
@@ -120,6 +130,14 @@ export function HomeHero({
         >
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           <span aria-hidden="true">{hero.configSummary}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="home-change-lesson-btn"
+          onClick={onChangeLesson}
+        >
+          {t('uxHome.hero.changeLesson')}
         </Button>
         {canReturnToPlan && (
           <Button
@@ -132,6 +150,6 @@ export function HomeHero({
           </Button>
         )}
       </div>
-    </Card>
+    </section>
   );
 }

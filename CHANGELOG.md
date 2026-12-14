@@ -3,6 +3,11 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-1.6` — Giao diện sống động hơn, lộ trình học dạng "con đường"
+- `feat(ui):` **Lộ trình 15 bài dựng lại thành hành trình**: card mực có vòng tiến độ, Bóng, số chặng, phút còn lại và ô *Bài tiếp theo* với nút *Học tiếp*; mỗi chặng có dải màu riêng, thanh tiến độ, các bài là nút tròn nối bằng con đường (nét liền khi đã xong) và "đích chặng" đổi thành cúp khi xong (`SPEC-UX-01` §4.18).
+- `feat(ui):` **Home tươi hơn**: lời chào theo giờ, hero dạng sticker có Bóng và chip chế độ theo màu họ, ba ô thống kê màu với số lớn, lối tắt dạng thẻ.
+- `feat(ui):` **Nền chấm mờ, tab điều hướng dạng viên vàng sticker, logo sticker, tiêu đề Khám phá có biểu tượng**; chuyển động mới (`lingo-rise`, `lingo-node-pulse`, `lingo-float`) đều hữu hạn và tắt khi giảm chuyển động. Không thêm token màu.
+
 ### CI
 - `fix(deps):` **Hết lỗ hổng high/critical ở công cụ phát triển**: Vitest `3` → `5.1.2` (kèm sửa test theo quy tắc mock mới), `tar` ép `^8` qua `overrides` (`@capacitor/cli` 7 còn khai `^7`). Coverage đo theo cách mới của Vitest nên con số nhánh giảm (`83,27%` → `80,00%`, ngưỡng `80%`).
 - `ci:` `maintenance.yml` audit thêm cả devDependencies (đúng `SPEC-OPS-01` Workflow 5); spec ghi lại đúng tên secret `GEMINI_CANARY_API_KEY`.

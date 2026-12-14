@@ -308,7 +308,17 @@
     "lessonOrder": "Bài {{order}}",
     "nextUp": "Tiếp theo",
     "stage_title": "Chặng {{stage}} · Bài {{first}}–{{last}}",
-    "error_no_key": "Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi bắt đầu bài học."
+    "error_no_key": "Vui lòng thêm Gemini API key hoạt động trong Key Vault trước khi bắt đầu bài học.",
+    "heroEyebrow": "Hành trình của bạn",
+    "continueEyebrow": "Bài tiếp theo của bạn",
+    "continueCta": "Học tiếp",
+    "allDoneTitle": "Bạn đã đi hết lộ trình!",
+    "allDoneBody": "Luyện lại bất kỳ bài nào để giữ phong độ.",
+    "minutesLeft": "Còn khoảng {{min}} phút",
+    "stageCount": "Chặng {{current}}/{{total}}",
+    "milestoneLocked": "Đích chặng {{stage}}: còn {{count}} bài nữa",
+    "milestoneDone": "Đã vượt qua chặng {{stage}}!",
+    "stageProgressLabel": "Tiến độ chặng {{stage}}: {{done}}/{{total}} bài"
   },
   "weaknessRadar": {
     "title": "Radar Kỹ năng 4 trục",

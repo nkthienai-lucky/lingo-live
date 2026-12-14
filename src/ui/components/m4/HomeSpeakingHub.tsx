@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { modeFamilyOf } from '../../../core/scoring/modeFamily';
 import { InlineAlert } from '../ui/InlineAlert';
 import '../../../locales/lazy/home';
 import type { DailyPlanItem } from '../../../core/scoring/DailySpeakingPlanner';
@@ -91,6 +92,7 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
         title: heroPlanItem.titleVi,
         levelLabel: heroPlanItem.targetBand,
         modeLabel,
+        family: modeFamilyOf(heroPlanItem.mode),
         minutes: minutesFor(heroPlanItem),
         configSummary: t('uxHome.hero.configChipSummary', {
           language: heroPlanItem.language.toUpperCase(),
@@ -109,6 +111,7 @@ export function HomeSpeakingHub({ onOpenKeyVault, onOpenSetup, onOpenByo }: Home
         t('uxHome.hero.freeTalk'),
       levelLabel: view.band,
       modeLabel,
+      family: modeFamilyOf(view.mode),
       minutes: SETUP_MINUTES[view.mode] ?? DEFAULT_SETUP_MINUTES,
       configSummary: t('uxHome.hero.configChipSummary', {
         language: view.language.toUpperCase(),
