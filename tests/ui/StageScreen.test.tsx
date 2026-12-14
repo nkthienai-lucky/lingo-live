@@ -946,6 +946,8 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
         transcript.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       expect(dock.className).toContain('max-lg:order-3');
+      // Goals and hints come after the mic on phones, so scrolling never hides the mic behind them.
+      expect(screen.getByTestId('stage-support-panels').className).toContain('max-lg:order-5');
       expect(transcript.className).toContain('max-lg:order-2');
       // Flat: no pinned bar look on phones (border, surface and shadow only from lg).
       expect(dock.className).not.toMatch(/(^|\s)(fixed|sticky|border-t-2|-mx-4)(\s|$)/);
@@ -991,6 +993,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       // Exam panel first, then the transcript, then the mic (flat phone page, UX-1.8).
       expect(transcript.className).toContain('max-lg:order-3');
       expect(screen.getByTestId('stage-mic-dock').className).toContain('max-lg:order-4');
+      expect(screen.getByTestId('stage-mode-panels').className).toContain('max-lg:order-2');
       expect(transcript.className).not.toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
       expect(transcript.className).toContain('max-lg:h-[clamp(8rem,24dvh,14rem)]');
 

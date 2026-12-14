@@ -293,12 +293,22 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     activeMode === 'retell';
   // Phones (`UX-1.8`, §4.20): the Stage is one flat page that scrolls as a whole, with no pinned
   // layer. Conversation modes read conversation → mic → extras; timed modes put their panel (clock,
-  // stepper, start button) first, then the transcript, then the mic.
+  // stepper, start button) first, then the transcript, then the mic. Goals and hints always come last.
   const hasModePanelFirst =
     isExamLayout || isSpecializedMode || activeMode === 'shadowing' || activeMode === 'debate';
   const MOBILE_ORDER = hasModePanelFirst
-    ? { panels: 'max-lg:order-2', transcript: 'max-lg:order-3', dock: 'max-lg:order-4' }
-    : { panels: 'max-lg:order-4', transcript: 'max-lg:order-2', dock: 'max-lg:order-3' };
+    ? {
+        panels: 'max-lg:order-2',
+        transcript: 'max-lg:order-3',
+        dock: 'max-lg:order-4',
+        support: 'max-lg:order-5',
+      }
+    : {
+        panels: 'max-lg:order-4',
+        transcript: 'max-lg:order-2',
+        dock: 'max-lg:order-3',
+        support: 'max-lg:order-5',
+      };
   const showHintShortcut = !isSpecializedMode && !isStrictExam;
   const showGuidedTemplates =
     activeTrack === 'beginner' && activeMode !== 'exam_sim' && !isSpecializedMode;
@@ -569,137 +579,148 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 max-lg:contents lg:grid-cols-12 lg:content-stretch lg:overflow-y-auto lg:overscroll-contain"
         >
           <div
-            className={`flex flex-col gap-3 lg:overflow-y-auto lg:pr-1 ${MOBILE_ORDER.panels} ${
+            className={`flex flex-col gap-3 max-lg:contents lg:overflow-y-auto lg:pr-1 ${
               isStrictExam ? 'lg:col-span-8 lg:col-start-3' : 'lg:col-span-6'
             }`}
           >
-            {isExamLayout && (
-              <Suspense fallback={panelFallback}>
-                <ExamStagePanel onRequestEndExam={handleRequestEndSession} />
-              </Suspense>
-            )}
+            <div
+              data-testid="stage-mode-panels"
+              className={`flex flex-col gap-3 empty:hidden ${MOBILE_ORDER.panels}`}
+            >
+              {isExamLayout && (
+                <Suspense fallback={panelFallback}>
+                  <ExamStagePanel onRequestEndExam={handleRequestEndSession} />
+                </Suspense>
+              )}
 
-            {activeMode === 'shadowing' && (
-              <Suspense fallback={panelFallback}>
-                <ShadowingStage />
-              </Suspense>
-            )}
+              {activeMode === 'shadowing' && (
+                <Suspense fallback={panelFallback}>
+                  <ShadowingStage />
+                </Suspense>
+              )}
 
-            {activeMode === 'interpret' && (
-              <Suspense fallback={panelFallback}>
-                <InterpretControls />
-              </Suspense>
-            )}
+              {activeMode === 'interpret' && (
+                <Suspense fallback={panelFallback}>
+                  <InterpretControls />
+                </Suspense>
+              )}
 
-            {activeMode === 'diary' && (
-              <Suspense fallback={panelFallback}>
-                <DiaryTimerBar />
-              </Suspense>
-            )}
+              {activeMode === 'diary' && (
+                <Suspense fallback={panelFallback}>
+                  <DiaryTimerBar />
+                </Suspense>
+              )}
 
-            {activeMode === 'drill_432' && (
-              <Suspense fallback={panelFallback}>
-                <Drill432Panel />
-              </Suspense>
-            )}
+              {activeMode === 'drill_432' && (
+                <Suspense fallback={panelFallback}>
+                  <Drill432Panel />
+                </Suspense>
+              )}
 
-            {activeMode === 'reflex' && (
-              <Suspense fallback={panelFallback}>
-                <ReflexStageBar />
-              </Suspense>
-            )}
+              {activeMode === 'reflex' && (
+                <Suspense fallback={panelFallback}>
+                  <ReflexStageBar />
+                </Suspense>
+              )}
 
-            {activeMode === 'pronunciation' && (
-              <Suspense fallback={panelFallback}>
-                <PronunciationDrillPanel />
-              </Suspense>
-            )}
+              {activeMode === 'pronunciation' && (
+                <Suspense fallback={panelFallback}>
+                  <PronunciationDrillPanel />
+                </Suspense>
+              )}
 
-            {activeMode === 'retell' && (
-              <Suspense fallback={panelFallback}>
-                <RetellPhaseBar />
-              </Suspense>
-            )}
+              {activeMode === 'retell' && (
+                <Suspense fallback={panelFallback}>
+                  <RetellPhaseBar />
+                </Suspense>
+              )}
 
-            {activeMode === 'coach' && (
-              <Suspense fallback={panelFallback}>
-                <CoachRecastSpotlight />
-              </Suspense>
-            )}
+              {activeMode === 'coach' && (
+                <Suspense fallback={panelFallback}>
+                  <CoachRecastSpotlight />
+                </Suspense>
+              )}
 
-            {activeMode === 'debate' && (
-              <Suspense fallback={panelFallback}>
-                <DebateStagePanel />
-              </Suspense>
-            )}
+              {activeMode === 'debate' && (
+                <Suspense fallback={panelFallback}>
+                  <DebateStagePanel />
+                </Suspense>
+              )}
 
-            {activeTwistApplied && (activeMode === 'roleplay' || activeMode === 'coach') && (
-              <div
-                data-testid="stage-twist-card"
-                role={twistRevealedOnStage ? 'status' : undefined}
-                className={`lingo-panel-in flex flex-col gap-2 rounded-2xl border px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between ${
-                  twistRevealedOnStage
-                    ? 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)]/85 text-[var(--state-waiting)]'
-                    : 'border-[var(--border-subtle)]/75 bg-[var(--bg-surface)]/75 text-[var(--text-secondary)]'
-                }`}
-              >
-                {twistRevealedOnStage ? (
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-bold uppercase tracking-wide">
-                        {t('uxMic.stage.twistActive')}
-                      </span>
-                      <span className="text-sm font-medium text-[var(--text-primary)]">
-                        {activeTwistApplied}
-                      </span>
+              {activeTwistApplied && (activeMode === 'roleplay' || activeMode === 'coach') && (
+                <div
+                  data-testid="stage-twist-card"
+                  role={twistRevealedOnStage ? 'status' : undefined}
+                  className={`lingo-panel-in flex flex-col gap-2 rounded-2xl border px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between ${
+                    twistRevealedOnStage
+                      ? 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)]/85 text-[var(--state-waiting)]'
+                      : 'border-[var(--border-subtle)]/75 bg-[var(--bg-surface)]/75 text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {twistRevealedOnStage ? (
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-bold uppercase tracking-wide">
+                          {t('uxMic.stage.twistActive')}
+                        </span>
+                        <span className="text-sm font-medium text-[var(--text-primary)]">
+                          {activeTwistApplied}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-recessed)]/85 px-2.5 py-1 font-medium text-[var(--text-secondary)]">
-                      <Sparkles
-                        className="h-3.5 w-3.5 text-[var(--state-waiting)]"
-                        aria-hidden="true"
-                      />
-                      <span>{t('uxMic.stage.twistHidden')}</span>
-                    </span>
-                    <button
-                      type="button"
-                      data-testid="stage-twist-trigger-btn"
-                      disabled={sessionState !== 'Ready'}
-                      onClick={() => triggerMidSessionTwist?.()}
-                      className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--state-waiting)]/70 bg-[var(--tint-wait-bg)] px-3 py-1 font-semibold text-[var(--state-waiting)] hover:opacity-95 disabled:opacity-50 sm:w-auto"
-                    >
-                      <span>{t('uxMic.stage.twistTrigger')}</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+                  ) : (
+                    <>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-recessed)]/85 px-2.5 py-1 font-medium text-[var(--text-secondary)]">
+                        <Sparkles
+                          className="h-3.5 w-3.5 text-[var(--state-waiting)]"
+                          aria-hidden="true"
+                        />
+                        <span>{t('uxMic.stage.twistHidden')}</span>
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="stage-twist-trigger-btn"
+                        disabled={sessionState !== 'Ready'}
+                        onClick={() => triggerMidSessionTwist?.()}
+                        className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--state-waiting)]/70 bg-[var(--tint-wait-bg)] px-3 py-1 font-semibold text-[var(--state-waiting)] hover:opacity-95 disabled:opacity-50 sm:w-auto"
+                      >
+                        <span>{t('uxMic.stage.twistTrigger')}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
-            <WaveformStage onOpenKeyVault={onOpenKeyVault} />
+              <WaveformStage onOpenKeyVault={onOpenKeyVault} />
+            </div>
 
-            {!isExamLayout && (
-              <Suspense fallback={panelFallback}>
-                <StageContextRail />
-              </Suspense>
-            )}
+            {/* Phones: goals, hints and templates sit after the mic, so the mic stays near the top. */}
+            <div
+              data-testid="stage-support-panels"
+              className={`flex flex-col gap-3 empty:hidden ${MOBILE_ORDER.support}`}
+            >
+              {!isExamLayout && (
+                <Suspense fallback={panelFallback}>
+                  <StageContextRail />
+                </Suspense>
+              )}
 
-            {showGuidedTemplates && (
-              <Suspense fallback={panelFallback}>
-                <GuidedTemplatesBar />
-              </Suspense>
-            )}
+              {showGuidedTemplates && (
+                <Suspense fallback={panelFallback}>
+                  <GuidedTemplatesBar />
+                </Suspense>
+              )}
 
-            {showHintShortcut && (
-              <HintRescueSheet
-                isOpen={isHintOpen}
-                onToggle={handleToggleHint}
-                hideTemplates={showGuidedTemplates}
-                hideSlowModeToggle={activeMode === 'shadowing'}
-              />
-            )}
+              {showHintShortcut && (
+                <HintRescueSheet
+                  isOpen={isHintOpen}
+                  onToggle={handleToggleHint}
+                  hideTemplates={showGuidedTemplates}
+                  hideSlowModeToggle={activeMode === 'shadowing'}
+                />
+              )}
+            </div>
           </div>
 
           {!isStrictExam && (
