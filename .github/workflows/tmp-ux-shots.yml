@@ -1,0 +1,46 @@
+# TEMPORARY (UX-1.8.1 review screenshots). Removed before merge.
+name: Temp UX-1.8.1 flat screenshots
+
+on:
+  push:
+    branches: [tmp/flat-shots-src]
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Snapshots
+        continue-on-error: true
+        run: npx playwright test tests/e2e/ux-v15-visual-snapshots.spec.ts --project=mobile-chromium --grep "warmup|stage|debrief"
+        env:
+          UX_SNAPSHOT: '1'
+          UX_SNAPSHOT_LABEL: flat
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ux-flat-shots
+          path: .ux-snapshots/
+          include-hidden-files: true
+          retention-days: 3
+      - name: Push shots to a temporary branch (artifact host unreachable from review env)
+        if: always()
+        run: |
+          set -e
+          mkdir /tmp/shots && cp -r .ux-snapshots/flat/. /tmp/shots/
+          cd /tmp/shots
+          git init -q -b tmp/ux-flat-shots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "tmp: UX-1.8.1 review screenshots"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tmp/ux-flat-shots
