@@ -701,13 +701,13 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
 
       const { container } = render(<StageScreen />);
 
-      // Main sr-only h1, in-flow mic dock (no fixed bottom overlay), TranscriptPane order-first lg:order-last
+      // Main sr-only h1, in-flow mic dock (no fixed bottom overlay), TranscriptPane first on phones, last on lg
       expect(
         screen.getByRole('heading', { level: 1, name: /Hội thoại trực tiếp/i }),
       ).toBeInTheDocument();
       const mainEl = container.querySelector('main');
       expect(mainEl?.className).not.toContain('pb-52');
-      expect(container.querySelector('.order-first.lg\\:order-last')).not.toBeNull();
+      expect(container.querySelector('.max-lg\\:order-2.lg\\:order-last')).not.toBeNull();
       expect(container.querySelector('.fixed.inset-x-0.bottom-0')).toBeNull();
       const micDock = screen.getByTestId('stage-mic-dock');
       expect(within(micDock).getByTestId('mic-ptt-button')).toBeInTheDocument();
@@ -927,15 +927,17 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
   });
 
   describe('Stage mobile layout: mic dock & exam-first order (HF-05, HF-06)', () => {
-    it('renders the mic dock as a non-scrolling last row after the transcript with safe-area padding', () => {
+    it('lays the phone Stage out as one flat page: mic dock in the flow right after the transcript (UX-1.8)', () => {
       render(<StageScreen />);
       const main = document.querySelector('main')!;
-      expect(main.className).toContain('max-lg:h-[calc(100dvh-4rem)]');
-      expect(main.className).toContain('max-lg:overflow-hidden');
+      // No fixed-height viewport or inner scroll box on phones: the page scrolls as a whole.
+      expect(main.className).not.toContain('max-lg:h-[calc(100dvh-4rem)]');
+      expect(main.className).not.toContain('max-lg:overflow-hidden');
+      expect(main.className).toContain('safe-area-inset-bottom');
 
       const scroll = screen.getByTestId('stage-scroll-region');
-      expect(scroll.className).toContain('min-h-0');
-      expect(scroll.className).toContain('max-lg:overflow-y-auto');
+      expect(scroll.className).toContain('max-lg:contents');
+      expect(scroll.className).not.toContain('max-lg:overflow-y-auto');
 
       const transcript = screen.getByTestId('stage-transcript-region');
       const dock = screen.getByTestId('stage-mic-dock');
@@ -943,9 +945,10 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(
         transcript.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      expect(dock.className).toContain('shrink-0');
-      expect(dock.className).toContain('safe-area-inset-bottom');
-      expect(dock.className).not.toMatch(/(^|\s)fixed(\s|$)/);
+      expect(dock.className).toContain('max-lg:order-3');
+      expect(transcript.className).toContain('max-lg:order-2');
+      // Flat: no pinned bar look on phones (border, surface and shadow only from lg).
+      expect(dock.className).not.toMatch(/(^|\s)(fixed|sticky|border-t-2|-mx-4)(\s|$)/);
       expect(within(dock).getByTestId('mic-ptt-button')).toBeInTheDocument();
     });
 
@@ -985,6 +988,9 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       render(<StageScreen />);
       const transcript = screen.getByTestId('stage-transcript-region');
       expect(transcript.className).not.toContain('order-first');
+      // Exam panel first, then the transcript, then the mic (flat phone page, UX-1.8).
+      expect(transcript.className).toContain('max-lg:order-3');
+      expect(screen.getByTestId('stage-mic-dock').className).toContain('max-lg:order-4');
       expect(transcript.className).not.toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
       expect(transcript.className).toContain('max-lg:h-[clamp(8rem,24dvh,14rem)]');
 
@@ -1002,7 +1008,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
     it('non-exam modes keep the transcript first on mobile', () => {
       render(<StageScreen />);
       const transcript = screen.getByTestId('stage-transcript-region');
-      expect(transcript.className).toContain('order-first');
+      expect(transcript.className).toContain('max-lg:order-2');
       // A definite height: `max-height` collapsed the pane to 0px on phones and hid the transcript.
       expect(transcript.className).toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
       expect(transcript.className).not.toContain('max-h-');

@@ -114,6 +114,8 @@ describe('Warm-up', () => {
     const cta = screen.getByTestId('warmup-start-live-btn');
     expect(cta).toHaveAccessibleName('Vào nói');
     expect(cta.className).toContain('--shadow-sticker-lg');
+    // Flat on phones: the CTA row is not a pinned layer over the phrase list.
+    expect(cta.parentElement!.className).not.toMatch(/sticky|backdrop-blur/);
   });
 
   it('shows the hero with the three steps and one mascot', () => {

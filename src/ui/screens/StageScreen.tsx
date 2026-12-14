@@ -291,6 +291,14 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     activeMode === 'reflex' ||
     activeMode === 'pronunciation' ||
     activeMode === 'retell';
+  // Phones (`UX-1.8`, §4.20): the Stage is one flat page that scrolls as a whole, with no pinned
+  // layer. Conversation modes read conversation → mic → extras; timed modes put their panel (clock,
+  // stepper, start button) first, then the transcript, then the mic.
+  const hasModePanelFirst =
+    isExamLayout || isSpecializedMode || activeMode === 'shadowing' || activeMode === 'debate';
+  const MOBILE_ORDER = hasModePanelFirst
+    ? { panels: 'max-lg:order-2', transcript: 'max-lg:order-3', dock: 'max-lg:order-4' }
+    : { panels: 'max-lg:order-4', transcript: 'max-lg:order-2', dock: 'max-lg:order-3' };
   const showHintShortcut = !isSpecializedMode && !isStrictExam;
   const showGuidedTemplates =
     activeTrack === 'beginner' && activeMode !== 'exam_sim' && !isSpecializedMode;
@@ -470,7 +478,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         data-exam-strictness={isExamLayout ? (isStrictExam ? 'strict' : 'practice') : undefined}
         inert={hasLocalModal ? true : undefined}
         aria-hidden={hasLocalModal || undefined}
-        className="relative mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 pt-3 focus:outline-none max-lg:h-[calc(100dvh-4rem)] max-lg:overflow-hidden lg:h-[calc(100vh-4rem)] lg:gap-4 lg:overflow-hidden lg:pt-4 lg:pb-6"
+        className="relative mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 pt-3 focus:outline-none max-lg:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:h-[calc(100vh-4rem)] lg:gap-4 lg:overflow-hidden lg:pt-4 lg:pb-6"
       >
         <h1 tabIndex={-1} className="sr-only">
           {t('screens.stage.title')}
@@ -558,10 +566,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
 
         <div
           data-testid="stage-scroll-region"
-          className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain lg:grid-cols-12 lg:content-stretch lg:overflow-y-auto lg:overscroll-contain"
+          className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 max-lg:contents lg:grid-cols-12 lg:content-stretch lg:overflow-y-auto lg:overscroll-contain"
         >
           <div
-            className={`flex flex-col gap-3 lg:overflow-y-auto lg:pr-1 ${
+            className={`flex flex-col gap-3 lg:overflow-y-auto lg:pr-1 ${MOBILE_ORDER.panels} ${
               isStrictExam ? 'lg:col-span-8 lg:col-start-3' : 'lg:col-span-6'
             }`}
           >
@@ -699,9 +707,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               data-testid="stage-transcript-region"
               // A DEFINITE height (not `max-height`): the pane inside is `flex-1 min-h-0`, whose basis
               // is 0, so an auto-height parent collapsed to 0px and clipped the whole transcript on phones.
-              className={`flex flex-col transition-[height] duration-200 ease-out motion-reduce:transition-none ${
-                isExamLayout ? '' : 'order-first'
-              } ${
+              className={`flex flex-col transition-[height] duration-200 ease-out motion-reduce:transition-none ${MOBILE_ORDER.transcript} ${
                 isTranscriptExpanded
                   ? 'max-lg:h-[clamp(14rem,58dvh,36rem)]'
                   : isExamLayout
@@ -722,7 +728,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         <div
           ref={micDockRef}
           data-testid="stage-mic-dock"
-          className="-mx-4 flex shrink-0 flex-col items-center gap-2 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 border-t-2 border-[var(--sticker-border-color)] bg-[var(--bg-surface)] px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border-2 lg:p-3 lg:[box-shadow:var(--shadow-sticker)]"
+          className={`flex shrink-0 flex-col items-center gap-2 py-1 ${MOBILE_ORDER.dock} lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 lg:rounded-2xl lg:border-2 lg:border-[var(--sticker-border-color)] lg:bg-[var(--bg-surface)] lg:p-3 lg:[box-shadow:var(--shadow-sticker)]`}
         >
           {bluetoothInput.likely && (
             <InlineAlert
