@@ -6,7 +6,7 @@ on:
     branches: [feat/speaking-vibrant]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   shots:
@@ -33,3 +33,14 @@ jobs:
           path: .ux-snapshots/
           include-hidden-files: true
           retention-days: 3
+      - name: Push shots to a temporary branch (artifact host unreachable from review env)
+        if: always()
+        run: |
+          set -e
+          mkdir /tmp/shots && cp -r .ux-snapshots/v18/. /tmp/shots/
+          cd /tmp/shots
+          git init -q -b tmp/ux-v18-shots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "tmp: UX-1.8 review screenshots"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" tmp/ux-v18-shots
