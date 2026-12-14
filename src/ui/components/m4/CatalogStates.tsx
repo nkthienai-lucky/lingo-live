@@ -1,4 +1,4 @@
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { AlertTriangle, SearchX, Sparkles } from 'lucide-react';
 import '../../../locales/lazy/nav';
 import { t } from '../../../locales';
 
@@ -16,7 +16,7 @@ export function CatalogSkeleton() {
         <div
           key={index}
           aria-hidden="true"
-          className="lingo-shimmer h-[168px] rounded-2xl border border-[var(--border-subtle)]"
+          className="lingo-shimmer h-[236px] rounded-2xl border-[length:var(--border-sticker)] border-[var(--border-subtle)]"
         />
       ))}
     </div>
@@ -28,9 +28,14 @@ export function CatalogLoadError({ onRetry }: { onRetry: () => void }) {
     <div
       role="alert"
       data-testid="catalog-load-error"
-      className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--border-subtle)] p-6 text-center"
+      className="flex flex-col items-center gap-3 rounded-2xl border-[length:var(--border-sticker)] border-dashed border-[var(--border-control-strong)] bg-[var(--bg-surface)] p-6 text-center"
     >
-      <AlertTriangle className="h-6 w-6 text-[var(--state-waiting)]" aria-hidden="true" />
+      <span
+        aria-hidden="true"
+        className="flex h-12 w-12 rotate-[-6deg] items-center justify-center rounded-2xl bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]"
+      >
+        <AlertTriangle className="h-6 w-6" />
+      </span>
       <p className="text-sm font-semibold text-[var(--text-primary)]">
         {t('uxNav.catalog.error.title')}
       </p>
@@ -75,9 +80,17 @@ export function CatalogEmpty({
   return (
     <div
       data-testid="catalog-empty"
-      className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center"
+      className="flex flex-col items-center gap-3 rounded-2xl border-[length:var(--border-sticker)] border-dashed border-[var(--border-control-strong)] bg-[var(--bg-surface)] p-6 text-center"
     >
-      <p className="text-sm text-[var(--text-secondary)]">{t('uxNav.catalog.empty.title')}</p>
+      <span
+        aria-hidden="true"
+        className="flex h-12 w-12 rotate-[-6deg] items-center justify-center rounded-2xl bg-[var(--family-exam-bg)] text-[var(--family-exam-fg)]"
+      >
+        <SearchX className="h-6 w-6" />
+      </span>
+      <p className="text-sm font-semibold text-[var(--text-primary)]">
+        {t('uxNav.catalog.empty.title')}
+      </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
@@ -103,7 +116,7 @@ export function CatalogEmpty({
             data-testid="catalog-empty-generate"
             disabled={generateDisabled}
             onClick={onGenerate}
-            className="lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:opacity-50"
+            className="ll-btn--sticker lingo-press lingo-focusable min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[var(--highlight)] px-3.5 text-xs font-bold text-[var(--ink)] disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('uxNav.catalog.empty.generateAi', { query })}</span>

@@ -341,8 +341,6 @@
     }
   },
   "catalogBrowser": {
-    "heading": "Speaking situations ({{level}} ·",
-    "headingSpoken": "spoken)",
     "filterAll": "All",
     "filterUncompleted": "Not spoken yet",
     "filterCompleted": "Done",

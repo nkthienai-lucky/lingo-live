@@ -1,13 +1,16 @@
 import '../../../locales/lazy/components';
-import { CheckCircle2, Mic, Shuffle, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Mic, Shuffle, Sparkles, Star, Trash2, UserRound, X } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import '../../../locales/lazy/nav';
 import { resolveSituationNativeLevel } from '../../../core/languages/LanguageRegistry';
+import { modeFamilyOf } from '../../../core/scoring/modeFamily';
 import type { CatalogSituation, TrainingMode } from '../../../core/storage/types';
 import { t } from '../../../locales';
 import { formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
 import { pickCardMode } from './catalogDisplay';
 import { formatCatalogLevelBadge, formatDomainLabel } from './catalogLabels';
+import { domainVisual, FAMILY_CLASSES } from './catalogVisuals';
 
 export interface CatalogSituationCardProps {
   sit: CatalogSituation;
@@ -29,6 +32,8 @@ export interface CatalogSituationCardProps {
   onToggleTwist: (sit: CatalogSituation) => void;
   onWarmup: (sit: CatalogSituation) => void | Promise<void>;
   onStart: (sit: CatalogSituation) => void;
+  /** Position in the page, for the staggered entrance (`--i`). */
+  index?: number;
 }
 
 /** One lesson card of the Explore catalog: badges, favorite, twist preview and the three actions. */
@@ -52,93 +57,106 @@ export function CatalogSituationCard({
   onToggleTwist,
   onWarmup,
   onStart,
+  index = 0,
 }: CatalogSituationCardProps) {
   const isAiSituation = Boolean(sit.isCustomAi || sit.num >= 101);
   const numLabel = `#${String(sit.num).padStart(3, '0')}`;
+  const visual = domainVisual(sit.domain);
+  const family = FAMILY_CLASSES[visual.family];
+  const DomainIcon = visual.icon;
   return (
     <li
       data-testid={`catalog-card-${sit.id}`}
-      className={`lingo-card-hover flex h-full flex-col justify-between gap-2.5 rounded-2xl border p-3.5 sm:p-4 ${
+      data-family={visual.family}
+      style={{ '--i': index } as CSSProperties}
+      className={`lingo-rise lingo-card-hover flex h-full flex-col overflow-hidden rounded-2xl border-[length:var(--border-sticker)] bg-[var(--bg-surface)] ${
         isSelected
-          ? 'border-[var(--accent-text)]/65 bg-gradient-to-b from-[var(--tint-brand-bg)]/35 to-[var(--bg-elevated)]/90 [box-shadow:var(--shadow-control)]'
-          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 [box-shadow:var(--shadow-control)]'
+          ? 'border-[var(--accent-strong)] [box-shadow:var(--shadow-sticker-lg)]'
+          : 'border-[var(--sticker-border-color)] [box-shadow:var(--shadow-sticker)]'
       }`}
     >
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 text-2xs">
-            <span className="rounded-md bg-[var(--tint-brand-bg)]/70 px-1.5 py-0.5 font-mono font-semibold text-[var(--accent-text)]">
-              {numLabel}
+      {/* Domain band: family colour pair (identification only), number, level, favorite. */}
+      <div
+        className={`flex items-center justify-between gap-2 border-b-[length:var(--border-sticker)] border-[var(--sticker-border-color)] py-1.5 pl-2 pr-1.5 ${family.pair}`}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs font-bold">
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 rotate-[-6deg] items-center justify-center rounded-lg border-[length:var(--border-sticker)] border-[var(--sticker-border-color)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+          >
+            <DomainIcon className="h-4 w-4" />
+          </span>
+          <span className="truncate">{formatDomainLabel(sit.domain)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{formatCatalogLevelBadge(sit.language, resolveSituationNativeLevel(sit))}</span>
+          {isAiSituation && (
+            <span className="rounded-md bg-[var(--tint-ai-bg)] px-1.5 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
+              AI
             </span>
-            <span className="font-semibold text-[var(--state-ai-speaking)]">
-              {formatCatalogLevelBadge(sit.language, resolveSituationNativeLevel(sit))}
-            </span>
-            <span className="text-[var(--text-secondary)]" aria-hidden="true">
-              ·
-            </span>
-            <span className="text-[var(--text-secondary)]">{formatDomainLabel(sit.domain)}</span>
-            {isAiSituation && (
-              <span className="rounded-md bg-[var(--tint-ai-bg)] px-1.5 py-0.5 font-semibold text-[var(--state-ai-speaking)]">
-                AI
-              </span>
-            )}
-            {isDone && (
-              <span
-                data-testid={`catalog-done-badge-${sit.id}`}
-                className="inline-flex items-center gap-1 rounded-md bg-[var(--tint-success-bg)] px-2 py-0.5 font-medium text-[var(--state-success)]"
-              >
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                <span>{t('components.catalogBrowser.spokenBadge')}</span>
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1">
-            {isAiSituation && (
-              <button
-                type="button"
-                aria-label={t('uxNav.catalog.card.deleteAi', { num: numLabel })}
-                onClick={() => onDelete(sit, numLabel)}
-                className="lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--tint-rec-bg)]"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid={`catalog-fav-btn-${sit.id}`}
-              aria-pressed={isFav}
-              aria-label={t(
-                isFav ? 'uxNav.catalog.card.unfavorite' : 'uxNav.catalog.card.favorite',
-                { num: numLabel },
-              )}
-              onClick={() => onToggleFavorite(sit)}
-              className={`lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border bg-[var(--bg-surface)] ${
-                isFav
-                  ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
-                  : 'border-[var(--border-chip)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Star
-                key={favPopSeq}
-                className={isFav && favPopSeq > 0 ? 'h-4 w-4 lingo-pop' : 'h-4 w-4'}
-                fill={isFav ? 'currentColor' : 'none'}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
+          )}
         </div>
 
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-2xs font-bold text-[var(--text-primary)]">
+            {numLabel}
+          </span>
+          {isAiSituation && (
+            <button
+              type="button"
+              aria-label={t('uxNav.catalog.card.deleteAi', { num: numLabel })}
+              onClick={() => onDelete(sit, numLabel)}
+              className="lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--state-recording)] hover:bg-[var(--tint-rec-bg)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid={`catalog-fav-btn-${sit.id}`}
+            aria-pressed={isFav}
+            aria-label={t(isFav ? 'uxNav.catalog.card.unfavorite' : 'uxNav.catalog.card.favorite', {
+              num: numLabel,
+            })}
+            onClick={() => onToggleFavorite(sit)}
+            className={`lingo-press lingo-focusable min-h-10 min-w-10 max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center justify-center rounded-lg border ${
+              isFav
+                ? 'border-[var(--sticker-border-color)] bg-[var(--highlight)] text-[var(--ink)]'
+                : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Star
+              key={favPopSeq}
+              className={isFav && favPopSeq > 0 ? 'h-4 w-4 lingo-pop' : 'h-4 w-4'}
+              fill={isFav ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-1.5 px-3.5 pt-3 sm:px-4">
+        {isDone && (
+          <span
+            data-testid={`catalog-done-badge-${sit.id}`}
+            className="inline-flex w-fit rotate-[-2deg] items-center gap-1 rounded-full border border-[var(--state-success)]/50 bg-[var(--tint-success-bg)] px-2 py-0.5 text-2xs font-bold text-[var(--state-success)]"
+          >
+            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+            <span>{t('components.catalogBrowser.spokenBadge')}</span>
+          </span>
+        )}
         <h3
           lang={sit.language}
-          className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]"
+          className="ll-display text-base leading-snug text-[var(--text-primary)]"
         >
           {isRubyAst ? <RubyText text={sit.titleVi} lang={activeLang} /> : sit.titleVi}
         </h3>
 
-        <p className="text-xs font-medium text-[var(--text-secondary)]">
-          {t('uxNav.catalog.card.role')}{' '}
-          <span className="text-[var(--text-primary)]">{sit.userRole}</span>
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+          <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            {t('uxNav.catalog.card.role')}{' '}
+            <span className="font-semibold text-[var(--text-primary)]">{sit.userRole}</span>
+          </span>
         </p>
         <p className="line-clamp-2 text-xs leading-relaxed text-[var(--text-secondary)]">
           {sit.goalVi}
@@ -152,7 +170,7 @@ export function CatalogSituationCard({
             {sit.recommendedModes.slice(0, 3).map((modeId) => (
               <span
                 key={modeId}
-                className="rounded-md border border-[var(--border-chip)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-2xs font-medium text-[var(--text-secondary)]"
+                className={`ll-badge ll-badge--family-${modeFamilyOf(modeId)} border-transparent text-2xs`}
               >
                 {formatTrainingModeLabel(modeId)}
               </span>
@@ -183,12 +201,12 @@ export function CatalogSituationCard({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 border-t border-[var(--border-subtle)]/60 pt-2.5">
+      <div className="grid grid-cols-2 gap-2 px-3.5 pb-3.5 pt-3 sm:px-4 sm:pb-4">
         <button
           type="button"
           data-testid={`catalog-twist-btn-${sit.id}`}
           onClick={() => onToggleTwist(sit)}
-          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-2xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] lg:px-2.5 lg:text-xs"
+          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--sticker-border-color)] hover:bg-[var(--tint-wait-bg)]"
         >
           <Shuffle
             key={spinSeq}
@@ -209,9 +227,9 @@ export function CatalogSituationCard({
           onClick={() => {
             void onWarmup(sit);
           }}
-          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-2xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-50 lg:px-2.5 lg:text-xs"
+          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-chip)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--sticker-border-color)] hover:bg-[var(--tint-ai-bg)] disabled:opacity-50"
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <Sparkles className="h-3.5 w-3.5 text-[var(--state-ai-speaking)]" aria-hidden="true" />
           <span>{t('components.catalogBrowser.warmup')}</span>
         </button>
 
@@ -221,13 +239,13 @@ export function CatalogSituationCard({
           disabled={!canStartLive}
           title={!hasActiveKey ? t('components.catalogBrowser.needKey') : undefined}
           onClick={() => onStart(sit)}
-          className="lingo-press lingo-focusable min-h-10 max-sm:min-h-11 inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-2 py-1.5 text-2xs font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] lg:px-2.5 lg:text-xs"
+          className="ll-btn--sticker lingo-press lingo-focusable col-span-2 inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent-solid px-3 py-1.5 text-sm font-bold text-on-accent hover:bg-[var(--accent-solid-hover)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none"
         >
-          <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+          <Mic className="h-4 w-4" aria-hidden="true" />
           <span>{t('components.catalogBrowser.speakNow')}</span>
           <span
             data-testid={`catalog-start-mode-${sit.id}`}
-            className="rounded bg-[var(--bg-recessed)] px-1 py-px text-2xs font-medium text-[var(--text-secondary)]"
+            className="rounded-md bg-[var(--bg-surface)] px-1.5 py-px text-2xs font-semibold text-[var(--text-primary)]"
           >
             {formatTrainingModeLabel(pickCardMode(sit, selectedMode))}
           </span>

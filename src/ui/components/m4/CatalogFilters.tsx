@@ -1,5 +1,5 @@
 import '../../../locales/lazy/components';
-import { Search, Sparkles, X } from 'lucide-react';
+import { Check, LayoutGrid, Search, Sparkles, X } from 'lucide-react';
 import '../../../locales/lazy/nav';
 import type { SpeakingDomainId } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -8,24 +8,38 @@ import { ACCENT_EDGE } from '../ui/accentEdge';
 import { SelectField } from '../ui/SelectField';
 import { SPEAKING_DOMAINS } from './catalogDisplay';
 import { formatDomainLabel } from './catalogLabels';
+import { domainVisual, FAMILY_CLASSES } from './catalogVisuals';
+
+/** Spoken / total situations of one level, drawn as the mini bar under each level tab. */
+export interface LevelProgress {
+  done: number;
+  total: number;
+}
 
 export function CatalogLevelTabs({
   levelSpecs,
   selectedLevelKey,
   onSelect,
+  progressByKey,
 }: {
   levelSpecs: ReadonlyArray<{ key: string; label: string }>;
   selectedLevelKey: string;
   onSelect: (key: string) => void;
+  /** Optional per-level progress; the bar is decorative (the hero states the selected level's count). */
+  progressByKey?: Readonly<Record<string, LevelProgress>>;
 }) {
   return (
     <div
       role="group"
       aria-label={t('uxNav.catalog.levelsLabel')}
-      className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
+      className="no-scrollbar flex flex-nowrap gap-2 overflow-x-auto px-0.5 pb-1 pt-0.5 md:flex-wrap md:overflow-visible"
     >
       {levelSpecs.map((spec) => {
         const active = selectedLevelKey === spec.key;
+        const progress = progressByKey?.[spec.key];
+        const pct =
+          progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+        const complete = Boolean(progress && progress.total > 0 && progress.done >= progress.total);
         return (
           <button
             key={spec.key}
@@ -33,13 +47,32 @@ export function CatalogLevelTabs({
             data-testid={`catalog-level-tab-${spec.key}`}
             aria-pressed={active}
             onClick={() => onSelect(spec.key)}
-            className={`lingo-press lingo-focusable h-9 max-sm:h-11 shrink-0 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold sm:px-3 ${
+            className={`lingo-press lingo-focusable relative flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold sm:min-w-[64px] ${
               active
                 ? `border-[var(--accent-solid-bg)] bg-accent-solid text-on-accent ${ACCENT_EDGE}`
-                : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
+                : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--sticker-border-color)]'
             }`}
           >
-            {spec.label}
+            <span className="inline-flex items-center gap-1">
+              {spec.label}
+              {complete && <Check className="h-3 w-3" aria-hidden="true" />}
+            </span>
+            {progress && progress.total > 0 && (
+              <span
+                aria-hidden="true"
+                data-testid={`catalog-level-bar-${spec.key}`}
+                className={`block h-1 w-full min-w-8 overflow-hidden rounded-full ${
+                  active ? 'bg-[var(--on-accent)]/25' : 'bg-[var(--bg-recessed)]'
+                }`}
+              >
+                <span
+                  className={`block h-full rounded-full ${
+                    active ? 'bg-[var(--on-accent)]' : 'bg-[var(--state-success-solid)]'
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </span>
+            )}
           </button>
         );
       })}
@@ -114,7 +147,7 @@ export function CatalogSearchRow({
         aria-haspopup="dialog"
         disabled={isSessionLocked}
         onClick={onOpenAi}
-        className="lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-text)]/40 bg-[var(--tint-brand-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-solid-bg)] hover:text-on-accent disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] lg:w-auto lg:justify-self-end"
+        className="ll-btn--sticker lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--highlight)] px-3.5 py-1.5 text-sm font-bold text-[var(--ink)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)] disabled:shadow-none lg:w-auto lg:justify-self-end"
       >
         <Sparkles className="h-4 w-4" aria-hidden="true" />
         <span>{t('uxNav.catalog.ai.open')}</span>
@@ -169,40 +202,59 @@ export function CatalogDomainChips({
   selectedDomain: SpeakingDomainId | 'all';
   onSelect: (domain: SpeakingDomainId | 'all') => void;
 }) {
+  const allActive = selectedDomain === 'all';
   return (
     <div
       role="group"
       aria-label={t('uxNav.catalog.domainsLabel')}
-      className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
+      className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto px-0.5 pb-1 pt-0.5 md:flex-wrap md:overflow-visible"
     >
       <button
         type="button"
         data-testid="catalog-domain-all"
-        aria-pressed={selectedDomain === 'all'}
+        aria-pressed={allActive}
         onClick={() => onSelect('all')}
-        className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
-          selectedDomain === 'all'
-            ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-            : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        className={`lingo-press lingo-focusable inline-flex min-h-9 max-sm:min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-[length:var(--border-sticker)] py-1 pl-1 pr-3 text-xs font-semibold ${
+          allActive
+            ? 'border-[var(--sticker-border-color)] bg-[var(--ink)] text-[var(--on-ink)] [box-shadow:var(--shadow-sticker-pressed)]'
+            : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
+        <span
+          aria-hidden="true"
+          className={`flex h-6 w-6 items-center justify-center rounded-full ${
+            allActive ? 'bg-[var(--highlight)] text-[var(--ink)]' : 'bg-[var(--bg-recessed)]'
+          }`}
+        >
+          <LayoutGrid className="h-3.5 w-3.5" />
+        </span>
         {t('components.catalogBrowser.filterAll')}
       </button>
       {SPEAKING_DOMAINS.map((domain) => {
         const active = selectedDomain === domain;
+        const visual = domainVisual(domain);
+        const family = FAMILY_CLASSES[visual.family];
+        const Icon = visual.icon;
         return (
           <button
             key={domain}
             type="button"
             data-testid={`catalog-domain-${domain}`}
+            data-family={visual.family}
             aria-pressed={active}
             onClick={() => onSelect(domain)}
-            className={`lingo-press lingo-focusable min-h-9 max-sm:min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`lingo-press lingo-focusable inline-flex min-h-9 max-sm:min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-[length:var(--border-sticker)] py-1 pl-1 pr-3 text-xs font-semibold ${
               active
-                ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] text-[var(--accent-text)]'
-                : 'border-[var(--border-chip)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? `border-[var(--sticker-border-color)] ${family.pair} [box-shadow:var(--shadow-sticker-pressed)]`
+                : 'border-[var(--border-chip)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`flex h-6 w-6 items-center justify-center rounded-full ${family.pair}`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+            </span>
             {formatDomainLabel(domain)}
           </button>
         );

@@ -1,7 +1,7 @@
 {
   "explore": {
     "title": "Explore",
-    "subtitle": "Find situations by level, follow a study path or pick a mock exam.",
+    "subtitle": "Pick a door: the situation library, the step-by-step path or the mock exam room.",
     "tabsLabel": "Explore sections",
     "tab": {
       "catalog": "Situations",
@@ -18,7 +18,23 @@
       "builtin": "Built-in exams",
       "pickedToast": "Exam selected: {{title}}. Open the Speak tab to start.",
       "pickFailed": "Couldn't select the exam. Please try again.",
-      "goSpeak": "Open the Speak tab"
+      "goSpeak": "Open the Speak tab",
+      "eyebrow": "Mock exam room",
+      "count_one": "{{count}} exam ready",
+      "selectedChip": "Selected: {{title}}",
+      "target": "Target {{band}}",
+      "count": "{{count}} exams ready"
+    },
+    "statsLabel": "Explore achievements",
+    "stats": {
+      "spoken": "{{count}} spoken",
+      "favorites": "{{count}} favorites",
+      "favorites_one": "{{count}} favorite"
+    },
+    "tabHint": {
+      "catalog": "Situations by level",
+      "path": "15 lessons, step by step",
+      "exams": "Practice the real thing"
     }
   },
   "review": {
@@ -81,6 +97,13 @@
       "favorite": "Favorite {{num}}",
       "unfavorite": "Remove {{num}} from favorites",
       "clearTwist": "Remove the twist from {{num}}"
+    },
+    "hero": {
+      "eyebrow": "Situation library · Level {{level}}",
+      "title": "What do you feel like talking about today?",
+      "progress": "{{level}} situations spoken",
+      "progressLabel": "Spoken {{done}} of {{total}} {{level}} situations",
+      "surprise": "Draw a situation"
     }
   },
   "backConfirm": {

@@ -1,7 +1,7 @@
 {
   "explore": {
     "title": "Khám phá",
-    "subtitle": "Tìm tình huống theo cấp độ, đi theo lộ trình hoặc chọn đề thi.",
+    "subtitle": "Chọn một cánh cửa: kho tình huống, lộ trình từng bước hay phòng thi thử.",
     "tabsLabel": "Mục Khám phá",
     "tab": {
       "catalog": "Kho tình huống",
@@ -18,7 +18,21 @@
       "builtin": "Đề có sẵn",
       "pickedToast": "Đã chọn đề: {{title}}. Mở tab Nói để bắt đầu.",
       "pickFailed": "Không chọn được đề. Hãy thử lại.",
-      "goSpeak": "Mở tab Nói"
+      "goSpeak": "Mở tab Nói",
+      "eyebrow": "Phòng thi thử",
+      "count": "{{count}} đề sẵn sàng",
+      "selectedChip": "Đang chọn: {{title}}",
+      "target": "Mục tiêu {{band}}"
+    },
+    "statsLabel": "Thành tích khám phá",
+    "stats": {
+      "spoken": "{{count}} đã nói",
+      "favorites": "{{count}} yêu thích"
+    },
+    "tabHint": {
+      "catalog": "Tình huống theo cấp",
+      "path": "Đi từng bước 15 bài",
+      "exams": "Thi thử như thật"
     }
   },
   "review": {
@@ -79,6 +93,13 @@
       "favorite": "Yêu thích {{num}}",
       "unfavorite": "Bỏ yêu thích {{num}}",
       "clearTwist": "Bỏ biến cố {{num}}"
+    },
+    "hero": {
+      "eyebrow": "Kho tình huống · Cấp {{level}}",
+      "title": "Hôm nay muốn nói chuyện gì?",
+      "progress": "tình huống cấp {{level}} đã nói",
+      "progressLabel": "Đã nói {{done}}/{{total}} tình huống cấp {{level}}",
+      "surprise": "Bốc thăm 1 tình huống"
     }
   },
   "backConfirm": {

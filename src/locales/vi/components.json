@@ -339,8 +339,6 @@
     }
   },
   "catalogBrowser": {
-    "heading": "Kho Tình huống Nói ({{level}} ·",
-    "headingSpoken": "đã nói)",
     "filterAll": "Tất cả",
     "filterUncompleted": "Chưa nói",
     "filterCompleted": "Đã xong",
