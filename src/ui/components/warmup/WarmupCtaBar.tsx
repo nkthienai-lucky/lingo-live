@@ -12,11 +12,12 @@ export interface WarmupCtaBarProps {
 
 /**
  * One primary CTA "Vào nói" plus a quiet "Về trang chủ" link (`UX-STG-30`): the former "Bỏ qua" and
- * "Vào nói luôn" were the same action. Sticky on phones, above the thumb-safe inset.
+ * "Vào nói luôn" were the same action. Flat at the end of the card on every screen (`UX-1.8`): no
+ * pinned layer over the phrase list while scrolling.
  */
 export function WarmupCtaBar({ isSecureContext, onStart, onGoHome }: WarmupCtaBarProps) {
   return (
-    <div className="flex flex-col gap-2 pt-1 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:bg-[var(--bg-surface)]/95 max-sm:px-5 max-sm:pt-3 max-sm:backdrop-blur max-sm:border-t max-sm:border-[var(--border-subtle)] thumb-zone-safe md:flex-row-reverse md:items-center md:justify-between md:gap-3">
+    <div className="flex flex-col gap-2 pt-1 md:flex-row-reverse md:items-center md:justify-between md:gap-3">
       <button
         type="button"
         data-testid="warmup-start-live-btn"
