@@ -53,6 +53,9 @@ for (const theme of THEMES) {
           throw new Error(`missing scene ${sceneName}`);
         }
         await enterScene(page, theme, scene);
+        if (screen === 'stage') {
+          await expect(page.getByTestId('stage-scene-header').locator('svg')).toBeVisible();
+        }
         await page.waitForLoadState('networkidle');
         await snap(page, testInfo, theme, screen);
       });
@@ -71,6 +74,9 @@ for (const theme of THEMES) {
         const session = await ws.waitForSession(0);
         session.sendJson({ setupComplete: {} });
         await expect(page.getByTestId('turn-pill')).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId('stage-scene-header').locator('svg')).toBeVisible();
+        // The mode PhaseBar is its own lazy chunk; wait for its family band before the picture.
+        await expect(page.locator('[data-status][data-family]').first()).toBeVisible();
         await page.waitForLoadState('networkidle');
         await snap(page, testInfo, theme, screen);
       });

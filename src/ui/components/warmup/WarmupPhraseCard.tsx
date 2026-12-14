@@ -123,7 +123,7 @@ export function WarmupPhraseCard({
           type="button"
           aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
           onClick={() => onListen(item.phrase, spokenPlain)}
-          className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-bold ${
+          className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-1.5 text-xs font-bold ${
             isActiveSpoken
               ? 'border-[var(--sticker-border-color)] bg-[var(--ink)] text-[var(--on-ink)]'
               : 'border-[var(--sticker-border-color)] bg-[var(--highlight)] text-[var(--ink)] hover:[box-shadow:var(--shadow-sticker)]'

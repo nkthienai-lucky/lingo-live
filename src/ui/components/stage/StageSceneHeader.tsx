@@ -5,7 +5,11 @@ import type { TrainingMode } from '../../../core/storage/types';
 import { useSessionStore } from '../../../state/sessionStore';
 import { FAMILY_CLASSES, STICKER_FRAME } from '../../utils/familyClasses';
 
-const ModeGlyph = lazy(() => import('../mode/ModeGlyph'));
+// Start fetching the icon chunk as soon as the Stage chunk evaluates (during connect), so the disc is
+// not empty when the first turn begins.
+const loadModeGlyph = () => import('../mode/ModeGlyph');
+void loadModeGlyph();
+const ModeGlyph = lazy(loadModeGlyph);
 
 export interface StageSceneHeaderProps {
   mode: TrainingMode;
