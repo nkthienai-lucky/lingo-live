@@ -3,6 +3,11 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-1.7` — Khám phá sống động: ba cánh cửa, kho tình huống dạng sticker, phòng thi thử
+- `feat(ui):` **Đầu trang Khám phá** có viên thành tích (*đã nói*, *yêu thích*) và ba tab thành **ô "cửa" sticker** có biểu tượng màu họ chế độ và dòng gợi ý (`Tabs variant="tiles"`; tab Ôn tập giữ kiểu cũ) (`SPEC-UX-01` §4.19).
+- `feat(ui):` **Kho tình huống**: hero cấp độ với số đã nói lớn, thanh tiến độ, Bóng và nút **Bốc thăm 1 tình huống**; tab cấp có thanh mini tiến độ; chip lĩnh vực có biểu tượng và màu riêng; thẻ tình huống dạng sticker với dải màu theo lĩnh vực, nút *Nói ngay* lớn và hiệu ứng hiện dần.
+- `feat(ui):` **Đề thi** thành phòng thi thử: hero, thẻ đề có huy hiệu kỳ thi và mục tiêu, nút chọn nổi bật, nút *Mở tab Nói* dạng sticker. Không thêm token màu; giữ mọi `data-testid` và hành vi cũ.
+
 ### `UX-1.6` — Giao diện sống động hơn, lộ trình học dạng "con đường"
 - `feat(ui):` **Lộ trình 15 bài dựng lại thành hành trình**: card mực có vòng tiến độ, Bóng, số chặng, phút còn lại và ô *Bài tiếp theo* với nút *Học tiếp*; mỗi chặng có dải màu riêng, thanh tiến độ, các bài là nút tròn nối bằng con đường (nét liền khi đã xong) và "đích chặng" đổi thành cúp khi xong (`SPEC-UX-01` §4.18).
 - `feat(ui):` **Home tươi hơn**: lời chào theo giờ, hero dạng sticker có Bóng và chip chế độ theo màu họ, ba ô thống kê màu với số lớn, lối tắt dạng thẻ.

@@ -1,5 +1,6 @@
 import '../../../locales/lazy/components';
 import '../../../locales/lazy/nav';
+import { Dices, Library } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
@@ -22,18 +23,21 @@ import { useSessionStore } from '../../../state/sessionStore';
 import { useUiEphemeralStore, type CatalogStatusFilter } from '../../../state/uiEphemeralStore';
 import { formatUiError } from '../../utils/formatUiError';
 import { isRubyAstLanguage } from '../../utils/languageHelpers';
+import { BongListen } from '../mascot/BongListen';
 import { CatalogAiSheet } from './CatalogAiSheet';
 import {
   CatalogDomainChips,
   CatalogLevelTabs,
   CatalogScopeRow,
   CatalogSearchRow,
+  type LevelProgress,
 } from './CatalogFilters';
 import { CatalogPager } from './CatalogPager';
 import { CatalogSituationCard } from './CatalogSituationCard';
 import { CatalogEmpty, CatalogLoadError, CatalogSkeleton } from './CatalogStates';
 import { foldForSearch, pickCardMode } from './catalogDisplay';
 import { formatDomainLabel } from './catalogLabels';
+import { STICKER_FRAME } from './catalogVisuals';
 
 const PAGE_SIZE = 20;
 const UNDO_WINDOW_MS = 5_000;
@@ -191,6 +195,43 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     () => levelSituations.filter((sit) => completedSet.has(sit.id)).length,
     [levelSituations, completedSet],
   );
+
+  // Spoken / total per level for the mini bars on the level tabs (`UX-1.7`).
+  const progressByLevel = useMemo(() => {
+    const map: Record<string, LevelProgress> = {};
+    for (const sit of [...(staticCatalog ?? []), ...aiSituationsForLang]) {
+      const key = resolveSituationNativeLevel(sit);
+      const entry = (map[key] ??= { done: 0, total: 0 });
+      entry.total += 1;
+      if (completedSet.has(sit.id)) {
+        entry.done += 1;
+      }
+    }
+    return map;
+  }, [staticCatalog, aiSituationsForLang, completedSet]);
+
+  const levelPct =
+    levelSituations.length > 0
+      ? Math.round((levelCompletedCount / levelSituations.length) * 100)
+      : 0;
+
+  // "Bốc thăm": narrows the grid to one random situation of the level (unspoken first) through
+  // the ordinary `#NNN` search pinned to the level, so it is undone with the search clear button.
+  const handleSurprise = () => {
+    const unspoken = levelSituations.filter((sit) => !completedSet.has(sit.id));
+    const pool = unspoken.length > 0 ? unspoken : levelSituations;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (!pick) {
+      return;
+    }
+    patchUi({
+      query: `#${String(pick.num).padStart(3, '0')}`,
+      scope: 'level',
+      domain: 'all',
+      status: 'all',
+      page: 1,
+    });
+  };
 
   const isRubyAstActive = isRubyAstLanguage(languageRegistry, activeLang);
   const hasQuery = searchQuery.trim().length > 0;
@@ -466,70 +507,120 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       id="catalog-browser"
       aria-label={t('uxNav.catalog.region')}
       data-testid="catalog-browser"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:p-4 [box-shadow:var(--shadow-card)]"
+      className="flex flex-col gap-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold text-[var(--text-primary)] sm:text-lg">
-              {t('components.catalogBrowser.heading', { level: activeLevelBadge })}{' '}
-              <span data-testid="catalog-level-completion">
-                {levelCompletedCount}/{levelSituations.length}
-              </span>{' '}
-              {t('components.catalogBrowser.headingSpoken')}
-            </h2>
+      {/* Level hero: sticker card in the HomeHero gradient, the level's spoken count as a big
+          number with its bar, a "draw one" shortcut and Bóng (sm+, one per screen). */}
+      <div
+        data-testid="catalog-hero"
+        className={`relative flex items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-[var(--tint-success-bg)] via-[var(--bg-surface)] to-[var(--tint-wait-bg)] p-4 sm:p-5 ${STICKER_FRAME}`}
+      >
+        <span
+          aria-hidden="true"
+          className="ll-blob -right-10 -top-12 h-36 w-36 bg-[var(--family-talk-bg)] opacity-80"
+        />
+        <div className="relative flex min-w-0 flex-1 flex-col gap-2">
+          <p className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wide text-[var(--accent-text)]">
+            <Library className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('uxNav.catalog.hero.eyebrow', { level: activeLevelBadge })}
+          </p>
+          <h2 className="text-lg leading-tight text-[var(--text-primary)] sm:text-2xl">
+            {t('uxNav.catalog.hero.title')}
+          </h2>
+          <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
+            <span
+              data-testid="catalog-level-completion"
+              className="ll-display text-3xl leading-none tabular-nums text-[var(--text-primary)]"
+            >
+              {levelCompletedCount}/{levelSituations.length}
+            </span>
+            <span className="pb-0.5 text-sm font-semibold text-[var(--text-primary)]">
+              {t('uxNav.catalog.hero.progress', { level: activeLevelBadge })}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={levelPct}
+            aria-label={t('uxNav.catalog.hero.progressLabel', {
+              level: activeLevelBadge,
+              done: levelCompletedCount,
+              total: levelSituations.length,
+            })}
+            className="h-3 w-full max-w-md overflow-hidden rounded-full border-[length:var(--border-sticker)] border-[var(--sticker-border-color)] bg-[var(--bg-surface)]"
+          >
+            <div
+              aria-hidden="true"
+              className="h-full rounded-full bg-[var(--state-success-solid)] transition-[width] duration-[var(--dur-slow)] ease-out"
+              style={{ width: `${levelPct}%` }}
+            />
           </div>
           <p className="text-xs text-[var(--text-secondary)]">{catalogSubtitle}</p>
+          <button
+            type="button"
+            data-testid="catalog-surprise-btn"
+            disabled={levelSituations.length === 0}
+            onClick={handleSurprise}
+            className="ll-btn--sticker lingo-press lingo-focusable mt-1 inline-flex min-h-11 w-fit items-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-sm font-bold text-[var(--on-ink)] disabled:opacity-50"
+          >
+            <Dices className="h-4 w-4" aria-hidden="true" />
+            {t('uxNav.catalog.hero.surprise')}
+          </button>
         </div>
+        <BongListen size={92} className="lingo-float relative shrink-0 max-sm:hidden" />
       </div>
 
-      <CatalogLevelTabs
-        levelSpecs={levelSpecs}
-        selectedLevelKey={selectedLevelKey}
-        onSelect={setSelectedLevelKey}
-      />
-
-      <CatalogSearchRow
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
-        isSessionLocked={isSessionLocked}
-        onOpenAi={() => setAiSheetOpen(true)}
-      />
-
-      {hasQuery && (
-        <CatalogScopeRow
-          searchScope={searchScope}
-          levelBadge={activeLevelBadge}
-          onToggle={() => patchUi({ scope: searchScope === 'level' ? 'all' : 'level', page: 1 })}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-4 [box-shadow:var(--shadow-card)]">
+        <CatalogLevelTabs
+          levelSpecs={levelSpecs}
+          selectedLevelKey={selectedLevelKey}
+          onSelect={setSelectedLevelKey}
+          progressByKey={progressByLevel}
         />
-      )}
 
-      {aiStatus && (
-        <p
-          role={aiStatus.kind === 'error' ? 'alert' : 'status'}
-          data-testid="catalog-ai-status"
-          className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-            aiStatus.kind === 'error'
-              ? 'border-[var(--state-recording)]/50 bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
-              : 'border-[var(--state-success)]/50 bg-[var(--tint-success-bg)] text-[var(--state-success)]'
-          }`}
-        >
-          {aiStatus.message}
-        </p>
-      )}
+        <CatalogSearchRow
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          statusFilter={statusFilter}
+          onStatusChange={setStatusFilter}
+          isSessionLocked={isSessionLocked}
+          onOpenAi={() => setAiSheetOpen(true)}
+        />
 
-      {catalogError && (
-        <p
-          role="alert"
-          className="rounded-xl border border-[var(--state-recording)]/50 bg-[var(--tint-rec-bg)] px-3 py-2 text-xs font-medium text-[var(--state-recording)]"
-        >
-          {catalogError}
-        </p>
-      )}
+        {hasQuery && (
+          <CatalogScopeRow
+            searchScope={searchScope}
+            levelBadge={activeLevelBadge}
+            onToggle={() => patchUi({ scope: searchScope === 'level' ? 'all' : 'level', page: 1 })}
+          />
+        )}
 
-      <CatalogDomainChips selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
+        {aiStatus && (
+          <p
+            role={aiStatus.kind === 'error' ? 'alert' : 'status'}
+            data-testid="catalog-ai-status"
+            className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+              aiStatus.kind === 'error'
+                ? 'border-[var(--state-recording)]/50 bg-[var(--tint-rec-bg)] text-[var(--state-recording)]'
+                : 'border-[var(--state-success)]/50 bg-[var(--tint-success-bg)] text-[var(--state-success)]'
+            }`}
+          >
+            {aiStatus.message}
+          </p>
+        )}
+
+        {catalogError && (
+          <p
+            role="alert"
+            className="rounded-xl border border-[var(--state-recording)]/50 bg-[var(--tint-rec-bg)] px-3 py-2 text-xs font-medium text-[var(--state-recording)]"
+          >
+            {catalogError}
+          </p>
+        )}
+
+        <CatalogDomainChips selectedDomain={selectedDomain} onSelect={setSelectedDomain} />
+      </div>
 
       <div ref={gridRef} className="scroll-mt-20" />
       {isLoadingCatalog ? (
@@ -547,10 +638,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
           onGenerate={generateForQuery}
         />
       ) : (
-        <ul className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
-          {pagedSituations.map((sit) => (
+        <ul className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
+          {pagedSituations.map((sit, index) => (
             <CatalogSituationCard
               key={sit.id}
+              index={index}
               sit={sit}
               activeLang={activeLang}
               selectedMode={selectedMode}
