@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 export interface ModeShellProps {
   /** Accessible name of the whole mode region (e.g. the exam title). */
   label: string;
-  /** Phase/timer bar; pinned to the top of the scroll area on desktop (`lg`), flat in the page flow on phones (`UX-1.8`). */
+  /** Phase/timer bar; stays pinned to the top of the scroll area so the clock never scrolls away. */
   bar: ReactNode;
   /** Always-mounted live regions (`PhaseAnnouncer`). */
   announcers?: ReactNode;
@@ -20,9 +20,7 @@ export function ModeShell({ label, bar, announcers, sticky = true, children }: M
     <section aria-label={label} data-testid="mode-shell" className="flex flex-col gap-3">
       <div
         data-testid="mode-shell-bar"
-        className={
-          sticky ? 'pb-0.5 lg:sticky lg:top-0 lg:z-10 lg:bg-[var(--bg-canvas)]' : undefined
-        }
+        className={sticky ? 'sticky top-0 z-10 bg-[var(--bg-canvas)] pb-0.5' : undefined}
       >
         {bar}
       </div>
