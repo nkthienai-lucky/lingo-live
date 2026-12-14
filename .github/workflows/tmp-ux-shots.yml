@@ -31,4 +31,5 @@ jobs:
         with:
           name: ux-v18-shots
           path: .ux-snapshots/
+          include-hidden-files: true
           retention-days: 3
