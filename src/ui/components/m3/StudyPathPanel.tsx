@@ -346,10 +346,6 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
           aria-hidden="true"
           className="ll-blob -right-10 -top-12 h-40 w-40 bg-[var(--accent-solid-bg)] opacity-30"
         />
-        <span
-          aria-hidden="true"
-          className="ll-blob -bottom-14 left-1/3 h-32 w-32 bg-[var(--highlight)] opacity-20"
-        />
         <div className="relative flex items-center gap-4">
           <div
             role="progressbar"
