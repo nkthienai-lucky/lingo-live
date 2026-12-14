@@ -122,8 +122,14 @@ test('TC-UX-EXAM-05: clock and prompt stay in the first screen in every phase (i
   await expectClockAndPromptInFirstScreen(page, 'info', 'exam-visual-schedule-card');
   await expect(page.getByTestId('exam-countdown-timer')).toHaveText('00:45');
 
+  await page.screenshot({ path: '.ux-snapshots/flat/exam-info.png' });
+  console.log('DBG before skip', await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight]));
   await page.getByRole('button', { name: 'Bỏ qua chuẩn bị' }).click();
+  console.log('DBG after click', await page.evaluate(() => [window.scrollY, document.activeElement?.outerHTML.slice(0, 200)]));
   await session.waitForSent((m) => 'clientContent' in m);
+  await page.waitForTimeout(800);
+  console.log('DBG reading', await page.evaluate(() => [window.scrollY, document.activeElement?.outerHTML.slice(0, 200)]));
+  await page.screenshot({ path: '.ux-snapshots/flat/exam-reading.png' });
   await expectClockAndPromptInFirstScreen(page, 'reading');
 
   session.sendJson({ serverContent: { turnComplete: true } });

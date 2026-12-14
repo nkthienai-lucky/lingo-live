@@ -26,6 +26,9 @@ jobs:
         env:
           UX_SNAPSHOT: '1'
           UX_SNAPSHOT_LABEL: flat
+      - name: Exam debug
+        continue-on-error: true
+        run: mkdir -p .ux-snapshots/flat && npx playwright test tests/e2e/ux-v2-exam-mobile.spec.ts --project=mobile-chromium --grep "every phase" --reporter=line
       - uses: actions/upload-artifact@v7
         if: always()
         with:
