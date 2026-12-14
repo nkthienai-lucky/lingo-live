@@ -194,6 +194,7 @@ export function DebateStagePanel() {
       <PhaseAnnouncer message={announcement} politeness="polite" />
       <div data-testid="debate-round-indicator">
         <PhaseBar
+          mode="debate"
           title={t('uxDrill.debate.stagesLabel')}
           progress={{
             label: t('uxDrill.debate.turnLabel'),

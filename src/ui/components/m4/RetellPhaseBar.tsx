@@ -119,6 +119,7 @@ export function RetellPhaseBar() {
     >
       <PhaseAnnouncer message={announcement} />
       <PhaseBar
+        mode="retell"
         title={retellState.passage.titleVi || t('uxDrill.retell.title')}
         steps={steps}
         {...(currentPhase === 'user_retell'

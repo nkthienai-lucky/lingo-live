@@ -370,7 +370,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   return (
     <section
       aria-label={t('uxMic.waveform.regionLabel')}
-      className={`flex min-h-[144px] max-lg:hidden sm:min-h-[164px] flex-col items-center justify-center gap-3 rounded-2xl border px-5 py-5 transition-[border-color,background-color] duration-300 ease-out ${stateSurfaceClass}`}
+      className={`flex min-h-[144px] max-lg:hidden sm:min-h-[164px] flex-col items-center justify-center gap-3 rounded-2xl border-2 px-5 py-5 transition-[border-color,background-color] duration-300 ease-out ${stateSurfaceClass}`}
     >
       <div
         className="relative flex h-[104px] w-[104px] items-center justify-center"

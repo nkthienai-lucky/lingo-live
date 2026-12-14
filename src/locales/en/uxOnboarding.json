@@ -116,6 +116,15 @@
     "viewList": "All",
     "viewDeck": "One by one",
     "next": "Next",
-    "defaultUserRole": "You"
+    "defaultUserRole": "You",
+    "hero": {
+      "eyebrow": "Almost on stage",
+      "stepsLabel": "Three steps before you speak",
+      "stepListen": "Listen",
+      "stepMic": "Test the mic",
+      "stepSpeak": "Start speaking"
+    },
+    "roleYou": "Your role",
+    "roleAi": "AI plays"
   }
 }

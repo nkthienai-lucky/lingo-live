@@ -130,6 +130,7 @@ export function ShadowingStage() {
     <section aria-label={t('components.shadowingStage.title')} className="flex flex-col gap-3">
       <PhaseAnnouncer message={announcement} politeness="polite" />
       <PhaseBar
+        mode="shadowing"
         title={t('components.shadowingStage.title')}
         steps={steps}
         progress={{

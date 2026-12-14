@@ -363,6 +363,7 @@ export function PronunciationDrillPanel() {
     >
       <PhaseAnnouncer message={announcement} />
       <PhaseBar
+        mode="pronunciation"
         title={t('uxDrill.pronunciation.title')}
         steps={steps}
         status={isReady ? 'running' : 'reconnecting'}

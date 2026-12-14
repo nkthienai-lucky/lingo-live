@@ -48,10 +48,11 @@ export function WarmupPhraseCard({
   const koRules = koPhonology?.rules ?? [];
   return (
     <li
-      className={`lingo-card-hover flex h-full flex-col justify-between gap-3.5 rounded-2xl border p-4 sm:p-4.5 ${
+      data-active={isActiveSpoken || undefined}
+      className={`lingo-card-hover flex h-full flex-col justify-between gap-3.5 rounded-2xl border-[length:var(--border-sticker)] p-4 sm:p-4.5 ${
         isActiveSpoken
-          ? 'border-[var(--accent-text)] bg-[var(--tint-brand-bg)] ring-2 ring-[var(--ring-soft)] [box-shadow:var(--shadow-card)]'
-          : 'border-[var(--border-subtle)]/80 bg-[var(--bg-elevated)]/85'
+          ? 'border-[var(--accent-strong)] bg-[var(--tint-brand-bg)] [box-shadow:var(--shadow-sticker-lg)]'
+          : 'border-[var(--sticker-border-color)] bg-[var(--bg-surface)] [box-shadow:var(--shadow-sticker)]'
       }`}
     >
       <div className="flex flex-col gap-1.5">
@@ -122,10 +123,10 @@ export function WarmupPhraseCard({
           type="button"
           aria-label={`${t('components.warmupCard.listenSample')}: ${spokenPlain}`}
           onClick={() => onListen(item.phrase, spokenPlain)}
-          className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium ${
+          className={`lingo-press lingo-focusable min-h-11 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-1.5 text-xs font-bold ${
             isActiveSpoken
-              ? 'border-[var(--accent-text)] bg-[var(--bg-surface)] text-[var(--accent-text)]'
-              : 'border-[var(--border-control)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+              ? 'border-[var(--sticker-border-color)] bg-[var(--ink)] text-[var(--on-ink)]'
+              : 'border-[var(--sticker-border-color)] bg-[var(--highlight)] text-[var(--ink)] hover:[box-shadow:var(--shadow-sticker)]'
           }`}
         >
           <Volume2

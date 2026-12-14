@@ -3,6 +3,11 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-1.8` — Màn luyện nói sống động: Khởi động, Stage và thanh pha dạng sticker
+- `feat(ui):` **Khởi động** có hero sticker với Bóng, ba bước *Nghe mẫu · Thử micro · Vào nói*; phiếu nhiệm vụ thành hai viên vai *Bạn ⇄ AI*; thẻ cụm từ và nút *Nghe mẫu* dạng sticker; nút **Vào nói** to và nổi hơn (`SPEC-UX-01` §4.20).
+- `feat(ui):` **Stage**: đầu màn có đĩa biểu tượng theo màu họ chế độ và tên tình huống; Turn Pill, nút micro, khung hội thoại và từng lượt nói (có đĩa người nói) dạng sticker. Vẫn không Bóng, không chuyển động trang trí.
+- `feat(ui):` **Thanh pha của 7 chế độ luyện** (Shadowing, Phát âm, Phản xạ, 4-3-2, Nhật ký, Tranh luận, Kể lại) có dải màu họ với biểu tượng chế độ, đồng hồ dạng viên, các bước dạng viên (xong có dấu tích); hero **Debrief** có dải màu họ. Không thêm token màu; giữ mọi `data-testid` và hành vi.
+
 ### `UX-1.7` — Khám phá sống động: ba cánh cửa, kho tình huống dạng sticker, phòng thi thử
 - `feat(ui):` **Đầu trang Khám phá** có viên thành tích (*đã nói*, *yêu thích*) và ba tab thành **ô "cửa" sticker** có biểu tượng màu họ chế độ và dòng gợi ý (`Tabs variant="tiles"`; tab Ôn tập giữ kiểu cũ) (`SPEC-UX-01` §4.19).
 - `feat(ui):` **Kho tình huống**: hero cấp độ với số đã nói lớn, thanh tiến độ, Bóng và nút **Bốc thăm 1 tình huống**; tab cấp có thanh mini tiến độ; chip lĩnh vực có biểu tượng và màu riêng; thẻ tình huống dạng sticker với dải màu theo lĩnh vực, nút *Nói ngay* lớn và hiệu ứng hiện dần.

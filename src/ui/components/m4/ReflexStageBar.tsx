@@ -70,6 +70,7 @@ export function ReflexStageBar() {
     >
       <PhaseAnnouncer message={announcement} />
       <PhaseBar
+        mode="reflex"
         title={t('uxDrill.reflex.title')}
         topic={t('uxDrill.reflex.subtitle')}
         steps={steps}

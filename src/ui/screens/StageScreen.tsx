@@ -27,6 +27,7 @@ import { SilenceNudgeBanner } from '../components/SilenceNudgeBanner';
 import { ActiveClock } from '../components/stage/ActiveClock';
 import { EndSessionConfirm } from '../components/stage/EndSessionConfirm';
 import { StageDockMenu } from '../components/stage/StageDockMenu';
+import { StageSceneHeader } from '../components/stage/StageSceneHeader';
 import { TurnPill } from '../components/stage/TurnPill';
 import { useSuspendMicWhile } from '../components/stage/useSuspendMicWhile';
 import { TpmGuardMeter } from '../components/TpmGuardMeter';
@@ -70,7 +71,6 @@ export interface StageScreenProps {
  */
 export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScreenProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
-  const activeLanguage = useSessionStore((s) => s.activeLanguage);
   const activeTrack = useSessionStore((s) => s.activeTrack);
   const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const activeMode = useSessionStore((s) => s.activeMode);
@@ -476,21 +476,18 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           {t('screens.stage.title')}
         </h1>
 
-        <header className="shrink-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/90 px-3 py-2.5 [box-shadow:var(--shadow-control)] sm:px-4 lg:flex lg:flex-nowrap lg:items-center lg:justify-between lg:gap-3">
-          <div className="flex min-w-0 items-center gap-2 lg:order-1">
-            <span className="shrink-0 rounded-lg bg-[var(--tint-brand-bg)] px-2.5 py-1 text-xs font-bold uppercase text-[var(--accent-text)]">
-              {activeLanguage}
-            </span>
-            <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
-              {formatTrackLabel(activeTrack)} · {activeTargetBand} · {modeLabel}
-            </span>
-          </div>
+        <header className="ll-card--sticker shrink-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 rounded-2xl bg-[var(--bg-surface)] px-3 py-2.5 sm:px-4 lg:flex lg:flex-nowrap lg:items-center lg:justify-between lg:gap-3">
+          <StageSceneHeader
+            mode={activeMode}
+            modeLabel={modeLabel}
+            meta={`${formatTrackLabel(activeTrack)} · ${activeTargetBand} · ${modeLabel}`}
+          />
 
           {!isExamLayout && (
             <button
               type="button"
               onClick={handleRequestEndSession}
-              className="lingo-press lingo-focusable min-h-10 sm:min-h-11 justify-self-end inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--state-recording)] bg-[var(--tint-rec-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95 sm:px-3.5 sm:py-2 lg:order-3"
+              className="lingo-press lingo-focusable min-h-10 sm:min-h-11 justify-self-end inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-[var(--state-recording)] bg-[var(--tint-rec-bg)] [box-shadow:var(--shadow-sticker)] px-3 py-1.5 text-xs font-semibold text-[var(--state-recording)] hover:opacity-95 sm:px-3.5 sm:py-2 lg:order-3"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -725,7 +722,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         <div
           ref={micDockRef}
           data-testid="stage-mic-dock"
-          className="-mx-4 flex shrink-0 flex-col items-center gap-2 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] [box-shadow:var(--shadow-card)] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border lg:bg-[var(--bg-surface)]/90 lg:p-3"
+          className="-mx-4 flex shrink-0 flex-col items-center gap-2 lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6 border-t-2 border-[var(--sticker-border-color)] bg-[var(--bg-surface)] px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 lg:mx-0 lg:rounded-2xl lg:border-2 lg:p-3 lg:[box-shadow:var(--shadow-sticker)]"
         >
           {bluetoothInput.likely && (
             <InlineAlert
