@@ -150,15 +150,22 @@ export function ExploreScreen({ onOpenKeyVault }: ExploreScreenProps) {
         aria-hidden={isLocalModalBlocking || undefined}
         className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-5 pb-24 sm:py-6 sm:pb-10 focus:outline-none"
       >
-        <header className="flex flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="flex items-center gap-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] focus:outline-none"
+        <header className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-12 w-12 shrink-0 rotate-[-4deg] items-center justify-center rounded-2xl border-[length:var(--border-sticker)] border-[var(--sticker-border-color)] bg-[var(--family-exam-bg)] text-[var(--family-exam-fg)] [box-shadow:var(--shadow-sticker)]"
           >
-            <BookOpenCheck className="h-6 w-6 text-[var(--accent-text)]" aria-hidden="true" />
-            {t('uxNav.explore.title')}
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">{t('uxNav.explore.subtitle')}</p>
+            <BookOpenCheck className="h-6 w-6" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h1
+              tabIndex={-1}
+              className="text-2xl leading-tight tracking-tight text-[var(--text-primary)] sm:text-3xl focus:outline-none"
+            >
+              {t('uxNav.explore.title')}
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)]">{t('uxNav.explore.subtitle')}</p>
+          </div>
         </header>
 
         <Tabs

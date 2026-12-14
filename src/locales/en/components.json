@@ -309,7 +309,17 @@
     "lessonOrder": "Lesson {{order}}",
     "nextUp": "Up next",
     "stage_title": "Stage {{stage}} · Lessons {{first}}–{{last}}",
-    "error_no_key": "Add a working Gemini API key in Key Vault before starting the lesson."
+    "error_no_key": "Add a working Gemini API key in Key Vault before starting the lesson.",
+    "heroEyebrow": "Your journey",
+    "continueEyebrow": "Up next for you",
+    "continueCta": "Keep going",
+    "allDoneTitle": "You finished the whole path!",
+    "allDoneBody": "Replay any lesson to stay sharp.",
+    "minutesLeft": "About {{min}} min left",
+    "stageCount": "Stage {{current}} of {{total}}",
+    "milestoneLocked": "Stage {{stage}} finish line: {{count}} lessons to go",
+    "milestoneDone": "Stage {{stage}} cleared!",
+    "stageProgressLabel": "Stage {{stage}} progress: {{done}}/{{total}} lessons"
   },
   "weaknessRadar": {
     "title": "4-axis skills radar",
