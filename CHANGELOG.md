@@ -3,49 +3,40 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-
 ### `UX-1.8.1` — Stage trên điện thoại phẳng, lướt dễ hơn
-
 - `fix(ui):` **Bỏ lớp micro ghim trên điện thoại**: Stage thành một trang cuộn liền; nút micro và Turn Pill nằm ngay dưới khung hội thoại trong dòng trang, không còn viền và nền nổi đè khi lướt. Chế độ thi thử và các bài luyện có bảng riêng hiện bảng trước, rồi hội thoại, rồi micro (`SPEC-UX-01` §4.20). Thay cho `HF-05`.
 - `fix(ui):` Nút **Vào nói** của Khởi động và thanh giờ của các chế độ luyện không còn dính trên điện thoại; máy tính giữ nguyên.
 
 ### `UX-1.8` — Màn luyện nói sống động: Khởi động, Stage và thanh pha dạng sticker
-
-- `feat(ui):` **Khởi động** có hero sticker với Bóng, ba bước _Nghe mẫu · Thử micro · Vào nói_; phiếu nhiệm vụ thành hai viên vai _Bạn ⇄ AI_; thẻ cụm từ và nút _Nghe mẫu_ dạng sticker; nút **Vào nói** to và nổi hơn (`SPEC-UX-01` §4.20).
+- `feat(ui):` **Khởi động** có hero sticker với Bóng, ba bước *Nghe mẫu · Thử micro · Vào nói*; phiếu nhiệm vụ thành hai viên vai *Bạn ⇄ AI*; thẻ cụm từ và nút *Nghe mẫu* dạng sticker; nút **Vào nói** to và nổi hơn (`SPEC-UX-01` §4.20).
 - `feat(ui):` **Stage**: đầu màn có đĩa biểu tượng theo màu họ chế độ và tên tình huống; Turn Pill, nút micro, khung hội thoại và từng lượt nói (có đĩa người nói) dạng sticker. Vẫn không Bóng, không chuyển động trang trí.
 - `feat(ui):` **Thanh pha của 7 chế độ luyện** (Shadowing, Phát âm, Phản xạ, 4-3-2, Nhật ký, Tranh luận, Kể lại) có dải màu họ với biểu tượng chế độ, đồng hồ dạng viên, các bước dạng viên (xong có dấu tích); hero **Debrief** có dải màu họ. Không thêm token màu; giữ mọi `data-testid` và hành vi.
 
 ### `UX-1.7` — Khám phá sống động: ba cánh cửa, kho tình huống dạng sticker, phòng thi thử
-
-- `feat(ui):` **Đầu trang Khám phá** có viên thành tích (_đã nói_, _yêu thích_) và ba tab thành **ô "cửa" sticker** có biểu tượng màu họ chế độ và dòng gợi ý (`Tabs variant="tiles"`; tab Ôn tập giữ kiểu cũ) (`SPEC-UX-01` §4.19).
-- `feat(ui):` **Kho tình huống**: hero cấp độ với số đã nói lớn, thanh tiến độ, Bóng và nút **Bốc thăm 1 tình huống**; tab cấp có thanh mini tiến độ; chip lĩnh vực có biểu tượng và màu riêng; thẻ tình huống dạng sticker với dải màu theo lĩnh vực, nút _Nói ngay_ lớn và hiệu ứng hiện dần.
-- `feat(ui):` **Đề thi** thành phòng thi thử: hero, thẻ đề có huy hiệu kỳ thi và mục tiêu, nút chọn nổi bật, nút _Mở tab Nói_ dạng sticker. Không thêm token màu; giữ mọi `data-testid` và hành vi cũ.
+- `feat(ui):` **Đầu trang Khám phá** có viên thành tích (*đã nói*, *yêu thích*) và ba tab thành **ô "cửa" sticker** có biểu tượng màu họ chế độ và dòng gợi ý (`Tabs variant="tiles"`; tab Ôn tập giữ kiểu cũ) (`SPEC-UX-01` §4.19).
+- `feat(ui):` **Kho tình huống**: hero cấp độ với số đã nói lớn, thanh tiến độ, Bóng và nút **Bốc thăm 1 tình huống**; tab cấp có thanh mini tiến độ; chip lĩnh vực có biểu tượng và màu riêng; thẻ tình huống dạng sticker với dải màu theo lĩnh vực, nút *Nói ngay* lớn và hiệu ứng hiện dần.
+- `feat(ui):` **Đề thi** thành phòng thi thử: hero, thẻ đề có huy hiệu kỳ thi và mục tiêu, nút chọn nổi bật, nút *Mở tab Nói* dạng sticker. Không thêm token màu; giữ mọi `data-testid` và hành vi cũ.
 
 ### `UX-1.6` — Giao diện sống động hơn, lộ trình học dạng "con đường"
-
-- `feat(ui):` **Lộ trình 15 bài dựng lại thành hành trình**: card mực có vòng tiến độ, Bóng, số chặng, phút còn lại và ô _Bài tiếp theo_ với nút _Học tiếp_; mỗi chặng có dải màu riêng, thanh tiến độ, các bài là nút tròn nối bằng con đường (nét liền khi đã xong) và "đích chặng" đổi thành cúp khi xong (`SPEC-UX-01` §4.18).
+- `feat(ui):` **Lộ trình 15 bài dựng lại thành hành trình**: card mực có vòng tiến độ, Bóng, số chặng, phút còn lại và ô *Bài tiếp theo* với nút *Học tiếp*; mỗi chặng có dải màu riêng, thanh tiến độ, các bài là nút tròn nối bằng con đường (nét liền khi đã xong) và "đích chặng" đổi thành cúp khi xong (`SPEC-UX-01` §4.18).
 - `feat(ui):` **Home tươi hơn**: lời chào theo giờ, hero dạng sticker có Bóng và chip chế độ theo màu họ, ba ô thống kê màu với số lớn, lối tắt dạng thẻ.
 - `feat(ui):` **Nền chấm mờ, tab điều hướng dạng viên vàng sticker, logo sticker, tiêu đề Khám phá có biểu tượng**; chuyển động mới (`lingo-rise`, `lingo-node-pulse`, `lingo-float`) đều hữu hạn và tắt khi giảm chuyển động. Không thêm token màu.
 
 ### CI
-
 - `fix(deps):` **Hết lỗ hổng high/critical ở công cụ phát triển**: Vitest `3` → `5.1.2` (kèm sửa test theo quy tắc mock mới), `tar` ép `^8` qua `overrides` (`@capacitor/cli` 7 còn khai `^7`). Coverage đo theo cách mới của Vitest nên con số nhánh giảm (`83,27%` → `80,00%`, ngưỡng `80%`).
 - `ci:` `maintenance.yml` audit thêm cả devDependencies (đúng `SPEC-OPS-01` Workflow 5); spec ghi lại đúng tên secret `GEMINI_CANARY_API_KEY`.
 - `ci:` **Nâng GitHub Actions lên bản chạy Node 24** (`checkout`/`setup-node` `v7`, `cache` `v6`, `upload-artifact` `v7`, `setup-java` `v6`, `wrangler-action` `v4`, `gitleaks-action` `v3`), hết cảnh báo "Node.js 20 is deprecated". Phiên bản wrangler vẫn ghim `4.171.0`.
 
 ### Khung tải không kéo webfont
-
 - `perf(boot):` **Tiêu đề khung tải trong `index.html` dùng font hệ thống**: trước đây quy tắc `h1` của CSS app khiến khung boot yêu cầu cả 2 file `woff2` Nunito ngay lần vẽ đầu, tranh băng thông với JS entry. Đo bằng cách chặn JS app: `2` yêu cầu `woff2` trước, `0` sau. Nunito được tải khi React vẽ tiêu đề thật.
 
 ### Sửa giật layout khung app
-
 - `fix(ui):` **Thanh điều hướng không còn bật/tắt giữa phiên nói**: ẩn suốt màn Stage/Warm-up theo màn, không theo `SessionState` — trước đây ẩn khi `Connecting…Reconnecting` rồi hiện lại ở `ErrorFallback`, đẩy cả Stage lệch `80px`.
 - `fix(ui):` **Khung tải không làm nội dung nhảy**: khung boot trong `index.html` giữ chỗ thanh dọc `lg` (`80px`) và cột Home `48rem`, nên lúc React mount nội dung đứng yên (đo `1440px`: `208 → 376px` trước, `376 → 376px` sau); `ScreenSkeleton` dùng đúng bề rộng cột của từng màn (`2xl`/`3xl`/`4xl`/`5xl`/`6xl`) thay vì luôn `5xl`.
 
 ### `UX-1.5` — Nền thị giác "Sticker ấm", linh vật Bóng & engine hành trình (`SPEC-UX-VIS-01`, `WP-1.5-0..c`)
-
 - `docs(ux):` **Đóng sổ `Gate UX-2.A`, mockup `visual-v3-assets/`, spec chụp ảnh opt-in (`WP-1.5-0`)**: `Gate UX-2.A-Auto` PASS (PR `#3`, `4576066`, CI `#48345769248`); `PLAN-UX-V2` §0.5 đóng #14/#15/#17, tách #18 → 18a (audio/mic) / 18b (thị giác, sau `Gate UX-1.5`); `tests/e2e/ux-v15-visual-snapshots.spec.ts` (`UX_SNAPSHOT=1`, ảnh vào `.ux-snapshots/`, gitignored); project `mobile-*` chạy `ux-v(2|15)-*`.
-- `feat(ui):` **Theme sáng mặc định, migrate `'system'` → `'light'` một lần (`WP-1.5a1`, `OD-13`)**: `:root` mang bảng sáng, `[data-theme='dark']` + `system` trong `@media` tối; `theme-boot.js`/`index.html` (một `theme-color` `#f6f0e4`)/`CANVAS_FALLBACK`/manifest sang kem; `AppSettings.theme` mặc định `'light'`; cờ `lingo.themeDefaultLight.v1` + một toast _"Giao diện mới mặc định sáng — đổi trong Cài đặt › Giao diện"_; `'dark'` giữ nguyên.
+- `feat(ui):` **Theme sáng mặc định, migrate `'system'` → `'light'` một lần (`WP-1.5a1`, `OD-13`)**: `:root` mang bảng sáng, `[data-theme='dark']` + `system` trong `@media` tối; `theme-boot.js`/`index.html` (một `theme-color` `#f6f0e4`)/`CANVAS_FALLBACK`/manifest sang kem; `AppSettings.theme` mặc định `'light'`; cờ `lingo.themeDefaultLight.v1` + một toast *"Giao diện mới mặc định sáng — đổi trong Cài đặt › Giao diện"*; `'dark'` giữ nguyên.
 - `feat(ui):` **Bảng màu "Sticker ấm" v3 cho sáng và tối (`WP-1.5a1`)**: kem `#f6f0e4`, mực `#1e2a44`, cam `#ff7a45` với `--on-accent` mực (`5.53:1`; chữ trắng trên cam `2.59` bị cấm), hover sáng hơn, `--accent-text`/`--accent-strong` `#c2410c`, `--highlight`, `--ink`/`--on-ink`, token sticker và 4 họ chế độ; `contrast-pairs.json` 42 → 52 cặp.
 - `fix(ui):` **`--ink` tối nâng một bậc trên canvas** (`#263453` = elevated) để card mực thấy được ở theme tối.
 - `fix(ui):` **`--state-recording` tối `#f87171` → `#f97f7f`**: chữ "đang thu" trên `--bg-elevated` tối `#263453` từ `4.47:1` lên `4.93:1` (các nền tối khác đều tăng); thêm cặp `--state-recording` / `--bg-elevated` (`>= 4.5`) vào `contrast-pairs.json` cho cả hai theme (sáng `6.05`). Vầng sáng vòng mục tiêu ngày ở Home đổi từ xanh `rgba(37,99,235,.35)` sang cam `rgba(255,122,69,.35)`.
@@ -64,11 +55,11 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 - `test:` **`TC-91..97`** (`SPEC-QA-01` nhóm L — soạn là nhóm J, đổi khi gộp `main`): Vitest `129` file / `1.388` test; E2E `chromium` + `mobile-chromium` + `mobile-webkit` xanh, axe Home `1` / Library `0` / Settings `0` ở cả hai theme.
 - `docs:` **`Gate UX-1.5` PASS theo quyết định**: Lighthouse median 5 so với `b9246d1` — Perf `/` `0,97`, route lười `0,90`, A11y `0,98`, CLS không đổi; LCP mô phỏng `+146..151 ms` (> `100 ms`) do Lantern tính 2 file `woff2` Nunito là một vòng chặn render, nên tiêu chí LCP được chấm theo median throttling thật `devtools` (`/` `+12 ms`). Phương án lùi `font-display: optional` đo tệ hơn (LCP `/` `+300 ms`) nên giữ `swap`. Bằng chứng là median 3 lần trên máy đang tải: đo lại trên CI/preview sau deploy; chủ sản phẩm vẫn có thể chọn preload hoặc bỏ Nunito.
 - `docs:` **Gộp delta `UX-1.5`**: `ADR-006` (mới); `SPEC-UX-01`/`SPEC-FUNC-01`/`SPEC-SCORE-01`/`SPEC-API-01`/`SPEC-QA-01`/`SPEC-OPS-01`, `DOC-00`/`DOC-05` `v1.5`; `SPEC-UX-V2` `v0.4`; `PLAN-UX-V2` `v1.2` (`UX-1.5`, `WP-2.9`, `WP-3.3a/b`, `WP-3.10`, cột sở hữu); `PROJECT_STATE` (`OD-09..13`, `M5`, `FR-22`/`FR-26`).
-- `merge:` **Gộp `main` (UX-2 lượt B/`UX-3`, đồng bộ key E2EE, giao diện tiếng Anh, Cài đặt mới) vào nhánh `UX-1.5`**: `main` thắng về hành vi/cấu trúc; ý định của đợt áp lại lên trên — ô _Trình độ mục tiêu_ của `SetupSheet` (thay `QuickSetupBar`) gửi `bandEditedByUser`, Bóng ngủ ở màn trống `MistakeBankPanel`/`PhrasebookEmpty`, kiểu hành trình trong `types.ts`, mốc `placement`, font/workbox (`woff2` + `wav`) trong `vite.config.ts`, `testMatch` mobile `ux-v(2|15)-`; khóa `uxShell.themeDefaultLight` có bản tiếng Anh.
+- `merge:` **Gộp `main` (UX-2 lượt B/`UX-3`, đồng bộ key E2EE, giao diện tiếng Anh, Cài đặt mới) vào nhánh `UX-1.5`**: `main` thắng về hành vi/cấu trúc; ý định của đợt áp lại lên trên — ô *Trình độ mục tiêu* của `SetupSheet` (thay `QuickSetupBar`) gửi `bandEditedByUser`, Bóng ngủ ở màn trống `MistakeBankPanel`/`PhrasebookEmpty`, kiểu hành trình trong `types.ts`, mốc `placement`, font/workbox (`woff2` + `wav`) trong `vite.config.ts`, `testMatch` mobile `ux-v(2|15)-`; khóa `uxShell.themeDefaultLight` có bản tiếng Anh.
 - `fix(ui):` **Bảng màu v3 cho thành phần mới của lượt B/`UX-3`**: chữ trên nền accent dùng `text-on-accent` (`TurnPlayer`, `CatalogFilters`, `MistakeDueBar`, `InstallPrompt`, `KeySyncControl`, `WarmupCtaBar`, `ExamPhaseBar`/`ExamControlHeader`, `QuickPlacementModal`, …), chỉ báo dùng `--accent-strong` (vòng `DailyProgress`, `WeeklyGoalLine`, thanh tiến độ tuần, biểu đồ thanh TOPIK, checkbox `ShareSummary`); guard màu, cặp tương phản và axe không nới.
 - `test(e2e):` **Baseline `ux-v2-visual` chụp lại cho bảng màu v3** (opt-in `UX_VISUAL=1`, `44/44`); `ci:` spec `ux-v15-visual-snapshots` vào nhóm WebKit, `check-ci-e2e-groups` theo `testMatch` mới.
 - `perf:` **Bundle sau gộp**: entry web `main` `114.961 B` (gồm `theme-boot.js`) → **`115.504 B`** (`+543 B`; entry `+499 B`, `theme-boot.js` `+44 B`; trần cứng `184.320 B`); `StageScreen` `30.366 B` (trần `31 KiB` của đợt giữ, `main` vẫn `30 KiB`); `ReviewScreen` `+424 B` (Bóng ngủ).
-- `test(e2e):` **Theme tối áp trong app cho cổng axe và baseline (rà soát PR `#8`)**: `bootApp` chỉ `emulateMedia`, mà theme mặc định đã là `'light'`, nên mọi cảnh "tối" thực ra hiển thị sáng (11/15 cặp baseline giống hệt từng byte). Helper chung `tests/e2e/helpers/theme.ts`: `seedThemeMirror` (mirror `lingo.theme.v1` + `emulateMedia` trước lần tải đầu) và `applyThemeInApp` (chọn theme trong app, chờ setting lưu xuống IndexedDB rồi tải lại để lần khởi động sau vẽ đúng từ khung đầu); `enterScene` assert `<html data-theme>` = theme yêu cầu; cảnh Cài đặt mở nhóm _Kết nối AI_ (người có key thấy danh sách đóng); `ux-v15-visual-snapshots` (opt-in) dựng lại trên các cảnh chung của `helpers/scenes.ts` — luồng riêng cũ (tab _Thư viện_, ô _Chế độ_, nút _Bắt đầu ngay_) đã lệch IA của `main` và hỏng ở mọi test; nay `20/20` ở `chromium` + `mobile-chromium`, 10/10 cặp sáng/tối khác nhau. Axe `0` `serious/critical` trên 11 cảnh × sáng/tối ở `chromium`, `mobile-chromium`, `webkit` và `mobile-webkit` (Docker `v1.65.2-noble`) — lần này tối thật.
+- `test(e2e):` **Theme tối áp trong app cho cổng axe và baseline (rà soát PR `#8`)**: `bootApp` chỉ `emulateMedia`, mà theme mặc định đã là `'light'`, nên mọi cảnh "tối" thực ra hiển thị sáng (11/15 cặp baseline giống hệt từng byte). Helper chung `tests/e2e/helpers/theme.ts`: `seedThemeMirror` (mirror `lingo.theme.v1` + `emulateMedia` trước lần tải đầu) và `applyThemeInApp` (chọn theme trong app, chờ setting lưu xuống IndexedDB rồi tải lại để lần khởi động sau vẽ đúng từ khung đầu); `enterScene` assert `<html data-theme>` = theme yêu cầu; cảnh Cài đặt mở nhóm *Kết nối AI* (người có key thấy danh sách đóng); `ux-v15-visual-snapshots` (opt-in) dựng lại trên các cảnh chung của `helpers/scenes.ts` — luồng riêng cũ (tab *Thư viện*, ô *Chế độ*, nút *Bắt đầu ngay*) đã lệch IA của `main` và hỏng ở mọi test; nay `20/20` ở `chromium` + `mobile-chromium`, 10/10 cặp sáng/tối khác nhau. Axe `0` `serious/critical` trên 11 cảnh × sáng/tối ở `chromium`, `mobile-chromium`, `webkit` và `mobile-webkit` (Docker `v1.65.2-noble`) — lần này tối thật.
 - `test(e2e):` **Baseline `ux-v2-visual` tất định**: cảnh khởi động cấp wake lock (Chromium headless từ chối ngẫu nhiên, toast từ chối che ảnh Debrief), spec chặn service worker (toast "sẵn sàng ngoại tuyến"); chụp lại toàn bộ (`--update-snapshots=all`), `44/44` khi chạy lại, **22/22 cặp sáng/tối khác nhau** (md5).
 - `fix(ui):` **Chỉ báo chọn trên nền accent có viền `--accent-strong`** (WCAG 1.4.11): tab cấp độ của catalog (`CatalogFilters`), ô câu đang luyện (`PronunciationDrillPanel`) và nút tốc độ phát lại (`TurnPlayer`) chỉ dựa vào nền `#ff7a45` (~`2.3:1` trên surface); nay dùng chung `ACCENT_EDGE` (`ui/accentEdge.ts`) với thumb `SegmentedControl`.
 - `fix(scoring):` **XP xong buổi của `exam_sim` cần kết quả chấm thật** (`BR-36`, `SPEC-SCORE-01` §2.9): runner luôn ghi `evaluation`, kể cả bản chấm tạm cục bộ; nay chỉ tính khi `getEvaluationTrustLevel` là `audio`/`estimated` (chấm bằng chữ thật sự trả điểm vẫn tính, `isLocalPlaceholder` thì không).
@@ -78,8 +69,8 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 
 ### Cài đặt gọn hơn, một bề mặt (`UX-NAV-46`)
 
-- `feat:` **Cài đặt là một danh sách trong một thẻ**: bỏ thẻ tiêu đề tách rời thẻ nội dung và thanh chip điều hướng; mỗi hàng có icon, tên nhóm và **dòng tóm tắt giá trị hiện tại** (_Rảnh tay · 10 phút/ngày_, _Theo hệ thống · Tiếng Việt_, _Chỉ trên máy này_…), mở ra ngay trong hàng đó. Đóng hết, 8 hàng cao khoảng một màn hình điện thoại.
-- `feat:` Chỉ mở sẵn _Kết nối AI_ khi **chưa có API key**; người đã có key thấy danh sách đóng toàn bộ. Bỏ tiêu đề lặp _Kết nối Gemini API Key_ và viền thẻ riêng của từng mục.
+- `feat:` **Cài đặt là một danh sách trong một thẻ**: bỏ thẻ tiêu đề tách rời thẻ nội dung và thanh chip điều hướng; mỗi hàng có icon, tên nhóm và **dòng tóm tắt giá trị hiện tại** (*Rảnh tay · 10 phút/ngày*, *Theo hệ thống · Tiếng Việt*, *Chỉ trên máy này*…), mở ra ngay trong hàng đó. Đóng hết, 8 hàng cao khoảng một màn hình điện thoại.
+- `feat:` Chỉ mở sẵn *Kết nối AI* khi **chưa có API key**; người đã có key thấy danh sách đóng toàn bộ. Bỏ tiêu đề lặp *Kết nối Gemini API Key* và viền thẻ riêng của từng mục.
 - `test:` Test mới cho tóm tắt từng hàng và bỏ test thanh nhảy nhóm; ảnh baseline Cài đặt cập nhật.
 
 ### Sửa sau rà soát bảo mật đồng bộ key (`BR-35`, `ADR-005` §4.2.1)
@@ -87,20 +78,20 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 - `fix:` **Chế độ nhập cụm mật khẩu không còn ghi đè gói trên máy chủ trước khi chứng minh passphrase đúng**; key chỉ có ở máy này được hợp nhất vào gói thay vì bị mất.
 - `fix:` **Nâng cấp gói cũ cần xác nhận**: hiện danh sách nhãn key trong gói cũ (không nhập gì trước khi xác nhận) và hợp nhất thay vì thay thế key cục bộ.
 - `fix:` Gói đã bị đổi passphrase ở máy khác chỉ khóa lại phần key, **không còn chặn đồng bộ dữ liệu**; gói bị xóa ở máy khác khiến máy này khóa lại và tắt đồng bộ key.
-- `fix:` _Xóa bản trên máy chủ_ kiểm tra tombstone thật sự thắng LWW (thử lại một lần), và `create`/`enter` quyết định theo máy chủ (`fullPull`).
+- `fix:` *Xóa bản trên máy chủ* kiểm tra tombstone thật sự thắng LWW (thử lại một lần), và `create`/`enter` quyết định theo máy chủ (`fullPull`).
 - `fix:` Sàn cụm mật khẩu `10` → `12` ký tự.
 - `test:` `tests/state/ux-v2-key-sync-integration.test.ts` (5 test, adapter + `/api/sync` thật); mock D1 dùng chung `tests/helpers/inMemoryD1.ts`.
 - `ci:` Retry cài trình duyệt Playwright (apt exit 100 làm đỏ một run trên `main`).
 
 ### Giao diện tiếng Anh: chuỗi dựng trong code không còn tiếng Việt (`WP-3.9`)
 
-- `fix:` Giao diện `en` không còn lẫn tiếng Việt ở các chuỗi dựng trong code (không phải JSX nên luật ESLint i18n không bắt được): thông điệp đăng nhập Google/OAuth (`err.oauth.*`), tên chặng và lỗi thiếu key/HTTP của _Lộ trình học_ (`components.studyPath.*`), nhãn câu mẫu của Warm-up (`components.warmupCard.*`), mục tiêu và tiêu đề Debate (`app.debate.*`), gói kế hoạch hằng ngày trên Trang chủ/Debrief/Sổ lỗi (`uxHome.plan.*`, kể cả số ít/số nhiều), 4 nấc và lời giải thích của Placement (`uxHome.placement.*`), nhãn lĩnh vực/cấp A0 tiếng Trung của Khám phá (`components.catalogDisplay.*`), loại đề thi trong _AI sinh đề_ (`uxHome.aiExamModal.exam_type.*`), tên đề HSKK/"Luyện nói" (`uxShell.examType.*`) và tên bốn ngôn ngữ dựng sẵn (`uxShell.languageName.*`). Bản `vi` giữ nguyên từng byte.
+- `fix:` Giao diện `en` không còn lẫn tiếng Việt ở các chuỗi dựng trong code (không phải JSX nên luật ESLint i18n không bắt được): thông điệp đăng nhập Google/OAuth (`err.oauth.*`), tên chặng và lỗi thiếu key/HTTP của *Lộ trình học* (`components.studyPath.*`), nhãn câu mẫu của Warm-up (`components.warmupCard.*`), mục tiêu và tiêu đề Debate (`app.debate.*`), gói kế hoạch hằng ngày trên Trang chủ/Debrief/Sổ lỗi (`uxHome.plan.*`, kể cả số ít/số nhiều), 4 nấc và lời giải thích của Placement (`uxHome.placement.*`), nhãn lĩnh vực/cấp A0 tiếng Trung của Khám phá (`components.catalogDisplay.*`), loại đề thi trong *AI sinh đề* (`uxHome.aiExamModal.exam_type.*`), tên đề HSKK/"Luyện nói" (`uxShell.examType.*`) và tên bốn ngôn ngữ dựng sẵn (`uxShell.languageName.*`). Bản `vi` giữ nguyên từng byte.
 - `fix:` `AppError` luôn hiện thông điệp theo ngôn ngữ giao diện: `resolveErrorMessage()` nhận mọi đối tượng `AppError` (kể cả thiếu `messageKey`, lấy theo `code`), `ErrorSurface` không còn đọc thẳng `userMessageVi`, và `CloudSyncSettingsPanel`/`KeySyncControl` (trước đây in `userMessageVi` thô) đi qua cùng hàm; ghi đè `userMessageVi` kèm `messageKey` riêng được dịch qua khóa đó (`err.platform.unsupported_target` thay cho chuỗi tiếng Anh cứng "Unsupported platform target."). `App.toBootRetryError` giữ `messageKey` khi dựng lại lỗi khởi động.
 - `test:` `tests/locales/en-code-built-strings.test.tsx` (20): chuyển sang `en`, kiểm các chuỗi trên (OAuth, tên chặng, mục tiêu debate, kế hoạch, nấc Placement, nhãn lĩnh vực) và `AppError` thiếu `messageKey` trước/sau; quét mã nguồn các file đã chuyển để không còn dấu tiếng Việt ngoài chú thích. `docs:` `SPEC-ERR-01` §2.1, `SPEC-UX-01` §5, `WP-3.9` §6.
 
 ### Đồng bộ API key chuẩn: E2EE bằng cụm mật khẩu của người dùng (`D-1` = `P2`, `D-2`; `OD-07` RESOLVED)
 
-- `feat:` **Đồng bộ API key là opt-in, mặc định tắt**, mã hóa đầu-cuối bằng **Sync Passphrase** người dùng tự đặt (`PBKDF2` `600.000` + `AES-256-GCM`, ≥ `10` ký tự); passphrase chỉ nằm trong RAM, không vào `AppSettings`/backup/diagnostics/log. Máy chủ chỉ giữ bản mã hóa, không còn dẫn xuất khóa thay người dùng. Cài đặt có nút _Bật đồng bộ API key_ / _Nhập cụm mật khẩu_ / _Tắt đồng bộ key_ và hộp thoại tạo, nhập, nâng cấp, tắt (`KeySyncControl`); `KeySyncNotice` có 5 trạng thái (`native`/`local`/`off`/`locked`/`synced`).
+- `feat:` **Đồng bộ API key là opt-in, mặc định tắt**, mã hóa đầu-cuối bằng **Sync Passphrase** người dùng tự đặt (`PBKDF2` `600.000` + `AES-256-GCM`, ≥ `10` ký tự); passphrase chỉ nằm trong RAM, không vào `AppSettings`/backup/diagnostics/log. Máy chủ chỉ giữ bản mã hóa, không còn dẫn xuất khóa thay người dùng. Cài đặt có nút *Bật đồng bộ API key* / *Nhập cụm mật khẩu* / *Tắt đồng bộ key* và hộp thoại tạo, nhập, nâng cấp, tắt (`KeySyncControl`); `KeySyncNotice` có 5 trạng thái (`native`/`local`/`off`/`locked`/`synced`).
 - `feat:` **Nâng cấp gói cũ**: gói do bản trước mã hóa bằng khóa do máy chủ cấp được đọc **một lần** (`/api/auth/vault-key`, nay là endpoint legacy) rồi mã hóa lại bằng passphrase mới (`forceVaultPush`, `updatedAt = max(revision, now)` để thắng LWW); thiết bị khác phải nhập passphrase.
 - `feat:` **Tắt đồng bộ key** giữ key trên máy và (mặc định) ghi đè bản trên máy chủ bằng tombstone (`removeRemoteVault`); nếu ghi đè thất bại thì không tắt. Thiết bị nhận tombstone bỏ phong bì đang chờ passphrase.
 - `fix:` Đăng nhập Google **không còn tự đồng bộ key** (trước đây là bật ngầm, không có đồng ý riêng); đổi key khi chưa mở khóa không kích hoạt đồng bộ key.
@@ -109,29 +100,27 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 
 ### Hiệu năng trang chủ, lần 2 (`M5`)
 
-- `perf:` **Lighthouse `/` `0,94` trên CI** (median 5 lần; trước đó `0,86`–`0,88`): khách lần đầu (chưa có dấu `lingo.returning` trong `localStorage`) thấy ngay thẻ _Bắt đầu nói_ trong khi DB còn đang mở (nút bị khóa tới khi boot xong); khách quay lại giữ skeleton nên không nháy "chưa có key". `library`/`settings` `0,95`.
+- `perf:` **Lighthouse `/` `0,94` trên CI** (median 5 lần; trước đó `0,86`–`0,88`): khách lần đầu (chưa có dấu `lingo.returning` trong `localStorage`) thấy ngay thẻ *Bắt đầu nói* trong khi DB còn đang mở (nút bị khóa tới khi boot xong); khách quay lại giữ skeleton nên không nháy "chưa có key". `library`/`settings` `0,95`.
 - `perf:` Entry web `143,6 KB` → `111,6 KB` gzip: `sessionStore` ra khỏi entry (store mỏng `sessionPhase` cho vỏ app), `GeminiRestClient` nạp lazy, `KoRomanizer` lazy, locale `components` (phần dùng riêng của màn lazy) và `uxMode` thành fragment lazy, hằng SRS tách khỏi `MistakeBankManager`; vùng hub giữ chiều cao đo được nên CLS về `0`.
 - `ci:` Bước kiểm tra PWA sau deploy có retry (URL deploy mới có thể chưa sẵn sàng); log FCP/LCP/TBT/CLS/SI từng lần chạy Lighthouse; test M4 dài trên WebKit dùng `test.slow()`.
 
 ### Bản dịch giao diện tiếng Anh (`D-5`, `UX-XC-20`, `WP-3.9`)
-
-- `feat:` **Giao diện tiếng Anh chọn được lúc chạy**: _Cài đặt › Giao diện › Ngôn ngữ giao diện_ (_Tiếng Việt_ / _English_, `radiogroup` có điều hướng phím mũi tên, giữ focus sau khi đổi); `<html lang>` theo ngôn ngữ đang bật; lưu ở `AppSettings.uiLanguage?` (tùy chọn, thiếu = `vi`; zod lenient; có trong sao lưu và đồng bộ `settings`, **không đổi** `schemaVersion`/`DB_VERSION`/`/api/sync`). Mặc định và mọi spec hiện có vẫn tiếng Việt.
+- `feat:` **Giao diện tiếng Anh chọn được lúc chạy**: *Cài đặt › Giao diện › Ngôn ngữ giao diện* (*Tiếng Việt* / *English*, `radiogroup` có điều hướng phím mũi tên, giữ focus sau khi đổi); `<html lang>` theo ngôn ngữ đang bật; lưu ở `AppSettings.uiLanguage?` (tùy chọn, thiếu = `vi`; zod lenient; có trong sao lưu và đồng bộ `settings`, **không đổi** `schemaVersion`/`DB_VERSION`/`/api/sync`). Mặc định và mọi spec hiện có vẫn tiếng Việt.
 - `feat:` `src/locales/en/*.json`: **1.754 khóa** phản chiếu đủ 1.728 khóa `vi` (cùng khóa, `{{var}}`, thêm dạng số nhiều `_one`), gồm toàn bộ `err.*` của `AppError`. Không dịch nội dung gói bài (`public/packs`), nhãn nghĩa `*Vi` trong code, prompt gửi AI hay chữ AI sinh.
 - `perf:` `en` chỉ tải khi cần: `LOCALE_LOADERS.en` (`5,5 KB` gzip) + `LOCALE_LAZY_LOADERS.en` (`26 KB` gzip) qua `import()` động, **0 chuỗi `en` trong entry**; khởi động với `en` đã lưu chờ phần eager (tối đa `3 s`) trước lần vẽ đầu, thiếu khóa thì `t()` rơi về `vi` rồi tự vẽ lại (`subscribeLocale`). Entry `111.803 → 112.513 B` gzip (+710 B; trần `184.320 B`).
 - `ci:` `scripts/check-locales.mjs` thêm kiểm khóa dư (`extra`) của locale khác `vi`; `scripts/check-bundle.mjs` kiểm `en.ts`/`en-lazy.ts` không lọt vào entry.
 - `test:` `tests/locales/en-locale.test.ts`, `tests/ui/ui-language-switch.test.tsx`, `tests/core/ui-language-settings.test.ts`, `tests/e2e/ux-v2-en-locale.spec.ts` (`chromium` + `mobile-chromium`).
 
 ### Cài đặt gọn hơn và CI nhanh hơn (`M5`)
-
-- `feat:` **Cài đặt thu gọn**: tám nhóm thành các hàng bấm để mở/đóng (`aria-expanded`), chỉ _Kết nối AI_ mở sẵn; thanh chip nhảy và liên kết khôi phục lỗi tự mở nhóm tương ứng; bảng token thu vào mục bấm để xem; khoảng cách giữa các nhóm gọn hơn. Trang cao `5.506 px -> 2.570 px` trên điện thoại (nhóm đóng hết còn ~1.200 px).
+- `feat:` **Cài đặt thu gọn**: tám nhóm thành các hàng bấm để mở/đóng (`aria-expanded`), chỉ *Kết nối AI* mở sẵn; thanh chip nhảy và liên kết khôi phục lỗi tự mở nhóm tương ứng; bảng token thu vào mục bấm để xem; khoảng cách giữa các nhóm gọn hơn. Trang cao `5.506 px -> 2.570 px` trên điện thoại (nhóm đóng hết còn ~1.200 px).
 - `ci:` WebKit chia thành các nhóm file cân bằng theo thời gian đo (`webkit` 4 nhóm, `mobile-webkit` 4 nhóm; trước đó nhóm chậm nhất mất `10 phút 52 giây`) kèm `scripts/check-ci-e2e-groups.mjs` chặn việc quên đưa spec mới vào nhóm.
 - `ci:` Tách một job ~40 phút thành `quality`, `unit`, `bundle`, ma trận E2E (chromium, mobile-chromium; webkit và mobile-webkit mỗi project 2 nhóm `axe`/`flows`) và `security` chạy song song; job tổng hợp giữ tên `Validate, Test, Bundle & E2E`; `concurrency` huỷ run cũ của cùng PR; deploy preview + Lighthouse chạy song song với E2E; cache trình duyệt Playwright. Tổng thời gian một run `~12 phút` (trước đó `~40`).
 
 ### Hiệu năng trang chủ (`M5`)
-
 - `perf:` **Lighthouse `/` về 0,91** (local, median 7 lần; trước đó 0,70 trên CI): thẻ "Bắt đầu nói trong 5 chạm" — phần tử LCP của khách mới — render ngay từ entry thay vì chờ chunk lazy của hero (hiện lúc ~450 ms thay vì ~176 ms như `main`); chuỗi của thẻ nằm trong mảnh locale eager `uxHome.entry` nên không phá quy tắc cách ly locale lazy. Entry web `143.551 B`. Không đổi ngưỡng Lighthouse nào (`/` >= 0,90, route lazy >= 0,80).
 - `perf:` `bootstrap` tải manifest song song với việc mở DB/đọc snapshot (trước đó nối tiếp) và không còn chờ `storage.persist()` (chỉ là gợi ý) trước lần render đầu; LCP quan sát `289 -> 258 ms`, Lighthouse `/` local `0,91–0,92` ở 9/9 lần đo.
 - `test:` Test catalog gõ phím thật (`pressSequentially`) thay vì `fill()`: trên WebKit `fill()` đôi khi không đến được ô nhập do React (khoảng 5–10% lần chạy, 0/60 khi gõ phím thật).
+
 
 ### `D-3` Nghe thử giọng AI (`UX-STG-34`, `WP-3.8`)
 
