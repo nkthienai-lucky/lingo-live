@@ -253,7 +253,7 @@ function TranscriptPaneImpl({ onWordClick, headerAction }: TranscriptPaneProps) 
   return (
     <section
       aria-label={t('components.transcriptPane.title')}
-      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)]/95 p-3 [box-shadow:var(--shadow-card)] sm:p-4"
+      className="ll-card--sticker flex h-full min-h-0 flex-col gap-3 rounded-2xl bg-[var(--bg-surface)] p-3 sm:p-4"
     >
       <div className="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-[var(--border-subtle)]/80 pb-2 xl:pb-3">
         <div className="flex items-center gap-2">

@@ -121,6 +121,7 @@ export default function Drill432Panel() {
     >
       <PhaseAnnouncer message={announcement} />
       <PhaseBar
+        mode="drill_432"
         title={t('uxDrill.drill432.title')}
         {...(topic ? { topic } : {})}
         steps={steps}

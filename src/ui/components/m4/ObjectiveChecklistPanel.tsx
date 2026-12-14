@@ -32,7 +32,7 @@ export function ObjectiveChecklistPanel({ defaultExpanded = false }: ObjectiveCh
     <section
       aria-label={t('uxStage.objectives.title')}
       data-testid="objective-checklist-panel"
-      className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)]/75 bg-[var(--bg-surface)]/75 p-3.5"
+      className="ll-card--sticker flex flex-col gap-2.5 rounded-2xl bg-[var(--bg-surface)] p-3.5"
     >
       <div className="hidden items-center justify-between gap-2 lg:flex">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">

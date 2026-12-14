@@ -3,6 +3,8 @@ import { AlertCircle, Award } from 'lucide-react';
 import { t } from '../../../locales';
 import { formatExamTypeLabel } from '../../../state/sessionHelpers';
 import type { SessionRecord } from '../../../core/storage/types';
+import { modeFamilyOf } from '../../../core/scoring/modeFamily';
+import { FAMILY_CLASSES } from '../../utils/familyClasses';
 import { formatTrackLabel, formatTrainingModeLabel } from '../../utils/languageHelpers';
 import { RubyText } from '../RubyText';
 import { DebriefHeroDetails } from './DebriefHeroDetails';
@@ -59,6 +61,7 @@ export function DebriefHeroCard({
   const isAudioTrusted = trustLevel === 'audio';
   const hasNoRealScore = trustedBand === null;
   const warnings = selectScoreWarnings(session);
+  const family = modeFamilyOf(session.mode);
 
   const confidenceText =
     confidence.pct !== null
@@ -77,9 +80,14 @@ export function DebriefHeroCard({
   return (
     <section
       data-testid="debrief-hero"
+      data-family={family}
       aria-busy={isUpdating || undefined}
-      className="relative flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 [box-shadow:var(--shadow-card)] max-sm:gap-2 max-sm:p-3 sm:p-5"
+      className="ll-card ll-card--sticker relative flex flex-col gap-4 overflow-hidden bg-[var(--bg-surface)] p-4 pt-5 max-sm:gap-2 max-sm:p-3 max-sm:pt-4 sm:p-5 sm:pt-6"
     >
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-2 ${FAMILY_CLASSES[family].fill}`}
+      />
       {isUpdating && (
         <p
           role="status"
@@ -101,7 +109,7 @@ export function DebriefHeroCard({
               {formatTrackLabel(session.track)} · {formatTrainingModeLabel(session.mode)}
             </span>
           </div>
-          <h2 className="text-xl font-bold text-[var(--text-primary)] max-sm:min-w-0 max-sm:truncate max-sm:text-base">
+          <h2 className="ll-display text-xl font-extrabold text-[var(--text-primary)] max-sm:min-w-0 max-sm:truncate max-sm:text-base">
             {isRubyAst ? (
               <RubyText text={session.topicTitle} lang={session.language} />
             ) : (

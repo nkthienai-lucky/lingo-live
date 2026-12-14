@@ -1,5 +1,6 @@
-import { test, type Page, type TestInfo } from '@playwright/test';
-import { SCENES, enterScene, type Scheme } from './helpers/scenes';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { homeStartButton, setHomeAxes } from './helpers/homeSetup';
+import { SCENES, bootApp, enterScene, type Scheme } from './helpers/scenes';
 
 /**
  * UX-1.5 visual snapshots (`WP-1.5-0`, `SPEC-UX-VIS-01` §6.0): full-page screenshots of Home,
@@ -18,12 +19,15 @@ const THEMES: Scheme[] = ['light', 'dark'];
 /** Screenshot name → scene of `helpers/scenes.ts`. */
 const SCREENS = {
   home: 'home',
+  warmup: 'warmup',
   library: 'review',
   settings: 'settings',
   stage: 'stage',
   debrief: 'debrief',
 } as const;
-type Screen = keyof typeof SCREENS;
+/** `UX-1.8` (`SPEC-UX-01` §4.20): drill Stages whose `PhaseBar` carries the mode family band. */
+const DRILL_STAGES = { 'stage-reflex': 'reflex', 'stage-drill432': 'drill_432' } as const;
+type Screen = keyof typeof SCREENS | keyof typeof DRILL_STAGES;
 
 const SNAPSHOT_DIR = `.ux-snapshots/${process.env.UX_SNAPSHOT_LABEL ?? 'unlabeled'}`;
 
@@ -49,6 +53,24 @@ for (const theme of THEMES) {
           throw new Error(`missing scene ${sceneName}`);
         }
         await enterScene(page, theme, scene);
+        await page.waitForLoadState('networkidle');
+        await snap(page, testInfo, theme, screen);
+      });
+    }
+  });
+}
+
+for (const theme of THEMES) {
+  test.describe(`UX-1.8 drill stage snapshots (${theme})`, () => {
+    for (const [screen, mode] of Object.entries(DRILL_STAGES) as [Screen, string][]) {
+      test(screen, async ({ page }, testInfo) => {
+        test.setTimeout(60_000);
+        const { ws } = await bootApp(page, theme, { withKey: true });
+        await setHomeAxes(page, { mode });
+        await homeStartButton(page).click();
+        const session = await ws.waitForSession(0);
+        session.sendJson({ setupComplete: {} });
+        await expect(page.getByTestId('turn-pill')).toBeVisible({ timeout: 15_000 });
         await page.waitForLoadState('networkidle');
         await snap(page, testInfo, theme, screen);
       });

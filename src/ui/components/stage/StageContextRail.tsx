@@ -57,7 +57,7 @@ export function StageContextRail({ showTemplates = false }: StageContextRailProp
     active === 'objectives' ? (
       <ObjectiveChecklistPanel defaultExpanded />
     ) : active === 'hints' ? (
-      <ul className="flex list-disc flex-col gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 ps-8 text-sm text-[var(--text-primary)]">
+      <ul className="ll-card--sticker flex list-disc flex-col gap-1.5 rounded-2xl bg-[var(--bg-surface)] p-3.5 ps-8 text-sm text-[var(--text-primary)]">
         {hints.map((hint, idx) => (
           <li key={`hint-${idx}`} lang={activeLanguage}>
             {isRubyAst ? <RubyText text={hint} lang={activeLanguage} /> : hint}

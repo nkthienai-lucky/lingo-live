@@ -171,7 +171,7 @@ export function MicPttControl({
           ? 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--state-waiting)]'
           : !effectivePttMode
             ? 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--state-success)] ring-2 ring-[var(--state-success)]/40'
-            : 'border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:border-[var(--accent-text)] hover:bg-[var(--tint-brand-bg)]';
+            : 'border-[var(--sticker-border-color)] bg-[var(--surface-control)] text-[var(--text-primary)] [box-shadow:var(--shadow-sticker)] hover:bg-[var(--tint-brand-bg)]';
 
   const showFlushTurnButton =
     sessionState === 'Ready' &&

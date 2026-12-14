@@ -1,5 +1,15 @@
 import '../../../locales/lazy/components';
-import { Eye, EyeOff, Languages, MoreHorizontal, Play, Sparkles, Volume2 } from 'lucide-react';
+import {
+  Bot,
+  Eye,
+  EyeOff,
+  Languages,
+  MoreHorizontal,
+  Play,
+  Sparkles,
+  UserRound,
+  Volume2,
+} from 'lucide-react';
 import { type KeyboardEvent, memo, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { LingoAppError } from '../../../core/errors/AppError';
 import { parseJaRuby } from '../../../core/languages/JaRubyParser';
@@ -176,9 +186,9 @@ function TurnItemImpl({
 
   const borderClass = isLatestTurn
     ? isAi
-      ? 'border-[var(--state-ai-speaking)]/50'
-      : 'border-[var(--accent-text)]/50'
-    : 'border-[var(--border-subtle)]';
+      ? 'border-2 border-[var(--state-ai-speaking)] [box-shadow:var(--shadow-sticker)]'
+      : 'border-2 border-[var(--sticker-border-color)] [box-shadow:var(--shadow-sticker)]'
+    : 'border border-[var(--border-subtle)]';
 
   return (
     <article
@@ -186,7 +196,7 @@ function TurnItemImpl({
       aria-label={t(isAi ? 'uxStage.transcript.turnAi' : 'uxStage.transcript.turnUser', { n })}
       data-turn-id={turn.id}
       onKeyDown={onArticleKeyDown}
-      className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl border p-3.5 lingo-focusable sm:max-w-[85%] ${borderClass} ${
+      className={`group flex max-w-[92%] flex-col gap-1.5 rounded-2xl p-3.5 lingo-focusable sm:max-w-[85%] ${borderClass} ${
         isAi
           ? 'self-start rounded-tl-sm bg-[var(--bg-elevated)]'
           : 'self-end rounded-tr-sm bg-[var(--tint-brand-bg)]'
@@ -194,10 +204,20 @@ function TurnItemImpl({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
-          className={`text-xs font-semibold ${
+          className={`inline-flex items-center gap-1.5 text-xs font-bold ${
             isAi ? 'text-[var(--state-ai-speaking)]' : 'text-[var(--accent-text)]'
           }`}
         >
+          <span
+            aria-hidden="true"
+            className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+              isAi
+                ? 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)]'
+                : 'border-[var(--sticker-border-color)] bg-[var(--highlight)] text-[var(--ink)]'
+            }`}
+          >
+            {isAi ? <Bot className="h-3.5 w-3.5" /> : <UserRound className="h-3.5 w-3.5" />}
+          </span>
           {isAi
             ? t('components.transcriptPane.aiSpeaker')
             : t('components.transcriptPane.userSpeaker')}

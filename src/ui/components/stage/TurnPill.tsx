@@ -19,9 +19,9 @@ const ICONS: Record<MicUiIcon, LucideIcon> = {
 };
 
 const OWNER_CLASS: Record<MicTurnOwner, string> = {
-  user: 'border-[var(--state-success)]/60 bg-[var(--tint-success-bg)] text-[var(--text-primary)]',
-  ai: 'border-[var(--state-ai-speaking)]/60 bg-[var(--tint-ai-bg)] text-[var(--text-primary)]',
-  system: 'border-[var(--state-waiting)]/60 bg-[var(--tint-wait-bg)] text-[var(--text-primary)]',
+  user: 'border-[var(--state-success)] bg-[var(--tint-success-bg)] text-[var(--text-primary)]',
+  ai: 'border-[var(--state-ai-speaking)] bg-[var(--tint-ai-bg)] text-[var(--text-primary)]',
+  system: 'border-[var(--state-waiting)] bg-[var(--tint-wait-bg)] text-[var(--text-primary)]',
 };
 
 const ANNOUNCE_DEBOUNCE_MS = 400;
@@ -121,9 +121,14 @@ export const TurnPill = memo(function TurnPill() {
         data-testid="turn-pill"
         data-owner={micUi.turnOwner}
         data-kind={micUi.kind}
-        className={`inline-flex min-h-10 max-sm:min-h-11 max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${OWNER_CLASS[micUi.turnOwner]}`}
+        className={`inline-flex min-h-10 max-sm:min-h-11 max-w-full items-center gap-2 rounded-full border-2 py-1 pe-3.5 ps-1 text-sm font-bold [box-shadow:var(--shadow-sticker)] ${OWNER_CLASS[micUi.turnOwner]}`}
       >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)]"
+        >
+          <Icon className="h-4 w-4" />
+        </span>
         <span className="truncate">{label}</span>
       </div>
 

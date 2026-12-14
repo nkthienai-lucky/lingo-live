@@ -116,6 +116,15 @@
     "viewList": "Tất cả",
     "viewDeck": "Từng thẻ",
     "next": "Sau",
-    "defaultUserRole": "Bạn"
+    "defaultUserRole": "Bạn",
+    "hero": {
+      "eyebrow": "Sắp lên sân khấu",
+      "stepsLabel": "Ba bước trước khi nói",
+      "stepListen": "Nghe mẫu",
+      "stepMic": "Thử micro",
+      "stepSpeak": "Vào nói"
+    },
+    "roleYou": "Vai của bạn",
+    "roleAi": "AI đóng vai"
   }
 }

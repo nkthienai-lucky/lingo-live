@@ -61,6 +61,7 @@ export default function DiaryTimerBar() {
     >
       <PhaseAnnouncer message={announcement} />
       <PhaseBar
+        mode="diary"
         title={t('uxDrill.diary.title')}
         {...(topic ? { topic } : {})}
         steps={steps}

@@ -437,18 +437,18 @@ export function WarmupCard({
   return (
     <section
       aria-label={t('components.warmupCard.title')}
-      className="flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)]/80 bg-[var(--bg-surface)] p-5 [box-shadow:var(--shadow-card)]"
+      className="ll-card ll-card--sticker flex flex-col gap-4 bg-[var(--bg-surface)] p-5"
     >
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+            <h2 className="ll-display text-lg font-extrabold text-[var(--text-primary)]">
               {t('components.warmupCard.title')}
             </h2>
             {phrases.length > 0 && (
               <span
                 data-testid="warmup-listened-progress"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)]/80 bg-[var(--bg-recessed)] px-2.5 py-0.5 tabular-nums text-xs font-medium text-[var(--text-secondary)]"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--sticker-border-color)] bg-[var(--tint-success-bg)] px-2.5 py-0.5 tabular-nums text-xs font-bold text-[var(--text-primary)]"
               >
                 <span>
                   {t('uxOnboarding.warmup.listened', {
@@ -458,7 +458,7 @@ export function WarmupCard({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--bg-elevated)]"
+                  className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-[var(--bg-surface)]"
                 >
                   <span
                     style={{ transform: `scaleX(${listenedPct / 100})` }}

@@ -1,4 +1,4 @@
-import { Compass } from 'lucide-react';
+import { ArrowLeftRight, Bot, UserRound } from 'lucide-react';
 import '../../../locales/lazy/onboarding';
 import type { LanguageCode } from '../../../core/storage/types';
 import { t } from '../../../locales';
@@ -14,7 +14,7 @@ export interface WarmupMissionBriefProps {
   starter: string | null;
 }
 
-/** "Bạn ↔ vai AI" mission card at the top of the Warm-up (`UX-STG-32`). */
+/** "Bạn ↔ vai AI" mission card at the top of the Warm-up (`UX-STG-32`), a role ticket since `UX-1.8`. */
 export function WarmupMissionBrief({
   language: resolvedLanguage,
   isRubyAst,
@@ -27,18 +27,39 @@ export function WarmupMissionBrief({
   return (
     <div
       data-testid="warmup-mission-brief"
-      className="flex flex-col gap-2 rounded-2xl border border-[var(--border-subtle)]/75 bg-[linear-gradient(135deg,var(--tint-brand-bg)_0%,var(--bg-surface)_100%)] p-4"
+      className="ll-card ll-card--sticker flex flex-col gap-3 bg-[linear-gradient(135deg,var(--tint-brand-bg)_0%,var(--bg-surface)_100%)] p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
-          <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            {isRubyAst ? <RubyText text={userRoleLabel} lang={resolvedLanguage} /> : userRoleLabel}{' '}
-            ↔ {isRubyAst ? <RubyText text={aiRoleLabel} lang={resolvedLanguage} /> : aiRoleLabel}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex min-w-0 items-center gap-2 rounded-full border-2 border-[var(--sticker-border-color)] bg-[var(--highlight)] py-1 pe-3 ps-1 text-xs font-bold text-[var(--ink)]">
+          <span
+            aria-hidden="true"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--on-ink)]"
+          >
+            <UserRound className="h-3.5 w-3.5" />
           </span>
-        </div>
+          <span className="sr-only">{t('uxOnboarding.warmup.roleYou')}: </span>
+          <span className="truncate">
+            {isRubyAst ? <RubyText text={userRoleLabel} lang={resolvedLanguage} /> : userRoleLabel}
+          </span>
+        </span>
+        <ArrowLeftRight
+          className="h-4 w-4 shrink-0 text-[var(--text-secondary)]"
+          aria-hidden="true"
+        />
+        <span className="inline-flex min-w-0 items-center gap-2 rounded-full border-2 border-[var(--sticker-border-color)] bg-[var(--family-talk-bg)] py-1 pe-3 ps-1 text-xs font-bold text-[var(--family-talk-fg)]">
+          <span
+            aria-hidden="true"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)]"
+          >
+            <Bot className="h-3.5 w-3.5" />
+          </span>
+          <span className="sr-only">{t('uxOnboarding.warmup.roleAi')}: </span>
+          <span className="truncate">
+            {isRubyAst ? <RubyText text={aiRoleLabel} lang={resolvedLanguage} /> : aiRoleLabel}
+          </span>
+        </span>
         {missionBandLabel && (
-          <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-2xs font-bold text-[var(--accent-text)]">
+          <span className="ms-auto rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-2xs font-extrabold text-[var(--accent-text)]">
             {missionBandLabel}
           </span>
         )}
@@ -52,7 +73,7 @@ export function WarmupMissionBrief({
       )}
 
       {missionStarter && (
-        <div className="rounded-xl bg-[var(--bg-surface)]/85 px-3 py-2 text-xs">
+        <div className="rounded-xl border-2 border-dashed border-[var(--border-control-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
           <span className="font-medium text-[var(--text-secondary)]">
             {t('uxOnboarding.warmup.starterLabel')}
           </span>
