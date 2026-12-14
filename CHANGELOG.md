@@ -4,7 +4,7 @@ Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận t�
 
 ## [Unreleased]
 ### `UX-1.8.1` — Stage trên điện thoại phẳng, lướt dễ hơn
-- `fix(ui):` **Bỏ lớp micro ghim trên điện thoại**: Stage thành một trang cuộn liền; nút micro và Turn Pill nằm ngay dưới khung hội thoại trong dòng trang, không còn viền và nền nổi đè khi lướt. Chế độ thi thử và các bài luyện có bảng riêng hiện bảng trước, rồi hội thoại, rồi micro (`SPEC-UX-01` §4.20). Thay cho `HF-05`.
+- `fix(ui):` **Bỏ lớp micro ghim trên điện thoại**: Stage thành một trang cuộn liền; nút micro và Turn Pill nằm ngay dưới khung hội thoại trong dòng trang, không còn viền và nền nổi đè khi lướt. Chế độ thi thử và các bài luyện có bảng riêng hiện bảng trước, rồi hội thoại, rồi micro; mục tiêu và gợi ý luôn nằm sau micro (`SPEC-UX-01` §4.20). Thay cho `HF-05`.
 - `fix(ui):` Nút **Vào nói** của Khởi động và thanh giờ của các chế độ luyện không còn dính trên điện thoại; máy tính giữ nguyên.
 
 ### `UX-1.8` — Màn luyện nói sống động: Khởi động, Stage và thanh pha dạng sticker
