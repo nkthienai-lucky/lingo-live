@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* A mouse or trackpad (desktop). Frosted-glass blur over scrolling content is kept to these
+   devices: on phones and tablets it re-blurs the backdrop every scroll frame (`UX-PERF-12`). */
+@custom-variant fine (@media (hover: hover) and (pointer: fine));
+
 /*
   Design tokens v2 (WP-1.1). Three tiers: theme-independent tokens (`:root` below), per-theme
   semantic tokens (light default + one dark palette), then Tailwind `@theme inline` aliases.
@@ -1152,6 +1156,50 @@ html[data-modality='keyboard'] .ll-card--interactive:focus-visible {
   .scroll-fade-x.sm\:flex-wrap {
     -webkit-mask-image: none;
     mask-image: none;
+  }
+}
+
+/* Touch devices (phones and tablets, `UX-PERF-12`): WebKit on iOS gives every running animation
+   its own composited layer and repaints it when the animation ends, and paints blurred or
+   repeating backgrounds into every new scroll tile. So on touch the screen swap is instant (the
+   cards still rise), only the first six items of a list rise, decorative loops stay still, the
+   collapse fades instead of animating its height, and the canvas keeps its glow without the dot
+   grid. A press only shows once a finger rests 50 ms, so a scroll that starts on a card does not
+   flash it. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  .lingo-screen-in,
+  .lingo-float,
+  .lingo-rise:nth-child(n + 7) {
+    animation: none;
+  }
+
+  .lingo-collapse {
+    transition: opacity 160ms ease;
+  }
+
+  .lingo-canvas-ambient {
+    background-image: linear-gradient(180deg, var(--bg-ambient) 0%, transparent 280px);
+    background-repeat: no-repeat;
+    background-size: 100% 280px;
+  }
+
+  .ll-list-row {
+    contain-intrinsic-size: auto 300px;
+  }
+
+  .ll-list-row:nth-child(-n + 6) {
+    content-visibility: visible;
+  }
+
+  .lingo-press:active:not(:disabled),
+  .ll-btn:active:not(:disabled),
+  .ll-btn--sticker:active:not(:disabled) {
+    transition-delay: 50ms;
   }
 }
 

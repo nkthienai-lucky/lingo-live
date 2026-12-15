@@ -44,7 +44,7 @@ interface ThumbRect {
 /**
  * Accessible pill segmented selector (`role="group"` + `aria-pressed`, or `semantics="radio"` for
  * a roving-tabindex radiogroup) with GPU-composited sliding active thumb
- * (`transform: translate3d`) and graceful fallback when layout metrics are 0.
+ * (2D `transform: translate`, so the thumb is only composited while it moves) and graceful fallback when layout metrics are 0.
  */
 export function SegmentedControl<T extends string | number>({
   ariaLabel,
@@ -195,7 +195,7 @@ export function SegmentedControl<T extends string | number>({
           style={{
             width: `${thumbRect.width}px`,
             height: `${thumbRect.height}px`,
-            transform: `translate3d(${thumbRect.left}px, ${thumbRect.top}px, 0)`,
+            transform: `translate(${thumbRect.left}px, ${thumbRect.top}px)`,
           }}
           className={`pointer-events-none absolute left-0 top-0 z-0 rounded-lg transition-[transform,width,height] duration-200 ease-[var(--ease-spring)] motion-reduce:transition-none ${thumbClasses}`}
         />

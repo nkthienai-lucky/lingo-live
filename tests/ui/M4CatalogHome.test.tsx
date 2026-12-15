@@ -807,6 +807,8 @@ describe('M4-A UI: HomeSpeakingHub, CatalogBrowser, AiExamGeneratorModal & HIGH-
       cleanup();
 
       render(<SettingsScreen />);
+      // A collapsed group builds its body when first opened (`UX-PERF-16`).
+      fireEvent.click(screen.getByTestId('settings-group-toggle-data'));
       expect(screen.getByText('Tài khoản Google & Đồng bộ đám mây')).toBeInTheDocument();
       expect(screen.queryByText('AI Catalog Item Should Not Be BYO')).not.toBeInTheDocument();
       cleanup();

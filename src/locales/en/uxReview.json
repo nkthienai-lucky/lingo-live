@@ -92,7 +92,9 @@
     "undo": "Undo",
     "emptyTitle": "Your mistake log fills itself after your first session",
     "emptyBody": "You don't need to take notes: mistakes are saved automatically and scheduled for review.",
-    "resetFilters": "Reset filters"
+    "resetFilters": "Reset filters",
+    "loadMore": "Show 20 more",
+    "shown": "Showing {{shown}} of {{total}} mistakes"
   },
   "phrase": {
     "recallToggle": "Recall the target language",

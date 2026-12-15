@@ -13,14 +13,39 @@ export function isPrefetchInFlight(): boolean {
   return inFlight > 0;
 }
 
-function runPrefetch(load: () => Promise<unknown>): void {
+function runPrefetch(load: () => Promise<unknown>): Promise<void> {
   started.add(load);
   inFlight += 1;
-  void load()
-    .catch(() => started.delete(load))
+  return load()
+    .then(
+      () => undefined,
+      () => {
+        started.delete(load);
+      },
+    )
     .finally(() => {
       inFlight -= 1;
     });
+}
+
+/** Gap between background loads where the browser has no `requestIdleCallback` (Safari). */
+const IDLE_FALLBACK_GAP_MS = 250;
+/** A background load waits until no touch, scroll or key has happened for this long. */
+const INTERACTION_QUIET_MS = 800;
+let lastInteractionAt = 0;
+let watchingInteraction = false;
+
+function watchInteraction(): void {
+  if (watchingInteraction) {
+    return;
+  }
+  watchingInteraction = true;
+  const mark = () => {
+    lastInteractionAt = Date.now();
+  };
+  for (const type of ['pointerdown', 'touchmove', 'wheel', 'scroll', 'keydown']) {
+    window.addEventListener(type, mark, { passive: true, capture: true });
+  }
 }
 
 /** Quiet period after the `load` event before background prefetch starts. */
@@ -49,25 +74,42 @@ export function prefetchOnIdle(loaders: ReadonlyArray<() => Promise<unknown>>): 
     return () => undefined;
   }
   const idleWindow = window as IdleWindow;
+  watchInteraction();
   let cancelled = false;
   let timer: number | undefined;
   let idleId: number | undefined;
-  const run = () => {
-    for (const load of loaders) {
-      if (cancelled || started.has(load)) {
-        continue;
-      }
-      runPrefetch(load);
+  const pending = [...loaders];
+  // One chunk per idle slot, never several at once: Safari has no `requestIdleCallback`, so a batch
+  // used to start every import in one task and their evaluation landed as a burst of long tasks just
+  // as the user began to scroll Home. A slot waits while a finger is on the screen (`UX-PERF-14`).
+  const waitForIdle = (next: () => void) => {
+    const quietFor = Date.now() - lastInteractionAt;
+    if (quietFor < INTERACTION_QUIET_MS) {
+      timer = window.setTimeout(() => waitForIdle(next), INTERACTION_QUIET_MS - quietFor);
+      return;
+    }
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      idleId = idleWindow.requestIdleCallback(next, { timeout: 4_000 });
+    } else {
+      timer = window.setTimeout(next, IDLE_FALLBACK_GAP_MS);
     }
   };
+  const runNext = () => {
+    if (cancelled) {
+      return;
+    }
+    const load = pending.shift();
+    if (!load) {
+      return;
+    }
+    if (started.has(load)) {
+      runNext();
+      return;
+    }
+    void runPrefetch(load).finally(() => waitForIdle(runNext));
+  };
   const schedule = () => {
-    timer = window.setTimeout(() => {
-      if (typeof idleWindow.requestIdleCallback === 'function') {
-        idleId = idleWindow.requestIdleCallback(run, { timeout: 4_000 });
-      } else {
-        run();
-      }
-    }, PREFETCH_DELAY_MS);
+    timer = window.setTimeout(() => waitForIdle(runNext), PREFETCH_DELAY_MS);
   };
   if (document.readyState === 'complete') {
     schedule();
@@ -91,5 +133,5 @@ export function prefetchNow(load: () => Promise<unknown>): void {
   if (started.has(load)) {
     return;
   }
-  runPrefetch(load);
+  void runPrefetch(load);
 }

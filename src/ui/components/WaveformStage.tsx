@@ -1,6 +1,6 @@
 import '../../locales/lazy/components';
 import { AlertTriangle, Home, KeyRound, Lock, MicOff, Radio, RefreshCw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { MIN_SPEECH_THRESHOLD } from '../../core/scoring/ActiveSpeakingCalculator';
 import { t } from '../../locales';
@@ -27,6 +27,19 @@ export interface WaveformStageProps {
  * `requestAnimationFrame` (never React state) so the 10 Hz `rmsEnergy` stream does not re-render the
  * Stage (`UX-STG-15`, `UX-STG-33`). On mobile the orb is hidden: the Turn Pill in the dock replaces it.
  */
+const ORB_MEDIA = '(min-width: 1024px)';
+
+function subscribeOrbMedia(onChange: () => void): () => void {
+  const query = typeof window.matchMedia === 'function' ? window.matchMedia(ORB_MEDIA) : null;
+  query?.addEventListener?.('change', onChange);
+  return () => query?.removeEventListener?.('change', onChange);
+}
+
+/** No `matchMedia` (tests, old engines): treat the orb as shown so nothing is skipped. */
+function isOrbMediaShown(): boolean {
+  return typeof window.matchMedia !== 'function' || window.matchMedia(ORB_MEDIA).matches;
+}
+
 export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
   const sessionState = useSessionStore((s) => s.sessionState);
   const readySubState = useSessionStore((s) => s.readySubState);
@@ -68,11 +81,21 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
 
   // AI bars follow the real output loudness when the engine can measure it; otherwise (HTML-audio
   // slow path, native engine, reduced motion) they keep the fixed animation (`UX-STG-26`).
+  // The orb is `display: none` below `lg` (phones): its frame loops then only wake the main thread
+  // 60 times a second for nothing, competing with the transcript scroll (`UX-PERF-18`).
+  const isOrbShown = useSyncExternalStore(subscribeOrbMedia, isOrbMediaShown, () => true);
+
   useEffect(() => {
     const reduced =
       document.documentElement.dataset.motion === 'reduce' ||
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-    if (!isAiSpeaking || isAiFinishing || reduced || typeof audio?.getOutputLevel !== 'function') {
+    if (
+      !isOrbShown ||
+      !isAiSpeaking ||
+      isAiFinishing ||
+      reduced ||
+      typeof audio?.getOutputLevel !== 'function'
+    ) {
       setIsAiLevelDriven(false);
       return;
     }
@@ -114,10 +137,10 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
       });
       setIsAiLevelDriven(false);
     };
-  }, [audio, isAiSpeaking, isAiFinishing]);
+  }, [audio, isAiSpeaking, isAiFinishing, isOrbShown]);
 
   useEffect(() => {
-    if (!isUserSpeaking) {
+    if (!isUserSpeaking || !isOrbShown) {
       setIsTooQuiet(false);
       return;
     }
@@ -170,7 +193,7 @@ export function WaveformStage({ onOpenKeyVault }: WaveformStageProps) {
       cancelAnimationFrame(rafId);
       clearInterval(quietTimer);
     };
-  }, [isUserSpeaking]);
+  }, [isUserSpeaking, isOrbShown]);
 
   const getStatusText = (): string => {
     if (isReconnecting && reconnectReason === 'mic_mode_switch') {

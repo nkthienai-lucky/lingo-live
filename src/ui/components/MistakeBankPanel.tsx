@@ -20,6 +20,8 @@ import { useMistakeDuePlan } from './mistakes/useMistakeDuePlan';
 import { SelectField } from './ui/SelectField';
 import '../../locales/lazy/uxReview';
 
+const MISTAKE_PAGE_SIZE = 20;
+
 type StatusFilter = 'all' | 'due' | 'open' | 'resolved' | 'dismissed';
 
 const ALL_MISTAKE_CATEGORIES: ReadonlyArray<MistakeCategory> = [
@@ -60,6 +62,11 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<MistakeCategory | 'all'>('all');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  // Cards come in pages of 20, like History: a long bank used to build every card on each Review
+  // visit (`UX-PERF-15`). A new filter starts again from the first page.
+  const filterKey = `${languageFilter}|${statusFilter}|${categoryFilter}`;
+  const [page, setPage] = useState({ key: filterKey, count: MISTAKE_PAGE_SIZE });
+  const visibleCount = page.key === filterKey ? page.count : MISTAKE_PAGE_SIZE;
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
   const plan = useMistakeDuePlan(languageFilter);
   const actions = useMistakeActions(mistakes, plan, onOpenKeyVault);
@@ -108,6 +115,11 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
       })
       .sort((a, b) => compareMistakesForReview(a, b, at));
   }, [activeMistakes, reviewable, languageFilter, statusFilter, categoryFilter]);
+
+  const pageMistakes = useMemo(
+    () => filteredMistakes.slice(0, visibleCount),
+    [filteredMistakes, visibleCount],
+  );
 
   const handleExportAnkiCsv = async () => {
     setPanelError(null);
@@ -307,7 +319,7 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
-          {filteredMistakes.map((mistake) => (
+          {pageMistakes.map((mistake) => (
             <MistakeCard
               key={mistake.id}
               mistake={mistake}
@@ -327,6 +339,26 @@ export function MistakeBankPanel({ onOpenKeyVault }: MistakeBankPanelProps = {})
             />
           ))}
         </ul>
+      )}
+      {filteredMistakes.length > MISTAKE_PAGE_SIZE && (
+        <div className="flex flex-col items-center gap-2">
+          <p role="status" className="text-xs tabular-nums text-[var(--text-secondary)]">
+            {t('uxReview.bank.shown', {
+              shown: pageMistakes.length,
+              total: filteredMistakes.length,
+            })}
+          </p>
+          {pageMistakes.length < filteredMistakes.length && (
+            <button
+              type="button"
+              data-testid="mistake-load-more"
+              onClick={() => setPage({ key: filterKey, count: visibleCount + MISTAKE_PAGE_SIZE })}
+              className="lingo-press lingo-focusable min-h-11 rounded-xl border border-[var(--border-control)] bg-[var(--surface-control)] px-4 py-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-control-hover)]"
+            >
+              {t('uxReview.bank.loadMore')}
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

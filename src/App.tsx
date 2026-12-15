@@ -1,5 +1,6 @@
 import { BookOpen, Compass, LogIn, Mic, Monitor, Moon, Settings, Sun } from 'lucide-react';
 import {
+  Activity,
   lazy,
   Suspense,
   useDeferredValue,
@@ -42,6 +43,7 @@ import { canReloadNow, reloadApp } from './ui/utils/reloadApp';
 
 const loadKeyVault = () => import('./ui/components/KeyVaultModal');
 const loadStage = () => import('./ui/screens/StageScreen');
+const warmStagePanels = () => loadStage().then((mod) => mod.preloadStagePanels());
 const loadWarmup = () => import('./ui/screens/WarmupScreen');
 const loadExplore = () => import('./ui/screens/ExploreScreen');
 const loadReview = () => import('./ui/screens/ReviewScreen');
@@ -88,6 +90,13 @@ const LAZY_SCREENS: Partial<Record<AppScreen, { isLoaded: () => boolean }>> = {
   review: ReviewScreen,
   settings: SettingsScreen,
 };
+
+const TAB_SCREENS = ['home', 'explore', 'review', 'settings'] as const;
+type TabScreen = (typeof TAB_SCREENS)[number];
+
+function isTabScreen(screen: AppScreen): screen is TabScreen {
+  return (TAB_SCREENS as readonly AppScreen[]).includes(screen);
+}
 
 function isScreenReady(screen: AppScreen): boolean {
   return LAZY_SCREENS[screen]?.isLoaded() ?? true;
@@ -224,6 +233,17 @@ export function App() {
   const deferredScreen = useDeferredValue(screen);
   const shownScreen = isScreenReady(screen) ? screen : deferredScreen;
   const isScreenPending = shownScreen !== screen;
+  // Tabs stay mounted (hidden) after their first visit, so going back to one only shows it again
+  // instead of rebuilding its whole tree inside the tap (`UX-PERF-11`).
+  // Entering a session flow drops them, so Warmup/Stage/Debrief run with the tabs unmounted.
+  const [visitedTabs, setVisitedTabs] = useState<TabScreen[]>([]);
+  if (isTabScreen(shownScreen)) {
+    if (!visitedTabs.includes(shownScreen)) {
+      setVisitedTabs([...visitedTabs, shownScreen]);
+    }
+  } else if (visitedTabs.length > 0) {
+    setVisitedTabs([]);
+  }
   const [isKeyVaultOpen, setIsKeyVaultOpen] = useState(false);
   const [bootAttempt, setBootAttempt] = useState(0);
   const [chunkFailed, setChunkFailed] = useState(false);
@@ -389,8 +409,20 @@ export function App() {
       loadKeyVault,
       WarmupScreen.preload,
       StageScreen.preload,
+      DebriefScreen.preload,
     ]);
   }, [bootstrapped]);
+
+  // The next step of a session flow is warmed as soon as the current one is on screen, so tapping
+  // "Vào nói" or "Kết thúc" never waits for a download and parse (`UX-PERF-14`).
+  useEffect(() => {
+    if (shownScreen === 'warmup') {
+      prefetchNow(StageScreen.preload);
+      prefetchNow(warmStagePanels);
+    } else if (shownScreen === 'stage') {
+      prefetchNow(DebriefScreen.preload);
+    }
+  }, [shownScreen]);
 
   useDocumentTitle(t(SCREEN_TITLE_KEY[screen]));
 
@@ -443,7 +475,8 @@ export function App() {
     }
 
     const focusLandmark = (): boolean => {
-      const target = container.querySelector<HTMLElement>('main h1, main');
+      const active = container.querySelector<HTMLElement>('[data-screen-active]') ?? container;
+      const target = active.querySelector<HTMLElement>('main h1, main');
       if (!target) {
         return false;
       }
@@ -579,7 +612,7 @@ export function App() {
         >
           {t('uxShell.skipToContent')}
         </a>
-        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-[var(--safe-top,env(safe-area-inset-top,0px))] [box-shadow:0_1px_0_var(--border-subtle)] sm:bg-[var(--bg-surface)]/92 sm:backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] pt-[var(--safe-top,env(safe-area-inset-top,0px))] [box-shadow:0_1px_0_var(--border-subtle)] sm:fine:bg-[var(--bg-surface)]/92 sm:fine:backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-6xl flex-nowrap items-center justify-between gap-2 px-[max(1rem,var(--safe-left,env(safe-area-inset-left,0px)))] pr-[max(1rem,var(--safe-right,env(safe-area-inset-right,0px)))]">
             <button
               type="button"
@@ -679,7 +712,7 @@ export function App() {
           className={
             isCompactStageHeader
               ? 'hidden'
-              : 'fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 gap-1 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:bg-[var(--bg-surface)]/95 lg:backdrop-blur-md lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-14 lg:flex lg:w-20 lg:flex-col lg:gap-1.5 lg:border-r lg:border-t-0 lg:px-2 lg:py-4'
+              : 'fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 gap-1 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:fine:bg-[var(--bg-surface)]/95 lg:fine:backdrop-blur-md lg:inset-x-auto lg:bottom-0 lg:left-0 lg:top-14 lg:flex lg:w-20 lg:flex-col lg:gap-1.5 lg:border-r lg:border-t-0 lg:px-2 lg:py-4'
           }
         >
           {NAV_ITEMS.map(({ id, labelKey, Icon, load }) => {
@@ -767,34 +800,54 @@ export function App() {
               )
             ) : (
               <Suspense fallback={<ScreenSkeleton screen={shownScreen} testId="screen-skeleton" />}>
-                <div
-                  key={`${shownScreen}:${localeVersion}`}
-                  className="lingo-screen-in"
-                  data-screen-pending={isScreenPending || undefined}
-                  aria-busy={isScreenPending || undefined}
-                >
-                  {shownScreen === 'home' && (
-                    <HomeScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                <div key={localeVersion} className="contents">
+                  {TAB_SCREENS.map((id) =>
+                    visitedTabs.includes(id) ? (
+                      <Activity key={id} mode={shownScreen === id ? 'visible' : 'hidden'}>
+                        <div
+                          className="lingo-screen-in"
+                          data-screen-id={id}
+                          data-screen-active={shownScreen === id || undefined}
+                          data-screen-pending={(shownScreen === id && isScreenPending) || undefined}
+                          aria-busy={(shownScreen === id && isScreenPending) || undefined}
+                        >
+                          {id === 'home' && (
+                            <HomeScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                          )}
+                          {id === 'explore' && (
+                            <ExploreScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                          )}
+                          {id === 'review' && (
+                            <ReviewScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                          )}
+                          {id === 'settings' && <SettingsScreen />}
+                        </div>
+                      </Activity>
+                    ) : null,
                   )}
-                  {shownScreen === 'warmup' && (
-                    <WarmupScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                  {!isTabScreen(shownScreen) && (
+                    <div
+                      key={shownScreen}
+                      className="lingo-screen-in"
+                      data-screen-id={shownScreen}
+                      data-screen-active
+                      data-screen-pending={isScreenPending || undefined}
+                      aria-busy={isScreenPending || undefined}
+                    >
+                      {shownScreen === 'warmup' && (
+                        <WarmupScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                      )}
+                      {shownScreen === 'stage' && (
+                        <StageScreen
+                          isKeyVaultOpen={isKeyVaultOpen}
+                          onOpenKeyVault={() => setIsKeyVaultOpen(true)}
+                        />
+                      )}
+                      {shownScreen === 'debrief' && (
+                        <DebriefScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
+                      )}
+                    </div>
                   )}
-                  {shownScreen === 'stage' && (
-                    <StageScreen
-                      isKeyVaultOpen={isKeyVaultOpen}
-                      onOpenKeyVault={() => setIsKeyVaultOpen(true)}
-                    />
-                  )}
-                  {shownScreen === 'debrief' && (
-                    <DebriefScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
-                  )}
-                  {shownScreen === 'explore' && (
-                    <ExploreScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
-                  )}
-                  {shownScreen === 'review' && (
-                    <ReviewScreen onOpenKeyVault={() => setIsKeyVaultOpen(true)} />
-                  )}
-                  {shownScreen === 'settings' && <SettingsScreen />}
                 </div>
               </Suspense>
             )}

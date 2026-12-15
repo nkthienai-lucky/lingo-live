@@ -1388,21 +1388,28 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
     if (!adapters) {
       pendingBootSettings = { ...pendingBootSettings, ...patch };
     }
+    // The tap shows at once and the write follows: waiting for IndexedDB first left switches,
+    // stars and pickers dead for one database round trip on a phone (`UX-PERF-17`). A failed write
+    // puts the earlier settings back, unless a newer change already replaced this one.
+    const previousTheme = get().theme;
+    set((state) => ({
+      settings: next,
+      theme: next.theme ?? state.theme,
+    }));
     if (adapters) {
       try {
         await adapters.localDb.saveSettings(next);
       } catch (err) {
         const appErr = toAppError(err, 'LL-DB-603');
+        if (get().settings === next) {
+          set({ settings: current, theme: previousTheme });
+        }
         if (!options?.silent) {
           set({ lastAppError: appErr });
         }
         throw appErr;
       }
     }
-    set((state) => ({
-      settings: next,
-      theme: next.theme ?? state.theme,
-    }));
     if (patch.syncCursor === undefined && patch.lastSyncedAt === undefined) {
       scheduleAutoGoogleSync(get);
     }
@@ -2882,6 +2889,26 @@ export const useAppStore = create<AppStoreState>()((set, get) => ({
             .updateSettings({ syncIncludeApiKeys: false })
             .catch(() => undefined);
         }
+      }
+      if (
+        result.pulled === 0 &&
+        !result.vaultUnlocked &&
+        !result.vaultDecryptFailed &&
+        !result.vaultRemoved
+      ) {
+        // Nothing came down: the local records are already what the store holds, so only the sync
+        // bookkeeping is read back. Reloading every list here re-rendered the whole app a few
+        // seconds after each settings tap for signed-in learners (`UX-PERF-17`).
+        const stored = await adapters.localDb.getSettings();
+        set((state) => ({
+          settings: {
+            ...state.settings,
+            syncCursor: stored.syncCursor,
+            lastSyncedAt: stored.lastSyncedAt,
+          },
+          syncLastResult: result,
+        }));
+        return result;
       }
       const snapshot = await loadDomainSnapshot(adapters);
       const curState = get();
