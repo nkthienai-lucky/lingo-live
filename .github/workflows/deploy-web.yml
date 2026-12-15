@@ -153,17 +153,19 @@ jobs:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
 
+      - name: Cache Ubuntu packages for Playwright
+        if: ${{ steps.deploy.outputs.deployment-url != '' }}
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-debs-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+          restore-keys: apt-debs-${{ runner.os }}-chromium-
+
       - name: Install Playwright Chromium for Post-Deploy Smoke
         if: ${{ steps.deploy.outputs.deployment-url != '' }}
-        run: |
-          # apt mirrors on shared runners occasionally fail (exit 100); retry before failing the job.
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps chromium && exit 0
-            echo "playwright install attempt $attempt failed; retrying"
-            sudo apt-get update >/dev/null 2>&1 || true
-            sleep 10
-          done
-          exit 1
+        # Each apt attempt is capped at 5 min and retried on another mirror (see the script).
+        timeout-minutes: 18
+        run: scripts/ci-install-playwright.sh chromium
 
       - name: Post-Deploy Playwright Live PWA Smoke Check
         if: ${{ steps.deploy.outputs.deployment-url != '' }}

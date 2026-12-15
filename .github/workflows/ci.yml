@@ -107,6 +107,9 @@ jobs:
   e2e:
     name: E2E (${{ matrix.name }})
     runs-on: ubuntu-latest
+    # A normal shard takes 3-5 min. Without a cap a stalled apt mirror kept a shard (and the
+    # production deploy behind it) waiting for 30+ min on 2026-12-14.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -149,16 +152,17 @@ jobs:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
 
+      - name: Cache Ubuntu packages for Playwright
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-debs-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: apt-debs-${{ runner.os }}-${{ matrix.browser }}-
+
       - name: Install Playwright browser (${{ matrix.browser }})
-        run: |
-          # apt mirrors on shared runners occasionally fail (exit 100); retry before failing the job.
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps ${{ matrix.browser }} && exit 0
-            echo "playwright install attempt $attempt failed; retrying"
-            sudo apt-get update >/dev/null 2>&1 || true
-            sleep 10
-          done
-          exit 1
+        # Each apt attempt is capped at 5 min and retried on another mirror (see the script).
+        timeout-minutes: 18
+        run: scripts/ci-install-playwright.sh ${{ matrix.browser }}
 
       - name: Playwright ${{ matrix.name }}
         run: npx playwright test --project=${{ matrix.project }} ${{ matrix.args }}
