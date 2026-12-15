@@ -1,5 +1,5 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSettingsGroupsStore } from './groupsStore';
 
 export interface SettingsGroupProps {
@@ -36,6 +36,12 @@ export function SettingsGroup({
   const panelId = `settings-group-${id}-panel`;
   const summaryId = `settings-group-${id}-summary`;
   const isOpen = useSettingsGroupsStore((s) => s.open[id] ?? true);
+  // A closed group's body is only built once the group is first opened, then kept (unsaved input
+  // still survives a collapse). Settings used to build all eight bodies on every visit (`UX-PERF-16`).
+  const [hasOpened, setHasOpened] = useState(isOpen);
+  if (isOpen && !hasOpened) {
+    setHasOpened(true);
+  }
   const toggle = useSettingsGroupsStore((s) => s.toggle);
   const danger = tone === 'danger';
   return (
@@ -90,8 +96,12 @@ export function SettingsGroup({
         hidden={!isOpen}
         className={isOpen ? 'flex flex-col gap-5 px-4 pb-5 pt-1' : 'hidden'}
       >
-        {description && <p className="text-xs text-[var(--text-secondary)]">{description}</p>}
-        {children}
+        {hasOpened && (
+          <>
+            {description && <p className="text-xs text-[var(--text-secondary)]">{description}</p>}
+            {children}
+          </>
+        )}
       </div>
     </section>
   );

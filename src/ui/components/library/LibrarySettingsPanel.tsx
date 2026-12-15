@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../../../locales';
 import { useAppStore } from '../../../state/appStore';
 import { AccessibilitySection } from '../settings/AccessibilitySection';
@@ -37,14 +37,19 @@ export function LibrarySettingsPanel() {
   const clearSettingsFocusSection = useAppStore((s) => s.clearSettingsFocusSection);
   const exportBackupBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // First visit: show a short list of collapsed groups. A layout effect, so there is no open -> closed flash.
-  useLayoutEffect(() => {
+  // First visit: show a short list of collapsed groups. Collapsed before the groups first render, so
+  // there is no open -> closed flash and a closed group never builds its body (`UX-PERF-16`). Only
+  // the groups below subscribe to this store and none is mounted yet, so writing it here is safe.
+  useState(() => {
     // A learner who already has a key sees the calm list (everything closed, summaries visible); one
     // without a key lands on the group that gets them speaking.
     const hasKey = useAppStore.getState().apiKeys.some((k) => k.isActive);
     useSettingsGroupsStore.getState().initCollapsed(GROUP_IDS, hasKey ? [] : ['connect']);
-  }, []);
+    return null;
+  });
 
+  const groupsOpen = useSettingsGroupsStore((s) => s.open);
+  const focusRetriedRef = useRef(false);
   useEffect(() => {
     if (!settingsFocusSection) {
       return;
@@ -62,12 +67,18 @@ export function LibrarySettingsPanel() {
         : settingsFocusSection === 'sync'
           ? syncHeading
           : document.getElementById('settings-model-override');
+    if (!target && !focusRetriedRef.current) {
+      // The group's body is built when it opens: this effect runs again once it has rendered.
+      focusRetriedRef.current = true;
+      return;
+    }
+    focusRetriedRef.current = false;
     if (target) {
       target.scrollIntoView?.({ block: 'center' });
       target.focus({ preventScroll: true });
     }
     clearSettingsFocusSection();
-  }, [settingsFocusSection, clearSettingsFocusSection]);
+  }, [settingsFocusSection, clearSettingsFocusSection, groupsOpen]);
 
   return (
     <div className="flex flex-col gap-4">

@@ -90,7 +90,9 @@
     "undo": "Hoàn tác",
     "emptyTitle": "Sổ lỗi sẽ tự điền sau buổi nói đầu tiên",
     "emptyBody": "Bạn không cần ghi chép gì: lỗi được lưu tự động và xếp lịch ôn cho bạn.",
-    "resetFilters": "Đặt lại bộ lọc"
+    "resetFilters": "Đặt lại bộ lọc",
+    "loadMore": "Xem thêm 20 lỗi",
+    "shown": "Đang hiển thị {{shown}} / {{total}} lỗi"
   },
   "phrase": {
     "recallToggle": "Tự nhớ L2",

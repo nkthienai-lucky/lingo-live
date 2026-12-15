@@ -359,12 +359,21 @@ function lookup(key: string): string | null {
   return (active ? lookupPath(active, key) : null) ?? lookupPath(viDictionary, key);
 }
 
+// One `Intl.PluralRules` per locale: building one per counted string was a measurable cost when a
+// long list (mistake cards, catalog cards) renders hundreds of `t(key, { count })` (`UX-PERF-13`).
+const pluralRulesByLocale = new Map<string, Intl.PluralRules | null>();
+
 function pluralCategory(count: number): string {
-  try {
-    return new Intl.PluralRules(activeLocale).select(count);
-  } catch {
-    return 'other';
+  let rules = pluralRulesByLocale.get(activeLocale);
+  if (rules === undefined) {
+    try {
+      rules = new Intl.PluralRules(activeLocale);
+    } catch {
+      rules = null;
+    }
+    pluralRulesByLocale.set(activeLocale, rules);
   }
+  return rules ? rules.select(count) : 'other';
 }
 
 /**

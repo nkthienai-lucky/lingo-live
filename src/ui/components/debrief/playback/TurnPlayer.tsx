@@ -157,7 +157,7 @@ export function TurnPlayer({ sessionId, turn, turnNumber, storeBlob }: TurnPlaye
         <audio
           ref={audioRef}
           src={audioUrl}
-          preload="metadata"
+          preload="none"
           aria-label={t('components.debriefScoreCard.turnAudioLabel', { index: turnNumber })}
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration;

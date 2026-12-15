@@ -6,6 +6,10 @@ import { test, type Page } from '@playwright/test';
  * content first shows, when it has settled (no skeleton/shimmer, entrance animations done; decorative loops ignored),
  * whether a loading skeleton flashed, and main-thread long tasks. It also scrolls the catalog and
  * counts slow frames. Results are printed as one JSON line prefixed with `PERF_RESULT`.
+ *
+ * `tapMs` is the time the tap's own task blocks the main thread (nothing can paint meanwhile). The
+ * profile is seeded with 150 mistakes so Review is measured with a realistic bank (`UX-PERF-19`), and
+ * a marker only counts once it is visible (tabs kept mounted stay in the DOM while hidden).
  */
 
 type TabId = 'home' | 'explore' | 'review' | 'settings';
@@ -17,11 +21,59 @@ const MARKER: Record<TabId, string> = {
   settings: '[data-testid^="settings-group-toggle-"]',
 };
 
-const SEQUENCE: TabId[] = ['explore', 'review', 'settings', 'home', 'explore', 'review', 'home'];
+const SEQUENCE: TabId[] = [
+  'explore',
+  'review',
+  'settings',
+  'home',
+  'explore',
+  'review',
+  'settings',
+  'home',
+];
+
+const SEEDED_MISTAKES = 150;
+
+async function seedMistakes(page: Page): Promise<void> {
+  await page.evaluate(async (count) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('lingo_live_db');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const categories = ['ending_sound', 'grammar_tense', 'word_choice', 'fluency_filler'];
+    const now = Date.now();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('mistakes', 'readwrite');
+      const store = tx.objectStore('mistakes');
+      for (let i = 0; i < count; i += 1) {
+        store.put({
+          id: `perf-mistake-${i}`,
+          language: 'en',
+          category: categories[i % categories.length],
+          patternSummary: `Pattern ${i}: past tense after "yesterday"`,
+          userUtterance: `Yesterday I go to the market and buy ${i} apples.`,
+          correctedUtterance: `Yesterday I went to the market and bought ${i} apples.`,
+          explanationVi: 'Có "yesterday" thì động từ chia ở quá khứ.',
+          occurrences: 1 + (i % 4),
+          resolvedCount: 0,
+          status: 'open',
+          lastSeenAt: now - i * 60_000,
+          updatedAt: now - i * 60_000,
+          dueAt: now - 3_600_000,
+        });
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, SEEDED_MISTAKES);
+}
 
 interface SwitchResult {
   tab: TabId;
   visit: number;
+  tapMs: number;
   firstContentMs: number;
   settledMs: number;
   skeletonShown: boolean;
@@ -56,13 +108,20 @@ async function measureSwitch(page: Page, tab: TabId): Promise<Omit<SwitchResult,
       }
       const t0 = performance.now();
       button.click();
+      const tapMs = performance.now() - t0;
 
       const ENTRANCE = new Set(['lingo-screen-fade', 'lingo-panel-in', 'lingo-rise']);
-      const shell = () => document.querySelector('main')?.parentElement?.parentElement ?? document;
-      const contentShown = () => {
-        const el = document.querySelector(marker);
-        return Boolean(el) && !document.querySelector('[data-screen-pending]');
-      };
+      const shell = () =>
+        document.querySelector('[data-screen-active]') ??
+        document.querySelector('main')?.parentElement?.parentElement ??
+        document;
+      const isVisible = (el: Element) =>
+        typeof (el as HTMLElement).checkVisibility === 'function'
+          ? (el as HTMLElement).checkVisibility()
+          : (el as HTMLElement).offsetParent !== null;
+      const contentShown = () =>
+        Array.from(document.querySelectorAll(marker)).some(isVisible) &&
+        !document.querySelector('[data-screen-pending]');
       const settled = () => {
         if (!contentShown()) {
           return false;
@@ -108,6 +167,7 @@ async function measureSwitch(page: Page, tab: TabId): Promise<Omit<SwitchResult,
       mo.disconnect();
       return {
         tab,
+        tapMs: Math.round(tapMs),
         firstContentMs: Math.round(firstContentMs),
         settledMs: Math.round(settledMs),
         skeletonShown,
@@ -153,6 +213,9 @@ async function measureScroll(
 test('tab switches and catalog scroll on a slowed phone', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await page.goto('/');
+  await page.locator(MARKER.home).waitFor({ state: 'visible', timeout: 30_000 });
+  await seedMistakes(page);
+  await page.reload();
   await page.locator(MARKER.home).waitFor({ state: 'visible', timeout: 30_000 });
   // A learner reads Home for a few seconds before the first tap; background prefetch may run here.
   await page.waitForTimeout(8_000);

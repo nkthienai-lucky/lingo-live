@@ -152,7 +152,7 @@ export function useDialogFocus({
     const focusables = getFocusableElements(dialogEl);
     const initialTarget = initialFocusRef?.current ?? focusables[0] ?? dialogEl;
     if (initialTarget && typeof initialTarget.focus === 'function') {
-      initialTarget.focus();
+      initialTarget.focus({ preventScroll: true });
     }
 
     const isTop = () => dialogStack[dialogStack.length - 1] === entry;
@@ -235,7 +235,7 @@ export function useDialogFocus({
         previousActive.isConnected &&
         typeof previousActive.focus === 'function'
       ) {
-        previousActive.focus();
+        previousActive.focus({ preventScroll: true });
       }
     };
   }, [isOpen, dialogRef, initialFocusRef]);

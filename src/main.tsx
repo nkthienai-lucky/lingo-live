@@ -19,7 +19,10 @@ const isNativeTarget = target === 'capacitor' || target === 'tauri';
 if (typeof document !== 'undefined') {
   const rootHtml = document.documentElement;
   const markPointer = () => {
-    rootHtml.dataset.modality = 'pointer';
+    // Only on a change: rewriting the attribute on every tap restyles the whole page.
+    if (rootHtml.dataset.modality !== 'pointer') {
+      rootHtml.dataset.modality = 'pointer';
+    }
   };
   const markKeyboard = (event: KeyboardEvent) => {
     if (
@@ -30,7 +33,9 @@ if (typeof document !== 'undefined') {
     ) {
       return;
     }
-    rootHtml.dataset.modality = 'keyboard';
+    if (rootHtml.dataset.modality !== 'keyboard') {
+      rootHtml.dataset.modality = 'keyboard';
+    }
   };
   document.addEventListener('pointerdown', markPointer, { passive: true });
   document.addEventListener('keydown', markKeyboard, { passive: true });

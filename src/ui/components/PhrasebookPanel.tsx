@@ -1,7 +1,7 @@
 import '../../locales/lazy/components';
 import { Bookmark, Download, Eye, EyeOff, Play } from 'lucide-react';
 import { InlineAlert } from './ui/InlineAlert';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { useSessionStore } from '../../state/sessionStore';
@@ -66,14 +66,16 @@ export function PhrasebookPanel({ onOpenKeyVault }: PhrasebookPanelProps = {}) {
 
   const duePracticeTarget = useDuePracticeTarget(activePhrases, languageFilter, preferredLanguage);
 
+  // Typing stays instant: the list re-filters a frame behind the keystroke (`UX-PERF-15`).
+  const deferredQuery = useDeferredValue(searchQuery);
   const filteredPhrases = useMemo(
     () =>
       filterPhrases(activePhrases, {
         language: languageFilter,
-        query: searchQuery,
+        query: deferredQuery,
         mastery: masteryFilter,
       }),
-    [activePhrases, languageFilter, searchQuery, masteryFilter],
+    [activePhrases, languageFilter, deferredQuery, masteryFilter],
   );
 
   const handleConfirmDelete = async (id: string) => {

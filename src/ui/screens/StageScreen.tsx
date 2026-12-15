@@ -14,7 +14,16 @@ import {
   Subtitles,
   X,
 } from 'lucide-react';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import { t } from '../../locales';
 import { useAppStore } from '../../state/appStore';
 import { resolveExamStrictness } from '../../state/examHelpers';
@@ -40,24 +49,50 @@ import { useStageShortcuts } from '../hooks/useStageShortcuts';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { formatTrackLabel, formatTrainingModeLabel } from '../utils/languageHelpers';
 import { formatUiError } from '../utils/formatUiError';
+import { lazyPreload } from '../utils/lazyPreload';
 
 /** Memoised so the Stage's own state (hint, dialogs) does not re-segment every transcript turn (`UX-XC-35`). */
 const MemoTranscriptPane = memo(TranscriptPane);
 
 const INFO_PILL_MS = 4_000;
 
-const ShadowingStage = lazy(() => import('../components/ShadowingStage'));
-const ExamStagePanel = lazy(() => import('../components/mode/ExamStagePanel'));
-const GuidedTemplatesBar = lazy(() => import('../components/GuidedTemplatesBar'));
-const StageContextRail = lazy(() => import('../components/stage/StageContextRail'));
-const InterpretControls = lazy(() => import('../components/m3/InterpretControls'));
-const DiaryTimerBar = lazy(() => import('../components/m3/DiaryTimerBar'));
-const Drill432Panel = lazy(() => import('../components/m3/Drill432Panel'));
-const ReflexStageBar = lazy(() => import('../components/m4/ReflexStageBar'));
-const PronunciationDrillPanel = lazy(() => import('../components/m4/PronunciationDrillPanel'));
-const RetellPhaseBar = lazy(() => import('../components/m4/RetellPhaseBar'));
-const CoachRecastSpotlight = lazy(() => import('../components/m4/CoachRecastSpotlight'));
-const DebateStagePanel = lazy(() => import('../components/m4/DebateStagePanel'));
+const ShadowingStage = lazyPreload(() => import('../components/ShadowingStage'));
+const ExamStagePanel = lazyPreload(() => import('../components/mode/ExamStagePanel'));
+const GuidedTemplatesBar = lazyPreload(() => import('../components/GuidedTemplatesBar'));
+const StageContextRail = lazyPreload(() => import('../components/stage/StageContextRail'));
+const InterpretControls = lazyPreload(() => import('../components/m3/InterpretControls'));
+const DiaryTimerBar = lazyPreload(() => import('../components/m3/DiaryTimerBar'));
+const Drill432Panel = lazyPreload(() => import('../components/m3/Drill432Panel'));
+const ReflexStageBar = lazyPreload(() => import('../components/m4/ReflexStageBar'));
+const PronunciationDrillPanel = lazyPreload(
+  () => import('../components/m4/PronunciationDrillPanel'),
+);
+const RetellPhaseBar = lazyPreload(() => import('../components/m4/RetellPhaseBar'));
+const CoachRecastSpotlight = lazyPreload(() => import('../components/m4/CoachRecastSpotlight'));
+const DebateStagePanel = lazyPreload(() => import('../components/m4/DebateStagePanel'));
+
+/**
+ * Warms the Stage's own panels while Warmup is on screen: plain `lazy()` showed a shimmer and then
+ * popped the panel in on every first Stage entry, shifting the transcript and the mic (`UX-PERF-18`).
+ */
+export function preloadStagePanels(): void {
+  for (const panel of [
+    StageContextRail,
+    GuidedTemplatesBar,
+    CoachRecastSpotlight,
+    ExamStagePanel,
+    ShadowingStage,
+    InterpretControls,
+    DiaryTimerBar,
+    Drill432Panel,
+    ReflexStageBar,
+    PronunciationDrillPanel,
+    RetellPhaseBar,
+    DebateStagePanel,
+  ]) {
+    void panel.preload();
+  }
+}
 
 export interface StageScreenProps {
   isKeyVaultOpen?: boolean;
@@ -74,7 +109,13 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const activeTrack = useSessionStore((s) => s.activeTrack);
   const activeTargetBand = useSessionStore((s) => s.activeTargetBand);
   const activeMode = useSessionStore((s) => s.activeMode);
-  const examState = useSessionStore((s) => s.examState);
+  // Primitive selectors only: the exam clock ticks every second and token usage updates with each
+  // server message, and selecting those objects re-rendered the whole Stage each time (`UX-PERF-18`).
+  const hasExam = useSessionStore((s) => s.examState !== null);
+  const examQuestionIndex = useSessionStore((s) => s.examState?.questionIndex ?? 0);
+  const examQuestionCount = useSessionStore((s) => s.examState?.questions.length ?? 0);
+  const examPhase = useSessionStore((s) => s.examState?.phase ?? null);
+  const examHasTimeLeft = useSessionStore((s) => (s.examState?.remainingSec ?? 0) > 0);
   const activeTwistApplied = useSessionStore((s) => s.activeTwistApplied);
   const twistRevealedOnStage = useSessionStore((s) => s.twistRevealedOnStage);
   const triggerMidSessionTwist = useSessionStore((s) => s.triggerMidSessionTwist);
@@ -88,8 +129,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const replayRetellStory = useSessionStore((s) => s.replayRetellStory);
   const cycleTranscriptLevel = useSessionStore((s) => s.cycleTranscriptLevel);
   const examStrictness = useSessionStore((s) => s.examStrictness);
-  const examRemainingSec = useSessionStore((s) => s.examState?.remainingSec ?? 0);
-  const tpmRatio = useSessionStore((s) => s.tpmTokens / Math.max(1, s.tpmLimit));
+  const isTpmHigh = useSessionStore((s) => s.tpmTokens / Math.max(1, s.tpmLimit) >= 0.75);
   const tpmWarning = useSessionStore((s) => s.tpmWarning);
 
   const setActiveScreen = useAppStore((s) => s.setActiveScreen);
@@ -197,10 +237,8 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
   const isExamIncomplete =
     isActiveLiveSession &&
     activeMode === 'exam_sim' &&
-    examState !== null &&
-    (examState.questionIndex < examState.questions.length - 1 ||
-      examState.phase !== 'speak' ||
-      examState.remainingSec > 0);
+    hasExam &&
+    (examQuestionIndex < examQuestionCount - 1 || examPhase !== 'speak' || examHasTimeLeft);
 
   const handleRequestEndSession = useCallback(() => {
     if (sessionState === 'ErrorFallback') {
@@ -422,8 +460,8 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
     </>
   );
 
-  const completedExamCount = examState ? examState.questionIndex : 0;
-  const totalExamCount = examState ? examState.questions.length : 0;
+  const completedExamCount = hasExam ? examQuestionIndex : 0;
+  const totalExamCount = hasExam ? examQuestionCount : 0;
 
   // Mic permission / lost-device errors are handled next to the mic itself (MicPttControl).
   const hasStageError =
@@ -518,7 +556,7 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
           <div className="col-span-2 flex flex-wrap items-center justify-between gap-2.5 empty:hidden border-t border-[var(--border-subtle)]/60 pt-2 lg:order-2 lg:col-span-1 lg:gap-4 lg:border-t-0 lg:pt-0">
             {!isStrictExam && <ActiveClock />}
 
-            {(!isStrictExam || tpmWarning || tpmRatio >= 0.75) && <TpmGuardMeter />}
+            {(!isStrictExam || tpmWarning || isTpmHigh) && <TpmGuardMeter />}
           </div>
         </header>
 
@@ -825,12 +863,11 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
         }}
       />
 
-      <ConfirmEndExamModal
+      <LiveConfirmEndExamModal
         isOpen={isConfirmEndOpen}
         completedCount={completedExamCount}
         totalCount={totalExamCount}
         strict={isStrictExam}
-        remainingSec={examRemainingSec}
         onCancel={() => setIsConfirmEndOpen(false)}
         onConfirm={() => {
           setIsConfirmEndOpen(false);
@@ -839,4 +876,12 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
       />
     </>
   );
+}
+
+/** Reads the exam clock itself, so its 1 s ticks re-render only this dialog (`UX-PERF-18`). */
+function LiveConfirmEndExamModal(
+  props: Omit<ComponentProps<typeof ConfirmEndExamModal>, 'remainingSec'>,
+) {
+  const remainingSec = useSessionStore((s) => s.examState?.remainingSec ?? 0);
+  return <ConfirmEndExamModal {...props} remainingSec={remainingSec} />;
 }
