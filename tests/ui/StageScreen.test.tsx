@@ -994,8 +994,8 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       expect(transcript.className).toContain('max-lg:order-3');
       expect(screen.getByTestId('stage-mic-dock').className).toContain('max-lg:order-4');
       expect(screen.getByTestId('stage-mode-panels').className).toContain('max-lg:order-2');
-      expect(transcript.className).not.toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
-      expect(transcript.className).toContain('max-lg:h-[clamp(8rem,24dvh,14rem)]');
+      expect(transcript.className).not.toContain('max-lg:h-[clamp(10rem,32svh,22rem)]');
+      expect(transcript.className).toContain('max-lg:h-[clamp(8rem,24svh,14rem)]');
 
       const header = await screen.findByTestId('exam-countdown-timer');
       expect(
@@ -1013,7 +1013,7 @@ describe('Task 5 UI: StageScreen & Speaking / Exam Sim Components', () => {
       const transcript = screen.getByTestId('stage-transcript-region');
       expect(transcript.className).toContain('max-lg:order-2');
       // A definite height: `max-height` collapsed the pane to 0px on phones and hid the transcript.
-      expect(transcript.className).toContain('max-lg:h-[clamp(10rem,32dvh,22rem)]');
+      expect(transcript.className).toContain('max-lg:h-[clamp(10rem,32svh,22rem)]');
       expect(transcript.className).not.toContain('max-h-');
     });
   });

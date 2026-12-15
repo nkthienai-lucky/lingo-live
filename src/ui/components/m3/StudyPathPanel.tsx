@@ -95,8 +95,13 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
     ? (propLanguage ?? settings.preferredLanguage)
     : 'en';
   const [selectedLang, setSelectedLang] = useState<string>(initialLang);
-  const [pack, setPack] = useState<StudyPathPack | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  // A cached pack renders on the first frame; otherwise start in the loading state, never in the
+  // "no path" state that used to flash before the skeleton on every visit (`UX-PERF-06`).
+  const [pack, setPack] = useState<StudyPathPack | null>(() => {
+    const entry = manifest?.studyPaths?.find((item) => item.language === initialLang);
+    return (entry && packLoader.peekStudyPathPack?.(entry.path)) || null;
+  });
+  const [isLoading, setIsLoading] = useState(() => pack === null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
@@ -119,6 +124,13 @@ export function StudyPathPanel({ language: propLanguage, onOpenKeyVault }: Study
     let cancelled = false;
     const loadPack = async () => {
       setLoadError(null);
+      const cachedEntry = manifest?.studyPaths?.find((item) => item.language === selectedLang);
+      const cached = cachedEntry ? packLoader.peekStudyPathPack?.(cachedEntry.path) : undefined;
+      if (cached) {
+        setPack(cached);
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
       try {
         const activeManifest = manifest ?? (await packLoader.loadManifest());

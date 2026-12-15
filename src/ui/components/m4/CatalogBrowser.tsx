@@ -1,7 +1,7 @@
 import '../../../locales/lazy/components';
 import '../../../locales/lazy/nav';
 import { Dices, Library } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { stripJaRubyAnnotations } from '../../../core/languages/JaRubyParser';
 import {
   deriveTrackFromCatalog,
@@ -38,6 +38,23 @@ import { CatalogEmpty, CatalogLoadError, CatalogSkeleton } from './CatalogStates
 import { foldForSearch, pickCardMode } from './catalogDisplay';
 import { formatDomainLabel } from './catalogLabels';
 import { STICKER_FRAME } from './catalogVisuals';
+
+/**
+ * Search text per situation, folded once and kept for the session (`UX-PERF-08`): each keystroke
+ * used to re-run Unicode normalisation over every card's title, role and goal.
+ */
+const foldedSearchCache = new WeakMap<CatalogSituation, string>();
+const foldedSearchCacheRuby = new WeakMap<CatalogSituation, string>();
+function foldedSearchText(sit: CatalogSituation, isRubyAst: boolean): string {
+  const cache = isRubyAst ? foldedSearchCacheRuby : foldedSearchCache;
+  let folded = cache.get(sit);
+  if (folded === undefined) {
+    const plainTitle = isRubyAst ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi;
+    folded = foldForSearch(`${plainTitle} ${sit.userRole} ${sit.goalVi}`);
+    cache.set(sit, folded);
+  }
+  return folded;
+}
 
 const PAGE_SIZE = 20;
 const UNDO_WINDOW_MS = 5_000;
@@ -250,8 +267,11 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
     );
   }, [searchAllLevels, levelSituations, levelSpecs, staticCatalog, aiSituationsForLang]);
 
+  // Typing stays instant: the field shows each key at once and the ~700-card filter runs on the
+  // deferred query, which React can interrupt while the next key arrives (`UX-PERF-08`).
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const filteredSituations = useMemo(() => {
-    const query = foldForSearch(searchQuery.trim());
+    const query = foldForSearch(deferredSearchQuery.trim());
     const numQuery = query.startsWith('#') ? query.slice(1) : query;
 
     return searchPool.filter((sit) => {
@@ -278,14 +298,13 @@ export function CatalogBrowser({ onOpenKeyVault }: CatalogBrowserProps) {
       ) {
         return true;
       }
-      const plainTitle = isRubyAstActive ? stripJaRubyAnnotations(sit.titleVi) : sit.titleVi;
-      return foldForSearch(`${plainTitle} ${sit.userRole} ${sit.goalVi}`).includes(query);
+      return foldedSearchText(sit, isRubyAstActive).includes(query);
     });
   }, [
     searchPool,
     selectedDomain,
     statusFilter,
-    searchQuery,
+    deferredSearchQuery,
     completedSet,
     favoriteSet,
     isRubyAstActive,

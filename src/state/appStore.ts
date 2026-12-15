@@ -1062,6 +1062,9 @@ function createLazyPackLoader(): PackLoader {
       }
       return loader.loadStudyPathPack(path);
     },
+    peekStudyPathPack(path: string) {
+      return resolvedLoader?.peekStudyPathPack?.(path);
+    },
     async loadCatalogPack(path: string) {
       const loader = await getLoader();
       if (!loader.loadCatalogPack) {

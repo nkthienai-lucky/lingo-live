@@ -70,7 +70,7 @@ export function MistakeCard({
   return (
     <li
       data-testid={`mistake-card-${mistake.id}`}
-      className={`lingo-card-hover flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 ${
+      className={`ll-list-row lingo-card-hover flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 ${
         due ? 'border-l-4 border-l-[var(--state-waiting)]' : ''
       } ${dismissed ? 'opacity-80' : ''}`}
     >
