@@ -71,10 +71,27 @@ const SettingsScreen = lazyWithRetry(loadSettings);
 /** Bottom bar / rail order: Nói · Khám phá · Ôn tập · Cài đặt (`OD-05`). */
 const NAV_ITEMS = [
   { id: 'home', labelKey: 'nav.speakTab', Icon: Mic, load: undefined },
-  { id: 'explore', labelKey: 'nav.explore', Icon: Compass, load: loadExplore },
-  { id: 'review', labelKey: 'nav.review', Icon: BookOpen, load: loadReview },
-  { id: 'settings', labelKey: 'nav.settings', Icon: Settings, load: loadSettings },
+  { id: 'explore', labelKey: 'nav.explore', Icon: Compass, load: ExploreScreen.preload },
+  { id: 'review', labelKey: 'nav.review', Icon: BookOpen, load: ReviewScreen.preload },
+  { id: 'settings', labelKey: 'nav.settings', Icon: Settings, load: SettingsScreen.preload },
 ] as const;
+
+/**
+ * Screens whose code is already in memory render in the same frame as the tap; only a screen that
+ * still has to load goes through the deferred path (`UX-PERF-01`). Home is in the entry chunk.
+ */
+const LAZY_SCREENS: Partial<Record<AppScreen, { isLoaded: () => boolean }>> = {
+  warmup: WarmupScreen,
+  stage: StageScreen,
+  debrief: DebriefScreen,
+  explore: ExploreScreen,
+  review: ReviewScreen,
+  settings: SettingsScreen,
+};
+
+function isScreenReady(screen: AppScreen): boolean {
+  return LAZY_SCREENS[screen]?.isLoaded() ?? true;
+}
 
 const THEME_MIRROR_KEY = 'lingo.theme.v1';
 const CANVAS_FALLBACK = { dark: '#121829', light: '#f6f0e4' } as const;
@@ -204,7 +221,8 @@ export function App() {
   // The nav highlight follows `screen` at once; the content follows `shownScreen`. While the next
   // screen's chunk loads, React keeps the current screen on view instead of swapping in a skeleton
   // and holding it for its 300 ms reveal throttle, so a tab tap never flashes or stalls (`UX-PERF-01`).
-  const shownScreen = useDeferredValue(screen);
+  const deferredScreen = useDeferredValue(screen);
+  const shownScreen = isScreenReady(screen) ? screen : deferredScreen;
   const isScreenPending = shownScreen !== screen;
   const [isKeyVaultOpen, setIsKeyVaultOpen] = useState(false);
   const [bootAttempt, setBootAttempt] = useState(0);
@@ -365,12 +383,12 @@ export function App() {
     }
     // Tabs first: their first tap must not wait on the network (`UX-PERF-02`).
     return prefetchOnIdle([
-      loadExplore,
-      loadReview,
-      loadSettings,
+      ExploreScreen.preload,
+      ReviewScreen.preload,
+      SettingsScreen.preload,
       loadKeyVault,
-      loadWarmup,
-      loadStage,
+      WarmupScreen.preload,
+      StageScreen.preload,
     ]);
   }, [bootstrapped]);
 

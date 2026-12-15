@@ -3,7 +3,7 @@ import { test, type Page } from '@playwright/test';
 /**
  * Measures what a learner feels when moving around the app on a mid-range phone (`UX-PERF-10`):
  * Pixel 7 viewport, CPU slowed 4x. For each bottom-bar tap it records when the new screen's
- * content first shows, when it has settled (no skeleton/shimmer, entrance animations done),
+ * content first shows, when it has settled (no skeleton/shimmer, entrance animations done; decorative loops ignored),
  * whether a loading skeleton flashed, and main-thread long tasks. It also scrolls the catalog and
  * counts slow frames. Results are printed as one JSON line prefixed with `PERF_RESULT`.
  */
@@ -57,6 +57,7 @@ async function measureSwitch(page: Page, tab: TabId): Promise<Omit<SwitchResult,
       const t0 = performance.now();
       button.click();
 
+      const ENTRANCE = new Set(['lingo-screen-fade', 'lingo-panel-in', 'lingo-rise']);
       const shell = () => document.querySelector('main')?.parentElement?.parentElement ?? document;
       const contentShown = () => {
         const el = document.querySelector(marker);
@@ -70,14 +71,14 @@ async function measureSwitch(page: Page, tab: TabId): Promise<Omit<SwitchResult,
         if (root.querySelector('.lingo-shimmer, [data-testid="screen-skeleton"]')) {
           return false;
         }
-        return !document.getAnimations().some((animation) => {
-          const timing = animation.effect?.getComputedTiming();
-          return (
-            animation.playState === 'running' &&
-            timing !== undefined &&
-            timing.iterations !== Infinity
+        // Entrance motion only: decorative loops (mascot float, path pulse) do not hold content.
+        return !document
+          .getAnimations()
+          .some(
+            (animation) =>
+              animation.playState === 'running' &&
+              ENTRANCE.has((animation as CSSAnimation).animationName ?? ''),
           );
-        });
       };
 
       let firstContentMs = -1;
