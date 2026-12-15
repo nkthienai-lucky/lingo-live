@@ -51,7 +51,7 @@ export function PhraseRow({
   return (
     <li
       key={entry.id}
-      className="lingo-card-hover flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
+      className="ll-list-row lingo-card-hover flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export function PhraseRow({
         <div>
           <p
             lang={entry.language}
-            className={`text-base font-semibold text-[var(--text-primary)] transition-[filter,opacity] duration-200 ${
+            className={`text-base font-semibold text-[var(--text-primary)] transition-opacity duration-200 ${
               isEntryHidden ? 'select-none opacity-75 blur-sm' : 'opacity-100'
             }`}
           >
@@ -152,7 +152,7 @@ export function PhraseRow({
         <p
           lang={getPhoneticsLangAttr(languageRegistry, entry.language)}
           aria-hidden={isEntryHidden || undefined}
-          className={`text-xs text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
+          className={`text-xs text-[var(--text-secondary)] transition-opacity duration-200 ${
             isEntryHidden ? 'select-none opacity-0 blur-sm' : 'opacity-100'
           }`}
         >
@@ -168,7 +168,7 @@ export function PhraseRow({
         <p
           lang={entry.language}
           aria-hidden={isEntryHidden || undefined}
-          className={`text-xs text-[var(--text-secondary)] transition-[filter,opacity] duration-200 ${
+          className={`text-xs text-[var(--text-secondary)] transition-opacity duration-200 ${
             isEntryHidden ? 'select-none opacity-0 blur-sm' : 'opacity-100'
           }`}
         >

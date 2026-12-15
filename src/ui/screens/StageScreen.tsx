@@ -730,10 +730,10 @@ export function StageScreen({ isKeyVaultOpen = false, onOpenKeyVault }: StageScr
               // is 0, so an auto-height parent collapsed to 0px and clipped the whole transcript on phones.
               className={`flex flex-col transition-[height] duration-200 ease-out motion-reduce:transition-none ${MOBILE_ORDER.transcript} ${
                 isTranscriptExpanded
-                  ? 'max-lg:h-[clamp(14rem,58dvh,36rem)]'
+                  ? 'max-lg:h-[clamp(14rem,58svh,36rem)]'
                   : isExamLayout
-                    ? 'max-lg:h-[clamp(8rem,24dvh,14rem)]'
-                    : 'max-lg:h-[clamp(10rem,32dvh,22rem)]'
+                    ? 'max-lg:h-[clamp(8rem,24svh,14rem)]'
+                    : 'max-lg:h-[clamp(10rem,32svh,22rem)]'
               } max-lg:min-h-0 max-lg:shrink-0 max-lg:overflow-hidden lg:order-last lg:col-span-6 lg:min-h-[21rem] lg:flex lg:flex-col`}
             >
               <div className="min-h-0 flex-1">

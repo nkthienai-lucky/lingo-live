@@ -22,12 +22,16 @@ export interface StudyPathPackState {
 export function useStudyPathPack(language: string): StudyPathPackState {
   const manifest = useAppStore((s) => s.manifest);
   const packLoader = useAppStore((s) => s.packLoader);
-  const [pack, setPack] = useState<StudyPathPack | null>(null);
-  const [error, setError] = useState(false);
-  const [retryTick, setRetryTick] = useState(0);
-
   const isBuiltinPathLang = BUILTIN_PATH_LANGS.has(language.toLowerCase());
   const pathLanguage = isBuiltinPathLang ? language.toLowerCase() : 'en';
+  // Start from the loader's cache when the pack is already in memory, so returning to Home does not
+  // render the hero without the path and then swap it a moment later (`UX-PERF-06`).
+  const [pack, setPack] = useState<StudyPathPack | null>(() => {
+    const entry = manifest?.studyPaths?.find((item) => item.language === pathLanguage);
+    return (entry && packLoader.peekStudyPathPack?.(entry.path)) || null;
+  });
+  const [error, setError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;

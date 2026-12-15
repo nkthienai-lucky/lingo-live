@@ -9,7 +9,7 @@ import {
   Mic,
   Star,
 } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { ExamPack } from '../../core/storage/types';
 import { t } from '../../locales';
 import { selectAllExamsForLanguage, useAppStore } from '../../state/appStore';
@@ -26,9 +26,10 @@ import { BongListen } from '../components/mascot/BongListen';
 import { Tabs, type TabItem } from '../components/ui/Tabs';
 import { useRememberedScroll } from '../nav/useRememberedScroll';
 import { formatUiError } from '../utils/formatUiError';
+import { lazyPreload } from '../utils/lazyPreload';
 
 const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
-const StudyPathPanel = lazy(() => import('../components/m3/StudyPathPanel'));
+const StudyPathPanel = lazyPreload(() => import('../components/m3/StudyPathPanel'));
 
 /** Short exam name painted on the exam tile's colour disc (proper nouns, not translated). */
 const EXAM_TAG: Record<ExamPack['examType'], string> = {
@@ -221,6 +222,10 @@ export function ExploreScreen({ onOpenKeyVault }: ExploreScreenProps) {
   const setTab = useUiEphemeralStore((s) => s.setExploreTab);
   const [localVaultOpen, setLocalVaultOpen] = useState(false);
   useRememberedScroll('explore');
+  // Warm the study-path panel so the "Lộ trình" sub-tab opens without a second loading step.
+  useEffect(() => {
+    void StudyPathPanel.preload();
+  }, []);
 
   const handleOpenKeyVault = () => {
     if (onOpenKeyVault) {

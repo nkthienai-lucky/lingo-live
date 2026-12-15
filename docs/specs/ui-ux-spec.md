@@ -395,6 +395,23 @@ Cùng nguyên tắc §4.18–§4.19: **không thêm token màu**, chữ chỉ tr
 - **Điện thoại phẳng (`UX-1.8.1`)**: dưới `lg` không còn lớp nào ghim hay nổi trên nội dung khi lướt. `main` của Stage bỏ chiều cao cố định `100dvh` và `overflow-hidden`, cả trang cuộn; vùng cuộn `stage-scroll-region` thành `max-lg:contents` nên con của nó xếp chung cột với dock theo `order`: chế độ hội thoại đi *hội thoại → dock → bảng phụ*, thi thử và các chế độ luyện có bảng riêng (Shadowing, Tranh luận, drill) đi *bảng chế độ → hội thoại → dock*; *Mục tiêu · Gợi ý* (`stage-support-panels`: `StageContextRail`, mẫu câu Beginner, Hint) luôn nằm **sau** dock. Dock mic bỏ viền trên, nền và `-mx-4`, thành một khối giữa trang (máy tính vẫn là card sticker). Thanh CTA *Vào nói* của Khởi động không còn `sticky`/mờ nền trên điện thoại. Ngoại lệ duy nhất là thanh đồng hồ thi thử (`ModeShell`, chỉ dùng ở `exam_sim`) vẫn dính mép trên ở mọi cỡ màn để đồng hồ luôn thấy khi cuộn bảng đề dài (`TC-UX-EXAM-05`). Thay cho `HF-05` (dock luôn ở hàng cuối màn hình).
 - **Ngân sách**: `StageScreen` `31.005 B` (`<= 31.744 B`), CSS `20.083 B` (`<= 20.480 B`), entry không đổi đáng kể (`116.919 B`).
 
+
+### 4.21. Độ mượt khi chuyển màn, chuyển tab và cuộn (`UX-PERF`)
+
+Quy tắc hiệu năng cảm nhận, áp cho mọi màn. Không đổi giao diện, chỉ đổi cách nạp và cách chuyển động.
+
+- **`UX-PERF-01` Không chớp khung tải khi chuyển tab**: thanh điều hướng đổi trạng thái chọn ngay khi chạm (`screen`), còn nội dung (`shownScreen` trong `App.tsx`) hiện ngay màn vừa chạm nếu chunk của nó đã nạp (`isLoaded()` của `lazyWithRetry`, render thẳng không qua `React.lazy`), và chỉ đi theo `useDeferredValue(screen)` khi chunk chưa nạp. Khi chunk màn mới chưa sẵn, màn cũ đứng yên (có `data-screen-pending` + `aria-busy`; chỉ mờ còn `0,72` nếu chờ quá `180 ms`) thay vì thay bằng `ScreenSkeleton` rồi bị React giữ ít nhất `300 ms`. Cuộn về đầu, focus landmark và độ rộng khung đi theo `shownScreen`; tiêu đề tài liệu theo màn vừa chạm.
+- **`UX-PERF-02` Nạp trước**: sau `load` + 3 s nhàn rỗi, nạp trước chunk Khám phá, Ôn tập, Cài đặt (trước KeyVault/Warmup/Stage; vẫn bỏ qua khi tiết kiệm dữ liệu/2g); chạm xuống (`pointerdown`) nút tab cũng nạp. Panel lazy lồng trong tab con (`StudyPathPanel`, `SpeakingProgressChart`, `WeaknessRadarSvg`) dùng `lazyPreload` và được nạp khi màn cha mở, nên mở tab con không có bước tải thứ hai.
+- **`UX-PERF-03` Chuyển động chỉ trên compositor**: khung shimmer quét bằng `transform` của `::after` (không animate `background-position`); vòng "bạn đang ở đây" của lộ trình là `::after` scale + opacity (không animate `box-shadow`); `.ll-blob` bỏ `filter: blur`; thanh điều hướng dưới `lg` nền đặc, không `backdrop-filter` (chỉ thanh dọc `lg+` giữ mờ nền).
+- **`UX-PERF-04` Hiện dần ngắn**: `.lingo-screen-in` `120 ms`; `.lingo-rise` `220 ms`, lệch tối đa `5 × 30 ms` (trước `360 ms` + `8 × 55 ms`, thẻ cuối hiện sau ~800 ms).
+- **`UX-PERF-05`** Đổi tab con của Ôn tập nhảy thẳng về đầu trang (không cuộn mượt), và chỉ khi trang đang cuộn.
+- **`UX-PERF-06`** `PackLoader.peekStudyPathPack()` đọc đồng bộ lộ trình đã nạp: Home và tab Lộ trình vẽ ngay bằng dữ liệu có sẵn, không còn hero đổi nội dung hay trạng thái "chưa có lộ trình" chớp trước khung tải.
+- **`UX-PERF-07`** Dòng danh sách dài không phân trang (Sổ lỗi sai, Sổ tay cụm từ) có `.ll-list-row` (`content-visibility: auto`); chế độ che cụm từ không còn chuyển tiếp `filter`.
+- **`UX-PERF-08`** Tìm trong Kho tình huống: ô nhập cập nhật ngay, bộ lọc chạy trên `useDeferredValue` của từ khóa, chữ đã bỏ dấu của mỗi tình huống được tính một lần (`WeakMap`).
+- **`UX-PERF-09`** Huy hiệu *Audio đã dọn* ở Lịch sử nhớ kết quả trong phiên (xóa khi danh sách phiên đổi), không đọc lại cả file WAV mỗi lần mở.
+- **`UX-PERF-10`** Đo bằng `tests/perf/nav-perf.spec.ts` (ngoài cổng E2E): Pixel 7, CPU chậm 4×, ghi thời điểm nội dung hiện, lúc ổn định, có chớp khung tải không, long task và khung hình chậm khi cuộn Kho tình huống. Chạy: `npx playwright test -c tests/perf/playwright.perf.config.ts` (`PERF_DIST` chọn thư mục build).
+- Khung hội thoại Stage trên điện thoại tính chiều cao theo `svh` (không `dvh`), nên thanh địa chỉ thu/giãn khi cuộn không làm khung đổi cao giữa chừng.
+
 ---
 
 ## 5. Đa ngôn ngữ Giao diện (`i18n`) & Accessibility (A11y)

@@ -3,6 +3,12 @@
 Tất cả thay đổi đáng chú ý của **LingoLive** được ghi nhận tại đây theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) và quy ước [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### `UX-PERF` — Chuyển tab, chuyển trang và cuộn mượt hơn
+- `perf(ui):` **Chạm tab không còn chớp khung tải**: màn đang xem đứng yên cho tới khi màn mới sẵn sàng (thanh điều hướng đổi ngay), thay vì thay bằng khung xám rồi bị React giữ ít nhất 300 ms; Khám phá, Ôn tập, Cài đặt được nạp trước khi rảnh và khi chạm xuống nút tab; Lộ trình và biểu đồ Tiến bộ không còn bước tải thứ hai (`SPEC-UX-01` §4.21, `UX-PERF-01..02`).
+- `perf(ui):` **Hiện dần nhanh hơn**: thẻ và mục hiện trong ~0,37 s thay vì ~0,8 s; khung shimmer và vòng nhấp nháy của lộ trình chạy bằng `transform` (không vẽ lại mỗi khung hình); bỏ làm mờ nền thanh điều hướng dưới trên điện thoại và `blur` của các đốm trang trí (`UX-PERF-03..04`).
+- `perf(ui):` Focus tiêu đề khi đổi màn không còn kéo trang về đầu (giữ đúng vị trí cuộn đã nhớ); đổi tab con Ôn tập nhảy thẳng lên đầu; Home và Lộ trình vẽ ngay bằng lộ trình đã nạp; danh sách Sổ lỗi sai/Sổ tay dùng `content-visibility`; tìm Kho tình huống không giật khi gõ; huy hiệu *Audio đã dọn* không đọc lại WAV mỗi lần mở Lịch sử; khung hội thoại Stage dùng `svh` (`UX-PERF-05..09`).
+- `test(perf):` `tests/perf/nav-perf.spec.ts` đo chuyển tab và cuộn trên điện thoại giả lập CPU chậm 4× (ngoài cổng E2E, `UX-PERF-10`); đo trên Pixel 7 giả lập, trung vị 3 lần: lần đầu mở Khám phá 342 → 69 ms, Ôn tập 330 → 40 ms, Cài đặt 357 → 117 ms, không còn khung tải; mở lại các tab giữ nguyên (25–82 ms).
+
 ### `UX-1.8.1` — Stage trên điện thoại phẳng, lướt dễ hơn
 - `fix(ui):` **Bỏ lớp micro ghim trên điện thoại**: Stage thành một trang cuộn liền; nút micro và Turn Pill nằm ngay dưới khung hội thoại trong dòng trang, không còn viền và nền nổi đè khi lướt. Chế độ thi thử và các bài luyện có bảng riêng hiện bảng trước, rồi hội thoại, rồi micro; mục tiêu và gợi ý luôn nằm sau micro (`SPEC-UX-01` §4.20). Thay cho `HF-05`.
 - `fix(ui):` Nút **Vào nói** của Khởi động không còn dính trên điện thoại; riêng thanh đồng hồ thi thử vẫn dính mép trên để luôn thấy giờ khi cuộn bảng đề.

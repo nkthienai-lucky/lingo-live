@@ -31,6 +31,11 @@ export interface PackLoader {
   loadScenarioPackFile(path: string): Promise<ScenarioPack[]>;
   loadExamPack(path: string): Promise<ExamPack>;
   loadStudyPathPack?(path: string): Promise<StudyPathPack>;
+  /**
+   * Synchronous read of an already-loaded study path (no fetch). Lets a remounting screen start with
+   * the pack instead of a loading or empty state (`UX-PERF-06`).
+   */
+  peekStudyPathPack?(path: string): StudyPathPack | undefined;
   loadCatalogPack?(path: string): Promise<CatalogSituation[]>;
   loadImageAsBase64(path: string): Promise<LoadedImageAsset>;
   clearCache(): void;
@@ -244,6 +249,14 @@ export function createPackLoader(
       return loadWithCache(studyPathCache, studyPathInFlight, safePath, () =>
         fetchJsonAndValidate(fetchFn, safePath, StudyPathPackSchema),
       );
+    },
+
+    peekStudyPathPack(path: string): StudyPathPack | undefined {
+      try {
+        return studyPathCache.get(validatePackPath(path));
+      } catch {
+        return undefined;
+      }
     },
 
     loadCatalogPack(path: string): Promise<CatalogSituation[]> {

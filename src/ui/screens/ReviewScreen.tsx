@@ -14,12 +14,18 @@ import '../../locales/lazy/progress';
 import { useUiEphemeralStore } from '../../state/uiEphemeralStore';
 import { useRememberedScroll } from '../nav/useRememberedScroll';
 import { formatUiError } from '../utils/formatUiError';
+import { lazyPreload } from '../utils/lazyPreload';
 
 const KeyVaultModal = lazy(() => import('../components/KeyVaultModal'));
-const WeaknessRadarSvg = lazy(() => import('../components/m3/WeaknessRadarSvg'));
-const SpeakingProgressChart = lazy(() => import('../components/m4/SpeakingProgressChart'));
+const WeaknessRadarSvg = lazyPreload(() => import('../components/m3/WeaknessRadarSvg'));
+const SpeakingProgressChart = lazyPreload(() => import('../components/m4/SpeakingProgressChart'));
 
-function scrollToTopRespectingMotion(): void {
+/**
+ * Sub-tab switch: jump (not glide) back to the top, and only when the page is scrolled. A smooth
+ * scroll ran at the same time as the new panel's entrance animation and made the switch feel slow
+ * (`UX-PERF-05`).
+ */
+function scrollToTopOnTabSwitch(): void {
   if (
     typeof window === 'undefined' ||
     typeof window.scrollTo !== 'function' ||
@@ -27,16 +33,13 @@ function scrollToTopRespectingMotion(): void {
   ) {
     return;
   }
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (window.scrollY <= 0) {
+    return;
+  }
   try {
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-    });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   } catch {
-    // Fallback for environments without smooth scroll support.
+    // Old engines without ScrollToOptions.
   }
 }
 
@@ -70,8 +73,14 @@ export function ReviewScreen({ onOpenKeyVault }: ReviewScreenProps) {
       hasMountedScrollRef.current = true;
       return;
     }
-    scrollToTopRespectingMotion();
+    scrollToTopOnTabSwitch();
   }, [activeTab]);
+
+  // Warm the Progress tab's chart chunks so opening it never shows a second loading step.
+  useEffect(() => {
+    void SpeakingProgressChart.preload();
+    void WeaknessRadarSvg.preload();
+  }, []);
 
   const visibleSessions = useMemo(
     () =>

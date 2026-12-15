@@ -12,18 +12,45 @@ import { loadTurnBlob } from '../debrief/playback/turnAudio';
  * replayed from audio. Checks one recorded clip; shows nothing while unknown or when the audio is
  * still there.
  */
+/**
+ * Answers already checked this session, keyed by session + turn (`UX-PERF-09`): reopening History
+ * used to read a whole WAV clip per row again just to decide this badge. The cache is dropped when
+ * the session list changes, since saving a session is what evicts old audio.
+ */
+const purgedCache = new Map<string, boolean>();
+let purgedCacheSessions: unknown = null;
+
+function cachedPurged(sessions: unknown, key: string): boolean | undefined {
+  if (purgedCacheSessions !== sessions) {
+    purgedCache.clear();
+    purgedCacheSessions = sessions;
+  }
+  return purgedCache.get(key);
+}
+
 export function HistoryAudioStatus({ session }: { session: SessionRecord }) {
   const adapters = useAppStore((s) => s.adapters);
-  const [purged, setPurged] = useState(false);
+  const sessions = useAppStore((s) => s.sessions);
   const clipTurn = session.turns.find((turn) => turn.speaker === 'user' && turn.hasAudioClip);
+  const cacheKey = clipTurn ? `${session.id}:${clipTurn.id}` : '';
+  const [purged, setPurged] = useState(
+    () => (cacheKey !== '' && cachedPurged(sessions, cacheKey)) === true,
+  );
 
   useEffect(() => {
     let cancelled = false;
-    setPurged(false);
     if (!clipTurn || !adapters?.localDb) {
+      setPurged(false);
       return;
     }
+    const known = cachedPurged(sessions, cacheKey);
+    if (known !== undefined) {
+      setPurged(known);
+      return;
+    }
+    setPurged(false);
     void loadTurnBlob(adapters.localDb, session.id, clipTurn.id).then((blob) => {
+      purgedCache.set(cacheKey, blob === null);
       if (!cancelled && blob === null) {
         setPurged(true);
       }
@@ -31,7 +58,7 @@ export function HistoryAudioStatus({ session }: { session: SessionRecord }) {
     return () => {
       cancelled = true;
     };
-  }, [adapters, clipTurn, session.id]);
+  }, [adapters, clipTurn, session.id, sessions, cacheKey]);
 
   if (!purged) {
     return null;
