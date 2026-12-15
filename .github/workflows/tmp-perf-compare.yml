@@ -37,6 +37,7 @@ jobs:
               grep PERF_RESULT "run-$d-$i.log" | sed "s/^.*PERF_RESULT /$d $i /" | tee -a perf.txt
             done
           done
+          for f in run-*.log; do echo "=== $f"; tail -60 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
