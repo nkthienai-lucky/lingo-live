@@ -21,6 +21,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --outDir ${distDir} --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
+    // Serve from the repo root: the command otherwise runs in this folder.
+    cwd: '../..',
     reuseExistingServer: false,
     timeout: 60_000,
   },
